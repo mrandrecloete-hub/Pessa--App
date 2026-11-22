@@ -59,11 +59,12 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await p.evaluate(() => window.__t.openRecipeForm(window.__t.vList('hosRecipes')[0])); await p.waitForSelector('#rcApply'); await p.click('#rcApply'); await p.waitForTimeout(300);
   ck('use as the cost price writes the cost onto the menu item', await p.evaluate(() => window.__t.State.products.find(x => x.id === 'm1').costPrice === 35));
   await p.evaluate(() => window.__t.closeModal());
-  // team clock
-  const clock = await p.evaluate(() => { const T = window.__t, me = T.State.session.userId, u = T.vStaff().find(x => x.id === me) || T.vStaff()[0];
-    T.vSave('hosClock', 'c1', { userId: u.id, name: u.name, inAt: new Date(Date.now() - 3600000 * 2).toISOString(), outAt: '' });
-    const open = T.hClockOpen(u.id); const h = T.hHours(open); T.vPatch('hosClock', 'c1', { outAt: new Date().toISOString() }); return { open: !!open, h: Math.round(h), closed: !T.hClockOpen(u.id) }; });
-  ck('clocking in is found as open, hours are counted, clocking out closes it', clock.open && clock.h === 2 && clock.closed, clock);
+  // team clock: the same clock logs as the attendance page and the HR department
+  const clock = await p.evaluate(async () => { const T = window.__t, me = T.State.session.userId, u = T.vStaff().find(x => x.id === me) || T.vStaff()[0];
+    await T.refs.clockLogs.doc('c1').set({ userId: u.id, userName: u.name, inAt: new Date(Date.now() - 3600000 * 2).toISOString(), outAt: null, createdAt: new Date().toISOString() }); return u.id; });
+  await p.waitForTimeout(300);
+  const clock2 = await p.evaluate((id) => { const T = window.__t; const open = T.hClockOpen(id); const h = open ? T.hHours(open) : -1; return { open: !!open, h: Math.round(h) }; }, clock);
+  ck('clocking in is found as open and the hours are counted from the shared clock logs', clock2.open && clock2.h === 2, clock2);
   // occupancy
   const occ = await p.evaluate(() => { const T = window.__t, tt = T.todayKey(); return T.hOccupancy(tt, T.vAddDays(tt, 2)); });
   ck('occupancy counts the nights sold and the average rate', occ.avail === 9 && occ.sold === 5 && occ.rev === 800 * 3 + 700 * 2 && Math.round(occ.adr) === 760, occ);

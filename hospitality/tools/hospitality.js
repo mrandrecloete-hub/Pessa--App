@@ -241,21 +241,20 @@ function openFoodCostSheet(from, to){
 
 /* ---- team clock and ratings ---- */
 var HR_CRITERIA = ['Punctuality', 'Guest service', 'Teamwork', 'Quality of work', 'Attitude'];
-function hClockOpen(userId){ return vList('hosClock').find(function(c){ return c.userId === userId && !c.outAt; }); }
-function hHours(c){ var a = new Date(c.inAt).getTime(), b = c.outAt ? new Date(c.outAt).getTime() : Date.now(); return Math.max(0, (b - a) / 3600000); }
+function hClockOpen(userId){ return clockOpenLog(userId); }
+function hHours(c){ return clockMs(c) / 3600000; }
 function openClockSheet(){
   var staff = vStaff(), me = State.session ? State.session.userId : '', mgr = isManagerOrOwner(), m = todayKey().slice(0, 7);
   var html = '<div class="sheet-head"><h2>' + tr('Team clock') + '</h2></div>' +
     '<div class="rowlist">' + staff.filter(function(u){ return mgr || u.id === me; }).map(function(u){
-      var open = hClockOpen(u.id), mine = vList('hosClock').filter(function(c){ return c.userId === u.id && String(c.inAt).slice(0, 7) === m; }), hrs = vSum(mine, hHours), long = open && hHours(open) > 16;
+      var open = hClockOpen(u.id), hrs = clockMonthTotals(u.id, m).hours, long = open && hHours(open) > 16;
       return '<div class="row"><div class="main"><div class="title">' + esc(u.name) + '</div><div class="sub">' + (open ? tr('Clocked in at') + ' ' + esc(String(open.inAt).slice(11, 16)) + (long ? ' · ' + tr('open for over 16 hours, check it') : '') : tr('Clocked out')) + ' · ' + hrs.toFixed(1) + ' ' + tr('hours this month') + '</div></div><div class="trail"><button class="btn ' + (open ? 'btn-primary' : 'btn-accent') + '" data-ck="' + u.id + '" type="button">' + tr(open ? 'Clock out' : 'Clock in') + '</button></div></div>'; }).join('') + '</div>' +
     '<div class="actions" style="flex-wrap:wrap;">' + (mgr ? '<button class="btn btn-ghost" id="ckRate" type="button">' + tr('Rate the team') + '</button><button class="btn btn-ghost" id="ckPerf" type="button">' + tr('Hours and ratings') + '</button>' : '') + hCloseBtn() + '</div>';
   var ov = openSheet(html); hBack(ov);
   ov.querySelectorAll('[data-ck]').forEach(function(b){ b.addEventListener('click', function(){
     var id = b.getAttribute('data-ck'), u = staff.find(function(x){ return x.id === id; }), open = hClockOpen(id);
-    if(open) vPatch('hosClock', open.id, { outAt:new Date().toISOString() });
-    else vSave('hosClock', uid('ck'), { userId:id, name:u.name, inAt:new Date().toISOString(), outAt:'' });
-    logAudit('other', 'clock', id, (open ? 'Clocked out ' : 'Clocked in ') + u.name); syncNowSafe(); closeModal(); openClockSheet();
+    if(open) clockOut(u, id !== (State.session && State.session.userId)); else clockIn(u);
+    syncNowSafe(); closeModal(); openClockSheet();
   }); });
   var r = ov.querySelector('#ckRate'); if(r) r.addEventListener('click', function(){ closeModal(); openStaffRatingSheet(); });
   var p = ov.querySelector('#ckPerf'); if(p) p.addEventListener('click', function(){ closeModal(); openPerformanceSheet(); });
@@ -275,8 +274,8 @@ function openStaffRatingSheet(){
 }
 function openPerformanceSheet(){
   var m = todayKey().slice(0, 7), prev = (function(){ var d = new Date(m + '-01T12:00:00'); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
-  function hrs(u, mm){ return vSum(vList('hosClock').filter(function(c){ return c.userId === u && String(c.inAt).slice(0, 7) === mm; }), hHours); }
-  function days(u, mm){ var o = {}; vList('hosClock').forEach(function(c){ if(c.userId === u && String(c.inAt).slice(0, 7) === mm) o[String(c.inAt).slice(0, 10)] = 1; }); return Object.keys(o).length; }
+  function hrs(u, mm){ return clockMonthTotals(u, mm).hours; }
+  function days(u, mm){ return clockMonthTotals(u, mm).days; }
   function avg(u, mm){ var l = vList('hosRatings').filter(function(r){ return r.userId === u && r.month === mm; }); return l.length ? vSum(l, function(r){ return r.avg; }) / l.length : null; }
   var rows = vStaff().map(function(u){ var a = avg(u.id, m), b = avg(u.id, prev); return [u.name, hrs(u.id, m), days(u.id, m), a, b]; });
   var html = '<div class="sheet-head"><h2>' + tr('Hours and ratings') + ' (' + m + ')</h2></div>' +
@@ -342,7 +341,7 @@ function openGuestMessagesSheet(k){
 /* ---- menu, tiles, alerts ---- */
 var HOSP_PAGES = {
   'v-calendar':function(){ openRoomCalendarSheet(); }, 'v-free':function(){ openFreeRoomsSheet(); }, 'v-wait':openWaitSheet, 'v-hk':openHousekeepingSheet, 'v-recipes':openRecipesSheet,
-  'v-clock':openClockSheet, 'v-occ':openOccupancySheet, 'v-msgs':openGuestMessagesSheet, 'v-tools':openHospToolsSheet
+  'v-clock':openClockSheet, 'v-fin':openFinanceDept, 'v-hr':openHrDept, 'v-occ':openOccupancySheet, 'v-msgs':openGuestMessagesSheet, 'v-tools':openHospToolsSheet
 };
 var HOSP_MGR = { 'v-recipes':1, 'v-occ':1 };
 /* ---- one page that lists every hospitality tool ---- */
@@ -362,7 +361,7 @@ function openHospToolsSheet(){
     var _da = vertDrawerAction; vertDrawerAction = function(key){ if(HOSP_PAGES[key]){ if(HOSP_MGR[key] && !isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return true; } HOSP_PAGES[key](); return true; } return _da(key); };
     var _hd = vHospDash; vHospDash = function(){
       var h = _hd(), dirty = vRooms().filter(function(r){ return r.status === 'dirty'; }).length, wait = vList('hosWait').filter(function(w){ return hWaitMatches(w).length; }).length;
-      return h + '<div class="section-title">' + tr('Hospitality tools') + '</div><div class="qa-row">' + vTile('h-calendar', 'clock', 'Room calendar') + vTile('h-hk', 'check', 'Housekeeping', dirty ? dirty + ' ' + tr('to clean') : '') + vTile('h-wait', 'people', 'Waiting list', wait ? wait + ' ' + tr('can be offered') : '') + '</div><div class="qa-row">' + vTile('h-free', 'search', 'Find a free room') + vTile('h-msgs', 'receipt', 'Guest messages') + vTile('h-clock', 'clock', 'Team clock') + '</div><div class="qa-row">' + vTile('h-tools', 'clipboard', 'All hospitality tools') + '</div>';
+      return h + '<div class="section-title">' + tr('Hospitality tools') + '</div><div class="qa-row">' + vTile('h-calendar', 'clock', 'Room calendar') + vTile('h-hk', 'check', 'Housekeeping', dirty ? dirty + ' ' + tr('to clean') : '') + vTile('h-wait', 'people', 'Waiting list', wait ? wait + ' ' + tr('can be offered') : '') + '</div><div class="qa-row">' + vTile('h-free', 'search', 'Find a free room') + vTile('h-msgs', 'receipt', 'Guest messages') + vTile('h-clock', 'clock', 'Team clock') + '</div><div class="qa-row">' + vTile('h-tools', 'clipboard', 'All hospitality tools') + vTile('h-fin', 'chartbar', 'Finance') + vTile('h-hr', 'people', 'HR') + '</div>';
     };
     document.addEventListener('click', function(e){
       var el = e.target && e.target.closest ? e.target.closest('[data-vq^="h-"]') : null; if(!el) return;
@@ -374,7 +373,7 @@ function openHospToolsSheet(){
       if(wait.length) out.push({ id:'h-wait', level:'med', title:wait.length + ' waiting list guest' + (wait.length === 1 ? ' can' : 's can') + ' be offered a room', body:wait.slice(0, 3).map(function(w){ return w.guestName; }).join(', '), go:'', label:'' });
       var dirtyToday = vList('hosBookings').filter(function(b){ return b.status === 'reserved' && b.checkIn === t; }).filter(function(b){ var r = vList('hosRooms').find(function(x){ return x.id === b.roomId; }); return r && r.status !== 'clean'; });
       if(dirtyToday.length) out.push({ id:'h-hk', level:'med', title:dirtyToday.length + ' room' + (dirtyToday.length === 1 ? '' : 's') + ' for today\'s arrivals not ready', body:dirtyToday.slice(0, 3).map(function(b){ return b.roomName + ' (' + b.guestName + ')'; }).join(', '), go:'', label:'' });
-      var longClock = vList('hosClock').filter(function(c){ return !c.outAt && hHours(c) > 16; });
+      var longClock = (State.clockLogs || []).filter(function(c){ return !c.outAt && hHours(c) > 16; }).map(function(c){ return { name:c.userName }; });
       if(longClock.length) out.push({ id:'h-clock', level:'low', title:longClock.length + ' clock entr' + (longClock.length === 1 ? 'y' : 'ies') + ' open for over 16 hours', body:longClock.slice(0, 3).map(function(c){ return c.name; }).join(', '), go:'', label:'' });
       return out;
     };
@@ -393,7 +392,7 @@ var HOSP_ICON_DATA = {"messages": "data:image/webp;base64,UklGRsQMAABXRUJQVlA4WA
     ICON3D_KEY['v-comply'] = 'licences'; ICON3D_KEY['v-tools'] = 'tools'; ICON3D_KEY.settings = 'settings'; ICON3D_KEY.accountant = 'accountant';
     // the tiles on the dashboard: the action each one opens, and the picture it shows
     var T = { newstay:'bookings', bookings:'bookings', rooms:'rooms', tabs:'tabs', guests:'guests', comply:'licences', reports:'reports', msgs:'messages', tools:'tools', settings:'settings',
-      'h-calendar':'bookings', 'h-hk':'rooms', 'h-wait':'guests', 'h-free':'rooms', 'h-msgs':'messages', 'h-clock':'team', 'h-tools':'tools' };
+      'h-calendar':'bookings', 'h-hk':'rooms', 'h-wait':'guests', 'h-free':'rooms', 'h-msgs':'messages', 'h-clock':'team', 'h-tools':'tools', 'h-fin':'finance', 'h-hr':'hr' };
     var _vt = vTile;
     vTile = function(act, icon, label, sub){
       var n = T[act]; if(!n || !ICON3D[n]) return _vt(act, icon, label, sub);

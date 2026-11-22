@@ -15,6 +15,7 @@ Origin: built from the Pesa retail engine (version 2026.10.206) with its hospita
 ## Code layout
 - Source blocks are edited in `tools/*.js` and embedded into app.js with `python3 tools/embed_block.py NAME file.js` (VERT `verticals.js` is the hospitality layer: rooms, bookings, stays, folios, tabs, kitchen and bar board, guests, licences and levy; HOSP `hospitality.js` is the extra hospitality tools (room calendar, find a free room, waiting list, housekeeping, split bill, recipes and food cost, team clock and ratings, occupancy and rates, guest messages; embed with `python3 tools/embed_block.py HOSP hospitality.js 'Store.ready.then(function(){
   initRefs();'`; spec `hosp_t`); also ENT `enterprise.js`, BLAZE, SMARTAI, AGENT, HARDEN1 to HARDEN4). The accountant page is `tools/accounts_ui.js` with `node tools/embed_accounts_ui.js`. Re-run after editing the source; `node tests/check.js` says when a block is out of date.
+- The Finance and HR departments live in `tools/dept.js` (DEPT block, icons DEPTICON from `tools/dept_icons.js`), the same source as in Pesa Retail Namibia. See `docs/DEPARTMENTS.md`, spec `dept_t`. The Team clock uses the engine's clock logs, shared with attendance, payroll and HR.
 - Hospitality only: `bizType()` always returns 'hospitality' and the sign up has no type choice (`tools/verticals.js`).
 - Data: `Store.collection(name)`, `refs.x.doc(id).set/update/delete`, `State.*`. Money that is added up by payment method must go through `salePayParts`.
 - Important deletes need a manager or owner password and a reason (`withRemoval`).
