@@ -5,8 +5,8 @@
 //
 // Bump CACHE whenever the shell changes so old installs pick up new
 // deploys immediately instead of serving one version stale.
-var CACHE = 'pesa-shell-v265';
-var APPJS = './app.js?v=2026.10.232';
+var CACHE = 'pesa-shell-v266';
+var APPJS = './app.js?v=2026.10.233';
 var SHELL = ['./index.html', APPJS, './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-512-maskable.png', './jspdf.umd.min.js', './lang_af.js', './lang_de.js',
   './fonts/Inter-Regular.ttf', './fonts/Inter-Bold.ttf', './fonts/Inter-Italic.ttf', './fonts/PlayfairDisplay-Bold.ttf',
   './fonts/Montserrat-Bold.ttf', './fonts/Lora-Regular.ttf', './fonts/Lora-Bold.ttf', './fonts/Lora-Italic.ttf', './fonts/PermanentMarker.woff2'];
@@ -73,6 +73,8 @@ self.addEventListener('fetch', function(evt){
   if(/\/site\//.test(url)) return;
   // Pesa Hospitality Namibia lives in /hospitality/ under the same address with its own service worker and its own page. Never answer it with this app's saved page.
   if(/\/hospitality\//.test(url)) return;
+  // The Mula Pride Technologies CC company website lives in /mula/ with plain pages of its own.
+  if(/\/mula\//.test(url)) return;
   // Video files are streamed by the browser itself (range requests), never kept by the shell cache.
   if(/\.(mp4|webm)(\?|$)/i.test(url)) return;
   // the tiny version note is always read straight from the network (never from the saved copy)

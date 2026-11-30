@@ -20281,7 +20281,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.232';
+var APP_VERSION = '2026.10.233';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20590,6 +20590,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.233', items:[
+    'The company website of Mula Pride Technologies CC, the mother company of the Pesa family, is now published at /mula/ (the app no longer answers that address with its saved page)'
+  ]},
   { v:'2026.10.232', items:[
     'New Finance department: profit and loss for any dates, money position, budgets against real spending, cash flow, expenses by category, supplier ageing and customers who owe you, with links to the Accountant, VAT, reconciliation, payroll and the till',
     'New HR department: employee directory with HR profiles, leave requests with approval and balances (weekends and public holidays left out), attendance, payroll, performance, staff records and HR reports. Employees get My leave and attendance. Both departments are in the menu and on the dashboard'
