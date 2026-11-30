@@ -32,6 +32,7 @@ I = {
  'flag': '<path d="M4 22V4a1 1 0 0 1 1-1h13l-2 5 2 5H5"/>',
  'chat': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
  'layers': '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+ 'file': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 13h6M9 17h6"/>',
  'arrow': '<path d="M5 12h14M13 6l6 6-6 6"/>',
  'globe': '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
  'phone': '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
@@ -42,7 +43,7 @@ def ic(name, cls=''):
 def sv(name):
     return '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">%s</svg>' % I[name]
 
-NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('contact.html', 'Contact')]
+NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 def page(fname, title, desc, body, extra_head='', og=None):
     nav = ''.join('<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if h == fname else '', t) for h, t in NAV)
     url = C['base'] + ('' if fname == 'index.html' else fname)
@@ -61,7 +62,7 @@ def page(fname, title, desc, body, extra_head='', og=None):
 <main id="main">{body}</main>
 <footer><div class="wrap"><div class="fgrid">
 <div><a class="brand" href="index.html"><img src="img/emblem.webp" alt="" width="44" height="44"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a><p style="margin-top:18px;max-width:34ch">The home of the Pesa family of products, and of the companies and ideas still to come. Proudly Namibian.</p></div>
-<div><h4>Company</h4><ul><li><a href="about.html">About us</a></li><li><a href="services.html">Services</a></li><li><a href="products.html">Products</a></li><li><a href="contact.html">Contact</a></li></ul></div>
+<div><h4>Company</h4><ul><li><a href="about.html">About us</a></li><li><a href="services.html">Services</a></li><li><a href="products.html">Products</a></li><li><a href="documents.html">Documents</a></li><li><a href="contact.html">Contact</a></li></ul></div>
 <div><h4>Products</h4><ul><li><a href="{C['retail']}">Pesa Retail Namibia</a></li><li><a href="{C['hosp']}">Pesa Hospitality Namibia</a></li><li><a href="{C['pesa_site']}">Pesa website</a></li></ul><h4 style="margin-top:22px">Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms of use</a></li></ul></div>
 <div><h4>Visit and write</h4><p>{C['address']}</p><p><a href="mailto:{C['email']}" style="color:var(--green2)">{C['email']}</a></p></div></div>
 <div class="fbot"><span>&copy; <span id="yr">{datetime.date.today().year}</span> {C['company']}. All rights reserved.</span><span>{html.escape(C['status'])}</span></div></div></footer>
@@ -224,12 +225,54 @@ terms_page = f'''
 <h2>Our status</h2><p>{html.escape(C['status'])}</p>
 <h2>Law</h2><p>These terms are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.</p></div></section>'''
 
+# ---------------------------------------------------------------- documents
+# To show a document: save its PDF in mula/docs/ (a copy without ID numbers or private addresses), set 'file' to its name and the status to 'issued'.
+DOC_STATUS = {'issued': ('Issued', 'ok'), 'published': ('Published by us', 'ok'), 'progress': ('In progress', 'wip'), 'planned': ('Planned', 'plan'), 'private': ('Kept on file, private', 'plan')}
+DOCS = [
+ ('Registration', 'Name reservation', 'Reservation of the name Mula Pride Technologies CC with the Business and Intellectual Property Authority (BIPA).', 'issued', 'bipa-name-reservation.pdf'),
+ ('Registration', 'Founding statement (form CC1)', 'The founding statement for the Close Corporation. It holds the personal details of the members, so it is kept on file and not published here.', 'private', ''),
+ ('Registration', 'Certificate of incorporation', 'Issued by BIPA when the registration of the Close Corporation is complete.', 'progress', ''),
+ ('Registration', 'Registration number and member details', 'Shown here, without private personal data, once registration is complete.', 'planned', ''),
+ ('Tax and compliance', 'Income tax registration', 'Registration of the corporation with the tax authority. To be confirmed with the relevant legal bodies, authorities and entities of Namibia.', 'planned', ''),
+ ('Tax and compliance', 'VAT registration, if it applies', 'Whether and when VAT registration applies is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.', 'planned', ''),
+ ('Tax and compliance', 'Social Security registration', 'Registration as an employer, if and when staff are employed. To be confirmed with the relevant authorities.', 'planned', ''),
+ ('Intellectual property', 'Trademark registrations', 'Protection of the names Mula Pride, Pesa Retail Namibia and Pesa Hospitality Namibia, with the relevant authority.', 'planned', ''),
+ ('Intellectual property', 'Software licence terms for partners', 'The licence terms for partners who use the Pesa products under their own relationship.', 'planned', ''),
+ ('Policies', 'Website privacy notice', 'How this website handles anything you send us. This website collects nothing by itself.', 'published', 'privacy.html'),
+ ('Policies', 'Website terms of use', 'The simple rules for using this website.', 'published', 'terms.html'),
+]
+def doc_card(i, row):
+    cat, t, d, st, f = row
+    lab, cls = DOC_STATUS[st]
+    act = ''
+    if f.endswith('.pdf') and os.path.exists(os.path.join(ROOT, 'docs', f)):
+        act = '<div class="acts"><a class="btn sm" href="docs/%s" target="_blank" rel="noopener">View %s</a><a class="btn sm ghost" href="docs/%s" download>Download</a></div>' % (f, sv('arrow'), f)
+    elif f.endswith('.html'):
+        act = '<div class="acts"><a class="btn sm ghost" href="%s">Read it %s</a></div>' % (f, sv('arrow'))
+    elif st == 'private':
+        act = '<p class="soonnote">Available to those entitled to it, on request.</p>'
+    elif st == 'issued':
+        act = '<p class="soonnote">Copy to be added here.</p>'
+    else:
+        act = '<p class="soonnote">Appears here when it is ready.</p>'
+    return '<article class="doc rv d%d" data-cat="%s"><div class="dtop"><span class="dico">%s</span><span class="badge %s">%s</span></div><h3>%s</h3><p>%s</p>%s</article>' % (i % 3, cat, ic('file'), cls, lab, t, d, act)
+doc_cats = []
+for r in DOCS:
+    if r[0] not in doc_cats: doc_cats.append(r[0])
+documents_page = f'''
+<section class="phero"><div class="wrap"><div class="crumbs"><a href="index.html">Home</a> / Documents</div><span class="eyebrow">Documents</span><h1>Approved documents.</h1><p class="lead">The official documents of {C['company']}, in one place. A document is shown as issued only after the authority concerned has issued it to us.</p></div></section>
+<section><div class="wrap"><div class="jump rv" id="docFilter"><a href="#" data-f="" class="on">All</a>{''.join('<a href="#" data-f="%s">%s</a>' % (c, c) for c in doc_cats)}</div>
+<div class="docs">{''.join(doc_card(i, r) for i, r in enumerate(DOCS))}</div>
+<p class="center note rv" style="margin-top:34px;max-width:80ch;margin-left:auto;margin-right:auto">Status: {html.escape(C['status'])} Nothing on this page is legal advice. Tax, privacy, licence and records matters are to be confirmed with the relevant legal bodies, authorities and entities of Namibia. Copies shown here leave out ID numbers and private addresses.</p></div></section>
+<section><div class="wrap"><div class="band rv"><h2>Need a document for a bank, a tender or a partner?</h2><p>Write to us and we will send what you need, with the personal details left out unless the other side is entitled to them.</p><a class="btn" href="contact.html">Request a document {sv("arrow")}</a></div></div></section>'''
+
 pages = {
  'index.html': ('Mula Pride Technologies CC | Software, consultancy and the Pesa family', 'Mula Pride Technologies CC is the Namibian technology company behind Pesa Retail Namibia and Pesa Hospitality Namibia. Software, consultancy, licensing, training and support.', home),
  'about.html': ('About | Mula Pride Technologies CC', 'The story, mission, vision and values of Mula Pride Technologies CC, the mother company of the Pesa family of products, based in Windhoek, Namibia.', about),
  'services.html': ('Services | Mula Pride Technologies CC', 'Software development, business and technology consultancy, IT implementation, licensing and intellectual property, training and support from Mula Pride Technologies CC.', services_page),
  'products.html': ('Products | Pesa Retail Namibia and Pesa Hospitality Namibia', 'Pesa Retail Namibia for shops and Pesa Hospitality Namibia for lodges, hotels, restaurants and bars: offline ready apps with finance and HR departments, from Mula Pride Technologies CC.', products_page),
  'contact.html': ('Contact | Mula Pride Technologies CC', 'Contact Mula Pride Technologies CC in Windhoek, Namibia about Pesa, custom software, consultancy, training or a partnership.', contact_page),
+ 'documents.html': ('Approved documents | Mula Pride Technologies CC', 'The official documents of Mula Pride Technologies CC: registration, tax, intellectual property and policies, with the status of each.', documents_page),
  'privacy.html': ('Privacy | Mula Pride Technologies CC', 'This website collects nothing. How Mula Pride Technologies CC handles anything you send by email.', privacy_page),
  'terms.html': ('Terms of use | Mula Pride Technologies CC', 'The terms for using the Mula Pride Technologies CC website.', terms_page),
 }

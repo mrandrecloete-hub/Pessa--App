@@ -32,5 +32,8 @@
       document.getElementById('cfOk').hidden = false;
     });
   }
+  // documents page: filter by group
+  var df = document.getElementById('docFilter');
+  if(df){ df.addEventListener('click', function(ev){ var a = ev.target.closest('a'); if(!a) return; ev.preventDefault(); var f = a.getAttribute('data-f'); [].forEach.call(df.querySelectorAll('a'), function(x){ x.classList.toggle('on', x === a); }); [].forEach.call(document.querySelectorAll('.doc'), function(d){ d.hidden = !!f && d.getAttribute('data-cat') !== f; }); }); }
   var y = document.getElementById('yr'); if(y) y.textContent = new Date().getFullYear();
 })();

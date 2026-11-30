@@ -227,3 +227,18 @@ footer p{ color:var(--muted); font-size:14.5px; }
 @media (max-width:980px){ .svc-art{ position:static; } }
 .svc{ overflow-x:clip; }
 @media (max-width:980px){ .svc .frame{ transform:none !important; } .svc-art .frame:before{ inset:0; } }
+
+/* documents */
+.docs{ display:grid; grid-template-columns:repeat(3,1fr); gap:22px; margin-top:30px; }
+.doc{ background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line); border-radius:var(--radius); padding:26px; display:flex; flex-direction:column; gap:10px; transition:transform .3s,border-color .3s; }
+.doc:hover{ transform:translateY(-4px); border-color:var(--line2); } .doc[hidden]{ display:none; }
+.doc h3{ font-size:19px; font-weight:800; margin:6px 0 0; } .doc p{ color:var(--muted); font-size:14.5px; margin:0; flex:1; }
+.dtop{ display:flex; justify-content:space-between; align-items:center; }
+.dico{ width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:rgba(242,34,46,.12); border:1px solid rgba(242,34,46,.3); color:#ff6a72; } .dico svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.dico .ico{ background:none; border:0; width:auto; height:auto; margin:0; }
+.badge{ font-size:11.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:5px 11px; border-radius:999px; border:1px solid var(--line2); color:var(--muted); }
+.badge.ok{ color:var(--green2); border-color:rgba(25,209,96,.5); background:rgba(25,209,96,.1); } .badge.wip{ color:#f2b630; border-color:rgba(242,182,48,.5); background:rgba(242,182,48,.1); }
+.doc .acts{ display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; } .soonnote{ font-size:13px !important; color:var(--silver) !important; flex:0 !important; margin-top:6px !important; }
+.jump a.on{ color:#fff; border-color:rgba(242,34,46,.7); background:rgba(242,34,46,.12); }
+@media (max-width:980px){ .docs{ grid-template-columns:1fr 1fr; } } @media (max-width:640px){ .docs{ grid-template-columns:1fr; } }
+.jump a{ text-decoration:none; }

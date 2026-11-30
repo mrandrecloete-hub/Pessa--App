@@ -7,7 +7,7 @@ const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascrip
 const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u.endsWith('/')) u += 'index.html'; const f = path.join(root, u); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; return r.end(); } r.setHeader('Content-Type', types[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(r); });
 (async () => {
   await new Promise(res => srv.listen(8975, res)); const B = 'http://localhost:8975/';
-  const pages = ['index.html', 'about.html', 'services.html', 'products.html', 'contact.html', 'privacy.html', 'terms.html'];
+  const pages = ['index.html', 'about.html', 'services.html', 'products.html', 'documents.html', 'contact.html', 'privacy.html', 'terms.html'];
   const b = await chromium.launch();
   for (const [name, vp] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     const ctx = await b.newContext({ viewport: vp }); const bad404 = [];
