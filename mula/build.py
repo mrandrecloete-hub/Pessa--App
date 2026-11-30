@@ -229,7 +229,7 @@ terms_page = f'''
 # To show a document: save its PDF in mula/docs/ (a copy without ID numbers or private addresses), set 'file' to its name and the status to 'issued'.
 DOC_STATUS = {'issued': ('Issued', 'ok'), 'published': ('Published by us', 'ok'), 'progress': ('In progress', 'wip'), 'planned': ('Planned', 'plan'), 'private': ('Kept on file, private', 'plan')}
 DOCS = [
- ('Registration', 'Name reservation', 'Reservation of the name Mula Pride Technologies CC with the Business and Intellectual Property Authority (BIPA).', 'issued', 'bipa-name-reservation.pdf'),
+ ('Registration', 'Name reservation', 'Reservation of the name Mula Pride Technologies CC, approved by the Registrar of Companies and Close Corporations on 26 November 2026 and valid until 25 January 2027. The name of the person who applied is hidden.', 'issued', 'bipa-name-reservation.pdf'),
  ('Registration', 'Founding statement (form CC1)', 'The founding statement for the Close Corporation. It holds the personal details of the members, so it is kept on file and not published here.', 'private', ''),
  ('Registration', 'Certificate of incorporation', 'Issued by BIPA when the registration of the Close Corporation is complete.', 'progress', ''),
  ('Registration', 'Registration number and member details', 'Shown here, without private personal data, once registration is complete.', 'planned', ''),
