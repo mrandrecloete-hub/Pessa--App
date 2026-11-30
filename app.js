@@ -7499,7 +7499,7 @@ function eraseDeviceNow(){
   ids.concat(['default']).forEach(function(rid){ try{ Persist.dropWs(rid); }catch(e){} });
   return Persist.saved().catch(function(){}).then(function(){
     return Promise.all(['pesa_backups_v1', 'pesa_bkfolder_v1'].map(function(n){ return new Promise(function(res){ try{ var r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = function(){ res(); }; setTimeout(res, 1500); }catch(e){ res(); } }); }));
-  }).then(function(){ try{ [localStorage, sessionStorage].forEach(function(st){ Object.keys(st).forEach(function(k){ if(k.indexOf('hosp:') !== 0) st.removeItem(k); }); }); }catch(e){} });   // Pesa Hospitality Namibia keeps its own records at this address (keys starting hosp:), so erasing the shop app never touches them
+  }).then(function(){ try{ [localStorage, sessionStorage].forEach(function(st){ Object.keys(st).forEach(function(k){ if(k.indexOf('hosp:') !== 0 && k.indexOf('rsi:') !== 0) st.removeItem(k); }); }); }catch(e){} });   // Pesa Hospitality Namibia keeps its own records at this address (keys starting hosp:) and so does RoyalStay Intelligence (keys starting rsi:), so erasing the shop app never touches them
 }
 function lastUserKey(){ return 'pesa_last_user_' + WS.id; }
 function wireLoginView(root){
@@ -20281,7 +20281,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.233';
+var APP_VERSION = '2026.10.234';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20590,6 +20590,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.234', items:[
+    'RoyalStay Intelligence, the hospitality app for lodges, guest houses, hotels, restaurants and bars, now opens at the same address under /royalstay/ with its own records, and erasing this device keeps them'
+  ]},
   { v:'2026.10.233', items:[
     'The company website of Mula Pride Technologies CC, the mother company of the Pesa family, is now published at /mula/ (the app no longer answers that address with its saved page)'
   ]},
