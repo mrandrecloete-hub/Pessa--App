@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Builds the Mula Pride Technologies CC website (static pages) into this folder. Run: python3 mula/build.py
 Edit the words here, not in the generated .html files. Contact details are in the CONFIG block."""
-import os, html, datetime
+import os, html, datetime, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from visuals import VIS
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CONFIG = dict(
     company='Mula Pride Technologies CC',
@@ -31,6 +33,9 @@ I = {
  'chat': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
  'layers': '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
  'arrow': '<path d="M5 12h14M13 6l6 6-6 6"/>',
+ 'globe': '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
+ 'phone': '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+ 'brush': '<path d="M18 3l3 3-9 9-3-3z"/><path d="M9 12c-3 0-5 2-5 5 0 2-1 3-2 4 4 1 9 0 9-5"/>',
 }
 def ic(name, cls=''):
     return '<span class="ico %s"><svg viewBox="0 0 24 24" aria-hidden="true">%s</svg></span>' % (cls, I[name])
@@ -68,12 +73,39 @@ def cta_band(title='Have an idea, a problem or a business to grow?', text='Tell 
 # ---------------------------------------------------------------- home
 CIRCUIT = '''<svg class="circuit" viewBox="0 0 1200 520" preserveAspectRatio="none" aria-hidden="true"><path class="r" d="M0 120H200L240 160H420L460 120H640"/><path class="g" d="M0 210H140L180 250H380L420 290H600"/><path class="r" d="M0 330H260L300 290H520"/><path class="g" d="M0 420H180L220 380H460L500 420H680"/><path class="r" d="M1200 90H980L940 130H800"/><path class="g" d="M1200 440H1040L1000 400H860"/></svg>'''
 services = [
- ('code', 'Software development', 'Web and mobile apps built for the way Namibian businesses really work: fast on a phone, usable offline, clear in plain language.', ['Custom business apps', 'Point of sale, stock and booking systems', 'Offline first design']),
+ ('globe', 'Website design and development', 'Business websites, landing pages and online price lists that look sharp, load fast and work well on a phone.', ['Company and brand websites', 'Online price lists and shop pages', 'Contact forms and search friendly pages']),
+ ('phone', 'App development', 'Installable apps for phone, tablet and till, built on the same engine as the Pesa family and ready for bad connections.', ['Web apps you install like any app', 'Offline first, in several languages', 'Phone, tablet and POS terminal screens']),
+ ('code', 'Software design and engineering', 'We turn how your business really works into clear screens, sound data and reports you can trust.', ['Process mapping and screen design', 'Dashboards, reports and data models', 'Connections to email, WhatsApp and accounting']),
  ('compass', 'Business and technology consultancy', 'We look at how your business runs today, find where time and money leak, and plan the practical steps to fix it.', ['Process and systems review', 'Digital roadmaps', 'Project management']),
  ('cpu', 'IT consulting and implementation', 'Choosing, setting up and connecting the right tools, then moving your data across safely.', ['Set up and data import', 'Accounting and reporting links', 'Backups and recovery planning']),
  ('shield', 'Licensing and intellectual property', 'We own, manage and license software and brands, so good ideas can reach many businesses without being copied.', ['Software licences for partners', 'Trademark and brand management', 'White label talks']),
+ ('brush', 'Brand and digital identity', 'A look and a voice your customers recognise, from the logo to the social media picture.', ['Logo and colour guidance', 'Social media and print pictures', 'Brand guide for your team']),
  ('users', 'Training and staff development', 'Hands on training so your team uses their tools with confidence. We keep records of who was trained, not certificates.', ['On site and online sessions', 'Written guides in plain language', 'Training records for your files']),
  ('life', 'Support and care', 'Help when you need it, updates that do not break your day, and honest advice when something should not be done.', ['Help desk', 'Updates and fixes', 'Check ups for your systems']),
+]
+# the detailed service pages: (anchor, number, eyebrow, title, intro, what you get, good for, picture)
+svc_more = [
+ ('websites', 'Website design', 'Websites that make a business look as good as it is.', 'A website is the shop window people check before they ever walk in or call. We design it around your customers, write it in plain language and build it to open quickly on a cheap phone with a weak signal.',
+  ['Company and brand websites with your logo, colours and story', 'Landing pages for a product, a launch or a special offer', 'Online price lists and shop pages that send orders straight to your phone or email', 'Clean, modern layouts that work on phone, tablet and desktop', 'Contact and booking forms, maps and links to WhatsApp', 'Search friendly pages, social sharing pictures and fast loading', 'Pages in English, Afrikaans and German where you need them', 'Help choosing and connecting your address (domain) and hosting'],
+  'Shops, lodges, restaurants, consultants, clinics, schools, builders and anyone who wants a serious online home.', 'website'),
+ ('apps', 'App development', 'Apps your team installs in seconds and uses all day.', 'We build web apps that install from the browser like any app, keep working when the connection drops and keep your records on your own devices. It is the same approach behind Pesa Retail and Pesa Hospitality, which you can open today.',
+  ['Installable apps for Android, iPhone, tablet and computer from one build', 'Offline first, so a bad signal never stops a sale, a booking or a count', 'Till and POS terminal screens, including a second screen for the customer', 'Sign in with roles, so staff only see what they should', 'Reports, receipts, invoices and PDF or WhatsApp sharing', 'Your own look: logo, colours and language', 'Updates that arrive by themselves, without breaking the day', 'Sample screens you can try before you commit'],
+  'Businesses with a daily routine that a paper book or a spreadsheet no longer handles: selling, booking, stock, jobs, members or deliveries.', 'apps'),
+ ('software', 'Software design', 'Clear design first, so the software fits the business.', 'Good software starts on paper. We map how work really flows, design the screens people will touch all day and plan the data and reports behind them, so what we build is simple to use and simple to keep.',
+  ['Process mapping: who does what, in which order, and where time is lost', 'Screen and flow design with clickable samples, before any building starts', 'Data design: what is stored, how it is named and how it is kept tidy', 'Dashboards and reports for owners, managers and accountants', 'Roles, approvals and a record of who changed what', 'Connections to email, WhatsApp and accounting tools', 'Test plans and a simple handover guide', 'Honest advice on what to build, what to buy and what to leave alone'],
+  'Owners with a big idea, a messy process or an old system that has to be replaced without stopping the business.', 'software'),
+ ('consultancy', 'Consultancy', 'Plain advice, practical steps.', 'We sit with you, look at how the business runs today and write down a short plan you can actually follow.',
+  ['Review of your processes, tools and costs', 'A digital roadmap in plain language with steps and rough costs', 'Choosing between building, buying and combining', 'Project management while the plan is carried out'], 'Owners deciding where to spend the next amount on technology.', 'consult'),
+ ('implementation', 'IT implementation', 'From a good tool to a working business.', 'The best tool does nothing until it is set up properly. We install, connect and move your data across, then check that everything adds up.',
+  ['Set up of shops, tills, devices and users', 'Import of stock, customers and balances from spreadsheets', 'Links to accounting, reporting and messaging', 'Backups and a written recovery plan'], 'Businesses switching from books, spreadsheets or an older system.', 'implement'),
+ ('licensing', 'Licensing and intellectual property', 'Good ideas, protected and shared.', 'We own the Pesa products and the know how behind them. Partners can use them under a licence, with clear terms on what is allowed.',
+  ['Software licences for partners and resellers', 'Brand and trademark management', 'White label discussions for suitable partners', 'Terms and records kept in order, with legal details to be confirmed with the relevant legal bodies, authorities and entities of Namibia'], 'Partners who want to offer Pesa under their own relationship, and creators with a product idea.', 'licence'),
+ ('brand', 'Brand and digital identity', 'A look people remember.', 'A strong brand makes a small business feel big. We help you settle on colours, a logo direction and a voice, then apply it everywhere.',
+  ['Logo and colour direction for your business', 'Social media and print pictures', 'A one page brand guide your whole team can follow', 'Matching app and website look'], 'New businesses and owners who want to look as professional as they are.', 'brand'),
+ ('training', 'Training', 'Confidence for your whole team.', 'People use tools well when they feel sure of them. We train in small groups, in plain language, and give you written guides to keep.',
+  ['On site and online sessions', 'Role based guides for owners, cashiers, managers and front desk', 'Practice with sample data, so mistakes cost nothing', 'Training records for your files (records, not certificates)'], 'Teams starting with a new system or welcoming new staff.', 'training'),
+ ('support', 'Support and care', 'Someone to call when it matters.', 'Even good software needs care. We answer questions, fix problems and keep your tools current.',
+  ['Help desk by message and email', 'Updates and fixes that do not break your day', 'Regular check ups of your systems and backups', 'Honest advice when something should not be done'], 'Every customer, from day one.', 'support'),
 ]
 def svc_cards(detail=False):
     out = ''
@@ -93,7 +125,7 @@ home = f'''
 <p class="rv d2" style="color:var(--muted)">Mula is Namibian slang for money. Pride is what we want every owner to feel about the business they built. That is the whole idea: tools that help real people look after their money and be proud of their work.</p>
 <a class="btn ghost rv d3" href="about.html">Read our story {sv('arrow')}</a></div>
 <div class="panel rv d1"><div class="facts"><div class="fact"><b class="r"><span data-count="2">2</span></b><span>products live today</span></div><div class="fact"><b class="gr"><span data-count="3">3</span></b><span>languages: English, Afrikaans and German</span></div><div class="fact"><b class="gr">Offline</b><span>ready, so a bad connection does not stop the day</span></div><div class="fact"><b class="r">Own</b><span>your records stay on your own devices</span></div></div></div></div></section>
-<section style="background:linear-gradient(180deg,transparent,rgba(255,255,255,.02),transparent)"><div class="wrap"><div class="head center"><span class="eyebrow rv">What we do</span><h2 class="h2 rv d1">Six ways we make business easier.</h2><p class="lead rv d2">From one app on one phone to the systems a whole team depends on.</p></div><div class="cards">{svc_cards()}</div><p class="center rv" style="margin-top:34px"><a class="btn ghost" href="services.html">See every service {sv('arrow')}</a></p></div></section>
+<section style="background:linear-gradient(180deg,transparent,rgba(255,255,255,.02),transparent)"><div class="wrap"><div class="head center"><span class="eyebrow rv">What we do</span><h2 class="h2 rv d1">Nine ways we make business easier.</h2><p class="lead rv d2">From one app on one phone to the systems a whole team depends on.</p></div><div class="cards">{svc_cards()}</div><p class="center rv" style="margin-top:34px"><a class="btn ghost" href="services.html">See every service {sv('arrow')}</a></p></div></section>
 <section><div class="wrap"><div class="head center"><span class="eyebrow rv">The Pesa family</span><h2 class="h2 rv d1">Products you can use today.</h2><p class="lead rv d2">Two apps, one family. Same engine, the same care, each built for its own kind of business.</p></div>
 <div class="prods">
 <article class="prod retail rv"><span class="tag">Live now</span><h3>Pesa Retail Namibia</h3><div class="slogan">Your Mula, Your Pride</div><p>The app for shops, spazas and general dealers. Sell, count stock, record credit, make invoices and see the day at a glance.</p><ul class="feats"><li>Point of sale with cash, card, wallet and split payments</li><li>Stock, suppliers, customers who owe, and invoices</li><li>VAT figures and accountant pages</li><li>Works offline, in English, Afrikaans and German</li></ul><div class="acts"><a class="btn green" href="{C['retail']}">Open Pesa Retail</a><a class="btn ghost" href="products.html#retail">Learn more</a></div></article>
@@ -131,10 +163,21 @@ about = f'''
 {cta_band('Want to build something with us?', 'Whether you need a system for your business or have an idea for the next product in the family, we would like to talk.', 'Contact us')}'''
 
 # ---------------------------------------------------------------- services
+
+def svc_block(i, row):
+    key, eb, title, intro, items, good, vis = row
+    big = i < 3
+    li = ''.join('<li>%s</li>' % x for x in items)
+    return ('<section id="%s" class="svc%s"><div class="wrap svc-grid %s"><div class="svc-text"><span class="eyebrow rv">%s</span><h2 class="h2 rv d1">%s</h2><p class="lead rv d2">%s</p>'
+            '<ul class="tick rv d2">%s</ul><p class="good rv d3"><b>Good for:</b> %s</p><a class="btn %s rv d3" href="contact.html">Talk to us about this %s</a></div>'
+            '<div class="svc-art rv d1"><div class="frame">%s</div></div></div></section>') % (key, ' big' if big else '', 'flip' if i % 2 else '', eb, title, intro, li, good, '' if big else 'ghost', sv('arrow'), VIS[vis]())
+svc_chips = '<section class="chipnav"><div class="wrap"><div class="jump rv">' + ''.join('<a href="#%s">%s</a>' % (r[0], r[1]) for r in svc_more) + '</div></div></section>'
+svc_sections = ''.join(svc_block(i, r) for i, r in enumerate(svc_more))
 engage = [('Project', 'A clear scope, a fixed price and a delivery date, for a defined piece of work.'), ('Retainer', 'A monthly arrangement for support, updates and advice when you need us regularly.'), ('Licence', 'Use our ready made products under a licence, with setup and training included.')]
 services_page = f'''
 <section class="phero"><div class="wrap"><div class="crumbs"><a href="index.html">Home</a> / Services</div><span class="eyebrow">Services</span><h1>What we can do for you.</h1><p class="lead">Practical help with software, systems and the people who use them.</p></div></section>
-<section><div class="wrap"><div class="cards">{svc_cards(True)}</div></div></section>
+{svc_chips}
+{svc_sections}
 <section style="background:linear-gradient(180deg,transparent,rgba(255,255,255,.02),transparent)"><div class="wrap"><div class="head center"><span class="eyebrow rv">Ways to work with us</span><h2 class="h2 rv d1">Pick what suits your business.</h2></div><div class="cards">{''.join('<article class="card %s rv d%d">%s<h3>%s</h3><p>%s</p></article>' % ('g' if i == 1 else '', i, ic(['layers','life','shield'][i], 'g' if i == 1 else ''), t, d) for i, (t, d) in enumerate(engage))}</div></div></section>
 <section><div class="wrap"><div class="head center"><span class="eyebrow rv">How we work</span><h2 class="h2 rv d1">Five steps, no surprises.</h2></div><div class="steps">
 <div class="step rv"><h3>Discover</h3><p>We listen and look at how the business really runs.</p></div><div class="step rv d1"><h3>Design</h3><p>A clear plan, a fixed scope and a simple price.</p></div><div class="step rv d2"><h3>Build</h3><p>Short rounds, so you see progress and can steer it.</p></div><div class="step rv d3"><h3>Launch</h3><p>Setup, data moved across and your team trained.</p></div><div class="step rv d3"><h3>Support</h3><p>Updates, help and honest advice as you grow.</p></div></div></div></section>
