@@ -5,8 +5,6 @@ module.exports = async function boot(p, opts){
   await p.goto('http://localhost:8933/index.html');
   await p.waitForSelector('#rcCompanyName');
   await p.fill('#rcCompanyName', opts.name || 'Test Bakery');
-  await p.fill('#rcOwnerName', opts.owner || 'Owner');
-  await p.fill('#rcOwnerEmail', opts.email || 'owner@test.com');
   await p.fill('#rcOwnerPassword', opts.pw || 'aaaa1111');
   await p.fill('#rcOwnerPassword2', opts.pw || 'aaaa1111');
   await p.click('#rcSubmit');
