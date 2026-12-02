@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220"><defs>
+<linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6a3a"/><stop offset=".45" stop-color="#1b2410"/><stop offset="1" stop-color="#050805"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8ffb0"/><stop offset=".5" stop-color="#B7FF00"/><stop offset="1" stop-color="#4d7a00"/></linearGradient>
+<filter id="g" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<ellipse cx="200" cy="200" rx="170" ry="12" fill="#B7FF00" opacity=".25" filter="url(#g)"/>
+<rect x="110" y="98" width="180" height="24" rx="12" fill="url(#b)"/>
+<g filter="url(#g)"><rect x="40" y="40" width="46" height="140" rx="14" fill="url(#m)" stroke="#B7FF00" stroke-opacity=".7" stroke-width="2"/><rect x="86" y="62" width="26" height="96" rx="9" fill="url(#m)" stroke="#B7FF00" stroke-opacity=".5" stroke-width="2"/>
+<rect x="314" y="40" width="46" height="140" rx="14" fill="url(#m)" stroke="#B7FF00" stroke-opacity=".7" stroke-width="2"/><rect x="288" y="62" width="26" height="96" rx="9" fill="url(#m)" stroke="#B7FF00" stroke-opacity=".5" stroke-width="2"/></g>
+<path d="M52 52h22M326 52h22" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/></svg>

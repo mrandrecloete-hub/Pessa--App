@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" role="img" aria-label="HomeGym Pro"><defs>
+<linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B7FF00"/><stop offset="1" stop-color="#00D26A"/></linearGradient>
+<linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".78"/></linearGradient>
+<filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g filter="url(#gl)">
+<path d="M260 22 L418 128 L384 128 L260 46 L136 128 L102 128 Z" fill="url(#r)"/>
+<path d="M260 46 L360 112 L336 112 L260 62 L184 112 L160 112 Z" fill="#B7FF00" opacity=".35"/>
+<rect x="286" y="62" width="30" height="34" rx="3" fill="#B7FF00" opacity=".9"/>
+<g fill="#050805"><rect x="291" y="67" width="9" height="10" rx="1"/><rect x="302" y="67" width="9" height="10" rx="1"/><rect x="291" y="79" width="9" height="10" rx="1"/><rect x="302" y="79" width="9" height="10" rx="1"/></g>
+</g>
+<text x="260" y="196" text-anchor="middle" font-family="Inter, 'Inter Display', Arial, Helvetica, sans-serif" font-weight="900" font-style="italic" font-size="78" letter-spacing="-2" fill="url(#t)" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity=".5">HOMEGYM</text>
+<g filter="url(#gl)">
+<text x="318" y="262" text-anchor="middle" font-family="Inter, 'Inter Display', Arial, Helvetica, sans-serif" font-weight="900" font-style="italic" font-size="84" letter-spacing="-2" fill="#B7FF00">PRO</text>
+<path d="M60 262 C 130 232, 190 238, 236 252 C 190 246, 130 250, 60 262 Z" fill="#B7FF00"/>
+</g>
+
+</svg>

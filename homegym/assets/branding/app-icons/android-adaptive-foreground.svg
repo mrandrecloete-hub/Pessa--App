@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d2a10"/><stop offset=".55" stop-color="#050a04"/><stop offset="1" stop-color="#000"/></linearGradient>
+<radialGradient id="halo"><stop offset="0" stop-color="#B7FF00" stop-opacity=".55"/><stop offset=".5" stop-color="#00D26A" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<linearGradient id="roof" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D4FF3D"/><stop offset="1" stop-color="#00D26A"/></linearGradient>
+<linearGradient id="sw" x1="0" x2="1"><stop offset="0" stop-color="#00D26A" stop-opacity="0"/><stop offset=".25" stop-color="#B7FF00"/><stop offset=".75" stop-color="#B7FF00"/><stop offset="1" stop-color="#00D26A" stop-opacity="0"/></linearGradient>
+<linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D4FF3D"/><stop offset=".5" stop-color="#00D26A"/><stop offset="1" stop-color="#B7FF00"/></linearGradient>
+<filter id="gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+
+<g clip-path="url(#c)">
+
+<circle cx="512" cy="430" r="430" fill="url(#halo)"/>
+<path d="M512 150 L800 350 L740 350 L512 192 L284 350 L224 350Z" fill="url(#roof)" filter="url(#gl)"/>
+<rect x="560" y="200" width="46" height="52" rx="5" fill="#B7FF00"/>
+<g fill="#050805"><rect x="568" y="208" width="14" height="16"/><rect x="586" y="208" width="14" height="16"/><rect x="568" y="228" width="14" height="16"/><rect x="586" y="228" width="14" height="16"/></g>
+
+<path d="M56 700 C 300 640, 724 640, 968 700 L968 968 L56 968Z" fill="#030503" opacity=".92"/>
+<path d="M90 744 C 330 690, 700 690, 934 744" fill="none" stroke="url(#sw)" stroke-width="10" stroke-linecap="round" filter="url(#gl)"/>
+<text x="512" y="812" text-anchor="middle" font-family="Inter, 'Inter Display', Arial, Helvetica, sans-serif" font-weight="900" font-style="italic" font-size="132" letter-spacing="-4" fill="#fff">HOMEGYM</text>
+<text x="590" y="926" text-anchor="middle" font-family="Inter, 'Inter Display', Arial, Helvetica, sans-serif" font-weight="900" font-style="italic" font-size="134" letter-spacing="-4" fill="#B7FF00" filter="url(#gl)">PRO</text>
+<path d="M56 56 H968 V380 C 700 300, 320 300, 56 380Z" fill="url(#gloss)"/>
+</g>
+
+</svg>
