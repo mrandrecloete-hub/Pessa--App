@@ -1,0 +1,44 @@
+/* Live workout visuals. Motion respects prefers-reduced-motion. */
+.view{position:absolute;inset:0;z-index:2;padding:54px 20px 0;display:none;flex-direction:column}
+.view.on{display:flex}
+.big{font-size:84px;font-weight:900;letter-spacing:-3px;line-height:1;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 30px rgba(183,255,0,.7)}
+.stage{position:relative;display:grid;place-items:center;margin:6px auto 0;width:236px;height:236px}
+.stage svg.rg{position:absolute;inset:0;filter:drop-shadow(0 0 12px rgba(183,255,0,.85))}
+.stage .mid{position:relative;text-align:center}
+.stage .lbl{font-size:12px;letter-spacing:3px;color:var(--lime);font-weight:700}
+.stage.rest svg.rg{filter:drop-shadow(0 0 12px rgba(0,210,106,.9))}
+.stage.rest .big{text-shadow:0 0 30px rgba(0,210,106,.8)}
+.segs{display:flex;gap:5px}.segs i{flex:1;height:6px;border-radius:9px;background:rgba(255,255,255,.09);position:relative;overflow:hidden}
+.segs i b{position:absolute;inset:0;width:0;background:linear-gradient(90deg,#00D26A,#B7FF00);box-shadow:0 0 10px rgba(183,255,0,.8)}
+.steps{margin:8px 0 0;padding-left:18px;color:var(--tx2);font-size:12.5px;line-height:1.5}
+.cdo{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.82);display:none;place-items:center;text-align:center}
+.cdo.on{display:grid}.cdo .n{font-size:200px;font-weight:900;color:var(--lime);text-shadow:0 0 60px rgba(183,255,0,.9);line-height:1}
+.stepper{display:flex;align-items:center;gap:12px}.stepper b{font-size:22px;min-width:36px;text-align:center;font-variant-numeric:tabular-nums}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:30;border-radius:30px 30px 0 0;padding:18px 20px 28px;background:linear-gradient(180deg,#141b0c,#050703);border-top:1px solid var(--bd2);box-shadow:0 -20px 50px rgba(0,0,0,.9),0 -4px 40px rgba(183,255,0,.15);transform:translateY(105%)}
+.sheet.on{transform:none}
+.sl{display:grid;grid-template-columns:90px 1fr 38px;align-items:center;gap:10px;margin:11px 0;font-size:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:9px;background:rgba(255,255,255,.12);outline:none;width:100%}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F2FFB0,#B7FF00);box-shadow:0 0 14px rgba(183,255,0,.9)}
+.sw{display:flex;justify-content:space-between;align-items:center;margin:11px 0;font-size:14px}
+.sw button{width:48px;height:28px;border-radius:99px;border:1px solid var(--bd2);background:#0a0e06;position:relative}
+.sw button::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#555}
+.sw button[aria-pressed=true]{background:rgba(183,255,0,.25)}.sw button[aria-pressed=true]::after{left:23px;background:var(--lime);box-shadow:0 0 12px var(--lime)}
+.badge{width:150px;margin:0 auto;display:block}
+.ph{font-size:12px;color:var(--tx3)}
+@media (prefers-reduced-motion:no-preference){
+ .cdo .n.pop{animation:pop .9s cubic-bezier(.2,.9,.2,1) both}
+ @keyframes pop{0%{transform:scale(1.7);opacity:0}25%{opacity:1}100%{transform:scale(.9);opacity:.2}}
+ .stage .big.tick{animation:tk .35s ease-out}
+ @keyframes tk{from{transform:scale(1.12)}}
+ .view.on.enter{animation:slide .45s cubic-bezier(.2,.8,.2,1)}
+ @keyframes slide{from{opacity:0;transform:translateX(26px)}}
+ .badge.in{animation:bdg 1s cubic-bezier(.2,1.4,.3,1) both}
+ @keyframes bdg{from{transform:scale(.2) rotate(-25deg);opacity:0}}
+ .orb.speak{animation:pulse 1s ease-in-out infinite}
+ .stage svg.rg circle.pr{transition:stroke-dashoffset .25s linear}
+}
+html{height:844px;overflow:hidden}
+.sheet{visibility:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s .35s}
+.sheet.on{visibility:visible;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.sheet,.sheet.on{transition:none}}
+html,body{overflow:clip}.view{overflow:hidden}
