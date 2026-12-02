@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "HomeGym Pro",
+    "slug": "homegym-pro",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/brand/icon.png",
+    "scheme": "homegympro",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#000000",
+    "ios": { "supportsTablet": false, "bundleIdentifier": "com.example.homegympro", "infoPlist": { "UIBackgroundModes": [] } },
+    "android": {
+      "package": "com.example.homegympro",
+      "adaptiveIcon": { "backgroundImage": "./assets/brand/android-background.png", "foregroundImage": "./assets/brand/android-foreground.png" },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": { "output": "static", "bundler": "metro" },
+    "plugins": [
+      "expo-router",
+      ["expo-splash-screen", { "backgroundColor": "#000000", "image": "./assets/brand/logo.png", "imageWidth": 220 }],
+      "expo-audio"
+    ],
+    "experiments": { "typedRoutes": true, "reactCompiler": true }
+  }
+}
