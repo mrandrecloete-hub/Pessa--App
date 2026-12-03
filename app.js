@@ -20289,7 +20289,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.236';
+var APP_VERSION = '2026.10.237';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20598,6 +20598,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.237', items:[
+    'Finance and HR now each open as a full screen dashboard with key figures and tool tiles'
+  ]},
   { v:'2026.10.236', items:[
     'Finance and HR are now at the top of the menu under a Departments heading'
   ]},
@@ -25824,6 +25827,30 @@ function dpMsg(toId, title, body){
     refs.messages.add({ to:toId, toName:tu ? tu.name : '', fromId:me.userId || '', fromName:me.name || '', kind:'message', urgent:false, title:title, body:body, readBy:{}, createdAt:new Date().toISOString() }); }catch(e){}
 }
 
+/* the full screen dashboard look shared by both departments */
+function dpDashStyle(){
+  if(document.getElementById('dpDashCss')) return;
+  var c = document.createElement('style'); c.id = 'dpDashCss';
+  c.textContent = '.overlay .sheet.dp-dash{width:100%;max-width:1100px;height:100%;max-height:100%;border-radius:0;overflow-y:auto;}' +
+    '.dp-dash .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;}' +
+    '.dp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px;}' +
+    '.dp-tile{text-align:left;border:1px solid var(--border);border-top:4px solid var(--primary);border-radius:16px;background:var(--surface);color:inherit;padding:14px 12px;cursor:pointer;font:inherit;}' +
+    '.dp-tile b{display:block;font-size:14.5px;margin-bottom:4px;}.dp-tile span{display:block;font-size:12px;color:var(--text-muted);}' +
+    '.dp-bars{display:flex;gap:8px;align-items:flex-end;height:110px;padding:8px 4px 0;}.dp-bars>div{flex:1;text-align:center;font-size:11px;color:var(--text-muted);}' +
+    '.dp-bars .c{display:flex;gap:3px;align-items:flex-end;justify-content:center;height:80px;}.dp-bars i{display:block;width:40%;max-width:18px;border-radius:4px 4px 0 0;}';
+  document.head.appendChild(c);
+}
+function dpDash(ov){ dpDashStyle(); var sh = ov.querySelector('.sheet'); if(sh) sh.classList.add('dp-dash'); }
+function dpTiles(attr, list){ return '<div class="dp-tiles">' + list.map(function(x){ return '<button class="dp-tile" type="button" ' + attr + '="' + x[0] + '"><b>' + tr(x[1]) + '</b><span>' + tr(x[2]) + '</span></button>'; }).join('') + '</div>'; }
+/* money in and out for the last seven days */
+function dpWeekChart(){
+  var t = todayKey(), rows = dpCashFlow(btAddDays(t, -6), t).rows, mx = Math.max.apply(null, rows.map(function(r){ return Math.max(r.inn, r.out); }).concat([1]));
+  var bar = function(v, col){ return '<i style="height:' + (v ? Math.max(3, Math.round(v * 80 / mx)) : 0) + 'px;background:' + col + ';"></i>'; };
+  return '<div class="section-title">' + tr('Money in and out, last 7 days') + '</div><div class="tillcard"><div class="dp-bars">' + rows.map(function(r){
+    return '<div title="' + esc(r.day + ': ' + fmtMoney(r.inn) + ' / ' + fmtMoney(r.out)) + '"><div class="c">' + bar(r.inn, 'var(--success)') + bar(r.out, 'var(--danger)') + '</div>' + esc(r.day.slice(8)) + '</div>'; }).join('') +
+    '</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">' + tr('Green is money in, red is money out.') + '</div></div>';
+}
+
 /* ================================ FINANCE ================================ */
 function dpPeriod(){
   var t = todayKey(), key = DP.period, from = dpMonthStart(t), to = t;
@@ -25889,7 +25916,7 @@ function openFinanceDept(){
   if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), bm = todayKey().slice(0, 7), over = dpBudgetRows(bm).filter(function(r){ return r.over; });
   var seg = [['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Dates']];
-  var html = '<div class="sheet-head"><h2>' + tr('Finance department') + '</h2></div>' +
+  var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' +
     '<div class="field"><label>' + tr('Period') + '</label><select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select></div>' +
     (DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
     '<div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</div>' +
@@ -25898,15 +25925,13 @@ function openFinanceDept(){
     '<div class="section-title">' + tr('Money position') + '</div><div class="stats">' + dpStat('Cash sales', fmtMoney(f.by.cash)) + dpStat('Card sales', fmtMoney(f.by.card)) + dpStat('Mobile wallet sales', fmtMoney(f.by.wallet)) + dpStat('Credit sales', fmtMoney(f.by.credit)) +
       dpStat('Customers owe you', fmtMoney(f.receivables), f.receivables > 0 ? 'var(--danger)' : '') + dpStat('You owe suppliers', fmtMoney(f.payables), f.payables > 0 ? 'var(--danger)' : '') + '</div>' +
     (over.length ? '<div class="banner" style="display:block;">' + esc(over.length + ' ' + tr('budget lines are over budget this month') + ': ' + over.slice(0, 3).map(function(r){ return r.cat; }).join(', ')) + '</div>' : '') +
-    '<div class="section-title">' + tr('Finance tools') + '</div><div class="rowlist">' +
-      [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
-       ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']].map(function(x){
-        return '<button class="row" type="button" data-fd="' + x[0] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr(x[1]) + '</div><div class="sub">' + tr(x[2]) + '</div></div></button>'; }).join('') + '</div>' +
-    '<div class="section-title">' + tr('Open another finance page') + '</div><div class="rowlist">' + DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); }).map(function(x){
-      return '<button class="row" type="button" data-fg="' + x[0] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr(x[1]) + '</div><div class="sub">' + tr(x[2]) + '</div></div></button>'; }).join('') + '</div>' +
+    dpWeekChart() +
+    '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
+       ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']]) +
+    '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="fdCsv" type="button">' + tr('Download this summary as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="fdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html);
+  var ov = openSheet(html); dpDash(ov);
   ov.querySelector('#fdClose').addEventListener('click', closeModal);
   ov.querySelector('#fdPeriod').addEventListener('change', function(){ DP.period = this.value; closeModal(); openFinanceDept(); });
   var fr = ov.querySelector('#fdFrom'), tt = ov.querySelector('#fdTo');
@@ -26046,12 +26071,17 @@ function openHrDept(){
   var tools = [['emp', 'Employees', 'Directory and HR profiles'], ['leave', 'Leave', pend.length ? pend.length + ' ' + tr('waiting for a decision') : 'Requests, approvals and balances'], ['att', 'Attendance and clock in', 'Who is on shift, hours and timesheets'],
     ['pay', 'Payroll and payslips', 'Monthly pay run (owner)'], ['perf', 'Performance', 'Staff performance and ratings'], ['rec', 'Staff records', 'Notes, training, commendations, warnings'],
     ['cal', 'Calendar', 'Public holidays, events and leave'], ['rep', 'HR reports', 'Downloads as CSV'], ['set', 'HR settings', 'Leave days for each year']];
-  var html = '<div class="sheet-head"><h2>' + tr('HR department') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
+  var shift = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; });
+  var names = function(list){ return list.map(function(l){ var u = dpUser(l.userId); return (u && u.name) || l.userName || ''; }).filter(Boolean).join(', ') || tr('Nobody'); };
+  var html = '<div class="sheet-head"><h2>' + tr('HR dashboard') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
     (soon.length ? '<div class="banner" style="display:block;">' + tr('Contracts ending within 30 days') + ': ' + esc(soon.map(function(u){ return u.name + ' (' + dpHr(u).contractEnd + ')'; }).join(', ')) + '</div>' : '') +
-    '<div class="rowlist" style="margin-top:12px;">' + tools.filter(function(x){ return x[0] !== 'pay' || isOwner(); }).map(function(x){ return '<button class="row" type="button" data-hd="' + x[0] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr(x[1]) + '</div><div class="sub">' + tr(x[2]) + '</div></div></button>'; }).join('') + '</div>' +
+    '<div class="section-title">' + tr('Today') + '</div><div class="tillcard"><div class="tillrow"><span class="l">' + tr('On shift now') + '</span><span class="v">' + esc(names(shift)) + '</span></div>' +
+      '<div class="tillrow"><span class="l">' + tr('On leave today') + '</span><span class="v">' + esc(names(onLeave)) + '</span></div>' +
+      '<div class="tillrow"><span class="l">' + tr('Leave waiting for a decision') + '</span><span class="v">' + esc(names(pend)) + '</span></div></div>' +
+    '<div class="section-title">' + tr('HR tools') + '</div>' + dpTiles('data-hd', tools.filter(function(x){ return x[0] !== 'pay' || isOwner(); })) +
     '<div class="banner" style="display:block;">' + tr('Personal data, leave days and how long records are kept are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="hdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html);
+  var ov = openSheet(html); dpDash(ov);
   ov.querySelector('#hdClose').addEventListener('click', closeModal);
   ov.querySelectorAll('[data-hd]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-hd'); closeModal();
     if(k === 'emp') openEmployeesSheet(); else if(k === 'leave') openLeaveSheet(); else if(k === 'att') openAttendanceSheet(); else if(k === 'pay') openPayrollSheet(); else if(k === 'perf') openStaffPerfSheet();
