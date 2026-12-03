@@ -582,10 +582,12 @@ var Store = (function(){
     else if(all !== Persist.data()) Persist.replaceAll(all);
     else Object.keys(all).forEach(function(cp){ Object.keys(all[cp] || {}).forEach(function(id){ Persist.touch(cp, id); }); });
   }
-  var bigTimers = {};
+  var bigTimers = {}, held = {};
   function localNotify(collPath){
     var subList = subs[collPath];
     if(!subList) return;
+    // during a bulk upload the product list is rebuilt once at the end, not after every batch (see releaseHeld)
+    if(BULK_HOLD && /(^|__)products$/.test(collPath)){ held[collPath] = 1; return; }
     // very large collections (tens of thousands of records) coalesce rapid-fire writes into one refresh
     var coll0 = Persist.data()[collPath];
     if(coll0 && Object.keys(coll0).length > 2000 && !localNotify._now){
@@ -597,6 +599,12 @@ var Store = (function(){
     var coll = all[collPath] || {};
     var docs = Object.keys(coll).map(function(id){ return {id:id, data:coll[id]}; });
     subList.forEach(function(cb){ cb(docs); });
+  }
+  function releaseHeld(){
+    if(BULK_HOLD) return;
+    var paths = Object.keys(held); held = {};
+    localNotify._now = true;
+    try{ paths.forEach(localNotify); }finally{ localNotify._now = false; }
   }
   function localNotifyDoc(path){
     var subList = subs[path];
@@ -795,7 +803,7 @@ var Store = (function(){
       return Promise.resolve();
     },
     setGuard: function(fn){ guardFn = fn; },
-    raw: { read: localReadAll, write: localWriteAll, notify: localNotify, notifyDoc: localNotifyDoc, touch: Persist.touch }
+    raw: { releaseHeld: releaseHeld, read: localReadAll, write: localWriteAll, notify: localNotify, notifyDoc: localNotifyDoc, touch: Persist.touch }
   };
 })();
 
@@ -9960,12 +9968,12 @@ function fixNamePrices(){
     (async function(){
       try{
         for(var i=0;i<rows.length;i+=1500){ await refs.products.setMany(rows.slice(i,i+1500)); await new Promise(function(r){ setTimeout(r,0); }); }
-        BULK_HOLD = wasBulk;
+        BULK_HOLD = wasBulk; Store.raw.releaseHeld();
         try{ logAudit('update','product','bulk','Moved prices out of '+rows.length+' product names'); }catch(e){}
         try{ await Persist.saved(); }catch(e){}
         _npCache = { ref:null, list:[] }; render();
         toast(rows.length.toLocaleString()+' '+tr('products fixed'));
-      }catch(err){ BULK_HOLD = wasBulk; console.warn(err); toast(tr('Stopped part way. Try again to finish.')); render(); }
+      }catch(err){ BULK_HOLD = wasBulk; Store.raw.releaseHeld(); console.warn(err); toast(tr('Stopped part way. Try again to finish.')); render(); }
     })();
   });
 }
@@ -10009,6 +10017,23 @@ function parseCsvLine(line){
   }
   result.push(cur);
   return result.map(function(s){ return s.trim().replace(/^"|"$/g,''); });
+}
+
+// reads a very large file a piece at a time so the screen keeps responding
+async function parseCsvInPieces(text, onProgress){
+  var lines = String(text||'').split(/\r?\n/).filter(function(l){ return l.trim().length>0; });
+  var STEP = 4000;
+  if(lines.length <= STEP + 1) return parseCsvText(text);
+  var head = /name|product|item/i.test(parseCsvLine(lines[0]).join('\n')) ? lines[0] + '\n' : '';
+  var rows = [], skipped = 0;
+  for(var i = head ? 1 : 0; i < lines.length; i += STEP){
+    var res = parseCsvText(head + lines.slice(i, i + STEP).join('\n'));
+    for(var j = 0; j < res.rows.length; j++) rows.push(res.rows[j]);
+    skipped += res.skipped;
+    if(onProgress) onProgress(Math.min(lines.length, i + STEP), lines.length);
+    await new Promise(function(r){ setTimeout(r, 0); });
+  }
+  return { rows:rows, skipped:skipped };
 }
 
 function parseCsvText(text){
@@ -10055,9 +10080,10 @@ function parseCsvText(text){
 function handleCsvImport(file, statusEl){
   statusEl.innerHTML = '<div class="banner">Reading file…</div>';
   var reader = new FileReader();
-  reader.onload = function(){
+  reader.onload = async function(){
     try{
-      var res = parseCsvText(String(reader.result||''));
+      var res = await parseCsvInPieces(String(reader.result||''), function(done, all){ statusEl.innerHTML = '<div class="banner">Reading file… '+Math.round(done/all*100)+'%</div>'; });
+      if(!statusEl.isConnected) return;   // the sheet was closed while the file was being read
       if(res.rows.length===0){
         statusEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>No products found in that file.</span></div>';
         return;
@@ -10166,7 +10192,7 @@ function commitBulkRows(){
   });
   var total = addList.length + updList.length;
   var all = addList.concat(updList);
-  var CH = 1500, done = 0;
+  var CH = 500, done = 0;
   function status(){ if(commitBtn) commitBtn.textContent = 'Saving '+done.toLocaleString()+' of '+total.toLocaleString()+'…'; }
   // the screen would otherwise redraw after every batch; hold it until the end
   var wasBulk = BULK_HOLD; BULK_HOLD = true;
@@ -10177,7 +10203,7 @@ function commitBulkRows(){
         done = Math.min(all.length, i+CH); status();
         await new Promise(function(r){ setTimeout(r, 0); });
       }
-      BULK_HOLD = wasBulk;
+      BULK_HOLD = wasBulk; Store.raw.releaseHeld();
       if(commitBtn) commitBtn.textContent = 'Saving to this device…';
       try{
         var mvQ = 0, mvC = 0, mvR = 0;
@@ -10192,7 +10218,7 @@ function commitBulkRows(){
       toast(addList.length.toLocaleString()+' added'+(updList.length?', '+updList.length.toLocaleString()+' updated':'')+(skipped?', '+skipped.toLocaleString()+' skipped (already in your stock)':''));
       render();
     }catch(err){
-      BULK_HOLD = wasBulk;
+      BULK_HOLD = wasBulk; Store.raw.releaseHeld();
       console.warn(err);
       toast('Stopped after '+done.toLocaleString()+' products, try again to finish');
       if(commitBtn){ commitBtn.disabled = false; commitBtn.textContent = 'Add ' + rows.length.toLocaleString() + ' products'; }
@@ -20427,7 +20453,7 @@ async function postStockTake(take, counts, c){
   var wasHold = BULK_HOLD; BULK_HOLD = true;
   try{
     for(var i=0; i<changes.length; i+=1500){ await refs.products.setMany(changes.slice(i, i+1500)); await new Promise(function(r){ setTimeout(r, 0); }); }
-  } finally { BULK_HOLD = wasHold; }
+  } finally { BULK_HOLD = wasHold; Store.raw.releaseHeld(); }
   await Persist.saved();
   await refs.stockTakes.doc(take.id).update({ status:'posted', postedAt:now, postedBy:State.session ? State.session.name : '', counts:counts,
     summary:s, before:{ at:now, items:cur.items, qty:cur.qty, cost:cur.cost, retail:cur.retail }, after:after,
@@ -20476,7 +20502,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.266';
+var APP_VERSION = '2026.10.267';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20794,6 +20820,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.267', items:[
+    'Very large product files, up to 100,000 products in our test, now import faster and the screen keeps responding while the file is read and saved.'
+  ] },
   { v:'2026.10.266', items:[
     'Pesa no longer signs you out by itself. You stay signed in until you press Log out. The owner can still switch on automatic sign out in Security check.'
   ] },
