@@ -14316,6 +14316,48 @@ function launcherHtml(){
   h += tile('settings', GEAR_ICON_SMALL, 'Settings', 'd');
   return h + '</div>';
 }
+/* ---- dashboard graphs: still pictures (no animation), drawn only from saved records ---- */
+var DG_CSS = '<style>.dg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px;}' +
+  '.dg-card{border:1px solid var(--border);border-radius:18px;padding:16px;background:linear-gradient(160deg,var(--surface),var(--surface-3));min-width:0;}' +
+  '.dg-h{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.85;}.dg-big{font-size:24px;font-weight:800;margin:4px 0 2px;}.dg-sub{font-size:12px;color:var(--text-muted);}' +
+  '.dg-trend{display:block;width:100%;height:130px;margin-top:10px;}.dg-x{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px;}' +
+  '.dg-ring{display:flex;align-items:center;gap:16px;margin-top:12px;}.dg-ring svg{width:118px;height:118px;flex:0 0 118px;}' +
+  '.dg-leg{flex:1;min-width:0;font-size:12.5px;}.dg-leg div{display:flex;align-items:center;gap:8px;padding:3px 0;}.dg-leg i{width:10px;height:10px;border-radius:3px;flex:0 0 10px;}.dg-leg span{flex:1;}' +
+  '.dg-rank{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;margin-right:2px;font-size:11px;font-weight:800;background:#F2C25A;color:#2a1c00;flex:0 0 22px;}' +
+  '.dg-top .bfill{background:linear-gradient(90deg,#2BD4A0,#F2C25A);}.dg-top .btrack{height:12px;border-radius:7px;}.dg-top .bfill{border-radius:7px;}</style>';
+function dgRing(parts, middle, label){
+  var total = parts.reduce(function(a, p){ return a + p.v; }, 0), at = 0;
+  var arcs = total > 0 ? parts.filter(function(p){ return p.v > 0; }).map(function(p){
+    var len = p.v / total * 100, a = '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + p.c + '" stroke-width="6" stroke-dasharray="' + len.toFixed(2) + ' ' + (100 - len).toFixed(2) + '" stroke-dashoffset="' + (25 - at).toFixed(2) + '"/>';
+    at += len; return a; }).join('') : '';
+  return '<div class="dg-ring"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc(label) + '"><circle cx="21" cy="21" r="15.915" fill="none" stroke="rgba(128,160,150,.25)" stroke-width="6"/>' + arcs +
+    '<text x="21" y="23.5" text-anchor="middle" font-size="7.5" font-weight="800" fill="currentColor">' + esc(middle) + '</text></svg><div class="dg-leg">' +
+    parts.map(function(p){ return '<div><i style="background:' + p.c + '"></i><span>' + esc(p.t) + '</span><b class="num">' + p.show + '</b></div>'; }).join('') + '</div></div>';
+}
+function dashGraphsHtml(monthSales, lowCount){
+  var days = lastNDaysTotals(State.sales, 30), sum = days.reduce(function(a, d){ return a + d.total; }, 0);
+  var max = Math.max.apply(null, days.map(function(d){ return d.total; }).concat([1])), W = 300, H = 110;
+  var pts = days.map(function(d, i){ return (i * W / (days.length - 1)).toFixed(1) + ',' + (H - 6 - Math.max(0, d.total) / max * (H - 16)).toFixed(1); });
+  var trend = '<div class="dg-card" id="dgTrend" style="margin-top:16px;"><div class="dg-h">' + tr('Sales, last 30 days') + '</div><div class="dg-big num">' + fmtMoney(sum) + '</div>' +
+    '<div class="dg-sub">' + (sum > 0 ? tr('Best day') + ': ' + fmtMoney(max) : tr('Your graph fills in as you make sales.')) + '</div>' +
+    '<svg class="dg-trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(tr('Sales, last 30 days')) + '"><defs><linearGradient id="dgFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2BD4A0" stop-opacity=".55"/><stop offset="1" stop-color="#2BD4A0" stop-opacity="0"/></linearGradient></defs>' +
+    [0.25, 0.5, 0.75].map(function(g){ return '<line x1="0" x2="' + W + '" y1="' + (H * g) + '" y2="' + (H * g) + '" stroke="rgba(128,160,150,.22)" stroke-width="1" vector-effect="non-scaling-stroke"/>'; }).join('') +
+    '<polygon points="0,' + H + ' ' + pts.join(' ') + ' ' + W + ',' + H + '" fill="url(#dgFill)"/><polyline points="' + pts.join(' ') + '" fill="none" stroke="#2BD4A0" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>' +
+    '<div class="dg-x"><span>' + tr('30 days ago') + '</span><span>' + tr('Today') + '</span></div></div>';
+  var by = { cash:0, card:0, wallet:0, credit:0, other:0 };
+  monthSales.forEach(function(s){ salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'other'] += q.amount; }); });
+  var paid = [['cash', 'Cash', '#2BD4A0'], ['card', 'Card', '#4FA8FF'], ['wallet', 'Mobile wallet', '#F2C25A'], ['credit', 'Credit', '#FF7A6B'], ['other', 'Other', '#B58CFF']]
+    .filter(function(x){ return x[0] !== 'other' || by.other > 0; }).map(function(x){ var v = Math.max(0, by[x[0]]); return { t:tr(x[1]), c:x[2], v:v, show:fmtMoney(by[x[0]]) }; });
+  var paidTotal = paid.reduce(function(a, p){ return a + p.v; }, 0), lead = paid.slice().sort(function(a, b){ return b.v - a.v; })[0];
+  var known = State.products.filter(function(p){ return p.stockQty != null; }), out = known.filter(function(p){ return p.stockQty <= 0; }).length;
+  var low = Math.max(0, lowCount - out), good = Math.max(0, known.length - low - out);
+  var rings = '<div class="dg-grid"><div class="dg-card" id="dgPay"><div class="dg-h">' + tr('How customers paid this month') + '</div>' +
+      dgRing(paid, paidTotal > 0 ? Math.round(lead.v / paidTotal * 100) + '%' : '0%', tr('How customers paid this month')) + '</div>' +
+    '<div class="dg-card" id="dgStock"><div class="dg-h">' + tr('Stock health') + '</div>' +
+      dgRing([{ t:tr('Healthy'), c:'#2BD4A0', v:good, show:String(good) }, { t:tr('Running low'), c:'#F2C25A', v:low, show:String(low) }, { t:tr('Out of stock'), c:'#FF7A6B', v:out, show:String(out) }],
+        known.length ? Math.round(good / known.length * 100) + '%' : '0%', tr('Stock health')) + '</div></div>';
+  return DG_CSS + trend + rings;
+}
 function renderDashboard(){
   if(!State.ready.sales || !State.ready.expenses || !State.ready.products || !State.ready.customers){
     return '<div class="empty">Loading your shop…</div>';
@@ -14420,10 +14462,13 @@ function renderDashboard(){
   }
   html += '</div>';
 
+  /* ---- graphs ---- */
+  html += dashGraphsHtml(monthSales, lowStockProducts.length);
+
   /* ---- top sellers ---- */
-  html += '<div class="section-title">'+tr('Top sellers this month')+'</div><div class="card pad">' +
+  html += '<div class="section-title">'+tr('Top sellers this month')+'</div><div class="card pad dg-top">' +
     (top.length===0 ? '<div style="color:var(--text-muted);font-size:13px;">No sales yet this month.</div>' :
-      top.map(function(t){ return '<div class="barrow"><div class="bl">'+esc(t.name)+'</div><div class="btrack"><div class="bfill" style="width:'+(t.v/topMax*100)+'%"></div></div><div class="bv num">'+fmtMoney(t.v)+'</div></div>'; }).join('')) +
+      top.map(function(t, i){ return '<div class="barrow"><span class="dg-rank">'+(i+1)+'</span><div class="bl">'+esc(t.name)+'</div><div class="btrack"><div class="bfill" style="width:'+(t.v/topMax*100)+'%"></div></div><div class="bv num">'+fmtMoney(t.v)+'</div></div>'; }).join('')) +
   '</div>';
 
   /* ---- sales insights (collapsible) ---- */
@@ -20429,7 +20474,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.260';
+var APP_VERSION = '2026.10.261';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20747,6 +20792,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.261', items:[
+    'New dashboard graphs: sales over the last 30 days, how customers paid this month, stock health, and ranked top sellers.'
+  ] },
   { v:'2026.10.260', items:[
     'The dashboard no longer repeats Invoicing, Reports and Data. Use Invoices and Reports in the menu, and Export all data in Settings.'
   ] },
