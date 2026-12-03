@@ -5949,6 +5949,11 @@ function checkAuthAndRoute(){
   }
   if(!State.session){ showAuthScreen(signedOutPending ? 'signedout' : 'login'); return; }
   signedOutPending = false;
+  var _tu = State.users.find(function(x){ return x.id === State.session.userId; });
+  if(_tu && _tu.mustChange){
+    if(tempExpired(_tu)){ State.session = null; clearSessionLocal(); showAuthScreen('login'); toast(tr('That temporary login has expired. Ask your employer for a new one.')); return; }
+    showTempChange(_tu); return;
+  }
   if(!getConsent(State.session.userId)){ showConsentScreen(); return; }
   if(_bioLockPending && bioEnrolled(State.session.userId) && bioLockOn(State.session.userId) && bioSupported()){ showBioLock(); return; }
   _bioLockPending = false;
@@ -6355,6 +6360,71 @@ function wireRegisterCompany(root){
 /* ============================== EMPLOYEE ACCOUNTS: invite, sign up, personal dashboard ============================== */
 function newInviteCode(){ var c; do{ c = String(Math.floor(100000 + Math.random()*900000)); }while(State.users.some(function(u){ return u.inviteCode === c; })); return c; }
 function nextEmployeeNo(){ return 'E' + String(State.users.filter(function(u){ return u.employeeNo; }).length + 1).padStart(3,'0'); }
+/* ---- temporary logins sent by email ----
+   The employee gets a username and a one time password (a PIN for cashiers) through the owner's own EmailJS account.
+   Only the hash is stored, it lasts 7 days, and it must be changed at the first sign in before anything opens. */
+var TEMP_DAYS = 7;
+function randPick(set, n){ var a = new Uint32Array(n), o = ''; crypto.getRandomValues(a); for(var i = 0; i < n; i++) o += set.charAt(a[i] % set.length); return o; }
+function tempSecret(role){
+  if(role === 'cashier'){ var p; do{ p = randPick('0123456789', 4); }while(/^(\d)\1+$/.test(p) || p === '1234' || p === '4321'); return p; }
+  return randPick('ABCDEFGHJKLMNPQRSTUVWXYZ', 3) + randPick('abcdefghijkmnpqrstuvwxyz', 4) + randPick('23456789', 3) + randPick('!#@%', 1);
+}
+function newUsername(name){
+  var base = String(name || '').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'staff', u;
+  do{ u = base + randPick('0123456789', 3); }while(State.users.some(function(x){ return x.username === u; }));
+  return u;
+}
+function tempExpired(u){ return !!(u && u.mustChange && u.tempExpires && new Date(u.tempExpires) < new Date()); }
+function tempLoginMessage(u, secret){
+  var co = State.company || {}, what = u.role === 'cashier' ? 'PIN' : 'password';
+  return 'Hi ' + u.name + ', you have been added to ' + (co.tradingName || co.companyName || 'our shop') + ' on Pesa as ' + (u.jobTitle || ROLE_LABELS[u.role] || u.role) + '.\n\nUsername: ' + u.username + '\nTemporary ' + what + ': ' + secret +
+    '\n\nOpen ' + appUrl() + ' on the shop device, or on your own device after your employer has connected it to the business. Tap "Sign in with a username". You will be asked to choose your own ' + what + ' straight away.\nThe temporary ' + what + ' stops working after ' + TEMP_DAYS + ' days. Do not share it.';
+}
+async function sendTempLogin(u, secret){
+  var msg = tempLoginMessage(u, secret), co = State.company || {};
+  var r = await emailSendNow(u.email, 'Your Pesa sign in for ' + (co.tradingName || co.companyName || 'our shop'), msg);
+  logAudit('other', 'security', u.id, (r.ok ? 'Temporary login emailed to ' : 'Temporary login email failed for ') + u.name);
+  openTempResult(u, secret, r);
+}
+function openTempResult(u, secret, r){
+  var why = { not_configured:'Email sending is not set up on this device. Set it up in Settings under Email alerts.', daily_limit:'This device has reached its limit of emails for today.', network:'There is no internet connection.', failed:'The email service did not accept the message.' };
+  var html = '<div class="sheet-head"><h2>' + tr(r.ok ? 'Login sent' : 'Login not sent') + '</h2></div>' +
+    '<div class="banner" style="display:block;">' + (r.ok ? esc(tr('The username and temporary login were sent to') + ' ' + u.email + '. ' + tr('Ask them to check their spam folder too.'))
+      : esc(tr(why[r.reason] || why.failed) + ' ' + tr('The account is saved. Try again, or give the details to the employee yourself.'))) + '</div>' +
+    '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Username') + '</span><span class="v" id="tlUser">' + esc(u.username) + '</span></div></div>' +
+    (r.ok ? '' : '<div class="actions"><button class="btn btn-primary btn-block" id="tlRetry" type="button">' + tr('Try sending again') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="tlCopy" type="button">' + tr('Copy message') + '</button></div>') +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="tlDone" type="button">' + tr('Done') + '</button></div>';
+  closeModal(); var ov = openSheet(html, { center:true });
+  ov.querySelector('#tlDone').addEventListener('click', function(){ closeModal(); openTeamSheet(); });
+  var rt = ov.querySelector('#tlRetry'); if(rt) rt.addEventListener('click', function(){ rt.disabled = true; sendTempLogin(u, secret); });
+  var cp = ov.querySelector('#tlCopy'); if(cp) cp.addEventListener('click', function(){ try{ navigator.clipboard.writeText(tempLoginMessage(u, secret)).then(function(){ toast(tr('Message copied')); }); }catch(e){ toast(tr('Could not copy')); } });
+}
+function showTempChange(u){
+  var authEl = document.getElementById('authScreen'); document.getElementById('app').style.display = 'none'; authEl.style.display = 'flex';
+  if(authEl.querySelector('[data-temp="' + u.id + '"]')) return;   // already showing: keep what is being typed
+  try{ closeModal(); }catch(e){}
+  var isCash = u.role === 'cashier', co = State.company || {};
+  var inp = function(id){ return '<input id="' + id + '" type="password" autocomplete="new-password"' + (isCash ? ' inputmode="numeric" maxlength="4"' : '') + '>'; };
+  authEl.innerHTML = '<div class="authcard" data-temp="' + u.id + '"><div class="authbrand"><div class="brandmark"></div><h1>' + esc(co.tradingName || co.companyName || 'Pesa') + '</h1><p>' + tr(isCash ? 'Choose your own PIN' : 'Choose your own password') + '</p></div><div class="authbox">' +
+    '<div class="banner" style="display:block;">' + tr('You signed in with a temporary login. Choose your own before you carry on.') + '</div>' +
+    '<div class="field"><label>' + tr(isCash ? 'Choose a 4-digit PIN' : 'Choose a password') + '</label>' + inp('tcNew') + '</div>' +
+    '<div class="field"><label>' + tr(isCash ? 'Confirm PIN' : 'Confirm password') + '</label>' + inp('tcNew2') + '</div><div id="tcErr"></div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block" id="tcSave" type="button">' + tr('Save and continue') + '</button></div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="tcOut" type="button">' + tr('Sign out') + '</button></div></div></div>';
+  authEl.querySelector('#tcOut').addEventListener('click', function(){ State.session = null; clearSessionLocal(); showAuthScreen('login'); });
+  authEl.querySelector('#tcSave').addEventListener('click', async function(){
+    function fail(m){ authEl.querySelector('#tcErr').innerHTML = '<div class="banner">' + ICONS.warn + '<span>' + esc(m) + '</span></div>'; }
+    var a = authEl.querySelector('#tcNew').value, b = authEl.querySelector('#tcNew2').value;
+    if(isCash && !/^\d{4}$/.test(a)) return fail(tr('PIN must be exactly 4 digits.'));
+    if(!isCash && pwProblem(a)) return fail(pwProblem(a));
+    if(a !== b) return fail(tr('The two entries do not match.'));
+    if(await pwCheck(a, u.passHash)) return fail(tr('Choose something different from the temporary one.'));
+    var patch = { passHash:await pwHash(a), mustChange:false, tempExpires:'', joinedAt:new Date().toISOString() };
+    refs.users.doc(u.id).update(patch); Object.assign(u, patch);
+    logAudit('update', 'security', u.id, u.name + ' replaced their temporary login');
+    authEl.innerHTML = ''; checkAuthAndRoute();
+  });
+}
 function appUrl(){ return location.href.split('#')[0].split('?')[0]; }
 function inviteMessage(u){
   var co = State.company || {};
@@ -7504,6 +7574,7 @@ function renderLoginHtml(){
     '<div class="authbox">' +
       '<div class="section-title">'+tr('Who’s working?')+'</div>' +
       (tiles || '<div class="banner">'+ICONS.warn+'<span>'+tr('No staff accounts yet.')+'</span></div>') +
+      (State.users.some(function(u){ return u.username && u.active !== false; }) ? '<div class="actions"><button class="btn btn-ghost btn-block" id="loginByName" type="button">' + tr('Sign in with a username') + '</button></div><div id="loginNameBox"></div>' : '') +
       '<div id="loginUnlockBox"></div>' +
       otherBusinessesHtml(tr('Other businesses on this device')) +
     '</div>' + newHereHtml() +
@@ -7591,6 +7662,24 @@ function lastUserKey(){ return 'pesa_last_user_' + WS.id; }
 function wireLoginView(root){
   var selectedId = null;
   var es = root.querySelector('#empSignupBtn'); if(es) es.addEventListener('click', function(){ showAuthScreen('employee'); });
+  var bn = root.querySelector('#loginByName'); if(bn) bn.addEventListener('click', function(){
+    var box = root.querySelector('#loginNameBox'); root.querySelector('#loginUnlockBox').innerHTML = '';
+    box.innerHTML = '<div class="field"><label>' + tr('Username') + '</label><input id="lnUser" autocapitalize="none" autocomplete="username"></div><div class="field"><label>' + tr('Password or PIN') + '</label><input id="lnPass" type="password" autocomplete="current-password"></div><div id="lnErr"></div><div class="actions"><button class="btn btn-primary btn-block" id="lnGo" type="button">' + tr('Sign in') + '</button></div>';
+    box.querySelector('#lnUser').focus();
+    function fail(m){ box.querySelector('#lnErr').innerHTML = '<div class="banner">' + ICONS.warn + '<span>' + esc(m) + '</span></div>'; }
+    function go(){
+      var name = box.querySelector('#lnUser').value.trim().toLowerCase(), val = box.querySelector('#lnPass').value; if(!name || !val) return;
+      var u = State.users.find(function(x){ return x.username === name && x.active !== false && !x.pending; }), key = u ? u.id : 'username';
+      var lock = authLockText(key); if(lock) return fail(lock);
+      (u ? pwCheck(val, u.passHash) : Promise.resolve(false)).then(function(ok){
+        if(!ok){ authFailed(key, u ? u.name : 'username sign in'); box.querySelector('#lnPass').value = ''; return fail(authLockText(key) || tr('The username or password is not right.')); }
+        if(tempExpired(u)) return fail(tr('That temporary login has expired. Ask your employer for a new one.'));
+        authOk(u.id); State.session = { userId:u.id, name:u.name, role:u.role }; _bioLockPending = false; saveSessionLocal(u.id); checkAuthAndRoute();
+      });
+    }
+    box.querySelector('#lnGo').addEventListener('click', go);
+    box.querySelector('#lnPass').addEventListener('keydown', function(e){ if(e.key === 'Enter') go(); });
+  });
   wireBusinessSwitcher(root);
   root.querySelectorAll('[data-staff]').forEach(function(tile){
     tile.addEventListener('click', function(){
@@ -7632,8 +7721,9 @@ function wireLoginView(root){
         if(lockTxt){ errEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>'+esc(lockTxt)+'</span></div>'; passInput.value=''; return; }
         unlockBtn.disabled = true;
         pwCheck(val, u.passHash).then(function(okPw){
+          if(okPw && tempExpired(u)){ unlockBtn.disabled = false; errEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>'+esc(tr('That temporary login has expired. Ask your employer for a new one.'))+'</span></div>'; return; }
           if(okPw){
-            authOk(u.id); pwUpgrade(u, val);
+            authOk(u.id); if(!u.mustChange) pwUpgrade(u, val);
             State.session = { userId:u.id, name:u.name, role:u.role };
             _bioLockPending = false;
             saveSessionLocal(u.id);
@@ -7743,17 +7833,18 @@ function openStaffSheet(user){
     '<option value="cashier" '+(!user||user.role==='cashier'?'selected':'')+'>'+tr('Cashier')+'</option>' +
     '<option value="stockclerk" '+(user&&user.role==='stockclerk'?'selected':'')+'>'+tr('Stock clerk')+'</option>' +
     ['hr','finance'].map(function(k){ return (canPickManager || (user && user.role === k)) ? '<option value="'+k+'" '+(user&&user.role===k?'selected':'')+'>'+tr(ROLE_LABELS[k])+'</option>' : ''; }).join('');
-  var sfMode = 'invite';
+  var sfMode = 'email';
   var html = '<div class="sheet-head"><h2>'+(isEdit?tr('Edit staff member'):tr('Add staff member'))+'</h2></div>' +
     '<div class="field"><label>'+tr('Full name')+'</label><input id="sfName" value="'+esc(user?user.name:'')+'"></div>' +
     '<div class="field"><label>'+tr('Role')+'</label><select id="sfRole" '+(isMe?'disabled':'')+'>'+roleOpts+'</select></div>' +
     '<div class="field"><label>'+tr('Job title (optional)')+'</label><input id="sfJob" placeholder="'+tr('e.g. Front till cashier')+'" value="'+esc(user&&user.jobTitle||'')+'"></div>' +
     '<div id="sfRoleInfo"></div>' +
     '<div class="field" id="sfPosBox"><label><input type="checkbox" id="sfPos" style="width:auto;margin-right:8px;" '+(!user || user.posAccess !== false ? 'checked' : '')+'>'+tr('Can use the Point of sale')+'</label><div style="font-size:12px;color:var(--text-muted);margin-top:4px;">'+tr('Cashiers sign in on the point of sale with the same private PIN they choose when they create their account.')+'</div></div>' +
-    (!isEdit ? '<div class="field"><label>'+tr('How do they get access?')+'</label><div class="segbtns"><button type="button" class="segbtn active" data-sfmode="invite">'+tr('They create their own account')+'</button><button type="button" class="segbtn" data-sfmode="direct">'+tr('I set their PIN or password')+'</button></div></div>' +
+    (!isEdit ? '<div class="field"><label>'+tr('How do they get access?')+'</label><div class="segbtns"><button type="button" class="segbtn active" data-sfmode="email">'+tr('Email them a temporary login')+'</button><button type="button" class="segbtn" data-sfmode="invite">'+tr('They create their own account')+'</button><button type="button" class="segbtn" data-sfmode="direct">'+tr('I set their PIN or password')+'</button></div></div>' +
       '<div class="field" id="sfContactBox"><label>'+tr('Phone or email (optional)')+'</label><input id="sfContact" placeholder="081 234 5678 or name@example.com"></div>' : '') +
     '<div id="sfCredFields"></div>' +
     (isEdit ? '<div class="field"><label>'+tr('Reset password / PIN (leave blank to keep current)')+'</label><input id="sfNewPass" type="password" placeholder="New password or PIN"></div>' : '') +
+    (isEdit && user.mustChange && !isMe && isManagerOrOwner() ? '<div class="actions"><button class="btn btn-ghost btn-block" id="sfResend" type="button">'+tr('Email a new temporary login')+'</button></div>' : '') +
     '<div id="sfError"></div>' +
     '<div class="actions">' +
       (isEdit && !isMe ? '<button class="btn '+(user.active===false?'btn-primary':'btn-danger')+'" id="sfToggleActive">'+(user.active===false?tr('Reactivate'):tr('Deactivate'))+'</button>' : '') +
@@ -7769,6 +7860,7 @@ function openStaffSheet(user){
     ov.querySelector('#sfRoleInfo').innerHTML = ri ? '<div class="banner" style="display:block;font-size:12.5px;"><b>'+tr('What this job can do')+'</b><br>'+ri.can.map(function(x){ return '✓ '+esc(tr(x)); }).join('<br>')+'<br><b>'+tr('Not allowed')+'</b><br>'+ri.cannot.map(function(x){ return '✗ '+esc(tr(x)); }).join('<br>')+'</div>' : '';
     if(isEdit){ f.innerHTML=''; return; }
     var cb = ov.querySelector('#sfContactBox'); if(cb) cb.style.display = sfMode === 'invite' ? '' : 'none';
+    if(sfMode === 'email'){ f.innerHTML = '<div class="field"><label>'+tr('Employee email')+'</label><input id="sfTempMail" type="email" placeholder="name@example.com" autocomplete="off"></div><div class="banner">'+ICONS.info+'<span>'+tr('Pesa makes a username and a temporary login and emails them. The employee must change it at the first sign in.')+(emailSendCfg() ? '' : ' <b>'+tr('Email sending is not set up on this device. Set it up in Settings under Email alerts.')+'</b>')+'</span></div>'; return; }
     if(sfMode === 'invite'){ f.innerHTML = '<div class="banner">'+ICONS.info+'<span>'+tr('You get an invite code to give them. They open Pesa, tap New employee sign up, enter the code and choose their own PIN or password.')+'</span></div>'; return; }
     if(role === 'cashier'){
       f.innerHTML = '<div class="field"><label>'+tr('4-digit PIN (used to log in)')+'</label><input id="sfEmail" style="display:none;"><input id="sfPass" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 4821"></div>';
@@ -7780,6 +7872,14 @@ function openStaffSheet(user){
   renderCredFields();
   ov.querySelector('#sfRole').addEventListener('change', renderCredFields);
   ov.querySelectorAll('[data-sfmode]').forEach(function(b){ b.addEventListener('click', function(){ sfMode = b.getAttribute('data-sfmode'); ov.querySelectorAll('[data-sfmode]').forEach(function(x){ x.classList.toggle('active', x===b); }); renderCredFields(); }); });
+  var sfRe = ov.querySelector('#sfResend');
+  if(sfRe) sfRe.addEventListener('click', async function(){
+    if(!isEmail(user.email)){ toast(tr('Enter the employee’s email address.')); return; }
+    sfRe.disabled = true;
+    var secret = tempSecret(user.role), patch = { passHash:await pwHash(secret), mustChange:true, tempExpires:new Date(Date.now()+TEMP_DAYS*86400000).toISOString(), username:user.username || newUsername(user.name) };
+    refs.users.doc(user.id).update(patch);
+    await sendTempLogin(Object.assign({}, user, patch), secret);
+  });
   var sfDel = ov.querySelector('#sfDelete');
   if(sfDel) sfDel.addEventListener('click', function(){
     var hist = staffHasRecords(user);
@@ -7815,6 +7915,7 @@ function openStaffSheet(user){
         if(newPass){
           if(role === 'cashier' ? !/^\d{4}$/.test(newPass) : !!pwProblem(newPass)) return fail(role === 'cashier' ? tr('PIN must be exactly 4 digits.') : pwProblem(newPass));
           patch.passHash = await pwHash(newPass);
+          if(user.mustChange){ patch.mustChange = false; patch.tempExpires = ''; }
         }
         var doSave = function(){
         refs.users.doc(user.id).update(patch);
@@ -7827,6 +7928,17 @@ function openStaffSheet(user){
         if(patch.passHash && !isMe) secReauth(tr('Confirm with your own password or PIN to reset theirs'), doSave); else doSave();
       } else {
         if(!licAllow('users')) return;
+        if(sfMode === 'email'){
+          var mail = (ov.querySelector('#sfTempMail').value||'').trim().toLowerCase();
+          if(!isEmail(mail)) return fail(tr('Enter the employee’s email address.'));
+          var secret = tempSecret(role), tref = refs.users.doc(), tu = { name:name, role:role, jobTitle:ov.querySelector('#sfJob').value.trim(), email:mail, username:newUsername(name), passHash:await pwHash(secret), mustChange:true,
+            tempExpires:new Date(Date.now()+TEMP_DAYS*86400000).toISOString(), active:true, employeeNo:nextEmployeeNo(), createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: !roleNoPos(role) && ov.querySelector('#sfPos').checked };
+          ov.querySelector('#sfSave').disabled = true;
+          tref.set(tu);
+          logAudit('create','staff',tref.id,'Added '+name+' as '+role+' with a temporary login');
+          await sendTempLogin(Object.assign({ id:tref.id }, tu), secret);
+          return;
+        }
         if(sfMode === 'invite'){
           var ct = (ov.querySelector('#sfContact').value||'').trim();
           var invRef = refs.users.doc();
@@ -9353,7 +9465,7 @@ function posLockHtml(d){
   if(d && d.status === 'blocked'){
     return h + '<div class="pos-body"><div class="banner" style="background:var(--danger-bg);color:var(--danger);">'+ICONS.warn+'<span>'+tr('This terminal has been blocked by the owner. Sales cannot be taken here.')+'</span></div></div></div>';
   }
-  var users = State.users.filter(function(u){ return u.active !== false && !u.pending && u.role !== 'stockclerk' && u.posAccess !== false; }).sort(function(a,b){ return (a.role==='cashier'?0:1) - (b.role==='cashier'?0:1) || (a.name||'').localeCompare(b.name||''); });
+  var users = State.users.filter(function(u){ return u.active !== false && !u.pending && !u.mustChange && u.role !== 'stockclerk' && u.posAccess !== false; }).sort(function(a,b){ return (a.role==='cashier'?0:1) - (b.role==='cashier'?0:1) || (a.name||'').localeCompare(b.name||''); });
   if(!POS.pick){
     h += '<div class="pos-body"><div class="pos-lock-title">'+tr('Who is selling?')+'</div><div class="pos-tiles">' + users.map(function(u){
       var left = posLockLeft(u.id);
@@ -20382,7 +20494,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.257';
+var APP_VERSION = '2026.10.258';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20700,6 +20812,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.258', items:[
+    'Add staff can email a username and temporary login. The employee chooses their own at first sign in'
+  ]},
   { v:'2026.10.257', items:[
     'HR and Finance roles when adding staff, each with its own dashboard. Only the owner can give these roles'
   ]},
