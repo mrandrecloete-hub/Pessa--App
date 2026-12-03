@@ -1906,6 +1906,12 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body .app h1, html body .app h2, html body .app h3, html body .overlay h1, html body .overlay h2, html body .overlay h3, html body .authscreen h2, html body .authscreen h3, html body #posRoot h2, html body #posRoot h3, html body .display, html body .xp-h, html body .num, html body .dkd-h, html body .ac-h{ font-family:var(--font-sans) !important; font-weight:700; }
   html body .num{ font-variant-numeric:tabular-nums; }
   html body #appSidebar .sidebar-head h2, html body .drawer .sidebar-head h2, html body .drawer-head h2{ font-family:var(--font-head) !important; }
+  /* ===== DASHBOARD WATERMARK: stands still while the page scrolls, and shows clearly ===== */
+  html body #content .dkd{ overflow:visible; }
+  html body #content .dkd::before{ position:fixed; left:50%; right:auto; top:50%; width:min(84vw,560px); height:auto; aspect-ratio:1; transform:translate(-50%,-50%); opacity:.30; filter:saturate(1.35) contrast(1.1); }
+  html body #content .dkd::after{ display:none; }
+  @media (min-width:1024px){ html body #content .dkd::before{ left:calc(50% + var(--sidebar-w,264px) / 2); } }
+  html body .app.dash-bg > .app-watermark{ display:none; }
   html.hc body .app, html.hc body .drawer, html.hc body .overlay .sheet{ --text:#FFFFFF; --text-muted:#FFFFFF; --border:#BFFFE4; }
 </style>
 
@@ -1991,4 +1997,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.263"></script>
+<script src="app.js?v=2026.10.264"></script>
