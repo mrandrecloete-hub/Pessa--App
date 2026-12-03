@@ -2370,12 +2370,16 @@ document.addEventListener('visibilitychange', function(){
   }catch(e){}
 });
 
-// The fingerprint/face box inside Settings → Account.
+// The Fingerprint or face page, reached from the menu under More.
+function openBioSheet(){
+  var ov = openSheet('<div class="sheet-head"><h2>'+tr('Fingerprint or face')+'</h2></div><div id="bioBox"></div>');
+  wireBioBox(ov);
+}
 function wireBioBox(ov){
   var box = ov.querySelector('#bioBox'); if(!box) return;
   var uid = State.session && State.session.userId; if(!uid) return;
   function paint(ready){
-    var on = bioEnrolled(uid), h = '<div class="section-title" style="margin-top:6px;">'+tr('Fingerprint or face')+'</div>';
+    var on = bioEnrolled(uid), h = '';
     if(!ready && !on){
       h += '<div class="banner">'+ICONS.info+'<span>'+tr('Fingerprint or face unlock is not available here. It needs Windows Hello, Touch ID, Face ID or a fingerprint reader on this computer or device, and Pesa opened from its own website or the installed app.')+'</span></div>';
     } else if(!on){
@@ -2481,7 +2485,7 @@ function openSecuritySheet(){
     row(mins > 0, tr('Automatic sign out'), mins > 0 ? tr('Pesa signs people out after')+' '+mins+' '+tr('minutes without use.') : tr('Off. Turn it on so a computer left open does not stay signed in.')) +
     '<div class="field" style="margin:4px 0 10px 34px;"><select id="secIdle">' +
       [0,5,15,30,60].map(function(m){ return '<option value="'+m+'"'+(m===mins?' selected':'')+'>'+(m ? tr('After')+' '+m+' '+tr('minutes') : tr('Off'))+'</option>'; }).join('') + '</select></div>' +
-    row(uid && bioEnrolled(uid) ? true : null, tr('Fingerprint or face'), uid && bioEnrolled(uid) ? tr('Set up on this device.') : tr('Not set up on this device. Add it under Settings → Account.')) +
+    row(uid && bioEnrolled(uid) ? true : null, tr('Fingerprint or face'), uid && bioEnrolled(uid) ? tr('Set up on this device.') : tr('Not set up on this device. Add it under Menu → Fingerprint or face.')) +
     row(bioApproveOn() ? true : null, tr('Approval before deleting'), bioApproveOn() ? tr('On. Deleting or restoring records asks for fingerprint or face, or the password.') : tr('Off. Turn it on under Settings → Account.')) +
     row(cloud ? null : true, tr('Cloud sync'), cloud ? tr('On. Use your own cloud project, keep its sync code private, and turn on its access rules (Row Level Security) so only your business can read the data.') : tr('Off. Your records stay on this device.')) +
     row(backupOk ? true : false, tr('Backups'), backupOk ? tr('A backup was made in the last week.') : tr('No recent backup. Make one from Settings so a lost or damaged device does not lose your records.')) +
@@ -14324,7 +14328,6 @@ function accountSectionHtml(){
       '<button class="btn btn-ghost" id="acctLogoutBtn" type="button">'+tr('Log out')+'</button>' +
     '</div>' +
     '<div class="actions" style="margin:-6px 0 12px;"><button class="btn btn-ghost btn-block" id="acctChangePwBtn" type="button">'+tr('Change password / PIN')+'</button></div>' +
-    '<div id="bioBox"></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="acctDisplay" type="button">'+tr('Text size and contrast')+'</button></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="acctCompat" type="button">'+tr('Check this computer')+'</button></div>';
 }
@@ -14398,6 +14401,7 @@ function menuRowsHtml(){
     ['hub-tools', 'hub-stock', 'hub-money', 'hub-team', 'hub-pesa'].forEach(function(k){ if(menuHubItems(k).length) rows += drawerRowHtml(k, MENU_HUBS[k].icon, MENU_HUBS[k].name, menuHubCount(k)); });
   }
   rows += '<div class="drawer-sub">More</div>';
+  rows += drawerRowHtml('bio', BIO_ICON, 'Fingerprint or face');
   rows += drawerRowHtml('settings', GEAR_ICON_SMALL, 'Settings', pfDue() ? '!' : null);
   rows += comingSoonHtml();
   return rows;
@@ -14419,6 +14423,7 @@ function comingSoonHtml(){
 function handleDrawerAction(key){
   if(key.indexOf('hub-') === 0) openMenuHub(key);
   else if(key==='settings') openSettingsSheet();
+  else if(key==='bio') openBioSheet();
   else if(key==='pay') openPaySheet();
   else if(key==='pesaad') openPesaAdSheet();
   else if(key==='tab-me') setTab('me');
@@ -18646,7 +18651,7 @@ var LESSONS = [
       steps:['Type your Business details as you want them to appear on invoices.','Tap Choose image under Logo to add your logo.','Your logo prints at the top left of documents and the Pesa mark at the top right, at the same size.','Add a Slogan.','Choose a Document template, or choose Custom to pick your own colours.','Tap Preview and download sample invoice to see the result, then tap Save settings.'],
       tip:'Put your bank details in the business details or notes, so customers know how to pay you.' },
     { title:'Fingerprint or face unlock', text:'Sign in quickly and approve important actions with the unlock your computer or device already has.',
-      where:'Settings → Account → Fingerprint or face',
+      where:'Menu → Fingerprint or face',
       steps:['Open Settings and find Fingerprint or face under Account.','Tap Set up fingerprint or face on this device and follow the prompt from Windows Hello, Touch ID, Face ID or your Android fingerprint.','On the sign in screen, tap your name and tap Use fingerprint or face. Your password or PIN still works.','Tick Ask for it when Pesa opens or after 5 minutes away to lock Pesa when nobody is using it.','Owners can tick Ask for fingerprint or face before deleting or restoring records, to protect important data.'],
       tip:'Set it up on each computer or device you use. If several people share one computer login, the computer cannot tell them apart, so use it on your own computer or device.' },
     { title:'Security check', text:'See how your business is protected and switch on automatic sign out.',
@@ -20280,7 +20285,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.252';
+var APP_VERSION = '2026.10.253';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20598,6 +20603,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.253', items:[
+    'Fingerprint or face has its own page in the menu under More, above Settings'
+  ]},
   { v:'2026.10.252', items:[
     'Dashboards: more space around the section headings'
   ]},
