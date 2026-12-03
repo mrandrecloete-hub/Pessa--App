@@ -1,4 +1,4 @@
-# Pesa ("Your Mula, Your Pride", under it "(Retail Automated System)")
+# Pesa ("Your Mula, Your Pride", under it "A member of Mula Pride Technologies" in bold red with the small Mula Pride mark)
 
 Vanilla HTML/CSS/JS PWA for retail shop management and point of sale (Namibia). Pesa is a retail app only: there are no other business types, dashboards or registration choices. The page is `index.html` (small shell and CSS); ALL app code is in `app.js` (about 2.3 MB, loaded as `app.js?v=VERSION` so the phone keeps its compiled code ready). The Afrikaans and German word lists are `lang_af.js` and `lang_de.js`, loaded only when that language is chosen. Also `sw.js`, `manifest.json`, `version.json`, `media/`, `docs/`, `tools/`, `tests/`.
 
