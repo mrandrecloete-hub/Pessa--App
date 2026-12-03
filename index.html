@@ -1558,6 +1558,9 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .me-msg{ border-radius:16px; box-shadow:var(--shadow); }
   /* room between the Dashboard heading and the tiles */
   #content .dkd .lt-grid{ margin-top:36px; }
+  /* room around the headings on the dashboard and on the Finance and HR dashboards */
+  #content .dkd .section-title, .sheet.dp-dash .section-title{ margin-top:34px !important; margin-bottom:16px !important; }
+  .sheet.dp-dash .sheet-head{ margin-bottom:22px; }
   .me-week i{ background:linear-gradient(180deg,#2BD4A0,#0B7A5C); }
   @keyframes pesaUp{ from{ opacity:.55; transform:translateY(8px); } to{ opacity:1; transform:none; } }
   #content .me-hero, #content .me-msg, #content .me-act, #content .me-stat, #content .me-goal, #content .tillcard{ animation:pesaUp .45s ease both; }
@@ -1923,4 +1926,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.251"></script>
+<script src="app.js?v=2026.10.252"></script>

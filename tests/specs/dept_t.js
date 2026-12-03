@@ -37,6 +37,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   const bud = await p.evaluate(() => { const T = window.__t; return T.dpBudgetRows(T.todayKey().slice(0, 7)).filter(r => r.budget).map(r => [r.cat, r.budget, r.actual, r.over]); });
   ck('budgets: rent is over (500 of 400), electricity is within (150 of 300)', JSON.stringify(bud.sort()) === JSON.stringify([['Electricity', 300, 150, false], ['Rent', 400, 500, true]]), bud);
   await p.evaluate(() => window.__t.openFinanceDept()); await p.waitForSelector('#fdPeriod');
+  const sp = await p.$$eval('.sheet.dp-dash .section-title', l => l.map(e => parseFloat(getComputedStyle(e).marginTop)));
+  ck('the dashboard headings have space above them', sp.length >= 3 && sp.every(v => v >= 30), sp);
   const txt = await p.innerText('.sheet');
   ck('the finance page shows the figures and the budget warning', /Finance dashboard/.test(txt) && /N\$650\.00/.test(txt) && /over budget/i.test(txt), txt.slice(0, 200));
   await p.click('[data-fd="bud"]'); await p.waitForSelector('#bgSave');
