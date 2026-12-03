@@ -14804,7 +14804,7 @@ function settingsMoreHtml(){
 }
 function wireSettingsMore(ov){
   ov.querySelectorAll('[data-more]').forEach(function(b){
-    b.addEventListener('click', function(){ var k = b.getAttribute('data-more'); closeModal(); setTimeout(function(){ handleDrawerAction(k); }, 60); });
+    b.addEventListener('click', function(){ var k = b.getAttribute('data-more'); closeModal(); setTimeout(function(){ if(k === 'addemp') openStaffSheet(null); else handleDrawerAction(k); }, 60); });
   });
 }
 function settingsTopRowsHtml(){
@@ -14812,6 +14812,7 @@ function settingsTopRowsHtml(){
     return '<button class="row" type="button" data-more="'+key+'" style="width:100%;text-align:left;display:flex;align-items:center;gap:10px;"><span style="width:44px;height:44px;flex-shrink:0;display:block;">'+ico3(icon)+'</span><div class="main"><div class="title">'+tr(title)+'</div><div class="sub">'+tr(sub)+'</div></div></button>';
   }
   var r = '';
+  if(isManagerOrOwner()) r += row('addemp','Add employees','Invite staff or set their PIN','team');
   if(isOwner()) r += row('pay','Pay for Pesa','Plans, prices and how to pay','pay');
   if(isManagerOrOwner()) r += row('pesaad','Pesa Ad','Watch the promo video and share it','about');
   return r ? '<div class="rowlist st-top" style="margin-bottom:20px;">'+r+'</div>' : '';
@@ -20354,7 +20355,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.254';
+var APP_VERSION = '2026.10.255';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20672,6 +20673,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.255', items:[
+    'Add employees is at the top of Settings'
+  ]},
   { v:'2026.10.254', items:[
     'New payslip layout with the Pesa logo: employee and pay period, earnings, deductions and net pay on one clean page',
     'Pay details can now hold ID, tax and social security numbers and department for the payslip'
