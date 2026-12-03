@@ -139,3 +139,5 @@ __LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {"Keyboard shortcu
 __LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {"Smart tools":"Clevere Werkzeuge","Stock and suppliers":"Lager und Lieferanten","Money and tax":"Geld und Steuern","Team and branches":"Team und Filialen","RoyalStay account and ads":"RoyalStay Konto und Werbung","Manage your business":"Geschäft verwalten"}); });
 
 __LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {"Contact the RoyalStay Representative Team":"Kontakt zum RoyalStay Vertreterteam"}); });
+__LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {'night':'Nacht','nights':'Nächte'}); });
+__LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {'room':'Zimmer'}); });

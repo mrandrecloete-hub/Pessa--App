@@ -139,3 +139,5 @@ __LL.af.push(function(LANGS){ Object.assign(LANGS.af.strings, {"Keyboard shortcu
 __LL.af.push(function(LANGS){ Object.assign(LANGS.af.strings, {"Smart tools":"Slim gereedskap","Stock and suppliers":"Voorraad en verskaffers","Money and tax":"Geld en belasting","Team and branches":"Span en takke","RoyalStay account and ads":"RoyalStay rekening en advertensies","Manage your business":"Bestuur jou besigheid"}); });
 
 __LL.af.push(function(LANGS){ Object.assign(LANGS.af.strings, {"Contact the RoyalStay Representative Team":"Kontak die RoyalStay Verteenwoordigerspan"}); });
+__LL.af.push(function(LANGS){ Object.assign(LANGS.af.strings, {'night':'nag','nights':'nagte'}); });
+__LL.af.push(function(LANGS){ Object.assign(LANGS.af.strings, {'room':'kamer'}); });
