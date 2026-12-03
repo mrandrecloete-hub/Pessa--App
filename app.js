@@ -582,10 +582,13 @@ var Store = (function(){
     else if(all !== Persist.data()) Persist.replaceAll(all);
     else Object.keys(all).forEach(function(cp){ Object.keys(all[cp] || {}).forEach(function(id){ Persist.touch(cp, id); }); });
   }
-  var bigTimers = {}, held = {};
-  function localNotify(collPath){
+  var bigTimers = {}, held = {}, changed = {};
+  // ids = the records just written, when known. A listener with a patch() can then update only those,
+  // instead of rebuilding a list of hundreds of thousands of records after every sale.
+  function localNotify(collPath, ids){
     var subList = subs[collPath];
     if(!subList) return;
+    if(!localNotify._now) changed[collPath] = (ids && changed[collPath] !== null) ? (changed[collPath] || []).concat(ids) : null;
     // during a bulk upload the product list is rebuilt once at the end, not after every batch (see releaseHeld)
     if(BULK_HOLD && /(^|__)products$/.test(collPath)){ held[collPath] = 1; return; }
     // very large collections (tens of thousands of records) coalesce rapid-fire writes into one refresh
@@ -597,8 +600,13 @@ var Store = (function(){
     }
     var all = localReadAll();
     var coll = all[collPath] || {};
-    var docs = Object.keys(coll).map(function(id){ return {id:id, data:coll[id]}; });
-    subList.forEach(function(cb){ cb(docs); });
+    var only = changed[collPath], docs = null;
+    delete changed[collPath];
+    subList.forEach(function(cb){
+      if(only && cb.patch && cb.patch(only, coll)) return;
+      if(!docs) docs = Object.keys(coll).map(function(id){ return {id:id, data:coll[id]}; });
+      cb(docs);
+    });
   }
   function releaseHeld(){
     if(BULK_HOLD) return;
@@ -623,6 +631,7 @@ var Store = (function(){
       onSnapshot: function(cb){
         subs[collPath] = subs[collPath] || [];
         subs[collPath].push(cb);
+        changed[collPath] = null;
         localNotify(collPath);
         return function(){
           var i = subs[collPath].indexOf(cb);
@@ -668,7 +677,7 @@ var Store = (function(){
             all[collPath] = all[collPath] || {};
             all[collPath][id] = Object.assign({}, data);
             localWriteAll(all, [[collPath, id]]);
-            localNotify(collPath); localNotifyDoc(path);
+            localNotify(collPath, [id]); localNotifyDoc(path);
             fireWrite(collPath, id, all[collPath][id]);
             return Promise.resolve();
           },
@@ -678,7 +687,7 @@ var Store = (function(){
             all[collPath] = all[collPath] || {};
             all[collPath][id] = Object.assign({}, all[collPath][id]||{}, patch);
             localWriteAll(all, [[collPath, id]]);
-            localNotify(collPath); localNotifyDoc(path);
+            localNotify(collPath, [id]); localNotifyDoc(path);
             fireWrite(collPath, id, all[collPath][id]);
             return Promise.resolve();
           },
@@ -1252,14 +1261,37 @@ function sortProductDocs(docs){
   return out;
 }
 
+var _prodIdx = { arr:null, map:null };
+// very large stock only: swap in the changed products where they are. Anything else (new, removed or renamed
+// product) returns false and the whole list is rebuilt and sorted as usual.
+function patchProducts(ids, coll){
+  var list = State.products;
+  if(!State.ready.products || list.length < 20000) return false;
+  if(_prodIdx.arr !== list){ var m = new Map(); for(var i = 0; i < list.length; i++) m.set(list[i].id, i); _prodIdx = { arr:list, map:m }; }
+  var swaps = [];
+  for(var k = 0; k < ids.length; k++){
+    var id = ids[k], at = _prodIdx.map.get(id), data = coll[id];
+    if(at === undefined || !data || !list[at] || list[at].id !== id || (list[at].name||'') !== (data.name||'')) return false;
+    swaps.push([at, Object.assign({id:id}, data)]);
+  }
+  var next = list.slice();
+  swaps.forEach(function(s){ next[s[0]] = s[1]; });
+  State.products = next; _prodIdx.arr = next;
+  _stockTotalsCache = null;
+  if(!BULK_HOLD) renderSoon();
+  return true;
+}
+
 function subscribeAll(){
-  refs.products.onSnapshot(function(docs){
+  var onProducts = function(docs){
     State.products = sortProductDocs(docs);
     if(MockStock.items.length) State.products = State.products.concat(MockStock.items);
     _stockTotalsCache = null;
     State.ready.products = true;
     if(!BULK_HOLD) renderSoon();
-  });
+  };
+  onProducts.patch = patchProducts;
+  refs.products.onSnapshot(onProducts);
   refs.customers.onSnapshot(function(docs){
     State.customers = docs.map(function(d){ return Object.assign({id:d.id}, d.data); }).sort(function(a,b){ return (b.balance||0)-(a.balance||0); });
     State.ready.customers = true;
@@ -20502,7 +20534,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.267';
+var APP_VERSION = '2026.10.268';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20820,6 +20852,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.268', items:[
+    'With very large stock lists, a sale or stock change now updates only the changed products, so the till pauses less.'
+  ] },
   { v:'2026.10.267', items:[
     'Very large product files, up to 100,000 products in our test, now import faster and the screen keeps responding while the file is read and saved.'
   ] },
