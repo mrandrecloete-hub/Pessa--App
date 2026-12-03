@@ -20936,7 +20936,7 @@ function openHealthSheet(){
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
   { v:'2026.10.273', items:[
-    'Under the Your Mula, Your Pride slogan, (Retail Automated System) is replaced by A member of Mula Pride Technologies, in bold red with the small Mula Pride mark, on the sign in and sign up pages, the menu and the top bar'
+    'Under the Your Mula, Your Pride slogan, (Retail Automated System) is replaced by A member of Mula Pride Technologies, in bold red with the small Mula Pride mark, on the sign in and sign up pages, the menu and the top bar, and on the sales website. On a phone the Pesa Retail name, the logo and the coat of arms on the sign up page no longer touch'
   ]},
   { v:'2026.10.272', items:[
     'The Pesa wet stamp now reads Pesa Namibia CC.'

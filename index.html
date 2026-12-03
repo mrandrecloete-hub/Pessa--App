@@ -1511,6 +1511,14 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     .regpage .reg-logo{ width:68px; height:68px; }
     .regpage .reg-map{ width:80px; }
   }
+  /* on a phone the name, the logo and the coat of arms must never touch: everything shrinks together with the screen width */
+  @media (max-width:430px){
+    .regpage .reg-pesa{ font-size:clamp(26px, 7.4vw, 36px); }
+    .regpage .reg-logo{ width:clamp(46px, 14vw, 60px); height:clamp(46px, 14vw, 60px); }
+    .regpage .reg-map{ width:clamp(52px, 15vw, 66px); right:12px; }
+    .regpage .reg-brand{ gap:10px; }
+    .regpage .reg-nam{ font-size:clamp(11px, 3.4vw, 14px); letter-spacing:.34em; }
+  }
   @media (prefers-reduced-motion: reduce){
     .regpage .reg-logo, .regpage .reg-map, .regpage .reg-spark, .regpage .reg-go::before{ animation:none; }
   }
