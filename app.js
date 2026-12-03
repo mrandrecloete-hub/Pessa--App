@@ -3509,6 +3509,11 @@ function openPaySetupSheet(u){
     '<div class="field-row"><div class="field"><label id="psRateL">' + tr('Rate (N$)') + '</label><input id="psRate" type="number" inputmode="decimal" step="0.01" value="' + (p.rate || '') + '"></div>' +
     '<div class="field"><label>' + tr('Commission on own sales (%)') + '</label><input id="psComm" type="number" inputmode="decimal" step="0.01" value="' + (p.commission || '') + '"></div></div>' +
     '<div class="field"><label>' + tr('Monthly allowance (N$)') + '</label><input id="psAllow" type="number" inputmode="decimal" step="0.01" value="' + (p.allowance || '') + '"></div>' +
+    '<div class="section-title">' + tr('Details shown on the payslip (optional)') + '</div>' +
+    '<div class="field-row"><div class="field"><label>' + tr('ID number') + '</label><input id="psIdNo" value="' + esc((u.pay && u.pay.idNo) || '') + '"></div>' +
+    '<div class="field"><label>' + tr('Tax number') + '</label><input id="psTaxNo" value="' + esc((u.pay && u.pay.taxNo) || '') + '"></div></div>' +
+    '<div class="field-row"><div class="field"><label>' + tr('Social security number') + '</label><input id="psSscNo" value="' + esc((u.pay && u.pay.sscNo) || '') + '"></div>' +
+    '<div class="field"><label>' + tr('Department') + '</label><input id="psDept" value="' + esc((u.pay && u.pay.dept) || '') + '"></div></div>' +
     '<div class="section-title">' + tr('Deductions taken off every month') + '</div>' +
     '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">' + tr('For example PAYE, social security, pension or medical aid. A percentage is taken from gross pay.') + '</div>' +
     d.map(function(x, i){ return '<div class="field-row"><div class="field" style="flex:2;"><input id="psDn' + i + '" placeholder="' + tr('Name') + '" value="' + esc(x.name) + '"></div>' +
@@ -3522,36 +3527,100 @@ function openPaySetupSheet(u){
   ov.querySelector('#psSave').addEventListener('click', function(){
     var ded = [0, 1, 2].map(function(i){ return { name:ov.querySelector('#psDn' + i).value.trim(), mode:ov.querySelector('#psDm' + i).value, value:parseFloat(ov.querySelector('#psDv' + i).value) || 0 }; }).filter(function(x){ return x.name && x.value > 0; });
     var pay = { type:ov.querySelector('#psType').value, rate:parseFloat(ov.querySelector('#psRate').value) || 0, commission:parseFloat(ov.querySelector('#psComm').value) || 0, allowance:parseFloat(ov.querySelector('#psAllow').value) || 0, ded:ded };
+    [['idNo', '#psIdNo'], ['taxNo', '#psTaxNo'], ['sscNo', '#psSscNo'], ['dept', '#psDept']].forEach(function(f){ pay[f[0]] = ov.querySelector(f[1]).value.trim(); });
     refs.users.doc(u.id).update({ pay:pay });
     logAudit('update', 'pay', u.id, 'Pay details changed for ' + u.name);
     toast(tr('Pay details saved')); closeModal(); openPayrollSheet();
   });
 }
+// Payslip layout: plain white page, business name and PAYSLIP on top, employee and pay period, one table, totals bottom right.
+function payslipDate(d){ return new Date(d).toLocaleDateString(uiLocale(), { day:'numeric', month:'long', year:'numeric' }); }
+function payslipPage(doc, run, l, no){
+  var m = 14, R = 196, W = R - m, ink = [17,17,17], grey = [105,105,105], rule = [222,222,222];
+  var co = State.company || {}, ct = pdContacts(), y;
+  function font(sz, bold, col){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(sz); pdSet(doc, 't', col || ink); }
+  function line(yy, col, lw){ pdSet(doc, 'd', col); doc.setLineWidth(lw); doc.line(m, yy, R, yy); }
+  function pair(label, value, x, yy, right){
+    var lb = String(tr(label)) + ': ', v = String(value);
+    font(8.5, true); var a = doc.getTextWidth(lb); font(8.5, false); var b = doc.getTextWidth(v);
+    var x0 = right ? x - a - b : x;
+    font(8.5, true); doc.text(lb, x0, yy); font(8.5, false, [60,60,60]); doc.text(v, x0 + a, yy);
+  }
+  // Pesa mark, business name and its details on the left
+  var mh = 11, mw = mh / PESA_LOGO_ASPECT, nx = m + mw + 3.5;
+  try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', m, 12, mw, mh); }catch(e){}
+  font(15, true); var nm = doc.splitTextToSize(co.tradingName || co.companyName || State.settings.shopName || '', 112 - mw).slice(0, 2);
+  doc.text(nm, nx, 19);
+  font(22, true); doc.text(String(tr('Payslip')).toUpperCase(), R, 20, { align:'right' });
+  font(10.5, false, [60,60,60]); doc.text(no, R, 28, { align:'right' });
+  var info = [co.email || ct.email, co.phone || ct.phone, [co.address, co.town, co.region].filter(Boolean).join(', '),
+    co.regNumber ? tr('Reg') + ': ' + co.regNumber : '', co.tin ? 'TIN: ' + co.tin : '', co.vatNumber ? tr('VAT') + ': ' + co.vatNumber : ''].filter(Boolean);
+  y = 19 + (nm.length - 1) * 6 + 8;
+  font(8, false, grey); info.forEach(function(t){ doc.text(doc.splitTextToSize(String(t), 120)[0], m, y); y += 4.4; });
+  y = Math.max(y, 34) + 2; line(y, ink, 0.5); y += 9;
+  // employee on the left, pay period on the right
+  font(7.5, true, grey); doc.text(String(tr('Employee details')).toUpperCase(), m, y); doc.text(String(tr('Pay period')).toUpperCase(), R, y, { align:'right' }); y += 7;
+  var u = State.users.find(function(x){ return x.id === l.userId; }) || {}, pr = u.pay || {};
+  var left = [['Name', l.name], ['Emp No', l.employeeNo], ['ID', pr.idNo], ['Tax No', pr.taxNo], ['Social security No', pr.sscNo], ['Department', pr.dept], ['Position', l.jobTitle]].filter(function(r){ return r[1]; });
+  var yy = +run.month.slice(0, 4), mo = +run.month.slice(5, 7) - 1;
+  var right = [['From', payslipDate(new Date(yy, mo, 1))], ['To', payslipDate(new Date(yy, mo + 1, 0))], ['Pay date', run.status === 'paid' && run.paidAt ? payslipDate(run.paidAt) : tr('Not paid yet')]];
+  right.forEach(function(r, i){ pair(r[0], r[1], R, y + i * 5.4, true); });
+  left.forEach(function(r, i){ pair(r[0], r[1], m, y + i * 5.4, false); });
+  y += Math.max(left.length, right.length) * 5.4 + 7;
+  // earnings and deductions table
+  var earn = [[tr('Basic pay') + (l.type === 'hourly' ? ' (' + l.units + ' ' + tr('hours') + ')' : (l.type === 'daily' ? ' (' + l.units + ' ' + tr('days') + ')' : '')), fmtMoney(l.basic)]];
+  if(l.commission) earn.push([tr('Commission') + ' (' + l.commissionPct + '% of ' + fmtMoney(l.sales) + ')', fmtMoney(l.commission)]);
+  if(l.allowance) earn.push([tr('Allowance'), fmtMoney(l.allowance)]);
+  if(l.bonus) earn.push([tr('Bonus or overtime'), fmtMoney(l.bonus)]);
+  if(l.tips) earn.push([tr('Tips paid out'), fmtMoney(l.tips)]);
+  var ded = l.deductions.map(function(d){ return [d.name, fmtMoney(d.amount)]; }); if(!ded.length) ded.push([tr('No deductions'), fmtMoney(0)]);
+  var cap = doc.__cap, table = null;
+  if(cap){ table = { p:pdPage(doc), y:y, cols:[{ label:String(tr('Description')), align:'left', width:W - 50 }, { label:String(tr('Amount')), align:'right', width:50 }], rows:[], bold:[] }; cap.tables.push(table); cap.intbl++; }
+  function head(){
+    line(y, rule, 0.2); font(7.5, true);
+    doc.text(String(tr('Description')).toUpperCase(), m + 3, y + 5); doc.text(String(tr('Amount')).toUpperCase(), R - 3, y + 5, { align:'right' });
+    y += 8; line(y, ink, 0.4);
+  }
+  function room(h){ if(y + h > 270){ doc.addPage(); y = 16; head(); } }
+  function group(label){
+    room(17); doc.setFillColor(249,249,249); doc.rect(m, y + 0.2, W, 8.6, 'F');
+    font(8.5, false, [60,60,60]); doc.text(String(tr(label)), R - 3, y + 6, { align:'right' }); y += 9; line(y, rule, 0.2);
+    if(table) table.rows.push([String(tr(label)), '']);
+  }
+  function row(d, a){
+    font(8.5, false); var ls = doc.splitTextToSize(String(d), W - 56), h = 8.6 + (ls.length - 1) * 4;
+    room(h); font(8.5, false, [45,45,45]); doc.text(ls, m + 3, y + 5.7); font(8.5, true); doc.text(String(a), R - 3, y + 5.7, { align:'right' });
+    y += h; line(y, rule, 0.2); if(table) table.rows.push([String(d), String(a)]);
+  }
+  head();
+  group('Earnings'); earn.forEach(function(r){ row(r[0], r[1]); });
+  group('Deductions'); ded.forEach(function(r){ row(r[0], r[1]); });
+  if(cap) cap.intbl--;
+  // totals bottom right (net pay includes tips, so gross shown here does too)
+  if(y + 46 > 270){ doc.addPage(); y = 16; }
+  var tx = 112; y += 10;
+  font(9, false, [45,45,45]); doc.text(tr('Gross earnings') + ':', tx, y); doc.text(fmtMoney(r2(l.gross + (l.tips || 0))), R, y, { align:'right' }); y += 7;
+  doc.text(tr('Total deductions') + ':', tx, y); doc.text(fmtMoney(l.totalDeductions), R, y, { align:'right' }); y += 4;
+  pdSet(doc, 'd', ink); doc.setLineWidth(0.4); doc.line(tx, y, R, y); y += 9;
+  font(13, true); doc.text(tr('Net pay') + ':', tx, y); doc.text(fmtMoney(l.net), R, y, { align:'right' });
+  var logo = State.settings.logoDataUrl, lg = State.settings.logoImgMeta || {};
+  if(logo){
+    var LH = 14, LW = lg.w && lg.h ? Math.min(45, LH * lg.w / lg.h) : 14; if(lg.w && lg.h) LH = LW * lg.h / lg.w;
+    try{ doc.addImage(logo, logoImgType(logo), m, y - LH, LW, LH); }catch(e){}
+  }
+  line(279, rule, 0.2);
+  font(7, false, grey); doc.text(tr('Working figures from the pay details entered in Pesa. Please check statutory amounts with your accountant.'), m, 284);
+  font(7, true, grey); doc.text('PESA · YOUR MULA, YOUR PRIDE', R, 289, { align:'right' });
+}
 async function payslipsPdf(run, only){
   var ok = await ensureJsPDF(); if(!ok){ toast('Couldn’t load the PDF engine, check your connection and try again'); return null; }
   var C = getJsPDF(); if(!C) return null;
-  var doc = newPdfDoc(C, { unit:'mm', format:'a4' }), first = true, head = null;
+  var doc = newPdfDoc(C, { unit:'mm', format:'a4' });
   var lines = run.lines.filter(function(l){ return !only || l.userId === only; });
-  lines.forEach(function(l){
-    if(first){ head = drawDocHeader(doc); first = false; } else { doc.addPage(); }
-    var pal = head.pal, m = head.margin, w = head.contentW, y = doc.__pd ? (doc.getNumberOfPages() > 1 ? pdTop(doc, 16) : head.y) : head.y;
-    y = pdTitle(doc, pal, m, y, 'Payslip');
-    y += pdStrip(doc, pal, m, y, w, 'Employee', [['Name', l.name], ['Employee no.', l.employeeNo], ['Job title', l.jobTitle], ['Pay month', payMonthLabel(run.month)]]) + 7;
-    var earn = [[tr('Basic pay') + (l.type === 'hourly' ? ' (' + l.units + ' ' + tr('hours') + ')' : (l.type === 'daily' ? ' (' + l.units + ' ' + tr('days') + ')' : '')), fmtMoney(l.basic)]];
-    if(l.commission) earn.push([tr('Commission') + ' (' + l.commissionPct + '% of ' + fmtMoney(l.sales) + ')', fmtMoney(l.commission)]);
-    if(l.allowance) earn.push([tr('Allowance'), fmtMoney(l.allowance)]);
-    if(l.bonus) earn.push([tr('Bonus or overtime'), fmtMoney(l.bonus)]);
-    earn.push([tr('Gross pay'), fmtMoney(l.gross)]);
-    pdSection(doc, pal, m, y + 3, w, 'Earnings'); y += 10;
-    y = pdfTable(doc, { x:m, y:y, width:w, columns:[{label:'Description',width:w-50},{label:'Amount',width:50,align:'right'}], rows:earn, boldRows:[earn.length - 1] }) + 7;
-    var ded = l.deductions.map(function(d){ return [d.name, fmtMoney(d.amount)]; }); if(!ded.length) ded.push([tr('No deductions'), fmtMoney(0)]);
-    ded.push([tr('Total deductions'), fmtMoney(l.totalDeductions)]);
-    pdSection(doc, pal, m, y + 3, w, 'Deductions'); y += 10;
-    y = pdfTable(doc, { x:m, y:y, width:w, columns:[{label:'Description',width:w-50},{label:'Amount',width:50,align:'right'}], rows:ded, boldRows:[ded.length - 1] }) + 9;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); pdSet(doc, 't', pal.mid); doc.text('NET PAY  ' + fmtMoney(l.net), m, y);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); pdSet(doc, 't', pal.muted);
-    if(l.tips){ doc.text('Net pay includes tips of ' + fmtMoney(l.tips) + ' paid out to you.', m, y + 5); y += 4; }
-    doc.text('Working figures from the pay details entered in Pesa. Please check statutory amounts with your accountant.', m, y + 9);
+  lines.forEach(function(l, i){
+    if(i) doc.addPage();
+    var n = run.lines.indexOf(l) + 1;
+    payslipPage(doc, run, l, 'PS ' + run.month.replace('-', '') + ' ' + ('000' + n).slice(-4));
   });
   return doc;
 }
@@ -20285,7 +20354,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.253';
+var APP_VERSION = '2026.10.254';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20603,6 +20672,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.254', items:[
+    'New payslip layout with the Pesa logo: employee and pay period, earnings, deductions and net pay on one clean page',
+    'Pay details can now hold ID, tax and social security numbers and department for the payslip'
+  ]},
   { v:'2026.10.253', items:[
     'Fingerprint or face has its own page in the menu under More, above Settings'
   ]},
