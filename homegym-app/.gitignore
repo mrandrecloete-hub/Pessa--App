@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# The root .gitignore ignores *.png; the app icon and logo are needed to build.
+!assets/brand/*.png
