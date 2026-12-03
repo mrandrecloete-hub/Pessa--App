@@ -1,0 +1,28 @@
+const { chromium } = require('playwright'); const boot=require('./biz_boot.js');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,300):'')); if(!c) fail++; };
+(async()=>{
+ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:900},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[], mails=[];
+ p.on('pageerror',e=>errs.push(e.message));
+ await p.route('https://api.emailjs.com/**', r=>{ mails.push(JSON.parse(r.request().postData())); r.fulfill({status:200,body:'OK',headers:{'access-control-allow-origin':'*'}}); });
+ await boot(p);
+ const add=async(name)=>{ await p.evaluate(()=>{ document.querySelector('#modalRoot').innerHTML=''; window.__t.openStaffSheet(null); }); await p.fill('#sfName',name); await p.selectOption('#sfRole','hr'); };
+ await add('Nomsa'); ck('email login is the default choice', await p.isVisible('#sfTempMail')); await p.click('#sfSave'); await p.waitForTimeout(300);
+ ck('email is required', await p.evaluate(()=>!window.__t.State.users.some(u=>u.name==='Nomsa')));
+ await p.fill('#sfTempMail','nomsa@example.com'); await p.click('#sfSave'); await p.waitForSelector('#tlDone');
+ ck('not set up: says so and offers copy', await p.isVisible('#tlCopy') && mails.length===0);
+ await p.evaluate(()=>{ localStorage.setItem('pesa_emailjs_v1',JSON.stringify({service:'service_test',template:'t',key:'testkey'})); localStorage.setItem('pesa_email_alerts_v1',JSON.stringify({template:'template_test'})); });
+ await p.click('#tlRetry'); await p.waitForSelector('#tlDone'); await p.waitForTimeout(500);
+ ck('email sent to the employee', mails.length===1 && mails[0].template_params.to_email==='nomsa@example.com', mails.length);
+ const msg=mails[0]?mails[0].template_params.message:''; const user=(msg.match(/Username: (\S+)/)||[])[1], pass=(msg.match(/Temporary password: (\S+)/)||[])[1];
+ const u=await p.evaluate(()=>window.__t.State.users.find(x=>x.name==='Nomsa'));
+ ck('username and temporary password in the email, only a hash stored', !!user && !!pass && u.username===user && u.mustChange===true && !JSON.stringify(u).includes(pass));
+ await p.evaluate(()=>{ document.querySelector('#modalRoot').innerHTML=''; const t=window.__t; t.State.session=null; localStorage.removeItem(Object.keys(localStorage).find(k=>/session/i.test(k))||'x'); t.showAuthScreen('login'); });
+ await p.click('#loginByName'); await p.fill('#lnUser',user); await p.fill('#lnPass',pass); await p.click('#lnGo'); await p.waitForSelector('#tcNew',{timeout:8000});
+ ck('first sign in forces a change, app stays closed', await p.evaluate(()=>document.getElementById('app').style.display==='none'));
+ await p.fill('#tcNew',pass); await p.fill('#tcNew2',pass); await p.click('#tcSave'); await p.waitForTimeout(800);
+ ck('the temporary password cannot be kept', await p.isVisible('#tcNew'));
+ await p.fill('#tcNew','Own!Secret#2026x'); await p.fill('#tcNew2','Own!Secret#2026x'); await p.click('#tcSave'); await p.waitForTimeout(1500);
+ ck('after changing, the flag is cleared and the change screen is gone', await p.evaluate(()=>!window.__t.State.users.find(x=>x.name==='Nomsa').mustChange) && !(await p.$('#tcNew')));
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
+})();

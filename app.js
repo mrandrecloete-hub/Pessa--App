@@ -1538,6 +1538,11 @@ function dataGuard(coll, op, id, existing, patch){
     if(op === 'delete'){ secBlocked('deleting a filed accounting period'); return false; }
     return true;
   }
+  if(coll === 'users' && !existing && role && role !== 'owner' && patch && patch.role){
+    // only the owner creates privileged accounts; HR may only onboard cashiers and stock clerks
+    if(patch.role === 'owner' || patch.role === 'hr' || patch.role === 'finance' || (role === 'manager' ? false : patch.role !== 'cashier' && patch.role !== 'stockclerk') || (role !== 'manager' && role !== 'hr')){ secBlocked('creating this kind of account'); return false; }
+    if(role === 'manager' && patch.role === 'manager'){ secBlocked('creating a manager'); return false; }
+  }
   if(coll === 'users' && existing && role){
     if(op === 'delete'){ if(role !== 'owner' || existing.role === 'owner'){ secBlocked('deleting a staff account'); return false; } return true; }
     if(patch){
@@ -1545,6 +1550,11 @@ function dataGuard(coll, op, id, existing, patch){
       if('role' in patch && patch.role !== existing.role && role !== 'owner'){ secBlocked('changing a role'); return false; }
       if(existing.role === 'owner' && !isSelf && role !== 'owner'){ secBlocked('changing the owner account'); return false; }
       if(existing.role === 'manager' && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing a manager'); return false; }
+      if((existing.role === 'hr' || existing.role === 'finance') && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing an HR or Finance account'); return false; }
+      if((role === 'hr' || role === 'finance') && !isSelf){
+        var invite = role === 'hr' && existing.pending && (existing.role === 'cashier' || existing.role === 'stockclerk');
+        if(Object.keys(patch).some(function(k){ return !(role === 'hr' && (k === 'hr' || k === 'jobTitle')) && !(invite && (k === 'inviteCode' || k === 'inviteExpires')); })){ secBlocked('changing a staff account'); return false; }
+      }
       var touches = ('active' in patch && patch.active !== existing.active) || ('passHash' in patch) || ('role' in patch && patch.role !== existing.role);
       if(touches && !isSelf && role !== 'owner' && role !== 'manager'){ secBlocked('changing a staff account'); return false; }
     }
@@ -1704,7 +1714,7 @@ Store.setGuard(dataGuard);
 /* ============================== company / staff accounts / login / roles ============================== */
 var SESSION_KEY = 'pesa_session_v2' + (WS.id === 'default' ? '' : '_' + WS.id);
 var NAMIBIA_REGIONS = ['Erongo','Hardap','ǁKaras','Kavango East','Kavango West','Khomas','Kunene','Ohangwena','Omaheke','Omusati','Oshana','Oshikoto','Otjozondjupa','Zambezi'];
-var ROLE_LABELS = { owner:'Owner', manager:'Manager / Supervisor', cashier:'Cashier', stockclerk:'Stock clerk' };
+var ROLE_LABELS = { owner:'Owner', manager:'Manager / Supervisor', cashier:'Cashier', stockclerk:'Stock clerk', hr:'HR', finance:'Finance' };
 // What each job can open. Only the owner has the whole app.
 var ROLE_INFO = {
   cashier:{ desc:'Sells at the till and point of sale and runs their own till.',
@@ -1713,6 +1723,10 @@ var ROLE_INFO = {
   stockclerk:{ desc:'Looks after stock: counts, adds products and records wastage.',
     can:['See and update stock','Add products','Record wastage and shrinkage','See low stock alerts'],
     cannot:['Sell or see sales','See reports or profit','Open the team list or business settings'] },
+  hr:{ desc:'Looks after people: onboarding, leave, attendance and staff records.',
+    can:['Open the HR dashboard','Add cashiers and stock clerks','Decide leave, see attendance and keep staff records'], cannot:['See payroll or pay figures','Add or change owners, managers, HR or Finance','Sell or open the business settings'] },
+  finance:{ desc:'Looks after the money figures: budgets, cash flow and what is owed.',
+    can:['Open the Finance dashboard','Set budgets','See cash flow, expense categories, suppliers and customers who owe'], cannot:['See payroll or staff records','Sell or change stock','Open the team list or business settings'] },
   manager:{ desc:'Runs the shop day to day. Sees everything except the company legal details.',
     can:['Everything except company legal details','Add cashiers and stock clerks','See reports, stock and cash ups'], cannot:['Change company legal details'] }
 };
@@ -2370,12 +2384,16 @@ document.addEventListener('visibilitychange', function(){
   }catch(e){}
 });
 
-// The fingerprint/face box inside Settings → Account.
+// The Fingerprint or face page, reached from the menu under More.
+function openBioSheet(){
+  var ov = openSheet('<div class="sheet-head"><h2>'+tr('Fingerprint or face')+'</h2></div><div id="bioBox"></div>');
+  wireBioBox(ov);
+}
 function wireBioBox(ov){
   var box = ov.querySelector('#bioBox'); if(!box) return;
   var uid = State.session && State.session.userId; if(!uid) return;
   function paint(ready){
-    var on = bioEnrolled(uid), h = '<div class="section-title" style="margin-top:6px;">'+tr('Fingerprint or face')+'</div>';
+    var on = bioEnrolled(uid), h = '';
     if(!ready && !on){
       h += '<div class="banner">'+ICONS.info+'<span>'+tr('Fingerprint or face unlock is not available here. It needs Windows Hello, Touch ID, Face ID or a fingerprint reader on this computer or device, and Pesa opened from its own website or the installed app.')+'</span></div>';
     } else if(!on){
@@ -2481,7 +2499,7 @@ function openSecuritySheet(){
     row(mins > 0, tr('Automatic sign out'), mins > 0 ? tr('Pesa signs people out after')+' '+mins+' '+tr('minutes without use.') : tr('Off. Turn it on so a computer left open does not stay signed in.')) +
     '<div class="field" style="margin:4px 0 10px 34px;"><select id="secIdle">' +
       [0,5,15,30,60].map(function(m){ return '<option value="'+m+'"'+(m===mins?' selected':'')+'>'+(m ? tr('After')+' '+m+' '+tr('minutes') : tr('Off'))+'</option>'; }).join('') + '</select></div>' +
-    row(uid && bioEnrolled(uid) ? true : null, tr('Fingerprint or face'), uid && bioEnrolled(uid) ? tr('Set up on this device.') : tr('Not set up on this device. Add it under Settings → Account.')) +
+    row(uid && bioEnrolled(uid) ? true : null, tr('Fingerprint or face'), uid && bioEnrolled(uid) ? tr('Set up on this device.') : tr('Not set up on this device. Add it under Menu → Fingerprint or face.')) +
     row(bioApproveOn() ? true : null, tr('Approval before deleting'), bioApproveOn() ? tr('On. Deleting or restoring records asks for fingerprint or face, or the password.') : tr('Off. Turn it on under Settings → Account.')) +
     row(cloud ? null : true, tr('Cloud sync'), cloud ? tr('On. Use your own cloud project, keep its sync code private, and turn on its access rules (Row Level Security) so only your business can read the data.') : tr('Off. Your records stay on this device.')) +
     row(backupOk ? true : false, tr('Backups'), backupOk ? tr('A backup was made in the last week.') : tr('No recent backup. Make one from Settings so a lost or damaged device does not lose your records.')) +
@@ -2736,12 +2754,12 @@ function tmDashHtml(){
 /* ---- attendance ---- */
 function openAttendanceSheet(month){
   month = month || todayKey().slice(0, 7);
-  if(!tmManager()){ var me = tmMe(); if(me) openClockLogsSheet(me.id, month); return; }
+  if(!tmManager() && secRoleNow() !== 'hr'){ var me = tmMe(); if(me) openClockLogsSheet(me.id, month); return; }
   var staff = State.users.filter(function(u){ return u.role !== 'pending' && !u.disabled; });
   var on = State.clockLogs.filter(function(l){ return !l.outAt; });
   var html = '<div class="sheet-head"><h2>' + tr('Attendance and clock in') + '</h2></div>' +
     '<div class="section-title" style="margin-top:0;">' + tr('On shift now') + ' (' + on.length + ')</div>' +
-    (on.length ? '<div class="rowlist">' + on.map(function(l){ return '<div class="row"><div class="main"><div class="title">' + esc(l.userName) + '</div><div class="sub">' + tr('Since') + ' ' + fmtClock(l.inAt) + ' (' + fmtHM(clockMs(l)) + ')</div></div><div class="trail"><button class="btn btn-ghost" type="button" data-clkout="' + l.userId + '" style="padding:5px 11px;">' + tr('Clock out') + '</button></div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:10px 0;"><div class="s">' + tr('Nobody is clocked in right now.') + '</div></div>') +
+    (on.length ? '<div class="rowlist">' + on.map(function(l){ return '<div class="row"><div class="main"><div class="title">' + esc(l.userName) + '</div><div class="sub">' + tr('Since') + ' ' + fmtClock(l.inAt) + ' (' + fmtHM(clockMs(l)) + ')</div></div><div class="trail"><button class="btn btn-ghost" type="button"' + (tmManager() ? '' : ' hidden') + ' data-clkout="' + l.userId + '" style="padding:5px 11px;">' + tr('Clock out') + '</button></div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:10px 0;"><div class="s">' + tr('Nobody is clocked in right now.') + '</div></div>') +
     '<div class="field" style="margin-top:12px;"><label>' + tr('Month') + '</label><input id="atMonth" type="month" value="' + month + '"></div>' +
     '<div class="rowlist">' + staff.map(function(u){ var t = clockMonthTotals(u.id, month); return '<button class="row" type="button" data-atu="' + u.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(u.name) + '</div><div class="sub">' + t.days + ' ' + tr('days worked') + '</div></div><div class="trail num">' + fmtHM(t.ms) + '</div></button>'; }).join('') + '</div>' +
     '<div class="actions" style="margin-top:12px;"><button class="btn btn-ghost btn-block" id="atCsv" type="button">' + tr('Download timesheet as spreadsheet') + '</button></div>' + btBack();
@@ -3505,6 +3523,11 @@ function openPaySetupSheet(u){
     '<div class="field-row"><div class="field"><label id="psRateL">' + tr('Rate (N$)') + '</label><input id="psRate" type="number" inputmode="decimal" step="0.01" value="' + (p.rate || '') + '"></div>' +
     '<div class="field"><label>' + tr('Commission on own sales (%)') + '</label><input id="psComm" type="number" inputmode="decimal" step="0.01" value="' + (p.commission || '') + '"></div></div>' +
     '<div class="field"><label>' + tr('Monthly allowance (N$)') + '</label><input id="psAllow" type="number" inputmode="decimal" step="0.01" value="' + (p.allowance || '') + '"></div>' +
+    '<div class="section-title">' + tr('Details shown on the payslip (optional)') + '</div>' +
+    '<div class="field-row"><div class="field"><label>' + tr('ID number') + '</label><input id="psIdNo" value="' + esc((u.pay && u.pay.idNo) || '') + '"></div>' +
+    '<div class="field"><label>' + tr('Tax number') + '</label><input id="psTaxNo" value="' + esc((u.pay && u.pay.taxNo) || '') + '"></div></div>' +
+    '<div class="field-row"><div class="field"><label>' + tr('Social security number') + '</label><input id="psSscNo" value="' + esc((u.pay && u.pay.sscNo) || '') + '"></div>' +
+    '<div class="field"><label>' + tr('Department') + '</label><input id="psDept" value="' + esc((u.pay && u.pay.dept) || '') + '"></div></div>' +
     '<div class="section-title">' + tr('Deductions taken off every month') + '</div>' +
     '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">' + tr('For example PAYE, social security, pension or medical aid. A percentage is taken from gross pay.') + '</div>' +
     d.map(function(x, i){ return '<div class="field-row"><div class="field" style="flex:2;"><input id="psDn' + i + '" placeholder="' + tr('Name') + '" value="' + esc(x.name) + '"></div>' +
@@ -3518,36 +3541,100 @@ function openPaySetupSheet(u){
   ov.querySelector('#psSave').addEventListener('click', function(){
     var ded = [0, 1, 2].map(function(i){ return { name:ov.querySelector('#psDn' + i).value.trim(), mode:ov.querySelector('#psDm' + i).value, value:parseFloat(ov.querySelector('#psDv' + i).value) || 0 }; }).filter(function(x){ return x.name && x.value > 0; });
     var pay = { type:ov.querySelector('#psType').value, rate:parseFloat(ov.querySelector('#psRate').value) || 0, commission:parseFloat(ov.querySelector('#psComm').value) || 0, allowance:parseFloat(ov.querySelector('#psAllow').value) || 0, ded:ded };
+    [['idNo', '#psIdNo'], ['taxNo', '#psTaxNo'], ['sscNo', '#psSscNo'], ['dept', '#psDept']].forEach(function(f){ pay[f[0]] = ov.querySelector(f[1]).value.trim(); });
     refs.users.doc(u.id).update({ pay:pay });
     logAudit('update', 'pay', u.id, 'Pay details changed for ' + u.name);
     toast(tr('Pay details saved')); closeModal(); openPayrollSheet();
   });
 }
+// Payslip layout: plain white page, business name and PAYSLIP on top, employee and pay period, one table, totals bottom right.
+function payslipDate(d){ return new Date(d).toLocaleDateString(uiLocale(), { day:'numeric', month:'long', year:'numeric' }); }
+function payslipPage(doc, run, l, no){
+  var m = 14, R = 196, W = R - m, ink = [17,17,17], grey = [105,105,105], rule = [222,222,222];
+  var co = State.company || {}, ct = pdContacts(), y;
+  function font(sz, bold, col){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(sz); pdSet(doc, 't', col || ink); }
+  function line(yy, col, lw){ pdSet(doc, 'd', col); doc.setLineWidth(lw); doc.line(m, yy, R, yy); }
+  function pair(label, value, x, yy, right){
+    var lb = String(tr(label)) + ': ', v = String(value);
+    font(8.5, true); var a = doc.getTextWidth(lb); font(8.5, false); var b = doc.getTextWidth(v);
+    var x0 = right ? x - a - b : x;
+    font(8.5, true); doc.text(lb, x0, yy); font(8.5, false, [60,60,60]); doc.text(v, x0 + a, yy);
+  }
+  // Pesa mark, business name and its details on the left
+  var mh = 11, mw = mh / PESA_LOGO_ASPECT, nx = m + mw + 3.5;
+  try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', m, 12, mw, mh); }catch(e){}
+  font(15, true); var nm = doc.splitTextToSize(co.tradingName || co.companyName || State.settings.shopName || '', 112 - mw).slice(0, 2);
+  doc.text(nm, nx, 19);
+  font(22, true); doc.text(String(tr('Payslip')).toUpperCase(), R, 20, { align:'right' });
+  font(10.5, false, [60,60,60]); doc.text(no, R, 28, { align:'right' });
+  var info = [co.email || ct.email, co.phone || ct.phone, [co.address, co.town, co.region].filter(Boolean).join(', '),
+    co.regNumber ? tr('Reg') + ': ' + co.regNumber : '', co.tin ? 'TIN: ' + co.tin : '', co.vatNumber ? tr('VAT') + ': ' + co.vatNumber : ''].filter(Boolean);
+  y = 19 + (nm.length - 1) * 6 + 8;
+  font(8, false, grey); info.forEach(function(t){ doc.text(doc.splitTextToSize(String(t), 120)[0], m, y); y += 4.4; });
+  y = Math.max(y, 34) + 2; line(y, ink, 0.5); y += 9;
+  // employee on the left, pay period on the right
+  font(7.5, true, grey); doc.text(String(tr('Employee details')).toUpperCase(), m, y); doc.text(String(tr('Pay period')).toUpperCase(), R, y, { align:'right' }); y += 7;
+  var u = State.users.find(function(x){ return x.id === l.userId; }) || {}, pr = u.pay || {};
+  var left = [['Name', l.name], ['Emp No', l.employeeNo], ['ID', pr.idNo], ['Tax No', pr.taxNo], ['Social security No', pr.sscNo], ['Department', pr.dept], ['Position', l.jobTitle]].filter(function(r){ return r[1]; });
+  var yy = +run.month.slice(0, 4), mo = +run.month.slice(5, 7) - 1;
+  var right = [['From', payslipDate(new Date(yy, mo, 1))], ['To', payslipDate(new Date(yy, mo + 1, 0))], ['Pay date', run.status === 'paid' && run.paidAt ? payslipDate(run.paidAt) : tr('Not paid yet')]];
+  right.forEach(function(r, i){ pair(r[0], r[1], R, y + i * 5.4, true); });
+  left.forEach(function(r, i){ pair(r[0], r[1], m, y + i * 5.4, false); });
+  y += Math.max(left.length, right.length) * 5.4 + 7;
+  // earnings and deductions table
+  var earn = [[tr('Basic pay') + (l.type === 'hourly' ? ' (' + l.units + ' ' + tr('hours') + ')' : (l.type === 'daily' ? ' (' + l.units + ' ' + tr('days') + ')' : '')), fmtMoney(l.basic)]];
+  if(l.commission) earn.push([tr('Commission') + ' (' + l.commissionPct + '% of ' + fmtMoney(l.sales) + ')', fmtMoney(l.commission)]);
+  if(l.allowance) earn.push([tr('Allowance'), fmtMoney(l.allowance)]);
+  if(l.bonus) earn.push([tr('Bonus or overtime'), fmtMoney(l.bonus)]);
+  if(l.tips) earn.push([tr('Tips paid out'), fmtMoney(l.tips)]);
+  var ded = l.deductions.map(function(d){ return [d.name, fmtMoney(d.amount)]; }); if(!ded.length) ded.push([tr('No deductions'), fmtMoney(0)]);
+  var cap = doc.__cap, table = null;
+  if(cap){ table = { p:pdPage(doc), y:y, cols:[{ label:String(tr('Description')), align:'left', width:W - 50 }, { label:String(tr('Amount')), align:'right', width:50 }], rows:[], bold:[] }; cap.tables.push(table); cap.intbl++; }
+  function head(){
+    line(y, rule, 0.2); font(7.5, true);
+    doc.text(String(tr('Description')).toUpperCase(), m + 3, y + 5); doc.text(String(tr('Amount')).toUpperCase(), R - 3, y + 5, { align:'right' });
+    y += 8; line(y, ink, 0.4);
+  }
+  function room(h){ if(y + h > 270){ doc.addPage(); y = 16; head(); } }
+  function group(label){
+    room(17); doc.setFillColor(249,249,249); doc.rect(m, y + 0.2, W, 8.6, 'F');
+    font(8.5, false, [60,60,60]); doc.text(String(tr(label)), R - 3, y + 6, { align:'right' }); y += 9; line(y, rule, 0.2);
+    if(table) table.rows.push([String(tr(label)), '']);
+  }
+  function row(d, a){
+    font(8.5, false); var ls = doc.splitTextToSize(String(d), W - 56), h = 8.6 + (ls.length - 1) * 4;
+    room(h); font(8.5, false, [45,45,45]); doc.text(ls, m + 3, y + 5.7); font(8.5, true); doc.text(String(a), R - 3, y + 5.7, { align:'right' });
+    y += h; line(y, rule, 0.2); if(table) table.rows.push([String(d), String(a)]);
+  }
+  head();
+  group('Earnings'); earn.forEach(function(r){ row(r[0], r[1]); });
+  group('Deductions'); ded.forEach(function(r){ row(r[0], r[1]); });
+  if(cap) cap.intbl--;
+  // totals bottom right (net pay includes tips, so gross shown here does too)
+  if(y + 46 > 270){ doc.addPage(); y = 16; }
+  var tx = 112; y += 10;
+  font(9, false, [45,45,45]); doc.text(tr('Gross earnings') + ':', tx, y); doc.text(fmtMoney(r2(l.gross + (l.tips || 0))), R, y, { align:'right' }); y += 7;
+  doc.text(tr('Total deductions') + ':', tx, y); doc.text(fmtMoney(l.totalDeductions), R, y, { align:'right' }); y += 4;
+  pdSet(doc, 'd', ink); doc.setLineWidth(0.4); doc.line(tx, y, R, y); y += 9;
+  font(13, true); doc.text(tr('Net pay') + ':', tx, y); doc.text(fmtMoney(l.net), R, y, { align:'right' });
+  var logo = State.settings.logoDataUrl, lg = State.settings.logoImgMeta || {};
+  if(logo){
+    var LH = 14, LW = lg.w && lg.h ? Math.min(45, LH * lg.w / lg.h) : 14; if(lg.w && lg.h) LH = LW * lg.h / lg.w;
+    try{ doc.addImage(logo, logoImgType(logo), m, y - LH, LW, LH); }catch(e){}
+  }
+  line(279, rule, 0.2);
+  font(7, false, grey); doc.text(tr('Working figures from the pay details entered in Pesa. Please check statutory amounts with your accountant.'), m, 284);
+  font(7, true, grey); doc.text('PESA · YOUR MULA, YOUR PRIDE', R, 289, { align:'right' });
+}
 async function payslipsPdf(run, only){
   var ok = await ensureJsPDF(); if(!ok){ toast('Couldn’t load the PDF engine, check your connection and try again'); return null; }
   var C = getJsPDF(); if(!C) return null;
-  var doc = newPdfDoc(C, { unit:'mm', format:'a4' }), first = true, head = null;
+  var doc = newPdfDoc(C, { unit:'mm', format:'a4' });
   var lines = run.lines.filter(function(l){ return !only || l.userId === only; });
-  lines.forEach(function(l){
-    if(first){ head = drawDocHeader(doc); first = false; } else { doc.addPage(); }
-    var pal = head.pal, m = head.margin, w = head.contentW, y = doc.__pd ? (doc.getNumberOfPages() > 1 ? pdTop(doc, 16) : head.y) : head.y;
-    y = pdTitle(doc, pal, m, y, 'Payslip');
-    y += pdStrip(doc, pal, m, y, w, 'Employee', [['Name', l.name], ['Employee no.', l.employeeNo], ['Job title', l.jobTitle], ['Pay month', payMonthLabel(run.month)]]) + 7;
-    var earn = [[tr('Basic pay') + (l.type === 'hourly' ? ' (' + l.units + ' ' + tr('hours') + ')' : (l.type === 'daily' ? ' (' + l.units + ' ' + tr('days') + ')' : '')), fmtMoney(l.basic)]];
-    if(l.commission) earn.push([tr('Commission') + ' (' + l.commissionPct + '% of ' + fmtMoney(l.sales) + ')', fmtMoney(l.commission)]);
-    if(l.allowance) earn.push([tr('Allowance'), fmtMoney(l.allowance)]);
-    if(l.bonus) earn.push([tr('Bonus or overtime'), fmtMoney(l.bonus)]);
-    earn.push([tr('Gross pay'), fmtMoney(l.gross)]);
-    pdSection(doc, pal, m, y + 3, w, 'Earnings'); y += 10;
-    y = pdfTable(doc, { x:m, y:y, width:w, columns:[{label:'Description',width:w-50},{label:'Amount',width:50,align:'right'}], rows:earn, boldRows:[earn.length - 1] }) + 7;
-    var ded = l.deductions.map(function(d){ return [d.name, fmtMoney(d.amount)]; }); if(!ded.length) ded.push([tr('No deductions'), fmtMoney(0)]);
-    ded.push([tr('Total deductions'), fmtMoney(l.totalDeductions)]);
-    pdSection(doc, pal, m, y + 3, w, 'Deductions'); y += 10;
-    y = pdfTable(doc, { x:m, y:y, width:w, columns:[{label:'Description',width:w-50},{label:'Amount',width:50,align:'right'}], rows:ded, boldRows:[ded.length - 1] }) + 9;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); pdSet(doc, 't', pal.mid); doc.text('NET PAY  ' + fmtMoney(l.net), m, y);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); pdSet(doc, 't', pal.muted);
-    if(l.tips){ doc.text('Net pay includes tips of ' + fmtMoney(l.tips) + ' paid out to you.', m, y + 5); y += 4; }
-    doc.text('Working figures from the pay details entered in Pesa. Please check statutory amounts with your accountant.', m, y + 9);
+  lines.forEach(function(l, i){
+    if(i) doc.addPage();
+    var n = run.lines.indexOf(l) + 1;
+    payslipPage(doc, run, l, 'PS ' + run.month.replace('-', '') + ' ' + ('000' + n).slice(-4));
   });
   return doc;
 }
@@ -5386,11 +5473,6 @@ function pilotCardHtml(){
   var i = pfInner();
   return '<div class="me-msg'+i.cls+'" data-me="pilotform"><div class="t">'+fbIco(26)+'<span>'+i.t+'</span></div><div class="s">'+i.s+'</div></div>';
 }
-function pilotHomeNote(){
-  if(!pfDue()) return '';
-  var i = pfInner();
-  return '<div class="me-msg urgent" data-pfopen="1"><div class="t">'+fbIco(26)+'<span>'+i.t+'</span></div><div class="s">'+i.s+'</div></div>';
-}
 function pilotOpen(){ if(pfDue()) openPilotFillSheet(); else openPilotFormSheet(); }
 
 function openPilotFillSheet(){
@@ -5793,8 +5875,10 @@ function btBackupFolderPaint(box){
 function roleTabs(role){
   if(role === 'cashier') return ['me','sell','till','records'];
   if(role === 'stockclerk') return ['me','stock','records'];
+  if(role === 'hr' || role === 'finance') return ['me','records'];
   return ['dashboard','sell','stock','credit','invoices','reports','expenses','till','reconcile','team'];
 }
+function roleNoPos(role){ return role === 'stockclerk' || role === 'hr' || role === 'finance'; }
 function isManagerOrOwner(){ var r = secRoleNow(); return r === 'owner' || r === 'manager'; }
 function isOwner(){ return secRoleNow() === 'owner'; }
 function isRestricted(){ return !!State.session && !isManagerOrOwner(); }
@@ -5865,6 +5949,11 @@ function checkAuthAndRoute(){
   }
   if(!State.session){ showAuthScreen(signedOutPending ? 'signedout' : 'login'); return; }
   signedOutPending = false;
+  var _tu = State.users.find(function(x){ return x.id === State.session.userId; });
+  if(_tu && _tu.mustChange){
+    if(tempExpired(_tu)){ State.session = null; clearSessionLocal(); showAuthScreen('login'); toast(tr('That temporary login has expired. Ask your employer for a new one.')); return; }
+    showTempChange(_tu); return;
+  }
   if(!getConsent(State.session.userId)){ showConsentScreen(); return; }
   if(_bioLockPending && bioEnrolled(State.session.userId) && bioLockOn(State.session.userId) && bioSupported()){ showBioLock(); return; }
   _bioLockPending = false;
@@ -6271,6 +6360,71 @@ function wireRegisterCompany(root){
 /* ============================== EMPLOYEE ACCOUNTS: invite, sign up, personal dashboard ============================== */
 function newInviteCode(){ var c; do{ c = String(Math.floor(100000 + Math.random()*900000)); }while(State.users.some(function(u){ return u.inviteCode === c; })); return c; }
 function nextEmployeeNo(){ return 'E' + String(State.users.filter(function(u){ return u.employeeNo; }).length + 1).padStart(3,'0'); }
+/* ---- temporary logins sent by email ----
+   The employee gets a username and a one time password (a PIN for cashiers) through the owner's own EmailJS account.
+   Only the hash is stored, it lasts 7 days, and it must be changed at the first sign in before anything opens. */
+var TEMP_DAYS = 7;
+function randPick(set, n){ var a = new Uint32Array(n), o = ''; crypto.getRandomValues(a); for(var i = 0; i < n; i++) o += set.charAt(a[i] % set.length); return o; }
+function tempSecret(role){
+  if(role === 'cashier'){ var p; do{ p = randPick('0123456789', 4); }while(/^(\d)\1+$/.test(p) || p === '1234' || p === '4321'); return p; }
+  return randPick('ABCDEFGHJKLMNPQRSTUVWXYZ', 3) + randPick('abcdefghijkmnpqrstuvwxyz', 4) + randPick('23456789', 3) + randPick('!#@%', 1);
+}
+function newUsername(name){
+  var base = String(name || '').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'staff', u;
+  do{ u = base + randPick('0123456789', 3); }while(State.users.some(function(x){ return x.username === u; }));
+  return u;
+}
+function tempExpired(u){ return !!(u && u.mustChange && u.tempExpires && new Date(u.tempExpires) < new Date()); }
+function tempLoginMessage(u, secret){
+  var co = State.company || {}, what = u.role === 'cashier' ? 'PIN' : 'password';
+  return 'Hi ' + u.name + ', you have been added to ' + (co.tradingName || co.companyName || 'our shop') + ' on Pesa as ' + (u.jobTitle || ROLE_LABELS[u.role] || u.role) + '.\n\nUsername: ' + u.username + '\nTemporary ' + what + ': ' + secret +
+    '\n\nOpen ' + appUrl() + ' on the shop device, or on your own device after your employer has connected it to the business. Tap "Sign in with a username". You will be asked to choose your own ' + what + ' straight away.\nThe temporary ' + what + ' stops working after ' + TEMP_DAYS + ' days. Do not share it.';
+}
+async function sendTempLogin(u, secret){
+  var msg = tempLoginMessage(u, secret), co = State.company || {};
+  var r = await emailSendNow(u.email, 'Your Pesa sign in for ' + (co.tradingName || co.companyName || 'our shop'), msg);
+  logAudit('other', 'security', u.id, (r.ok ? 'Temporary login emailed to ' : 'Temporary login email failed for ') + u.name);
+  openTempResult(u, secret, r);
+}
+function openTempResult(u, secret, r){
+  var why = { not_configured:'Email sending is not set up on this device. Set it up in Settings under Email alerts.', daily_limit:'This device has reached its limit of emails for today.', network:'There is no internet connection.', failed:'The email service did not accept the message.' };
+  var html = '<div class="sheet-head"><h2>' + tr(r.ok ? 'Login sent' : 'Login not sent') + '</h2></div>' +
+    '<div class="banner" style="display:block;">' + (r.ok ? esc(tr('The username and temporary login were sent to') + ' ' + u.email + '. ' + tr('Ask them to check their spam folder too.'))
+      : esc(tr(why[r.reason] || why.failed) + ' ' + tr('The account is saved. Try again, or give the details to the employee yourself.'))) + '</div>' +
+    '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Username') + '</span><span class="v" id="tlUser">' + esc(u.username) + '</span></div></div>' +
+    (r.ok ? '' : '<div class="actions"><button class="btn btn-primary btn-block" id="tlRetry" type="button">' + tr('Try sending again') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="tlCopy" type="button">' + tr('Copy message') + '</button></div>') +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="tlDone" type="button">' + tr('Done') + '</button></div>';
+  closeModal(); var ov = openSheet(html, { center:true });
+  ov.querySelector('#tlDone').addEventListener('click', function(){ closeModal(); openTeamSheet(); });
+  var rt = ov.querySelector('#tlRetry'); if(rt) rt.addEventListener('click', function(){ rt.disabled = true; sendTempLogin(u, secret); });
+  var cp = ov.querySelector('#tlCopy'); if(cp) cp.addEventListener('click', function(){ try{ navigator.clipboard.writeText(tempLoginMessage(u, secret)).then(function(){ toast(tr('Message copied')); }); }catch(e){ toast(tr('Could not copy')); } });
+}
+function showTempChange(u){
+  var authEl = document.getElementById('authScreen'); document.getElementById('app').style.display = 'none'; authEl.style.display = 'flex';
+  if(authEl.querySelector('[data-temp="' + u.id + '"]')) return;   // already showing: keep what is being typed
+  try{ closeModal(); }catch(e){}
+  var isCash = u.role === 'cashier', co = State.company || {};
+  var inp = function(id){ return '<input id="' + id + '" type="password" autocomplete="new-password"' + (isCash ? ' inputmode="numeric" maxlength="4"' : '') + '>'; };
+  authEl.innerHTML = '<div class="authcard" data-temp="' + u.id + '"><div class="authbrand"><div class="brandmark"></div><h1>' + esc(co.tradingName || co.companyName || 'Pesa') + '</h1><p>' + tr(isCash ? 'Choose your own PIN' : 'Choose your own password') + '</p></div><div class="authbox">' +
+    '<div class="banner" style="display:block;">' + tr('You signed in with a temporary login. Choose your own before you carry on.') + '</div>' +
+    '<div class="field"><label>' + tr(isCash ? 'Choose a 4-digit PIN' : 'Choose a password') + '</label>' + inp('tcNew') + '</div>' +
+    '<div class="field"><label>' + tr(isCash ? 'Confirm PIN' : 'Confirm password') + '</label>' + inp('tcNew2') + '</div><div id="tcErr"></div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block" id="tcSave" type="button">' + tr('Save and continue') + '</button></div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="tcOut" type="button">' + tr('Sign out') + '</button></div></div></div>';
+  authEl.querySelector('#tcOut').addEventListener('click', function(){ State.session = null; clearSessionLocal(); showAuthScreen('login'); });
+  authEl.querySelector('#tcSave').addEventListener('click', async function(){
+    function fail(m){ authEl.querySelector('#tcErr').innerHTML = '<div class="banner">' + ICONS.warn + '<span>' + esc(m) + '</span></div>'; }
+    var a = authEl.querySelector('#tcNew').value, b = authEl.querySelector('#tcNew2').value;
+    if(isCash && !/^\d{4}$/.test(a)) return fail(tr('PIN must be exactly 4 digits.'));
+    if(!isCash && pwProblem(a)) return fail(pwProblem(a));
+    if(a !== b) return fail(tr('The two entries do not match.'));
+    if(await pwCheck(a, u.passHash)) return fail(tr('Choose something different from the temporary one.'));
+    var patch = { passHash:await pwHash(a), mustChange:false, tempExpires:'', joinedAt:new Date().toISOString() };
+    refs.users.doc(u.id).update(patch); Object.assign(u, patch);
+    logAudit('update', 'security', u.id, u.name + ' replaced their temporary login');
+    authEl.innerHTML = ''; checkAuthAndRoute();
+  });
+}
 function appUrl(){ return location.href.split('#')[0].split('?')[0]; }
 function inviteMessage(u){
   var co = State.company || {};
@@ -6375,6 +6529,12 @@ function renderMe(){
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }).sort(function(a,b){ return a.stockQty - b.stockQty; });
   var lowHtml = '<div class="section-title" data-lowlist="1">'+tr('Running low')+' ('+low.length+')</div>' + (low.length ? '<div class="rowlist">'+low.slice(0,6).map(function(p){
     return '<div class="row"><div class="main"><div class="title">'+esc(p.name)+'</div></div><div class="trail"><div class="amt num" style="color:'+(p.stockQty<=0?'var(--danger)':'inherit')+'">'+(p.stockQty<=0?tr('Out'):p.stockQty+' '+esc(p.unit||tr('left')))+'</div></div></div>'; }).join('')+'</div>' : '<div style="font-size:13px;color:var(--text-muted);">'+tr('Nothing is running low.')+'</div>');
+  if(role === 'hr' || role === 'finance'){
+    out += '<div class="me-actions"><button class="me-act" data-me="' + (role === 'hr' ? 'hrdash">' : 'findash">') + ICONS.chartbar + tr(role === 'hr' ? 'HR dashboard' : 'Finance dashboard') + '</button>' +
+      '<button class="me-act" data-me="myhr">' + ICONS.clock + tr('My leave and attendance') + '</button>' +
+      '<button class="me-act" data-me="profile">' + ICONS.people + tr('My profile') + '</button></div>';
+    return out + syncStripHtml();
+  }
   if(role === 'stockclerk'){
     var outN = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= 0; }).length;
     out += '<div class="me-actions"><button class="me-act" data-me="stock">'+ICONS.box+tr('Open stock')+'</button><button class="me-act" data-me="waste">'+ICONS.trash+tr('Record wastage')+'</button>' +
@@ -6412,7 +6572,7 @@ function meTopHtml(){
   var um = unreadMessages(), out = '';
   if(um.length){ var m0 = um[0]; out += '<div class="me-msg'+(um.some(function(m){ return m.urgent; })?' urgent':'')+'" data-me="inbox"><div class="t">'+ICONS.bolt+'<span>'+um.length+' '+tr(um.length===1?'new message':'new messages')+'</span></div><div class="s">'+esc(m0.fromName)+': '+esc((m0.title||msgPreview(m0)).slice(0,90))+'</div></div>'; }
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }), outN = low.filter(function(p){ return p.stockQty <= 0; }).length;
-  if(low.length) out += '<div class="me-msg stock" data-me="'+(State.session.role==='stockclerk'?'stock':'lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
+  if(low.length && State.session.role !== 'hr' && State.session.role !== 'finance') out += '<div class="me-msg stock" data-me="'+(State.session.role==='stockclerk'?'stock':'lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
   if(!isInstalledApp() && !(function(){ var m = State.users.find(function(x){ return x.id === (State.session||{}).userId; }); return m && m.showHints === false; })()) out += '<div class="me-msg" data-me="install"><div class="t">'+ICONS.info+'<span>'+tr('Install Pesa on this device')+'</span></div><div class="s">'+tr('Opens in its own window and works offline.')+'</div></div>';
   out += '<div class="me-actions" style="grid-template-columns:repeat(3,1fr);"><button class="me-act" data-me="inbox">'+ICONS.bolt+tr('Messages')+(um.length?' ('+um.length+')':'')+'</button><button class="me-act" data-me="report">'+ICONS.chartbar+tr('Work report')+'</button><button class="me-act" data-me="records">'+ICONS.clipboard+tr('My records')+'</button></div>';
   out += tmCardHtml();
@@ -6426,6 +6586,7 @@ function wireMe(root){
     else if(k === 'waste') openWastageSheet(); else if(k === 'addprod'){ setTab('stock'); openProductSheet(null); }
     else if(k === 'till-open') openStartTillSheet(); else if(k === 'till-close'){ if(State.till.current) openCloseTillSheet(State.till.current); }
     else if(k === 'profile') openMyProfileSheet();
+    else if(k === 'hrdash') openHrDept(); else if(k === 'findash') openFinanceDept(); else if(k === 'myhr') openMyHr();
     else if(k === 'pilotform') pilotOpen();
     else if(k === 'inbox') openInboxSheet(); else if(k === 'report') openWorkReportSheet(); else if(k === 'records') setTab('records'); else if(k === 'install') installPesa();
     else if(k === 'lowlist'){ var el = root.querySelector('[data-lowlist]'); if(el) el.scrollIntoView({behavior:'smooth'}); }
@@ -6556,13 +6717,8 @@ function wireSyncStrip(root){ root.querySelectorAll('[data-syncnow]').forEach(fu
 var TRK = { range:'today' };
 function teamCardHtml(){
   if(!isManagerOrOwner()) return '';
-  var staff = staffList().filter(function(u){ return u.active !== false; });
-  var from = trkRange('today'), tot = 0, open = 0, drawer = 0, active = 0;
-  staff.forEach(function(u){ var st = staffStats(u, from, null); tot += st.total; if(st.openTill){ open++; drawer += st.expected; } if(u.lastActiveAt && Date.now()-new Date(u.lastActiveAt).getTime() < 600000) active++; });
   var _ur = unreadMessages().length;
-  return (_ur ? '<div class="me-msg" data-goinbox="1"><div class="t">'+ICONS.bolt+'<span>'+_ur+' '+tr(_ur===1?'new message':'new messages')+'</span></div><div class="s">'+esc(unreadMessages()[0].fromName+': '+msgPreview(unreadMessages()[0]).slice(0,90))+'</div></div>' : '') + '<div class="me-msg" data-goteam="1" style="border-left-color:var(--accent);"><div class="t">'+ICONS.people+'<span>'+tr('Employee tracking')+'</span></div><div class="s">' +
-    (staff.length ? staff.length+' '+tr('employees')+' · '+active+' '+tr('Active now').toLowerCase()+' · '+tr('Staff sales')+' '+fmtMoney(tot)+' · '+open+' '+tr('Tills open now').toLowerCase()+' · '+fmtMoney(drawer)
-      : tr('No employees yet')+'. '+tr('Add employees under Settings → Team.')) + '</div></div>';
+  return (_ur ? '<div class="me-msg" data-goinbox="1"><div class="t">'+ICONS.bolt+'<span>'+_ur+' '+tr(_ur===1?'new message':'new messages')+'</span></div><div class="s">'+esc(unreadMessages()[0].fromName+': '+msgPreview(unreadMessages()[0]).slice(0,90))+'</div></div>' : '');
 }
 var TK_CSS = '<style>' +
   '.tk{--tk-g:#0B6B50;--tk-g2:#1FA97F;--tk-y:#C97A0A;--tk-card:linear-gradient(160deg,#FFFFFF 0%,#F1F8F4 100%);}' +
@@ -7403,7 +7559,7 @@ function wireMyRecords(root){
 function renderLoginHtml(){
   var company = State.company || {};
   var staff = State.users.filter(function(u){ return u.active !== false && !u.pending; })
-    .sort(function(a,b){ var order={owner:0,manager:1,cashier:2,stockclerk:3}; return (order[a.role]-order[b.role]) || a.name.localeCompare(b.name); });
+    .sort(function(a,b){ var order={owner:0,manager:1,hr:2,finance:3,cashier:4,stockclerk:5}; return (order[a.role]-order[b.role]) || a.name.localeCompare(b.name); });
   var tiles = staff.map(function(u){
     var parts = String(u.name||'').trim().split(/\s+/), shown = parts.length > 2 ? parts[0]+' '+parts[parts.length-1] : u.name;
     var job = u.jobTitle || ((u.role === 'cashier' || u.role === 'stockclerk') ? ROLE_LABELS[u.role] : ROLE_LABELS[u.role]) || u.role;
@@ -7418,6 +7574,7 @@ function renderLoginHtml(){
     '<div class="authbox">' +
       '<div class="section-title">'+tr('Who’s working?')+'</div>' +
       (tiles || '<div class="banner">'+ICONS.warn+'<span>'+tr('No staff accounts yet.')+'</span></div>') +
+      (State.users.some(function(u){ return u.username && u.active !== false; }) ? '<div class="actions"><button class="btn btn-ghost btn-block" id="loginByName" type="button">' + tr('Sign in with a username') + '</button></div><div id="loginNameBox"></div>' : '') +
       '<div id="loginUnlockBox"></div>' +
       otherBusinessesHtml(tr('Other businesses on this device')) +
     '</div>' + newHereHtml() +
@@ -7505,6 +7662,24 @@ function lastUserKey(){ return 'pesa_last_user_' + WS.id; }
 function wireLoginView(root){
   var selectedId = null;
   var es = root.querySelector('#empSignupBtn'); if(es) es.addEventListener('click', function(){ showAuthScreen('employee'); });
+  var bn = root.querySelector('#loginByName'); if(bn) bn.addEventListener('click', function(){
+    var box = root.querySelector('#loginNameBox'); root.querySelector('#loginUnlockBox').innerHTML = '';
+    box.innerHTML = '<div class="field"><label>' + tr('Username') + '</label><input id="lnUser" autocapitalize="none" autocomplete="username"></div><div class="field"><label>' + tr('Password or PIN') + '</label><input id="lnPass" type="password" autocomplete="current-password"></div><div id="lnErr"></div><div class="actions"><button class="btn btn-primary btn-block" id="lnGo" type="button">' + tr('Sign in') + '</button></div>';
+    box.querySelector('#lnUser').focus();
+    function fail(m){ box.querySelector('#lnErr').innerHTML = '<div class="banner">' + ICONS.warn + '<span>' + esc(m) + '</span></div>'; }
+    function go(){
+      var name = box.querySelector('#lnUser').value.trim().toLowerCase(), val = box.querySelector('#lnPass').value; if(!name || !val) return;
+      var u = State.users.find(function(x){ return x.username === name && x.active !== false && !x.pending; }), key = u ? u.id : 'username';
+      var lock = authLockText(key); if(lock) return fail(lock);
+      (u ? pwCheck(val, u.passHash) : Promise.resolve(false)).then(function(ok){
+        if(!ok){ authFailed(key, u ? u.name : 'username sign in'); box.querySelector('#lnPass').value = ''; return fail(authLockText(key) || tr('The username or password is not right.')); }
+        if(tempExpired(u)) return fail(tr('That temporary login has expired. Ask your employer for a new one.'));
+        authOk(u.id); State.session = { userId:u.id, name:u.name, role:u.role }; _bioLockPending = false; saveSessionLocal(u.id); checkAuthAndRoute();
+      });
+    }
+    box.querySelector('#lnGo').addEventListener('click', go);
+    box.querySelector('#lnPass').addEventListener('keydown', function(e){ if(e.key === 'Enter') go(); });
+  });
   wireBusinessSwitcher(root);
   root.querySelectorAll('[data-staff]').forEach(function(tile){
     tile.addEventListener('click', function(){
@@ -7546,8 +7721,9 @@ function wireLoginView(root){
         if(lockTxt){ errEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>'+esc(lockTxt)+'</span></div>'; passInput.value=''; return; }
         unlockBtn.disabled = true;
         pwCheck(val, u.passHash).then(function(okPw){
+          if(okPw && tempExpired(u)){ unlockBtn.disabled = false; errEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>'+esc(tr('That temporary login has expired. Ask your employer for a new one.'))+'</span></div>'; return; }
           if(okPw){
-            authOk(u.id); pwUpgrade(u, val);
+            authOk(u.id); if(!u.mustChange) pwUpgrade(u, val);
             State.session = { userId:u.id, name:u.name, role:u.role };
             _bioLockPending = false;
             saveSessionLocal(u.id);
@@ -7609,6 +7785,7 @@ function openCompanyDetailsSheet(){
 
 /* ---- team management (owner adds managers & cashiers; manager adds cashiers) ---- */
 function openTeamSheet(){
+  if(secRoleNow() === 'hr'){ openHrDept(); return; }
   if(!secAllow('manager', 'opening the team list')) return;
   var html = '<div class="sheet-head"><h2>'+tr('Team')+'</h2></div>' +
     '<div class="banner">'+tr('Managers and Supervisors can see everything except your company’s legal details. Cashiers can only sell and run their own till.')+'</div>' +
@@ -7643,27 +7820,31 @@ function staffHasRecords(u){
     State.wastage.some(function(w){ return w.recordedBy === u.name; });
 }
 function openStaffSheet(user){
-  if(!secAllow('manager', 'editing staff')) return;
+  var hrAdds = secRoleNow() === 'hr' && !user;   // HR onboards new cashiers and stock clerks, nothing else
+  if(!hrAdds && !secAllow('manager', 'editing staff')) return;
   if(user && user.role === 'owner' && !isOwner()){ secBlocked('opening the owner account'); return; }
   if(user && user.role === 'manager' && !isOwner() && !(State.session && State.session.userId === user.id)){ secBlocked('editing another manager'); return; }
+  if(user && (user.role === 'hr' || user.role === 'finance') && !isOwner() && !(State.session && State.session.userId === user.id)){ secBlocked('editing an HR or Finance account'); return; }
   var isEdit = !!user;
   var isMe = isEdit && State.session && State.session.userId === user.id;
   var canPickManager = isOwner(); // only the Owner can create/change Managers
   var roleOpts =
     (canPickManager ? '<option value="manager" '+(user&&user.role==='manager'?'selected':'')+'>'+tr('Manager / Supervisor')+'</option>' : '') +
     '<option value="cashier" '+(!user||user.role==='cashier'?'selected':'')+'>'+tr('Cashier')+'</option>' +
-    '<option value="stockclerk" '+(user&&user.role==='stockclerk'?'selected':'')+'>'+tr('Stock clerk')+'</option>';
-  var sfMode = 'invite';
+    '<option value="stockclerk" '+(user&&user.role==='stockclerk'?'selected':'')+'>'+tr('Stock clerk')+'</option>' +
+    ['hr','finance'].map(function(k){ return (canPickManager || (user && user.role === k)) ? '<option value="'+k+'" '+(user&&user.role===k?'selected':'')+'>'+tr(ROLE_LABELS[k])+'</option>' : ''; }).join('');
+  var sfMode = 'email';
   var html = '<div class="sheet-head"><h2>'+(isEdit?tr('Edit staff member'):tr('Add staff member'))+'</h2></div>' +
     '<div class="field"><label>'+tr('Full name')+'</label><input id="sfName" value="'+esc(user?user.name:'')+'"></div>' +
     '<div class="field"><label>'+tr('Role')+'</label><select id="sfRole" '+(isMe?'disabled':'')+'>'+roleOpts+'</select></div>' +
     '<div class="field"><label>'+tr('Job title (optional)')+'</label><input id="sfJob" placeholder="'+tr('e.g. Front till cashier')+'" value="'+esc(user&&user.jobTitle||'')+'"></div>' +
     '<div id="sfRoleInfo"></div>' +
     '<div class="field" id="sfPosBox"><label><input type="checkbox" id="sfPos" style="width:auto;margin-right:8px;" '+(!user || user.posAccess !== false ? 'checked' : '')+'>'+tr('Can use the Point of sale')+'</label><div style="font-size:12px;color:var(--text-muted);margin-top:4px;">'+tr('Cashiers sign in on the point of sale with the same private PIN they choose when they create their account.')+'</div></div>' +
-    (!isEdit ? '<div class="field"><label>'+tr('How do they get access?')+'</label><div class="segbtns"><button type="button" class="segbtn active" data-sfmode="invite">'+tr('They create their own account')+'</button><button type="button" class="segbtn" data-sfmode="direct">'+tr('I set their PIN or password')+'</button></div></div>' +
+    (!isEdit ? '<div class="field"><label>'+tr('How do they get access?')+'</label><div class="segbtns"><button type="button" class="segbtn active" data-sfmode="email">'+tr('Email them a temporary login')+'</button><button type="button" class="segbtn" data-sfmode="invite">'+tr('They create their own account')+'</button><button type="button" class="segbtn" data-sfmode="direct">'+tr('I set their PIN or password')+'</button></div></div>' +
       '<div class="field" id="sfContactBox"><label>'+tr('Phone or email (optional)')+'</label><input id="sfContact" placeholder="081 234 5678 or name@example.com"></div>' : '') +
     '<div id="sfCredFields"></div>' +
     (isEdit ? '<div class="field"><label>'+tr('Reset password / PIN (leave blank to keep current)')+'</label><input id="sfNewPass" type="password" placeholder="New password or PIN"></div>' : '') +
+    (isEdit && user.mustChange && !isMe && isManagerOrOwner() ? '<div class="actions"><button class="btn btn-ghost btn-block" id="sfResend" type="button">'+tr('Email a new temporary login')+'</button></div>' : '') +
     '<div id="sfError"></div>' +
     '<div class="actions">' +
       (isEdit && !isMe ? '<button class="btn '+(user.active===false?'btn-primary':'btn-danger')+'" id="sfToggleActive">'+(user.active===false?tr('Reactivate'):tr('Deactivate'))+'</button>' : '') +
@@ -7675,10 +7856,11 @@ function openStaffSheet(user){
     var role = ov.querySelector('#sfRole').value;
     var f = ov.querySelector('#sfCredFields');
     var ri = ROLE_INFO[role];
-    ov.querySelector('#sfPosBox').style.display = role === 'stockclerk' ? 'none' : '';
+    ov.querySelector('#sfPosBox').style.display = roleNoPos(role) ? 'none' : '';
     ov.querySelector('#sfRoleInfo').innerHTML = ri ? '<div class="banner" style="display:block;font-size:12.5px;"><b>'+tr('What this job can do')+'</b><br>'+ri.can.map(function(x){ return '✓ '+esc(tr(x)); }).join('<br>')+'<br><b>'+tr('Not allowed')+'</b><br>'+ri.cannot.map(function(x){ return '✗ '+esc(tr(x)); }).join('<br>')+'</div>' : '';
     if(isEdit){ f.innerHTML=''; return; }
     var cb = ov.querySelector('#sfContactBox'); if(cb) cb.style.display = sfMode === 'invite' ? '' : 'none';
+    if(sfMode === 'email'){ f.innerHTML = '<div class="field"><label>'+tr('Employee email')+'</label><input id="sfTempMail" type="email" placeholder="name@example.com" autocomplete="off"></div><div class="banner">'+ICONS.info+'<span>'+tr('Pesa makes a username and a temporary login and emails them. The employee must change it at the first sign in.')+(emailSendCfg() ? '' : ' <b>'+tr('Email sending is not set up on this device. Set it up in Settings under Email alerts.')+'</b>')+'</span></div>'; return; }
     if(sfMode === 'invite'){ f.innerHTML = '<div class="banner">'+ICONS.info+'<span>'+tr('You get an invite code to give them. They open Pesa, tap New employee sign up, enter the code and choose their own PIN or password.')+'</span></div>'; return; }
     if(role === 'cashier'){
       f.innerHTML = '<div class="field"><label>'+tr('4-digit PIN (used to log in)')+'</label><input id="sfEmail" style="display:none;"><input id="sfPass" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 4821"></div>';
@@ -7690,6 +7872,14 @@ function openStaffSheet(user){
   renderCredFields();
   ov.querySelector('#sfRole').addEventListener('change', renderCredFields);
   ov.querySelectorAll('[data-sfmode]').forEach(function(b){ b.addEventListener('click', function(){ sfMode = b.getAttribute('data-sfmode'); ov.querySelectorAll('[data-sfmode]').forEach(function(x){ x.classList.toggle('active', x===b); }); renderCredFields(); }); });
+  var sfRe = ov.querySelector('#sfResend');
+  if(sfRe) sfRe.addEventListener('click', async function(){
+    if(!isEmail(user.email)){ toast(tr('Enter the employee’s email address.')); return; }
+    sfRe.disabled = true;
+    var secret = tempSecret(user.role), patch = { passHash:await pwHash(secret), mustChange:true, tempExpires:new Date(Date.now()+TEMP_DAYS*86400000).toISOString(), username:user.username || newUsername(user.name) };
+    refs.users.doc(user.id).update(patch);
+    await sendTempLogin(Object.assign({}, user, patch), secret);
+  });
   var sfDel = ov.querySelector('#sfDelete');
   if(sfDel) sfDel.addEventListener('click', function(){
     var hist = staffHasRecords(user);
@@ -7719,12 +7909,13 @@ function openStaffSheet(user){
     if(!name) return fail(tr('Enter a name.'));
     (async function(){
       if(isEdit){
-        var patch = { name:name, jobTitle: ov.querySelector('#sfJob').value.trim(), posAccess: (isMe ? user.posAccess !== false : (role !== 'stockclerk' && ov.querySelector('#sfPos').checked)) };
+        var patch = { name:name, jobTitle: ov.querySelector('#sfJob').value.trim(), posAccess: (isMe ? user.posAccess !== false : (!roleNoPos(role) && ov.querySelector('#sfPos').checked)) };
         if(!isMe) patch.role = role;
         var newPass = ov.querySelector('#sfNewPass') ? ov.querySelector('#sfNewPass').value : '';
         if(newPass){
           if(role === 'cashier' ? !/^\d{4}$/.test(newPass) : !!pwProblem(newPass)) return fail(role === 'cashier' ? tr('PIN must be exactly 4 digits.') : pwProblem(newPass));
           patch.passHash = await pwHash(newPass);
+          if(user.mustChange){ patch.mustChange = false; patch.tempExpires = ''; }
         }
         var doSave = function(){
         refs.users.doc(user.id).update(patch);
@@ -7737,12 +7928,23 @@ function openStaffSheet(user){
         if(patch.passHash && !isMe) secReauth(tr('Confirm with your own password or PIN to reset theirs'), doSave); else doSave();
       } else {
         if(!licAllow('users')) return;
+        if(sfMode === 'email'){
+          var mail = (ov.querySelector('#sfTempMail').value||'').trim().toLowerCase();
+          if(!isEmail(mail)) return fail(tr('Enter the employee’s email address.'));
+          var secret = tempSecret(role), tref = refs.users.doc(), tu = { name:name, role:role, jobTitle:ov.querySelector('#sfJob').value.trim(), email:mail, username:newUsername(name), passHash:await pwHash(secret), mustChange:true,
+            tempExpires:new Date(Date.now()+TEMP_DAYS*86400000).toISOString(), active:true, employeeNo:nextEmployeeNo(), createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: !roleNoPos(role) && ov.querySelector('#sfPos').checked };
+          ov.querySelector('#sfSave').disabled = true;
+          tref.set(tu);
+          logAudit('create','staff',tref.id,'Added '+name+' as '+role+' with a temporary login');
+          await sendTempLogin(Object.assign({ id:tref.id }, tu), secret);
+          return;
+        }
         if(sfMode === 'invite'){
           var ct = (ov.querySelector('#sfContact').value||'').trim();
           var invRef = refs.users.doc();
           var rec = { name:name, role:role, jobTitle:ov.querySelector('#sfJob').value.trim(), email: ct.indexOf('@')>-1 ? ct.toLowerCase() : '', phone: ct.indexOf('@')>-1 ? '' : ct,
             pending:true, active:true, passHash:'', inviteCode:newInviteCode(), inviteExpires:new Date(Date.now()+7*86400000).toISOString(),
-            employeeNo:nextEmployeeNo(), createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: role !== 'stockclerk' && ov.querySelector('#sfPos').checked };
+            employeeNo:nextEmployeeNo(), createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: !roleNoPos(role) && ov.querySelector('#sfPos').checked };
           invRef.set(rec);
           logAudit('create','staff',invRef.id,'Invited '+name+' as '+role);
           openInviteSheet(Object.assign({id:invRef.id}, rec));
@@ -7755,7 +7957,7 @@ function openStaffSheet(user){
         if(role === 'cashier' && !/^\d{4}$/.test(pass)) return fail(tr('PIN must be exactly 4 digits.'));
         if(role !== 'cashier' && pwProblem(pass)) return fail(pwProblem(pass));
         var passHash = await pwHash(pass);
-        refs.users.doc().set({ name:name, email:email, role:role, jobTitle:ov.querySelector('#sfJob').value.trim(), employeeNo:nextEmployeeNo(), passHash:passHash, active:true, createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: role !== 'stockclerk' && ov.querySelector('#sfPos').checked });
+        refs.users.doc().set({ name:name, email:email, role:role, jobTitle:ov.querySelector('#sfJob').value.trim(), employeeNo:nextEmployeeNo(), passHash:passHash, active:true, createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: !roleNoPos(role) && ov.querySelector('#sfPos').checked });
         logAudit('create','staff',null,'Added '+name+' as '+role);
         toast(name+' '+tr('added as')+' '+tr(ROLE_LABELS[role]||role));
         openTeamSheet();
@@ -7783,8 +7985,8 @@ function tillTotals(tillId){
 }
 
 function renderTill(){
-  if(isCashier()) return renderTillCashierView();
-  return renderTillOverviewView();
+  var drawerBtn = '<button class="btn btn-primary btn-block" id="openDrawerBtn" type="button" style="margin-bottom:14px;">'+tr('Open drawer')+'</button>';
+  return drawerBtn + (isCashier() ? renderTillCashierView() : renderTillOverviewView());
 }
 
 function renderTillCashierView(){
@@ -9263,7 +9465,7 @@ function posLockHtml(d){
   if(d && d.status === 'blocked'){
     return h + '<div class="pos-body"><div class="banner" style="background:var(--danger-bg);color:var(--danger);">'+ICONS.warn+'<span>'+tr('This terminal has been blocked by the owner. Sales cannot be taken here.')+'</span></div></div></div>';
   }
-  var users = State.users.filter(function(u){ return u.active !== false && !u.pending && u.role !== 'stockclerk' && u.posAccess !== false; }).sort(function(a,b){ return (a.role==='cashier'?0:1) - (b.role==='cashier'?0:1) || (a.name||'').localeCompare(b.name||''); });
+  var users = State.users.filter(function(u){ return u.active !== false && !u.pending && !u.mustChange && u.role !== 'stockclerk' && u.posAccess !== false; }).sort(function(a,b){ return (a.role==='cashier'?0:1) - (b.role==='cashier'?0:1) || (a.name||'').localeCompare(b.name||''); });
   if(!POS.pick){
     h += '<div class="pos-body"><div class="pos-lock-title">'+tr('Who is selling?')+'</div><div class="pos-tiles">' + users.map(function(u){
       var left = posLockLeft(u.id);
@@ -14088,7 +14290,7 @@ var DKD_CSS = '<style>' +
   '</style>';
 function dashWrap(inner){
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
-  return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><div class="dkd-gold"></div><div style="font-size:16px;font-weight:700;color:#F2C25A;margin:0 0 6px;line-height:1.3;">' + esc(warmHello()) + '</div><h2 class="dkd-h">' + tr('Dashboard') + '</h2><div class="dkd-tag">' + tr('Your Mula, Your Pride') + '<span class="slogan-sub">(Retail Automated System)</span></div>' + inner +
+  return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><h2 class="dkd-h">' + tr('Dashboard') + '</h2>' + inner +
     '<div class="dkd-foot">' + tr('Your numbers. Our focus.') + '</div></div>';
 }
 /* ---- the dashboard launcher: big, colourful touch tiles for the main jobs, like a till screen ---- */
@@ -14106,7 +14308,7 @@ function launcherHtml(){
   });
   h += tile('inbox', ico3('messages'), 'Messages', 'y', um ? '<span class="lt-badge">' + um + '</span>' : '');
   if(at.indexOf('team') > -1) h += tile('tab-team', ico3('team'), 'Team', 'g');
-  if(isManagerOrOwner()) h += tile('dept-fin', ico3('finance'), 'Finance', 'y');
+  if(dpCanFin()) h += tile('dept-fin', ico3('finance'), 'Finance', 'y');
   h += tile('dept-hr', ico3('hr'), isManagerOrOwner() ? 'HR' : 'My leave', 'g');
   h += tile('settings', GEAR_ICON_SMALL, 'Settings', 'd');
   return h + '</div>';
@@ -14163,7 +14365,7 @@ function renderDashboard(){
   var topMax = top.length ? top[0].v : 1;
 
   /* ---- hero ---- */
-  var html = launcherHtml() + pilotHomeNote() + '<div class="hero-card">' +
+  var html = launcherHtml() + '<div class="dash-gap" aria-hidden="true" style="height:80px;"></div>' + '<div class="hero-card">' +
     '<div class="hero-top"><div>' +
       '<div class="hero-lbl">Today’s sales</div>' +
       '<div class="hero-val num">'+fmtMoney(todayTotal)+'</div>' +
@@ -14316,7 +14518,7 @@ function copyrightLine(){
   return 'Copyright ' + new Date().getFullYear() + ' Pesa Representative Team. All rights reserved. This application and its source code are protected by copyright law. Unauthorized copying, distribution, or modification without express written permission is prohibited. Intellectual property in Namibia is governed mainly by the Industrial Property Act, 2012 (Act No. 1 of 2012) and the Copyright and Neighbouring Rights Protection Act, 1994 (Act No. 6 of 1994). How these laws apply to Pesa is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.';
 }
 function settingsAboutFooterHtml(){
-  return '<div class="section-title">'+tr('About')+'</div>' +
+  return '<div class="section-title" style="margin-top:80px;">'+tr('About')+'</div>' +
     '<button class="btn btn-ghost btn-block" id="stAboutBtn" type="button">'+ICONS.info+'<span style="margin-left:6px;">'+tr('About Pesa')+'</span></button>' +
     '<button class="btn btn-ghost btn-block" id="stPrivacyBtn" type="button" style="margin-top:8px;">'+ICONS.info+'<span style="margin-left:6px;">'+tr('Confidentiality and privacy')+'</span></button>' +
     '<div style="text-align:center;font-size:11.5px;color:var(--text-muted);line-height:1.6;margin:12px 4px 4px;">' +
@@ -14334,7 +14536,6 @@ function accountSectionHtml(){
       '<button class="btn btn-ghost" id="acctLogoutBtn" type="button">'+tr('Log out')+'</button>' +
     '</div>' +
     '<div class="actions" style="margin:-6px 0 12px;"><button class="btn btn-ghost btn-block" id="acctChangePwBtn" type="button">'+tr('Change password / PIN')+'</button></div>' +
-    '<div id="bioBox"></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="acctDisplay" type="button">'+tr('Text size and contrast')+'</button></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="acctCompat" type="button">'+tr('Check this computer')+'</button></div>';
 }
@@ -14408,6 +14609,7 @@ function menuRowsHtml(){
     ['hub-tools', 'hub-stock', 'hub-money', 'hub-team', 'hub-pesa'].forEach(function(k){ if(menuHubItems(k).length) rows += drawerRowHtml(k, MENU_HUBS[k].icon, MENU_HUBS[k].name, menuHubCount(k)); });
   }
   rows += '<div class="drawer-sub">More</div>';
+  rows += drawerRowHtml('bio', BIO_ICON, 'Fingerprint or face');
   rows += drawerRowHtml('settings', GEAR_ICON_SMALL, 'Settings', pfDue() ? '!' : null);
   rows += comingSoonHtml();
   return rows;
@@ -14429,6 +14631,7 @@ function comingSoonHtml(){
 function handleDrawerAction(key){
   if(key.indexOf('hub-') === 0) openMenuHub(key);
   else if(key==='settings') openSettingsSheet();
+  else if(key==='bio') openBioSheet();
   else if(key==='pay') openPaySheet();
   else if(key==='pesaad') openPesaAdSheet();
   else if(key==='tab-me') setTab('me');
@@ -14534,7 +14737,7 @@ function renderSidebar(){
     menuRowsHtml();
   if(el._sbHtml !== html){   // only rebuild the menu when it actually changed (it rarely does)
     el.innerHTML = html; el._sbHtml = html;
-    if(!el._sbWired){ el._sbWired = true; el.addEventListener('click', function(ev){ var r = ev.target.closest && ev.target.closest('[data-drawer-row]'); if(r && el.contains(r)) handleDrawerAction(r.getAttribute('data-drawer-row')); }); }
+    if(!el._sbWired){ el._sbWired = true; el.addEventListener('click', function(ev){ var r = ev.target.closest && ev.target.closest('[data-drawer-row]'); if(r && el.contains(r)){ closeModal(); handleDrawerAction(r.getAttribute('data-drawer-row')); } }); }
   }
   el.querySelectorAll('[data-drawer-row]').forEach(function(rowEl){
     rowEl.classList.toggle('active', rowEl.getAttribute('data-drawer-row') === 'tab-'+State.tab);
@@ -14740,7 +14943,7 @@ function settingsMoreHtml(){
 }
 function wireSettingsMore(ov){
   ov.querySelectorAll('[data-more]').forEach(function(b){
-    b.addEventListener('click', function(){ var k = b.getAttribute('data-more'); closeModal(); setTimeout(function(){ handleDrawerAction(k); }, 60); });
+    b.addEventListener('click', function(){ var k = b.getAttribute('data-more'); closeModal(); setTimeout(function(){ if(k === 'addemp') openStaffSheet(null); else handleDrawerAction(k); }, 60); });
   });
 }
 function settingsTopRowsHtml(){
@@ -14748,9 +14951,10 @@ function settingsTopRowsHtml(){
     return '<button class="row" type="button" data-more="'+key+'" style="width:100%;text-align:left;display:flex;align-items:center;gap:10px;"><span style="width:44px;height:44px;flex-shrink:0;display:block;">'+ico3(icon)+'</span><div class="main"><div class="title">'+tr(title)+'</div><div class="sub">'+tr(sub)+'</div></div></button>';
   }
   var r = '';
+  if(isManagerOrOwner()) r += row('addemp','Add employees','Invite staff or set their PIN','team');
   if(isOwner()) r += row('pay','Pay for Pesa','Plans, prices and how to pay','pay');
   if(isManagerOrOwner()) r += row('pesaad','Pesa Ad','Watch the promo video and share it','about');
-  return r ? '<div class="rowlist" style="margin-bottom:10px;">'+r+'</div>' : '';
+  return r ? '<div class="rowlist st-top" style="margin-bottom:20px;">'+r+'</div>' : '';
 }
 function openSettingsSheet(){
   if(isRestricted()) return openCashierSettingsSheet();
@@ -15218,6 +15422,7 @@ function updateHeader(){
   try{ var _bk = document.getElementById('backBtn'); if(_bk){ if(!_bk._w){ _bk._w = 1; _bk.addEventListener('click', function(){ NavBack.back(); }); } _bk.style.display = (State.tab !== NavBack.homeTab()) ? 'flex' : 'none'; } }catch(e){}
   startGlassClock();
   document.getElementById('shopNameEl').textContent = State.settings.shopName;
+  var welcomeEl = document.getElementById('shopWelcomeEl'); if(welcomeEl) welcomeEl.textContent = tr('We are glad you are here.');
   document.getElementById('shopDateEl').textContent = new Date().toLocaleDateString(uiLocale(), {weekday:'long', day:'numeric', month:'long'});
   var _tk2 = todayKey(), todayTotal = State.sales.filter(function(s){ return dayKeyOfIso(s.createdAt)===_tk2; }).reduce(function(s,x){return s+x.total;},0);
   document.getElementById('todayTotalEl').textContent = fmtMoney(todayTotal);
@@ -15367,6 +15572,14 @@ function wireContent(){
   var emptyAddOneBtn = content.querySelector('#emptyAddOneBtn');
   if(emptyAddOneBtn) emptyAddOneBtn.addEventListener('click', function(){ openProductSheet(null); });
 
+  var openDrawerBtn = content.querySelector('#openDrawerBtn');
+  if(openDrawerBtn) openDrawerBtn.addEventListener('click', function(){
+    openDrawerBtn.disabled = true;
+    openCashDrawer(true).then(function(opened){
+      if(opened) logAudit('open', 'till', (State.till.current && State.till.current.id) || '', 'Cash drawer opened from the Till page');
+      openDrawerBtn.disabled = false;
+    });
+  });
   var startTillBtn = content.querySelector('#startTillBtn');
   if(startTillBtn) startTillBtn.addEventListener('click', openStartTillSheet);
   var closeTillBtn = content.querySelector('#closeTillBtn');
@@ -15792,7 +16005,7 @@ function syncStatusHtml(){
     label = State.online ? 'Syncing…' : ('Offline, ' + localPendingCount() + ' pending');
   } else {
     dot = State.online ? 'var(--success)' : 'var(--danger)';
-    label = State.online ? 'Online (device only)' : 'Offline (device only)';
+    return '';   // a shop that saves on this device only shows no status line
   }
   return '<div class="syncbadge" id="syncBadge" title="'+esc(label)+'" style="display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--text-muted);">' +
     '<span style="width:7px;height:7px;border-radius:50%;background:'+dot+';flex-shrink:0;"></span><span>'+esc(label)+'</span>' +
@@ -18647,7 +18860,7 @@ var LESSONS = [
       steps:['Type your Business details as you want them to appear on invoices.','Tap Choose image under Logo to add your logo.','Your logo prints at the top left of documents and the Pesa mark at the top right, at the same size.','Add a Slogan.','Choose a Document template, or choose Custom to pick your own colours.','Tap Preview and download sample invoice to see the result, then tap Save settings.'],
       tip:'Put your bank details in the business details or notes, so customers know how to pay you.' },
     { title:'Fingerprint or face unlock', text:'Sign in quickly and approve important actions with the unlock your computer or device already has.',
-      where:'Settings → Account → Fingerprint or face',
+      where:'Menu → Fingerprint or face',
       steps:['Open Settings and find Fingerprint or face under Account.','Tap Set up fingerprint or face on this device and follow the prompt from Windows Hello, Touch ID, Face ID or your Android fingerprint.','On the sign in screen, tap your name and tap Use fingerprint or face. Your password or PIN still works.','Tick Ask for it when Pesa opens or after 5 minutes away to lock Pesa when nobody is using it.','Owners can tick Ask for fingerprint or face before deleting or restoring records, to protect important data.'],
       tip:'Set it up on each computer or device you use. If several people share one computer login, the computer cannot tell them apart, so use it on your own computer or device.' },
     { title:'Security check', text:'See how your business is protected and switch on automatic sign out.',
@@ -20281,7 +20494,16 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.234';
+var APP_VERSION = '2026.10.258';
+/* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
+(function(){
+  try{
+    var on = function(){ document.documentElement.classList.add('touch'); };
+    if((navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches)) on();
+    window.addEventListener('pointerdown', function(e){ if(e.pointerType === 'touch') on(); }, true);
+    document.addEventListener('touchstart', on, { passive:true, once:true });   // also makes :active show on iPad and iPhone
+  }catch(e){}
+})();
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20590,6 +20812,79 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.258', items:[
+    'Add staff can email a username and temporary login. The employee chooses their own at first sign in'
+  ]},
+  { v:'2026.10.257', items:[
+    'HR and Finance roles when adding staff, each with its own dashboard. Only the owner can give these roles'
+  ]},
+  { v:'2026.10.256', items:[
+    'HR dashboard has Add employee for onboarding'
+  ]},
+  { v:'2026.10.255', items:[
+    'Add employees is at the top of Settings'
+  ]},
+  { v:'2026.10.254', items:[
+    'New payslip layout with the Pesa logo: employee and pay period, earnings, deductions and net pay on one clean page',
+    'Pay details can now hold ID, tax and social security numbers and department for the payslip'
+  ]},
+  { v:'2026.10.253', items:[
+    'Fingerprint or face has its own page in the menu under More, above Settings'
+  ]},
+  { v:'2026.10.252', items:[
+    'Dashboards: more space around the section headings'
+  ]},
+  { v:'2026.10.251', items:[
+    'The welcome now shows under the business name, and the Dashboard heading stands on its own'
+  ]},
+  { v:'2026.10.250', items:[
+    'Touch screen terminals: bigger buttons and fields, and every tap now shows that it was received'
+  ]},
+  { v:'2026.10.249', items:[
+    'Settings: much more space between Delete this business and About'
+  ]},
+  { v:'2026.10.248', items:[
+    'Dashboard: the gold stripe above the greeting is removed'
+  ]},
+  { v:'2026.10.247', items:[
+    'Settings: more space between the groups and between the items inside them'
+  ]},
+  { v:'2026.10.246', items:[
+    'Dashboard: more space between the heading and the tiles'
+  ]},
+  { v:'2026.10.245', items:[
+    'Cleaner top bar and dashboard: the slogan and device status under the business name and the Employee tracking card are removed'
+  ]},
+  { v:'2026.10.244', items:[
+    'Dashboard: the repeated slogan under the Dashboard heading is removed'
+  ]},
+  { v:'2026.10.243', items:[
+    'Menu: more space between the sections'
+  ]},
+  { v:'2026.10.242', items:[
+    'Dashboard: the feedback card under the tiles is removed and the space stays open'
+  ]},
+  { v:'2026.10.241', items:[
+    'Dashboard: more space between Employee tracking and the tiles'
+  ]},
+  { v:'2026.10.240', items:[
+    'The line under the name at the top of the navigation bar is removed'
+  ]},
+  { v:'2026.10.239', items:[
+    'The navigation bar on wide screens is now see through, with no dividing line'
+  ]},
+  { v:'2026.10.238', items:[
+    'On computers and wide screens the navigation bar now stays on the left at all times'
+  ]},
+  { v:'2026.10.237', items:[
+    'Finance and HR now each open as a full screen dashboard with key figures and tool tiles'
+  ]},
+  { v:'2026.10.236', items:[
+    'Finance and HR are now at the top of the menu under a Departments heading'
+  ]},
+  { v:'2026.10.235', items:[
+    'The Till page has an Open drawer button that opens the cash drawer through the Bluetooth receipt printer'
+  ]},
   { v:'2026.10.234', items:[
     'RoyalStay Intelligence, the hospitality app for lodges, guest houses, hotels, restaurants and bars, now opens at the same address under /royalstay/ with its own records, and erasing this device keeps them'
   ]},
@@ -25803,11 +26098,37 @@ function dpAddMonths(key, n){ var d = new Date(key.slice(0, 7) + '-01T12:00:00')
 function dpMonthEnd(key){ var d = new Date(key.slice(0, 7) + '-01T12:00:00'); d.setMonth(d.getMonth() + 1); d.setDate(0); return todayKey(d); }
 function dpStaff(){ return (State.users || []).filter(function(u){ return u.role !== 'pending' && !u.disabled && u.active !== false; }); }
 function dpUser(id){ return (State.users || []).find(function(u){ return u.id === id; }) || null; }
+function dpCanHr(){ return isManagerOrOwner() || secRoleNow() === 'hr'; }
+function dpCanFin(){ return isManagerOrOwner() || secRoleNow() === 'finance'; }
 function dpMe(){ return State.session ? dpUser(State.session.userId) : null; }
 function dpDownload(name, rows){ try{ return btSaveCsv(name, rows); }catch(e){ toast(tr('Downloads not available in this view')); } }
 function dpMsg(toId, title, body){
   try{ var me = State.session || {}, tu = dpUser(toId);
     refs.messages.add({ to:toId, toName:tu ? tu.name : '', fromId:me.userId || '', fromName:me.name || '', kind:'message', urgent:false, title:title, body:body, readBy:{}, createdAt:new Date().toISOString() }); }catch(e){}
+}
+
+/* the full screen dashboard look shared by both departments */
+function dpDashStyle(){
+  if(document.getElementById('dpDashCss')) return;
+  var c = document.createElement('style'); c.id = 'dpDashCss';
+  c.textContent = '#modalRoot .overlay .sheet.sheet.dp-dash.dp-dash{width:100% !important;max-width:1100px !important;height:100% !important;max-height:100% !important;border-radius:0 !important;overflow-y:auto;}' +
+    '.dp-dash .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;}' +
+    '.dp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px;}' +
+    '.dp-tile{text-align:left;border:1px solid var(--border);border-top:4px solid var(--primary);border-radius:16px;background:var(--surface);color:inherit;padding:14px 12px;cursor:pointer;font:inherit;}' +
+    '.dp-tile b{display:block;font-size:14.5px;margin-bottom:4px;}.dp-tile span{display:block;font-size:12px;color:var(--text-muted);}' +
+    '.dp-bars{display:flex;gap:8px;align-items:flex-end;height:110px;padding:8px 4px 0;}.dp-bars>div{flex:1;text-align:center;font-size:11px;color:var(--text-muted);}' +
+    '.dp-bars .c{display:flex;gap:3px;align-items:flex-end;justify-content:center;height:80px;}.dp-bars i{display:block;width:40%;max-width:18px;border-radius:4px 4px 0 0;}';
+  document.head.appendChild(c);
+}
+function dpDash(ov){ dpDashStyle(); var sh = ov.querySelector('.sheet'); if(sh) sh.classList.add('dp-dash'); }
+function dpTiles(attr, list){ return '<div class="dp-tiles">' + list.map(function(x){ return '<button class="dp-tile" type="button" ' + attr + '="' + x[0] + '"><b>' + tr(x[1]) + '</b><span>' + tr(x[2]) + '</span></button>'; }).join('') + '</div>'; }
+/* money in and out for the last seven days */
+function dpWeekChart(){
+  var t = todayKey(), rows = dpCashFlow(btAddDays(t, -6), t).rows, mx = Math.max.apply(null, rows.map(function(r){ return Math.max(r.inn, r.out); }).concat([1]));
+  var bar = function(v, col){ return '<i style="height:' + (v ? Math.max(3, Math.round(v * 80 / mx)) : 0) + 'px;background:' + col + ';"></i>'; };
+  return '<div class="section-title">' + tr('Money in and out, last 7 days') + '</div><div class="tillcard"><div class="dp-bars">' + rows.map(function(r){
+    return '<div title="' + esc(r.day + ': ' + fmtMoney(r.inn) + ' / ' + fmtMoney(r.out)) + '"><div class="c">' + bar(r.inn, 'var(--success)') + bar(r.out, 'var(--danger)') + '</div>' + esc(r.day.slice(8)) + '</div>'; }).join('') +
+    '</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">' + tr('Green is money in, red is money out.') + '</div></div>';
 }
 
 /* ================================ FINANCE ================================ */
@@ -25872,10 +26193,10 @@ function dpGo(key){
   handleDrawerAction(key);
 }
 function openFinanceDept(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), bm = todayKey().slice(0, 7), over = dpBudgetRows(bm).filter(function(r){ return r.over; });
   var seg = [['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Dates']];
-  var html = '<div class="sheet-head"><h2>' + tr('Finance department') + '</h2></div>' +
+  var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' +
     '<div class="field"><label>' + tr('Period') + '</label><select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select></div>' +
     (DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
     '<div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</div>' +
@@ -25884,15 +26205,13 @@ function openFinanceDept(){
     '<div class="section-title">' + tr('Money position') + '</div><div class="stats">' + dpStat('Cash sales', fmtMoney(f.by.cash)) + dpStat('Card sales', fmtMoney(f.by.card)) + dpStat('Mobile wallet sales', fmtMoney(f.by.wallet)) + dpStat('Credit sales', fmtMoney(f.by.credit)) +
       dpStat('Customers owe you', fmtMoney(f.receivables), f.receivables > 0 ? 'var(--danger)' : '') + dpStat('You owe suppliers', fmtMoney(f.payables), f.payables > 0 ? 'var(--danger)' : '') + '</div>' +
     (over.length ? '<div class="banner" style="display:block;">' + esc(over.length + ' ' + tr('budget lines are over budget this month') + ': ' + over.slice(0, 3).map(function(r){ return r.cat; }).join(', ')) + '</div>' : '') +
-    '<div class="section-title">' + tr('Finance tools') + '</div><div class="rowlist">' +
-      [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
-       ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']].map(function(x){
-        return '<button class="row" type="button" data-fd="' + x[0] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr(x[1]) + '</div><div class="sub">' + tr(x[2]) + '</div></div></button>'; }).join('') + '</div>' +
-    '<div class="section-title">' + tr('Open another finance page') + '</div><div class="rowlist">' + DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); }).map(function(x){
-      return '<button class="row" type="button" data-fg="' + x[0] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr(x[1]) + '</div><div class="sub">' + tr(x[2]) + '</div></div></button>'; }).join('') + '</div>' +
+    dpWeekChart() +
+    '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
+       ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']]) +
+    (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="fdCsv" type="button">' + tr('Download this summary as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="fdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html);
+  var ov = openSheet(html); dpDash(ov);
   ov.querySelector('#fdClose').addEventListener('click', closeModal);
   ov.querySelector('#fdPeriod').addEventListener('change', function(){ DP.period = this.value; closeModal(); openFinanceDept(); });
   var fr = ov.querySelector('#fdFrom'), tt = ov.querySelector('#fdTo');
@@ -25909,7 +26228,7 @@ function openFinanceDept(){
   });
 }
 function openBudgetSheet(month){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   month = month || todayKey().slice(0, 7);
   var rows = dpBudgetRows(month), totB = rows.reduce(function(a, r){ return a + r.budget; }, 0), totA = rows.reduce(function(a, r){ return a + r.actual; }, 0);
   var html = '<div class="sheet-head"><h2>' + tr('Budgets') + '</h2></div><div class="banner" style="display:block;">' + tr('Set a monthly budget for each kind of expense. The bar shows what was really spent this month against it. A line turns red when it goes over.') + '</div>' +
@@ -25933,7 +26252,7 @@ function openBudgetSheet(month){
   ov.querySelector('#bgCsv').addEventListener('click', function(){ dpDownload('budget-' + month + '.csv', [['Category', 'Budget', 'Spent', 'Left']].concat(rows.map(function(r){ return [r.cat, r.budget, r.actual, r.left]; }))); });
 }
 function openCashFlowSheet(from, to){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   to = to || todayKey(); from = from || btAddDays(to, -29);
   var cf = dpCashFlow(from, to);
   var html = '<div class="sheet-head"><h2>' + tr('Cash flow') + '</h2></div><div class="field-row">' + dpField('From', '<input id="cfFrom" type="date" value="' + from + '">') + dpField('To', '<input id="cfTo" type="date" value="' + to + '">') + '</div>' +
@@ -25949,7 +26268,7 @@ function openCashFlowSheet(from, to){
   ov.querySelector('#cfCsv').addEventListener('click', function(){ dpDownload('cash-flow-' + from + '-to-' + to + '.csv', [['Day', 'Money in', 'Money out', 'Net', 'Running net']].concat(cf.rows.map(function(x){ return [x.day, x.inn, x.out, x.net, x.run]; }))); });
 }
 function openExpenseCatSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), cats = Object.keys(f.cats).sort(function(a, b){ return f.cats[b] - f.cats[a]; }), months = [];
   for(var i = 5; i >= 0; i--){ var m = dpAddMonths(todayKey(), -i); months.push({ m:m.slice(0, 7), v:dpNum(btExpensesBetween(m, dpMonthEnd(m)).reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0)) }); }
   var mx = Math.max.apply(null, months.map(function(x){ return x.v; }).concat([1]));
@@ -25962,7 +26281,7 @@ function openExpenseCatSheet(){
   ov.querySelector('#ecCsv').addEventListener('click', function(){ dpDownload('expenses-by-category-' + p.from + '-to-' + p.to + '.csv', [['Category', 'Amount', 'Percent']].concat(cats.map(function(c){ return [c, dpNum(f.cats[c]), f.expenses ? Math.round(f.cats[c] * 1000 / f.expenses) / 10 : 0]; }))); });
 }
 function openPayablesSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var rows = (State.suppliers || []).map(function(s){ var a = dpAgeing(s.id); return { s:s, a:a }; }).filter(function(x){ return x.a.total > 0; }).sort(function(a, b){ return b.a.total - a.a.total; });
   var tot = rows.reduce(function(a, x){ return a + x.a.total; }, 0), col = function(k){ return dpNum(rows.reduce(function(a, x){ return a + x.a[k]; }, 0)); };
   var html = '<div class="sheet-head"><h2>' + tr('Suppliers and ageing') + '</h2></div><div class="stats">' + dpStat('You owe suppliers', fmtMoney(dpNum(tot)), tot > 0 ? 'var(--danger)' : '') + dpStat('0 to 30 days', fmtMoney(col('cur'))) + dpStat('31 to 60 days', fmtMoney(col('d30'))) + dpStat('61 to 90 days', fmtMoney(col('d60'))) + dpStat('Over 90 days', fmtMoney(col('d90')), col('d90') > 0 ? 'var(--danger)' : '') + '</div>' +
@@ -25975,7 +26294,7 @@ function openPayablesSheet(){
   ov.querySelector('#pyCsv').addEventListener('click', function(){ dpDownload('suppliers-ageing-' + todayKey() + '.csv', [['Supplier', 'Total owed', '0 to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days']].concat(rows.map(function(x){ return [x.s.name, x.a.total, x.a.cur, x.a.d30, x.a.d60, x.a.d90]; }))); });
 }
 function openReceivablesSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var list = (State.customers || []).filter(function(c){ return (Number(c.balance) || 0) > 0; }).sort(function(a, b){ return b.balance - a.balance; }), tot = dpNum(list.reduce(function(a, c){ return a + c.balance; }, 0));
   var html = '<div class="sheet-head"><h2>' + tr('Customers who owe you') + '</h2></div><div class="stats">' + dpStat('Total owed', fmtMoney(tot), tot > 0 ? 'var(--danger)' : '') + dpStat('Customers', String(list.length)) + '</div>' +
     (list.length ? '<div class="rowlist">' + list.map(function(c){ var lim = Number(c.creditLimit) || 0; return '<div class="row"><div class="main"><div class="title">' + esc(c.name) + '</div><div class="sub">' + esc(c.phone || '') + (lim ? ' · ' + tr('limit') + ' ' + fmtMoney(lim) + (c.balance > lim ? ' · ' + tr('over the limit') : '') : '') + '</div></div><div class="trail num">' + fmtMoney(c.balance) + '</div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('Nobody owes you anything.') + '</div>') +
@@ -26023,28 +26342,33 @@ function dpLeaveConflict(userId, from, to, exceptId){
   return (State.hrLeave || []).find(function(l){ return l.userId === userId && l.id !== exceptId && (l.status === 'approved' || l.status === 'pending') && l.from <= to && l.to >= from; }) || null;
 }
 function dpRoleLabel(u){ try{ return tr(ROLE_LABELS[u.role] || u.role || ''); }catch(e){ return u.role || ''; } }
-function dpHrBadge(){ try{ return isManagerOrOwner() ? (dpPendingLeave().length || null) : null; }catch(e){ return null; } }
+function dpHrBadge(){ try{ return dpCanHr() ? (dpPendingLeave().length || null) : null; }catch(e){ return null; } }
 
 function openHrDept(){
-  if(!isManagerOrOwner()){ openMyHr(); return; }
+  if(!dpCanHr()){ openMyHr(); return; }
   var staff = dpStaff(), t = todayKey(), pend = dpPendingLeave(), onLeave = dpOnLeave(t), on = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; }).length;
   var soon = staff.filter(function(u){ var e = dpHr(u).contractEnd; return e && e >= t && e <= btAddDays(t, 30); });
-  var tools = [['emp', 'Employees', 'Directory and HR profiles'], ['leave', 'Leave', pend.length ? pend.length + ' ' + tr('waiting for a decision') : 'Requests, approvals and balances'], ['att', 'Attendance and clock in', 'Who is on shift, hours and timesheets'],
+  var tools = [['onb', 'Add employee', 'Onboarding: invite staff or set their PIN'], ['emp', 'Employees', 'Directory and HR profiles'], ['leave', 'Leave', pend.length ? pend.length + ' ' + tr('waiting for a decision') : 'Requests, approvals and balances'], ['att', 'Attendance and clock in', 'Who is on shift, hours and timesheets'],
     ['pay', 'Payroll and payslips', 'Monthly pay run (owner)'], ['perf', 'Performance', 'Staff performance and ratings'], ['rec', 'Staff records', 'Notes, training, commendations, warnings'],
     ['cal', 'Calendar', 'Public holidays, events and leave'], ['rep', 'HR reports', 'Downloads as CSV'], ['set', 'HR settings', 'Leave days for each year']];
-  var html = '<div class="sheet-head"><h2>' + tr('HR department') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
+  var shift = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; });
+  var names = function(list){ return list.map(function(l){ var u = dpUser(l.userId); return (u && u.name) || l.userName || ''; }).filter(Boolean).join(', ') || tr('Nobody'); };
+  var html = '<div class="sheet-head"><h2>' + tr('HR dashboard') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
     (soon.length ? '<div class="banner" style="display:block;">' + tr('Contracts ending within 30 days') + ': ' + esc(soon.map(function(u){ return u.name + ' (' + dpHr(u).contractEnd + ')'; }).join(', ')) + '</div>' : '') +
-    '<div class="rowlist" style="margin-top:12px;">' + tools.filter(function(x){ return x[0] !== 'pay' || isOwner(); }).map(function(x){ return '<button class="row" type="button" data-hd="' + x[0] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr(x[1]) + '</div><div class="sub">' + tr(x[2]) + '</div></div></button>'; }).join('') + '</div>' +
+    '<div class="section-title">' + tr('Today') + '</div><div class="tillcard"><div class="tillrow"><span class="l">' + tr('On shift now') + '</span><span class="v">' + esc(names(shift)) + '</span></div>' +
+      '<div class="tillrow"><span class="l">' + tr('On leave today') + '</span><span class="v">' + esc(names(onLeave)) + '</span></div>' +
+      '<div class="tillrow"><span class="l">' + tr('Leave waiting for a decision') + '</span><span class="v">' + esc(names(pend)) + '</span></div></div>' +
+    '<div class="section-title">' + tr('HR tools') + '</div>' + dpTiles('data-hd', tools.filter(function(x){ return (x[0] !== 'pay' || isOwner()) && (x[0] !== 'perf' || isManagerOrOwner()); })) +
     '<div class="banner" style="display:block;">' + tr('Personal data, leave days and how long records are kept are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="hdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html);
+  var ov = openSheet(html); dpDash(ov);
   ov.querySelector('#hdClose').addEventListener('click', closeModal);
   ov.querySelectorAll('[data-hd]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-hd'); closeModal();
-    if(k === 'emp') openEmployeesSheet(); else if(k === 'leave') openLeaveSheet(); else if(k === 'att') openAttendanceSheet(); else if(k === 'pay') openPayrollSheet(); else if(k === 'perf') openStaffPerfSheet();
+    if(k === 'onb') openStaffSheet(null); else if(k === 'emp') openEmployeesSheet(); else if(k === 'leave') openLeaveSheet(); else if(k === 'att') openAttendanceSheet(); else if(k === 'pay') openPayrollSheet(); else if(k === 'perf') openStaffPerfSheet();
     else if(k === 'rec') openRecordsSheet(); else if(k === 'cal') openCalendarSheet(); else if(k === 'rep') openHrReportsSheet(); else openHrSettingsSheet(); }); });
 }
 function openEmployeesSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanHr()){ toast(tr('That page is for owners and managers.')); return; }
   var staff = dpStaff().slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
   var html = '<div class="sheet-head"><h2>' + tr('Employees') + '</h2></div>' +
     '<div class="rowlist">' + staff.map(function(u){ var h = dpHr(u); return '<button class="row" type="button" data-eu="' + u.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(u.name) + '</div><div class="sub">' + esc(u.jobTitle || dpRoleLabel(u)) + (h.empType ? ' · ' + esc(tr(DP_EMP_TYPES[h.empType] || '')) : '') + (h.startDate ? ' · ' + tr('since') + ' ' + esc(h.startDate) : '') + '</div></div><div class="trail"><span class="rolebadge">' + esc(dpRoleLabel(u)) + '</span></div></button>'; }).join('') + '</div>' +
@@ -26056,7 +26380,7 @@ function openEmployeesSheet(){
 }
 function openEmployeeProfile(id){
   var u = dpUser(id); if(!u) return;
-  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (State.session && State.session.userId === u.id && false);
+  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (secRoleNow() === 'hr' && ['owner', 'manager', 'hr', 'finance'].indexOf(u.role) < 0) || (State.session && State.session.userId === u.id && false);
   var h = dpHr(u), year = new Date().getFullYear(), ro = canEdit ? '' : ' disabled';
   var bal = ['annual', 'sick', 'family'].map(function(k){ var b = dpLeaveBalance(u, k, year); return tr(DP_LEAVE_TYPES[k]) + ': ' + b.left + ' ' + tr('days left of') + ' ' + b.entitled; }).join(' · ');
   var html = '<div class="sheet-head"><h2>' + esc(u.name) + '</h2></div><div class="banner" style="display:block;">' + esc(dpRoleLabel(u)) + (u.employeeNo ? ' · ' + esc(u.employeeNo) : '') + '<br>' + esc(bal) + '</div>' +
@@ -26084,7 +26408,7 @@ function openEmployeeProfile(id){
 
 /* ---- leave ---- */
 function openLeaveSheet(){
-  if(!isManagerOrOwner()){ openMyHr(); return; }
+  if(!dpCanHr()){ openMyHr(); return; }
   var year = DP.leaveYear || new Date().getFullYear(), staff = dpStaff(), pend = dpPendingLeave().sort(function(a, b){ return String(a.requestedAt).localeCompare(String(b.requestedAt)); }), t = todayKey();
   var upcoming = (State.hrLeave || []).filter(function(l){ return l.status === 'approved' && l.to >= t; }).sort(function(a, b){ return a.from.localeCompare(b.from); }).slice(0, 12);
   function lrow(l, acts){ return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(l.userName) + '</div><div class="sub">' + esc(tr(DP_LEAVE_TYPES[l.type] || l.type)) + ' · ' + esc(l.from) + (l.to !== l.from ? ' ' + tr('to') + ' ' + esc(l.to) : '') + ' · ' + l.days + ' ' + tr('working days') + (l.reason ? ' · ' + esc(l.reason) : '') + '</div></div></div>' + (acts || '') + '</div>'; }
@@ -26106,7 +26430,7 @@ function openLeaveSheet(){
 function dpDecideLeave(id, status, note){
   var l = (State.hrLeave || []).find(function(x){ return x.id === id; }); if(!l || l.status !== 'pending') return false;
   var me = State.session || {}, own = l.userId === me.userId;
-  if(!isManagerOrOwner() || (own && !isOwner())){ toast(tr('You cannot decide this request.')); return false; }
+  if(!dpCanHr() || (own && !isOwner())){ toast(tr('You cannot decide this request.')); return false; }
   var patch = { status:status, decidedBy:me.name || '', decidedAt:new Date().toISOString(), decisionNote:note || '' };
   refs.hrLeave.doc(id).update(patch); Object.assign(l, patch);
   logAudit('update', 'leave', id, (status === 'approved' ? 'Approved ' : 'Declined ') + l.userName + ' leave ' + l.from + ' to ' + l.to);
@@ -26114,7 +26438,7 @@ function dpDecideLeave(id, status, note){
   return true;
 }
 function openLeaveForm(forId, pre){
-  pre = pre || {}; var me = dpMe(), mgr = isManagerOrOwner(), staff = mgr ? dpStaff() : (me ? [me] : []), t = todayKey();
+  pre = pre || {}; var me = dpMe(), mgr = dpCanHr(), staff = mgr ? dpStaff() : (me ? [me] : []), t = todayKey();
   if(!staff.length){ toast(tr('Sign in first.')); return; }
   var uid0 = forId || (me ? me.id : staff[0].id);
   var html = '<div class="sheet-head"><h2>' + tr(mgr ? 'Record or request leave' : 'Request leave') + '</h2></div>' +
@@ -26147,7 +26471,7 @@ function openLeaveForm(forId, pre){
 function dpOnLeaveRange(userId, from, to){ return (State.hrLeave || []).some(function(l){ return l.userId === userId && l.status === 'approved' && l.from <= to && l.to >= from; }); }
 /* saves a request. A manager or owner recording leave for someone else is approved at once, a request for yourself waits for approval (the owner's own request is approved at once) */
 function dpSubmitLeave(who, type, from, to, reason){
-  var me = State.session || {}, mgr = isManagerOrOwner(), days = dpWorkDays(from, to), own = who.id === me.userId;
+  var me = State.session || {}, mgr = dpCanHr(), days = dpWorkDays(from, to), own = who.id === me.userId;
   if(!mgr && !own) return { error:'You can only request your own leave.' };
   if(!DP_LEAVE_TYPES[type]) return { error:'Choose the type of leave.' };
   var b = dpLeaveBalance(who, type, +from.slice(0, 4));
@@ -26157,7 +26481,7 @@ function dpSubmitLeave(who, type, from, to, reason){
     decidedBy:auto ? (me.name || '') : '', decidedAt:auto ? now : '', decisionNote:'' };
   refs.hrLeave.doc(id).set(doc); State.hrLeave = (State.hrLeave || []).filter(function(x){ return x.id !== id; }).concat([Object.assign({ id:id }, doc)]);
   logAudit('create', 'leave', id, (auto ? 'Leave recorded for ' : 'Leave requested by ') + who.name + ', ' + from + ' to ' + to + ', ' + days + ' days');
-  if(!auto){ dpStaff().filter(function(u){ return u.role === 'owner' || u.role === 'manager'; }).forEach(function(m){ if(m.id !== me.userId) dpMsg(m.id, tr('Leave request') + ': ' + who.name, tr(DP_LEAVE_TYPES[type]) + ' ' + from + ' ' + tr('to') + ' ' + to + ' (' + days + ' ' + tr('working days') + ')'); }); }
+  if(!auto){ dpStaff().filter(function(u){ return u.role === 'owner' || u.role === 'manager' || u.role === 'hr'; }).forEach(function(m){ if(m.id !== me.userId) dpMsg(m.id, tr('Leave request') + ': ' + who.name, tr(DP_LEAVE_TYPES[type]) + ' ' + from + ' ' + tr('to') + ' ' + to + ' (' + days + ' ' + tr('working days') + ')'); }); }
   return { leave:Object.assign({ id:id }, doc) };
 }
 function openLeaveCalendarSheet(month){
@@ -26198,7 +26522,7 @@ function openMyHr(){
 }
 /* ---- staff records ---- */
 function openRecordsSheet(userId){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanHr()){ toast(tr('That page is for owners and managers.')); return; }
   var staff = dpStaff(), uid0 = userId || DP.recUser || (staff[0] && staff[0].id) || '';
   var list = (State.hrNotes || []).filter(function(n){ return !uid0 || n.userId === uid0; }).sort(function(a, b){ return String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)); });
   var html = '<div class="sheet-head"><h2>' + tr('Staff records') + '</h2></div><div class="banner" style="display:block;">' + tr('Notes, training, commendations and warnings for each person. Only owners and managers can see these. Training here is for internal staff development, as records, not certificates.') + '</div>' +
@@ -26259,13 +26583,9 @@ function openHrSettingsSheet(){
     };
     var _mrh = menuRowsHtml;
     menuRowsHtml = function(){
-      var html = _mrh(), mgr = isManagerOrOwner(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
-      if(mgr){
-        var fin = drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null), m = /<div class="drawer-sub">(Manage your business|Hospitality)<\/div>/;
-        if(m.test(html)) return html.replace(m, function(x){ return x + fin + hr; });
-        return html.replace(/<div class="drawer-sub">More<\/div>/, function(x){ return fin + hr + x; });
-      }
-      return html.replace(/<div class="drawer-sub">More<\/div>/, function(x){ return hr + x; });
+      var html = _mrh(), mgr = dpCanHr(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
+      var fin = dpCanFin() ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null) : '';
+      return '<div class="drawer-sub">Departments</div>' + fin + hr + html;
     };
     // approved leave shows on the calendar for managers
     var _cif = calItemsFor;

@@ -37,8 +37,10 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   const bud = await p.evaluate(() => { const T = window.__t; return T.dpBudgetRows(T.todayKey().slice(0, 7)).filter(r => r.budget).map(r => [r.cat, r.budget, r.actual, r.over]); });
   ck('budgets: rent is over (500 of 400), electricity is within (150 of 300)', JSON.stringify(bud.sort()) === JSON.stringify([['Electricity', 300, 150, false], ['Rent', 400, 500, true]]), bud);
   await p.evaluate(() => window.__t.openFinanceDept()); await p.waitForSelector('#fdPeriod');
+  const sp = await p.$$eval('.sheet.dp-dash .section-title', l => l.map(e => parseFloat(getComputedStyle(e).marginTop)));
+  ck('the dashboard headings have space above them', sp.length >= 3 && sp.every(v => v >= 30), sp);
   const txt = await p.innerText('.sheet');
-  ck('the finance page shows the figures and the budget warning', /Finance department/.test(txt) && /N\$650\.00/.test(txt) && /over budget/i.test(txt), txt.slice(0, 200));
+  ck('the finance page shows the figures and the budget warning', /Finance dashboard/.test(txt) && /N\$650\.00/.test(txt) && /over budget/i.test(txt), txt.slice(0, 200));
   await p.click('[data-fd="bud"]'); await p.waitForSelector('#bgSave');
   ck('the budget page lists the categories with inputs', (await p.$$('[data-bg]')).length >= 5);
   await p.fill('#bgNew', 'Marketing'); await p.fill('#bgNewAmt', '250'); await p.click('#bgSave'); await p.waitForTimeout(400);
@@ -82,7 +84,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('approved leave shows on the calendar and in who is off', lv.calendar && lv.onLeave === 1, lv);
   // ---- HR pages and profile
   await p.evaluate(() => window.__t.openHrDept()); await p.waitForSelector('[data-hd="leave"]');
-  ck('the HR page shows the staff figures and the tools', /HR department/.test(await p.innerText('.sheet')) && (await p.$$('[data-hd]')).length >= 8);
+  ck('the HR page shows the staff figures and the tools', /HR dashboard/.test(await p.innerText('.sheet')) && (await p.$$('[data-hd]')).length >= 8);
   await p.click('[data-hd="emp"]'); await p.waitForSelector('[data-eu="u2"]'); await p.click('[data-eu="u2"]'); await p.waitForSelector('#epSave');
   await p.fill('#epTitle', 'Head cashier'); await p.fill('#epStart', '2025-03-01'); await p.fill('#epPhone', '0811110000'); await p.fill('#epAnn', '18'); await p.click('#epSave'); await p.waitForTimeout(400);
   const u2 = await p.evaluate(() => { const u = window.__t.State.users.find(x => x.id === 'u2'); return { t: u.jobTitle, hr: u.hr, ent: window.__t.dpEntitlement(u, 'annual') }; });
@@ -99,6 +101,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await p.evaluate(() => window.__t.closeModal());
   // ---- menu rows and the employee page
   const menu = await p.evaluate(() => { const T = window.__t, d = document.createElement('div'); d.innerHTML = T.menuRowsHtml(); return [...d.querySelectorAll('[data-drawer-row]')].map(e => e.getAttribute('data-drawer-row')); });
+  ck('Finance and HR are the first two menu rows', menu[0] === 'dept-fin' && menu[1] === 'dept-hr', menu);
   ck('the owner\'s menu has the Finance and HR departments', menu.includes('dept-fin') && menu.includes('dept-hr'), menu);
   const emenu = await p.evaluate(() => { const T = window.__t, me = T.State.users.find(u => u.id === T.State.session.userId), prev = me.role; me.role = 'cashier'; T.State.session.role = 'cashier'; const d = document.createElement('div'); d.innerHTML = T.menuRowsHtml(); const r = [...d.querySelectorAll('[data-drawer-row]')].map(e => e.getAttribute('data-drawer-row')); me.role = prev; T.State.session.role = prev; return r; });
   ck('an employee sees only their own leave and attendance, not Finance', emenu.includes('dept-hr') && !emenu.includes('dept-fin'), emenu);

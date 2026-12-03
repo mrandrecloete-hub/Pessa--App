@@ -22,11 +22,37 @@ function dpAddMonths(key, n){ var d = new Date(key.slice(0, 7) + '-01T12:00:00')
 function dpMonthEnd(key){ var d = new Date(key.slice(0, 7) + '-01T12:00:00'); d.setMonth(d.getMonth() + 1); d.setDate(0); return todayKey(d); }
 function dpStaff(){ return (State.users || []).filter(function(u){ return u.role !== 'pending' && !u.disabled && u.active !== false; }); }
 function dpUser(id){ return (State.users || []).find(function(u){ return u.id === id; }) || null; }
+function dpCanHr(){ return isManagerOrOwner() || secRoleNow() === 'hr'; }
+function dpCanFin(){ return isManagerOrOwner() || secRoleNow() === 'finance'; }
 function dpMe(){ return State.session ? dpUser(State.session.userId) : null; }
 function dpDownload(name, rows){ try{ return btSaveCsv(name, rows); }catch(e){ toast(tr('Downloads not available in this view')); } }
 function dpMsg(toId, title, body){
   try{ var me = State.session || {}, tu = dpUser(toId);
     refs.messages.add({ to:toId, toName:tu ? tu.name : '', fromId:me.userId || '', fromName:me.name || '', kind:'message', urgent:false, title:title, body:body, readBy:{}, createdAt:new Date().toISOString() }); }catch(e){}
+}
+
+/* the full screen dashboard look shared by both departments */
+function dpDashStyle(){
+  if(document.getElementById('dpDashCss')) return;
+  var c = document.createElement('style'); c.id = 'dpDashCss';
+  c.textContent = '#modalRoot .overlay .sheet.sheet.dp-dash.dp-dash{width:100% !important;max-width:1100px !important;height:100% !important;max-height:100% !important;border-radius:0 !important;overflow-y:auto;}' +
+    '.dp-dash .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;}' +
+    '.dp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px;}' +
+    '.dp-tile{text-align:left;border:1px solid var(--border);border-top:4px solid var(--primary);border-radius:16px;background:var(--surface);color:inherit;padding:14px 12px;cursor:pointer;font:inherit;}' +
+    '.dp-tile b{display:block;font-size:14.5px;margin-bottom:4px;}.dp-tile span{display:block;font-size:12px;color:var(--text-muted);}' +
+    '.dp-bars{display:flex;gap:8px;align-items:flex-end;height:110px;padding:8px 4px 0;}.dp-bars>div{flex:1;text-align:center;font-size:11px;color:var(--text-muted);}' +
+    '.dp-bars .c{display:flex;gap:3px;align-items:flex-end;justify-content:center;height:80px;}.dp-bars i{display:block;width:40%;max-width:18px;border-radius:4px 4px 0 0;}';
+  document.head.appendChild(c);
+}
+function dpDash(ov){ dpDashStyle(); var sh = ov.querySelector('.sheet'); if(sh) sh.classList.add('dp-dash'); }
+function dpTiles(attr, list){ return '<div class="dp-tiles">' + list.map(function(x){ return '<button class="dp-tile" type="button" ' + attr + '="' + x[0] + '"><b>' + tr(x[1]) + '</b><span>' + tr(x[2]) + '</span></button>'; }).join('') + '</div>'; }
+/* money in and out for the last seven days */
+function dpWeekChart(){
+  var t = todayKey(), rows = dpCashFlow(btAddDays(t, -6), t).rows, mx = Math.max.apply(null, rows.map(function(r){ return Math.max(r.inn, r.out); }).concat([1]));
+  var bar = function(v, col){ return '<i style="height:' + (v ? Math.max(3, Math.round(v * 80 / mx)) : 0) + 'px;background:' + col + ';"></i>'; };
+  return '<div class="section-title">' + tr('Money in and out, last 7 days') + '</div><div class="tillcard"><div class="dp-bars">' + rows.map(function(r){
+    return '<div title="' + esc(r.day + ': ' + fmtMoney(r.inn) + ' / ' + fmtMoney(r.out)) + '"><div class="c">' + bar(r.inn, 'var(--success)') + bar(r.out, 'var(--danger)') + '</div>' + esc(r.day.slice(8)) + '</div>'; }).join('') +
+    '</div><div style="font-size:12px;color:var(--text-muted);margin-top:8px;">' + tr('Green is money in, red is money out.') + '</div></div>';
 }
 
 /* ================================ FINANCE ================================ */
@@ -91,10 +117,10 @@ function dpGo(key){
   handleDrawerAction(key);
 }
 function openFinanceDept(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), bm = todayKey().slice(0, 7), over = dpBudgetRows(bm).filter(function(r){ return r.over; });
   var seg = [['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Dates']];
-  var html = '<div class="sheet-head"><h2>' + tr('Finance department') + '</h2></div>' +
+  var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' +
     '<div class="field"><label>' + tr('Period') + '</label><select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select></div>' +
     (DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
     '<div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</div>' +
@@ -103,15 +129,13 @@ function openFinanceDept(){
     '<div class="section-title">' + tr('Money position') + '</div><div class="stats">' + dpStat('Cash sales', fmtMoney(f.by.cash)) + dpStat('Card sales', fmtMoney(f.by.card)) + dpStat('Mobile wallet sales', fmtMoney(f.by.wallet)) + dpStat('Credit sales', fmtMoney(f.by.credit)) +
       dpStat('Customers owe you', fmtMoney(f.receivables), f.receivables > 0 ? 'var(--danger)' : '') + dpStat('You owe suppliers', fmtMoney(f.payables), f.payables > 0 ? 'var(--danger)' : '') + '</div>' +
     (over.length ? '<div class="banner" style="display:block;">' + esc(over.length + ' ' + tr('budget lines are over budget this month') + ': ' + over.slice(0, 3).map(function(r){ return r.cat; }).join(', ')) + '</div>' : '') +
-    '<div class="section-title">' + tr('Finance tools') + '</div><div class="rowlist">' +
-      [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
-       ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']].map(function(x){
-        return '<button class="row" type="button" data-fd="' + x[0] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr(x[1]) + '</div><div class="sub">' + tr(x[2]) + '</div></div></button>'; }).join('') + '</div>' +
-    '<div class="section-title">' + tr('Open another finance page') + '</div><div class="rowlist">' + DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); }).map(function(x){
-      return '<button class="row" type="button" data-fg="' + x[0] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr(x[1]) + '</div><div class="sub">' + tr(x[2]) + '</div></div></button>'; }).join('') + '</div>' +
+    dpWeekChart() +
+    '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
+       ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']]) +
+    (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="fdCsv" type="button">' + tr('Download this summary as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="fdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html);
+  var ov = openSheet(html); dpDash(ov);
   ov.querySelector('#fdClose').addEventListener('click', closeModal);
   ov.querySelector('#fdPeriod').addEventListener('change', function(){ DP.period = this.value; closeModal(); openFinanceDept(); });
   var fr = ov.querySelector('#fdFrom'), tt = ov.querySelector('#fdTo');
@@ -128,7 +152,7 @@ function openFinanceDept(){
   });
 }
 function openBudgetSheet(month){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   month = month || todayKey().slice(0, 7);
   var rows = dpBudgetRows(month), totB = rows.reduce(function(a, r){ return a + r.budget; }, 0), totA = rows.reduce(function(a, r){ return a + r.actual; }, 0);
   var html = '<div class="sheet-head"><h2>' + tr('Budgets') + '</h2></div><div class="banner" style="display:block;">' + tr('Set a monthly budget for each kind of expense. The bar shows what was really spent this month against it. A line turns red when it goes over.') + '</div>' +
@@ -152,7 +176,7 @@ function openBudgetSheet(month){
   ov.querySelector('#bgCsv').addEventListener('click', function(){ dpDownload('budget-' + month + '.csv', [['Category', 'Budget', 'Spent', 'Left']].concat(rows.map(function(r){ return [r.cat, r.budget, r.actual, r.left]; }))); });
 }
 function openCashFlowSheet(from, to){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   to = to || todayKey(); from = from || btAddDays(to, -29);
   var cf = dpCashFlow(from, to);
   var html = '<div class="sheet-head"><h2>' + tr('Cash flow') + '</h2></div><div class="field-row">' + dpField('From', '<input id="cfFrom" type="date" value="' + from + '">') + dpField('To', '<input id="cfTo" type="date" value="' + to + '">') + '</div>' +
@@ -168,7 +192,7 @@ function openCashFlowSheet(from, to){
   ov.querySelector('#cfCsv').addEventListener('click', function(){ dpDownload('cash-flow-' + from + '-to-' + to + '.csv', [['Day', 'Money in', 'Money out', 'Net', 'Running net']].concat(cf.rows.map(function(x){ return [x.day, x.inn, x.out, x.net, x.run]; }))); });
 }
 function openExpenseCatSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), cats = Object.keys(f.cats).sort(function(a, b){ return f.cats[b] - f.cats[a]; }), months = [];
   for(var i = 5; i >= 0; i--){ var m = dpAddMonths(todayKey(), -i); months.push({ m:m.slice(0, 7), v:dpNum(btExpensesBetween(m, dpMonthEnd(m)).reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0)) }); }
   var mx = Math.max.apply(null, months.map(function(x){ return x.v; }).concat([1]));
@@ -181,7 +205,7 @@ function openExpenseCatSheet(){
   ov.querySelector('#ecCsv').addEventListener('click', function(){ dpDownload('expenses-by-category-' + p.from + '-to-' + p.to + '.csv', [['Category', 'Amount', 'Percent']].concat(cats.map(function(c){ return [c, dpNum(f.cats[c]), f.expenses ? Math.round(f.cats[c] * 1000 / f.expenses) / 10 : 0]; }))); });
 }
 function openPayablesSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var rows = (State.suppliers || []).map(function(s){ var a = dpAgeing(s.id); return { s:s, a:a }; }).filter(function(x){ return x.a.total > 0; }).sort(function(a, b){ return b.a.total - a.a.total; });
   var tot = rows.reduce(function(a, x){ return a + x.a.total; }, 0), col = function(k){ return dpNum(rows.reduce(function(a, x){ return a + x.a[k]; }, 0)); };
   var html = '<div class="sheet-head"><h2>' + tr('Suppliers and ageing') + '</h2></div><div class="stats">' + dpStat('You owe suppliers', fmtMoney(dpNum(tot)), tot > 0 ? 'var(--danger)' : '') + dpStat('0 to 30 days', fmtMoney(col('cur'))) + dpStat('31 to 60 days', fmtMoney(col('d30'))) + dpStat('61 to 90 days', fmtMoney(col('d60'))) + dpStat('Over 90 days', fmtMoney(col('d90')), col('d90') > 0 ? 'var(--danger)' : '') + '</div>' +
@@ -194,7 +218,7 @@ function openPayablesSheet(){
   ov.querySelector('#pyCsv').addEventListener('click', function(){ dpDownload('suppliers-ageing-' + todayKey() + '.csv', [['Supplier', 'Total owed', '0 to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days']].concat(rows.map(function(x){ return [x.s.name, x.a.total, x.a.cur, x.a.d30, x.a.d60, x.a.d90]; }))); });
 }
 function openReceivablesSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var list = (State.customers || []).filter(function(c){ return (Number(c.balance) || 0) > 0; }).sort(function(a, b){ return b.balance - a.balance; }), tot = dpNum(list.reduce(function(a, c){ return a + c.balance; }, 0));
   var html = '<div class="sheet-head"><h2>' + tr('Customers who owe you') + '</h2></div><div class="stats">' + dpStat('Total owed', fmtMoney(tot), tot > 0 ? 'var(--danger)' : '') + dpStat('Customers', String(list.length)) + '</div>' +
     (list.length ? '<div class="rowlist">' + list.map(function(c){ var lim = Number(c.creditLimit) || 0; return '<div class="row"><div class="main"><div class="title">' + esc(c.name) + '</div><div class="sub">' + esc(c.phone || '') + (lim ? ' · ' + tr('limit') + ' ' + fmtMoney(lim) + (c.balance > lim ? ' · ' + tr('over the limit') : '') : '') + '</div></div><div class="trail num">' + fmtMoney(c.balance) + '</div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('Nobody owes you anything.') + '</div>') +
@@ -242,28 +266,33 @@ function dpLeaveConflict(userId, from, to, exceptId){
   return (State.hrLeave || []).find(function(l){ return l.userId === userId && l.id !== exceptId && (l.status === 'approved' || l.status === 'pending') && l.from <= to && l.to >= from; }) || null;
 }
 function dpRoleLabel(u){ try{ return tr(ROLE_LABELS[u.role] || u.role || ''); }catch(e){ return u.role || ''; } }
-function dpHrBadge(){ try{ return isManagerOrOwner() ? (dpPendingLeave().length || null) : null; }catch(e){ return null; } }
+function dpHrBadge(){ try{ return dpCanHr() ? (dpPendingLeave().length || null) : null; }catch(e){ return null; } }
 
 function openHrDept(){
-  if(!isManagerOrOwner()){ openMyHr(); return; }
+  if(!dpCanHr()){ openMyHr(); return; }
   var staff = dpStaff(), t = todayKey(), pend = dpPendingLeave(), onLeave = dpOnLeave(t), on = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; }).length;
   var soon = staff.filter(function(u){ var e = dpHr(u).contractEnd; return e && e >= t && e <= btAddDays(t, 30); });
-  var tools = [['emp', 'Employees', 'Directory and HR profiles'], ['leave', 'Leave', pend.length ? pend.length + ' ' + tr('waiting for a decision') : 'Requests, approvals and balances'], ['att', 'Attendance and clock in', 'Who is on shift, hours and timesheets'],
+  var tools = [['onb', 'Add employee', 'Onboarding: invite staff or set their PIN'], ['emp', 'Employees', 'Directory and HR profiles'], ['leave', 'Leave', pend.length ? pend.length + ' ' + tr('waiting for a decision') : 'Requests, approvals and balances'], ['att', 'Attendance and clock in', 'Who is on shift, hours and timesheets'],
     ['pay', 'Payroll and payslips', 'Monthly pay run (owner)'], ['perf', 'Performance', 'Staff performance and ratings'], ['rec', 'Staff records', 'Notes, training, commendations, warnings'],
     ['cal', 'Calendar', 'Public holidays, events and leave'], ['rep', 'HR reports', 'Downloads as CSV'], ['set', 'HR settings', 'Leave days for each year']];
-  var html = '<div class="sheet-head"><h2>' + tr('HR department') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
+  var shift = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; });
+  var names = function(list){ return list.map(function(l){ var u = dpUser(l.userId); return (u && u.name) || l.userName || ''; }).filter(Boolean).join(', ') || tr('Nobody'); };
+  var html = '<div class="sheet-head"><h2>' + tr('HR dashboard') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
     (soon.length ? '<div class="banner" style="display:block;">' + tr('Contracts ending within 30 days') + ': ' + esc(soon.map(function(u){ return u.name + ' (' + dpHr(u).contractEnd + ')'; }).join(', ')) + '</div>' : '') +
-    '<div class="rowlist" style="margin-top:12px;">' + tools.filter(function(x){ return x[0] !== 'pay' || isOwner(); }).map(function(x){ return '<button class="row" type="button" data-hd="' + x[0] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr(x[1]) + '</div><div class="sub">' + tr(x[2]) + '</div></div></button>'; }).join('') + '</div>' +
+    '<div class="section-title">' + tr('Today') + '</div><div class="tillcard"><div class="tillrow"><span class="l">' + tr('On shift now') + '</span><span class="v">' + esc(names(shift)) + '</span></div>' +
+      '<div class="tillrow"><span class="l">' + tr('On leave today') + '</span><span class="v">' + esc(names(onLeave)) + '</span></div>' +
+      '<div class="tillrow"><span class="l">' + tr('Leave waiting for a decision') + '</span><span class="v">' + esc(names(pend)) + '</span></div></div>' +
+    '<div class="section-title">' + tr('HR tools') + '</div>' + dpTiles('data-hd', tools.filter(function(x){ return (x[0] !== 'pay' || isOwner()) && (x[0] !== 'perf' || isManagerOrOwner()); })) +
     '<div class="banner" style="display:block;">' + tr('Personal data, leave days and how long records are kept are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="hdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html);
+  var ov = openSheet(html); dpDash(ov);
   ov.querySelector('#hdClose').addEventListener('click', closeModal);
   ov.querySelectorAll('[data-hd]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-hd'); closeModal();
-    if(k === 'emp') openEmployeesSheet(); else if(k === 'leave') openLeaveSheet(); else if(k === 'att') openAttendanceSheet(); else if(k === 'pay') openPayrollSheet(); else if(k === 'perf') openStaffPerfSheet();
+    if(k === 'onb') openStaffSheet(null); else if(k === 'emp') openEmployeesSheet(); else if(k === 'leave') openLeaveSheet(); else if(k === 'att') openAttendanceSheet(); else if(k === 'pay') openPayrollSheet(); else if(k === 'perf') openStaffPerfSheet();
     else if(k === 'rec') openRecordsSheet(); else if(k === 'cal') openCalendarSheet(); else if(k === 'rep') openHrReportsSheet(); else openHrSettingsSheet(); }); });
 }
 function openEmployeesSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanHr()){ toast(tr('That page is for owners and managers.')); return; }
   var staff = dpStaff().slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
   var html = '<div class="sheet-head"><h2>' + tr('Employees') + '</h2></div>' +
     '<div class="rowlist">' + staff.map(function(u){ var h = dpHr(u); return '<button class="row" type="button" data-eu="' + u.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(u.name) + '</div><div class="sub">' + esc(u.jobTitle || dpRoleLabel(u)) + (h.empType ? ' · ' + esc(tr(DP_EMP_TYPES[h.empType] || '')) : '') + (h.startDate ? ' · ' + tr('since') + ' ' + esc(h.startDate) : '') + '</div></div><div class="trail"><span class="rolebadge">' + esc(dpRoleLabel(u)) + '</span></div></button>'; }).join('') + '</div>' +
@@ -275,7 +304,7 @@ function openEmployeesSheet(){
 }
 function openEmployeeProfile(id){
   var u = dpUser(id); if(!u) return;
-  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (State.session && State.session.userId === u.id && false);
+  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (secRoleNow() === 'hr' && ['owner', 'manager', 'hr', 'finance'].indexOf(u.role) < 0) || (State.session && State.session.userId === u.id && false);
   var h = dpHr(u), year = new Date().getFullYear(), ro = canEdit ? '' : ' disabled';
   var bal = ['annual', 'sick', 'family'].map(function(k){ var b = dpLeaveBalance(u, k, year); return tr(DP_LEAVE_TYPES[k]) + ': ' + b.left + ' ' + tr('days left of') + ' ' + b.entitled; }).join(' · ');
   var html = '<div class="sheet-head"><h2>' + esc(u.name) + '</h2></div><div class="banner" style="display:block;">' + esc(dpRoleLabel(u)) + (u.employeeNo ? ' · ' + esc(u.employeeNo) : '') + '<br>' + esc(bal) + '</div>' +
@@ -303,7 +332,7 @@ function openEmployeeProfile(id){
 
 /* ---- leave ---- */
 function openLeaveSheet(){
-  if(!isManagerOrOwner()){ openMyHr(); return; }
+  if(!dpCanHr()){ openMyHr(); return; }
   var year = DP.leaveYear || new Date().getFullYear(), staff = dpStaff(), pend = dpPendingLeave().sort(function(a, b){ return String(a.requestedAt).localeCompare(String(b.requestedAt)); }), t = todayKey();
   var upcoming = (State.hrLeave || []).filter(function(l){ return l.status === 'approved' && l.to >= t; }).sort(function(a, b){ return a.from.localeCompare(b.from); }).slice(0, 12);
   function lrow(l, acts){ return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(l.userName) + '</div><div class="sub">' + esc(tr(DP_LEAVE_TYPES[l.type] || l.type)) + ' · ' + esc(l.from) + (l.to !== l.from ? ' ' + tr('to') + ' ' + esc(l.to) : '') + ' · ' + l.days + ' ' + tr('working days') + (l.reason ? ' · ' + esc(l.reason) : '') + '</div></div></div>' + (acts || '') + '</div>'; }
@@ -325,7 +354,7 @@ function openLeaveSheet(){
 function dpDecideLeave(id, status, note){
   var l = (State.hrLeave || []).find(function(x){ return x.id === id; }); if(!l || l.status !== 'pending') return false;
   var me = State.session || {}, own = l.userId === me.userId;
-  if(!isManagerOrOwner() || (own && !isOwner())){ toast(tr('You cannot decide this request.')); return false; }
+  if(!dpCanHr() || (own && !isOwner())){ toast(tr('You cannot decide this request.')); return false; }
   var patch = { status:status, decidedBy:me.name || '', decidedAt:new Date().toISOString(), decisionNote:note || '' };
   refs.hrLeave.doc(id).update(patch); Object.assign(l, patch);
   logAudit('update', 'leave', id, (status === 'approved' ? 'Approved ' : 'Declined ') + l.userName + ' leave ' + l.from + ' to ' + l.to);
@@ -333,7 +362,7 @@ function dpDecideLeave(id, status, note){
   return true;
 }
 function openLeaveForm(forId, pre){
-  pre = pre || {}; var me = dpMe(), mgr = isManagerOrOwner(), staff = mgr ? dpStaff() : (me ? [me] : []), t = todayKey();
+  pre = pre || {}; var me = dpMe(), mgr = dpCanHr(), staff = mgr ? dpStaff() : (me ? [me] : []), t = todayKey();
   if(!staff.length){ toast(tr('Sign in first.')); return; }
   var uid0 = forId || (me ? me.id : staff[0].id);
   var html = '<div class="sheet-head"><h2>' + tr(mgr ? 'Record or request leave' : 'Request leave') + '</h2></div>' +
@@ -366,7 +395,7 @@ function openLeaveForm(forId, pre){
 function dpOnLeaveRange(userId, from, to){ return (State.hrLeave || []).some(function(l){ return l.userId === userId && l.status === 'approved' && l.from <= to && l.to >= from; }); }
 /* saves a request. A manager or owner recording leave for someone else is approved at once, a request for yourself waits for approval (the owner's own request is approved at once) */
 function dpSubmitLeave(who, type, from, to, reason){
-  var me = State.session || {}, mgr = isManagerOrOwner(), days = dpWorkDays(from, to), own = who.id === me.userId;
+  var me = State.session || {}, mgr = dpCanHr(), days = dpWorkDays(from, to), own = who.id === me.userId;
   if(!mgr && !own) return { error:'You can only request your own leave.' };
   if(!DP_LEAVE_TYPES[type]) return { error:'Choose the type of leave.' };
   var b = dpLeaveBalance(who, type, +from.slice(0, 4));
@@ -376,7 +405,7 @@ function dpSubmitLeave(who, type, from, to, reason){
     decidedBy:auto ? (me.name || '') : '', decidedAt:auto ? now : '', decisionNote:'' };
   refs.hrLeave.doc(id).set(doc); State.hrLeave = (State.hrLeave || []).filter(function(x){ return x.id !== id; }).concat([Object.assign({ id:id }, doc)]);
   logAudit('create', 'leave', id, (auto ? 'Leave recorded for ' : 'Leave requested by ') + who.name + ', ' + from + ' to ' + to + ', ' + days + ' days');
-  if(!auto){ dpStaff().filter(function(u){ return u.role === 'owner' || u.role === 'manager'; }).forEach(function(m){ if(m.id !== me.userId) dpMsg(m.id, tr('Leave request') + ': ' + who.name, tr(DP_LEAVE_TYPES[type]) + ' ' + from + ' ' + tr('to') + ' ' + to + ' (' + days + ' ' + tr('working days') + ')'); }); }
+  if(!auto){ dpStaff().filter(function(u){ return u.role === 'owner' || u.role === 'manager' || u.role === 'hr'; }).forEach(function(m){ if(m.id !== me.userId) dpMsg(m.id, tr('Leave request') + ': ' + who.name, tr(DP_LEAVE_TYPES[type]) + ' ' + from + ' ' + tr('to') + ' ' + to + ' (' + days + ' ' + tr('working days') + ')'); }); }
   return { leave:Object.assign({ id:id }, doc) };
 }
 function openLeaveCalendarSheet(month){
@@ -417,7 +446,7 @@ function openMyHr(){
 }
 /* ---- staff records ---- */
 function openRecordsSheet(userId){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanHr()){ toast(tr('That page is for owners and managers.')); return; }
   var staff = dpStaff(), uid0 = userId || DP.recUser || (staff[0] && staff[0].id) || '';
   var list = (State.hrNotes || []).filter(function(n){ return !uid0 || n.userId === uid0; }).sort(function(a, b){ return String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)); });
   var html = '<div class="sheet-head"><h2>' + tr('Staff records') + '</h2></div><div class="banner" style="display:block;">' + tr('Notes, training, commendations and warnings for each person. Only owners and managers can see these. Training here is for internal staff development, as records, not certificates.') + '</div>' +
@@ -478,13 +507,9 @@ function openHrSettingsSheet(){
     };
     var _mrh = menuRowsHtml;
     menuRowsHtml = function(){
-      var html = _mrh(), mgr = isManagerOrOwner(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
-      if(mgr){
-        var fin = drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null), m = /<div class="drawer-sub">(Manage your business|Hospitality)<\/div>/;
-        if(m.test(html)) return html.replace(m, function(x){ return x + fin + hr; });
-        return html.replace(/<div class="drawer-sub">More<\/div>/, function(x){ return fin + hr + x; });
-      }
-      return html.replace(/<div class="drawer-sub">More<\/div>/, function(x){ return hr + x; });
+      var html = _mrh(), mgr = dpCanHr(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
+      var fin = dpCanFin() ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null) : '';
+      return '<div class="drawer-sub">Departments</div>' + fin + hr + html;
     };
     // approved leave shows on the calendar for managers
     var _cif = calItemsFor;
