@@ -17,7 +17,10 @@ var ACCT_REG_MAX = 300;
 var ACCT_COPY_MAX_BYTES = 25 * 1024 * 1024;
 var _acctPlBusy = false;
 
-function acctGuard(){ if(!isManagerOrOwner()){ toast(tr('Accountant is for owners and managers')); return false; } return true; }
+function acctCanView(){ return isManagerOrOwner() || secRoleNow() === 'accountant'; }
+function acctCanWrite(){ return isManagerOrOwner(); }
+function acctGuard(){ if(!acctCanView()){ toast(tr('Accounting is for owners, managers and the accountant')); return false; } return true; }
+function acctWriteGuard(){ if(!acctCanWrite()){ toast(tr('Only the owner or a manager can change this')); return false; } return true; }
 function acctReports(){ var r = State.settings.acctReports; return Array.isArray(r) ? r : []; }
 function acctDayMs(k){ var p = String(k).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
 function acctAddDays(k, n){ var d = new Date(acctDayMs(k) + n * 86400000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
@@ -465,6 +468,7 @@ function openAccountantSheet(){
   var html = ACCT_CSS + ACCT_CSS2 + ACCT_CSS3 +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
     '<div class="ac-top"><img src="' + logo + '" alt="" draggable="false"><span class="ac-word">Pesa</span><span class="ac-pill">' + tr('Smarter bookkeeping') + '<br>' + tr('Stronger tomorrows') + '</span></div>' +
+    (typeof dpSwitch === 'function' ? '<div class="ac-hubonly">' + dpSwitch('acct') + '</div>' : '') +
     '<div class="ac-gold ac-hubonly"></div><h2 class="ac-h ac-hubonly">' + tr('Accounting') + '</h2><div class="ac-tag ac-hubonly">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div>' +
     '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
       '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' +
@@ -472,7 +476,8 @@ function openAccountantSheet(){
     '<div id="acSmart"></div>' +
     secTitle('More documents') +
     ACCT_DOCS.map(function(d){ return '<button type="button" class="ac-doc" data-acdoc="' + d.k + '"><span class="ic">' + acctDocIcon(d) + '</span><span class="tx"><span class="nm" style="display:block;">' + tr(d.t) + '</span><span class="ds" style="display:block;">' + tr(d.d) + '</span></span></button>'; }).join('') +
-    secTitle('Filed months', '<button class="ac-link" id="acFile" type="button">' + tr('File missing months') + '</button>') +
+    '<div class="ac-btns"><button class="btn btn-ghost" id="acVatSum" type="button">' + tr('NamRA VAT summary') + '</button>' + (acctCanWrite() ? '<button class="btn btn-ghost" id="acRecon" type="button">' + tr('Reconciliation') + '</button>' : '') + '</div>' +
+    secTitle('Filed months', acctCanWrite() ? '<button class="ac-link" id="acFile" type="button">' + tr('File missing months') + '</button>' : '') +
     '<div class="ac-help">' + tr('Each finished month is filed here automatically the first time the owner or a manager opens Pesa after month end. A filed month is never silently replaced.') + '</div>' +
     '<div id="acList">' + acctListHtml(null) + '</div>' +
     secTitle('Reports you made') +
@@ -489,7 +494,7 @@ function openAccountantSheet(){
       '<div class="ac-set"><div><div class="l">' + tr('Opening balances') + '</div><div class="s">' + tr('What the business had on the day you started recording in Pesa.') + '</div></div>' +
         (isOwner() ? '<button class="btn btn-ghost" id="acOpen" type="button">' + tr('Change') + '</button>' : '<span class="s">' + tr('Owner only') + '</span>') + '</div>' +
       '<div class="ac-set"><div><div class="l">' + tr('Your VAT category') + '</div><div class="s">' + tr('Check your VAT registration certificate or ITAS.') + '</div></div>' +
-        '<select id="acSetVat"><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
+        '<select id="acSetVat"' + (acctCanWrite() ? '' : ' disabled') + '><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
     '</div>' +
     '<div class="rep-note" style="margin-top:12px;">' + tr('Pesa does not see your bank, fixed assets, loans, payroll taxes, owner drawings or income tax. These documents support your records and your accountant. They are not audited and are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and your accountant.') + '</div>';
   html += '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your numbers. Our focus.') + '</span></div></div>' +
@@ -510,6 +515,9 @@ function openAccountantSheet(){
     '</div>';
   var ov = openSheet(html);
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark');
+  if(typeof dpSwitchWire === 'function') dpSwitchWire(ov, 'acct');
+  var vsb = ov.querySelector('#acVatSum'); if(vsb) vsb.addEventListener('click', function(){ if(acctGuard()){ closeModal(); openVatSummarySheet(); } });
+  var rcb = ov.querySelector('#acRecon'); if(rcb) rcb.addEventListener('click', function(){ if(acctWriteGuard()){ closeModal(); setTab('reconcile'); } });
   var S = { G:null, B:null, status:null, per:'month', from:choices[0].from, to:choices[0].to, v:null, view:null };
   function alive(){ return document.body.contains(ov); }
   function $(id){ return ov.querySelector(id); }
@@ -606,7 +614,7 @@ function openAccountantSheet(){
   function paintList(){ $('#acList').innerHTML = acctListHtml(S.status); wireList(); }
   wireList(); paintRegister(); setPer('month');
   ov.querySelectorAll('[data-acdoc]').forEach(function(b){ b.addEventListener('click', function(){ openAcctDocSheet(b.getAttribute('data-acdoc')); }); });
-  var sv = $('#acSetVat'); if(sv) sv.addEventListener('change', function(){ if(!acctGuard()) return; btSave({ vatCategory:sv.value || null }); toast(tr('Saved')); });
+  var sv = $('#acSetVat'); if(sv) sv.addEventListener('change', function(){ if(!acctWriteGuard()) return; btSave({ vatCategory:sv.value || null }); toast(tr('Saved')); });
 
   acctComputeStatus().then(function(r){
     if(!alive()) return;
@@ -620,6 +628,7 @@ function openAccountantSheet(){
     $('#acDot').className = 'ac-dot ' + lvl; $('#acDot').textContent = lvl === 'ok' ? '✓' : lvl === 'warn' ? '!' : '✗';
     $('#acStatus').textContent = bad ? bad + ' ' + tr('hash mismatch') : !chain.ok ? tr('Chain between months is broken') : fails ? tr('Failed') : chg ? chg + ' ' + tr('month(s) changed since filing') : warns.length ? warns.length + ' ' + tr('to review') : tr('All passed');
     var Sm = acctSmart(r.G, r.B, v); $('#acSmart').innerHTML = acctSmartHtml(Sm);
+    if(!acctCanWrite()) ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.remove(); });
     ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.addEventListener('click', function(){
       var x = Sm.todo[+b.getAttribute('data-acsa')];
       if(x.act === 'file') $('#acFile').click();
@@ -631,8 +640,8 @@ function openAccountantSheet(){
     paintList(); paintPeriod();
   }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
 
-  $('#acFile').addEventListener('click', async function(){
-    if(!acctGuard()) return;
+  if($('#acFile')) $('#acFile').addEventListener('click', async function(){
+    if(!acctWriteGuard()) return;
     var b = $('#acFile'); b.disabled = true;
     try{ var n = await acctFileMissing('manual'); toast(n ? n + ' ' + tr('month(s) filed') : tr('Every finished month already has a pack')); }catch(e){ toast(tr('Could not file the months')); }
     b.disabled = false; closeModal(); openAccountantSheet();

@@ -1535,12 +1535,13 @@ function dataGuard(coll, op, id, existing, patch){
     return true;
   }
   if(coll === 'accountingPeriods'){
+    if(role === 'accountant'){ secBlocked('filing or changing a month'); return false; }
     if(op === 'delete'){ secBlocked('deleting a filed accounting period'); return false; }
     return true;
   }
   if(coll === 'users' && !existing && role && role !== 'owner' && patch && patch.role){
     // only the owner creates privileged accounts; HR may only onboard cashiers and stock clerks
-    if(patch.role === 'owner' || patch.role === 'hr' || patch.role === 'finance' || (role === 'manager' ? false : patch.role !== 'cashier' && patch.role !== 'stockclerk') || (role !== 'manager' && role !== 'hr')){ secBlocked('creating this kind of account'); return false; }
+    if(patch.role === 'owner' || patch.role === 'hr' || patch.role === 'finance' || patch.role === 'accountant' || (role === 'manager' ? false : patch.role !== 'cashier' && patch.role !== 'stockclerk') || (role !== 'manager' && role !== 'hr')){ secBlocked('creating this kind of account'); return false; }
     if(role === 'manager' && patch.role === 'manager'){ secBlocked('creating a manager'); return false; }
   }
   if(coll === 'users' && existing && role){
@@ -1550,8 +1551,8 @@ function dataGuard(coll, op, id, existing, patch){
       if('role' in patch && patch.role !== existing.role && role !== 'owner'){ secBlocked('changing a role'); return false; }
       if(existing.role === 'owner' && !isSelf && role !== 'owner'){ secBlocked('changing the owner account'); return false; }
       if(existing.role === 'manager' && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing a manager'); return false; }
-      if((existing.role === 'hr' || existing.role === 'finance') && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing an HR or Finance account'); return false; }
-      if((role === 'hr' || role === 'finance') && !isSelf){
+      if((existing.role === 'hr' || existing.role === 'finance' || existing.role === 'accountant') && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing an HR, Finance or Accountant account'); return false; }
+      if((role === 'hr' || role === 'finance' || role === 'accountant') && !isSelf){
         var invite = role === 'hr' && existing.pending && (existing.role === 'cashier' || existing.role === 'stockclerk');
         if(Object.keys(patch).some(function(k){ return !(role === 'hr' && (k === 'hr' || k === 'jobTitle')) && !(invite && (k === 'inviteCode' || k === 'inviteExpires')); })){ secBlocked('changing a staff account'); return false; }
       }
@@ -1714,7 +1715,7 @@ Store.setGuard(dataGuard);
 /* ============================== company / staff accounts / login / roles ============================== */
 var SESSION_KEY = 'pesa_session_v2' + (WS.id === 'default' ? '' : '_' + WS.id);
 var NAMIBIA_REGIONS = ['Erongo','Hardap','ǁKaras','Kavango East','Kavango West','Khomas','Kunene','Ohangwena','Omaheke','Omusati','Oshana','Oshikoto','Otjozondjupa','Zambezi'];
-var ROLE_LABELS = { owner:'Owner', manager:'Manager / Supervisor', cashier:'Cashier', stockclerk:'Stock clerk', hr:'HR', finance:'Finance' };
+var ROLE_LABELS = { owner:'Owner', manager:'Manager / Supervisor', cashier:'Cashier', stockclerk:'Stock clerk', hr:'HR', finance:'Finance', accountant:'Accountant' };
 // What each job can open. Only the owner has the whole app.
 var ROLE_INFO = {
   cashier:{ desc:'Sells at the till and point of sale and runs their own till.',
@@ -1727,6 +1728,8 @@ var ROLE_INFO = {
     can:['Open the HR dashboard','Add cashiers and stock clerks','Decide leave, see attendance and keep staff records'], cannot:['See payroll or pay figures','Add or change owners, managers, HR or Finance','Sell or open the business settings'] },
   finance:{ desc:'Looks after the money figures: budgets, cash flow and what is owed.',
     can:['Open the Finance dashboard','Set budgets','See cash flow, expense categories, suppliers and customers who owe'], cannot:['See payroll or staff records','Sell or change stock','Open the team list or business settings'] },
+  accountant:{ desc:'Looks after the books: reads the accounts and downloads reports.',
+    can:['Open the Accounting dashboard','Download the books, Profit and Loss and VAT figures','Check reports and saved copies'], cannot:['File or re run a month, or change opening balances','See payroll or staff records','Sell, change stock or open the business settings'] },
   manager:{ desc:'Runs the shop day to day. Sees everything except the company legal details.',
     can:['Everything except company legal details','Add cashiers and stock clerks','See reports, stock and cash ups'], cannot:['Change company legal details'] }
 };
@@ -5875,10 +5878,10 @@ function btBackupFolderPaint(box){
 function roleTabs(role){
   if(role === 'cashier') return ['me','sell','till','records'];
   if(role === 'stockclerk') return ['me','stock','records'];
-  if(role === 'hr' || role === 'finance') return ['me','records'];
+  if(role === 'hr' || role === 'finance' || role === 'accountant') return ['me','records'];
   return ['dashboard','sell','stock','credit','invoices','reports','expenses','till','reconcile','team'];
 }
-function roleNoPos(role){ return role === 'stockclerk' || role === 'hr' || role === 'finance'; }
+function roleNoPos(role){ return role === 'stockclerk' || role === 'hr' || role === 'finance' || role === 'accountant'; }
 function isManagerOrOwner(){ var r = secRoleNow(); return r === 'owner' || r === 'manager'; }
 function isOwner(){ return secRoleNow() === 'owner'; }
 function isRestricted(){ return !!State.session && !isManagerOrOwner(); }
@@ -6529,8 +6532,8 @@ function renderMe(){
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }).sort(function(a,b){ return a.stockQty - b.stockQty; });
   var lowHtml = '<div class="section-title" data-lowlist="1">'+tr('Running low')+' ('+low.length+')</div>' + (low.length ? '<div class="rowlist">'+low.slice(0,6).map(function(p){
     return '<div class="row"><div class="main"><div class="title">'+esc(p.name)+'</div></div><div class="trail"><div class="amt num" style="color:'+(p.stockQty<=0?'var(--danger)':'inherit')+'">'+(p.stockQty<=0?tr('Out'):p.stockQty+' '+esc(p.unit||tr('left')))+'</div></div></div>'; }).join('')+'</div>' : '<div style="font-size:13px;color:var(--text-muted);">'+tr('Nothing is running low.')+'</div>');
-  if(role === 'hr' || role === 'finance'){
-    out += '<div class="me-actions"><button class="me-act" data-me="' + (role === 'hr' ? 'hrdash">' : 'findash">') + ICONS.chartbar + tr(role === 'hr' ? 'HR dashboard' : 'Finance dashboard') + '</button>' +
+  if(role === 'hr' || role === 'finance' || role === 'accountant'){
+    out += '<div class="me-actions"><button class="me-act" data-me="' + (role === 'hr' ? 'hrdash">' : role === 'finance' ? 'findash">' : 'acctdash">') + ICONS.chartbar + tr(role === 'hr' ? 'HR dashboard' : role === 'finance' ? 'Finance dashboard' : 'Accounting dashboard') + '</button>' +
       '<button class="me-act" data-me="myhr">' + ICONS.clock + tr('My leave and attendance') + '</button>' +
       '<button class="me-act" data-me="profile">' + ICONS.people + tr('My profile') + '</button></div>';
     return out + syncStripHtml();
@@ -6572,7 +6575,7 @@ function meTopHtml(){
   var um = unreadMessages(), out = '';
   if(um.length){ var m0 = um[0]; out += '<div class="me-msg'+(um.some(function(m){ return m.urgent; })?' urgent':'')+'" data-me="inbox"><div class="t">'+ICONS.bolt+'<span>'+um.length+' '+tr(um.length===1?'new message':'new messages')+'</span></div><div class="s">'+esc(m0.fromName)+': '+esc((m0.title||msgPreview(m0)).slice(0,90))+'</div></div>'; }
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }), outN = low.filter(function(p){ return p.stockQty <= 0; }).length;
-  if(low.length && State.session.role !== 'hr' && State.session.role !== 'finance') out += '<div class="me-msg stock" data-me="'+(State.session.role==='stockclerk'?'stock':'lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
+  if(low.length && State.session.role !== 'hr' && State.session.role !== 'finance' && State.session.role !== 'accountant') out += '<div class="me-msg stock" data-me="'+(State.session.role==='stockclerk'?'stock':'lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
   if(!isInstalledApp() && !(function(){ var m = State.users.find(function(x){ return x.id === (State.session||{}).userId; }); return m && m.showHints === false; })()) out += '<div class="me-msg" data-me="install"><div class="t">'+ICONS.info+'<span>'+tr('Install Pesa on this device')+'</span></div><div class="s">'+tr('Opens in its own window and works offline.')+'</div></div>';
   out += '<div class="me-actions" style="grid-template-columns:repeat(3,1fr);"><button class="me-act" data-me="inbox">'+ICONS.bolt+tr('Messages')+(um.length?' ('+um.length+')':'')+'</button><button class="me-act" data-me="report">'+ICONS.chartbar+tr('Work report')+'</button><button class="me-act" data-me="records">'+ICONS.clipboard+tr('My records')+'</button></div>';
   out += tmCardHtml();
@@ -6586,7 +6589,7 @@ function wireMe(root){
     else if(k === 'waste') openWastageSheet(); else if(k === 'addprod'){ setTab('stock'); openProductSheet(null); }
     else if(k === 'till-open') openStartTillSheet(); else if(k === 'till-close'){ if(State.till.current) openCloseTillSheet(State.till.current); }
     else if(k === 'profile') openMyProfileSheet();
-    else if(k === 'hrdash') openHrDept(); else if(k === 'findash') openFinanceDept(); else if(k === 'myhr') openMyHr();
+    else if(k === 'hrdash') openHrDept(); else if(k === 'findash') openFinanceDept(); else if(k === 'acctdash') openAccountantSheet(); else if(k === 'myhr') openMyHr();
     else if(k === 'pilotform') pilotOpen();
     else if(k === 'inbox') openInboxSheet(); else if(k === 'report') openWorkReportSheet(); else if(k === 'records') setTab('records'); else if(k === 'install') installPesa();
     else if(k === 'lowlist'){ var el = root.querySelector('[data-lowlist]'); if(el) el.scrollIntoView({behavior:'smooth'}); }
@@ -7559,7 +7562,7 @@ function wireMyRecords(root){
 function renderLoginHtml(){
   var company = State.company || {};
   var staff = State.users.filter(function(u){ return u.active !== false && !u.pending; })
-    .sort(function(a,b){ var order={owner:0,manager:1,hr:2,finance:3,cashier:4,stockclerk:5}; return (order[a.role]-order[b.role]) || a.name.localeCompare(b.name); });
+    .sort(function(a,b){ var order={owner:0,manager:1,hr:2,finance:3,accountant:3,cashier:4,stockclerk:5}; return (order[a.role]-order[b.role]) || a.name.localeCompare(b.name); });
   var tiles = staff.map(function(u){
     var parts = String(u.name||'').trim().split(/\s+/), shown = parts.length > 2 ? parts[0]+' '+parts[parts.length-1] : u.name;
     var job = u.jobTitle || ((u.role === 'cashier' || u.role === 'stockclerk') ? ROLE_LABELS[u.role] : ROLE_LABELS[u.role]) || u.role;
@@ -7824,7 +7827,7 @@ function openStaffSheet(user){
   if(!hrAdds && !secAllow('manager', 'editing staff')) return;
   if(user && user.role === 'owner' && !isOwner()){ secBlocked('opening the owner account'); return; }
   if(user && user.role === 'manager' && !isOwner() && !(State.session && State.session.userId === user.id)){ secBlocked('editing another manager'); return; }
-  if(user && (user.role === 'hr' || user.role === 'finance') && !isOwner() && !(State.session && State.session.userId === user.id)){ secBlocked('editing an HR or Finance account'); return; }
+  if(user && (user.role === 'hr' || user.role === 'finance' || user.role === 'accountant') && !isOwner() && !(State.session && State.session.userId === user.id)){ secBlocked('editing an HR, Finance or Accountant account'); return; }
   var isEdit = !!user;
   var isMe = isEdit && State.session && State.session.userId === user.id;
   var canPickManager = isOwner(); // only the Owner can create/change Managers
@@ -7832,7 +7835,7 @@ function openStaffSheet(user){
     (canPickManager ? '<option value="manager" '+(user&&user.role==='manager'?'selected':'')+'>'+tr('Manager / Supervisor')+'</option>' : '') +
     '<option value="cashier" '+(!user||user.role==='cashier'?'selected':'')+'>'+tr('Cashier')+'</option>' +
     '<option value="stockclerk" '+(user&&user.role==='stockclerk'?'selected':'')+'>'+tr('Stock clerk')+'</option>' +
-    ['hr','finance'].map(function(k){ return (canPickManager || (user && user.role === k)) ? '<option value="'+k+'" '+(user&&user.role===k?'selected':'')+'>'+tr(ROLE_LABELS[k])+'</option>' : ''; }).join('');
+    ['hr','finance','accountant'].map(function(k){ return (canPickManager || (user && user.role === k)) ? '<option value="'+k+'" '+(user&&user.role===k?'selected':'')+'>'+tr(ROLE_LABELS[k])+'</option>' : ''; }).join('');
   var sfMode = 'email';
   var html = '<div class="sheet-head"><h2>'+(isEdit?tr('Edit staff member'):tr('Add staff member'))+'</h2></div>' +
     '<div class="field"><label>'+tr('Full name')+'</label><input id="sfName" value="'+esc(user?user.name:'')+'"></div>' +
@@ -14308,7 +14311,7 @@ function launcherHtml(){
   });
   h += tile('inbox', ico3('messages'), 'Messages', 'y', um ? '<span class="lt-badge">' + um + '</span>' : '');
   if(at.indexOf('team') > -1) h += tile('tab-team', ico3('team'), 'Team', 'g');
-  if(dpCanFin()) h += tile('dept-fin', ico3('finance'), 'Finance', 'y');
+  if(dpCanFin() || acctCanView()) h += tile('dept-fin', ico3('finance'), 'Finance and Accounting', 'y');
   h += tile('dept-hr', ico3('hr'), isManagerOrOwner() ? 'HR' : 'My leave', 'g');
   h += tile('settings', GEAR_ICON_SMALL, 'Settings', 'd');
   return h + '</div>';
@@ -17254,7 +17257,10 @@ var ACCT_REG_MAX = 300;
 var ACCT_COPY_MAX_BYTES = 25 * 1024 * 1024;
 var _acctPlBusy = false;
 
-function acctGuard(){ if(!isManagerOrOwner()){ toast(tr('Accountant is for owners and managers')); return false; } return true; }
+function acctCanView(){ return isManagerOrOwner() || secRoleNow() === 'accountant'; }
+function acctCanWrite(){ return isManagerOrOwner(); }
+function acctGuard(){ if(!acctCanView()){ toast(tr('Accounting is for owners, managers and the accountant')); return false; } return true; }
+function acctWriteGuard(){ if(!acctCanWrite()){ toast(tr('Only the owner or a manager can change this')); return false; } return true; }
 function acctReports(){ var r = State.settings.acctReports; return Array.isArray(r) ? r : []; }
 function acctDayMs(k){ var p = String(k).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
 function acctAddDays(k, n){ var d = new Date(acctDayMs(k) + n * 86400000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
@@ -17665,8 +17671,8 @@ async function acctDownloadGl(from, to){
 function acctFiledFor(from, to){ return State.accountingPeriods.find(function(r){ return r.from === from && r.to === to; }) || null; }
 var ACCT_CSS3 = '<style>' +
   '.sheet.ac-dark{max-width:min(1080px,98vw);overflow-x:hidden;background:radial-gradient(120% 70% at 85% 0%,#0F6B4E 0%,rgba(15,107,78,0) 60%),radial-gradient(90% 60% at 0% 100%,rgba(217,154,30,.20) 0%,rgba(217,154,30,0) 55%),linear-gradient(170deg,#04261D 0%,#021812 55%,#031F17 100%);' +
-    '--surface:rgba(255,255,255,.07);--surface-2:rgba(255,255,255,.12);--text:#F6FFFA;--text-muted:#CDEFE0;--border:rgba(124,240,196,.24);--primary:#2BD4A0;--primary-dim:#2BD4A0;--primary-contrast:#04251C;--success:#4BE3A2;--danger:#FF8A7A;--bg:#03261D;color:#EAFBF3;position:relative;}' +
-  '.ac-dark .sheet-head h2,.ac-dark h3{color:#EAFBF3;}.ac-dark .section-title,.ac-dark .ac-help,.ac-dark .ac-grp{color:#CDEFE0;}.ac-dark .ac-per button{background:rgba(255,255,255,.08);color:#EAFBF3;border-color:rgba(124,240,196,.3);}.ac-dark .ac-per button[aria-pressed="true"]{background:#2BD4A0;color:#04251C;}.ac-dark .sheet-backrow{color:#BFF5DF;}' +
+    '--surface:rgba(255,255,255,.07);--surface-2:rgba(255,255,255,.12);--text:#EAFBF3;--text-muted:#9FCDB9;--border:rgba(124,240,196,.24);--primary:#2BD4A0;--primary-dim:#2BD4A0;--primary-contrast:#04251C;--success:#4BE3A2;--danger:#FF8A7A;--bg:#03261D;color:#EAFBF3;position:relative;}' +
+  '.ac-dark .sheet-head h2,.ac-dark h3{color:#EAFBF3;}.ac-dark .section-title,.ac-dark .ac-help,.ac-dark .ac-grp{color:#9FCDB9;}.ac-dark .ac-per button{background:rgba(255,255,255,.08);color:#EAFBF3;border-color:rgba(124,240,196,.3);}.ac-dark .ac-per button[aria-pressed="true"]{background:#2BD4A0;color:#04251C;}.ac-dark .sheet-backrow{color:#BFF5DF;}' +
   '.ac-dark .btn-ghost{background:rgba(255,255,255,.08);color:#EAFBF3;border-color:rgba(124,240,196,.35);}.ac-dark .btn-primary{background:linear-gradient(135deg,#2BD4A0,#14996F);color:#04251C;border:0;}' +
   '.ac-dark select,.ac-dark input[type=date],.ac-dark input[type=text],.ac-dark input[type=file]{background:rgba(255,255,255,.08);color:#EAFBF3;border-color:rgba(124,240,196,.35);color-scheme:dark;}' +
   '.ac-dark .tillcard,.ac-dark .rep-note{background:rgba(255,255,255,.06);border-color:rgba(124,240,196,.22);color:#EAFBF3;}' +
@@ -17681,7 +17687,7 @@ var ACCT_CSS3 = '<style>' +
   '.ac-hubtile{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:236px;padding:16px 14px 52px;border-radius:24px;border:1px solid rgba(150,255,214,.30);background:linear-gradient(165deg,rgba(60,210,160,.22),rgba(8,60,44,.62));box-shadow:0 14px 30px -16px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.14);color:#fff;font:inherit;cursor:pointer;transition:transform .08s ease-out,border-color .15s;}' +
   '.ac-hubtile:hover,.ac-hubtile:focus-visible{border-color:#F2C25A;}.ac-hubtile:active{transform:scale(.98);}' +
   '.ac-hubtile .ic{display:block;margin:2px 0 14px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45));}.ac-hubtile .nm{font-size:19px;font-weight:800;line-height:1.15;}' +
-  '.ac-hubtile .ds{font-size:12.5px;line-height:1.45;color:#DDF5EA;margin-top:8px;}.ac-hubtile .go{position:absolute;right:12px;bottom:12px;width:44px;height:30px;border-radius:15px;background:rgba(43,212,160,.22);border:1px solid rgba(124,240,196,.35);display:grid;place-items:center;color:#EAFBF3;}' +
+  '.ac-hubtile .ds{font-size:12.5px;line-height:1.45;color:#BFE4D3;margin-top:8px;}.ac-hubtile .go{position:absolute;right:12px;bottom:12px;width:44px;height:30px;border-radius:15px;background:rgba(43,212,160,.22);border:1px solid rgba(124,240,196,.35);display:grid;place-items:center;color:#EAFBF3;}' +
   '.ac-foot{margin:20px 0 4px;padding-top:12px;border-top:1px solid rgba(124,240,196,.18);display:flex;gap:12px;align-items:center;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#E8C770;}.ac-foot i{font:italic 700 24px Georgia,serif;letter-spacing:0;text-transform:none;color:#F2C25A;}' +
   '.ac-back{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(124,240,196,.35);background:rgba(255,255,255,.08);color:#EAFBF3;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;margin:2px 0 10px;}' +
   '.ac-badge{border-radius:14px;padding:11px 13px;font-size:13.5px;font-weight:700;margin:6px 0 10px;border:1px solid;}.ac-badge.ok{background:rgba(75,227,162,.14);border-color:rgba(75,227,162,.5);color:#8FF0C8;}.ac-badge.bad{background:rgba(255,138,122,.14);border-color:rgba(255,138,122,.5);color:#FFB3A8;}' +
@@ -17702,6 +17708,7 @@ function openAccountantSheet(){
   var html = ACCT_CSS + ACCT_CSS2 + ACCT_CSS3 +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
     '<div class="ac-top"><img src="' + logo + '" alt="" draggable="false"><span class="ac-word">Pesa</span><span class="ac-pill">' + tr('Smarter bookkeeping') + '<br>' + tr('Stronger tomorrows') + '</span></div>' +
+    (typeof dpSwitch === 'function' ? '<div class="ac-hubonly">' + dpSwitch('acct') + '</div>' : '') +
     '<div class="ac-gold ac-hubonly"></div><h2 class="ac-h ac-hubonly">' + tr('Accounting') + '</h2><div class="ac-tag ac-hubonly">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div>' +
     '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
       '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' +
@@ -17709,7 +17716,8 @@ function openAccountantSheet(){
     '<div id="acSmart"></div>' +
     secTitle('More documents') +
     ACCT_DOCS.map(function(d){ return '<button type="button" class="ac-doc" data-acdoc="' + d.k + '"><span class="ic">' + acctDocIcon(d) + '</span><span class="tx"><span class="nm" style="display:block;">' + tr(d.t) + '</span><span class="ds" style="display:block;">' + tr(d.d) + '</span></span></button>'; }).join('') +
-    secTitle('Filed months', '<button class="ac-link" id="acFile" type="button">' + tr('File missing months') + '</button>') +
+    '<div class="ac-btns"><button class="btn btn-ghost" id="acVatSum" type="button">' + tr('NamRA VAT summary') + '</button>' + (acctCanWrite() ? '<button class="btn btn-ghost" id="acRecon" type="button">' + tr('Reconciliation') + '</button>' : '') + '</div>' +
+    secTitle('Filed months', acctCanWrite() ? '<button class="ac-link" id="acFile" type="button">' + tr('File missing months') + '</button>' : '') +
     '<div class="ac-help">' + tr('Each finished month is filed here automatically the first time the owner or a manager opens Pesa after month end. A filed month is never silently replaced.') + '</div>' +
     '<div id="acList">' + acctListHtml(null) + '</div>' +
     secTitle('Reports you made') +
@@ -17726,7 +17734,7 @@ function openAccountantSheet(){
       '<div class="ac-set"><div><div class="l">' + tr('Opening balances') + '</div><div class="s">' + tr('What the business had on the day you started recording in Pesa.') + '</div></div>' +
         (isOwner() ? '<button class="btn btn-ghost" id="acOpen" type="button">' + tr('Change') + '</button>' : '<span class="s">' + tr('Owner only') + '</span>') + '</div>' +
       '<div class="ac-set"><div><div class="l">' + tr('Your VAT category') + '</div><div class="s">' + tr('Check your VAT registration certificate or ITAS.') + '</div></div>' +
-        '<select id="acSetVat"><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
+        '<select id="acSetVat"' + (acctCanWrite() ? '' : ' disabled') + '><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
     '</div>' +
     '<div class="rep-note" style="margin-top:12px;">' + tr('Pesa does not see your bank, fixed assets, loans, payroll taxes, owner drawings or income tax. These documents support your records and your accountant. They are not audited and are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and your accountant.') + '</div>';
   html += '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your numbers. Our focus.') + '</span></div></div>' +
@@ -17747,6 +17755,9 @@ function openAccountantSheet(){
     '</div>';
   var ov = openSheet(html);
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark');
+  if(typeof dpSwitchWire === 'function') dpSwitchWire(ov, 'acct');
+  var vsb = ov.querySelector('#acVatSum'); if(vsb) vsb.addEventListener('click', function(){ if(acctGuard()){ closeModal(); openVatSummarySheet(); } });
+  var rcb = ov.querySelector('#acRecon'); if(rcb) rcb.addEventListener('click', function(){ if(acctWriteGuard()){ closeModal(); setTab('reconcile'); } });
   var S = { G:null, B:null, status:null, per:'month', from:choices[0].from, to:choices[0].to, v:null, view:null };
   function alive(){ return document.body.contains(ov); }
   function $(id){ return ov.querySelector(id); }
@@ -17843,7 +17854,7 @@ function openAccountantSheet(){
   function paintList(){ $('#acList').innerHTML = acctListHtml(S.status); wireList(); }
   wireList(); paintRegister(); setPer('month');
   ov.querySelectorAll('[data-acdoc]').forEach(function(b){ b.addEventListener('click', function(){ openAcctDocSheet(b.getAttribute('data-acdoc')); }); });
-  var sv = $('#acSetVat'); if(sv) sv.addEventListener('change', function(){ if(!acctGuard()) return; btSave({ vatCategory:sv.value || null }); toast(tr('Saved')); });
+  var sv = $('#acSetVat'); if(sv) sv.addEventListener('change', function(){ if(!acctWriteGuard()) return; btSave({ vatCategory:sv.value || null }); toast(tr('Saved')); });
 
   acctComputeStatus().then(function(r){
     if(!alive()) return;
@@ -17857,6 +17868,7 @@ function openAccountantSheet(){
     $('#acDot').className = 'ac-dot ' + lvl; $('#acDot').textContent = lvl === 'ok' ? '✓' : lvl === 'warn' ? '!' : '✗';
     $('#acStatus').textContent = bad ? bad + ' ' + tr('hash mismatch') : !chain.ok ? tr('Chain between months is broken') : fails ? tr('Failed') : chg ? chg + ' ' + tr('month(s) changed since filing') : warns.length ? warns.length + ' ' + tr('to review') : tr('All passed');
     var Sm = acctSmart(r.G, r.B, v); $('#acSmart').innerHTML = acctSmartHtml(Sm);
+    if(!acctCanWrite()) ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.remove(); });
     ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.addEventListener('click', function(){
       var x = Sm.todo[+b.getAttribute('data-acsa')];
       if(x.act === 'file') $('#acFile').click();
@@ -17868,8 +17880,8 @@ function openAccountantSheet(){
     paintList(); paintPeriod();
   }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
 
-  $('#acFile').addEventListener('click', async function(){
-    if(!acctGuard()) return;
+  if($('#acFile')) $('#acFile').addEventListener('click', async function(){
+    if(!acctWriteGuard()) return;
     var b = $('#acFile'); b.disabled = true;
     try{ var n = await acctFileMissing('manual'); toast(n ? n + ' ' + tr('month(s) filed') : tr('Every finished month already has a pack')); }catch(e){ toast(tr('Could not file the months')); }
     b.disabled = false; closeModal(); openAccountantSheet();
@@ -17961,7 +17973,7 @@ function openAcctVatSheet(){
     if(B) acctMonthsWithActivity(B).forEach(function(k){ keys[k] = true; });
     plist = cat ? acctVatPeriodsFor(cat, cur, Object.keys(keys).sort()) : [];
     ov.querySelector('#acVat').innerHTML = acctVatListHtml(plist);
-    var sel = ov.querySelector('#acVatCat'); if(sel) sel.addEventListener('change', function(){ btSave({ vatCategory:sel.value || null }); paint(); });
+    var sel = ov.querySelector('#acVatCat'); if(sel && !acctCanWrite()) sel.disabled = true; if(sel) sel.addEventListener('change', function(){ if(!acctWriteGuard()) return; btSave({ vatCategory:sel.value || null }); paint(); });
     ov.querySelectorAll('[data-acct-vat]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); acctDownloadVat(plist[+b.getAttribute('data-acct-vat')]); }); });
   }
   paint();
@@ -17983,7 +17995,7 @@ function openAcctDetailSheet(rec, st){
     ((rec.history || []).length ? '<div class="section-title" style="margin-top:0;">'+tr('Earlier revisions')+'</div><div class="tillcard">' + rec.history.slice().reverse().map(function(h){ return '<div style="font-size:11.5px;padding:3px 0;word-break:break-all;">r'+h.revision+' · '+esc(fmtDateTime(h.generatedAt))+' · '+esc(h.generatedBy || '')+'<br>'+esc(h.hash)+'</div>'; }).join('') + '</div>' : '') +
     '<div class="inv-card" style="margin-top:14px;"><div class="inv-actions">' +
       '<button type="button" data-d="pdf">'+INV_ICO.download+'<span>'+tr('Pack')+'</span></button><button type="button" data-d="csv">'+INV_ICO.download+'<span>'+tr('Journal')+'</span></button><button type="button" data-d="tb">'+INV_ICO.download+'<span>'+tr('Trial balance')+'</span></button>' +
-      '<button type="button" data-d="print">'+INV_ICO.print+'<span>'+tr('Print')+'</span></button><button type="button" data-d="rerun"><span>'+tr('Re-run month')+'</span></button></div></div>';
+      '<button type="button" data-d="print">'+INV_ICO.print+'<span>'+tr('Print')+'</span></button>' + (acctCanWrite() ? '<button type="button" data-d="rerun"><span>'+tr('Re-run month')+'</span></button>' : '') + '</div></div>';
   var ov = openSheet(html);
   acctVerify(rec).then(function(ok){ var e = ov.querySelector('#acVer'); if(e){ e.innerHTML = ok ? '<b style="color:var(--success);">✓</b> '+esc(tr('The saved figures match their hash. They have not been altered.')) : '<b style="color:var(--danger);">✗</b> '+esc(tr('The saved figures do not match their hash. Do not rely on this pack. Re-run the month.')); } });
   ov.querySelectorAll('[data-d]').forEach(function(b){ b.addEventListener('click', async function(){
@@ -17996,6 +18008,7 @@ function openAcctDetailSheet(rec, st){
   }); });
 }
 function acctRerun(rec){
+  if(!acctWriteGuard()) return;
   confirmSheet(tr('Re-run') + ' ' + acctLabelOf(rec.periodKey) + '?',
     tr('This builds a new revision from the records in Pesa today. The earlier revision and its hash stay on record in the history, so nothing is hidden. Copies you already downloaded stay with you.'),
     tr('Re-run month'), async function(){
@@ -20494,7 +20507,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.258';
+var APP_VERSION = '2026.10.259';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20812,6 +20825,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.259', items:[
+    'Finance and accounting are now one department with two dashboards. Owners and managers switch between Finance and Accounting at the top.',
+    'New Accountant role: reads the books and downloads reports. Filing or changing a month and opening balances stay with the business.'
+  ] },
   { v:'2026.10.258', items:[
     'Add staff can email a username and temporary login. The employee chooses their own at first sign in'
   ]},
@@ -26100,6 +26117,15 @@ function dpStaff(){ return (State.users || []).filter(function(u){ return u.role
 function dpUser(id){ return (State.users || []).find(function(u){ return u.id === id; }) || null; }
 function dpCanHr(){ return isManagerOrOwner() || secRoleNow() === 'hr'; }
 function dpCanFin(){ return isManagerOrOwner() || secRoleNow() === 'finance'; }
+function dpCanAcct(){ return typeof acctCanView === 'function' && acctCanView(); }
+function openMoneyDept(){ if(dpCanFin() || !dpCanAcct()) openFinanceDept(); else openAccountantSheet(); }
+/* the two dashboards of the one department; the switch shows only to people who may open both */
+function dpSwitch(on){
+  if(!(dpCanFin() && dpCanAcct())) return '';
+  var b = function(k, t){ return '<button class="segbtn' + (on === k ? ' active' : '') + '" type="button" data-dpsw="' + k + '" aria-pressed="' + (on === k) + '">' + tr(t) + '</button>'; };
+  return '<div class="segbtns dp-switch" style="margin:0 0 12px;">' + b('fin', 'Finance') + b('acct', 'Accounting') + '</div>';
+}
+function dpSwitchWire(ov, on){ ov.querySelectorAll('[data-dpsw]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-dpsw'); if(k === on) return; closeModal(); if(k === 'fin') openFinanceDept(); else openAccountantSheet(); }); }); }
 function dpMe(){ return State.session ? dpUser(State.session.userId) : null; }
 function dpDownload(name, rows){ try{ return btSaveCsv(name, rows); }catch(e){ toast(tr('Downloads not available in this view')); } }
 function dpMsg(toId, title, body){
@@ -26185,8 +26211,7 @@ function dpAgeing(supId, asAt){
   });
   return { cur:dpNum(b.cur), d30:dpNum(b.d30), d60:dpNum(b.d60), d90:dpNum(b.d90), total:dpNum(total), credit:dpNum(Math.max(0, paid)) };
 }
-var DP_FIN_LINKS = [['accountant', 'Accountant', 'Books, trial balance, Profit and Loss'], ['vat', 'NamRA VAT summary', 'VAT figures to check before filing'], ['tab-reconcile', 'Reconciliation', 'Suppliers, stock and cash differences'],
-  ['tab-expenses', 'Expenses', 'Record and review costs'], ['tab-invoices', 'Invoices', 'Invoices, receipts, quotes'], ['tab-reports', 'Reports', 'Sales and profit reports'], ['payroll', 'Payroll and payslips', 'Monthly pay run (owner)'], ['tab-till', 'Till and cash up', 'Opening and closing counts']];
+var DP_FIN_LINKS = [['tab-expenses', 'Expenses', 'Record and review costs'], ['tab-invoices', 'Invoices', 'Invoices, receipts, quotes'], ['tab-reports', 'Reports', 'Sales and profit reports'], ['payroll', 'Payroll and payslips', 'Monthly pay run (owner)'], ['tab-till', 'Till and cash up', 'Opening and closing counts']];
 function dpGo(key){
   closeModal();
   if(key === 'payroll'){ if(isOwner()) openPayrollSheet(); else toast(tr('That page is for the owner.')); return; }
@@ -26196,7 +26221,7 @@ function openFinanceDept(){
   if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), bm = todayKey().slice(0, 7), over = dpBudgetRows(bm).filter(function(r){ return r.over; });
   var seg = [['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Dates']];
-  var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' +
+  var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' + dpSwitch('fin') +
     '<div class="field"><label>' + tr('Period') + '</label><select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select></div>' +
     (DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
     '<div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</div>' +
@@ -26211,7 +26236,7 @@ function openFinanceDept(){
     (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="fdCsv" type="button">' + tr('Download this summary as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="fdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html); dpDash(ov);
+  var ov = openSheet(html); dpDash(ov); dpSwitchWire(ov, 'fin');
   ov.querySelector('#fdClose').addEventListener('click', closeModal);
   ov.querySelector('#fdPeriod').addEventListener('change', function(){ DP.period = this.value; closeModal(); openFinanceDept(); });
   var fr = ov.querySelector('#fdFrom'), tt = ov.querySelector('#fdTo');
@@ -26380,7 +26405,7 @@ function openEmployeesSheet(){
 }
 function openEmployeeProfile(id){
   var u = dpUser(id); if(!u) return;
-  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (secRoleNow() === 'hr' && ['owner', 'manager', 'hr', 'finance'].indexOf(u.role) < 0) || (State.session && State.session.userId === u.id && false);
+  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (secRoleNow() === 'hr' && ['owner', 'manager', 'hr', 'finance', 'accountant'].indexOf(u.role) < 0) || (State.session && State.session.userId === u.id && false);
   var h = dpHr(u), year = new Date().getFullYear(), ro = canEdit ? '' : ' disabled';
   var bal = ['annual', 'sick', 'family'].map(function(k){ var b = dpLeaveBalance(u, k, year); return tr(DP_LEAVE_TYPES[k]) + ': ' + b.left + ' ' + tr('days left of') + ' ' + b.entitled; }).join(' · ');
   var html = '<div class="sheet-head"><h2>' + esc(u.name) + '</h2></div><div class="banner" style="display:block;">' + esc(dpRoleLabel(u)) + (u.employeeNo ? ' · ' + esc(u.employeeNo) : '') + '<br>' + esc(bal) + '</div>' +
@@ -26577,14 +26602,14 @@ function openHrSettingsSheet(){
   try{
     var _had = handleDrawerAction;
     handleDrawerAction = function(key){
-      if(key === 'dept-fin'){ openFinanceDept(); return; }
+      if(key === 'dept-fin'){ openMoneyDept(); return; }
       if(key === 'dept-hr'){ openHrDept(); return; }
       return _had(key);
     };
     var _mrh = menuRowsHtml;
     menuRowsHtml = function(){
       var html = _mrh(), mgr = dpCanHr(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
-      var fin = dpCanFin() ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null) : '';
+      var fin = (dpCanFin() || dpCanAcct()) ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance and Accounting', null) : '';
       return '<div class="drawer-sub">Departments</div>' + fin + hr + html;
     };
     // approved leave shows on the calendar for managers
