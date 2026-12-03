@@ -158,7 +158,7 @@ function dataGuard(coll, op, id, existing, patch){
 /* ---- removal approval: important records are only removed with a manager or owner password and a reason ----
    The delete is held, one approval sheet covers everything removed together, and the originals go to the archive. */
 var REMOVAL_GATED = ['products','customers','suppliers','expenses','invoices','purchaseOrders','supplierInvoices','supplierPayments','supplierStatements','stockTakes','stockMoves','wastage','payRuns','branches','clockLogs','tips'];
-var _remOk = 0, _remQ = [], _remTimer = null;
+var _remOk = 0, _remQ = [], _remTimer = null, _bulkProducts = false;
 function removalQueue(coll, id, existing){
   if(!_remQ.some(function(x){ return x.coll === coll && x.id === id; })) _remQ.push({ coll:coll, id:id, data:existing });
   if(!_remTimer) _remTimer = setTimeout(removalFlush, 40);
@@ -183,6 +183,7 @@ var secDeleteReason = '';
 /** Run a removal with the reason the person gave, so the archive and the activity log record it. */
 function secWithReason(reason, fn){ var old = secDeleteReason; secDeleteReason = String(reason || '').slice(0, 200); try{ return fn(); } finally { secDeleteReason = old; } }
 function archiveRemoved(coll, id, existing){
+  if(_bulkProducts && coll === 'products') return;   // a very large product removal keeps ONE record instead (see removeProductsInBulk)
   try{
     var snap = JSON.parse(JSON.stringify(existing));
     var rec = { coll:coll, recId:id, data:snap, reason:secDeleteReason || '', deletedAt:new Date().toISOString(), by:State.session ? State.session.name : '', byId:State.session ? State.session.userId : '', dev:Dev.id(), hash:sha256Pure(JSON.stringify(snap)) };

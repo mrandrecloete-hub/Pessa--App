@@ -595,7 +595,7 @@ var Store = (function(){
     if(BULK_HOLD && /(^|__)products$/.test(collPath)){ held[collPath] = 1; return; }
     // very large collections (tens of thousands of records) coalesce rapid-fire writes into one refresh
     var coll0 = Persist.data()[collPath];
-    if(coll0 && Object.keys(coll0).length > 2000 && !localNotify._now){
+    if(coll0 && !localNotify._now && moreThan(coll0, 2000)){
       if(bigTimers[collPath]) return;
       bigTimers[collPath] = setTimeout(function(){ delete bigTimers[collPath]; localNotify._now = true; try{ localNotify(collPath); }finally{ localNotify._now = false; } }, 60);
       return;
@@ -610,6 +610,7 @@ var Store = (function(){
       cb(docs);
     });
   }
+  function moreThan(obj, n){ var c = 0; for(var k in obj){ if(++c > n) return true; } return false; }
   function releaseHeld(){
     if(BULK_HOLD) return;
     var paths = Object.keys(held); held = {};
@@ -1139,6 +1140,50 @@ function selectAllInTab(tab){
   else { list.forEach(function(x){ s.ids[x.id] = true; }); }
   render();
 }
+// More than this many products removed together keeps one record (who, when, why, how many) instead of a copy of each.
+var BULK_REMOVE_OVER = 1000;
+// Called inside withRemoval, so the password and reason have already been given.
+async function removeProductsInBulk(ids, ap, reason){
+  var pm = new Map(); State.products.forEach(function(p){ pm.set(p.id, p); });
+  var why = reason + ' (approved by ' + ap.name + ')', done = 0, STEP = 2000;
+  var el = document.createElement('div'); el.id = 'bulkDeletePill'; el.setAttribute('role', 'status');
+  el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:99999;max-width:92vw;width:max-content;background:#8a1f1f;color:#fff;font-weight:800;font-size:13.5px;text-align:center;padding:10px 16px;border-radius:12px;';
+  document.body.appendChild(el);
+  window.addEventListener('beforeunload', bulkLeaveWarn);
+  var wasBulk = BULK_HOLD; BULK_HOLD = true;
+  var removed = 0, names = [];
+  try{
+    for(var i = 0; i < ids.length; i += STEP){
+      var part = ids.slice(i, i + STEP);
+      // the approval counts only for this synchronous step, never while waiting
+      _remOk++; _bulkProducts = true;
+      try{ secWithReason(why, function(){ refs.products.deleteMany(part); }); } finally { _bulkProducts = false; _remOk--; }
+      var left = Store.raw.read()[WS.prefix + 'products'] || {};
+      part.forEach(function(id){ if(left[id]) return; removed++; var p = pm.get(id); if(names.length < 20 && p) names.push(String(p.name || '')); });
+      done = Math.min(ids.length, i + STEP);
+      el.textContent = 'Deleting ' + done.toLocaleString() + ' of ' + ids.length.toLocaleString() + '. Keep Pesa open.';
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+  } finally {
+    BULK_HOLD = wasBulk; Store.raw.releaseHeld();
+    if(removed){
+      var snap = { bulk:true, count:removed, firstNames:names };
+      var rec = { coll:'products', recId:'bulk', data:snap, reason:why.slice(0, 200), deletedAt:new Date().toISOString(), by:State.session ? State.session.name : '', byId:State.session ? State.session.userId : '', dev:Dev.id(), hash:sha256Pure(JSON.stringify(snap)) };
+      guardRun(function(){ refs.deletedRecords.add(rec); });
+      logAudit('delete', 'archive', 'bulk', 'Removed ' + removed + ' products together (one summary kept, no copy of each): ' + why);
+    }
+    el.textContent = 'Finishing. Keep Pesa open.';
+    try{ await Persist.saved(); }catch(e){}
+    window.removeEventListener('beforeunload', bulkLeaveWarn);
+    el.remove();
+    toast(removed.toLocaleString() + ' ' + (removed === 1 ? 'product' : 'products') + ' deleted');
+    render();
+  }
+}
+function bulkRemoveNote(tab, n){
+  return tab === 'stock' && n > BULK_REMOVE_OVER ? ' For this many products Pesa keeps one record of the removal, not a copy of each product.' : '';
+}
+
 function deleteSelectedInTab(tab){
   if(!secAllow('manager', 'bulk delete')) return;
   var s = selState(tab);
@@ -1146,8 +1191,9 @@ function deleteSelectedInTab(tab){
   if(ids.length===0) return;
   var refCol = selRefFor(tab);
   var label = selLabelFor(tab, ids.length>1);
-  confirmSheet('Delete '+ids.length+' '+label+'?', 'This cannot be undone. Past sales already recorded are not affected.', 'Delete '+ids.length, function(){
-    withRemoval(ids.length+' '+label, function(){
+  confirmSheet('Delete '+ids.length+' '+label+'?', 'This cannot be undone. Past sales already recorded are not affected.' + bulkRemoveNote(tab, ids.length), 'Delete '+ids.length, function(){
+    withRemoval(ids.length+' '+label, function(ap, reason){
+    if(tab === 'stock' && ids.length > BULK_REMOVE_OVER && Store.mode() === 'local'){ s.active = false; s.ids = {}; removeProductsInBulk(ids, ap, reason); return; }
     if(refCol.deleteMany) refCol.deleteMany(ids); else ids.forEach(function(id){ refCol.doc(id).delete(); });
     toast(ids.length+' '+label+' deleted');
     s.active = false; s.ids = {};
@@ -1160,8 +1206,9 @@ function deleteAllInTab(tab){
   if(list.length===0) return;
   var refCol = selRefFor(tab);
   var label = selLabelFor(tab, true);
-  confirmSheet('Delete all '+label+'?', 'This removes all '+list.length+' '+label+' and cannot be undone. Past sales already recorded are not affected.', 'Delete all', function(){
-    withRemoval('all '+list.length+' '+label, function(){
+  confirmSheet('Delete all '+label+'?', 'This removes all '+list.length+' '+label+' and cannot be undone. Past sales already recorded are not affected.' + bulkRemoveNote(tab, list.length), 'Delete all', function(){
+    withRemoval('all '+list.length+' '+label, function(ap, reason){
+    if(tab === 'stock' && list.length > BULK_REMOVE_OVER && Store.mode() === 'local'){ var st = selState(tab); st.active = false; st.ids = {}; removeProductsInBulk(list.map(function(x){ return x.id; }), ap, reason); return; }
     if(refCol.deleteMany) refCol.deleteMany(list.map(function(x){ return x.id; })); else list.forEach(function(x){ refCol.doc(x.id).delete(); });
     toast('All '+label+' deleted');
     var s = selState(tab); s.active = false; s.ids = {};
@@ -1616,7 +1663,7 @@ function dataGuard(coll, op, id, existing, patch){
 /* ---- removal approval: important records are only removed with a manager or owner password and a reason ----
    The delete is held, one approval sheet covers everything removed together, and the originals go to the archive. */
 var REMOVAL_GATED = ['products','customers','suppliers','expenses','invoices','purchaseOrders','supplierInvoices','supplierPayments','supplierStatements','stockTakes','stockMoves','wastage','payRuns','branches','clockLogs','tips'];
-var _remOk = 0, _remQ = [], _remTimer = null;
+var _remOk = 0, _remQ = [], _remTimer = null, _bulkProducts = false;
 function removalQueue(coll, id, existing){
   if(!_remQ.some(function(x){ return x.coll === coll && x.id === id; })) _remQ.push({ coll:coll, id:id, data:existing });
   if(!_remTimer) _remTimer = setTimeout(removalFlush, 40);
@@ -1641,6 +1688,7 @@ var secDeleteReason = '';
 /** Run a removal with the reason the person gave, so the archive and the activity log record it. */
 function secWithReason(reason, fn){ var old = secDeleteReason; secDeleteReason = String(reason || '').slice(0, 200); try{ return fn(); } finally { secDeleteReason = old; } }
 function archiveRemoved(coll, id, existing){
+  if(_bulkProducts && coll === 'products') return;   // a very large product removal keeps ONE record instead (see removeProductsInBulk)
   try{
     var snap = JSON.parse(JSON.stringify(existing));
     var rec = { coll:coll, recId:id, data:snap, reason:secDeleteReason || '', deletedAt:new Date().toISOString(), by:State.session ? State.session.name : '', byId:State.session ? State.session.userId : '', dev:Dev.id(), hash:sha256Pure(JSON.stringify(snap)) };
@@ -20569,7 +20617,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.270';
+var APP_VERSION = '2026.10.271';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20887,6 +20935,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.271', items:[
+    'Deleting very large stock lists no longer freezes Pesa. When more than 1,000 products are deleted together, one record of the removal is kept instead of a copy of each product.'
+  ] },
   { v:'2026.10.270', items:[
     'Bulk upload is quicker: your products show straight away while Pesa finishes saving them. Keep Pesa open until the saving message goes away.'
   ] },
