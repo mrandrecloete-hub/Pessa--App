@@ -486,6 +486,7 @@ var Persist = (function(){
   })();
   function schedule(){ if(!flushTimer) flushTimer = setTimeout(function(){ flushTimer = null; flushNow(); }, 350); }
   function mark(k){ dirty[k] = (dirty[k]||0) + 1; }
+  function waiting(){ for(var a in dirty) return true; for(var b in kvDirty) return true; return false; }   // cheap even with 500,000 unsaved records
   // A record stays marked as unsaved until the database confirms it, so closing the page mid-save loses nothing:
   // the next visit still has the unsaved ones in memory only if it is the same session, and the saved ones on disk.
   async function flushNow(){
@@ -501,8 +502,8 @@ var Persist = (function(){
     var dsnap = {}, ksnap = {}; dk.forEach(function(k){ dsnap[k] = dirty[k]; }); kk.forEach(function(k){ ksnap[k] = kvDirty[k]; });
     flushing = true;
     try{
-      for(var i=0; i<dk.length || (i===0 && kk.length); i+=1500){
-        var part = dk.slice(i, i+1500);
+      for(var i=0; i<dk.length || (i===0 && kk.length); i+=5000){
+        var part = dk.slice(i, i+5000);
         var tx = db.transaction(['docs','kv'], 'readwrite'), ds = tx.objectStore('docs'), ks = tx.objectStore('kv');
         part.forEach(function(k){
           var p = k.indexOf(SEP), cp = k.slice(0, p), id = k.slice(p+1);
@@ -519,7 +520,7 @@ var Persist = (function(){
       if(e && /quota/i.test(String(e.name||e.message||''))) warnQuota();
     }
     flushing = false;
-    if(Object.keys(dirty).length || Object.keys(kvDirty).length) schedule();
+    if(waiting()) schedule();
   }
   window.addEventListener('pagehide', function(){ flushNow(); });
   document.addEventListener('visibilitychange', function(){ if(document.hidden) flushNow(); });
@@ -542,10 +543,11 @@ var Persist = (function(){
       schedule();
     },
     flush: flushNow,
+    pending: waiting,
     // resolves once everything changed so far is safely written to the device database
     saved: async function(){
       var guard = 0;
-      while((Object.keys(dirty).length || Object.keys(kvDirty).length) && guard++ < 4000){
+      while(waiting() && guard++ < 4000){
         if(!flushing) await flushNow();
         await new Promise(function(r){ setTimeout(r, 40); });
       }
@@ -10203,6 +10205,26 @@ function wireBulkPreview(){
   });
 }
 
+// Imported products are usable straight away; this strip stays up until the device has them safely stored.
+var bulkSaving = 0;
+function bulkLeaveWarn(e){ e.preventDefault(); e.returnValue = ''; }
+async function bulkSaveBehind(){
+  bulkSaving++;
+  var el = document.getElementById('bulkSavePill');
+  if(!el){
+    el = document.createElement('div'); el.id = 'bulkSavePill'; el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:99999;max-width:92vw;width:max-content;background:#8a5300;color:#fff;font-weight:800;font-size:13.5px;text-align:center;padding:10px 16px;border-radius:12px;pointer-events:none;';
+    document.body.appendChild(el);
+    window.addEventListener('beforeunload', bulkLeaveWarn);
+  }
+  el.textContent = 'Saving to this device. Keep Pesa open.';
+  try{ await Persist.saved(); }catch(e){}
+  if(--bulkSaving > 0) return;
+  window.removeEventListener('beforeunload', bulkLeaveWarn);
+  el.remove();
+  toast(Persist.pending() ? 'Not everything could be saved on this device. Check the free space and import again.' : 'All products are saved on this device');
+}
+
 function commitBulkRows(){
   var rows = Bulk.rows.filter(function(r){ return r.name && r.name.trim(); });
   if(rows.length===0){ toast('Add at least one product name'); return; }
@@ -10249,8 +10271,6 @@ function commitBulkRows(){
         await new Promise(function(r){ setTimeout(r, 0); });
       }
       BULK_HOLD = wasBulk; Store.raw.releaseHeld();
-      if(commitBtn) commitBtn.textContent = 'Saving to this device…';
-      bulkTopSync('Saving to this device…');
       try{
         var mvQ = 0, mvC = 0, mvR = 0;
         addList.forEach(function(e){ var q=Number(e.data.stockQty)||0; mvQ+=q; mvC+=q*(e.data.costPrice||0); mvR+=q*(e.data.sellPrice||0); });
@@ -10259,10 +10279,10 @@ function commitBulkRows(){
         if(mvQ || mvC || mvR) recordStockMove('upload', mvQ, mvC, mvR, 'Bulk stock upload ('+total.toLocaleString()+' products)');
       }catch(e){}
       try{ logAudit('create','product','bulk','Bulk stock upload: '+addList.length+' added, '+updList.length+' updated, '+skipped+' skipped'); }catch(e){}
-      await Persist.saved();
       closeModal();
       toast(addList.length.toLocaleString()+' added'+(updList.length?', '+updList.length.toLocaleString()+' updated':'')+(skipped?', '+skipped.toLocaleString()+' skipped (already in your stock)':''));
       render();
+      bulkSaveBehind();
     }catch(err){
       BULK_HOLD = wasBulk; Store.raw.releaseHeld();
       console.warn(err);
@@ -20549,7 +20569,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.269';
+var APP_VERSION = '2026.10.270';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20867,6 +20887,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.270', items:[
+    'Bulk upload is quicker: your products show straight away while Pesa finishes saving them. Keep Pesa open until the saving message goes away.'
+  ] },
   { v:'2026.10.269', items:[
     'Bulk upload: a green Import button now sits beside the number of products found, so you do not need to scroll down.'
   ] },
