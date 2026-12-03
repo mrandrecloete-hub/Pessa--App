@@ -47,7 +47,7 @@ export default function Home() {
                 <Text style={{ color: colors.text3, fontSize: 10 }}>{dayLabel(wk.days[i])}</Text></View>))}
             </View>)}
         </Card>
-        <Card style={{ flexDirection: 'row' }}>
+        <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <Ring size={96} stroke={10} progress={wk.consistency}><Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>{Math.round(wk.consistency * 100)}%</Text></Ring>
             <View style={{ flex: 1 }}><H3>Weekly consistency</H3><Muted>Sessions this week against your goal of {wk.goal}. Change the goal in Profile.</Muted></View>

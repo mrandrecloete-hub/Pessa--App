@@ -18,7 +18,7 @@ const fmt = (s: number) => { const t = Math.ceil(s - 1e-9); return `${Math.floor
 export default function WorkoutRoute() {
   const { id, resume } = useLocalSearchParams<{ id: string; resume?: string }>();
   const workout = findWorkout(id);
-  if (!workout) return (<Screen><View style={{ paddingTop: 40, gap: 16 }}><H2>Workout not found</H2><Button title="Back" onPress={() => router.back()} /></View></Screen>);
+  if (!workout) return (<Screen bottom><View style={{ paddingTop: 40, gap: 16 }}><H2>Workout not found</H2><Button title="Back" onPress={() => router.back()} /></View></Screen>);
   return <Player workout={workout} resume={resume === '1'} />;
 }
 
@@ -79,7 +79,7 @@ function Player({ workout, resume }: { workout: Workout; resume: boolean }) {
   const endNow = () => Alert.alert('End workout?', 'Progress so far is not saved as a completed session.', [{ text: 'Keep going', style: 'cancel' }, { text: 'End', style: 'destructive', onPress: () => { engine.cancel(); router.back(); } }]);
 
   if (s.status === 'NOT_STARTED') return (
-    <Screen><View style={{ flex: 1, paddingTop: 12, paddingBottom: 24, gap: 14 }}>
+    <Screen bottom><View style={{ flex: 1, paddingTop: 12, paddingBottom: 24, gap: 14 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()}><Icon name="back" size={28} /></Pressable>
       <H1>{workout.name}</H1><Muted>{workout.blurb} About {Math.ceil(workoutSeconds(workout) / 60)} minutes.</Muted>
       <ScrollView contentContainerStyle={{ gap: 10 }}>{workout.exercises.map((e, i) => (<Card key={e.id}><H3>{i + 1}. {e.name}</H3><Muted>{e.seconds}s work{e.rest ? `, ${e.rest}s rest` : ''} . {e.area}</Muted>{videoSource(`videos/exercise-demonstrations/${e.id}`) != null && <View style={{ marginTop: 10 }}><ExerciseVideo id={`videos/exercise-demonstrations/${e.id}`} name={e.name} /></View>}</Card>))}</ScrollView>
@@ -90,7 +90,7 @@ function Player({ workout, resume }: { workout: Workout; resume: boolean }) {
   if (s.status === 'COMPLETED' || s.status === 'CANCELLED') {
     const sm = engine.summary();
     return (
-      <Screen><View style={{ flex: 1, paddingTop: 40, paddingBottom: 24, gap: 16 }}>
+      <Screen bottom><View style={{ flex: 1, paddingTop: 40, paddingBottom: 24, gap: 16 }}>
         <View style={{ alignItems: 'center', gap: 8 }}><View style={{ width: 110, height: 110, borderRadius: 55, borderWidth: 3, borderColor: colors.lime, alignItems: 'center', justifyContent: 'center', ...glow(colors.lime, 26) }}><Icon name="check" size={56} /></View>
           <H1>{s.status === 'COMPLETED' ? 'Workout complete' : 'Workout ended'}</H1></View>
         <Card hot>
@@ -104,7 +104,7 @@ function Player({ workout, resume }: { workout: Workout; resume: boolean }) {
 
   const rest = s.phase === 'REST', x = s.exercise!;
   return (
-    <Screen>
+    <Screen bottom>
       <View style={{ flex: 1, paddingBottom: 18 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="End workout" onPress={endNow} hitSlop={12}><Icon name="back" size={28} /></Pressable>
