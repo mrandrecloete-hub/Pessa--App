@@ -5386,11 +5386,6 @@ function pilotCardHtml(){
   var i = pfInner();
   return '<div class="me-msg'+i.cls+'" data-me="pilotform"><div class="t">'+fbIco(26)+'<span>'+i.t+'</span></div><div class="s">'+i.s+'</div></div>';
 }
-function pilotHomeNote(){
-  if(!pfDue()) return '';
-  var i = pfInner();
-  return '<div class="me-msg urgent" data-pfopen="1"><div class="t">'+fbIco(26)+'<span>'+i.t+'</span></div><div class="s">'+i.s+'</div></div>';
-}
 function pilotOpen(){ if(pfDue()) openPilotFillSheet(); else openPilotFormSheet(); }
 
 function openPilotFillSheet(){
@@ -14163,7 +14158,7 @@ function renderDashboard(){
   var topMax = top.length ? top[0].v : 1;
 
   /* ---- hero ---- */
-  var html = launcherHtml() + pilotHomeNote() + '<div class="hero-card">' +
+  var html = launcherHtml() + '<div class="dash-gap" aria-hidden="true" style="height:80px;"></div>' + '<div class="hero-card">' +
     '<div class="hero-top"><div>' +
       '<div class="hero-lbl">Today’s sales</div>' +
       '<div class="hero-val num">'+fmtMoney(todayTotal)+'</div>' +
@@ -20289,7 +20284,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.241';
+var APP_VERSION = '2026.10.242';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20598,6 +20593,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.242', items:[
+    'Dashboard: the feedback card under the tiles is removed and the space stays open'
+  ]},
   { v:'2026.10.241', items:[
     'Dashboard: more space between Employee tracking and the tiles'
   ]},
