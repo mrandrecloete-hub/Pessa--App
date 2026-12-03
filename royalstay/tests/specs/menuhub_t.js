@@ -3,14 +3,14 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
 (async()=>{
   const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:390,height:900},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await require('./biz_boot.js')(p,{demo:true});
-  const rows=()=>p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return [...d.querySelectorAll('.drawer-row')].map(e=>({ k:e.getAttribute('data-drawer-row'), t:e.textContent.trim().replace(/\s+/g,' '), icon:!!e.querySelector('.ico img, .ico svg') })); });
+  const rows=()=>p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return [...d.querySelectorAll('.drawer-row')].map(e=>({ k:e.getAttribute('data-drawer-row'), t:e.textContent.trim().replace(/\s+/g,' '), icon:!!e.querySelector('.ico img, .ico svg, .ico .brandmark') })); });
   let r=await rows(); const keys=r.map(x=>x.k);
   ck('the owner menu is much shorter (was about 30 rows)', r.length<=18, r.length);
   ck('related features are grouped into five pages', ['hub-tools','hub-money','hub-team','hub-pesa'].every(k=>keys.includes(k)));
   ck('the grouped features are no longer in the main list', ['suppliers','pos','wastage','stocktake','vat','accountant','branches','pay','pesaad','smart','agent','bizhub','insights','tab-team','tab-reconcile'].every(k=>!keys.includes(k)));
   ck('everyday rows stay where they were', ['inbox','tab-dashboard','tab-stock','tab-invoices','tab-reports','tab-expenses','settings'].every(k=>keys.includes(k)));
-  ck('every row has an icon', r.every(x=>x.icon), r.filter(x=>!x.icon));
-  ck('the page rows use the 3D icons like the other rows', await p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return ['hub-tools','hub-money','hub-team','hub-pesa'].every(k=>!!d.querySelector('[data-drawer-row="'+k+'"] .ico.i3d img')); }));
+  ck('every row has an icon', r.every(x=>x.icon), r.filter(x=>!x.icon));   // an icon is a line drawing or the RoyalStay mark
+  ck('the page rows use the same blue line icons as the hospitality rows, and the account row the RoyalStay mark', await p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return ['hub-tools','hub-money','hub-team'].every(k=>!!d.querySelector('[data-drawer-row="'+k+'"] .ico svg')) && !!d.querySelector('[data-drawer-row="hub-pesa"] .ico .brandmark'); }));
   // open each page in the real menu: every feature is there, with its icon and count, and opens
   const expect={ 'hub-tools':['insights','bizhub','smart','agent'], 'hub-money':['vat','accountant'], 'hub-team':['tab-team'], 'hub-pesa':['pay'] };
   for(const h of Object.keys(expect)){

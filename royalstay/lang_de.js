@@ -141,3 +141,4 @@ __LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {"Smart tools":"Cl
 __LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {"Contact the RoyalStay Representative Team":"Kontakt zum RoyalStay Vertreterteam"}); });
 __LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {'night':'Nacht','nights':'Nächte'}); });
 __LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {'room':'Zimmer'}); });
+__LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {'Team and properties':'Team und Unterkünfte', 'Properties':'Unterkünfte', 'All properties':'Alle Unterkünfte', 'Property name':'Name der Unterkunft'}); });
