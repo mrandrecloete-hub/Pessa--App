@@ -14323,8 +14323,8 @@ var DG_CSS = '<style>.dg-grid{display:grid;grid-template-columns:repeat(auto-fit
   '.dg-trend{display:block;width:100%;height:130px;margin-top:10px;}.dg-x{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px;}' +
   '.dg-ring{display:flex;align-items:center;gap:16px;margin-top:12px;}.dg-ring svg{width:118px;height:118px;flex:0 0 118px;}' +
   '.dg-leg{flex:1;min-width:0;font-size:12.5px;}.dg-leg div{display:flex;align-items:center;gap:8px;padding:3px 0;}.dg-leg i{width:10px;height:10px;border-radius:3px;flex:0 0 10px;}.dg-leg span{flex:1;}' +
-  '.dg-rank{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;margin-right:2px;font-size:11px;font-weight:800;background:#F2C25A;color:#2a1c00;flex:0 0 22px;}' +
-  '.dg-top .bfill{background:linear-gradient(90deg,#2BD4A0,#F2C25A);}.dg-top .btrack{height:12px;border-radius:7px;}.dg-top .bfill{border-radius:7px;}</style>';
+  '.dg-rank{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;margin-right:2px;font-size:11px;font-weight:800;background:#FFC93C;color:#2a1c00;flex:0 0 22px;}' +
+  '.dg-top .bfill{background:linear-gradient(90deg,#14F0A6,#FFC93C);}.dg-top .btrack{height:12px;border-radius:7px;}.dg-top .bfill{border-radius:7px;}</style>';
 function dgRing(parts, middle, label){
   var total = parts.reduce(function(a, p){ return a + p.v; }, 0), at = 0;
   var arcs = total > 0 ? parts.filter(function(p){ return p.v > 0; }).map(function(p){
@@ -14340,13 +14340,13 @@ function dashGraphsHtml(monthSales, lowCount){
   var pts = days.map(function(d, i){ return (i * W / (days.length - 1)).toFixed(1) + ',' + (H - 6 - Math.max(0, d.total) / max * (H - 16)).toFixed(1); });
   var trend = '<div class="dg-card" id="dgTrend" style="margin-top:16px;"><div class="dg-h">' + tr('Sales, last 30 days') + '</div><div class="dg-big num">' + fmtMoney(sum) + '</div>' +
     '<div class="dg-sub">' + (sum > 0 ? tr('Best day') + ': ' + fmtMoney(max) : tr('Your graph fills in as you make sales.')) + '</div>' +
-    '<svg class="dg-trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(tr('Sales, last 30 days')) + '"><defs><linearGradient id="dgFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2BD4A0" stop-opacity=".55"/><stop offset="1" stop-color="#2BD4A0" stop-opacity="0"/></linearGradient></defs>' +
+    '<svg class="dg-trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(tr('Sales, last 30 days')) + '"><defs><linearGradient id="dgFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14F0A6" stop-opacity=".55"/><stop offset="1" stop-color="#14F0A6" stop-opacity="0"/></linearGradient></defs>' +
     [0.25, 0.5, 0.75].map(function(g){ return '<line x1="0" x2="' + W + '" y1="' + (H * g) + '" y2="' + (H * g) + '" stroke="rgba(128,160,150,.22)" stroke-width="1" vector-effect="non-scaling-stroke"/>'; }).join('') +
-    '<polygon points="0,' + H + ' ' + pts.join(' ') + ' ' + W + ',' + H + '" fill="url(#dgFill)"/><polyline points="' + pts.join(' ') + '" fill="none" stroke="#2BD4A0" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>' +
+    '<polygon points="0,' + H + ' ' + pts.join(' ') + ' ' + W + ',' + H + '" fill="url(#dgFill)"/><polyline points="' + pts.join(' ') + '" fill="none" stroke="#14F0A6" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>' +
     '<div class="dg-x"><span>' + tr('30 days ago') + '</span><span>' + tr('Today') + '</span></div></div>';
   var by = { cash:0, card:0, wallet:0, credit:0, other:0 };
   monthSales.forEach(function(s){ salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'other'] += q.amount; }); });
-  var paid = [['cash', 'Cash', '#2BD4A0'], ['card', 'Card', '#4FA8FF'], ['wallet', 'Mobile wallet', '#F2C25A'], ['credit', 'Credit', '#FF7A6B'], ['other', 'Other', '#B58CFF']]
+  var paid = [['cash', 'Cash', '#14F0A6'], ['card', 'Card', '#3DB8FF'], ['wallet', 'Mobile wallet', '#FFC93C'], ['credit', 'Credit', '#FF6B8A'], ['other', 'Other', '#C08BFF']]
     .filter(function(x){ return x[0] !== 'other' || by.other > 0; }).map(function(x){ var v = Math.max(0, by[x[0]]); return { t:tr(x[1]), c:x[2], v:v, show:fmtMoney(by[x[0]]) }; });
   var paidTotal = paid.reduce(function(a, p){ return a + p.v; }, 0), lead = paid.slice().sort(function(a, b){ return b.v - a.v; })[0];
   var known = State.products.filter(function(p){ return p.stockQty != null; }), out = known.filter(function(p){ return p.stockQty <= 0; }).length;
@@ -14354,7 +14354,7 @@ function dashGraphsHtml(monthSales, lowCount){
   var rings = '<div class="dg-grid"><div class="dg-card" id="dgPay"><div class="dg-h">' + tr('How customers paid this month') + '</div>' +
       dgRing(paid, paidTotal > 0 ? Math.round(lead.v / paidTotal * 100) + '%' : '0%', tr('How customers paid this month')) + '</div>' +
     '<div class="dg-card" id="dgStock"><div class="dg-h">' + tr('Stock health') + '</div>' +
-      dgRing([{ t:tr('Healthy'), c:'#2BD4A0', v:good, show:String(good) }, { t:tr('Running low'), c:'#F2C25A', v:low, show:String(low) }, { t:tr('Out of stock'), c:'#FF7A6B', v:out, show:String(out) }],
+      dgRing([{ t:tr('Healthy'), c:'#14F0A6', v:good, show:String(good) }, { t:tr('Running low'), c:'#FFC93C', v:low, show:String(low) }, { t:tr('Out of stock'), c:'#FF6B8A', v:out, show:String(out) }],
         known.length ? Math.round(good / known.length * 100) + '%' : '0%', tr('Stock health')) + '</div></div>';
   return DG_CSS + trend + rings;
 }
@@ -20474,7 +20474,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.261';
+var APP_VERSION = '2026.10.262';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20792,6 +20792,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.262', items:[
+    'Colour and contrast upgrade across the app: deeper backgrounds, brighter cards and buttons, white text, coloured figures and stronger icons.'
+  ] },
   { v:'2026.10.261', items:[
     'New dashboard graphs: sales over the last 30 days, how customers paid this month, stock health, and ranked top sellers.'
   ] },

@@ -1844,6 +1844,65 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .overlay .sheet select option, .overlay .sheet select optgroup, .app.pg-bg select option, .app.pg-bg select optgroup, .app.inv-bg select option, #posRoot select option, #posRoot select optgroup, .authscreen select option, .authscreen select optgroup, .regpage select option{ background-color:#0B2A20 !important; color:#F6FFFA !important; }
 </style>
 
+<style id="pesaBoost">
+  /* ===== COLOUR BOOST: richer, brighter colour on every screen. Still pictures only, no motion. ===== */
+  html body .app.pg-bg, html body .app.inv-bg, html body .app.dash-bg, html body .overlay .sheet:not(.vs-dark):not(.ac-dark), html body .drawer, html body #posRoot, html body .authscreen, html body .authscreen .regpage, html body .dkd{
+    --primary:#14F0A6; --primary-dim:#14F0A6; --primary-contrast:#012419; --accent:#FFC93C; --success:#3DF59B; --danger:#FF6B78; --text:#FFFFFF; --text-muted:#C9FBE6; --border:rgba(64,255,190,.42);
+    --surface:rgba(28,224,160,.13); --surface-2:rgba(28,224,160,.20); --surface-3:rgba(28,240,170,.28); --bg:#023427;
+  }
+  html.pesa-dk, html.pesa-dk body{ background:#02261C; }
+  html body .app.pg-bg, html body .app.inv-bg, html body .app.dash-bg, html body .authscreen{ background:radial-gradient(110% 55% at 92% 0%,#05A870 0%,rgba(5,168,112,0) 62%),radial-gradient(80% 45% at 0% 38%,rgba(0,150,200,.34) 0%,rgba(0,150,200,0) 62%),radial-gradient(95% 48% at 0% 100%,rgba(255,176,0,.34) 0%,rgba(255,176,0,0) 60%),linear-gradient(170deg,#03402F 0%,#02261D 55%,#043527 100%); }
+  html body .overlay .sheet:not(.vs-dark):not(.ac-dark){ background:radial-gradient(120% 40% at 90% 0%,#05A870 0%,rgba(5,168,112,0) 62%),radial-gradient(90% 40% at 0% 100%,rgba(255,176,0,.22) 0%,rgba(255,176,0,0) 60%),linear-gradient(170deg,#064534 0%,#032A1F 60%,#05382A 100%); }
+  html body .drawer{ background:linear-gradient(180deg,#05503B 0%,#032A1F 55%,#05382A 100%); }
+  /* cards */
+  html body .dkd .card, html body .dkd .stat, html body .dkd .paysplit .pt, html body .dkd .row, html body .dkd .att-row, html body .dkd .dg-card, html body .app.pg-bg #content .card, html body .app.pg-bg #content .row, html body .app.pg-bg #content .stat, html body .app.pg-bg #content .me-stat, html body .app.inv-bg #content .inv-card, html body .overlay .sheet:not(.vs-dark):not(.ac-dark) .stat, html body #posRoot .card, html body #posRoot button.pos-card{
+    background:linear-gradient(155deg,rgba(24,214,150,.34) 0%,rgba(5,92,66,.72) 100%); border:1px solid rgba(90,255,200,.45); box-shadow:0 14px 28px -16px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.18); }
+  /* the figures each get their own colour */
+  html body .dkd .stats .stat, html body .dkd .paysplit .pt{ border-top:4px solid #14F0A6; }
+  html body .dkd .stats .stat:nth-child(4n+2), html body .dkd .paysplit .pt:nth-child(4n+2){ border-top-color:#3DB8FF; background:linear-gradient(155deg,rgba(40,160,255,.38),rgba(6,66,92,.74)); }
+  html body .dkd .stats .stat:nth-child(4n+3), html body .dkd .paysplit .pt:nth-child(4n+3){ border-top-color:#FFC93C; background:linear-gradient(155deg,rgba(255,190,30,.36),rgba(92,62,4,.74)); }
+  html body .dkd .stats .stat:nth-child(4n), html body .dkd .paysplit .pt:nth-child(4n){ border-top-color:#FF7B93; background:linear-gradient(155deg,rgba(255,90,130,.34),rgba(92,20,44,.74)); }
+  html body .dkd .stat .v{ color:#FFFFFF !important; }
+  html body .dkd .section-title{ color:#FFFFFF; }
+  /* buttons */
+  html body .btn-primary, html body .dkd .btn-primary{ background:linear-gradient(135deg,#2CFFB4,#00C37E); color:#012419; border:0; }
+  html body .btn-accent, html body .dkd .btn-accent{ background:linear-gradient(135deg,#FFE066,#FF9F0A); color:#3A2300; border:0; }
+  html body .segbtn.active, html body .dkd .segbtn.active{ background:#14F0A6; color:#012419; }
+  /* tiles and menu */
+  html body .lt-sell{ background:linear-gradient(135deg,#1CFFB0,#00A86B); }
+  html body .lt-g{ background:linear-gradient(145deg,#08D18C,#067A55); }
+  html body .lt-y{ background:linear-gradient(145deg,#FFD84D,#F59300); }
+  html body .lt-d{ background:linear-gradient(145deg,#1590D8,#0A4E86); }
+  html body .drawer .drawer-row.active{ background:linear-gradient(90deg,rgba(20,240,166,.34),rgba(20,240,166,.08)); box-shadow:inset 4px 0 0 #FFC93C; color:#FFFFFF; }
+  /* picture icons: stronger colour, crisper edges */
+  .lt-i img, .drawer-row img, .qa-ico img, .topbar img{ filter:saturate(1.35) contrast(1.1); }
+  body{ -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+  /* ===== CONTRAST: darker behind, white text, clear edges ===== */
+  html body .app.pg-bg, html body .app.inv-bg, html body .app.dash-bg, html body .authscreen{ background:radial-gradient(110% 50% at 92% 0%,#047A52 0%,rgba(4,122,82,0) 60%),radial-gradient(80% 45% at 0% 38%,rgba(0,105,150,.30) 0%,rgba(0,105,150,0) 62%),radial-gradient(95% 45% at 0% 100%,rgba(190,125,0,.30) 0%,rgba(190,125,0,0) 60%),linear-gradient(170deg,#012219 0%,#00130E 55%,#011E16 100%); }
+  html body .drawer{ background:linear-gradient(180deg,#023526 0%,#00160F 55%,#012419 100%); }
+  html body .dkd{ background-color:rgba(0,18,12,.78); }
+  html body .app.pg-bg, html body .app.inv-bg, html body .app.dash-bg, html body .overlay .sheet:not(.vs-dark):not(.ac-dark), html body .drawer, html body #posRoot, html body .authscreen, html body .authscreen .regpage, html body .dkd{ --text-muted:#E6FFF4; --border:rgba(92,255,202,.62); }
+  html body .drawer .drawer-row, html body .drawer .drawer-sub, html body .dkd .dg-sub, html body .dkd .dg-x{ color:#FFFFFF; }
+  html body .drawer .drawer-sub{ color:#FFD766; }
+  html body .lt-sell{ color:#00180F; border-color:#B8FFE2; }
+  html body .lt-sell b, html body .lt-sell i{ color:#00180F; opacity:1; }
+  html body .lt-g{ background:linear-gradient(145deg,#067F55,#034B33); color:#FFFFFF; border-color:#35F5B2; }
+  html body .lt-y{ color:#231500; border-color:#FFF0B0; }
+  html body .lt-d{ background:linear-gradient(145deg,#0B6FB5,#06355F); color:#FFFFFF; border-color:#6CCBFF; }
+  html body .lt .lt-l{ font-weight:800; }
+  html body .app input::placeholder, html body .overlay .sheet input::placeholder{ color:#B5E8D3; opacity:1; }
+  html body .app .searchbar input, html body .overlay .sheet .searchbar input, html body #posRoot .searchbar input{ background:transparent; border:0; }
+  html body .overlay .sheet:not(.vs-dark):not(.ac-dark) .stats .stat{ border-top:4px solid #14F0A6; }
+  html body .overlay .sheet:not(.vs-dark):not(.ac-dark) .stats .stat:nth-child(4n+2){ border-top-color:#3DB8FF; background:linear-gradient(155deg,rgba(30,140,235,.42),rgba(4,52,80,.82)); }
+  html body .overlay .sheet:not(.vs-dark):not(.ac-dark) .stats .stat:nth-child(4n+3){ border-top-color:#FFC93C; background:linear-gradient(155deg,rgba(225,160,10,.40),rgba(76,50,2,.82)); }
+  html body .overlay .sheet:not(.vs-dark):not(.ac-dark) .stats .stat:nth-child(4n){ border-top-color:#FF7B93; background:linear-gradient(155deg,rgba(230,60,105,.38),rgba(78,14,36,.82)); }
+  html body #content .dkd .stats .stat{ border-top:4px solid #14F0A6; }
+  html body #content .dkd .stats .stat:nth-child(4n+2){ border-top-color:#3DB8FF; background:linear-gradient(155deg,rgba(30,140,235,.42),rgba(4,52,80,.82)); }
+  html body #content .dkd .stats .stat:nth-child(4n+3){ border-top-color:#FFC93C; background:linear-gradient(155deg,rgba(225,160,10,.40),rgba(76,50,2,.82)); }
+  html body #content .dkd .stats .stat:nth-child(4n){ border-top-color:#FF7B93; background:linear-gradient(155deg,rgba(230,60,105,.38),rgba(78,14,36,.82)); }
+  html.hc body .app, html.hc body .drawer, html.hc body .overlay .sheet{ --text:#FFFFFF; --text-muted:#FFFFFF; --border:#BFFFE4; }
+</style>
+
 <div class="authscreen" id="authScreen"></div>
 
 <style>
@@ -1926,4 +1985,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.261"></script>
+<script src="app.js?v=2026.10.262"></script>
