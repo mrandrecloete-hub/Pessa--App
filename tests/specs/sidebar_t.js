@@ -12,6 +12,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('no line under the name', line === '0px', line);
   const gap = await p.evaluate(() => { const a = document.querySelector('#content .me-msg[data-goteam]').getBoundingClientRect(), g = document.querySelector('#content .lt-grid').getBoundingClientRect(); return g.top - a.bottom; });
   ck('there is space between Employee tracking and the tiles', gap >= 22, gap);
+  const tops = await p.$$eval('#appSidebar .drawer-sub', l => l.map(e => parseFloat(getComputedStyle(e).marginTop)));
+  ck('there is space between the menu sections', tops.length >= 3 && tops.slice(1).every(v => v >= 30), tops);
   await p.waitForTimeout(3500); await p.screenshot({ path: '/tmp/blend.png' });
   await p.click('#appSidebar [data-drawer-row="dept-fin"]'); await p.waitForSelector('#fdPeriod'); await p.waitForTimeout(600);
   const box = await p.locator('#modalRoot .overlay').boundingBox();

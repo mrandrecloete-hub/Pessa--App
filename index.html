@@ -796,6 +796,8 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   }
   .drawer-close{ width:30px; height:30px; border-radius:9px; border:1px solid var(--border); background:var(--surface-2); color:var(--text-muted); display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
   .drawer-sub{ font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.04em; margin:14px 8px 4px; }
+  /* room between the menu sections */
+  #appSidebar .drawer-sub ~ .drawer-sub, .drawer .drawer-sub ~ .drawer-sub{ margin-top:34px; }
   .drawer-row{ display:flex; align-items:center; gap:12px; padding:12px 8px; border-radius:12px; cursor:pointer; border:none; background:none; width:100%; text-align:left; color:var(--text); font-size:14.5px; font-weight:600; position:relative; z-index:1; }
   .drawer-row:active{ background:var(--surface-2); }
   .drawer-row .ico{ width:34px; height:34px; border-radius:10px; background:var(--surface-2); color:var(--primary); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
@@ -1907,4 +1909,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.242"></script>
+<script src="app.js?v=2026.10.243"></script>
