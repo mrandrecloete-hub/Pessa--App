@@ -14446,36 +14446,6 @@ function renderDashboard(){
     if(isOwner()) html += '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" id="clearSalesBtn" type="button" style="color:var(--danger);">'+tr('Clear all')+'</button></div>';
   }
 
-  /* ---- invoicing ---- */
-  html += '<div class="section-title">'+tr('Invoicing')+'</div><div class="card pad" style="display:flex;flex-direction:column;gap:10px;">' +
-    '<button class="btn btn-accent btn-block" id="createInvoiceBtn">'+tr('Create an invoice')+'</button>' +
-    '<div style="font-size:11.5px;color:var(--text-muted);text-align:center;">Downloads as a PDF you can print or share. Add your logo in Settings to brand it.</div>' +
-  '</div>';
-
-  /* ---- report ---- */
-  var todayISO = todayKey();
-  var monthStartISO = (function(){ var d=new Date(); d.setDate(1); return todayKey(d); })();
-  html += '<div class="section-title">'+tr('Reports')+'</div><div class="card pad" style="display:flex;flex-direction:column;gap:10px;">' +
-    '<div class="segbtns" id="reportPresetBtns">' +
-      '<button type="button" class="segbtn active" data-preset="month">'+tr('This month')+'</button>' +
-      '<button type="button" class="segbtn" data-preset="lastmonth">'+tr('Last month')+'</button>' +
-      '<button type="button" class="segbtn" data-preset="custom">'+tr('Custom')+'</button>' +
-    '</div>' +
-    '<div class="field-row" id="reportRangeRow" style="display:none;margin:0;">' +
-      '<div class="field" style="margin:0;"><label>'+tr('From')+'</label><input type="date" id="reportFrom" value="'+monthStartISO+'" max="'+todayISO+'"></div>' +
-      '<div class="field" style="margin:0;"><label>'+tr('To')+'</label><input type="date" id="reportTo" value="'+todayISO+'" max="'+todayISO+'"></div>' +
-    '</div>' +
-    '<button class="btn btn-ghost btn-block" id="downloadReportBtn">'+tr('Download report')+'</button>' +
-    (isManagerOrOwner() ? '<button class="btn btn-ghost btn-block" id="viewReportArchiveBtn" type="button">'+tr('View report archive')+'</button>' : '') +
-    '<div style="font-size:11.5px;color:var(--text-muted);text-align:center;">Revenue, cost of goods, expenses, profit or loss, and a full stock valuation for any date range you pick.</div>' +
-  '</div>';
-
-  /* ---- data ---- */
-  html += '<div class="section-title">'+tr('Data')+'</div><div class="card pad" style="display:flex;flex-direction:column;gap:10px;">' +
-    '<button class="btn btn-ghost btn-block" id="exportDataBtn">'+tr('Export all data (.json)')+'</button>' +
-    '<div style="font-size:11.5px;color:var(--text-muted);text-align:center;">'+(Store.isCloud()?'Saved securely and synced automatically.':'Saved on this device only.')+'</div>' +
-  '</div>';
-
   State.sales = realSales; State.products = realProducts;
   return dashWrap(licBannerHtml() + teamCardHtml() + branchBannerHtml + html);
 }
@@ -15626,9 +15596,6 @@ function wireContent(){
   if(selectAllBarBtn) selectAllBarBtn.addEventListener('click', function(){ selectAllInTab(selectAllBarBtn.getAttribute('data-tab')); });
   var selectDeleteBarBtn = content.querySelector('#selectDeleteBarBtn');
   if(selectDeleteBarBtn) selectDeleteBarBtn.addEventListener('click', function(){ deleteSelectedInTab(selectDeleteBarBtn.getAttribute('data-tab')); });
-  var exportBtn = content.querySelector('#exportDataBtn');
-  if(exportBtn) exportBtn.addEventListener('click', exportData);
-
   var insightsToggle = content.querySelector('#insightsToggle');
   if(insightsToggle) insightsToggle.addEventListener('click', function(){ _insightsOpen = !_insightsOpen; render(); });
   var clearSalesBtn = content.querySelector('#clearSalesBtn'); if(clearSalesBtn) clearSalesBtn.addEventListener('click', openClearSalesSheet);
@@ -15636,51 +15603,6 @@ function wireContent(){
   if(State.tab === 'invoices') wireInvoicesPage(content);
   if(State.tab === 'reports') wireReportsPage(content);
   if(State.tab === 'reconcile') wireReconcilePage(content);
-  var createInvoiceBtn = content.querySelector('#createInvoiceBtn');
-  if(createInvoiceBtn) createInvoiceBtn.addEventListener('click', function(){ openInvoiceSheet(null); });
-
-  var reportPresetBtns = content.querySelector('#reportPresetBtns');
-  if(reportPresetBtns){
-    reportPresetBtns.querySelectorAll('.segbtn').forEach(function(b){
-      b.addEventListener('click', function(){
-        reportPresetBtns.querySelectorAll('.segbtn').forEach(function(x){ x.classList.remove('active'); });
-        b.classList.add('active');
-        var preset = b.getAttribute('data-preset');
-        var rangeRow = content.querySelector('#reportRangeRow');
-        var fromEl = content.querySelector('#reportFrom'), toEl = content.querySelector('#reportTo');
-        if(preset === 'custom'){
-          rangeRow.style.display = 'flex';
-        } else {
-          rangeRow.style.display = 'none';
-          var now = new Date(), from, to;
-          if(preset === 'month'){ from = new Date(now.getFullYear(), now.getMonth(), 1); to = now; }
-          else { from = new Date(now.getFullYear(), now.getMonth()-1, 1); to = new Date(now.getFullYear(), now.getMonth(), 0); }
-          fromEl.value = todayKey(from); toEl.value = todayKey(to);
-        }
-      });
-    });
-  }
-
-  var viewReportArchiveBtn = content.querySelector('#viewReportArchiveBtn');
-  if(viewReportArchiveBtn) viewReportArchiveBtn.addEventListener('click', function(){ setTab('reports'); });
-
-  var downloadReportBtn = content.querySelector('#downloadReportBtn');
-  if(downloadReportBtn) downloadReportBtn.addEventListener('click', async function(){
-    var fromVal = content.querySelector('#reportFrom').value;
-    var toVal = content.querySelector('#reportTo').value;
-    if(!fromVal || !toVal){ toast('Pick a start and end date'); return; }
-    if(fromVal > toVal){ toast('The start date must be before the end date'); return; }
-    downloadReportBtn.disabled = true; downloadReportBtn.textContent = 'Preparing…';
-    var ready = await ensureJsPDF();
-    if(!ready){ downloadReportBtn.disabled = false; downloadReportBtn.textContent = 'Download report'; toast('Couldn’t load the PDF engine, check your connection and try again'); return; }
-    var doc = buildReportPdfForRange(fromVal, toVal);
-    if(!doc){ downloadReportBtn.disabled = false; downloadReportBtn.textContent = 'Download report'; toast('Couldn’t load the PDF engine, check your connection and try again'); return; }
-    saveGeneratedPdf(doc, 'pesa-report-'+fromVal+'_to_'+toVal+'.pdf').then(function(ok){
-      downloadReportBtn.disabled = false; downloadReportBtn.textContent = 'Download report';
-      if(ok) toast('Report downloaded');
-    });
-  });
-
   content.querySelectorAll('[data-launch]').forEach(function(el){ el.addEventListener('click', function(){ handleDrawerAction(el.getAttribute('data-launch')); }); });
   content.querySelectorAll('[data-qa]').forEach(function(el){
     el.addEventListener('click', function(){
@@ -18822,9 +18744,9 @@ var LESSONS = [
       where:'Reports → top buttons',
       steps:['Tap Generate this month so far to save an Interim report of the month up to today.','When the month ends, Pesa files the Final report and replaces the interim one.','If an older month has no report, tap File a past month, choose it, and tap File report.','Only the Owner can delete a report.'],
       tip:'Check your interim report in the middle of the month. It is easier to fix problems early.' },
-    { title:'Quick reports from the Dashboard', text:'For a quick PDF of any period, the Dashboard has a Reports card.',
-      where:'Dashboard → Reports',
-      steps:['Choose This month, Last month or Custom.','For Custom, choose the From and To dates.','Tap Download report PDF.','Tap View report archive to go to the Reports page.'],
+    { title:'Quick reports for any dates', text:'For a quick PDF of any period, use the Reports page.',
+      where:'Menu → Reports',
+      steps:['Open Reports from the menu.','Tap Report for any dates.','Choose the From and To dates.','Download the PDF.'],
       tip:'Export a report for your accountant at the end of every month.' }
   ]},
   { id:'vat', title:'NamRA VAT summary', icon:'percent', who:'manager', slides:[
@@ -20507,7 +20429,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.259';
+var APP_VERSION = '2026.10.260';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20825,6 +20747,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.260', items:[
+    'The dashboard no longer repeats Invoicing, Reports and Data. Use Invoices and Reports in the menu, and Export all data in Settings.'
+  ] },
   { v:'2026.10.259', items:[
     'Finance and accounting are now one department with two dashboards. Owners and managers switch between Finance and Accounting at the top.',
     'New Accountant role: reads the books and downloads reports. Filing or changing a month and opening balances stay with the business.'
