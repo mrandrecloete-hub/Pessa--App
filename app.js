@@ -14306,7 +14306,7 @@ function copyrightLine(){
   return 'Copyright ' + new Date().getFullYear() + ' Pesa Representative Team. All rights reserved. This application and its source code are protected by copyright law. Unauthorized copying, distribution, or modification without express written permission is prohibited. Intellectual property in Namibia is governed mainly by the Industrial Property Act, 2012 (Act No. 1 of 2012) and the Copyright and Neighbouring Rights Protection Act, 1994 (Act No. 6 of 1994). How these laws apply to Pesa is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.';
 }
 function settingsAboutFooterHtml(){
-  return '<div class="section-title">'+tr('About')+'</div>' +
+  return '<div class="section-title" style="margin-top:80px;">'+tr('About')+'</div>' +
     '<button class="btn btn-ghost btn-block" id="stAboutBtn" type="button">'+ICONS.info+'<span style="margin-left:6px;">'+tr('About Pesa')+'</span></button>' +
     '<button class="btn btn-ghost btn-block" id="stPrivacyBtn" type="button" style="margin-top:8px;">'+ICONS.info+'<span style="margin-left:6px;">'+tr('Confidentiality and privacy')+'</span></button>' +
     '<div style="text-align:center;font-size:11.5px;color:var(--text-muted);line-height:1.6;margin:12px 4px 4px;">' +
@@ -20279,7 +20279,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.248';
+var APP_VERSION = '2026.10.249';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20588,6 +20588,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.249', items:[
+    'Settings: much more space between Delete this business and About'
+  ]},
   { v:'2026.10.248', items:[
     'Dashboard: the gold stripe above the greeting is removed'
   ]},
