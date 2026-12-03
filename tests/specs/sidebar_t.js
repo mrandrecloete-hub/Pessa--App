@@ -6,6 +6,9 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await require('./biz_boot.js')(p);
   ck('the navigation bar is shown', await p.isVisible('#appSidebar'));
+  const look = await p.evaluate(() => { const c = getComputedStyle(document.getElementById('appSidebar')); return [c.backgroundColor, c.backgroundImage, c.borderRightWidth, c.boxShadow]; });
+  ck('it is see through with no dividing line', JSON.stringify(look) === JSON.stringify(['rgba(0, 0, 0, 0)', 'none', '0px', 'none']), look);
+  await p.waitForTimeout(3500); await p.screenshot({ path: '/tmp/blend.png' });
   await p.click('#appSidebar [data-drawer-row="dept-fin"]'); await p.waitForSelector('#fdPeriod'); await p.waitForTimeout(600);
   const box = await p.locator('#modalRoot .overlay').boundingBox();
   ck('the dashboard opens beside it', box.x >= 260 && await p.isVisible('#appSidebar'), box);

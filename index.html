@@ -1194,7 +1194,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     .app-watermark::before{ width:480px; height:466px; margin-left:-240px; margin-top:-233px; }
     #appSidebar{
       display:flex !important; flex-direction:column; flex:0 0 var(--sidebar-w); width:var(--sidebar-w);
-      height:100%; background:var(--surface); border-right:1px solid var(--border);
+      height:100%; background:transparent; border:0; box-shadow:none;
       overflow-y:auto; -webkit-overflow-scrolling:touch;
       padding:calc(18px + env(safe-area-inset-top,0px)) 12px calc(18px + env(safe-area-inset-bottom,0px));
       position:relative; isolation:isolate;
@@ -1905,4 +1905,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.238"></script>
+<script src="app.js?v=2026.10.239"></script>
