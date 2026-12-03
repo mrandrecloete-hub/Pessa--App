@@ -6551,13 +6551,8 @@ function wireSyncStrip(root){ root.querySelectorAll('[data-syncnow]').forEach(fu
 var TRK = { range:'today' };
 function teamCardHtml(){
   if(!isManagerOrOwner()) return '';
-  var staff = staffList().filter(function(u){ return u.active !== false; });
-  var from = trkRange('today'), tot = 0, open = 0, drawer = 0, active = 0;
-  staff.forEach(function(u){ var st = staffStats(u, from, null); tot += st.total; if(st.openTill){ open++; drawer += st.expected; } if(u.lastActiveAt && Date.now()-new Date(u.lastActiveAt).getTime() < 600000) active++; });
   var _ur = unreadMessages().length;
-  return (_ur ? '<div class="me-msg" data-goinbox="1"><div class="t">'+ICONS.bolt+'<span>'+_ur+' '+tr(_ur===1?'new message':'new messages')+'</span></div><div class="s">'+esc(unreadMessages()[0].fromName+': '+msgPreview(unreadMessages()[0]).slice(0,90))+'</div></div>' : '') + '<div class="me-msg" data-goteam="1" style="border-left-color:var(--accent);"><div class="t">'+ICONS.people+'<span>'+tr('Employee tracking')+'</span></div><div class="s">' +
-    (staff.length ? staff.length+' '+tr('employees')+' · '+active+' '+tr('Active now').toLowerCase()+' · '+tr('Staff sales')+' '+fmtMoney(tot)+' · '+open+' '+tr('Tills open now').toLowerCase()+' · '+fmtMoney(drawer)
-      : tr('No employees yet')+'. '+tr('Add employees under Settings → Team.')) + '</div></div>';
+  return (_ur ? '<div class="me-msg" data-goinbox="1"><div class="t">'+ICONS.bolt+'<span>'+_ur+' '+tr(_ur===1?'new message':'new messages')+'</span></div><div class="s">'+esc(unreadMessages()[0].fromName+': '+msgPreview(unreadMessages()[0]).slice(0,90))+'</div></div>' : '');
 }
 var TK_CSS = '<style>' +
   '.tk{--tk-g:#0B6B50;--tk-g2:#1FA97F;--tk-y:#C97A0A;--tk-card:linear-gradient(160deg,#FFFFFF 0%,#F1F8F4 100%);}' +
@@ -15795,7 +15790,7 @@ function syncStatusHtml(){
     label = State.online ? 'Syncing…' : ('Offline, ' + localPendingCount() + ' pending');
   } else {
     dot = State.online ? 'var(--success)' : 'var(--danger)';
-    label = State.online ? 'Online (device only)' : 'Offline (device only)';
+    return '';   // a shop that saves on this device only shows no status line
   }
   return '<div class="syncbadge" id="syncBadge" title="'+esc(label)+'" style="display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--text-muted);">' +
     '<span style="width:7px;height:7px;border-radius:50%;background:'+dot+';flex-shrink:0;"></span><span>'+esc(label)+'</span>' +
@@ -20284,7 +20279,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.244';
+var APP_VERSION = '2026.10.245';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20593,6 +20588,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.245', items:[
+    'Cleaner top bar and dashboard: the slogan and device status under the business name and the Employee tracking card are removed'
+  ]},
   { v:'2026.10.244', items:[
     'Dashboard: the repeated slogan under the Dashboard heading is removed'
   ]},
