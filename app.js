@@ -1538,6 +1538,11 @@ function dataGuard(coll, op, id, existing, patch){
     if(op === 'delete'){ secBlocked('deleting a filed accounting period'); return false; }
     return true;
   }
+  if(coll === 'users' && !existing && role && role !== 'owner' && patch && patch.role){
+    // only the owner creates privileged accounts; HR may only onboard cashiers and stock clerks
+    if(patch.role === 'owner' || patch.role === 'hr' || patch.role === 'finance' || (role === 'manager' ? false : patch.role !== 'cashier' && patch.role !== 'stockclerk') || (role !== 'manager' && role !== 'hr')){ secBlocked('creating this kind of account'); return false; }
+    if(role === 'manager' && patch.role === 'manager'){ secBlocked('creating a manager'); return false; }
+  }
   if(coll === 'users' && existing && role){
     if(op === 'delete'){ if(role !== 'owner' || existing.role === 'owner'){ secBlocked('deleting a staff account'); return false; } return true; }
     if(patch){
@@ -1545,6 +1550,11 @@ function dataGuard(coll, op, id, existing, patch){
       if('role' in patch && patch.role !== existing.role && role !== 'owner'){ secBlocked('changing a role'); return false; }
       if(existing.role === 'owner' && !isSelf && role !== 'owner'){ secBlocked('changing the owner account'); return false; }
       if(existing.role === 'manager' && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing a manager'); return false; }
+      if((existing.role === 'hr' || existing.role === 'finance') && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing an HR or Finance account'); return false; }
+      if((role === 'hr' || role === 'finance') && !isSelf){
+        var invite = role === 'hr' && existing.pending && (existing.role === 'cashier' || existing.role === 'stockclerk');
+        if(Object.keys(patch).some(function(k){ return !(role === 'hr' && (k === 'hr' || k === 'jobTitle')) && !(invite && (k === 'inviteCode' || k === 'inviteExpires')); })){ secBlocked('changing a staff account'); return false; }
+      }
       var touches = ('active' in patch && patch.active !== existing.active) || ('passHash' in patch) || ('role' in patch && patch.role !== existing.role);
       if(touches && !isSelf && role !== 'owner' && role !== 'manager'){ secBlocked('changing a staff account'); return false; }
     }
@@ -1704,7 +1714,7 @@ Store.setGuard(dataGuard);
 /* ============================== company / staff accounts / login / roles ============================== */
 var SESSION_KEY = 'pesa_session_v2' + (WS.id === 'default' ? '' : '_' + WS.id);
 var NAMIBIA_REGIONS = ['Erongo','Hardap','ǁKaras','Kavango East','Kavango West','Khomas','Kunene','Ohangwena','Omaheke','Omusati','Oshana','Oshikoto','Otjozondjupa','Zambezi'];
-var ROLE_LABELS = { owner:'Owner', manager:'Manager / Supervisor', cashier:'Cashier', stockclerk:'Stock clerk' };
+var ROLE_LABELS = { owner:'Owner', manager:'Manager / Supervisor', cashier:'Cashier', stockclerk:'Stock clerk', hr:'HR', finance:'Finance' };
 // What each job can open. Only the owner has the whole app.
 var ROLE_INFO = {
   cashier:{ desc:'Sells at the till and point of sale and runs their own till.',
@@ -1713,6 +1723,10 @@ var ROLE_INFO = {
   stockclerk:{ desc:'Looks after stock: counts, adds products and records wastage.',
     can:['See and update stock','Add products','Record wastage and shrinkage','See low stock alerts'],
     cannot:['Sell or see sales','See reports or profit','Open the team list or business settings'] },
+  hr:{ desc:'Looks after people: onboarding, leave, attendance and staff records.',
+    can:['Open the HR dashboard','Add cashiers and stock clerks','Decide leave, see attendance and keep staff records'], cannot:['See payroll or pay figures','Add or change owners, managers, HR or Finance','Sell or open the business settings'] },
+  finance:{ desc:'Looks after the money figures: budgets, cash flow and what is owed.',
+    can:['Open the Finance dashboard','Set budgets','See cash flow, expense categories, suppliers and customers who owe'], cannot:['See payroll or staff records','Sell or change stock','Open the team list or business settings'] },
   manager:{ desc:'Runs the shop day to day. Sees everything except the company legal details.',
     can:['Everything except company legal details','Add cashiers and stock clerks','See reports, stock and cash ups'], cannot:['Change company legal details'] }
 };
@@ -2740,12 +2754,12 @@ function tmDashHtml(){
 /* ---- attendance ---- */
 function openAttendanceSheet(month){
   month = month || todayKey().slice(0, 7);
-  if(!tmManager()){ var me = tmMe(); if(me) openClockLogsSheet(me.id, month); return; }
+  if(!tmManager() && secRoleNow() !== 'hr'){ var me = tmMe(); if(me) openClockLogsSheet(me.id, month); return; }
   var staff = State.users.filter(function(u){ return u.role !== 'pending' && !u.disabled; });
   var on = State.clockLogs.filter(function(l){ return !l.outAt; });
   var html = '<div class="sheet-head"><h2>' + tr('Attendance and clock in') + '</h2></div>' +
     '<div class="section-title" style="margin-top:0;">' + tr('On shift now') + ' (' + on.length + ')</div>' +
-    (on.length ? '<div class="rowlist">' + on.map(function(l){ return '<div class="row"><div class="main"><div class="title">' + esc(l.userName) + '</div><div class="sub">' + tr('Since') + ' ' + fmtClock(l.inAt) + ' (' + fmtHM(clockMs(l)) + ')</div></div><div class="trail"><button class="btn btn-ghost" type="button" data-clkout="' + l.userId + '" style="padding:5px 11px;">' + tr('Clock out') + '</button></div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:10px 0;"><div class="s">' + tr('Nobody is clocked in right now.') + '</div></div>') +
+    (on.length ? '<div class="rowlist">' + on.map(function(l){ return '<div class="row"><div class="main"><div class="title">' + esc(l.userName) + '</div><div class="sub">' + tr('Since') + ' ' + fmtClock(l.inAt) + ' (' + fmtHM(clockMs(l)) + ')</div></div><div class="trail"><button class="btn btn-ghost" type="button"' + (tmManager() ? '' : ' hidden') + ' data-clkout="' + l.userId + '" style="padding:5px 11px;">' + tr('Clock out') + '</button></div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:10px 0;"><div class="s">' + tr('Nobody is clocked in right now.') + '</div></div>') +
     '<div class="field" style="margin-top:12px;"><label>' + tr('Month') + '</label><input id="atMonth" type="month" value="' + month + '"></div>' +
     '<div class="rowlist">' + staff.map(function(u){ var t = clockMonthTotals(u.id, month); return '<button class="row" type="button" data-atu="' + u.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(u.name) + '</div><div class="sub">' + t.days + ' ' + tr('days worked') + '</div></div><div class="trail num">' + fmtHM(t.ms) + '</div></button>'; }).join('') + '</div>' +
     '<div class="actions" style="margin-top:12px;"><button class="btn btn-ghost btn-block" id="atCsv" type="button">' + tr('Download timesheet as spreadsheet') + '</button></div>' + btBack();
@@ -5861,8 +5875,10 @@ function btBackupFolderPaint(box){
 function roleTabs(role){
   if(role === 'cashier') return ['me','sell','till','records'];
   if(role === 'stockclerk') return ['me','stock','records'];
+  if(role === 'hr' || role === 'finance') return ['me','records'];
   return ['dashboard','sell','stock','credit','invoices','reports','expenses','till','reconcile','team'];
 }
+function roleNoPos(role){ return role === 'stockclerk' || role === 'hr' || role === 'finance'; }
 function isManagerOrOwner(){ var r = secRoleNow(); return r === 'owner' || r === 'manager'; }
 function isOwner(){ return secRoleNow() === 'owner'; }
 function isRestricted(){ return !!State.session && !isManagerOrOwner(); }
@@ -6443,6 +6459,12 @@ function renderMe(){
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }).sort(function(a,b){ return a.stockQty - b.stockQty; });
   var lowHtml = '<div class="section-title" data-lowlist="1">'+tr('Running low')+' ('+low.length+')</div>' + (low.length ? '<div class="rowlist">'+low.slice(0,6).map(function(p){
     return '<div class="row"><div class="main"><div class="title">'+esc(p.name)+'</div></div><div class="trail"><div class="amt num" style="color:'+(p.stockQty<=0?'var(--danger)':'inherit')+'">'+(p.stockQty<=0?tr('Out'):p.stockQty+' '+esc(p.unit||tr('left')))+'</div></div></div>'; }).join('')+'</div>' : '<div style="font-size:13px;color:var(--text-muted);">'+tr('Nothing is running low.')+'</div>');
+  if(role === 'hr' || role === 'finance'){
+    out += '<div class="me-actions"><button class="me-act" data-me="' + (role === 'hr' ? 'hrdash">' : 'findash">') + ICONS.chartbar + tr(role === 'hr' ? 'HR dashboard' : 'Finance dashboard') + '</button>' +
+      '<button class="me-act" data-me="myhr">' + ICONS.clock + tr('My leave and attendance') + '</button>' +
+      '<button class="me-act" data-me="profile">' + ICONS.people + tr('My profile') + '</button></div>';
+    return out + syncStripHtml();
+  }
   if(role === 'stockclerk'){
     var outN = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= 0; }).length;
     out += '<div class="me-actions"><button class="me-act" data-me="stock">'+ICONS.box+tr('Open stock')+'</button><button class="me-act" data-me="waste">'+ICONS.trash+tr('Record wastage')+'</button>' +
@@ -6480,7 +6502,7 @@ function meTopHtml(){
   var um = unreadMessages(), out = '';
   if(um.length){ var m0 = um[0]; out += '<div class="me-msg'+(um.some(function(m){ return m.urgent; })?' urgent':'')+'" data-me="inbox"><div class="t">'+ICONS.bolt+'<span>'+um.length+' '+tr(um.length===1?'new message':'new messages')+'</span></div><div class="s">'+esc(m0.fromName)+': '+esc((m0.title||msgPreview(m0)).slice(0,90))+'</div></div>'; }
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }), outN = low.filter(function(p){ return p.stockQty <= 0; }).length;
-  if(low.length) out += '<div class="me-msg stock" data-me="'+(State.session.role==='stockclerk'?'stock':'lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
+  if(low.length && State.session.role !== 'hr' && State.session.role !== 'finance') out += '<div class="me-msg stock" data-me="'+(State.session.role==='stockclerk'?'stock':'lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
   if(!isInstalledApp() && !(function(){ var m = State.users.find(function(x){ return x.id === (State.session||{}).userId; }); return m && m.showHints === false; })()) out += '<div class="me-msg" data-me="install"><div class="t">'+ICONS.info+'<span>'+tr('Install Pesa on this device')+'</span></div><div class="s">'+tr('Opens in its own window and works offline.')+'</div></div>';
   out += '<div class="me-actions" style="grid-template-columns:repeat(3,1fr);"><button class="me-act" data-me="inbox">'+ICONS.bolt+tr('Messages')+(um.length?' ('+um.length+')':'')+'</button><button class="me-act" data-me="report">'+ICONS.chartbar+tr('Work report')+'</button><button class="me-act" data-me="records">'+ICONS.clipboard+tr('My records')+'</button></div>';
   out += tmCardHtml();
@@ -6494,6 +6516,7 @@ function wireMe(root){
     else if(k === 'waste') openWastageSheet(); else if(k === 'addprod'){ setTab('stock'); openProductSheet(null); }
     else if(k === 'till-open') openStartTillSheet(); else if(k === 'till-close'){ if(State.till.current) openCloseTillSheet(State.till.current); }
     else if(k === 'profile') openMyProfileSheet();
+    else if(k === 'hrdash') openHrDept(); else if(k === 'findash') openFinanceDept(); else if(k === 'myhr') openMyHr();
     else if(k === 'pilotform') pilotOpen();
     else if(k === 'inbox') openInboxSheet(); else if(k === 'report') openWorkReportSheet(); else if(k === 'records') setTab('records'); else if(k === 'install') installPesa();
     else if(k === 'lowlist'){ var el = root.querySelector('[data-lowlist]'); if(el) el.scrollIntoView({behavior:'smooth'}); }
@@ -7466,7 +7489,7 @@ function wireMyRecords(root){
 function renderLoginHtml(){
   var company = State.company || {};
   var staff = State.users.filter(function(u){ return u.active !== false && !u.pending; })
-    .sort(function(a,b){ var order={owner:0,manager:1,cashier:2,stockclerk:3}; return (order[a.role]-order[b.role]) || a.name.localeCompare(b.name); });
+    .sort(function(a,b){ var order={owner:0,manager:1,hr:2,finance:3,cashier:4,stockclerk:5}; return (order[a.role]-order[b.role]) || a.name.localeCompare(b.name); });
   var tiles = staff.map(function(u){
     var parts = String(u.name||'').trim().split(/\s+/), shown = parts.length > 2 ? parts[0]+' '+parts[parts.length-1] : u.name;
     var job = u.jobTitle || ((u.role === 'cashier' || u.role === 'stockclerk') ? ROLE_LABELS[u.role] : ROLE_LABELS[u.role]) || u.role;
@@ -7672,6 +7695,7 @@ function openCompanyDetailsSheet(){
 
 /* ---- team management (owner adds managers & cashiers; manager adds cashiers) ---- */
 function openTeamSheet(){
+  if(secRoleNow() === 'hr'){ openHrDept(); return; }
   if(!secAllow('manager', 'opening the team list')) return;
   var html = '<div class="sheet-head"><h2>'+tr('Team')+'</h2></div>' +
     '<div class="banner">'+tr('Managers and Supervisors can see everything except your company’s legal details. Cashiers can only sell and run their own till.')+'</div>' +
@@ -7706,16 +7730,19 @@ function staffHasRecords(u){
     State.wastage.some(function(w){ return w.recordedBy === u.name; });
 }
 function openStaffSheet(user){
-  if(!secAllow('manager', 'editing staff')) return;
+  var hrAdds = secRoleNow() === 'hr' && !user;   // HR onboards new cashiers and stock clerks, nothing else
+  if(!hrAdds && !secAllow('manager', 'editing staff')) return;
   if(user && user.role === 'owner' && !isOwner()){ secBlocked('opening the owner account'); return; }
   if(user && user.role === 'manager' && !isOwner() && !(State.session && State.session.userId === user.id)){ secBlocked('editing another manager'); return; }
+  if(user && (user.role === 'hr' || user.role === 'finance') && !isOwner() && !(State.session && State.session.userId === user.id)){ secBlocked('editing an HR or Finance account'); return; }
   var isEdit = !!user;
   var isMe = isEdit && State.session && State.session.userId === user.id;
   var canPickManager = isOwner(); // only the Owner can create/change Managers
   var roleOpts =
     (canPickManager ? '<option value="manager" '+(user&&user.role==='manager'?'selected':'')+'>'+tr('Manager / Supervisor')+'</option>' : '') +
     '<option value="cashier" '+(!user||user.role==='cashier'?'selected':'')+'>'+tr('Cashier')+'</option>' +
-    '<option value="stockclerk" '+(user&&user.role==='stockclerk'?'selected':'')+'>'+tr('Stock clerk')+'</option>';
+    '<option value="stockclerk" '+(user&&user.role==='stockclerk'?'selected':'')+'>'+tr('Stock clerk')+'</option>' +
+    ['hr','finance'].map(function(k){ return (canPickManager || (user && user.role === k)) ? '<option value="'+k+'" '+(user&&user.role===k?'selected':'')+'>'+tr(ROLE_LABELS[k])+'</option>' : ''; }).join('');
   var sfMode = 'invite';
   var html = '<div class="sheet-head"><h2>'+(isEdit?tr('Edit staff member'):tr('Add staff member'))+'</h2></div>' +
     '<div class="field"><label>'+tr('Full name')+'</label><input id="sfName" value="'+esc(user?user.name:'')+'"></div>' +
@@ -7738,7 +7765,7 @@ function openStaffSheet(user){
     var role = ov.querySelector('#sfRole').value;
     var f = ov.querySelector('#sfCredFields');
     var ri = ROLE_INFO[role];
-    ov.querySelector('#sfPosBox').style.display = role === 'stockclerk' ? 'none' : '';
+    ov.querySelector('#sfPosBox').style.display = roleNoPos(role) ? 'none' : '';
     ov.querySelector('#sfRoleInfo').innerHTML = ri ? '<div class="banner" style="display:block;font-size:12.5px;"><b>'+tr('What this job can do')+'</b><br>'+ri.can.map(function(x){ return '✓ '+esc(tr(x)); }).join('<br>')+'<br><b>'+tr('Not allowed')+'</b><br>'+ri.cannot.map(function(x){ return '✗ '+esc(tr(x)); }).join('<br>')+'</div>' : '';
     if(isEdit){ f.innerHTML=''; return; }
     var cb = ov.querySelector('#sfContactBox'); if(cb) cb.style.display = sfMode === 'invite' ? '' : 'none';
@@ -7782,7 +7809,7 @@ function openStaffSheet(user){
     if(!name) return fail(tr('Enter a name.'));
     (async function(){
       if(isEdit){
-        var patch = { name:name, jobTitle: ov.querySelector('#sfJob').value.trim(), posAccess: (isMe ? user.posAccess !== false : (role !== 'stockclerk' && ov.querySelector('#sfPos').checked)) };
+        var patch = { name:name, jobTitle: ov.querySelector('#sfJob').value.trim(), posAccess: (isMe ? user.posAccess !== false : (!roleNoPos(role) && ov.querySelector('#sfPos').checked)) };
         if(!isMe) patch.role = role;
         var newPass = ov.querySelector('#sfNewPass') ? ov.querySelector('#sfNewPass').value : '';
         if(newPass){
@@ -7805,7 +7832,7 @@ function openStaffSheet(user){
           var invRef = refs.users.doc();
           var rec = { name:name, role:role, jobTitle:ov.querySelector('#sfJob').value.trim(), email: ct.indexOf('@')>-1 ? ct.toLowerCase() : '', phone: ct.indexOf('@')>-1 ? '' : ct,
             pending:true, active:true, passHash:'', inviteCode:newInviteCode(), inviteExpires:new Date(Date.now()+7*86400000).toISOString(),
-            employeeNo:nextEmployeeNo(), createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: role !== 'stockclerk' && ov.querySelector('#sfPos').checked };
+            employeeNo:nextEmployeeNo(), createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: !roleNoPos(role) && ov.querySelector('#sfPos').checked };
           invRef.set(rec);
           logAudit('create','staff',invRef.id,'Invited '+name+' as '+role);
           openInviteSheet(Object.assign({id:invRef.id}, rec));
@@ -7818,7 +7845,7 @@ function openStaffSheet(user){
         if(role === 'cashier' && !/^\d{4}$/.test(pass)) return fail(tr('PIN must be exactly 4 digits.'));
         if(role !== 'cashier' && pwProblem(pass)) return fail(pwProblem(pass));
         var passHash = await pwHash(pass);
-        refs.users.doc().set({ name:name, email:email, role:role, jobTitle:ov.querySelector('#sfJob').value.trim(), employeeNo:nextEmployeeNo(), passHash:passHash, active:true, createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: role !== 'stockclerk' && ov.querySelector('#sfPos').checked });
+        refs.users.doc().set({ name:name, email:email, role:role, jobTitle:ov.querySelector('#sfJob').value.trim(), employeeNo:nextEmployeeNo(), passHash:passHash, active:true, createdAt:new Date().toISOString(), approvedBy:State.session.name, approvedAt:new Date().toISOString(), posAccess: !roleNoPos(role) && ov.querySelector('#sfPos').checked });
         logAudit('create','staff',null,'Added '+name+' as '+role);
         toast(name+' '+tr('added as')+' '+tr(ROLE_LABELS[role]||role));
         openTeamSheet();
@@ -14169,7 +14196,7 @@ function launcherHtml(){
   });
   h += tile('inbox', ico3('messages'), 'Messages', 'y', um ? '<span class="lt-badge">' + um + '</span>' : '');
   if(at.indexOf('team') > -1) h += tile('tab-team', ico3('team'), 'Team', 'g');
-  if(isManagerOrOwner()) h += tile('dept-fin', ico3('finance'), 'Finance', 'y');
+  if(dpCanFin()) h += tile('dept-fin', ico3('finance'), 'Finance', 'y');
   h += tile('dept-hr', ico3('hr'), isManagerOrOwner() ? 'HR' : 'My leave', 'g');
   h += tile('settings', GEAR_ICON_SMALL, 'Settings', 'd');
   return h + '</div>';
@@ -20355,7 +20382,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.256';
+var APP_VERSION = '2026.10.257';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20673,6 +20700,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.257', items:[
+    'HR and Finance roles when adding staff, each with its own dashboard. Only the owner can give these roles'
+  ]},
   { v:'2026.10.256', items:[
     'HR dashboard has Add employee for onboarding'
   ]},
@@ -25953,6 +25983,8 @@ function dpAddMonths(key, n){ var d = new Date(key.slice(0, 7) + '-01T12:00:00')
 function dpMonthEnd(key){ var d = new Date(key.slice(0, 7) + '-01T12:00:00'); d.setMonth(d.getMonth() + 1); d.setDate(0); return todayKey(d); }
 function dpStaff(){ return (State.users || []).filter(function(u){ return u.role !== 'pending' && !u.disabled && u.active !== false; }); }
 function dpUser(id){ return (State.users || []).find(function(u){ return u.id === id; }) || null; }
+function dpCanHr(){ return isManagerOrOwner() || secRoleNow() === 'hr'; }
+function dpCanFin(){ return isManagerOrOwner() || secRoleNow() === 'finance'; }
 function dpMe(){ return State.session ? dpUser(State.session.userId) : null; }
 function dpDownload(name, rows){ try{ return btSaveCsv(name, rows); }catch(e){ toast(tr('Downloads not available in this view')); } }
 function dpMsg(toId, title, body){
@@ -26046,7 +26078,7 @@ function dpGo(key){
   handleDrawerAction(key);
 }
 function openFinanceDept(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), bm = todayKey().slice(0, 7), over = dpBudgetRows(bm).filter(function(r){ return r.over; });
   var seg = [['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Dates']];
   var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' +
@@ -26061,7 +26093,7 @@ function openFinanceDept(){
     dpWeekChart() +
     '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
        ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']]) +
-    '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) +
+    (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="fdCsv" type="button">' + tr('Download this summary as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="fdClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html); dpDash(ov);
@@ -26081,7 +26113,7 @@ function openFinanceDept(){
   });
 }
 function openBudgetSheet(month){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   month = month || todayKey().slice(0, 7);
   var rows = dpBudgetRows(month), totB = rows.reduce(function(a, r){ return a + r.budget; }, 0), totA = rows.reduce(function(a, r){ return a + r.actual; }, 0);
   var html = '<div class="sheet-head"><h2>' + tr('Budgets') + '</h2></div><div class="banner" style="display:block;">' + tr('Set a monthly budget for each kind of expense. The bar shows what was really spent this month against it. A line turns red when it goes over.') + '</div>' +
@@ -26105,7 +26137,7 @@ function openBudgetSheet(month){
   ov.querySelector('#bgCsv').addEventListener('click', function(){ dpDownload('budget-' + month + '.csv', [['Category', 'Budget', 'Spent', 'Left']].concat(rows.map(function(r){ return [r.cat, r.budget, r.actual, r.left]; }))); });
 }
 function openCashFlowSheet(from, to){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   to = to || todayKey(); from = from || btAddDays(to, -29);
   var cf = dpCashFlow(from, to);
   var html = '<div class="sheet-head"><h2>' + tr('Cash flow') + '</h2></div><div class="field-row">' + dpField('From', '<input id="cfFrom" type="date" value="' + from + '">') + dpField('To', '<input id="cfTo" type="date" value="' + to + '">') + '</div>' +
@@ -26121,7 +26153,7 @@ function openCashFlowSheet(from, to){
   ov.querySelector('#cfCsv').addEventListener('click', function(){ dpDownload('cash-flow-' + from + '-to-' + to + '.csv', [['Day', 'Money in', 'Money out', 'Net', 'Running net']].concat(cf.rows.map(function(x){ return [x.day, x.inn, x.out, x.net, x.run]; }))); });
 }
 function openExpenseCatSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), cats = Object.keys(f.cats).sort(function(a, b){ return f.cats[b] - f.cats[a]; }), months = [];
   for(var i = 5; i >= 0; i--){ var m = dpAddMonths(todayKey(), -i); months.push({ m:m.slice(0, 7), v:dpNum(btExpensesBetween(m, dpMonthEnd(m)).reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0)) }); }
   var mx = Math.max.apply(null, months.map(function(x){ return x.v; }).concat([1]));
@@ -26134,7 +26166,7 @@ function openExpenseCatSheet(){
   ov.querySelector('#ecCsv').addEventListener('click', function(){ dpDownload('expenses-by-category-' + p.from + '-to-' + p.to + '.csv', [['Category', 'Amount', 'Percent']].concat(cats.map(function(c){ return [c, dpNum(f.cats[c]), f.expenses ? Math.round(f.cats[c] * 1000 / f.expenses) / 10 : 0]; }))); });
 }
 function openPayablesSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var rows = (State.suppliers || []).map(function(s){ var a = dpAgeing(s.id); return { s:s, a:a }; }).filter(function(x){ return x.a.total > 0; }).sort(function(a, b){ return b.a.total - a.a.total; });
   var tot = rows.reduce(function(a, x){ return a + x.a.total; }, 0), col = function(k){ return dpNum(rows.reduce(function(a, x){ return a + x.a[k]; }, 0)); };
   var html = '<div class="sheet-head"><h2>' + tr('Suppliers and ageing') + '</h2></div><div class="stats">' + dpStat('You owe suppliers', fmtMoney(dpNum(tot)), tot > 0 ? 'var(--danger)' : '') + dpStat('0 to 30 days', fmtMoney(col('cur'))) + dpStat('31 to 60 days', fmtMoney(col('d30'))) + dpStat('61 to 90 days', fmtMoney(col('d60'))) + dpStat('Over 90 days', fmtMoney(col('d90')), col('d90') > 0 ? 'var(--danger)' : '') + '</div>' +
@@ -26147,7 +26179,7 @@ function openPayablesSheet(){
   ov.querySelector('#pyCsv').addEventListener('click', function(){ dpDownload('suppliers-ageing-' + todayKey() + '.csv', [['Supplier', 'Total owed', '0 to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days']].concat(rows.map(function(x){ return [x.s.name, x.a.total, x.a.cur, x.a.d30, x.a.d60, x.a.d90]; }))); });
 }
 function openReceivablesSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var list = (State.customers || []).filter(function(c){ return (Number(c.balance) || 0) > 0; }).sort(function(a, b){ return b.balance - a.balance; }), tot = dpNum(list.reduce(function(a, c){ return a + c.balance; }, 0));
   var html = '<div class="sheet-head"><h2>' + tr('Customers who owe you') + '</h2></div><div class="stats">' + dpStat('Total owed', fmtMoney(tot), tot > 0 ? 'var(--danger)' : '') + dpStat('Customers', String(list.length)) + '</div>' +
     (list.length ? '<div class="rowlist">' + list.map(function(c){ var lim = Number(c.creditLimit) || 0; return '<div class="row"><div class="main"><div class="title">' + esc(c.name) + '</div><div class="sub">' + esc(c.phone || '') + (lim ? ' · ' + tr('limit') + ' ' + fmtMoney(lim) + (c.balance > lim ? ' · ' + tr('over the limit') : '') : '') + '</div></div><div class="trail num">' + fmtMoney(c.balance) + '</div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('Nobody owes you anything.') + '</div>') +
@@ -26195,10 +26227,10 @@ function dpLeaveConflict(userId, from, to, exceptId){
   return (State.hrLeave || []).find(function(l){ return l.userId === userId && l.id !== exceptId && (l.status === 'approved' || l.status === 'pending') && l.from <= to && l.to >= from; }) || null;
 }
 function dpRoleLabel(u){ try{ return tr(ROLE_LABELS[u.role] || u.role || ''); }catch(e){ return u.role || ''; } }
-function dpHrBadge(){ try{ return isManagerOrOwner() ? (dpPendingLeave().length || null) : null; }catch(e){ return null; } }
+function dpHrBadge(){ try{ return dpCanHr() ? (dpPendingLeave().length || null) : null; }catch(e){ return null; } }
 
 function openHrDept(){
-  if(!isManagerOrOwner()){ openMyHr(); return; }
+  if(!dpCanHr()){ openMyHr(); return; }
   var staff = dpStaff(), t = todayKey(), pend = dpPendingLeave(), onLeave = dpOnLeave(t), on = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; }).length;
   var soon = staff.filter(function(u){ var e = dpHr(u).contractEnd; return e && e >= t && e <= btAddDays(t, 30); });
   var tools = [['onb', 'Add employee', 'Onboarding: invite staff or set their PIN'], ['emp', 'Employees', 'Directory and HR profiles'], ['leave', 'Leave', pend.length ? pend.length + ' ' + tr('waiting for a decision') : 'Requests, approvals and balances'], ['att', 'Attendance and clock in', 'Who is on shift, hours and timesheets'],
@@ -26211,7 +26243,7 @@ function openHrDept(){
     '<div class="section-title">' + tr('Today') + '</div><div class="tillcard"><div class="tillrow"><span class="l">' + tr('On shift now') + '</span><span class="v">' + esc(names(shift)) + '</span></div>' +
       '<div class="tillrow"><span class="l">' + tr('On leave today') + '</span><span class="v">' + esc(names(onLeave)) + '</span></div>' +
       '<div class="tillrow"><span class="l">' + tr('Leave waiting for a decision') + '</span><span class="v">' + esc(names(pend)) + '</span></div></div>' +
-    '<div class="section-title">' + tr('HR tools') + '</div>' + dpTiles('data-hd', tools.filter(function(x){ return x[0] !== 'pay' || isOwner(); })) +
+    '<div class="section-title">' + tr('HR tools') + '</div>' + dpTiles('data-hd', tools.filter(function(x){ return (x[0] !== 'pay' || isOwner()) && (x[0] !== 'perf' || isManagerOrOwner()); })) +
     '<div class="banner" style="display:block;">' + tr('Personal data, leave days and how long records are kept are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="hdClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html); dpDash(ov);
@@ -26221,7 +26253,7 @@ function openHrDept(){
     else if(k === 'rec') openRecordsSheet(); else if(k === 'cal') openCalendarSheet(); else if(k === 'rep') openHrReportsSheet(); else openHrSettingsSheet(); }); });
 }
 function openEmployeesSheet(){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanHr()){ toast(tr('That page is for owners and managers.')); return; }
   var staff = dpStaff().slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
   var html = '<div class="sheet-head"><h2>' + tr('Employees') + '</h2></div>' +
     '<div class="rowlist">' + staff.map(function(u){ var h = dpHr(u); return '<button class="row" type="button" data-eu="' + u.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(u.name) + '</div><div class="sub">' + esc(u.jobTitle || dpRoleLabel(u)) + (h.empType ? ' · ' + esc(tr(DP_EMP_TYPES[h.empType] || '')) : '') + (h.startDate ? ' · ' + tr('since') + ' ' + esc(h.startDate) : '') + '</div></div><div class="trail"><span class="rolebadge">' + esc(dpRoleLabel(u)) + '</span></div></button>'; }).join('') + '</div>' +
@@ -26233,7 +26265,7 @@ function openEmployeesSheet(){
 }
 function openEmployeeProfile(id){
   var u = dpUser(id); if(!u) return;
-  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (State.session && State.session.userId === u.id && false);
+  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (secRoleNow() === 'hr' && ['owner', 'manager', 'hr', 'finance'].indexOf(u.role) < 0) || (State.session && State.session.userId === u.id && false);
   var h = dpHr(u), year = new Date().getFullYear(), ro = canEdit ? '' : ' disabled';
   var bal = ['annual', 'sick', 'family'].map(function(k){ var b = dpLeaveBalance(u, k, year); return tr(DP_LEAVE_TYPES[k]) + ': ' + b.left + ' ' + tr('days left of') + ' ' + b.entitled; }).join(' · ');
   var html = '<div class="sheet-head"><h2>' + esc(u.name) + '</h2></div><div class="banner" style="display:block;">' + esc(dpRoleLabel(u)) + (u.employeeNo ? ' · ' + esc(u.employeeNo) : '') + '<br>' + esc(bal) + '</div>' +
@@ -26261,7 +26293,7 @@ function openEmployeeProfile(id){
 
 /* ---- leave ---- */
 function openLeaveSheet(){
-  if(!isManagerOrOwner()){ openMyHr(); return; }
+  if(!dpCanHr()){ openMyHr(); return; }
   var year = DP.leaveYear || new Date().getFullYear(), staff = dpStaff(), pend = dpPendingLeave().sort(function(a, b){ return String(a.requestedAt).localeCompare(String(b.requestedAt)); }), t = todayKey();
   var upcoming = (State.hrLeave || []).filter(function(l){ return l.status === 'approved' && l.to >= t; }).sort(function(a, b){ return a.from.localeCompare(b.from); }).slice(0, 12);
   function lrow(l, acts){ return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(l.userName) + '</div><div class="sub">' + esc(tr(DP_LEAVE_TYPES[l.type] || l.type)) + ' · ' + esc(l.from) + (l.to !== l.from ? ' ' + tr('to') + ' ' + esc(l.to) : '') + ' · ' + l.days + ' ' + tr('working days') + (l.reason ? ' · ' + esc(l.reason) : '') + '</div></div></div>' + (acts || '') + '</div>'; }
@@ -26283,7 +26315,7 @@ function openLeaveSheet(){
 function dpDecideLeave(id, status, note){
   var l = (State.hrLeave || []).find(function(x){ return x.id === id; }); if(!l || l.status !== 'pending') return false;
   var me = State.session || {}, own = l.userId === me.userId;
-  if(!isManagerOrOwner() || (own && !isOwner())){ toast(tr('You cannot decide this request.')); return false; }
+  if(!dpCanHr() || (own && !isOwner())){ toast(tr('You cannot decide this request.')); return false; }
   var patch = { status:status, decidedBy:me.name || '', decidedAt:new Date().toISOString(), decisionNote:note || '' };
   refs.hrLeave.doc(id).update(patch); Object.assign(l, patch);
   logAudit('update', 'leave', id, (status === 'approved' ? 'Approved ' : 'Declined ') + l.userName + ' leave ' + l.from + ' to ' + l.to);
@@ -26291,7 +26323,7 @@ function dpDecideLeave(id, status, note){
   return true;
 }
 function openLeaveForm(forId, pre){
-  pre = pre || {}; var me = dpMe(), mgr = isManagerOrOwner(), staff = mgr ? dpStaff() : (me ? [me] : []), t = todayKey();
+  pre = pre || {}; var me = dpMe(), mgr = dpCanHr(), staff = mgr ? dpStaff() : (me ? [me] : []), t = todayKey();
   if(!staff.length){ toast(tr('Sign in first.')); return; }
   var uid0 = forId || (me ? me.id : staff[0].id);
   var html = '<div class="sheet-head"><h2>' + tr(mgr ? 'Record or request leave' : 'Request leave') + '</h2></div>' +
@@ -26324,7 +26356,7 @@ function openLeaveForm(forId, pre){
 function dpOnLeaveRange(userId, from, to){ return (State.hrLeave || []).some(function(l){ return l.userId === userId && l.status === 'approved' && l.from <= to && l.to >= from; }); }
 /* saves a request. A manager or owner recording leave for someone else is approved at once, a request for yourself waits for approval (the owner's own request is approved at once) */
 function dpSubmitLeave(who, type, from, to, reason){
-  var me = State.session || {}, mgr = isManagerOrOwner(), days = dpWorkDays(from, to), own = who.id === me.userId;
+  var me = State.session || {}, mgr = dpCanHr(), days = dpWorkDays(from, to), own = who.id === me.userId;
   if(!mgr && !own) return { error:'You can only request your own leave.' };
   if(!DP_LEAVE_TYPES[type]) return { error:'Choose the type of leave.' };
   var b = dpLeaveBalance(who, type, +from.slice(0, 4));
@@ -26334,7 +26366,7 @@ function dpSubmitLeave(who, type, from, to, reason){
     decidedBy:auto ? (me.name || '') : '', decidedAt:auto ? now : '', decisionNote:'' };
   refs.hrLeave.doc(id).set(doc); State.hrLeave = (State.hrLeave || []).filter(function(x){ return x.id !== id; }).concat([Object.assign({ id:id }, doc)]);
   logAudit('create', 'leave', id, (auto ? 'Leave recorded for ' : 'Leave requested by ') + who.name + ', ' + from + ' to ' + to + ', ' + days + ' days');
-  if(!auto){ dpStaff().filter(function(u){ return u.role === 'owner' || u.role === 'manager'; }).forEach(function(m){ if(m.id !== me.userId) dpMsg(m.id, tr('Leave request') + ': ' + who.name, tr(DP_LEAVE_TYPES[type]) + ' ' + from + ' ' + tr('to') + ' ' + to + ' (' + days + ' ' + tr('working days') + ')'); }); }
+  if(!auto){ dpStaff().filter(function(u){ return u.role === 'owner' || u.role === 'manager' || u.role === 'hr'; }).forEach(function(m){ if(m.id !== me.userId) dpMsg(m.id, tr('Leave request') + ': ' + who.name, tr(DP_LEAVE_TYPES[type]) + ' ' + from + ' ' + tr('to') + ' ' + to + ' (' + days + ' ' + tr('working days') + ')'); }); }
   return { leave:Object.assign({ id:id }, doc) };
 }
 function openLeaveCalendarSheet(month){
@@ -26375,7 +26407,7 @@ function openMyHr(){
 }
 /* ---- staff records ---- */
 function openRecordsSheet(userId){
-  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  if(!dpCanHr()){ toast(tr('That page is for owners and managers.')); return; }
   var staff = dpStaff(), uid0 = userId || DP.recUser || (staff[0] && staff[0].id) || '';
   var list = (State.hrNotes || []).filter(function(n){ return !uid0 || n.userId === uid0; }).sort(function(a, b){ return String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt)); });
   var html = '<div class="sheet-head"><h2>' + tr('Staff records') + '</h2></div><div class="banner" style="display:block;">' + tr('Notes, training, commendations and warnings for each person. Only owners and managers can see these. Training here is for internal staff development, as records, not certificates.') + '</div>' +
@@ -26436,8 +26468,8 @@ function openHrSettingsSheet(){
     };
     var _mrh = menuRowsHtml;
     menuRowsHtml = function(){
-      var html = _mrh(), mgr = isManagerOrOwner(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
-      var fin = mgr ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null) : '';
+      var html = _mrh(), mgr = dpCanHr(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
+      var fin = dpCanFin() ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null) : '';
       return '<div class="drawer-sub">Departments</div>' + fin + hr + html;
     };
     // approved leave shows on the calendar for managers

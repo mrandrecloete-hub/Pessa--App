@@ -122,6 +122,11 @@ function dataGuard(coll, op, id, existing, patch){
     if(op === 'delete'){ secBlocked('deleting a filed accounting period'); return false; }
     return true;
   }
+  if(coll === 'users' && !existing && role && role !== 'owner' && patch && patch.role){
+    // only the owner creates privileged accounts; HR may only onboard cashiers and stock clerks
+    if(patch.role === 'owner' || patch.role === 'hr' || patch.role === 'finance' || (role === 'manager' ? false : patch.role !== 'cashier' && patch.role !== 'stockclerk') || (role !== 'manager' && role !== 'hr')){ secBlocked('creating this kind of account'); return false; }
+    if(role === 'manager' && patch.role === 'manager'){ secBlocked('creating a manager'); return false; }
+  }
   if(coll === 'users' && existing && role){
     if(op === 'delete'){ if(role !== 'owner' || existing.role === 'owner'){ secBlocked('deleting a staff account'); return false; } return true; }
     if(patch){
@@ -129,6 +134,11 @@ function dataGuard(coll, op, id, existing, patch){
       if('role' in patch && patch.role !== existing.role && role !== 'owner'){ secBlocked('changing a role'); return false; }
       if(existing.role === 'owner' && !isSelf && role !== 'owner'){ secBlocked('changing the owner account'); return false; }
       if(existing.role === 'manager' && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing a manager'); return false; }
+      if((existing.role === 'hr' || existing.role === 'finance') && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing an HR or Finance account'); return false; }
+      if((role === 'hr' || role === 'finance') && !isSelf){
+        var invite = role === 'hr' && existing.pending && (existing.role === 'cashier' || existing.role === 'stockclerk');
+        if(Object.keys(patch).some(function(k){ return !(role === 'hr' && (k === 'hr' || k === 'jobTitle')) && !(invite && (k === 'inviteCode' || k === 'inviteExpires')); })){ secBlocked('changing a staff account'); return false; }
+      }
       var touches = ('active' in patch && patch.active !== existing.active) || ('passHash' in patch) || ('role' in patch && patch.role !== existing.role);
       if(touches && !isSelf && role !== 'owner' && role !== 'manager'){ secBlocked('changing a staff account'); return false; }
     }
