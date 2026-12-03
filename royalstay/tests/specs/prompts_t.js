@@ -11,6 +11,10 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   // the setup guide is a different prompt; keep it out of the way so only the two we test are watched
   await p.evaluate(() => { window.__t.btSave({ setupHidden: true }); });
   // first session: the pilot reminder opens once
+  // a new property sees its dashboard first: nothing opens in the first seconds, the reminder comes ten minutes in (the timer is called directly here)
+  await p.waitForTimeout(7000);
+  ck('nothing pops up in the first seconds', await p.evaluate(() => !document.querySelector('#prlater')));
+  await p.evaluate(() => window.__t.pfRemindStart(0));
   const pilot = await p.waitForSelector('#prlater', { timeout: 12000 }).then(() => true).catch(() => false);
   ck('the pilot reminder opens once after registering', pilot);
   const seenFlag = await p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /^pesa_welcome_/.test(k)) || 'x') || 'null'));
