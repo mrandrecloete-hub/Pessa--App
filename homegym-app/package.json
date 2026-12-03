@@ -24,6 +24,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-video": "~58.0.14",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -56,7 +57,8 @@
     "lint": "expo lint",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "cues": "python3 tools/make_cues.py"
+    "cues": "python3 tools/make_cues.py",
+    "media": "python3 tools/build_media_manifest.py"
   },
   "private": true,
   "jest": {

@@ -7,7 +7,9 @@ import { Ring, RingLabel } from '@/components/Ring';
 import { Button, Card, H1, H2, H3, Muted, Screen } from '@/components/ui';
 import { createWorkout, WorkoutEvent } from '@/core/workout-engine';
 import { findWorkout, Workout, workoutSeconds } from '@/data/workouts';
-import { playCue, refreshLevels, say, silenceAll, startMusic, stopSpeech, vibrate, initAudio } from '@/services/audio';
+import { ExerciseVideo } from '@/components/ExerciseVideo';
+import { exerciseVoiceId, videoSource, VOICE } from '@/media';
+import { isVoiceBusy, playCue, playVoice, refreshLevels, say, silenceAll, startMusic, stopSpeech, vibrate, initAudio } from '@/services/audio';
 import { useApp } from '@/store/app-store';
 import { colors, glow } from '@/theme/tokens';
 
@@ -40,19 +42,19 @@ function Player({ workout, resume }: { workout: Workout; resume: boolean }) {
     const popAnim = () => { if (reduce.current) return; pop.setValue(1.6); Animated.spring(pop, { toValue: 1, useNativeDriver: true, friction: 6 }).start(); };
     return engine.on((e: WorkoutEvent) => {
       switch (e.type) {
-        case 'workout_start': initAudio(); playCue('ui'); say('Get ready.'); startMusic(); break;
-        case 'countdown': playCue('countdown'); vibrate('light'); say(String(e.n)); popAnim(); break;
-        case 'exercise_start': playCue('go'); vibrate('heavy'); say(`Go. ${e.exercise!.name}. ${e.exercise!.steps[0]}`); popAnim(); break;
-        case 'countdown_end': playCue('tick'); say(String(e.n)); break;
+        case 'workout_start': initAudio(); playCue('ui'); startMusic(); break;
+        case 'countdown': playCue('countdown'); vibrate('light'); playVoice(VOICE.countdown[e.n!] ?? null, String(e.n)); popAnim(); break;
+        case 'exercise_start': playCue('go'); vibrate('heavy'); playVoice(exerciseVoiceId(e.exercise!.id), `Go. ${e.exercise!.name}. ${e.exercise!.steps[0]}`); popAnim(); break;
+        case 'countdown_end': playCue('tick'); playVoice(VOICE.countdown[e.n!] ?? null, String(e.n)); break;
         case 'exercise_complete': playCue('exerciseDone'); vibrate('success'); break;
-        case 'rest_start': playCue('restStart'); say(`Rest. Next up, ${e.next!.name}. Shake out and breathe.`); break;
+        case 'rest_start': playCue('restStart'); playVoice(VOICE.rest, `Rest. Next up, ${e.next!.name}. Shake out and breathe.`); break;
         case 'rest_ending': playCue('tick'); break;
         case 'rest_end': playCue('restEnd'); break;
         case 'paused': playCue('pause'); stopSpeech(); break;
         case 'resumed': playCue('ui'); say('Resuming.'); break;
         case 'exercise_skipped': playCue('ui'); say('Skipped.'); break;
         case 'workout_complete': {
-          playCue('workoutDone'); vibrate('success'); say('Workout complete. Well done.'); setTimeout(() => playCue('achievement'), 1500); silenceAllMusicSoon();
+          playCue('workoutDone'); vibrate('success'); playVoice(VOICE.workoutComplete, 'Workout complete. Well done.'); setTimeout(() => playCue('achievement'), 1500); silenceAllMusicSoon();
           const sm = e.summary!; store.getState().addSession({ ...sm, id: String(Date.now()), workoutId: workout.id, workoutName: workout.name, at: Date.now() });
           store.getState().setInProgress(null); break;
         }
@@ -62,9 +64,11 @@ function Player({ workout, resume }: { workout: Workout; resume: boolean }) {
   }, [engine, pop, store, workout]);
 
   useEffect(() => {
-    let n = 0;
+    let n = 0, halfSaid = engine.state().overallProgress >= 0.5;
     const t = setInterval(() => {
       engine.update(Date.now()); const s = engine.state(); setView(s);
+      // Halfway line: once, after real progress passes 50 percent, and only when no other clip is playing.
+      if (!halfSaid && s.status === 'IN_PROGRESS' && s.phase !== 'COUNTDOWN' && s.overallProgress >= 0.5 && !isVoiceBusy()) { halfSaid = true; playVoice(VOICE.halfway, "You're halfway through. Keep going.", { interrupt: false }); }
       if (++n % 20 === 0 && (s.status === 'IN_PROGRESS' || s.status === 'PAUSED')) store.getState().setInProgress({ workoutId: workout.id, snapshot: engine.snapshot() });
     }, 100);
     const sub = AppState.addEventListener('change', (st) => { if (st !== 'active') { engine.pause(); if (engine.state().status === 'PAUSED') store.getState().setInProgress({ workoutId: workout.id, snapshot: engine.snapshot() }); } });
@@ -78,7 +82,7 @@ function Player({ workout, resume }: { workout: Workout; resume: boolean }) {
     <Screen><View style={{ flex: 1, paddingTop: 12, paddingBottom: 24, gap: 14 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()}><Icon name="back" size={28} /></Pressable>
       <H1>{workout.name}</H1><Muted>{workout.blurb} About {Math.ceil(workoutSeconds(workout) / 60)} minutes.</Muted>
-      <ScrollView contentContainerStyle={{ gap: 10 }}>{workout.exercises.map((e, i) => (<Card key={e.id}><H3>{i + 1}. {e.name}</H3><Muted>{e.seconds}s work{e.rest ? `, ${e.rest}s rest` : ''} . {e.area}</Muted></Card>))}</ScrollView>
+      <ScrollView contentContainerStyle={{ gap: 10 }}>{workout.exercises.map((e, i) => (<Card key={e.id}><H3>{i + 1}. {e.name}</H3><Muted>{e.seconds}s work{e.rest ? `, ${e.rest}s rest` : ''} . {e.area}</Muted>{videoSource(`videos/exercise-demonstrations/${e.id}`) != null && <View style={{ marginTop: 10 }}><ExerciseVideo id={`videos/exercise-demonstrations/${e.id}`} name={e.name} /></View>}</Card>))}</ScrollView>
       <Muted>Stop if you feel pain or dizziness. If you have a medical condition, check with a qualified professional first.</Muted>
       <Button title="Start workout" onPress={() => { initAudio(); engine.start(); }} />
     </View></Screen>);

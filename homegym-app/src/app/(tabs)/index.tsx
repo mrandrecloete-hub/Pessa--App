@@ -1,6 +1,9 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { MediaImage } from '@/components/MediaImage';
+import { WORKOUT_COVER } from '@/media';
 import { Card, Button, H1, H2, H3, Muted, Screen, Tile } from '@/components/ui';
 import { Ring } from '@/components/Ring';
 import { allTime, weekStats } from '@/core/stats';
@@ -22,15 +25,15 @@ export default function Home() {
           <Card hot><H3>Unfinished session</H3><Muted>{resumeName} was saved when the app closed.</Muted>
             <View style={{ marginTop: 12 }}><Button title="Resume" onPress={() => router.push({ pathname: '/workout/[id]', params: { id: inProgress.workoutId, resume: '1' } })} /></View></Card>
         )}
-        <View style={{ height: 170, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: '#050805', ...glow(colors.lime, 20) }}>
-          <Image source={require('../../../assets/brand/athletes-duo.png')} resizeMode="contain" style={{ position: 'absolute', right: -10, bottom: -8, width: 230, height: 190 }} />
+        <MediaImage id={WORKOUT_COVER[next.id]} label={`Suggested workout: ${next.name}`} style={{ height: 190, borderRadius: 26, borderWidth: 1, borderColor: colors.borderStrong, ...glow(colors.lime, 20) }}>
+          <LinearGradient colors={['rgba(0,0,0,0.88)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.15)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
           <View style={{ padding: 18 }}>
             <Text style={{ color: colors.lime, fontSize: 11, fontWeight: '700', letterSpacing: 2 }}>SUGGESTED TODAY</Text>
             <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 6 }}>{next.name}</Text>
             <Muted>{Math.ceil(workoutSeconds(next) / 60)} min . {next.level}</Muted>
             <View style={{ marginTop: 14, width: 130 }}><Button title="Start" a11y={`Start ${next.name}`} onPress={() => router.push({ pathname: '/workout/[id]', params: { id: next.id } })} /></View>
           </View>
-        </View>
+        </MediaImage>
         <H2>My report</H2>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Tile label="Workouts" value={String(tot.sessions)} /><Tile label="Minutes" value={String(tot.activeMinutes)} /><Tile label="Exercises" value={String(tot.exercises)} />

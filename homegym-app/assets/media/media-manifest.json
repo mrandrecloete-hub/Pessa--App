@@ -1,0 +1,568 @@
+{
+  "generatedBy": "tools/build_media_manifest.py",
+  "count": 30,
+  "assets": [
+    {
+      "id": "audio/coach-voice/halfway",
+      "filename": "halfway.mp3",
+      "path": "audio/coach-voice/halfway.mp3",
+      "category": "audio",
+      "subcategory": "coach-voice",
+      "format": "mp3",
+      "bytes": 61621,
+      "width": null,
+      "height": null,
+      "durationSeconds": 4.99,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "You're halfway through. Keep going at your own pace. You're doing great."
+    },
+    {
+      "id": "audio/coach-voice/motivation",
+      "filename": "motivation.mp3",
+      "path": "audio/coach-voice/motivation.mp3",
+      "category": "audio",
+      "subcategory": "coach-voice",
+      "format": "mp3",
+      "bytes": 67352,
+      "width": null,
+      "height": null,
+      "durationSeconds": 4.91,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Consistency beats intensity. One steady session at a time."
+    },
+    {
+      "id": "audio/coach-voice/recovery",
+      "filename": "recovery.mp3",
+      "path": "audio/coach-voice/recovery.mp3",
+      "category": "audio",
+      "subcategory": "coach-voice",
+      "format": "mp3",
+      "bytes": 107060,
+      "width": null,
+      "height": null,
+      "durationSeconds": 7.71,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Recovery is part of training. Walk slowly, breathe in through your nose, out through your mouth, and sip some water."
+    },
+    {
+      "id": "audio/coach-voice/rest",
+      "filename": "rest.mp3",
+      "path": "audio/coach-voice/rest.mp3",
+      "category": "audio",
+      "subcategory": "coach-voice",
+      "format": "mp3",
+      "bytes": 82179,
+      "width": null,
+      "height": null,
+      "durationSeconds": 5.72,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Rest. Let your breathing settle. Shake out your arms and get ready for the next move."
+    },
+    {
+      "id": "audio/coach-voice/safety_diet",
+      "filename": "safety_diet.mp3",
+      "path": "audio/coach-voice/safety_diet.mp3",
+      "category": "audio",
+      "subcategory": "coach-voice",
+      "format": "mp3",
+      "bytes": 141637,
+      "width": null,
+      "height": null,
+      "durationSeconds": 9.95,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "I can't help with crash diets or extreme weight loss targets. Small, steady changes in food, sleep and movement are safer, and they last longer."
+    },
+    {
+      "id": "audio/coach-voice/safety_medical",
+      "filename": "safety_medical.mp3",
+      "path": "audio/coach-voice/safety_medical.mp3",
+      "category": "audio",
+      "subcategory": "coach-voice",
+      "format": "mp3",
+      "bytes": 117490,
+      "width": null,
+      "height": null,
+      "durationSeconds": 8.52,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "I can share general fitness information, but I can't give medical advice. For anything health related, please speak with a qualified professional."
+    },
+    {
+      "id": "audio/coach-voice/safety_pain",
+      "filename": "safety_pain.mp3",
+      "path": "audio/coach-voice/safety_pain.mp3",
+      "category": "audio",
+      "subcategory": "coach-voice",
+      "format": "mp3",
+      "bytes": 127926,
+      "width": null,
+      "height": null,
+      "durationSeconds": 9.33,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "If something hurts, stop right now. Pain is not something to push through. If it continues, speak with a qualified healthcare professional."
+    },
+    {
+      "id": "audio/coach-voice/welcome",
+      "filename": "welcome.mp3",
+      "path": "audio/coach-voice/welcome.mp3",
+      "category": "audio",
+      "subcategory": "coach-voice",
+      "format": "mp3",
+      "bytes": 57596,
+      "width": null,
+      "height": null,
+      "durationSeconds": 4.52,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Welcome to HomeGym Pro. I'm your Power Coach. Let's get started."
+    },
+    {
+      "id": "audio/coach-voice/workout_start",
+      "filename": "workout_start.mp3",
+      "path": "audio/coach-voice/workout_start.mp3",
+      "category": "audio",
+      "subcategory": "coach-voice",
+      "format": "mp3",
+      "bytes": 85018,
+      "width": null,
+      "height": null,
+      "durationSeconds": 6.35,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Your workout starts now. Stay focused, breathe steadily, and move with control."
+    },
+    {
+      "id": "audio/countdown/countdown",
+      "filename": "countdown.mp3",
+      "path": "audio/countdown/countdown.mp3",
+      "category": "audio",
+      "subcategory": "countdown",
+      "format": "mp3",
+      "bytes": 43126,
+      "width": null,
+      "height": null,
+      "durationSeconds": 3.55,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Three. Two. One. Let's go!"
+    },
+    {
+      "id": "audio/countdown/go",
+      "filename": "go.mp3",
+      "path": "audio/countdown/go.mp3",
+      "category": "audio",
+      "subcategory": "countdown",
+      "format": "mp3",
+      "bytes": 9585,
+      "width": null,
+      "height": null,
+      "durationSeconds": 0.91,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Go!"
+    },
+    {
+      "id": "audio/countdown/one",
+      "filename": "one.mp3",
+      "path": "audio/countdown/one.mp3",
+      "category": "audio",
+      "subcategory": "countdown",
+      "format": "mp3",
+      "bytes": 9069,
+      "width": null,
+      "height": null,
+      "durationSeconds": 0.68,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "One."
+    },
+    {
+      "id": "audio/countdown/three",
+      "filename": "three.mp3",
+      "path": "audio/countdown/three.mp3",
+      "category": "audio",
+      "subcategory": "countdown",
+      "format": "mp3",
+      "bytes": 12435,
+      "width": null,
+      "height": null,
+      "durationSeconds": 0.91,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Three."
+    },
+    {
+      "id": "audio/countdown/two",
+      "filename": "two.mp3",
+      "path": "audio/countdown/two.mp3",
+      "category": "audio",
+      "subcategory": "countdown",
+      "format": "mp3",
+      "bytes": 9615,
+      "width": null,
+      "height": null,
+      "durationSeconds": 0.76,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Two."
+    },
+    {
+      "id": "audio/exercise-instructions/ex_bridge",
+      "filename": "ex_bridge.mp3",
+      "path": "audio/exercise-instructions/ex_bridge.mp3",
+      "category": "audio",
+      "subcategory": "exercise-instructions",
+      "format": "mp3",
+      "bytes": 111445,
+      "width": null,
+      "height": null,
+      "durationSeconds": 7.89,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Glute bridge. Lie on your back with your knees bent. Press through your heels and lift your hips. Lower slowly."
+    },
+    {
+      "id": "audio/exercise-instructions/ex_db_press",
+      "filename": "ex_db_press.mp3",
+      "path": "audio/exercise-instructions/ex_db_press.mp3",
+      "category": "audio",
+      "subcategory": "exercise-instructions",
+      "format": "mp3",
+      "bytes": 168459,
+      "width": null,
+      "height": null,
+      "durationSeconds": 12.2,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Dumbbell shoulder press. Stand tall, dumbbells at shoulder height. Press up without locking your elbows. Lower under control. Beginners, use light weights or none."
+    },
+    {
+      "id": "audio/exercise-instructions/ex_march",
+      "filename": "ex_march.mp3",
+      "path": "audio/exercise-instructions/ex_march.mp3",
+      "category": "audio",
+      "subcategory": "exercise-instructions",
+      "format": "mp3",
+      "bytes": 102721,
+      "width": null,
+      "height": null,
+      "durationSeconds": 7.55,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Marching on the spot. Lift your knees to a comfortable height and swing your arms. Keep a pace where you can still talk."
+    },
+    {
+      "id": "audio/exercise-instructions/ex_plank",
+      "filename": "ex_plank.mp3",
+      "path": "audio/exercise-instructions/ex_plank.mp3",
+      "category": "audio",
+      "subcategory": "exercise-instructions",
+      "format": "mp3",
+      "bytes": 139456,
+      "width": null,
+      "height": null,
+      "durationSeconds": 10.27,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Plank hold. Forearms down, elbows under shoulders. Keep your body in one straight line, and breathe steadily. Beginners, drop to your knees."
+    },
+    {
+      "id": "audio/exercise-instructions/ex_side_stretch",
+      "filename": "ex_side_stretch.mp3",
+      "path": "audio/exercise-instructions/ex_side_stretch.mp3",
+      "category": "audio",
+      "subcategory": "exercise-instructions",
+      "format": "mp3",
+      "bytes": 148944,
+      "width": null,
+      "height": null,
+      "durationSeconds": 10.45,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Standing side stretch. Reach one arm overhead and lean gently to the side. Switch sides halfway. Stretch to mild tension, never pain."
+    },
+    {
+      "id": "audio/exercise-instructions/ex_squat",
+      "filename": "ex_squat.mp3",
+      "path": "audio/exercise-instructions/ex_squat.mp3",
+      "category": "audio",
+      "subcategory": "exercise-instructions",
+      "format": "mp3",
+      "bytes": 139205,
+      "width": null,
+      "height": null,
+      "durationSeconds": 10.68,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Bodyweight squat. Feet shoulder width apart. Sit back and down, chest up. Drive through your heels to stand. Beginners, squat to a chair."
+    },
+    {
+      "id": "audio/notifications/achievement",
+      "filename": "achievement.mp3",
+      "path": "audio/notifications/achievement.mp3",
+      "category": "audio",
+      "subcategory": "notifications",
+      "format": "mp3",
+      "bytes": 55989,
+      "width": null,
+      "height": null,
+      "durationSeconds": 3.97,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Achievement unlocked. That's consistency paying off."
+    },
+    {
+      "id": "audio/workout-completion/workout_complete",
+      "filename": "workout_complete.mp3",
+      "path": "audio/workout-completion/workout_complete.mp3",
+      "category": "audio",
+      "subcategory": "workout-completion",
+      "format": "mp3",
+      "bytes": 88715,
+      "width": null,
+      "height": null,
+      "durationSeconds": 6.84,
+      "role": "full",
+      "licence": {
+        "status": "generated-tts-licence-to-verify",
+        "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+        "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+      },
+      "spokenText": "Workout complete. Well done. You showed up and you finished. Now take a moment to recover."
+    },
+    {
+      "id": "photography/cardio/jump-rope-neon.thumb",
+      "filename": "jump-rope-neon.thumb.webp",
+      "path": "photography/cardio/jump-rope-neon.thumb.webp",
+      "category": "photography",
+      "subcategory": "cardio",
+      "format": "webp",
+      "bytes": 12262,
+      "width": 480,
+      "height": 358,
+      "durationSeconds": null,
+      "role": "thumbnail",
+      "licence": {
+        "status": "user-supplied-unverified",
+        "source": "Supplied by the project owner as a phone screenshot (cropped to the picture only).",
+        "notes": "Off palette: red and blue light, not the black, lime and emerald identity. Origin and licence NOT verified. Replace or regrade before release."
+      }
+    },
+    {
+      "id": "photography/cardio/jump-rope-neon",
+      "filename": "jump-rope-neon.webp",
+      "path": "photography/cardio/jump-rope-neon.webp",
+      "category": "photography",
+      "subcategory": "cardio",
+      "format": "webp",
+      "bytes": 44402,
+      "width": 1080,
+      "height": 806,
+      "durationSeconds": null,
+      "role": "full",
+      "licence": {
+        "status": "user-supplied-unverified",
+        "source": "Supplied by the project owner as a phone screenshot (cropped to the picture only).",
+        "notes": "Off palette: red and blue light, not the black, lime and emerald identity. Origin and licence NOT verified. Replace or regrade before release."
+      }
+    },
+    {
+      "id": "photography/core/plank-mat-green.thumb",
+      "filename": "plank-mat-green.thumb.webp",
+      "path": "photography/core/plank-mat-green.thumb.webp",
+      "category": "photography",
+      "subcategory": "core",
+      "format": "webp",
+      "bytes": 9590,
+      "width": 480,
+      "height": 262,
+      "durationSeconds": null,
+      "role": "thumbnail",
+      "licence": {
+        "status": "user-supplied-unverified",
+        "source": "Supplied by the project owner as phone screenshots (cropped to the picture only). The images look AI generated.",
+        "notes": "Origin, generator and licence are NOT verified. Confirm the commercial rights with the owner or the generator's terms before any public release."
+      }
+    },
+    {
+      "id": "photography/core/plank-mat-green",
+      "filename": "plank-mat-green.webp",
+      "path": "photography/core/plank-mat-green.webp",
+      "category": "photography",
+      "subcategory": "core",
+      "format": "webp",
+      "bytes": 29224,
+      "width": 1080,
+      "height": 590,
+      "durationSeconds": null,
+      "role": "full",
+      "licence": {
+        "status": "user-supplied-unverified",
+        "source": "Supplied by the project owner as phone screenshots (cropped to the picture only). The images look AI generated.",
+        "notes": "Origin, generator and licence are NOT verified. Confirm the commercial rights with the owner or the generator's terms before any public release."
+      }
+    },
+    {
+      "id": "photography/home-workouts/push-up-neon-floor.thumb",
+      "filename": "push-up-neon-floor.thumb.webp",
+      "path": "photography/home-workouts/push-up-neon-floor.thumb.webp",
+      "category": "photography",
+      "subcategory": "home-workouts",
+      "format": "webp",
+      "bytes": 10118,
+      "width": 480,
+      "height": 320,
+      "durationSeconds": null,
+      "role": "thumbnail",
+      "licence": {
+        "status": "user-supplied-unverified",
+        "source": "Supplied by the project owner as phone screenshots (cropped to the picture only). The images look AI generated.",
+        "notes": "Origin, generator and licence are NOT verified. Confirm the commercial rights with the owner or the generator's terms before any public release."
+      }
+    },
+    {
+      "id": "photography/home-workouts/push-up-neon-floor",
+      "filename": "push-up-neon-floor.webp",
+      "path": "photography/home-workouts/push-up-neon-floor.webp",
+      "category": "photography",
+      "subcategory": "home-workouts",
+      "format": "webp",
+      "bytes": 34418,
+      "width": 1080,
+      "height": 720,
+      "durationSeconds": null,
+      "role": "full",
+      "licence": {
+        "status": "user-supplied-unverified",
+        "source": "Supplied by the project owner as phone screenshots (cropped to the picture only). The images look AI generated.",
+        "notes": "Origin, generator and licence are NOT verified. Confirm the commercial rights with the owner or the generator's terms before any public release."
+      }
+    },
+    {
+      "id": "photography/strength/dumbbell-curl-green.thumb",
+      "filename": "dumbbell-curl-green.thumb.webp",
+      "path": "photography/strength/dumbbell-curl-green.thumb.webp",
+      "category": "photography",
+      "subcategory": "strength",
+      "format": "webp",
+      "bytes": 9342,
+      "width": 480,
+      "height": 368,
+      "durationSeconds": null,
+      "role": "thumbnail",
+      "licence": {
+        "status": "user-supplied-unverified",
+        "source": "Supplied by the project owner as phone screenshots (cropped to the picture only). The images look AI generated.",
+        "notes": "Origin, generator and licence are NOT verified. Confirm the commercial rights with the owner or the generator's terms before any public release."
+      }
+    },
+    {
+      "id": "photography/strength/dumbbell-curl-green",
+      "filename": "dumbbell-curl-green.webp",
+      "path": "photography/strength/dumbbell-curl-green.webp",
+      "category": "photography",
+      "subcategory": "strength",
+      "format": "webp",
+      "bytes": 29218,
+      "width": 1080,
+      "height": 828,
+      "durationSeconds": null,
+      "role": "full",
+      "licence": {
+        "status": "user-supplied-unverified",
+        "source": "Supplied by the project owner as phone screenshots (cropped to the picture only). The images look AI generated.",
+        "notes": "Origin, generator and licence are NOT verified. Confirm the commercial rights with the owner or the generator's terms before any public release."
+      }
+    }
+  ]
+}

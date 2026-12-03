@@ -1,0 +1,28 @@
+{
+  "voice": "Kerry (v4pE6K4VDU1SLgx2XnQD)",
+  "model": "eleven_v4",
+  "clips": {
+    "audio/coach-voice/welcome": "Welcome to HomeGym Pro. I'm your Power Coach. Let's get started.",
+    "audio/coach-voice/workout_start": "Your workout starts now. Stay focused, breathe steadily, and move with control.",
+    "audio/coach-voice/halfway": "You're halfway through. Keep going at your own pace. You're doing great.",
+    "audio/coach-voice/rest": "Rest. Let your breathing settle. Shake out your arms and get ready for the next move.",
+    "audio/coach-voice/recovery": "Recovery is part of training. Walk slowly, breathe in through your nose, out through your mouth, and sip some water.",
+    "audio/coach-voice/safety_pain": "If something hurts, stop right now. Pain is not something to push through. If it continues, speak with a qualified healthcare professional.",
+    "audio/coach-voice/safety_diet": "I can't help with crash diets or extreme weight loss targets. Small, steady changes in food, sleep and movement are safer, and they last longer.",
+    "audio/coach-voice/safety_medical": "I can share general fitness information, but I can't give medical advice. For anything health related, please speak with a qualified professional.",
+    "audio/coach-voice/motivation": "Consistency beats intensity. One steady session at a time.",
+    "audio/exercise-instructions/ex_db_press": "Dumbbell shoulder press. Stand tall, dumbbells at shoulder height. Press up without locking your elbows. Lower under control. Beginners, use light weights or none.",
+    "audio/exercise-instructions/ex_squat": "Bodyweight squat. Feet shoulder width apart. Sit back and down, chest up. Drive through your heels to stand. Beginners, squat to a chair.",
+    "audio/exercise-instructions/ex_plank": "Plank hold. Forearms down, elbows under shoulders. Keep your body in one straight line, and breathe steadily. Beginners, drop to your knees.",
+    "audio/exercise-instructions/ex_march": "Marching on the spot. Lift your knees to a comfortable height and swing your arms. Keep a pace where you can still talk.",
+    "audio/exercise-instructions/ex_bridge": "Glute bridge. Lie on your back with your knees bent. Press through your heels and lift your hips. Lower slowly.",
+    "audio/exercise-instructions/ex_side_stretch": "Standing side stretch. Reach one arm overhead and lean gently to the side. Switch sides halfway. Stretch to mild tension, never pain.",
+    "audio/countdown/countdown": "Three. Two. One. Let's go!",
+    "audio/countdown/three": "Three.",
+    "audio/countdown/two": "Two.",
+    "audio/countdown/one": "One.",
+    "audio/countdown/go": "Go!",
+    "audio/workout-completion/workout_complete": "Workout complete. Well done. You showed up and you finished. Now take a moment to recover.",
+    "audio/notifications/achievement": "Achievement unlocked. That's consistency paying off."
+  }
+}

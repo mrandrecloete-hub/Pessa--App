@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "match": "photography/*",
+      "status": "user-supplied-unverified",
+      "source": "Supplied by the project owner as phone screenshots (cropped to the picture only). The images look AI generated.",
+      "notes": "Origin, generator and licence are NOT verified. Confirm the commercial rights with the owner or the generator's terms before any public release."
+    },
+    {
+      "match": "photography/cardio/jump-rope-neon*",
+      "status": "user-supplied-unverified",
+      "source": "Supplied by the project owner as a phone screenshot (cropped to the picture only).",
+      "notes": "Off palette: red and blue light, not the black, lime and emerald identity. Origin and licence NOT verified. Replace or regrade before release."
+    },
+    {
+      "match": "audio/*",
+      "status": "generated-tts-licence-to-verify",
+      "source": "Generated with ElevenLabs text-to-speech, model eleven_v4, voice Kerry (v4pE6K4VDU1SLgx2XnQD), on the account's free plan. Mastered here with ffmpeg.",
+      "notes": "Check the ElevenLabs plan terms before commercial use: free plans have usage and attribution limits. The voice is American English, not strictly neutral international."
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
 import { busLevel } from '@/core/audio-settings';
+import { audioSource } from '@/media';
 import { useApp } from '@/store/app-store';
 
 const SOURCES = {
@@ -46,7 +47,31 @@ export function say(text: string, opts: { interrupt?: boolean } = {}) {
   Speech.speak(text, { language: 'en-GB', volume: v, rate: 1.0,
     onStart: () => { speaking++; applyMusic(); }, onDone: () => { speaking = Math.max(0, speaking - 1); applyMusic(); }, onStopped: () => { speaking = 0; applyMusic(); }, onError: () => { speaking = 0; applyMusic(); } });
 }
-export function stopSpeech() { try { Speech.stop(); } catch { /* ignore */ } speaking = 0; }
+export function stopSpeech() { try { Speech.stop(); } catch { /* ignore */ } stopRecorded(); speaking = 0; }
+
+// ---- recorded Power Coach clips (assets/media/audio). Falls back to device speech when a clip is missing or fails. ----
+const voicePlayers: Record<string, AudioPlayer> = {};
+let voiceNow: AudioPlayer | null = null;
+function endRecorded() { if (voiceNow) { voiceNow = null; speaking = Math.max(0, speaking - 1); applyMusic(); } }
+function stopRecorded() { if (voiceNow) { try { voiceNow.pause(); } catch { /* ignore */ } voiceNow = null; } }
+/** True while a recorded clip is playing, so optional lines can wait instead of cutting in. */
+export function isVoiceBusy() { return voiceNow != null; }
+/** Play a recorded clip by registry id; say `fallbackText` with the device voice when the clip does not exist or cannot play.
+ * Returns which path was used. */
+export function playVoice(id: string | null, fallbackText: string, opts: { interrupt?: boolean } = {}): 'recorded' | 'device' | 'silent' {
+  const src = id ? audioSource(id) : null;
+  if (!id || src == null) { say(fallbackText, opts); return 'device'; }
+  const { audio, muted } = S(); const v = busLevel(audio, 'voice', muted);
+  cueLog.push('voice:' + id);
+  if (v <= 0) return 'silent';
+  try {
+    if (opts.interrupt !== false) { Speech.stop(); if (voiceNow) { stopRecorded(); speaking = Math.max(0, speaking - 1); } }
+    const p = (voicePlayers[id] ??= (() => { const np = createAudioPlayer(src); np.addListener('playbackStatusUpdate', (st) => { if (st.didJustFinish && voiceNow === np) endRecorded(); }); return np; })());
+    voiceNow = p; speaking++; applyMusic();
+    p.volume = v; p.seekTo(0); p.play();
+    return 'recorded';
+  } catch { voiceNow = null; speaking = 0; say(fallbackText, opts); return 'device'; }
+}
 export function vibrate(kind: 'light' | 'success' | 'heavy' = 'light') {
   const { audio, muted } = S(); if (!audio.vibrationEnabled || muted) return;
   try { if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); else Haptics.impactAsync(kind === 'heavy' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light); } catch { /* ignore */ }
