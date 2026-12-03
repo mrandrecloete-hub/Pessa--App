@@ -20617,7 +20617,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.275';
+var APP_VERSION = '2026.10.276';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20935,6 +20935,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.276', items:[ 'On phones the side menu is slimmer and covers about half of the screen' ] },
   { v:'2026.10.275', items:[ 'On phones the dashboard tiles are smaller, so more of the dashboard shows on one screen' ] },
   { v:'2026.10.274', items:[ 'The Pesa ad video now has a spoken presentation that explains each slide, with soft piano in the background, in place of the song' ] },
   { v:'2026.10.273', items:[

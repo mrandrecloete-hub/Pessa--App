@@ -1956,6 +1956,18 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   /* every dropdown list in the app, on every screen and theme, opens dark with light text */
   select{ color-scheme:dark; }
   select option, select optgroup{ background-color:#0B2A20 !important; color:#F6FFFA !important; }
+  /* phones: a slim side menu that covers no more than half of the screen */
+  @media (max-width:699px){
+    html body .drawer-overlay .drawer{ width:50%; min-width:180px; max-width:230px; padding-left:6px; padding-right:6px; }
+    html body .drawer .drawer-head{ gap:6px; padding:0 4px; }
+    html body .drawer .drawer-head img{ max-width:26px; max-height:26px; }
+    html body .drawer .drawer-sub{ margin-left:4px; margin-right:4px; }
+    html body .drawer .drawer-sub ~ .drawer-sub{ margin-top:18px; }
+    html body .drawer .drawer-row{ gap:7px; padding:6px 4px; min-height:44px; font-size:13px; line-height:1.2; }
+    html body .drawer .drawer-row .ico, html body .drawer .drawer-row.active .ico.i3d, html body .drawer .drawer-row .ico.i3d, html body .drawer .drawer-row .ico:has(.gear-tile){ width:30px; height:30px; margin:0; }
+    html body .drawer .drawer-row .ico:has(.gear-tile) .gear-tile{ transform:scale(.75); }
+    html body .drawer .drawer-row .cnt{ font-size:11px; }
+  }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div></div>
 <div class="app" id="app">
@@ -2027,4 +2039,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.275"></script>
+<script src="app.js?v=2026.10.276"></script>
