@@ -1200,6 +1200,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
       position:relative; isolation:isolate;
     }
     .appmain{ flex:1; min-width:0; height:100%; }
+    #appSidebar .sidebar-head{ border-bottom:0; }
     /* the navigation bar stays in view: no menu button, and pages that open on top start beside it */
     .topbar #menuBtn{ display:none !important; }
     #modalRoot .overlay:not(:has(#licGate, #cnAgree, [data-noback])){ left:var(--sidebar-w); }
@@ -1905,4 +1906,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.239"></script>
+<script src="app.js?v=2026.10.240"></script>

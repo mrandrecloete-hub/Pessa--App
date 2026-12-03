@@ -8,6 +8,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('the navigation bar is shown', await p.isVisible('#appSidebar'));
   const look = await p.evaluate(() => { const c = getComputedStyle(document.getElementById('appSidebar')); return [c.backgroundColor, c.backgroundImage, c.borderRightWidth, c.boxShadow]; });
   ck('it is see through with no dividing line', JSON.stringify(look) === JSON.stringify(['rgba(0, 0, 0, 0)', 'none', '0px', 'none']), look);
+  const line = await p.evaluate(() => getComputedStyle(document.querySelector('#appSidebar .sidebar-head')).borderBottomWidth);
+  ck('no line under the name', line === '0px', line);
   await p.waitForTimeout(3500); await p.screenshot({ path: '/tmp/blend.png' });
   await p.click('#appSidebar [data-drawer-row="dept-fin"]'); await p.waitForSelector('#fdPeriod'); await p.waitForTimeout(600);
   const box = await p.locator('#modalRoot .overlay').boundingBox();
