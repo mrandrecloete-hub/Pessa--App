@@ -33,7 +33,7 @@ function dpMsg(toId, title, body){
 function dpDashStyle(){
   if(document.getElementById('dpDashCss')) return;
   var c = document.createElement('style'); c.id = 'dpDashCss';
-  c.textContent = '.overlay .sheet.dp-dash{width:100%;max-width:1100px;height:100%;max-height:100%;border-radius:0;overflow-y:auto;}' +
+  c.textContent = '#modalRoot .overlay .sheet.sheet.dp-dash.dp-dash{width:100% !important;max-width:1100px !important;height:100% !important;max-height:100% !important;border-radius:0 !important;overflow-y:auto;}' +
     '.dp-dash .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;}' +
     '.dp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px;}' +
     '.dp-tile{text-align:left;border:1px solid var(--border);border-top:4px solid var(--primary);border-radius:16px;background:var(--surface);color:inherit;padding:14px 12px;cursor:pointer;font:inherit;}' +

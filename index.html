@@ -1193,13 +1193,16 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     }
     .app-watermark::before{ width:480px; height:466px; margin-left:-240px; margin-top:-233px; }
     #appSidebar{
-      display:none !important; flex-direction:column; flex:0 0 var(--sidebar-w); width:var(--sidebar-w);
+      display:flex !important; flex-direction:column; flex:0 0 var(--sidebar-w); width:var(--sidebar-w);
       height:100%; background:var(--surface); border-right:1px solid var(--border);
       overflow-y:auto; -webkit-overflow-scrolling:touch;
       padding:calc(18px + env(safe-area-inset-top,0px)) 12px calc(18px + env(safe-area-inset-bottom,0px));
       position:relative; isolation:isolate;
     }
     .appmain{ flex:1; min-width:0; height:100%; }
+    /* the navigation bar stays in view: no menu button, and pages that open on top start beside it */
+    .topbar #menuBtn{ display:none !important; }
+    #modalRoot .overlay:not(:has(#licGate, #cnAgree, [data-noback])){ left:var(--sidebar-w); }
     .topbar{ position:sticky; top:0; }
     .content{ padding:26px 32px 44px; max-width:1400px; width:100%; margin:0 auto; overflow-y:auto; height:100%; }
     .fab{ left:auto; right:36px; bottom:36px; transform:none; }
@@ -1902,4 +1905,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.237"></script>
+<script src="app.js?v=2026.10.238"></script>

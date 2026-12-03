@@ -14534,7 +14534,7 @@ function renderSidebar(){
     menuRowsHtml();
   if(el._sbHtml !== html){   // only rebuild the menu when it actually changed (it rarely does)
     el.innerHTML = html; el._sbHtml = html;
-    if(!el._sbWired){ el._sbWired = true; el.addEventListener('click', function(ev){ var r = ev.target.closest && ev.target.closest('[data-drawer-row]'); if(r && el.contains(r)) handleDrawerAction(r.getAttribute('data-drawer-row')); }); }
+    if(!el._sbWired){ el._sbWired = true; el.addEventListener('click', function(ev){ var r = ev.target.closest && ev.target.closest('[data-drawer-row]'); if(r && el.contains(r)){ closeModal(); handleDrawerAction(r.getAttribute('data-drawer-row')); } }); }
   }
   el.querySelectorAll('[data-drawer-row]').forEach(function(rowEl){
     rowEl.classList.toggle('active', rowEl.getAttribute('data-drawer-row') === 'tab-'+State.tab);
@@ -20289,7 +20289,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.237';
+var APP_VERSION = '2026.10.238';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20598,6 +20598,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.238', items:[
+    'On computers and wide screens the navigation bar now stays on the left at all times'
+  ]},
   { v:'2026.10.237', items:[
     'Finance and HR now each open as a full screen dashboard with key figures and tool tiles'
   ]},
@@ -25831,7 +25834,7 @@ function dpMsg(toId, title, body){
 function dpDashStyle(){
   if(document.getElementById('dpDashCss')) return;
   var c = document.createElement('style'); c.id = 'dpDashCss';
-  c.textContent = '.overlay .sheet.dp-dash{width:100%;max-width:1100px;height:100%;max-height:100%;border-radius:0;overflow-y:auto;}' +
+  c.textContent = '#modalRoot .overlay .sheet.sheet.dp-dash.dp-dash{width:100% !important;max-width:1100px !important;height:100% !important;max-height:100% !important;border-radius:0 !important;overflow-y:auto;}' +
     '.dp-dash .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;}' +
     '.dp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px;}' +
     '.dp-tile{text-align:left;border:1px solid var(--border);border-top:4px solid var(--primary);border-radius:16px;background:var(--surface);color:inherit;padding:14px 12px;cursor:pointer;font:inherit;}' +
