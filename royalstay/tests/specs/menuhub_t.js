@@ -10,7 +10,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   ck('the grouped features are no longer in the main list', ['suppliers','pos','wastage','stocktake','vat','accountant','branches','pay','pesaad','smart','agent','bizhub','insights','tab-team','tab-reconcile'].every(k=>!keys.includes(k)));
   ck('everyday rows stay where they were', ['inbox','tab-dashboard','tab-stock','tab-invoices','tab-reports','tab-expenses','settings'].every(k=>keys.includes(k)));
   ck('every row has an icon', r.every(x=>x.icon), r.filter(x=>!x.icon));
-  ck('the page rows use the 3D icons like the other rows', await p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return ['hub-tools','hub-money','hub-team','hub-pesa'].every(k=>!!d.querySelector('[data-drawer-row="'+k+'"] .ico.i3d img')); }));
+  ck('the page rows use the line icons like the other rows', await p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return ['hub-tools','hub-money','hub-team','hub-pesa'].every(k=>!!d.querySelector('[data-drawer-row="'+k+'"] .ico svg.lico')); }));
   // open each page in the real menu: every feature is there, with its icon and count, and opens
   const expect={ 'hub-tools':['insights','bizhub','smart','agent'], 'hub-money':['vat','accountant'], 'hub-team':['tab-team'], 'hub-pesa':['pay'] };
   for(const h of Object.keys(expect)){
