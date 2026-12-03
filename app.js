@@ -14477,6 +14477,74 @@ function dgRing(parts, middle, label){
     '<text x="21" y="23.5" text-anchor="middle" font-size="7.5" font-weight="800" fill="currentColor">' + esc(middle) + '</text></svg><div class="dg-leg">' +
     parts.map(function(p){ return '<div><i style="background:' + p.c + '"></i><span>' + esc(p.t) + '</span><b class="num">' + p.show + '</b></div>'; }).join('') + '</div></div>';
 }
+/* ---- dashboard risk analysis and risk management, owner and manager only, worked out from saved records ---- */
+function dgRiskAreas(monthSales){
+  var since = Date.now() - 30 * 86400000, areas = [];
+  function add(key, name, pct, med, high, has, fact, acts){
+    var score = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    var level = !has ? 'none' : score >= high ? 'high' : score >= med ? 'med' : 'low';
+    var a = level === 'high' ? acts.high : level === 'med' ? acts.med : level === 'low' ? ['accept', 'Keep watching it'] : null;
+    areas.push({ key:key, name:name, score:score, level:level, fact:has ? fact : tr('No records yet'), how:a ? a[0] : '', todo:a ? a[1] : '' });
+  }
+  var known = 0, short = 0, stocked = 0;
+  State.products.forEach(function(p){
+    if(p.stockQty == null) return;
+    known++;
+    if(Number(p.stockQty) > 0) stocked++;
+    if(Number(p.stockQty) <= 0 || Number(p.stockQty) <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault)) short++;
+  });
+  add('stock', 'Running out of stock', known ? short / known * 100 : 0, 10, 25, known > 0, short + ' ' + tr('of') + ' ' + known + ' ' + tr('products low or out'),
+    { med:['reduce', 'Reorder the low products this week'], high:['reduce', 'Reorder now and raise the low stock levels of best sellers'] });
+  var dated = State.products.some(function(p){ return p.expiryDate && Number(p.stockQty) > 0; }), exp = dated ? btExpiryList().length : 0;
+  add('expiry', 'Expired or expiring stock', stocked ? exp / stocked * 100 : 0, 2, 10, dated, exp + ' ' + tr('products expired or close to expiry'),
+    { med:['reduce', 'Sell the oldest first and discount what expires soon'], high:['reduce', 'Remove expired items and order smaller amounts'] });
+  var owed = 0, late = 0;
+  State.customers.forEach(function(c){ owed += Math.max(0, c.balance || 0); });
+  lateCustomers().forEach(function(c){ late += Math.max(0, c.balance || 0); });
+  add('credit', 'Late customer credit', owed ? late / owed * 100 : 0, 10, 30, State.customers.length > 0, fmtMoney(late) + ' ' + tr('late out of') + ' ' + fmtMoney(owed),
+    { med:['reduce', 'Send payment reminders and set credit limits'], high:['avoid', 'Stop new credit to late customers until they pay'] });
+  var closed = State.tillSessions.filter(function(t){ return t.status === 'closed' && new Date(t.closedAt || t.openedAt).getTime() >= since; });
+  var under = closed.filter(function(t){ return t.variance < -0.009; }).length;
+  add('till', 'Till shortages', closed.length ? under / closed.length * 100 : 0, 5, 20, closed.length > 0, under + ' ' + tr('of') + ' ' + closed.length + ' ' + tr('till closings short, last 30 days'),
+    { med:['reduce', 'Count the till at every shift change'], high:['reduce', 'Give each cashier an own till and check it daily'] });
+  var sold = State.sales.reduce(function(a, x){ return tms(x.createdAt) >= since ? a + x.total : a; }, 0), lost = 0, byId = null;
+  State.wastage.forEach(function(w){
+    if(new Date(w.createdAt).getTime() < since) return;
+    if(!byId){ byId = new Map(); State.products.forEach(function(p){ byId.set(p.id, p); }); }
+    var p = byId.get(w.productId); lost += (w.qty || 0) * ((p && p.costPrice) || 0);
+  });
+  add('waste', 'Wastage and damage', sold ? lost / sold * 100 : (lost > 0 ? 100 : 0), 2, 5, sold > 0 || lost > 0, fmtMoney(lost) + ' ' + tr('lost at cost, last 30 days'),
+    { med:['reduce', 'Check storage, handling and order sizes'], high:['transfer', 'Ask an insurer about cover for theft and damage, and fix the causes'] });
+  var mo = startOfMonth(new Date()).getTime(), rev = monthSales.reduce(function(a, x){ return a + x.total; }, 0);
+  var spent = State.expenses.reduce(function(a, e){ return tms(e.createdAt) >= mo ? a + e.amount : a; }, 0);
+  add('cost', 'Expenses against sales', rev ? spent / rev * 100 : (spent > 0 ? 100 : 0), 50, 80, rev > 0 || spent > 0, fmtMoney(spent) + ' ' + tr('spent against sales of') + ' ' + fmtMoney(rev) + ' ' + tr('this month'),
+    { med:['reduce', 'Review the biggest expenses'], high:['reduce', 'Cut or delay costs the shop can do without'] });
+  return areas;
+}
+function dgRiskHtml(monthSales){
+  if(!isManagerOrOwner()) return '';
+  var areas = dgRiskAreas(monthSales), col = { high:'#FF6B8A', med:'#FFC93C', low:'#14F0A6', none:'rgba(128,160,150,.45)' };
+  var word = { high:tr('High'), med:tr('Medium'), low:tr('Low'), none:tr('Not rated') };
+  var order = { high:0, med:1, low:2, none:3 };
+  areas.sort(function(a, b){ return order[a.level] - order[b.level]; });
+  var rated = areas.filter(function(a){ return a.level !== 'none'; }), high = rated.filter(function(a){ return a.level === 'high'; }).length;
+  var analysis = '<div class="dg-card" id="dgRisk"><div class="dg-h">' + tr('Risk analysis') + '</div><div class="dg-big">' + (rated.length ? high + ' ' + tr('high risk') : tr('Not rated yet')) + '</div>' +
+    areas.map(function(a){
+      return '<div class="dg-risk" data-risk="' + a.key + '" data-level="' + a.level + '" style="margin-top:12px;"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;"><span>' + tr(a.name) + '</span><span style="color:' + (a.level === 'none' ? 'inherit' : col[a.level]) + ';">' + word[a.level] + '</span></div>' +
+        '<div style="height:8px;border-radius:5px;background:rgba(128,160,150,.25);margin:5px 0 4px;overflow:hidden;"><div style="height:100%;border-radius:5px;width:' + (a.level === 'none' ? 0 : Math.max(4, a.score)) + '%;background:' + col[a.level] + ';"></div></div>' +
+        '<div class="dg-sub">' + esc(a.fact) + '</div></div>';
+    }).join('') + '</div>';
+  var ways = [['reduce', 'Reduce', '#3DB8FF'], ['transfer', 'Transfer or share', '#FF6B8A'], ['avoid', 'Avoid', '#14F0A6'], ['accept', 'Accept and watch', '#C08BFF']];
+  var parts = ways.map(function(w){ var n = rated.filter(function(a){ return a.how === w[0]; }).length; return { t:tr(w[1]), c:w[2], v:n, show:String(n) }; });
+  var manage = '<div class="dg-card" id="dgManage"><div class="dg-h">' + tr('Risk management') + '</div><div class="dg-sub" style="margin-top:4px;">' + tr('Suggested response for each rated risk') + '</div>' +
+    dgRing(parts, String(rated.length), tr('Risk management')) +
+    rated.map(function(a){
+      var w = ways.filter(function(x){ return x[0] === a.how; })[0];
+      return '<div style="margin-top:12px;border-left:4px solid ' + w[2] + ';padding-left:10px;"><div style="font-size:13px;font-weight:700;">' + tr(a.name) + ': ' + tr(w[1]) + '</div><div class="dg-sub">' + tr(a.todo) + '</div></div>';
+    }).join('') +
+    '<div class="dg-sub" style="margin-top:14px;">' + tr('These are signs to check, worked out from your own records. They are not professional advice.') + '</div></div>';
+  return '<div class="dg-grid" id="dgRisks">' + analysis + manage + '</div>';
+}
 function dashGraphsHtml(monthSales, lowCount){
   var days = lastNDaysTotals(State.sales, 30), sum = days.reduce(function(a, d){ return a + d.total; }, 0);
   var max = Math.max.apply(null, days.map(function(d){ return d.total; }).concat([1])), W = 300, H = 110;
@@ -14499,7 +14567,7 @@ function dashGraphsHtml(monthSales, lowCount){
     '<div class="dg-card" id="dgStock"><div class="dg-h">' + tr('Stock health') + '</div>' +
       dgRing([{ t:tr('Healthy'), c:'#14F0A6', v:good, show:String(good) }, { t:tr('Running low'), c:'#FFC93C', v:low, show:String(low) }, { t:tr('Out of stock'), c:'#FF6B8A', v:out, show:String(out) }],
         known.length ? Math.round(good / known.length * 100) + '%' : '0%', tr('Stock health')) + '</div></div>';
-  return DG_CSS + trend + rings;
+  return DG_CSS + trend + rings + dgRiskHtml(monthSales);
 }
 function renderDashboard(){
   if(!State.ready.sales || !State.ready.expenses || !State.ready.products || !State.ready.customers){
@@ -20617,7 +20685,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.276';
+var APP_VERSION = '2026.10.277';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20935,6 +21003,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.277', items:[ 'The dashboard now has a Risk analysis and a Risk management card for the owner and managers, worked out from your own records' ] },
   { v:'2026.10.276', items:[ 'On phones the side menu is slimmer and covers about half of the screen' ] },
   { v:'2026.10.275', items:[ 'On phones the dashboard tiles are smaller, so more of the dashboard shows on one screen' ] },
   { v:'2026.10.274', items:[ 'The Pesa ad video now has a spoken presentation that explains each slide, with soft piano in the background, in place of the song' ] },
