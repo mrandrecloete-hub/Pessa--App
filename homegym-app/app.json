@@ -37,13 +37,26 @@
           "imageWidth": 220
         }
       ],
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
       "expo-asset",
       "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d33099b0-1058-4df1-a22b-a706174db318"
+      }
+    },
+    "owner": "blaze129s-team"
   }
 }
