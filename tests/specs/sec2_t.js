@@ -41,9 +41,12 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('archived originals cannot be removed', await ev(()=>window.__t.State.deletedRecords.length===1));
  // sessions
  const now=Date.now();
+ ck('automatic sign out is off by default', await ev(()=>window.__t.idleMinutes()===0));
+ const off=await ev((n)=>window.__t.sessionFresh({userId:'u',at:n-30*86400000,last:n-20*86400000}),now);
+ ck('with it off a saved sign in never expires', off===true);
+ await ev(()=>{ window.__t.State.settings=Object.assign({},window.__t.State.settings,{autoLogoutMin:30}); });
  const se=await ev((n)=>{ const t=window.__t; return { fresh:t.sessionFresh({userId:'u',at:n-1000,last:n-1000}), old:t.sessionFresh({userId:'u',at:n-8*86400000,last:n-1000}), idle:t.sessionFresh({userId:'u',at:n-3600000,last:n-13*3600000}), none:t.sessionFresh(null) }; },now);
  ck('sessions expire (7 days or long inactivity)', se.fresh && !se.old && !se.idle && !se.none, se);
- ck('automatic sign out is on by default', await ev(()=>window.__t.idleMinutes()===30));
  // uploads
  const up=await ev(async()=>{ const t=window.__t; const png=new Uint8Array([0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A,0,0,0,0,0,0,0,0,0,0]); const mk=(b,n)=>new File([b],n); 
    const r={}; r.png=(await t.secCheckImage(mk(png,'a.png'))).ok; r.fake=(await t.secCheckImage(mk(new TextEncoder().encode('<svg onload=alert(1)></svg>  '),'a.png'))).ok; r.svg=(await t.secCheckImage(mk(new TextEncoder().encode('<svg xmlns="x"><script>1</script></svg>'),'a.svg'))).ok; r.exe=t.secCheckTextFile(mk(new Uint8Array([77,90]),'a.exe')).ok; r.csv=t.secCheckTextFile(mk(new Uint8Array([65,44]),'a.csv')).ok; r.big=(await t.secCheckImage({size:9*1024*1024,slice:()=>null})).ok; return r; });

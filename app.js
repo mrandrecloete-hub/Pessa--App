@@ -1690,10 +1690,12 @@ function sessionTouch(){
 }
 function sessionFresh(saved){
   if(!saved || !saved.userId) return false;
+  var mins = idleMinutes();
+  if(!(mins > 0)) return true;   // automatic sign out is off: stay signed in until Log out is pressed
   var now = Date.now(), at = saved.at || 0, last = saved.last || at;
   if(!at) return true;   // a session saved before expiry existed: accept it once, it is stamped right away
   if(now - at > SESSION_MAX_AGE_MS) return false;
-  var mins = idleMinutes(), limit = (mins > 0 ? mins * 60000 : 12 * 3600000);
+  var limit = mins * 60000;
   return now - last <= Math.max(limit, 60000);
 }
 
@@ -2459,7 +2461,7 @@ function authLockText(uid){ var s = authLeft(uid); return s ? tr('Too many wrong
 
 // Automatic sign out when nobody uses Pesa for a while (the owner chooses how long in Security check).
 var _lastActive = Date.now(), _idleStarted = false;
-function idleMinutes(){ var raw = State.settings && State.settings.autoLogoutMin; if(raw === undefined || raw === null || raw === '') return 30; var m = Number(raw); return m > 0 ? m : 0; }
+function idleMinutes(){ var raw = State.settings && State.settings.autoLogoutMin; if(raw === undefined || raw === null || raw === '') return 0; var m = Number(raw); return m > 0 ? m : 0; }
 function startIdleWatch(){
   if(_idleStarted) return; _idleStarted = true;
   ['pointerdown','keydown','touchstart','wheel'].forEach(function(ev){ document.addEventListener(ev, function(){ _lastActive = Date.now(); sessionTouch(); }, { capture:true, passive:true }); });
@@ -20474,7 +20476,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.265';
+var APP_VERSION = '2026.10.266';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20792,6 +20794,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.266', items:[
+    'Pesa no longer signs you out by itself. You stay signed in until you press Log out. The owner can still switch on automatic sign out in Security check.'
+  ] },
   { v:'2026.10.265', items:[
     'A soft Pesa logo background now shows on every page and stays still while you scroll.'
   ] },

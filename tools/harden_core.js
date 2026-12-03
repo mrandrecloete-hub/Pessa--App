@@ -274,10 +274,12 @@ function sessionTouch(){
 }
 function sessionFresh(saved){
   if(!saved || !saved.userId) return false;
+  var mins = idleMinutes();
+  if(!(mins > 0)) return true;   // automatic sign out is off: stay signed in until Log out is pressed
   var now = Date.now(), at = saved.at || 0, last = saved.last || at;
   if(!at) return true;   // a session saved before expiry existed: accept it once, it is stamped right away
   if(now - at > SESSION_MAX_AGE_MS) return false;
-  var mins = idleMinutes(), limit = (mins > 0 ? mins * 60000 : 12 * 3600000);
+  var limit = mins * 60000;
   return now - last <= Math.max(limit, 60000);
 }
 
