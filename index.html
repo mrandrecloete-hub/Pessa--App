@@ -1912,6 +1912,12 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body #content .dkd::after{ display:none; }
   @media (min-width:1024px){ html body #content .dkd::before{ left:calc(50% + var(--sidebar-w,264px) / 2); } }
   html body .app.dash-bg > .app-watermark{ display:none; }
+  /* ===== SOFT WATERMARK ON EVERY PAGE: painted on the page itself, so it stands still; the veil keeps it faint ===== */
+  html body .app.pg-bg, html body .app.inv-bg{ background:radial-gradient(110% 50% at 92% 0%,rgba(4,122,82,.75) 0%,rgba(4,122,82,0) 60%),radial-gradient(95% 45% at 0% 100%,rgba(190,125,0,.24) 0%,rgba(190,125,0,0) 60%),linear-gradient(rgba(1,28,20,.83),rgba(1,28,20,.83)),var(--brand-logo-img) center/min(80vw,520px) no-repeat,#011C14; }
+  html body .overlay .sheet:not(.vs-dark):not(.ac-dark){ background:radial-gradient(120% 40% at 90% 0%,rgba(5,168,112,.80) 0%,rgba(5,168,112,0) 62%),radial-gradient(90% 40% at 0% 100%,rgba(255,176,0,.18) 0%,rgba(255,176,0,0) 60%),linear-gradient(rgba(4,50,37,.84),rgba(4,50,37,.84)),var(--brand-logo-img) center/min(80%,420px) no-repeat,#043225; }
+  html body #posRoot{ background:linear-gradient(rgba(1,30,22,.85),rgba(1,30,22,.85)),var(--brand-logo-img) center/min(80vw,520px) no-repeat,#011E16; }
+  html body .overlay .sheet:not(.vs-dark):not(.ac-dark)::before, html body .app.pg-bg > .app-watermark, html body .app.inv-bg > .app-watermark, html body #posRoot .pos-wm{ display:none; }
+  @media (min-width:1024px){ html body .app.pg-bg, html body .app.inv-bg{ background-position:0 0,0 0,0 0,calc(50% + var(--sidebar-w,264px) / 2) 50%,0 0; } }
   html.hc body .app, html.hc body .drawer, html.hc body .overlay .sheet{ --text:#FFFFFF; --text-muted:#FFFFFF; --border:#BFFFE4; }
 </style>
 
@@ -1997,4 +2003,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.264"></script>
+<script src="app.js?v=2026.10.265"></script>
