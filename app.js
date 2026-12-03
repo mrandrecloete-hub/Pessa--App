@@ -14078,7 +14078,7 @@ var DKD_CSS = '<style>' +
   '</style>';
 function dashWrap(inner){
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
-  return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><div style="font-size:16px;font-weight:700;color:#F2C25A;margin:0 0 6px;line-height:1.3;">' + esc(warmHello()) + '</div><h2 class="dkd-h">' + tr('Dashboard') + '</h2>' + inner +
+  return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><h2 class="dkd-h">' + tr('Dashboard') + '</h2>' + inner +
     '<div class="dkd-foot">' + tr('Your numbers. Our focus.') + '</div></div>';
 }
 /* ---- the dashboard launcher: big, colourful touch tiles for the main jobs, like a till screen ---- */
@@ -15208,6 +15208,7 @@ function updateHeader(){
   try{ var _bk = document.getElementById('backBtn'); if(_bk){ if(!_bk._w){ _bk._w = 1; _bk.addEventListener('click', function(){ NavBack.back(); }); } _bk.style.display = (State.tab !== NavBack.homeTab()) ? 'flex' : 'none'; } }catch(e){}
   startGlassClock();
   document.getElementById('shopNameEl').textContent = State.settings.shopName;
+  var welcomeEl = document.getElementById('shopWelcomeEl'); if(welcomeEl) welcomeEl.textContent = tr('We are glad you are here.');
   document.getElementById('shopDateEl').textContent = new Date().toLocaleDateString(uiLocale(), {weekday:'long', day:'numeric', month:'long'});
   var _tk2 = todayKey(), todayTotal = State.sales.filter(function(s){ return dayKeyOfIso(s.createdAt)===_tk2; }).reduce(function(s,x){return s+x.total;},0);
   document.getElementById('todayTotalEl').textContent = fmtMoney(todayTotal);
@@ -20279,7 +20280,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.250';
+var APP_VERSION = '2026.10.251';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20597,6 +20598,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.251', items:[
+    'The welcome now shows under the business name, and the Dashboard heading stands on its own'
+  ]},
   { v:'2026.10.250', items:[
     'Touch screen terminals: bigger buttons and fields, and every tap now shows that it was received'
   ]},

@@ -13,6 +13,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('no Employee tracking card, slogan or device status on the dashboard', !(await p.$('#content .me-msg[data-goteam]')) && !(await p.isVisible('#shopSloganEl')) && !(await p.$('#syncBadge')));
   const gap = await p.evaluate(() => document.querySelector('#content .lt-grid').getBoundingClientRect().top - document.querySelector('#content .dkd-h').getBoundingClientRect().bottom);
   ck('there is space between the Dashboard heading and the tiles', gap >= 30, gap);
+  const top = await p.evaluate(() => [document.querySelector('#shopWelcomeEl').innerText, document.querySelector('#content .dkd').innerText.slice(0, 40)]);
+  ck('the welcome is under the business name and Dashboard stands alone', top[0] === 'We are glad you are here.' && /^dashboard/i.test(top[1].trim()), top);
   await p.waitForTimeout(3500); await p.screenshot({ path: '/tmp/blend.png' });
   await p.click('#appSidebar [data-drawer-row="dept-fin"]'); await p.waitForSelector('#fdPeriod'); await p.waitForTimeout(600);
   const box = await p.locator('#modalRoot .overlay').boundingBox();
