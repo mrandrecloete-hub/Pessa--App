@@ -20617,7 +20617,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.273';
+var APP_VERSION = '2026.10.274';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20935,6 +20935,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.274', items:[
+    'On a phone the dashboard tiles are smaller, and the gap under them is shorter, so Today\'s sales and more of the dashboard show without scrolling'
+  ]},
   { v:'2026.10.273', items:[
     'Under the Your Mula, Your Pride slogan, (Retail Automated System) is replaced by A member of Mula Pride Technologies, in bold red with the small Mula Pride mark, on the sign in and sign up pages, the menu and the top bar, and on the sales website. On a phone the Pesa Retail name, the logo and the coat of arms on the sign up page no longer touch'
   ]},

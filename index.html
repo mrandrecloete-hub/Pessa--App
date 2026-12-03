@@ -1944,6 +1944,20 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   /* every dropdown list in the app, on every screen and theme, opens dark with light text */
   select{ color-scheme:dark; }
   select option, select optgroup{ background-color:#0B2A20 !important; color:#F6FFFA !important; }
+  /* phone: smaller launcher tiles, so more of the dashboard shows below them */
+  @media (max-width:699px){
+    #content .dkd .lt-grid{ margin-top:14px; margin-bottom:8px; gap:7px; }
+    .lt{ min-height:72px; padding:6px 4px; gap:3px; border-radius:15px; font-size:12.5px; }
+    .lt .lt-i{ width:36px; height:36px; }
+    .lt .lt-i .gear-tile{ transform:scale(1.02); }
+    .lt-sell{ min-height:58px; padding:7px 14px; gap:11px; }
+    .lt-sell .lt-i{ width:44px; height:44px; }
+    .lt-sell .lt-sl b{ font-size:18px; }
+    .lt-sell .lt-sl i{ font-size:12px; margin-top:1px; }
+    .lt-badge{ top:5px; right:7px; min-width:19px; height:19px; font-size:11px; }
+    #content .dkd .section-title{ margin-top:20px !important; margin-bottom:10px !important; }
+    .dash-gap{ height:14px !important; }
+  }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div></div>
 <div class="app" id="app">
@@ -2015,4 +2029,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.273"></script>
+<script src="app.js?v=2026.10.274"></script>
