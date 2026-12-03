@@ -12,7 +12,7 @@ The app reads media only through `src/media` lookups, so a missing id shows a fa
 | Exercise videos | **None.** `ExerciseVideo` shows "not available yet" and plays a file as soon as one is added at `videos/exercise-demonstrations/<exercise id>.mp4`. |
 | Background music | **None.** The app still uses the generated beat loop (`assets/audio/beat.wav`), which is a stand-in, not licensed music. |
 | Flexibility and recovery photos, programme covers, dashboard, onboarding, wallpapers, watermarks, branding photos | **None yet.** Folders exist, empty. |
-| App icon and logo | Provisional: rendered from the web design system's vector art. |
+| App icon, adaptive icon, splash and logo | Built from the logo you supplied (background removed here). Same licence status as the photos: origin and rights **unverified**. A branding copy is in `assets/media/branding/`. No monochrome (themed) Android icon yet. |
 
 ## Where the voice is used in the app
 Countdown numbers, exercise instruction on each exercise start, rest, halfway (once, after real progress passes 50 percent, only when no other clip is playing) and workout complete.

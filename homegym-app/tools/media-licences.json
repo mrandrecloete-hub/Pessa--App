@@ -7,6 +7,12 @@
       "notes": "Origin, generator and licence are NOT verified. Confirm the commercial rights with the owner or the generator's terms before any public release."
     },
     {
+      "match": "branding/*",
+      "status": "user-supplied-unverified",
+      "source": "Logo artwork supplied by the project owner as an image with a baked-in checkerboard; the background was removed here. It looks AI generated and shows a person.",
+      "notes": "Origin, generator and commercial rights are NOT verified. Confirm ownership before any public release. The app icon, adaptive icon and splash are built from this file."
+    },
+    {
       "match": "photography/cardio/jump-rope-neon*",
       "status": "user-supplied-unverified",
       "source": "Supplied by the project owner as a phone screenshot (cropped to the picture only).",

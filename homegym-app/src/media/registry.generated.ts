@@ -2,6 +2,8 @@
 import type { ImageSourcePropType } from 'react-native';
 
 export const IMAGES: Record<string, ImageSourcePropType> = {
+  'branding/homegym-pro-logo.thumb': require('../../assets/media/branding/homegym-pro-logo.thumb.webp'),
+  'branding/homegym-pro-logo': require('../../assets/media/branding/homegym-pro-logo.webp'),
   'photography/cardio/jump-rope-neon.thumb': require('../../assets/media/photography/cardio/jump-rope-neon.thumb.webp'),
   'photography/cardio/jump-rope-neon': require('../../assets/media/photography/cardio/jump-rope-neon.webp'),
   'photography/core/plank-mat-green.thumb': require('../../assets/media/photography/core/plank-mat-green.thumb.webp'),
