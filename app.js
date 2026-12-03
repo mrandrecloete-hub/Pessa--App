@@ -20355,7 +20355,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.255';
+var APP_VERSION = '2026.10.256';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20673,6 +20673,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.256', items:[
+    'HR dashboard has Add employee for onboarding'
+  ]},
   { v:'2026.10.255', items:[
     'Add employees is at the top of Settings'
   ]},
@@ -26198,7 +26201,7 @@ function openHrDept(){
   if(!isManagerOrOwner()){ openMyHr(); return; }
   var staff = dpStaff(), t = todayKey(), pend = dpPendingLeave(), onLeave = dpOnLeave(t), on = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; }).length;
   var soon = staff.filter(function(u){ var e = dpHr(u).contractEnd; return e && e >= t && e <= btAddDays(t, 30); });
-  var tools = [['emp', 'Employees', 'Directory and HR profiles'], ['leave', 'Leave', pend.length ? pend.length + ' ' + tr('waiting for a decision') : 'Requests, approvals and balances'], ['att', 'Attendance and clock in', 'Who is on shift, hours and timesheets'],
+  var tools = [['onb', 'Add employee', 'Onboarding: invite staff or set their PIN'], ['emp', 'Employees', 'Directory and HR profiles'], ['leave', 'Leave', pend.length ? pend.length + ' ' + tr('waiting for a decision') : 'Requests, approvals and balances'], ['att', 'Attendance and clock in', 'Who is on shift, hours and timesheets'],
     ['pay', 'Payroll and payslips', 'Monthly pay run (owner)'], ['perf', 'Performance', 'Staff performance and ratings'], ['rec', 'Staff records', 'Notes, training, commendations, warnings'],
     ['cal', 'Calendar', 'Public holidays, events and leave'], ['rep', 'HR reports', 'Downloads as CSV'], ['set', 'HR settings', 'Leave days for each year']];
   var shift = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; });
@@ -26214,7 +26217,7 @@ function openHrDept(){
   var ov = openSheet(html); dpDash(ov);
   ov.querySelector('#hdClose').addEventListener('click', closeModal);
   ov.querySelectorAll('[data-hd]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-hd'); closeModal();
-    if(k === 'emp') openEmployeesSheet(); else if(k === 'leave') openLeaveSheet(); else if(k === 'att') openAttendanceSheet(); else if(k === 'pay') openPayrollSheet(); else if(k === 'perf') openStaffPerfSheet();
+    if(k === 'onb') openStaffSheet(null); else if(k === 'emp') openEmployeesSheet(); else if(k === 'leave') openLeaveSheet(); else if(k === 'att') openAttendanceSheet(); else if(k === 'pay') openPayrollSheet(); else if(k === 'perf') openStaffPerfSheet();
     else if(k === 'rec') openRecordsSheet(); else if(k === 'cal') openCalendarSheet(); else if(k === 'rep') openHrReportsSheet(); else openHrSettingsSheet(); }); });
 }
 function openEmployeesSheet(){

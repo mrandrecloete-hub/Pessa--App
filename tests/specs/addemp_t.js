@@ -9,6 +9,8 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c) fai
  ck('row has an icon', await p.evaluate(()=>!!document.querySelector('[data-more="addemp"] span').innerHTML.trim()));
  await p.click('[data-more="addemp"]'); await p.waitForSelector('#sfName');
  ck('it opens the add staff form', await p.isVisible('#sfSave'));
+ await p.evaluate(()=>{ document.querySelector('#modalRoot').innerHTML=''; window.__t.openHrDept(); }); await p.waitForSelector('[data-hd="onb"]'); await p.click('[data-hd="onb"]'); await p.waitForSelector('#sfName');
+ ck('HR dashboard onboarding opens the add staff form', await p.isVisible('#sfSave'));
  ck('no page errors', errs.length===0);
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
 })();
