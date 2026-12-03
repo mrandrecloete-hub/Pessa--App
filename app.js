@@ -14078,7 +14078,7 @@ var DKD_CSS = '<style>' +
   '</style>';
 function dashWrap(inner){
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
-  return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><div class="dkd-gold"></div><div style="font-size:16px;font-weight:700;color:#F2C25A;margin:0 0 6px;line-height:1.3;">' + esc(warmHello()) + '</div><h2 class="dkd-h">' + tr('Dashboard') + '</h2>' + inner +
+  return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><div style="font-size:16px;font-weight:700;color:#F2C25A;margin:0 0 6px;line-height:1.3;">' + esc(warmHello()) + '</div><h2 class="dkd-h">' + tr('Dashboard') + '</h2>' + inner +
     '<div class="dkd-foot">' + tr('Your numbers. Our focus.') + '</div></div>';
 }
 /* ---- the dashboard launcher: big, colourful touch tiles for the main jobs, like a till screen ---- */
@@ -20279,7 +20279,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.247';
+var APP_VERSION = '2026.10.248';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20588,6 +20588,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.248', items:[
+    'Dashboard: the gold stripe above the greeting is removed'
+  ]},
   { v:'2026.10.247', items:[
     'Settings: more space between the groups and between the items inside them'
   ]},
