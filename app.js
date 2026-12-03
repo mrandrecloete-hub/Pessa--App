@@ -10121,7 +10121,9 @@ function handleCsvImport(file, statusEl){
         return;
       }
       Bulk.rows = Bulk.rows.concat(res.rows);
-      statusEl.innerHTML = '<div class="banner" style="color:var(--success);"><span>Found '+res.rows.length+' product'+(res.rows.length===1?'':'s')+(res.skipped?' ('+res.skipped+' row'+(res.skipped===1?'':'s')+' skipped)':'')+'.</span></div>';
+      statusEl.innerHTML = '<div class="banner" style="color:var(--success);display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span style="flex:1;min-width:150px;">Found '+res.rows.length.toLocaleString()+' product'+(res.rows.length===1?'':'s')+(res.skipped?' ('+res.skipped.toLocaleString()+' row'+(res.skipped===1?'':'s')+' skipped)':'')+'.</span>' +
+        '<button type="button" class="btn" id="bulkTopBtn" style="background:#0f7a3d;border-color:#0f7a3d;color:#fff;font-weight:800;"></button></div>';
+      statusEl.querySelector('#bulkTopBtn').addEventListener('click', function(){ commitBulkRows(); });
       renderBulkPreview();
     }catch(e){
       statusEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>Couldn’t read that file. Make sure it’s a .csv file.</span></div>';
@@ -10131,10 +10133,20 @@ function handleCsvImport(file, statusEl){
   reader.readAsText(file);
 }
 
+// the green Import button beside "Found N products" does the same as the button at the bottom of the sheet
+function bulkTopSync(busyText){
+  var b = document.getElementById('bulkTopBtn'); if(!b) return;
+  var n = Bulk.rows.length;
+  b.style.display = n ? '' : 'none';
+  b.disabled = !!busyText;
+  b.textContent = busyText || 'Import ' + n.toLocaleString() + ' product' + (n===1?'':'s');
+}
+
 function renderBulkPreview(){
   var wrap = document.getElementById('bulkPreviewWrap');
   var actions = document.getElementById('bulkActions');
   if(!wrap) return;
+  bulkTopSync();
   if(Bulk.rows.length === 0){ wrap.innerHTML=''; if(actions) actions.style.display='none'; return; }
   var shown = Bulk.rows.slice(0, BULK_PREVIEW);
   var bt = Bulk.rows.reduce(function(a,r){ a.qty += Number(r.stockQty)||0; a.cost += (Number(r.costPrice)||0)*(Number(r.stockQty)||0); a.retail += (Number(r.sellPrice)||0)*(Number(r.stockQty)||0); return a; }, {qty:0,cost:0,retail:0});
@@ -10196,7 +10208,8 @@ function commitBulkRows(){
   if(rows.length===0){ toast('Add at least one product name'); return; }
   var now = new Date().toISOString();
   var commitBtn = document.getElementById('bulkCommitBtn');
-  if(commitBtn){ commitBtn.disabled = true; commitBtn.textContent = 'Adding…'; }
+  if(commitBtn){ if(commitBtn.disabled) return; commitBtn.disabled = true; commitBtn.textContent = 'Adding…'; }
+  bulkTopSync('Adding…');
   var mode = Bulk.dup || 'skip';
   // look up existing products by barcode and by name so nothing is added twice by accident
   var byName = {}, byCode = {}, byId = {};
@@ -10225,7 +10238,7 @@ function commitBulkRows(){
   var total = addList.length + updList.length;
   var all = addList.concat(updList);
   var CH = 500, done = 0;
-  function status(){ if(commitBtn) commitBtn.textContent = 'Saving '+done.toLocaleString()+' of '+total.toLocaleString()+'…'; }
+  function status(){ var t = 'Saving '+done.toLocaleString()+' of '+total.toLocaleString()+'…'; if(commitBtn) commitBtn.textContent = t; bulkTopSync(t); }
   // the screen would otherwise redraw after every batch; hold it until the end
   var wasBulk = BULK_HOLD; BULK_HOLD = true;
   (async function(){
@@ -10237,6 +10250,7 @@ function commitBulkRows(){
       }
       BULK_HOLD = wasBulk; Store.raw.releaseHeld();
       if(commitBtn) commitBtn.textContent = 'Saving to this device…';
+      bulkTopSync('Saving to this device…');
       try{
         var mvQ = 0, mvC = 0, mvR = 0;
         addList.forEach(function(e){ var q=Number(e.data.stockQty)||0; mvQ+=q; mvC+=q*(e.data.costPrice||0); mvR+=q*(e.data.sellPrice||0); });
@@ -10254,6 +10268,7 @@ function commitBulkRows(){
       console.warn(err);
       toast('Stopped after '+done.toLocaleString()+' products, try again to finish');
       if(commitBtn){ commitBtn.disabled = false; commitBtn.textContent = 'Add ' + rows.length.toLocaleString() + ' products'; }
+      bulkTopSync();
     }
   })();
 }
@@ -20534,7 +20549,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.268';
+var APP_VERSION = '2026.10.269';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20852,6 +20867,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.269', items:[
+    'Bulk upload: a green Import button now sits beside the number of products found, so you do not need to scroll down.'
+  ] },
   { v:'2026.10.268', items:[
     'With very large stock lists, a sale or stock change now updates only the changed products, so the till pauses less.'
   ] },
