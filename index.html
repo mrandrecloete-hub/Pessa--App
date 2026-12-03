@@ -704,6 +704,12 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
      overlay drawer instead (see #appSidebar rules below). */
   .appmain{ display:flex; flex-direction:column; flex:1; min-height:0; min-width:0; }
   #appSidebar{ display:none; }
+  /* ---------- touch screen terminals: bigger targets and a visible answer to every tap ---------- */
+  html.touch button:not(.drawer-row):not(.lt):not(.ag-tile):not(.tk-stat), html.touch select, html.touch input:not([type=checkbox]):not([type=radio]){ min-height:48px; }
+  html.touch input[type=checkbox], html.touch input[type=radio]{ width:24px; height:24px; }
+  html.touch input, html.touch select, html.touch textarea{ font-size:16px; }
+  html.touch button, html.touch .row, html.touch summary{ touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:pointer; }
+  html.touch button:not(:disabled):active, html.touch .row:active, html.touch summary:active{ outline:3px solid #F2C25A; outline-offset:-3px; filter:brightness(1.25); }
   .topbar #shopSloganEl{ display:none; }
 
   /* buttons */
@@ -1916,4 +1922,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.249"></script>
+<script src="app.js?v=2026.10.250"></script>

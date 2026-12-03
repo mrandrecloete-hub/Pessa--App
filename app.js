@@ -20279,7 +20279,16 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.249';
+var APP_VERSION = '2026.10.250';
+/* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
+(function(){
+  try{
+    var on = function(){ document.documentElement.classList.add('touch'); };
+    if((navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches)) on();
+    window.addEventListener('pointerdown', function(e){ if(e.pointerType === 'touch') on(); }, true);
+    document.addEventListener('touchstart', on, { passive:true, once:true });   // also makes :active show on iPad and iPhone
+  }catch(e){}
+})();
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20588,6 +20597,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.250', items:[
+    'Touch screen terminals: bigger buttons and fields, and every tap now shows that it was received'
+  ]},
   { v:'2026.10.249', items:[
     'Settings: much more space between Delete this business and About'
   ]},
