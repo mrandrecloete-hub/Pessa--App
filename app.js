@@ -20289,7 +20289,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.235';
+var APP_VERSION = '2026.10.236';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20598,6 +20598,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.236', items:[
+    'Finance and HR are now at the top of the menu under a Departments heading'
+  ]},
   { v:'2026.10.235', items:[
     'The Till page has an Open drawer button that opens the cash drawer through the Bluetooth receipt printer'
   ]},
@@ -26271,12 +26274,8 @@ function openHrSettingsSheet(){
     var _mrh = menuRowsHtml;
     menuRowsHtml = function(){
       var html = _mrh(), mgr = isManagerOrOwner(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
-      if(mgr){
-        var fin = drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null), m = /<div class="drawer-sub">(Manage your business|Hospitality)<\/div>/;
-        if(m.test(html)) return html.replace(m, function(x){ return x + fin + hr; });
-        return html.replace(/<div class="drawer-sub">More<\/div>/, function(x){ return fin + hr + x; });
-      }
-      return html.replace(/<div class="drawer-sub">More<\/div>/, function(x){ return hr + x; });
+      var fin = mgr ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null) : '';
+      return '<div class="drawer-sub">Departments</div>' + fin + hr + html;
     };
     // approved leave shows on the calendar for managers
     var _cif = calItemsFor;

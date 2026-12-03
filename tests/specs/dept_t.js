@@ -99,6 +99,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await p.evaluate(() => window.__t.closeModal());
   // ---- menu rows and the employee page
   const menu = await p.evaluate(() => { const T = window.__t, d = document.createElement('div'); d.innerHTML = T.menuRowsHtml(); return [...d.querySelectorAll('[data-drawer-row]')].map(e => e.getAttribute('data-drawer-row')); });
+  ck('Finance and HR are the first two menu rows', menu[0] === 'dept-fin' && menu[1] === 'dept-hr', menu);
   ck('the owner\'s menu has the Finance and HR departments', menu.includes('dept-fin') && menu.includes('dept-hr'), menu);
   const emenu = await p.evaluate(() => { const T = window.__t, me = T.State.users.find(u => u.id === T.State.session.userId), prev = me.role; me.role = 'cashier'; T.State.session.role = 'cashier'; const d = document.createElement('div'); d.innerHTML = T.menuRowsHtml(); const r = [...d.querySelectorAll('[data-drawer-row]')].map(e => e.getAttribute('data-drawer-row')); me.role = prev; T.State.session.role = prev; return r; });
   ck('an employee sees only their own leave and attendance, not Finance', emenu.includes('dept-hr') && !emenu.includes('dept-fin'), emenu);

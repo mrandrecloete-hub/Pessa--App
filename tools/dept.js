@@ -479,12 +479,8 @@ function openHrSettingsSheet(){
     var _mrh = menuRowsHtml;
     menuRowsHtml = function(){
       var html = _mrh(), mgr = isManagerOrOwner(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
-      if(mgr){
-        var fin = drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null), m = /<div class="drawer-sub">(Manage your business|Hospitality)<\/div>/;
-        if(m.test(html)) return html.replace(m, function(x){ return x + fin + hr; });
-        return html.replace(/<div class="drawer-sub">More<\/div>/, function(x){ return fin + hr + x; });
-      }
-      return html.replace(/<div class="drawer-sub">More<\/div>/, function(x){ return hr + x; });
+      var fin = mgr ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null) : '';
+      return '<div class="drawer-sub">Departments</div>' + fin + hr + html;
     };
     // approved leave shows on the calendar for managers
     var _cif = calItemsFor;
