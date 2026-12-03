@@ -14740,7 +14740,7 @@ function settingsTopRowsHtml(){
   var r = '';
   if(isOwner()) r += row('pay','Pay for Pesa','Plans, prices and how to pay','pay');
   if(isManagerOrOwner()) r += row('pesaad','Pesa Ad','Watch the promo video and share it','about');
-  return r ? '<div class="rowlist" style="margin-bottom:10px;">'+r+'</div>' : '';
+  return r ? '<div class="rowlist st-top" style="margin-bottom:20px;">'+r+'</div>' : '';
 }
 function openSettingsSheet(){
   if(isRestricted()) return openCashierSettingsSheet();
@@ -20279,7 +20279,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.246';
+var APP_VERSION = '2026.10.247';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20588,6 +20588,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.247', items:[
+    'Settings: more space between the groups and between the items inside them'
+  ]},
   { v:'2026.10.246', items:[
     'Dashboard: more space between the heading and the tiles'
   ]},
