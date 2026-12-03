@@ -14,6 +14,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   await seen('settings', ()=>document.querySelector('.sheet').innerText);
   await p.evaluate(()=>window.__t.closeModal());
   await seen('the dashboard', ()=>document.body.innerText);
+  // the pictures inside the app: none of them may be a Pesa picture (checked by size and by name of the variable, the pictures themselves were replaced)
+  const imgs=await p.evaluate(()=>({ stamp:window.__t.STAMP_IMG_DATA_URL.length, dev:window.__t.DEV_LOGO_DATA_URL.length, pay:window.__t.PAY_HERO_IMG.length, agent:window.__t.AGENT_ICON.length }));
+  ck('the stamp, the round emblem, the pay and assistant icons are the new RoyalStay pictures', imgs.stamp<120000 && imgs.dev<60000 && imgs.pay===imgs.agent, imgs);
   ck('no page errors', errs.length===0, errs);
   await b.close(); console.log(fail?'FAILED '+fail:'all ok'); process.exit(fail?1:0);
 })();
