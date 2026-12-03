@@ -24,6 +24,15 @@ function dpStaff(){ return (State.users || []).filter(function(u){ return u.role
 function dpUser(id){ return (State.users || []).find(function(u){ return u.id === id; }) || null; }
 function dpCanHr(){ return isManagerOrOwner() || secRoleNow() === 'hr'; }
 function dpCanFin(){ return isManagerOrOwner() || secRoleNow() === 'finance'; }
+function dpCanAcct(){ return typeof acctCanView === 'function' && acctCanView(); }
+function openMoneyDept(){ if(dpCanFin() || !dpCanAcct()) openFinanceDept(); else openAccountantSheet(); }
+/* the two dashboards of the one department; the switch shows only to people who may open both */
+function dpSwitch(on){
+  if(!(dpCanFin() && dpCanAcct())) return '';
+  var b = function(k, t){ return '<button class="segbtn' + (on === k ? ' active' : '') + '" type="button" data-dpsw="' + k + '" aria-pressed="' + (on === k) + '">' + tr(t) + '</button>'; };
+  return '<div class="segbtns dp-switch" style="margin:0 0 12px;">' + b('fin', 'Finance') + b('acct', 'Accounting') + '</div>';
+}
+function dpSwitchWire(ov, on){ ov.querySelectorAll('[data-dpsw]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-dpsw'); if(k === on) return; closeModal(); if(k === 'fin') openFinanceDept(); else openAccountantSheet(); }); }); }
 function dpMe(){ return State.session ? dpUser(State.session.userId) : null; }
 function dpDownload(name, rows){ try{ return btSaveCsv(name, rows); }catch(e){ toast(tr('Downloads not available in this view')); } }
 function dpMsg(toId, title, body){
@@ -109,8 +118,7 @@ function dpAgeing(supId, asAt){
   });
   return { cur:dpNum(b.cur), d30:dpNum(b.d30), d60:dpNum(b.d60), d90:dpNum(b.d90), total:dpNum(total), credit:dpNum(Math.max(0, paid)) };
 }
-var DP_FIN_LINKS = [['accountant', 'Accountant', 'Books, trial balance, Profit and Loss'], ['vat', 'NamRA VAT summary', 'VAT figures to check before filing'], ['tab-reconcile', 'Reconciliation', 'Suppliers, stock and cash differences'],
-  ['tab-expenses', 'Expenses', 'Record and review costs'], ['tab-invoices', 'Invoices', 'Invoices, receipts, quotes'], ['tab-reports', 'Reports', 'Sales and profit reports'], ['payroll', 'Payroll and payslips', 'Monthly pay run (owner)'], ['tab-till', 'Till and cash up', 'Opening and closing counts']];
+var DP_FIN_LINKS = [['tab-expenses', 'Expenses', 'Record and review costs'], ['tab-invoices', 'Invoices', 'Invoices, receipts, quotes'], ['tab-reports', 'Reports', 'Sales and profit reports'], ['payroll', 'Payroll and payslips', 'Monthly pay run (owner)'], ['tab-till', 'Till and cash up', 'Opening and closing counts']];
 function dpGo(key){
   closeModal();
   if(key === 'payroll'){ if(isOwner()) openPayrollSheet(); else toast(tr('That page is for the owner.')); return; }
@@ -120,7 +128,7 @@ function openFinanceDept(){
   if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), bm = todayKey().slice(0, 7), over = dpBudgetRows(bm).filter(function(r){ return r.over; });
   var seg = [['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Dates']];
-  var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' +
+  var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' + dpSwitch('fin') +
     '<div class="field"><label>' + tr('Period') + '</label><select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select></div>' +
     (DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
     '<div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</div>' +
@@ -135,7 +143,7 @@ function openFinanceDept(){
     (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="fdCsv" type="button">' + tr('Download this summary as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="fdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html); dpDash(ov);
+  var ov = openSheet(html); dpDash(ov); dpSwitchWire(ov, 'fin');
   ov.querySelector('#fdClose').addEventListener('click', closeModal);
   ov.querySelector('#fdPeriod').addEventListener('change', function(){ DP.period = this.value; closeModal(); openFinanceDept(); });
   var fr = ov.querySelector('#fdFrom'), tt = ov.querySelector('#fdTo');
@@ -304,7 +312,7 @@ function openEmployeesSheet(){
 }
 function openEmployeeProfile(id){
   var u = dpUser(id); if(!u) return;
-  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (secRoleNow() === 'hr' && ['owner', 'manager', 'hr', 'finance'].indexOf(u.role) < 0) || (State.session && State.session.userId === u.id && false);
+  var canEdit = isOwner() || (isManagerOrOwner() && u.role !== 'owner' && u.role !== 'manager') || (secRoleNow() === 'hr' && ['owner', 'manager', 'hr', 'finance', 'accountant'].indexOf(u.role) < 0) || (State.session && State.session.userId === u.id && false);
   var h = dpHr(u), year = new Date().getFullYear(), ro = canEdit ? '' : ' disabled';
   var bal = ['annual', 'sick', 'family'].map(function(k){ var b = dpLeaveBalance(u, k, year); return tr(DP_LEAVE_TYPES[k]) + ': ' + b.left + ' ' + tr('days left of') + ' ' + b.entitled; }).join(' · ');
   var html = '<div class="sheet-head"><h2>' + esc(u.name) + '</h2></div><div class="banner" style="display:block;">' + esc(dpRoleLabel(u)) + (u.employeeNo ? ' · ' + esc(u.employeeNo) : '') + '<br>' + esc(bal) + '</div>' +
@@ -501,14 +509,14 @@ function openHrSettingsSheet(){
   try{
     var _had = handleDrawerAction;
     handleDrawerAction = function(key){
-      if(key === 'dept-fin'){ openFinanceDept(); return; }
+      if(key === 'dept-fin'){ openMoneyDept(); return; }
       if(key === 'dept-hr'){ openHrDept(); return; }
       return _had(key);
     };
     var _mrh = menuRowsHtml;
     menuRowsHtml = function(){
       var html = _mrh(), mgr = dpCanHr(), hr = drawerRowHtml('dept-hr', DEPT_ICON_HTML('hr'), mgr ? 'HR department' : 'My leave and attendance', dpHrBadge());
-      var fin = dpCanFin() ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance department', null) : '';
+      var fin = (dpCanFin() || dpCanAcct()) ? drawerRowHtml('dept-fin', DEPT_ICON_HTML('finance'), 'Finance and Accounting', null) : '';
       return '<div class="drawer-sub">Departments</div>' + fin + hr + html;
     };
     // approved leave shows on the calendar for managers
