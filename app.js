@@ -20474,7 +20474,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.262';
+var APP_VERSION = '2026.10.263';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -20792,6 +20792,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.263', items:[
+    'The whole app now uses the same lettering as the side menu.'
+  ] },
   { v:'2026.10.262', items:[
     'Colour and contrast upgrade across the app: deeper backgrounds, brighter cards and buttons, white text, coloured figures and stronger icons.'
   ] },

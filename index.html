@@ -1900,6 +1900,12 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body #content .dkd .stats .stat:nth-child(4n+2){ border-top-color:#3DB8FF; background:linear-gradient(155deg,rgba(30,140,235,.42),rgba(4,52,80,.82)); }
   html body #content .dkd .stats .stat:nth-child(4n+3){ border-top-color:#FFC93C; background:linear-gradient(155deg,rgba(225,160,10,.40),rgba(76,50,2,.82)); }
   html body #content .dkd .stats .stat:nth-child(4n){ border-top-color:#FF7B93; background:linear-gradient(155deg,rgba(230,60,105,.38),rgba(78,14,36,.82)); }
+  /* ===== ONE LETTERING: every screen reads like the side menu (bold, clean Inter). Brand lettering and secret codes keep their own. ===== */
+  html body .app, html body .overlay, html body .drawer, html body #posRoot, html body .authscreen, html body #appSidebar{ font-family:var(--font-sans); font-weight:600; }
+  html body button, html body input, html body select, html body textarea:not([style*="monospace"]):not(#lcKey):not(#nbIn){ font-family:var(--font-sans); font-weight:600; }
+  html body .app h1, html body .app h2, html body .app h3, html body .overlay h1, html body .overlay h2, html body .overlay h3, html body .authscreen h2, html body .authscreen h3, html body #posRoot h2, html body #posRoot h3, html body .display, html body .xp-h, html body .num, html body .dkd-h, html body .ac-h{ font-family:var(--font-sans) !important; font-weight:700; }
+  html body .num{ font-variant-numeric:tabular-nums; }
+  html body #appSidebar .sidebar-head h2, html body .drawer .sidebar-head h2, html body .drawer-head h2{ font-family:var(--font-head) !important; }
   html.hc body .app, html.hc body .drawer, html.hc body .overlay .sheet{ --text:#FFFFFF; --text-muted:#FFFFFF; --border:#BFFFE4; }
 </style>
 
@@ -1985,4 +1991,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.262"></script>
+<script src="app.js?v=2026.10.263"></script>
