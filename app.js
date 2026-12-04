@@ -20870,7 +20870,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.281';
+var APP_VERSION = '2026.10.282';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21188,6 +21188,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.282', items:[
+    'The footer now reads A product of Mula Pride Technologies'
+  ] },
   { v:'2026.10.281', items:[
     'On computers the dashboard circle graphs are bigger, and their colours are brighter'
   ] },
