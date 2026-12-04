@@ -363,10 +363,6 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .authbrand .slogan{ font-size:11px; }
   .slogan-sub{ display:block; font-style:normal; font-weight:700; font-size:.82em; letter-spacing:.06em; opacity:.92; white-space:nowrap; }
   .regpage .reg-slogan .slogan-sub{ margin-top:3px; letter-spacing:.2em; }
-  /* "A member of Mula Pride Technologies" under the slogan: bold red, with the small Mula Pride mark */
-  .slogan-sub.slogan-member{ display:flex; text-align:left; align-items:center; gap:5px; color:#FF3B47; font-weight:800; font-size:.86em; letter-spacing:.02em; opacity:1; white-space:normal; line-height:1.25; margin-top:2px; }
-  .slogan-sub.slogan-member::before{ content:''; flex:none; width:15px; height:15px; border-radius:50%; background:url(data:image/webp;base64,UklGRsAIAABXRUJQVlA4WAoAAAAQAAAANwAANwAAQUxQSIcBAAABgOPatqvm/PeonL/onTvmQYmoYCyINg3A8gziVLLrnFNnuX3hHnJ41+4jgoHbRoqamWOG2e4XMA1TAJCXGydXX570X1cnjXIOoGAwF5kF1moHr4ETCa8HtTXAZnPIArvdl5FrDCJDiYSRa3/p7gJ2jqXF1g8Zg3AKEiL50yrOutAA1RvSC2dCPHlTBcxMmy3ukZO3n745ubcIO0NunjJGzkWMPN2EnZqlJ3rOjedTaUoYlF4ZmIDA19LEHTKsPw8zTTyvIxtPs3A6zFRxumDGwmKfnsnw3IcdywqDpJMEVkYiy/JHiUxIlMc8ywCL9vhG6bZpw8Jg+1ckrUR+t2EsuvRMjGcXFqtvo+vTrn5bBeocZPJgHTgWn15ejpG/UtJL+JqXI1WI5SaDhgKbx1o6vqZoSHj9raVvRyUc/x16M3qb6B1I73vT+771/ie9/1etXijWJ716qFd/9eq9Wvui156ptZ9q7bWeP1DzI2r+R81vqfk7NT+p5l/V/LKWP/8b/QG1/gcAAFZQOCASBwAAEB8AnQEqOAA4AD41FIhDIiEhG/1WACADRLYAZoIX/o/c/yM9jumv1f74fkNxsBAuuD9Z90HaA8wD9QP8R+kH6gfDN+s3uA8wH7Vekz+wHuP9AD9R//n2B/oEfsB6Y/7S/BJ+1P7P/AZ+yH/frX3Kr6CklXC/TP9f/QPNjvB9Q/iU3wzj39D/0XG79dNZToAeIT9O+cr6O9gb+Y/1z/l+ud67P279kL9nx1bJCHefUHqzwlGaJwTbde7yCDTdP+bdI5zoPBE3k6aTXxaqYLszTcEdDdD2dX4chgJrhGO71k0K7+PmfMaASUSWvSgDfhS6kBNORn1TQbvfPWqsd2iSp2AA/v98H7w4DmfPsnmZ/2VnfjDaAmDRw82Ynszw7aDn2HHjQCe5FybYHpCqCIOw3PREPN1tTZYtn+sOVuPmnigrHfHXM3DttwkmU/j2xV08x0bKMDJDT4TB4OP1TEcwUQsInKYEkCBgSqeEGmgQilUP83TJevVz+opkkzfzP/+kyQ/gXjtB/rKKnnRu4UhKUiXAmrY825e+j/8H0Hq5jhOg7xgRQysBvLaNDR3QmIm/qsFsNJdSaWLxRJpuXr/Aa+8ZMQSudfcU04MESMsJogcRhTl6QvFulawlLj5QwPFQqWRl98X5dy0EeCjv28wxyK4Nme5oVOltrkjivxr5BqG5X/n8xvceWZiK8wLRrtTVCTFy+ZpJVokdlk+J7SScGJT7Xtn2OBvQJgq/k7ujyJJ/QYO4AaAe/4vKP6EUZCTucb8uX6u38E4yximan99f42Iallivcy33skl/OrtpPeVf0Tu5BbYSExEzgoL7VNy2lXrJ0Y2gypsfBs5tYLNThAcBeHozH1M9uhdOZYHCG/dk9h9a+f9eSczL0RILDtPNrx2O/axH29O9l2BavPo7+9kVSzCrr5iPJCrXaeyT1VAWT7ddEniOd3l6XVbAbW5fD0qer4kMeJW3mVXKWeRJzsFI7PwKbpJNNBuigwQmUsznO6+3fQ+4Yyk2uH7z17nAisTpmwObPyC1sWYGH1zt/Vpk0ncxyjXgSo7eyptL5yB/8CMbNSqAnoGLaGqvZhTDDwUSof5Z7v4T4F78frMF9UGm8eOSuFsAFljcqvZolukYYi1Whu/48ja4/2ny0nmLHtRz56p8/oRIuoXRegDmm/f0/cfKzhEnLKyZdnYokY8MLa3zSkkcSVLO1Dr2aBYLwpYMidnc/AtcOhA1OnUS0nIhVbInv762x7V+bZJrT5eD3zecLQQDMYM9B6tu+qTsKPwM6SMFdvr3SxeJSBLW2R5IDRTmFGnOFRS8iTCqHCT69keo8dKy+iPifq88Fkg8KBD2X43KbzUTsPozv+PJpBJ+j3ti8pGpcrkhYZww5Uj7WjUSixjI09KUrDLfPkhfBNM15f/lwFAFwaDVghb0IQItqe6T7fyQPNCuNOaqS4tYb1eN8N1BR8lZ+z0lAu24LU1tqPKMx8zvEts5v/z2wT6Tj7pzZyqI5PvfkTEom6LR8Uf4B6nMm0+/KlttEWdjB52I9s+MU92GIZt+xEbOpZDp9QvDTNgHnwG47Wv2i//Bqwkbt6X21XHI/3mZY9BlQrlsvwscYf5K775unWdA6VRP+xGqFopC3qm+3nrrfouf14BRuqrkmomzoBuOR3rbp8wuLj3XR2rEB3JC6zPO8Wihq7Po7bW4bGY/ShYegArVSuTkRukZDrJYQvNy/dniKzVeuMorMNRrffxJdZss34yO7QBx60KW1awhy5YQsxNic3+Rci/MXxfwR0LsXw6X/on6TT2nqDlwbjxqDF6Kt1xlarhsnPEXRgSzFFHXI2Z87+F5jZjlBZASSey7jB8uLNcJ3lU6KK1TbenGCAybBh1KJfPwXCLdGMFsr9lITtLXuxYV2ri3jYhDlkfQaGwaeRBDWqzKvGvjfPELyQm/y1sO59eVCk/MJ//p2FShVU5cS3ji+Dc1ZjdNl+zBzsSifySA7Rq107U6G6hphGKm/KbgRwA99a8BklpzX4+z3JwZlVUAA5q7LduKpVxNWv98p0QV/ktEevEnOBwpdi+eOqzuxEslI/mb3645Q5X0vrxT8kC3ILaYiQ0ks73IBMB7oCIrVXudu412gxJsGl//GY0oNFXU6uyJdzfhsSo/BUhh+AYaKwklkiUYqXwDrmsTZaIOtY2I+6weY6KB2cMXo53UQrs2xF183kdisScSnRTVSlBQg4SeXXbLQIsCwvEJ5aJsLoXme5OPYNd1zMh7hPCwtYHpNoXb4OaKGPu3xAzwX/BI2taMHG1NOTOyl7nK1EqE0UtAa39JtOx3BTvQe3yvK//vfELeEW9+gM7Y5x5UuDEgLVBhpgCfxzFwR3mYw/8T4UIORKyDpL4si6m46RZTBSAAgPwVkwSv+ggAAAAAAA==) center/cover no-repeat; }
-  .regpage .reg-slogan .slogan-sub.slogan-member{ justify-content:flex-start; letter-spacing:.04em; }
   .topbar .shopdate{ font-size:11.5px; opacity:0.78; margin-top:1px; }
   .todaypill{
     background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.22);
@@ -1993,7 +1989,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
       <div class="shopmeta">
         <div class="shopname" id="shopNameEl" translate="no">Pesa</div>
         <div id="shopWelcomeEl" style="font-size:13px;font-weight:700;color:#F2C25A;line-height:1.3;">We are glad you are here.</div>
-        <div class="slogan" id="shopSloganEl">Your Mula, Your Pride<span class="slogan-sub slogan-member">A member of Mula Pride Technologies</span></div>
+        <div class="slogan" id="shopSloganEl">Your Mula, Your Pride</div>
         <div class="shopdate" id="shopDateEl"></div>
         <div id="syncBadgeSlot"></div>
       </div>
@@ -2039,4 +2035,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.277"></script>
+<script src="app.js?v=2026.10.278"></script>

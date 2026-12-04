@@ -1918,7 +1918,7 @@ function resetAccountsForEmail(email){
 
 function renderForgotHtml(){
   return '<div class="authcard">' +
-    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1>'+tr('Forgot password')+'</h1><div class="slogan">Your Mula, Your Pride<span class="slogan-sub slogan-member">A member of Mula Pride Technologies</span></div><p>'+tr('Enter the email address on your account and we will send you a 6-digit reset code.')+'</p></div>' +
+    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1>'+tr('Forgot password')+'</h1><div class="slogan">Your Mula, Your Pride</div><p>'+tr('Enter the email address on your account and we will send you a 6-digit reset code.')+'</p></div>' +
     '<div class="authbox">' +
       '<div id="fpStep1">' +
         '<div class="field"><label>'+tr('Email address')+'</label><input id="fpEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>' +
@@ -2442,7 +2442,7 @@ function showBioLock(){
   var u = State.session && bioUser(State.session.userId); if(!u){ return; }
   appEl.style.display = 'none'; authEl.style.display = 'flex';
   var company = State.company || {};
-  authEl.innerHTML = '<div class="authcard"><div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1>'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'</h1><div class="slogan">Your Mula, Your Pride<span class="slogan-sub slogan-member">A member of Mula Pride Technologies</span></div></div>' +
+  authEl.innerHTML = '<div class="authcard"><div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1>'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'</h1><div class="slogan">Your Mula, Your Pride</div></div>' +
     '<div class="authbox" style="text-align:center;">' +
       '<div class="avatar" style="margin:0 auto 8px;width:54px;height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;background:var(--surface-3);color:var(--primary-dim);">'+esc(initials(u.name))+'</div>' +
       '<div style="font-weight:800;font-size:17px;">'+esc(u.name)+'</div><div style="color:var(--text-muted);font-size:13px;margin-bottom:14px;">'+tr('Pesa is locked')+'</div>' +
@@ -6105,7 +6105,7 @@ function showAuthScreen(view){
 function renderSignedOutHtml(){
   var company = State.company || {};
   return '<div class="authcard">' +
-    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1 style="display:inline-flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'<button type="button" class="bizdel" data-erase-ws="'+esc(WS.id)+'" aria-label="'+esc(tr('Erase this business without a password'))+'" title="'+esc(tr('Erase this business without a password'))+'" style="width:38px;height:38px;border-radius:12px;">'+ICONS.trash+'</button></h1><div class="slogan">Your Mula, Your Pride<span class="slogan-sub slogan-member">A member of Mula Pride Technologies</span></div><p>'+tr('You have been logged out.')+'</p></div>' +
+    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1 style="display:inline-flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'<button type="button" class="bizdel" data-erase-ws="'+esc(WS.id)+'" aria-label="'+esc(tr('Erase this business without a password'))+'" title="'+esc(tr('Erase this business without a password'))+'" style="width:38px;height:38px;border-radius:12px;">'+ICONS.trash+'</button></h1><div class="slogan">Your Mula, Your Pride</div><p>'+tr('You have been logged out.')+'</p></div>' +
     '<div class="authbox">' +
       '<div class="actions"><button class="btn btn-primary btn-block" id="soLoginBtn">'+tr('Log in again')+'</button></div>' +
       otherBusinessesHtml(tr('Other businesses on this device')) +
@@ -6304,7 +6304,7 @@ function regHeroHtml(){
     '<h1 class="reg-sr">'+tr('Register your business')+'</h1>' +
     '<div class="reg-brand"><span class="brandmark reg-logo" role="img" aria-label="Pesa Retail Namibia"></span>' +
       '<div><div class="reg-pesa">Pesa Retail</div><div class="reg-nam">Namibia</div></div></div>' +
-    '<div class="reg-slogan">Your Mula, Your Pride<span class="slogan-sub slogan-member">A member of Mula Pride Technologies</span></div>' +
+    '<div class="reg-slogan">Your Mula, Your Pride</div>' +
     REG_MAP_SVG +
     '<svg class="reg-wave" viewBox="0 0 440 38" preserveAspectRatio="none" aria-hidden="true">' +
       '<path d="M0 38V20C90 -6 200 4 290 20S410 34 440 12V38Z" fill="#F4FFFA"/>' +
@@ -6557,7 +6557,7 @@ function openInviteSheet(u){
 var _empFails = 0, _empUntil = 0, empSignupActive = false;
 function renderEmployeeSignupHtml(){
   var company = State.company || {};
-  return '<div class="authcard"><div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1>'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'</h1><div class="slogan">Your Mula, Your Pride<span class="slogan-sub slogan-member">A member of Mula Pride Technologies</span></div><p>'+tr('New employee sign up')+'</p></div>' +
+  return '<div class="authcard"><div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1>'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'</h1><div class="slogan">Your Mula, Your Pride</div><p>'+tr('New employee sign up')+'</p></div>' +
     '<div class="authbox"><div id="empBox"></div><div style="text-align:center;margin-top:12px;"><button class="btn btn-ghost" id="empBack" type="button">'+tr('Back to sign in')+'</button></div></div></div>';
 }
 function wireEmployeeSignup(root){
@@ -7665,7 +7665,7 @@ function renderLoginHtml(){
     '</button>';
   }).join('');
   return '<div class="authcard">' +
-    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1 style="display:inline-flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'<button type="button" class="bizdel" data-erase-ws="'+esc(WS.id)+'" aria-label="'+esc(tr('Erase this business without a password'))+'" title="'+esc(tr('Erase this business without a password'))+'" style="width:38px;height:38px;border-radius:12px;">'+ICONS.trash+'</button></h1><div class="slogan">Your Mula, Your Pride<span class="slogan-sub slogan-member">A member of Mula Pride Technologies</span></div><p>'+tr('Sign in to continue')+'</p></div>' +
+    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1 style="display:inline-flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'<button type="button" class="bizdel" data-erase-ws="'+esc(WS.id)+'" aria-label="'+esc(tr('Erase this business without a password'))+'" title="'+esc(tr('Erase this business without a password'))+'" style="width:38px;height:38px;border-radius:12px;">'+ICONS.trash+'</button></h1><div class="slogan">Your Mula, Your Pride</div><p>'+tr('Sign in to continue')+'</p></div>' +
     '<div class="authbox">' +
       '<div class="section-title">'+tr('Who’s working?')+'</div>' +
       (tiles || '<div class="banner">'+ICONS.warn+'<span>'+tr('No staff accounts yet.')+'</span></div>') +
@@ -14962,7 +14962,7 @@ function renderSidebar(){
     }
   }catch(e){}
   var html = '<div class="app-watermark" aria-hidden="true"></div>' +
-    '<div class="sidebar-head"><div class="drawer-logo" aria-hidden="true" title="Pesa Retail Namibia"></div><div style="flex:1;min-width:0;"><h2 style="margin:0;">Pesa Retail Namibia</h2><div class="slogan">Your Mula, Your Pride<span class="slogan-sub slogan-member">A member of Mula Pride Technologies</span></div></div></div>' +
+    '<div class="sidebar-head"><div class="drawer-logo" aria-hidden="true" title="Pesa Retail Namibia"></div><div style="flex:1;min-width:0;"><h2 style="margin:0;">Pesa Retail Namibia</h2><div class="slogan">Your Mula, Your Pride</div></div></div>' +
     menuRowsHtml();
   if(el._sbHtml !== html){   // only rebuild the menu when it actually changed (it rarely does)
     el.innerHTML = html; el._sbHtml = html;
@@ -18267,7 +18267,7 @@ function openVatSummarySheet(){
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var dlSvg = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#F2C25A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
   var html = VS_CSS + '<div class="vs-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="vs-top"><img src="' + logo + '" alt="" draggable="false"><div><div class="vs-word">Pesa</div><div class="vs-tag">' + tr('Your Mula, Your Pride') + '<span class="slogan-sub slogan-member">A member of Mula Pride Technologies</span></div></div></div>' +
+    '<div class="vs-top"><img src="' + logo + '" alt="" draggable="false"><div><div class="vs-word">Pesa</div><div class="vs-tag">' + tr('Your Mula, Your Pride') + '</div></div></div>' +
     '<div class="vs-card">' +
     '<div class="vs-head"><span class="vs-pct"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#F2C25A" stroke-width="2.6" stroke-linecap="round"><path d="M18 5L6 19"/><circle cx="7.5" cy="7.5" r="2.4"/><circle cx="16.5" cy="16.5" r="2.4"/></svg></span><h2>NamRA VAT summary</h2></div>' +
     '<div class="vs-info"><span class="ic"><svg viewBox="0 0 48 48" width="44" height="44"><rect x="9" y="5" width="26" height="36" rx="5" fill="rgba(255,255,255,.1)" stroke="#7CF0C4" stroke-width="2"/><path d="M15 15h14M15 21h14" stroke="#7CF0C4" stroke-width="2.2" stroke-linecap="round"/><text x="22" y="34" text-anchor="middle" font-size="10" font-weight="800" fill="#EAFBF3" font-family="Arial,sans-serif">VAT</text><circle cx="35" cy="35" r="9" fill="#2BD4A0"/><path d="M31 35l3 3 6-6" stroke="#F2C25A" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
@@ -20685,7 +20685,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.277';
+var APP_VERSION = '2026.10.278';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21003,12 +21003,13 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.278', items:[ 'The red line under the Your Mula, Your Pride slogan is removed from the app, the website and the ad video' ] },
   { v:'2026.10.277', items:[ 'The dashboard now has a Risk analysis and a Risk management card for the owner and managers, worked out from your own records' ] },
   { v:'2026.10.276', items:[ 'On phones the side menu is slimmer and covers about half of the screen' ] },
   { v:'2026.10.275', items:[ 'On phones the dashboard tiles are smaller, so more of the dashboard shows on one screen' ] },
   { v:'2026.10.274', items:[ 'The Pesa ad video now has a spoken presentation that explains each slide, with soft piano in the background, in place of the song' ] },
   { v:'2026.10.273', items:[
-    'Under the Your Mula, Your Pride slogan, (Retail Automated System) is replaced by A member of Mula Pride Technologies, in bold red with the small Mula Pride mark, on the sign in and sign up pages, the menu and the top bar, and on the sales website. On a phone the Pesa Retail name, the logo and the coat of arms on the sign up page no longer touch'
+    'The line under the Your Mula, Your Pride slogan was changed'
   ]},
   { v:'2026.10.272', items:[
     'The Pesa wet stamp now reads Pesa Namibia CC.'

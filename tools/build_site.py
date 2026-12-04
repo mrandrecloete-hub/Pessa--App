@@ -15,7 +15,7 @@ else:
     head, body = src.split('<!--BODY-->')
     head = head.replace('{{SITE}}', './').replace('{{APP}}', '../')
     body = body.replace('{{SITE}}', './').replace('{{APP}}', '../')
-    desc = 'Pesa is the retail till, stockroom and books in one app, made in Namibia, a member of Mula Pride Technologies. Sell, keep stock, record credit, print invoices and see your VAT summary. Works offline. 14 days free.'
+    desc = 'Pesa is the retail till, stockroom and books in one app, made in Namibia. Sell, keep stock, record credit, print invoices and see your VAT summary. Works offline. 14 days free.'
     page = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
             '<meta name="description" content="' + desc + '">\n'
