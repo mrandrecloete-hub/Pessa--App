@@ -2054,7 +2054,6 @@ function openChangePasswordSheet(){
   });
 }
 function wireAccountSection(ov){
-  var lo = ov.querySelector('#acctLogoutBtn'); if(lo) lo.addEventListener('click', logout);
   var cp = ov.querySelector('#acctChangePwBtn'); if(cp) cp.addEventListener('click', function(){ closeModal(); openChangePasswordSheet(); });
   try{ wireBioBox(ov); }catch(e){}
   var ac = ov.querySelector('#acctCompat'); if(ac) ac.addEventListener('click', function(){ closeModal(); openCompatSheet(); });
@@ -14932,7 +14931,6 @@ function accountSectionHtml(){
     '<div class="staffrow" style="padding:4px 0 14px;">' +
       '<div class="avatar" style="width:34px;height:34px;border-radius:9px;background:var(--surface-3);display:flex;align-items:center;justify-content:center;color:var(--primary-dim);font-weight:700;font-size:12px;flex-shrink:0;">'+esc(initials(u.name||''))+'</div>' +
       '<div class="main"><div class="n">'+esc(u.name||'')+'</div><div class="e">'+esc(tr(ROLE_LABELS[u.role]||''))+'</div></div>' +
-      '<button class="btn btn-ghost" id="acctLogoutBtn" type="button">'+tr('Log out')+'</button>' +
     '</div>' +
     '<div class="actions" style="margin:-6px 0 12px;"><button class="btn btn-ghost btn-block" id="acctChangePwBtn" type="button">'+tr('Change password / PIN')+'</button></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="acctDisplay" type="button">'+tr('Text size and contrast')+'</button></div>' +
@@ -14985,6 +14983,7 @@ function openMenuHub(hk){
   ov.querySelector('#mhClose').addEventListener('click', closeModal);
   ov.querySelectorAll('[data-drawer-row]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-drawer-row'); closeModal(); setTimeout(function(){ handleDrawerAction(k); }, 180); }); });
 }
+var LOGOUT_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>';
 function menuRowsHtml(){
   var allowedTabs = State.session ? roleTabs(State.session.role) : ['dashboard','sell','stock','credit','invoices','reports','expenses','till'];
   var rows = '';
@@ -15010,6 +15009,7 @@ function menuRowsHtml(){
   rows += '<div class="drawer-sub">More</div>';
   rows += drawerRowHtml('bio', BIO_ICON, 'Fingerprint or face');
   rows += drawerRowHtml('settings', GEAR_ICON_SMALL, 'Settings', pfDue() ? '!' : null);
+  rows += drawerRowHtml('logout', LOGOUT_ICON, 'Log out');
   rows += comingSoonHtml();
   return rows;
 }
@@ -15031,6 +15031,7 @@ function handleDrawerAction(key){
   if(key.indexOf('hub-') === 0) openMenuHub(key);
   else if(key==='settings') openSettingsSheet();
   else if(key==='bio') openBioSheet();
+  else if(key==='logout') logout();
   else if(key==='pay') openPaySheet();
   else if(key==='pesaad') openPesaAdSheet();
   else if(key==='tab-me') setTab('me');
@@ -19035,8 +19036,8 @@ var LESSONS = [
       steps:['Find your name on the Who’s working list and tap it.','Owners and Managers type their password. Cashiers type their four digit PIN.','Tap Unlock, or press Enter.','If it says incorrect, try again carefully. If you have forgotten it, ask the Owner or a Manager to reset it in Settings, Team.'],
       tip:'Only active staff appear on the list. A person who has been deactivated cannot sign in.' },
     { title:'Logging out', text:'Log out when you hand the phone to someone else, or when you finish for the day.',
-      where:'Settings → Account → Log out',
-      steps:['Tap the gear icon at the top right.','Under Account, tap Log out.','Tap Log out again to confirm.','You see the logged out screen with two choices: Log in again, and Sign up or register as new user.'],
+      where:'Menu → Log out',
+      steps:['Open the menu.','Tap Log out, right under Settings.','Tap Log out again to confirm.','You see the logged out screen with two choices: Log in again, and Sign up or register as new user.'],
       tip:'Logging out does not delete anything. Your shop information stays safe on the device.' },
     { title:'More than one business on one device', text:'One phone can hold several businesses. Each business is completely separate, with its own products, sales, customers and staff.',
       where:'Logged out screen → Sign up / register as new user',
@@ -20871,7 +20872,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.284';
+var APP_VERSION = '2026.10.285';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21189,6 +21190,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.285', items:[
+    'Log out is now in the menu, right under Settings'
+  ] },
   { v:'2026.10.284', items:[
     'On phones the dashboard sections are smaller: today, team and calendar, overview, risk analysis and the sales graph'
   ] },

@@ -5,7 +5,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   await require('./biz_boot.js')(p,{demo:true});
   const rows=()=>p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return [...d.querySelectorAll('.drawer-row')].map(e=>({ k:e.getAttribute('data-drawer-row'), t:e.textContent.trim().replace(/\s+/g,' '), icon:!!e.querySelector('.ico img, .ico svg') })); });
   let r=await rows(); const keys=r.map(x=>x.k);
-  ck('the owner menu is much shorter (was about 30 rows)', r.length<=18, r.length);
+  ck('the owner menu is much shorter (was about 30 rows)', r.length<=20, r.length);
   ck('related features are grouped into five pages', ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].every(k=>keys.includes(k)));
   ck('the grouped features are no longer in the main list', ['suppliers','pos','wastage','stocktake','vat','accountant','branches','pay','pesaad','smart','agent','bizhub','insights','tab-team','tab-reconcile'].every(k=>!keys.includes(k)));
   ck('everyday rows stay where they were', ['inbox','tab-dashboard','tab-sell','tab-stock','tab-credit','tab-invoices','tab-reports','tab-expenses','tab-till','terminal','settings'].every(k=>keys.includes(k)));
