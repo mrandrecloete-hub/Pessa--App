@@ -13915,13 +13915,111 @@ function repListHtml(){
 function reportsHelpHtml(){
   return '<div class="rep-note">'+tr('A report for each finished month is filed here automatically when the owner or a manager opens Pesa. Months with no sales or expenses are skipped, and only the latest 24 months are filed at first. Pesa cannot rebuild records from before it was used. Each saved report keeps its figures even if sales or products are changed later. Customer credit and stock are counted as at the day the report was filed.')+'</div>';
 }
+/* ---- loan ready business report: a few months of records in one PDF for a lender. Owner only. Reads the books engine, changes nothing. ---- */
+async function loanReportData(months){
+  var G = await acctGather(), B = acctBuild(G), now = new Date(), rows = [];
+  function key(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  for(var i = months - 1; i >= 0; i--){
+    var a = new Date(now.getFullYear(), now.getMonth() - i, 1), z = i === 0 ? now : new Date(now.getFullYear(), now.getMonth() - i + 1, 0);
+    var from = key(a), to = key(z), has = B.journals.some(function(j){ return j.kind !== 'OPEN' && j.date >= from && j.date <= to; });
+    var pl = acctView(G, B, from, to).pl;
+    rows.push({ from:from, to:to, label:a.toLocaleDateString('en-GB', { month:'short', year:'numeric' }) + (i === 0 ? ' (so far)' : ''), part:i === 0, has:has,
+      sales:pl.revenue / 100, cogs:pl.cogs / 100, expenses:(pl.opex + pl.wastage) / 100, net:pl.net / 100 });
+  }
+  var start = rows[0].from, end = rows[rows.length - 1].to, whole = acctView(G, B, start, end);
+  var used = rows.filter(function(r){ return r.has; }), full = used.filter(function(r){ return !r.part; });
+  function sum(list, k){ return list.reduce(function(t, r){ return t + r[k]; }, 0); }
+  var pay = {}, days = {}, count = 0;
+  State.sales.forEach(function(x){
+    var d = acctDK(x.createdAt); if(d < start || d > end) return;
+    if(x.total > 0){ days[d] = 1; count++; }
+    salePayParts(x).forEach(function(q){ pay[q.method] = (pay[q.method] || 0) + q.amount; });
+  });
+  var stock = 0, noCost = 0;
+  State.products.forEach(function(p){ var q = Number(p.stockQty) || 0; if(p.isMock || q <= 0) return; if(Number(p.costPrice) > 0) stock += q * p.costPrice; else noCost++; });
+  var late = lateCustomers().reduce(function(t, c){ return t + Math.max(0, c.balance || 0); }, 0);
+  return { months:months, rows:rows, start:start, end:end, shop:G.shopName, vatNumber:G.vatNumber, vatVendor:G.vatVendor,
+    sales:sum(rows, 'sales'), cogs:sum(rows, 'cogs'), expenses:sum(rows, 'expenses'), net:sum(rows, 'net'),
+    recorded:used.length, full:full.length, avgSales:full.length ? sum(full, 'sales') / full.length : null, avgNet:full.length ? sum(full, 'net') / full.length : null,
+    saleCount:count, saleDays:Object.keys(days).length, pay:pay, stock:stock, noCost:noCost, owed:G.customersOwed / 100, late:late, owing:G.suppliersOwed / 100,
+    checks:whole.checks.filter(function(c){ return c.level === 'warn' || c.level === 'fail'; }).map(function(c){ return c.text; }) };
+}
+function loanReportPdf(D){
+  var JS = getJsPDF(), doc = new JS({ unit:'mm', format:'a4' }), y = 18, L = 14, R = 196;
+  function room(h){ if(y + h > 282){ doc.addPage(); y = 18; } }
+  function font(size, bold){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(20, 30, 26); }
+  function text(t, size, bold){ font(size || 10, bold); doc.splitTextToSize(String(t), R - L).forEach(function(line){ room(6); doc.text(line, L, y); y += (size || 10) * 0.46; }); y += 1.2; }
+  function head(t){ room(20); y += 4; text(t, 12.5, true); doc.setDrawColor(10, 110, 80); doc.setLineWidth(0.5); doc.line(L, y - 3, R, y - 3); y += 2.5; }
+  function pair(a, b){ room(7); font(10); doc.text(a, L, y); font(10, true); doc.text(String(b), R, y, { align:'right' }); y += 6; }
+  var nice = function(k){ return fmtDateNice(k + 'T00:00:00'); };
+  text(D.shop, 18, true); text('Business report for finance applications', 12, true);
+  text('Period: ' + nice(D.start) + ' to ' + nice(D.end) + (D.vatNumber ? '    VAT number: ' + D.vatNumber : ''));
+  text('Prepared in Pesa on ' + fmtDateNice(new Date().toISOString()) + ' by ' + ((State.session && State.session.name) || 'the owner') + '.');
+  head('Summary');
+  pair('Sales in the period' + (D.vatVendor ? ' (without VAT)' : ''), fmtMoney(D.sales));
+  pair('Net profit or loss in the period', fmtMoney(D.net));
+  pair('Average sales per full month with records', D.avgSales == null ? 'No full month yet' : fmtMoney(D.avgSales));
+  pair('Average profit or loss per full month with records', D.avgNet == null ? 'No full month yet' : fmtMoney(D.avgNet));
+  pair('Months with records', D.recorded + ' of ' + D.months);
+  pair('Sales recorded, and days with sales', D.saleCount + ' sales on ' + D.saleDays + ' days');
+  head('Month by month');
+  var cols = [L, 82, 111, 140, 168];
+  function line(v, bold){ room(7); font(9, bold); v.forEach(function(t, i){ if(i === 0) doc.text(t, L, y); else doc.text(t, i === 4 ? R : cols[i] + 14, y, { align:'right' }); }); y += 5.6; }
+  line(['Month', 'Sales', 'Cost of goods', 'Expenses', 'Profit or loss'], true);
+  D.rows.forEach(function(r){ line(r.has ? [r.label, fmtMoney(r.sales), fmtMoney(r.cogs), fmtMoney(r.expenses), fmtMoney(r.net)] : [r.label, 'No records', '', '', '']); });
+  line(['Total', fmtMoney(D.sales), fmtMoney(D.cogs), fmtMoney(D.expenses), fmtMoney(D.net)], true);
+  text('Expenses include recorded wastage.', 8.5);
+  head('How customers paid');
+  var names = { cash:'Cash', card:'Card', wallet:'Mobile wallet', credit:'Credit' }, keys = Object.keys(D.pay);
+  if(!keys.length) text('No sales recorded in the period.');
+  keys.forEach(function(k){ pair(names[k] || 'Other', fmtMoney(D.pay[k])); });
+  head('Position on the day of this report');
+  pair('Stock on hand at cost price', fmtMoney(D.stock));
+  if(D.noCost) text(D.noCost + ' product(s) in stock have no cost price and are not counted.', 8.5);
+  pair('Customers owe the business', fmtMoney(D.owed));
+  pair('Of which late', fmtMoney(D.late));
+  pair('The business owes suppliers', fmtMoney(D.owing));
+  head('Points to check in these records');
+  if(!D.checks.length) text('The automatic checks raised no warnings. This does not mean the records are complete or correct.');
+  D.checks.forEach(function(c, i){ text((i + 1) + '. ' + c, 9.5); });
+  head('Important');
+  text('These figures come only from records entered into Pesa by the business. They have not been audited or checked by an accountant, and Pesa has not verified them. Money in bank accounts and loans not recorded in Pesa are not shown. This report does not promise that finance will be granted.', 9.5);
+  room(32); y += 14; font(10); doc.line(L, y, 90, y); doc.line(120, y, R, y); y += 5; doc.text('Owner name and signature', L, y); doc.text('Date', 120, y);
+  var n = doc.getNumberOfPages();
+  for(var p = 1; p <= n; p++){ doc.setPage(p); font(8); doc.text(D.shop + '    Page ' + p + ' of ' + n, R, 291, { align:'right' }); }
+  return doc;
+}
+function openLoanReportSheet(){
+  if(!isOwner()) return toast(tr('Only the owner can do this'));
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Loan ready report') + '</h2></div>' +
+    '<div class="banner" style="display:block;">' + tr('One PDF for a bank or lender: your sales, costs, profit, stock and debts from your Pesa records. It is not audited and does not promise a loan.') + '</div>' +
+    '<div class="field"><label for="lrMonths">' + tr('Period') + '</label><select id="lrMonths"><option value="6">' + tr('Last 6 months') + '</option><option value="12">' + tr('Last 12 months') + '</option></select></div>' +
+    '<div id="lrSum"></div><button class="btn btn-primary" id="lrGo" type="button" style="width:100%;">' + tr('Download PDF') + '</button>');
+  var sel = ov.querySelector('#lrMonths'), box = ov.querySelector('#lrSum');
+  function row(l, v){ return '<div class="tillrow"><span class="l">' + esc(l) + '</span><span class="v num">' + esc(v) + '</span></div>'; }
+  async function paint(){
+    var want = sel.value, D = await loanReportData(Number(want));
+    if(sel.value !== want) return;
+    box.innerHTML = '<div class="tillcard">' + row(tr('Months with records'), D.recorded + ' / ' + D.months) + row(tr('Sales'), fmtMoney(D.sales)) + row(tr('Net profit or loss'), fmtMoney(D.net)) +
+      row(tr('Stock at cost'), fmtMoney(D.stock)) + row(tr('Customers owe you'), fmtMoney(D.owed)) + '</div>' +
+      (D.recorded < D.months ? '<div class="banner" style="display:block;">' + tr('Some months have no records. A lender can see that, so keep recording every sale.') + '</div>' : '');
+  }
+  sel.addEventListener('change', paint); paint();
+  ov.querySelector('#lrGo').addEventListener('click', async function(){
+    if(!(await ensureJsPDF())) return toast(tr('The PDF tool is still loading. Try again in a moment.'));
+    var D = await loanReportData(Number(sel.value)), doc = loanReportPdf(D);
+    logAudit('other', 'report', null, 'Loan ready report prepared for ' + D.months + ' months');
+    saveGeneratedPdf(doc, 'business-report-' + D.end + '.pdf');
+  });
+}
 function renderReportsPage(){
   if(!State.ready.reports) return '<div class="empty">Loading…</div>';
   var f = State.repFilter || (State.repFilter = { year:'all', scope:'any' });
   var all = State.reports;
   var html = '<div class="rep-tools"><button class="btn btn-primary" id="repGenBtn" type="button">'+tr('Generate this month so far')+'</button>' +
     '<button class="btn btn-ghost" id="repFileBtn" type="button">'+tr('File a past month')+'</button>' +
-    '<button class="btn btn-accent" id="repCustomBtn" type="button">'+tr('Report for any dates')+'</button></div>';
+    '<button class="btn btn-accent" id="repCustomBtn" type="button">'+tr('Report for any dates')+'</button>' +
+    (isOwner() ? '<button class="btn btn-primary" id="repLoanBtn" type="button">'+tr('Loan ready report')+'</button>' : '') + '</div>';
   if(all.length === 0){
     html += '<div class="empty">'+ICONS.chartbar.replace('width="18" height="18"','width="26" height="26"')+'<div class="t">'+tr('No reports filed yet')+'</div>' +
       '<div class="s">'+tr('Monthly reports are saved here for your records, ready to download, print or share. The first ones are filed automatically once a month has finished and had sales or expenses.')+'</div></div>' + reportsHelpHtml();
@@ -13939,6 +14037,7 @@ function renderReportsPage(){
   return html;
 }
 function wireReportsPage(content){
+  var lr = content.querySelector('#repLoanBtn'); if(lr) lr.addEventListener('click', openLoanReportSheet);
   var g = content.querySelector('#repGenBtn'); if(g) g.addEventListener('click', generateInterimReports);
   var fb = content.querySelector('#repFileBtn'); if(fb) fb.addEventListener('click', openFileMonthSheet);
   var cb = content.querySelector('#repCustomBtn'); if(cb) cb.addEventListener('click', openCustomReportSheet);
@@ -20685,7 +20784,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.278';
+var APP_VERSION = '2026.10.279';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21003,6 +21102,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.279', items:[ 'New for the owner under Reports: a Loan ready report, one PDF of 6 or 12 months of sales, profit, stock and debts for a bank or lender' ] },
   { v:'2026.10.278', items:[ 'The red line under the Your Mula, Your Pride slogan is removed from the app, the website and the ad video' ] },
   { v:'2026.10.277', items:[ 'The dashboard now has a Risk analysis and a Risk management card for the owner and managers, worked out from your own records' ] },
   { v:'2026.10.276', items:[ 'On phones the side menu is slimmer and covers about half of the screen' ] },
