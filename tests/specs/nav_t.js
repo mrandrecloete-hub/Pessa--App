@@ -10,7 +10,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.waitForTimeout(500);
  const keys=await p.evaluate(()=>{ const t=window.__t, top=[...document.querySelectorAll('#appSidebar [data-drawer-row]')].map(e=>e.getAttribute('data-drawer-row')); return top.concat(...top.filter(k=>/^hub-/.test(k)).map(h=>t.menuHubItems(h).map(i=>i.k))); });
  ck('Log out is right under Settings, at the end of the menu', (await p.evaluate(()=>{ const r=[...document.querySelectorAll('#appSidebar [data-drawer-row]')]; return r.slice(-2).map(e=>e.getAttribute('data-drawer-row')).join(); }))==='settings,logout', keys);
- ck('Pesa account and ads holds Training and Setup guide', ['training','setup'].every(k=>keys.includes(k)) || (await p.evaluate(()=>window.__t.menuHubItems('hub-pesa').map(i=>i.k))).includes('setup'));
+ ck('Training and setup holds Training and Setup guide', ['training','setup'].every(k=>keys.includes(k)) || (await p.evaluate(()=>window.__t.menuHubItems('hub-help').map(i=>i.k))).includes('setup'));
  for(const k of ['audit','security','licence','helpsearch','display','compat','pilotform','legal','about']) ck('menu no longer lists '+k, !keys.includes(k));
  for(const k of ['tab-sell','tab-stock','inbox','tab-reports','bizhub','smart','tab-reconcile','suppliers','vat','accountant']) ck('menu still lists '+k, keys.includes(k));
  console.log('   menu rows:',keys.length);
