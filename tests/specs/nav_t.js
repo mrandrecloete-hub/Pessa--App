@@ -9,14 +9,15 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
 
  await p.waitForTimeout(500);
  const keys=await p.evaluate(()=>{ const t=window.__t, top=[...document.querySelectorAll('#appSidebar [data-drawer-row]')].map(e=>e.getAttribute('data-drawer-row')); return top.concat(...top.filter(k=>/^hub-/.test(k)).map(h=>t.menuHubItems(h).map(i=>i.k))); });
- ck('Settings is the last menu row', (await p.evaluate(()=>{ const r=[...document.querySelectorAll('#appSidebar [data-drawer-row]')]; return r[r.length-1].getAttribute('data-drawer-row'); }))==='settings', keys);
- for(const k of ['audit','security','licence','setup','training','helpsearch','display','compat','pilotform','legal','about']) ck('menu no longer lists '+k, !keys.includes(k));
+ ck('Log out is right under Settings, at the end of the menu', (await p.evaluate(()=>{ const r=[...document.querySelectorAll('#appSidebar [data-drawer-row]')]; return r.slice(-2).map(e=>e.getAttribute('data-drawer-row')).join(); }))==='settings,logout', keys);
+ ck('Training and setup holds Training and Setup guide', ['training','setup'].every(k=>keys.includes(k)) || (await p.evaluate(()=>window.__t.menuHubItems('hub-help').map(i=>i.k))).includes('setup'));
+ for(const k of ['audit','security','licence','helpsearch','display','compat','pilotform','legal','about']) ck('menu no longer lists '+k, !keys.includes(k));
  for(const k of ['tab-sell','tab-stock','inbox','tab-reports','bizhub','smart','tab-reconcile','suppliers','vat','accountant']) ck('menu still lists '+k, keys.includes(k));
  console.log('   menu rows:',keys.length);
  await p.click('#menuBtn'); await p.waitForTimeout(300); await p.evaluate(()=>[...document.querySelectorAll('[data-drawer-row="settings"]')].filter(e=>e.offsetParent).pop().click()); await p.waitForSelector('.st-grp');
  const more=await p.evaluate(()=>{ [...document.querySelectorAll('.st-grp')].forEach(d=>d.open=true); return [...document.querySelectorAll('[data-more]')].map(e=>e.getAttribute('data-more')); });
- for(const k of ['audit','security','setup','training','helpsearch','display','compat','pilotform','legal','about']) ck('Settings lists '+k, more.includes(k), more);
- for(const k of ['training','legal','about','audit','security','display']){
+ for(const k of ['audit','security','helpsearch','display','compat','pilotform','legal','about']) ck('Settings lists '+k, more.includes(k), more);
+ for(const k of ['legal','about','audit','security','display']){
    await p.evaluate(()=>{ const s=document.querySelector('.st-grp'); }); 
    await p.evaluate(k=>document.querySelector('[data-more="'+k+'"]').click(),k); await p.waitForTimeout(400);
    const open=await p.evaluate(()=>!!document.querySelector('.sheet,.modal'));
