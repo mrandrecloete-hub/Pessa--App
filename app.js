@@ -14634,6 +14634,7 @@ var DG_CSS = '<style>.dg-grid{display:grid;grid-template-columns:repeat(auto-fit
   '.dg-trend{display:block;width:100%;height:130px;margin-top:10px;}.dg-x{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px;}' +
   '.dg-ring{display:flex;align-items:center;gap:16px;margin-top:12px;}.dg-ring svg{width:118px;height:118px;flex:0 0 118px;}' +
   '.dg-leg{flex:1;min-width:0;font-size:12.5px;}.dg-leg div{display:flex;align-items:center;gap:8px;padding:3px 0;}.dg-leg i{width:10px;height:10px;border-radius:3px;flex:0 0 10px;}.dg-leg span{flex:1;}' +
+  '@media (min-width:900px){.dg-ring{gap:28px;}.dg-ring svg{width:210px;height:210px;flex:0 0 210px;}.dg-leg{font-size:15px;}.dg-leg div{padding:5px 0;}.dg-leg i{width:14px;height:14px;flex:0 0 14px;}}' +
   '.dg-rank{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;margin-right:2px;font-size:11px;font-weight:800;background:#FFC93C;color:#2a1c00;flex:0 0 22px;}' +
   '.dg-top .bfill{background:linear-gradient(90deg,#14F0A6,#FFC93C);}.dg-top .btrack{height:12px;border-radius:7px;}.dg-top .bfill{border-radius:7px;}</style>';
 function dgRing(parts, middle, label){
@@ -14641,7 +14642,7 @@ function dgRing(parts, middle, label){
   var arcs = total > 0 ? parts.filter(function(p){ return p.v > 0; }).map(function(p){
     var len = p.v / total * 100, a = '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + p.c + '" stroke-width="6" stroke-dasharray="' + len.toFixed(2) + ' ' + (100 - len).toFixed(2) + '" stroke-dashoffset="' + (25 - at).toFixed(2) + '"/>';
     at += len; return a; }).join('') : '';
-  return '<div class="dg-ring"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc(label) + '"><circle cx="21" cy="21" r="15.915" fill="none" stroke="rgba(128,160,150,.25)" stroke-width="6"/>' + arcs +
+  return '<div class="dg-ring"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc(label) + '"><circle cx="21" cy="21" r="15.915" fill="none" stroke="rgba(190,255,225,.38)" stroke-width="6"/>' + arcs +
     '<text x="21" y="23.5" text-anchor="middle" font-size="7.5" font-weight="800" fill="currentColor">' + esc(middle) + '</text></svg><div class="dg-leg">' +
     parts.map(function(p){ return '<div><i style="background:' + p.c + '"></i><span>' + esc(p.t) + '</span><b class="num">' + p.show + '</b></div>'; }).join('') + '</div></div>';
 }
@@ -14702,7 +14703,7 @@ function dgRiskHtml(monthSales){
         '<div style="height:8px;border-radius:5px;background:rgba(128,160,150,.25);margin:5px 0 4px;overflow:hidden;"><div style="height:100%;border-radius:5px;width:' + (a.level === 'none' ? 0 : Math.max(4, a.score)) + '%;background:' + col[a.level] + ';"></div></div>' +
         '<div class="dg-sub">' + esc(a.fact) + '</div></div>';
     }).join('') + '</div>';
-  var ways = [['reduce', 'Reduce', '#3DB8FF'], ['transfer', 'Transfer or share', '#FF6B8A'], ['avoid', 'Avoid', '#14F0A6'], ['accept', 'Accept and watch', '#C08BFF']];
+  var ways = [['reduce', 'Reduce', '#00D4FF'], ['transfer', 'Transfer or share', '#FF2D6F'], ['avoid', 'Avoid', '#00FF66'], ['accept', 'Accept and watch', '#D94DFF']];
   var parts = ways.map(function(w){ var n = rated.filter(function(a){ return a.how === w[0]; }).length; return { t:tr(w[1]), c:w[2], v:n, show:String(n) }; });
   var manage = '<div class="dg-card" id="dgManage"><div class="dg-h">' + tr('Risk management') + '</div><div class="dg-sub" style="margin-top:4px;">' + tr('Suggested response for each rated risk') + '</div>' +
     dgRing(parts, String(rated.length), tr('Risk management')) +
@@ -14725,7 +14726,7 @@ function dashGraphsHtml(monthSales, lowCount){
     '<div class="dg-x"><span>' + tr('30 days ago') + '</span><span>' + tr('Today') + '</span></div></div>';
   var by = { cash:0, card:0, wallet:0, credit:0, other:0 };
   monthSales.forEach(function(s){ salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'other'] += q.amount; }); });
-  var paid = [['cash', 'Cash', '#14F0A6'], ['card', 'Card', '#3DB8FF'], ['wallet', 'Mobile wallet', '#FFC93C'], ['credit', 'Credit', '#FF6B8A'], ['other', 'Other', '#C08BFF']]
+  var paid = [['cash', 'Cash', '#00FF66'], ['card', 'Card', '#00D4FF'], ['wallet', 'Mobile wallet', '#FFE600'], ['credit', 'Credit', '#FF2D6F'], ['other', 'Other', '#D94DFF']]
     .filter(function(x){ return x[0] !== 'other' || by.other > 0; }).map(function(x){ var v = Math.max(0, by[x[0]]); return { t:tr(x[1]), c:x[2], v:v, show:fmtMoney(by[x[0]]) }; });
   var paidTotal = paid.reduce(function(a, p){ return a + p.v; }, 0), lead = paid.slice().sort(function(a, b){ return b.v - a.v; })[0];
   var known = State.products.filter(function(p){ return p.stockQty != null; }), out = known.filter(function(p){ return p.stockQty <= 0; }).length;
@@ -14733,7 +14734,7 @@ function dashGraphsHtml(monthSales, lowCount){
   var rings = '<div class="dg-grid"><div class="dg-card" id="dgPay"><div class="dg-h">' + tr('How customers paid this month') + '</div>' +
       dgRing(paid, paidTotal > 0 ? Math.round(lead.v / paidTotal * 100) + '%' : '0%', tr('How customers paid this month')) + '</div>' +
     '<div class="dg-card" id="dgStock"><div class="dg-h">' + tr('Stock health') + '</div>' +
-      dgRing([{ t:tr('Healthy'), c:'#14F0A6', v:good, show:String(good) }, { t:tr('Running low'), c:'#FFC93C', v:low, show:String(low) }, { t:tr('Out of stock'), c:'#FF6B8A', v:out, show:String(out) }],
+      dgRing([{ t:tr('Healthy'), c:'#00FF66', v:good, show:String(good) }, { t:tr('Running low'), c:'#FFE600', v:low, show:String(low) }, { t:tr('Out of stock'), c:'#FF2D6F', v:out, show:String(out) }],
         known.length ? Math.round(good / known.length * 100) + '%' : '0%', tr('Stock health')) + '</div></div>';
   return DG_CSS + trend + rings + dgRiskHtml(monthSales);
 }
@@ -20869,7 +20870,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.280';
+var APP_VERSION = '2026.10.281';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21187,6 +21188,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.281', items:[
+    'On computers the dashboard circle graphs are bigger, and their colours are brighter'
+  ] },
   { v:'2026.10.280', items:[ 'Your own documents: add a logo and letterhead at sign up or in Settings, choose a document style, and take the Pesa logo and details off your documents' ] },
   { v:'2026.10.279', items:[ 'New for the owner under Reports: a Loan ready report, one PDF of 6 or 12 months of sales, profit, stock and debts for a bank or lender' ] },
   { v:'2026.10.278', items:[ 'The red line under the Your Mula, Your Pride slogan is removed from the app, the website and the ad video' ] },
