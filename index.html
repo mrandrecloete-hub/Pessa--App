@@ -1964,6 +1964,26 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     html body .drawer .drawer-row .ico:has(.gear-tile) .gear-tile{ transform:scale(.75); }
     html body .drawer .drawer-row .cnt{ font-size:11px; }
   }
+  /* phones: smaller dashboard sections (today, payment split, team and calendar, overview, risk analysis, sales graph) */
+  @media (max-width:699px){
+    html body #content .dkd .dash-gap{ height:16px !important; }
+    html body #content .dkd .section-title{ margin-top:14px !important; margin-bottom:7px !important; font-size:11px; }
+    html body #content .dkd .hero-card{ min-height:0; padding:10px 12px 8px; border-radius:16px; }
+    html body #content .dkd .hero-card .hero-val{ font-size:21px; margin-top:1px; }
+    html body #content .dkd .hero-delta{ font-size:10px; margin-top:3px; }
+    html body #content .dkd .hero-chart svg{ max-height:30px; }
+    html body #content .dkd .paysplit-label{ margin:10px 2px 6px; font-size:10px; }
+    html body #content .dkd .paysplit, html body #content .dkd .stats{ gap:6px; }
+    html body #content .dkd .paysplit .pt, html body #content .dkd .stats .stat{ padding:6px 10px; border-radius:12px; }
+    html body #content .dkd .paysplit .pt .l, html body #content .dkd .stats .stat .lbl{ font-size:9.5px; }
+    html body #content .dkd .paysplit .pt .v, html body #content .dkd .stats .stat .v{ font-size:15px; margin-top:1px; }
+    html body #content .dkd #dgRisk .dg-big{ font-size:17px; }
+    html body #content .dkd #dgRisk .dg-risk{ margin-top:7px !important; }
+    html body #content .dkd #dgRisk .dg-risk > div:first-child{ font-size:11.5px !important; }
+    html body #content .dkd #dgRisk .dg-risk > div:nth-child(2){ height:5px !important; margin:3px 0 2px !important; }
+    html body #content .dkd #dgRisk .dg-sub{ font-size:10.5px; }
+    html body #content .dkd #dgTrend .dg-trend{ height:58px; }
+  }
   /* a business that hides the Pesa logo sees its own at the top instead */
   html.own-brand .topbar .brandmark{ background:var(--brand-logo-img) center/contain no-repeat !important; }
   html.own-brand .topbar .brandmark > *{ display:none !important; }
@@ -2039,4 +2059,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.283"></script>
+<script src="app.js?v=2026.10.284"></script>
