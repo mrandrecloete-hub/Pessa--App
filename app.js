@@ -3339,7 +3339,7 @@ async function crsSlidesPdf(c, m){
       pdSet(doc, 'f', pal.gold); doc.circle(24, y - 2, 1.6, 'F'); doc.text(ls, 31, y); y += ls.length * 8.6 + 5;
     });
     doc.setFontSize(9); pdSet(doc, 't', pal.muted); doc.text(shop + ' · Training', 14, H - 10); doc.text((i + 1) + ' / ' + slides.length, W - 14, H - 10, { align:'right' });
-    try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', W / 2 - 4, H - 17, 8 / PESA_LOGO_ASPECT, 8); }catch(e){}
+    if(!docOwn()) try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', W / 2 - 4, H - 17, 8 / PESA_LOGO_ASPECT, 8); }catch(e){}
   });
   return doc;
 }
@@ -3427,7 +3427,7 @@ async function crsCertPdf(uid, cid, kind){
   crsStudentBlock(doc, W - 100, 170, 70, crsUser(uid).name, pal);
   var cx = W / 2, cy = 160; pdSet(doc, 'd', pal.gold); doc.setLineWidth(1); doc.circle(cx, cy, 13); doc.setLineWidth(0.3); doc.circle(cx, cy, 10.5); pdSet(doc, 'f', pal.gold); doc.circle(cx, cy, 2.2, 'F');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(5.8); pdSet(doc, 't', pal.mid); doc.text('SKILLS', cx, cy - 4.5, { align:'center' }); doc.text('TRAINING', cx, cy + 7.2, { align:'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.2); pdSet(doc, 't', pal.muted); doc.text('Record no. ' + rec.no + '  ·  Issued ' + fmtDateNice(rec.at) + '  ·  Issued digitally with Pesa  ·  ' + shop, W / 2, H - 16, { align:'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.2); pdSet(doc, 't', pal.muted); doc.text('Record no. ' + rec.no + '  ·  Issued ' + fmtDateNice(rec.at) + (docOwn() ? '  ·  Issued digitally  ·  ' : '  ·  Issued digitally with Pesa  ·  ') + shop, W / 2, H - 16, { align:'center' });
   return doc;
 }
 async function crsStatementPdf(uid, cid){
@@ -3657,7 +3657,9 @@ function payslipPage(doc, run, l, no){
   }
   // Pesa mark, business name and its details on the left
   var mh = 11, mw = mh / PESA_LOGO_ASPECT, nx = m + mw + 3.5;
-  try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', m, 12, mw, mh); }catch(e){}
+  if(!docOwn()){ try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', m, 12, mw, mh); }catch(e){} }
+  else if(State.settings.logoDataUrl){ var om = State.settings.logoImgMeta || {}, ow = om.w && om.h ? Math.min(30, mh * om.w / om.h) : mh; try{ doc.addImage(State.settings.logoDataUrl, logoImgType(State.settings.logoDataUrl), m, 12, ow, mh); nx = m + ow + 3.5; }catch(e){} }
+  else nx = m;
   font(15, true); var nm = doc.splitTextToSize(co.tradingName || co.companyName || State.settings.shopName || '', 112 - mw).slice(0, 2);
   doc.text(nm, nx, 19);
   font(22, true); doc.text(String(tr('Payslip')).toUpperCase(), R, 20, { align:'right' });
@@ -3718,8 +3720,8 @@ function payslipPage(doc, run, l, no){
     try{ doc.addImage(logo, logoImgType(logo), m, y - LH, LW, LH); }catch(e){}
   }
   line(279, rule, 0.2);
-  font(7, false, grey); doc.text(tr('Working figures from the pay details entered in Pesa. Please check statutory amounts with your accountant.'), m, 284);
-  font(7, true, grey); doc.text('PESA · YOUR MULA, YOUR PRIDE', R, 289, { align:'right' });
+  font(7, false, grey); doc.text(tr(docOwn() ? 'Working figures from the pay details entered. Please check statutory amounts with your accountant.' : 'Working figures from the pay details entered in Pesa. Please check statutory amounts with your accountant.'), m, 284);
+  if(!docOwn()){ font(7, true, grey); } if(!docOwn()) doc.text('PESA · YOUR MULA, YOUR PRIDE', R, 289, { align:'right' });
 }
 async function payslipsPdf(run, only){
   var ok = await ensureJsPDF(); if(!ok){ toast('Couldn’t load the PDF engine, check your connection and try again'); return null; }
@@ -6326,6 +6328,12 @@ function renderRegisterCompanyHtml(){
         regF(tr('Confirm password'), 'lock', '<input id="rcOwnerPassword2" type="password" placeholder="Repeat it">', false, true) +
       '</div>' +
       '</div>' +
+      '<details id="rcDocs" style="margin:10px 0;"><summary style="cursor:pointer;font-weight:700;padding:8px 0;">'+tr('Your own documents (optional)')+'</summary>' +
+        '<div class="field"><label for="rcLogo">'+tr('Logo')+'</label><input id="rcLogo" type="file" accept="image/*"></div>' +
+        '<div class="field"><label for="rcLetterhead">'+tr('Letterhead (PNG or JPG)')+'</label><input id="rcLetterhead" type="file" accept="image/*"></div>' +
+        '<div class="field"><label for="rcStyle">'+tr('Document style')+'</label><select id="rcStyle">'+Object.keys(DOC_TEMPLATES).map(function(k){ return '<option value="'+k+'">'+esc(tr(DOC_TEMPLATES[k].name))+'</option>'; }).join('')+'</select></div>' +
+        '<label class="pf-tg"><input type="checkbox" id="rcOwnBrand"><span><b>'+tr('Hide the Pesa logo and use mine')+'</b><i>'+tr('You can change all of this later in Settings.')+'</i></span></label>' +
+      '</details>' +
       '<div id="rcError"></div>' +
       '<div class="actions"><button class="btn btn-primary btn-block reg-go" id="rcSubmit">'+regIc('userplus')+'<span>'+tr('Register &amp; continue')+'</span>'+regIc('chev')+'</button></div>' +
       '<div style="text-align:center;margin-top:10px;"><button class="btn btn-ghost" type="button" data-forgot="1">'+tr('Forgot password?')+'</button></div>' +
@@ -6435,6 +6443,13 @@ function wireRegisterCompany(root){
         await newUserRef.set({ name: ownerName, email: ownerContact.toLowerCase(), role:'owner', passHash: passHash, active:true, createdAt: new Date().toISOString() });
         var displayName = tradingName || companyName;
         State.settings.shopName = displayName;
+        // optional logo, letterhead and style chosen on the sign up page; a picture that cannot be read never stops the sign up
+        var pick = function(id){ var el = root.querySelector(id); return el && el.files && el.files[0]; };
+        State.settings.invoiceTemplate = v('#rcStyle') || State.settings.invoiceTemplate;
+        State.settings.docOwnBrand = !!(root.querySelector('#rcOwnBrand') || {}).checked;
+        try{ if(pick('#rcLogo')){ var cv = await logoLoadCanvas(pick('#rcLogo'), 700), lr = logoBuild(cv, true);
+          Object.assign(State.settings, { logoDataUrl:lr.dataUrl, logoLightDataUrl:lr.light || null, logoImgMeta:{ w:lr.w, h:lr.h, tone:lr.tone, clean:lr.cleaned }, logoSrcDataUrl:cv.toDataURL('image/png') }); } }catch(e3){}
+        try{ if(pick('#rcLetterhead')){ var lh = await lhBuild(pick('#rcLetterhead')); Object.assign(State.settings, { letterheadDataUrl:lh.url, letterheadMeta:{ w:lh.w, h:lh.h } }); } }catch(e4){}
         try{ await refs.settings.set(State.settings); }catch(e2){}
         State.session = { userId: newUserRef.id, name: ownerName, role:'owner' };
         welcomeMark(newUserRef.id);   // the first session gets the one time pilot and backup prompts
@@ -10747,7 +10762,58 @@ function pdContacts(){
   pdLines(txt).forEach(function(l){ if(!web && !/@/.test(l) && /(www\.|https?:\/\/|\.com\b|\.co\.|\.na\b|\.org\b)/i.test(l)) web = l.replace(/^(web(site)?|www)\s*[:\-]?\s*/i, function(m0){ return /^www/i.test(m0) ? m0 : ''; }); });
   return { phone:c.phone, email:c.email, web:web };
 }
-function pdBand(doc, st, H, compact){ var cp = doc.__cap; if(cp) cp.chrome++; try{ return pdBandRaw(doc, st, H, compact); } finally{ if(cp) cp.chrome--; } }
+/* ---- the business's own documents: optional letterhead and logo, and a switch that takes the Pesa mark and wording off them.
+   Pesa's own papers (legal pages, About, training pack, pilot form) keep the Pesa header. ---- */
+function docOwn(){ return !!(State.settings && State.settings.docOwnBrand); }
+function lhImage(){ var S = State.settings || {}, u = safeImg(S.letterheadDataUrl), m = S.letterheadMeta || {}; return u && m.w && m.h ? { url:u, w:m.w, h:m.h } : null; }
+function lhDraw(doc){
+  var L = lhImage(); if(!L) return false;
+  var h = 210 * L.h / L.w, w = 210;
+  if(h > 34){ h = 34; w = h * L.w / L.h; }
+  try{ doc.addImage(L.url, logoImgType(L.url), (210 - w) / 2, 0, w, h); }catch(e){ return false; }
+  return true;
+}
+// a letterhead picture, ready to store. A whole page is cut down to its top part, then blank space at the bottom is trimmed
+function lhBuild(file){
+  return logoLoadCanvas(file, 1800).then(function(cv){
+    var whole = cv.height > cv.width, H = whole ? Math.round(cv.height * 0.17) : cv.height, W = cv.width;
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); x.drawImage(cv, 0, 0);
+    var px = x.getImageData(0, 0, W, H).data, last = H - 1;
+    function blank(row){ for(var i = row * W * 4, end = i + W * 4; i < end; i += 4) if(px[i] < 244 || px[i+1] < 244 || px[i+2] < 244) return false; return true; }
+    while(last > 20 && blank(last)) last--;
+    var out = document.createElement('canvas'); out.width = W; out.height = Math.min(H, last + 12);
+    var o = out.getContext('2d'); o.fillStyle = '#ffffff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(c, 0, 0);
+    return { url:out.toDataURL('image/jpeg', 0.88), w:out.width, h:out.height, cut:whole };
+  });
+}
+function docBrandPatch(patch){ State.settings = Object.assign({}, State.settings, patch); return refs.settings.set(State.settings); }
+function pdOwnBand(doc, st, H, compact){
+  var pal = st.pal, S = State.settings, x = 14, name = S.shopName || '';
+  if(!compact && lhDraw(doc)) return;
+  pdGrad(doc, 0, 0, 210, H, pal.deep, pal.light);
+  pdSet(doc, 'f', pal.gold); doc.rect(0, H - 1, 210, 1, 'F');
+  if(!compact && S.logoDataUrl){
+    var lg = S.logoImgMeta || {}, h = 15, w = 15;
+    if(lg.w && lg.h){ w = h * lg.w / lg.h; if(w > 55){ w = 55; h = w * lg.h / lg.w; } }
+    var url = (lg.clean && lg.tone < 0.45 && S.logoLightDataUrl) ? S.logoLightDataUrl : S.logoDataUrl;
+    if(!lg.clean){ doc.setFillColor(255,255,255); doc.roundedRect(x - 1.5, (H - h) / 2 - 1.5, w + 3, h + 3, 2, 2, 'F'); }
+    try{ doc.addImage(url, logoImgType(url), x, (H - h) / 2, w, h); }catch(e){}
+    x += w + 6;
+  }
+  doc.setFont('helvetica','bold'); doc.setFontSize(compact ? 11 : 16); doc.setTextColor(255,255,255);
+  doc.text(doc.splitTextToSize(name, 196 - x)[0] || '', x, compact ? 12 : H / 2 + 1);
+  if(!compact && S.businessSlogan){ doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.text(doc.splitTextToSize(S.businessSlogan, 196 - x)[0], x, H / 2 + 7); }
+}
+function pdOwnFooter(doc, pal, pg, total){
+  var c = pdContacts(), line = [c.phone, c.email, c.web].filter(Boolean).join('   |   ');
+  pdSet(doc, 'd', pal.gold); doc.setLineWidth(0.6); doc.line(14, 280, 196, 280);
+  doc.setFont('helvetica','bold'); doc.setFontSize(8); pdSet(doc, 't', pal.mid); doc.text(doc.splitTextToSize(State.settings.shopName || '', 140)[0] || '', 14, 285);
+  doc.setFont('helvetica','normal'); doc.setFontSize(7.4); pdSet(doc, 't', pal.muted);
+  if(line) doc.text(doc.splitTextToSize(line, 150)[0], 14, 289.5);
+  doc.text(tr('Page') + ' ' + pg + ' ' + tr('of') + ' ' + total, 196, 285, { align:'right' });
+}
+function pdBand(doc, st, H, compact){ var cp = doc.__cap; if(cp) cp.chrome++; try{ return (!st.pesa && (docOwn() || (!compact && lhImage()))) ? pdOwnBand(doc, st, H, compact) : pdBandRaw(doc, st, H, compact); } finally{ if(cp) cp.chrome--; } }
 function pdBandRaw(doc, st, H, compact){
   var pal = st.pal, pageW = 210, S = State.settings;
   pdGrad(doc, 0, 0, pageW, H, pal.deep, pal.light);
@@ -10945,7 +11011,7 @@ function drawLetterheadFooter(doc){
   var st = doc.__pd; if(!st || st.footed) return;
   st.footed = true;
   var n = doc.getNumberOfPages(), cur = pdPage(doc);
-  for(var p = 1; p <= n; p++){ doc.setPage(p); pdFooter(doc, st.pal, p, n); }
+  for(var p = 1; p <= n; p++){ doc.setPage(p); if(!st.pesa && docOwn()) pdOwnFooter(doc, st.pal, p, n); else pdFooter(doc, st.pal, p, n); }
   try{ doc.setPage(cur); }catch(e){}
 }
 
@@ -10954,7 +11020,7 @@ function drawLetterheadFooter(doc){
 function drawDocHeader(doc, opts){
   var t = getActiveTemplate(), st = doc.__pd;
   if(!st){
-    st = doc.__pd = { pal:pdPal(t), t:t, drawn:{}, footed:false };
+    st = doc.__pd = { pal:pdPal(t), t:t, drawn:{}, footed:false, pesa:!!(opts && opts.plain) };
     var origAdd = doc.addPage.bind(doc);
     doc.addPage = function(){
       var r = origAdd.apply(doc, arguments);
@@ -11424,7 +11490,7 @@ function xpHtml(blocks, title){
     'p{margin:3px 0}.b{font-weight:700}table{border-collapse:collapse;width:100%;margin:8px 0 12px}table.g td{padding:3px 12px 3px 0;vertical-align:top}table.t{border:1px solid #D2E3DA}table.t th{background:' + hex + ';color:#fff;text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:8px 10px}table.t td{padding:7px 10px;border-top:1px solid #D2E3DA}table.t tbody tr:nth-child(even){background:#F2F8F5}.r{text-align:right!important;font-variant-numeric:tabular-nums}.c{text-align:center}.foot{margin-top:26px;padding-top:10px;border-top:1px solid #D2E3DA;color:#6C8379;font-size:12px}' +
     '@media print{body{background:#fff}.page{margin:0;border:0;border-top:6px solid ' + hex + ';max-width:none}}';
   var html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + xpXe(title) + '</title><style>' + css + '</style></head><body><div class="page">' +
-    (shop ? '<p class="shop">' + xpXe(shop) + '</p>' : '') + body + '<div class="foot">' + xpXe(tr('Created with Pesa Retail Namibia')) + '. Your Mula, Your Pride</div></div></body></html>';
+    (shop ? '<p class="shop">' + xpXe(shop) + '</p>' : '') + body + (docOwn() ? '' : '<div class="foot">' + xpXe(tr('Created with Pesa Retail Namibia')) + '. Your Mula, Your Pride</div>') + '</div></body></html>';
   return new Blob([html], { type:'text/html;charset=utf-8' });
 }
 
@@ -12933,16 +12999,18 @@ function buildReceiptPdf(draft){
       logoData = State.settings.logoDataUrl; logoType = logoImgType(logoData);
       var lg = State.settings.logoImgMeta || {};
       if(lg.w && lg.h){ boxH = Math.max(6, Math.min(LOGO, 26*lg.h/lg.w)); boxW = boxH*lg.w/lg.h; }   // same height as the Pesa mark, wide logos kept readable
+    } else if(docOwn()){
+      boxW = 0; boxH = 0;
     } else {
       logoData = PESA_LOGO_DATA_URL; boxW = LOGO / PESA_LOGO_ASPECT; boxH = LOGO; if(boxW > LOGO){ boxH = LOGO / (boxW/LOGO); boxW = LOGO; }
     }
-    try{ doc.addImage(logoData, logoType, margin, y, boxW, boxH); }catch(e){}
+    if(logoData){ try{ doc.addImage(logoData, logoType, margin, y, boxW, boxH); }catch(e){} }
     var pesaW = 0;
-    if(State.settings.logoDataUrl){   // company logo left, Pesa mark right, same size
+    if(State.settings.logoDataUrl && !docOwn()){   // company logo left, Pesa mark right, same size
       var ph = Math.min(boxH, 8); pesaW = ph / PESA_LOGO_ASPECT;
       try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', pageW-margin-pesaW, y, pesaW, ph); }catch(e){}
     }
-    var tx = margin + boxW + 3, leftW = contentW - boxW - 3 - (pesaW ? pesaW + 3 : 0), ly = y + 2.6;
+    var tx = margin + (boxW ? boxW + 3 : 0), leftW = contentW - (boxW ? boxW + 3 : 0) - (pesaW ? pesaW + 3 : 0), ly = y + 2.6;
     doc.setFont('helvetica','bold'); doc.setFontSize(8.2); doc.setTextColor(primary[0],primary[1],primary[2]);
     var nameLines = doc.splitTextToSize(shopName, leftW);
     doc.text(nameLines, tx, ly); ly += nameLines.length*3.3;
@@ -13471,7 +13539,7 @@ function drawReportPdf(fig, monthLabel, meta){
       doc.setPage(pg);
       doc.setFont('helvetica','normal'); doc.setFontSize(6.8); pdSet(doc, 't', pal.muted);
       doc.text(tr(meta.custom ? 'Report for the dates chosen. Figures were gathered from the records in Pesa when this report was generated.' : meta.interim ? 'Interim report. A snapshot of the month so far; the final report replaces it after month end.' : 'Archived monthly report. The saved figures do not change if records are edited later.'), m, 268.4);
-      doc.text(tr('Generated by Pesa on')+' '+genText+(meta.generatedBy ? ' '+tr('by')+' '+meta.generatedBy : ''), m, 271.8);
+      doc.text(tr(docOwn() ? 'Generated on' : 'Generated by Pesa on')+' '+genText+(meta.generatedBy ? ' '+tr('by')+' '+meta.generatedBy : ''), m, 271.8);
     }
   }
   return doc;
@@ -13947,6 +14015,7 @@ async function loanReportData(months){
 function loanReportPdf(D){
   var JS = getJsPDF(), doc = new JS({ unit:'mm', format:'a4' }), y = 18, L = 14, R = 196;
   function room(h){ if(y + h > 282){ doc.addPage(); y = 18; } }
+  if(docOwn() || lhImage() || State.settings.logoDataUrl){ if(lhImage()){ lhDraw(doc); y = 42; } else if(State.settings.logoDataUrl){ var lm = State.settings.logoImgMeta || {}, lw = lm.w && lm.h ? Math.min(55, 16 * lm.w / lm.h) : 16; try{ doc.addImage(State.settings.logoDataUrl, logoImgType(State.settings.logoDataUrl), L, 10, lw, 16); y = 34; }catch(e){} } }
   function font(size, bold){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(20, 30, 26); }
   function text(t, size, bold){ font(size || 10, bold); doc.splitTextToSize(String(t), R - L).forEach(function(line){ room(6); doc.text(line, L, y); y += (size || 10) * 0.46; }); y += 1.2; }
   function head(t){ room(20); y += 4; text(t, 12.5, true); doc.setDrawColor(10, 110, 80); doc.setLineWidth(0.5); doc.line(L, y - 3, R, y - 3); y += 2.5; }
@@ -13954,7 +14023,7 @@ function loanReportPdf(D){
   var nice = function(k){ return fmtDateNice(k + 'T00:00:00'); };
   text(D.shop, 18, true); text('Business report for finance applications', 12, true);
   text('Period: ' + nice(D.start) + ' to ' + nice(D.end) + (D.vatNumber ? '    VAT number: ' + D.vatNumber : ''));
-  text('Prepared in Pesa on ' + fmtDateNice(new Date().toISOString()) + ' by ' + ((State.session && State.session.name) || 'the owner') + '.');
+  text((docOwn() ? 'Prepared on ' : 'Prepared in Pesa on ') + fmtDateNice(new Date().toISOString()) + ' by ' + ((State.session && State.session.name) || 'the owner') + '.');
   head('Summary');
   pair('Sales in the period' + (D.vatVendor ? ' (without VAT)' : ''), fmtMoney(D.sales));
   pair('Net profit or loss in the period', fmtMoney(D.net));
@@ -13983,7 +14052,7 @@ function loanReportPdf(D){
   if(!D.checks.length) text('The automatic checks raised no warnings. This does not mean the records are complete or correct.');
   D.checks.forEach(function(c, i){ text((i + 1) + '. ' + c, 9.5); });
   head('Important');
-  text('These figures come only from records entered into Pesa by the business. They have not been audited or checked by an accountant, and Pesa has not verified them. Money in bank accounts and loans not recorded in Pesa are not shown. This report does not promise that finance will be granted.', 9.5);
+  text(docOwn() ? 'These figures come only from the business\'s own records. They have not been audited, checked by an accountant or independently verified. Money in bank accounts and loans not recorded are not shown. This report does not promise that finance will be granted.' : 'These figures come only from records entered into Pesa by the business. They have not been audited or checked by an accountant, and Pesa has not verified them. Money in bank accounts and loans not recorded in Pesa are not shown. This report does not promise that finance will be granted.', 9.5);
   room(32); y += 14; font(10); doc.line(L, y, 90, y); doc.line(120, y, R, y); y += 5; doc.text('Owner name and signature', L, y); doc.text('Date', 120, y);
   var n = doc.getNumberOfPages();
   for(var p = 1; p <= n; p++){ doc.setPage(p); font(8); doc.text(D.shop + '    Page ' + p + ' of ' + n, R, 291, { align:'right' }); }
@@ -15333,6 +15402,13 @@ function openSettingsSheet(){
       '<input type="file" id="stLogoInput" accept="image/*" style="display:none;">' +
       '<label class="pf-tg" style="margin-top:10px;"><input type="checkbox" id="stLogoAuto"'+(s.logoAutoClean === false ? '' : ' checked')+'><span><b>'+tr('Remove the logo frame and background')+'</b><i>'+tr('Takes off a square frame or plain background so your logo blends into invoices and reports, like the Pesa mark.')+'</i></span></label>' +
     '</div>' +
+    '<div class="field"><label>'+tr('Letterhead (optional)')+'</label>' +
+      (lhImage() ? '<img src="'+esc(lhImage().url)+'" alt="" style="width:100%;border-radius:8px;background:#fff;margin-bottom:8px;">' : '') +
+      '<div style="display:flex;gap:10px;"><label class="btn btn-ghost" for="stLhInput" style="cursor:pointer;flex:1;margin:0;display:inline-flex;align-items:center;justify-content:center;">'+tr('Choose letterhead picture')+'</label>' +
+      (lhImage() ? '<button class="bulk-del" id="stLhRemove" type="button">×</button>' : '') + '</div>' +
+      '<input type="file" id="stLhInput" accept="image/*" style="display:none;">' +
+      '<div style="font-size:12.5px;margin-top:6px;">'+tr('A PNG or JPG picture. It prints at the top of the first page of A4 documents. From a whole page, only the top part is used.')+'</div></div>' +
+    '<label class="pf-tg"><input type="checkbox" id="stOwnBrand"'+(s.docOwnBrand ? ' checked' : '')+'><span><b>'+tr('Hide the Pesa logo and use mine')+'</b><i>'+tr('Your logo shows at the top of the app, and your invoices, receipts, reports and payslips show only your business.')+'</i></span></label>' +
     '<div class="field"><label>'+tr('Slogan / tagline (optional)')+'</label><input id="stSlogan" placeholder="e.g. Quality you can trust" value="'+esc(s.businessSlogan||'')+'"></div>' +
     '<div class="section-title">'+tr('Document and app font')+'</div>' +
     '<div class="field"><label>'+tr('Font style')+'</label><select id="stFont">' +
@@ -15489,6 +15565,13 @@ function openSettingsSheet(){
   ov.querySelector('#stLogoInput').addEventListener('change', function(e){
     if(e.target.files && e.target.files[0]) handleBrandImageUpload(e.target.files[0], 'logo');
   });
+  ov.querySelector('#stLhInput').addEventListener('change', function(e){
+    var f = e.target.files && e.target.files[0]; if(!f) return;
+    lhBuild(f).then(function(r){ docBrandPatch({ letterheadDataUrl:r.url, letterheadMeta:{ w:r.w, h:r.h } }); closeModal(); openSettingsSheet(); toast(r.cut ? tr('Letterhead saved. The top part of the page is used.') : tr('Letterhead saved')); })
+      .catch(function(){ toast(tr('Couldn’t read that picture. Use a PNG or JPG file.')); });
+  });
+  var lhr = ov.querySelector('#stLhRemove'); if(lhr) lhr.addEventListener('click', function(){ docBrandPatch({ letterheadDataUrl:null, letterheadMeta:null }); closeModal(); openSettingsSheet(); toast(tr('Letterhead removed')); });
+  ov.querySelector('#stOwnBrand').addEventListener('change', function(e){ docBrandPatch({ docOwnBrand:!!e.target.checked }); applyBrandLogo(); toast(tr('Settings saved')); });
   ov.querySelector('#stLogoAuto').addEventListener('change', function(e){
     var on = e.target.checked;
     logoApplyAuto(on).then(function(){ closeModal(); openSettingsSheet(); });
@@ -15729,6 +15812,8 @@ function applyBrandLogo(){
   try{
     var url = safeImg(State.settings && State.settings.logoDataUrl) || PESA_LOGO_DATA_URL;
     document.documentElement.style.setProperty('--brand-logo-img', 'url("'+url+'")');
+    // the business chose to hide the Pesa logo: its own logo takes the top bar and the Pesa emblem is put away
+    document.documentElement.classList.toggle('own-brand', docOwn() && !!safeImg(State.settings && State.settings.logoDataUrl));
   }catch(e){}
 }
 
@@ -20784,7 +20869,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.279';
+var APP_VERSION = '2026.10.280';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21102,6 +21187,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.280', items:[ 'Your own documents: add a logo and letterhead at sign up or in Settings, choose a document style, and take the Pesa logo and details off your documents' ] },
   { v:'2026.10.279', items:[ 'New for the owner under Reports: a Loan ready report, one PDF of 6 or 12 months of sales, profit, stock and debts for a bank or lender' ] },
   { v:'2026.10.278', items:[ 'The red line under the Your Mula, Your Pride slogan is removed from the app, the website and the ad video' ] },
   { v:'2026.10.277', items:[ 'The dashboard now has a Risk analysis and a Risk management card for the owner and managers, worked out from your own records' ] },

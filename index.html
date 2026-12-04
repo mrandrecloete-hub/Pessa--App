@@ -1964,6 +1964,10 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     html body .drawer .drawer-row .ico:has(.gear-tile) .gear-tile{ transform:scale(.75); }
     html body .drawer .drawer-row .cnt{ font-size:11px; }
   }
+  /* a business that hides the Pesa logo sees its own at the top instead */
+  html.own-brand .topbar .brandmark{ background:var(--brand-logo-img) center/contain no-repeat !important; }
+  html.own-brand .topbar .brandmark > *{ display:none !important; }
+  html.own-brand .app-emblem{ display:none !important; }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div></div>
 <div class="app" id="app">
@@ -2035,4 +2039,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.279"></script>
+<script src="app.js?v=2026.10.280"></script>

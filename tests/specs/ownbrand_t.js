@@ -1,0 +1,37 @@
+// A business can sign up with its own logo, letterhead and style, and take the Pesa mark and wording off its documents.
+const { chromium } = require('playwright');
+const fs = require('fs');
+let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') + n + (c ? '' : '  -> ' + JSON.stringify(x))); if (!c) fail++; };
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('http://localhost:8933/index.html'); await p.waitForSelector('#rcCompanyName');
+  const png = async (w, h, text, colour) => Buffer.from((await p.evaluate(([w,h,text,colour]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,w,h); x.fillStyle = colour; x.fillRect(20,20,w-40,Math.min(h,200)-60); x.fillStyle = '#fff'; x.font = 'bold 48px sans-serif'; x.fillText(text, 40, 90); return c.toDataURL('image/png'); }, [w,h,text,colour])).split(',')[1], 'base64');
+  await p.fill('#rcCompanyName', 'Nandi Traders'); await p.fill('#rcOwnerPassword', 'aaaa1111'); await p.fill('#rcOwnerPassword2', 'aaaa1111');
+  await p.click('#rcDocs summary');
+  await p.setInputFiles('#rcLogo', { name:'logo.png', mimeType:'image/png', buffer: await png(300, 200, 'NANDI', '#7a1f1f') });
+  await p.setInputFiles('#rcLetterhead', { name:'lh.png', mimeType:'image/png', buffer: await png(1240, 1754, 'NANDI TRADERS CC letterhead', '#1f3d7a') });
+  await p.selectOption('#rcStyle', 'slate'); await p.check('#rcOwnBrand');
+  await p.click('#rcSubmit'); await p.waitForSelector('#cnAgree'); await p.click('#cnAgree'); await p.click('#cnAccept'); await p.waitForSelector('.hero-card');
+  await p.waitForTimeout(800);
+  const s = await p.evaluate(() => { const S = window.__t.State.settings; return { own:S.docOwnBrand, tpl:S.invoiceTemplate, logo:!!S.logoDataUrl, lh:S.letterheadMeta }; });
+  ck('sign up saves the choices', s.own === true && s.tpl === 'slate' && s.logo && !!s.lh, s);
+  ck('a whole page letterhead keeps only its top part', s.lh && s.lh.h < s.lh.w / 3, s.lh);
+  const bar = () => p.evaluate(() => { window.__t.updateHeader(); return { own:document.documentElement.classList.contains('own-brand'), img:getComputedStyle(document.querySelector('.topbar .brandmark')).backgroundImage.slice(0, 40) }; });
+  const top = await bar(); ck('the company logo is at the top of the app', top.own && /data:image/.test(top.img), top);
+  await p.screenshot({ path:'/tmp/own-app.png' });
+  const make = () => p.evaluate(async () => { const T = window.__t; await T.ensureJsPDF(15000);
+    const d = { number:'INV-0001', dateStr:'2026-12-04', billToName:'A Customer', items:[{ desc:'Rice 2kg', qty:2, unitPrice:45 }], payMethod:'cash' };
+    const grab = doc => { if(!doc) throw new Error('no document'); const out = doc.output('datauristring').split(',')[1]; const ops = (doc.__cap && doc.__cap.ops) || []; return { out, n:ops.length, text:ops.filter(o => /text/i.test(o.k)).map(o => JSON.stringify(o)).join(' ') }; };
+    return { inv:grab(T.buildInvoicePdf(d)), rec:grab(T.buildReceiptPdf(d)) }; });
+  const own = await make().catch(e => { console.log(String(e.message).slice(0,400)); throw e; });
+  fs.writeFileSync('/tmp/own-invoice.pdf', Buffer.from(own.inv.out, 'base64')); fs.writeFileSync('/tmp/own-receipt.pdf', Buffer.from(own.rec.out, 'base64'));
+  ck('own invoice and receipt do not say Pesa', !/pesa|your mula/i.test(own.inv.text + own.rec.text), own.inv.text.slice(0, 300));
+  await p.evaluate(() => { const S = window.__t.State.settings; S.docOwnBrand = false; S.letterheadDataUrl = null; });
+  const std = await make();
+  ck('with the switch off the Pesa header stays', /PESA/.test(std.inv.text), std.inv.text.slice(0, 300));
+  await p.evaluate(() => window.__t.openSettingsSheet()); await p.waitForTimeout(1200);
+  ck('Settings has the letterhead and the switch', !!(await p.$('#stLhInput')) && !!(await p.$('#stOwnBrand')));
+  ck('no page errors', errs.length === 0, errs);
+  await b.close(); process.exit(fail ? 1 : 0);
+})();
