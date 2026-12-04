@@ -8095,7 +8095,7 @@ function tillTotals(tillId){
 
 function renderTill(){
   var drawerBtn = '<button class="btn btn-primary btn-block" id="openDrawerBtn" type="button" style="margin-bottom:14px;">'+tr('Open drawer')+'</button>';
-  return drawerBtn + (isCashier() ? renderTillCashierView() : renderTillOverviewView());
+  return drawerBtn + tillConnSelectHtml('tillConnSel') + (isCashier() ? renderTillCashierView() : renderTillOverviewView());
 }
 
 function renderTillCashierView(){
@@ -15458,8 +15458,9 @@ function openSettingsSheet(){
     '<div style="font-size:12px;color:var(--text-muted);margin:6px 2px 14px;">'+tr('For a terminal with a second screen. A plain window shows the customer the items and the total, then a thank you. Drag it to the customer screen and double click it for full screen. Allow pop ups for Pesa if it does not open.')+'</div>' +
     '<div class="section-title">'+tr('Cash drawer')+'</div>' +
     '<div class="field"><label><input type="checkbox" id="stDrawer"'+(State.settings.drawerKick===false?'':' checked')+' style="width:auto;margin-right:8px;">'+tr('Open the till drawer when a customer pays cash or takes cash back')+'</label></div>' +
+    tillConnSelectHtml('stTillConn') +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="stDrawerTest" type="button">'+tr('Connect printer and test the drawer')+'</button></div>' +
-    '<div style="font-size:12px;color:var(--text-muted);margin:6px 2px 14px;">'+tr('The drawer plugs into a Bluetooth receipt printer, which sends the open signal. This works in Chrome on Android. Without a printer, Pesa tells you to open the drawer by hand.')+'</div>' +
+    '<div style="font-size:12px;color:var(--text-muted);margin:6px 2px 14px;">'+tr('The drawer plugs into your receipt printer, which sends the open signal. Use Chrome or Edge. For a network or built in printer on Android, install the RawBT app. Without a printer, Pesa tells you to open the drawer by hand.')+'</div>' +
 '', false) +
     (isManagerOrOwner() ? stGrp('Backups','Show my backup files when I open Pesa',
     '<label class="pf-tg" style="margin-top:4px;"><input type="checkbox" id="stBkOpen"'+(State.settings.bkShowOnOpen ? ' checked' : '')+'><span><b>'+tr('Show my backup files every time I open Pesa')+'</b><i>'+tr('After you sign in, your saved backups appear so you can download a copy, restore one or back up now. You can close the list at any time. This setting is saved for this business.')+'</i></span></label>' +
@@ -15545,6 +15546,7 @@ function openSettingsSheet(){
     var k = ov.querySelector('#stFont').value, f = FONT_SETS[k];
     document.documentElement.style.setProperty('--font-head', f.cssHead); document.documentElement.style.setProperty('--font-sans', f.cssBody);
   });
+  ov.querySelector('#stTillConn').addEventListener('change', function(){ setTillConn(this.value); });
   ov.querySelector('#stDrawerTest').addEventListener('click', function(){ openCashDrawer(true); });
   ov.querySelector('#stCustDisplay').addEventListener('click', function(){ cdOpen(); });
   var bkOpenCb = ov.querySelector('#stBkOpen'); if(bkOpenCb) bkOpenCb.addEventListener('change', function(){ btSave({ bkShowOnOpen: bkOpenCb.checked }); toast(tr(bkOpenCb.checked ? 'Your backup files will show when you open Pesa' : 'Backup files will no longer show when you open Pesa')); });
@@ -15988,6 +15990,8 @@ function wireContent(){
   var emptyAddOneBtn = content.querySelector('#emptyAddOneBtn');
   if(emptyAddOneBtn) emptyAddOneBtn.addEventListener('click', function(){ openProductSheet(null); });
 
+  var tillConnSel = content.querySelector('#tillConnSel');
+  if(tillConnSel) tillConnSel.addEventListener('change', function(){ setTillConn(tillConnSel.value); toast(tr('Saved. Press Open drawer to test the connection.')); });
   var openDrawerBtn = content.querySelector('#openDrawerBtn');
   if(openDrawerBtn) openDrawerBtn.addEventListener('click', function(){
     openDrawerBtn.disabled = true;
@@ -16257,52 +16261,116 @@ async function writeBleInChunks(char, bytes){
   }
 }
 
+/* ---- till and printer connections: the choice is kept on this device, because each till has its own hardware.
+   Bluetooth (low energy), USB, serial or COM port, or the RawBT print app on Android (network, USB and built in printers). */
+var TILL_CONNS = [['bt', 'Bluetooth printer'], ['usb', 'USB cable printer'], ['serial', 'Serial or COM port, 9600'], ['serial-fast', 'Serial or COM port, 115200'], ['rawbt', 'RawBT app on Android (network, USB or built in printer)']];
+var tillWriter = null;
+function tillConn(){
+  try{ var v = localStorage.getItem('pesa_till_conn'); if(TILL_CONNS.some(function(c){ return c[0] === v; })) return v; }catch(e){}
+  return 'bt';
+}
+function setTillConn(v){ tillWriter = null; blePrinterDevice = null; blePrinterChar = null; try{ localStorage.setItem('pesa_till_conn', v); }catch(e){} }
+function tillConnSupported(k){
+  k = k || tillConn();
+  if(k === 'bt') return bluetoothSupported();
+  if(k === 'usb') return !!(navigator && navigator.usb);
+  if(k === 'rawbt') return /android/i.test((navigator && navigator.userAgent) || '');
+  return !!(navigator && navigator.serial);
+}
+async function connectUsbPrinter(canAsk){
+  var known = await navigator.usb.getDevices(), device = known[0];
+  if(!device){ if(!canAsk) throw new Error('no-printer'); device = await navigator.usb.requestDevice({ filters: [] }); }
+  await device.open();
+  if(!device.configuration) await device.selectConfiguration(1);
+  var found = null;
+  device.configuration.interfaces.forEach(function(i){
+    var out = i.alternate.endpoints.find(function(e){ return e.direction === 'out' && e.type === 'bulk'; });
+    // the printer class (7) wins over any other interface with a way out
+    if(out && (!found || i.alternate.interfaceClass === 7)) found = { intf: i.interfaceNumber, ep: out.endpointNumber };
+  });
+  if(!found) throw new Error('no-writable-endpoint');
+  await device.claimInterface(found.intf);
+  return async function(bytes){ var r = await device.transferOut(found.ep, bytes); if(r && r.status && r.status !== 'ok') throw new Error('usb-' + r.status); };
+}
+async function connectSerialPrinter(canAsk, baud){
+  var known = await navigator.serial.getPorts(), port = known[0];
+  if(!port){ if(!canAsk) throw new Error('no-printer'); port = await navigator.serial.requestPort(); }
+  if(!port.writable) await port.open({ baudRate: baud });
+  return async function(bytes){ var w = port.writable.getWriter(); try{ await w.write(bytes); } finally{ w.releaseLock(); } };
+}
+async function connectTillPrinter(canAsk){
+  var k = tillConn();
+  if(!tillConnSupported(k)) throw new Error('unsupported');
+  if(k === 'bt'){
+    if(!blePrinterChar){ if(!canAsk) throw new Error('no-printer'); await connectBluetoothPrinter(); }
+    return function(bytes){ return writeBleInChunks(blePrinterChar, bytes); };
+  }
+  if(k === 'usb') return connectUsbPrinter(canAsk);
+  if(k === 'rawbt') return async function(bytes){
+    var bin = ''; for(var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    window.location.href = 'rawbt:base64,' + btoa(bin);
+  };
+  return connectSerialPrinter(canAsk, k === 'serial-fast' ? 115200 : 9600);
+}
+// send raw printer bytes; one fresh connection is tried if a remembered one has gone stale
+async function tillSend(bytes, canAsk){
+  var fresh = !tillWriter;
+  if(fresh) tillWriter = await connectTillPrinter(canAsk);
+  try{ await tillWriter(bytes); }
+  catch(e){
+    tillWriter = null; blePrinterDevice = null; blePrinterChar = null;
+    if(fresh) throw e;
+    tillWriter = await connectTillPrinter(canAsk); await tillWriter(bytes);
+  }
+}
+function tillConnSelectHtml(id){
+  return '<div class="field"><label for="' + id + '">' + tr('How is your till or printer connected?') + '</label><select id="' + id + '">' +
+    TILL_CONNS.map(function(c){ return '<option value="' + c[0] + '"' + (tillConn() === c[0] ? ' selected' : '') + (tillConnSupported(c[0]) ? '' : ' disabled') + '>' + tr(c[1]) + (tillConnSupported(c[0]) ? '' : ' (' + tr('not on this device') + ')') + '</option>'; }).join('') +
+    '</select></div>';
+}
+
 async function printReceiptViaBluetooth(draft, btn){
-  if(!bluetoothSupported()){ toast('Bluetooth printing isn’t supported on this device/browser'); return; }
+  if(!tillConnSupported()){ toast(tr('This printer connection does not work on this device. Choose another one on the Till page.')); return; }
   var oldLabel = btn ? btn.textContent : '';
   try{
     if(btn){ btn.disabled = true; btn.textContent = 'Connecting…'; }
-    if(!blePrinterChar){ await connectBluetoothPrinter(); }
+    if(!tillWriter) tillWriter = await connectTillPrinter(true);
     if(btn) btn.textContent = 'Printing…';
     var bytes = escposReceiptBytes(draft, State.settings.shopName);
     try{ var fxFoot = Fiscal.footerBytes(draft); if(fxFoot) bytes = PesaEfd.withFiscalFooter(bytes, fxFoot); }catch(e){}
-    await writeBleInChunks(blePrinterChar, bytes);
+    await tillSend(bytes, true);
     toast('Sent to printer');
   }catch(e){
     if(e && e.name === 'NotFoundError'){ toast('No printer selected'); }
     else toast('Couldn’t print, check the printer is on and paired');
-    blePrinterDevice = null; blePrinterChar = null;
+    blePrinterDevice = null; blePrinterChar = null; tillWriter = null;
   }finally{
-    if(btn){ btn.disabled = false; btn.textContent = oldLabel || 'Print via Bluetooth'; }
+    if(btn){ btn.disabled = false; btn.textContent = oldLabel || 'Print to receipt printer'; }
   }
 }
 
 
-/* ---- cash drawer: opens through the Bluetooth receipt printer (ESC/POS drawer kick) ---- */
+/* ---- cash drawer: opens through the receipt printer (ESC/POS drawer kick) ---- */
 var DRAWER_KICK = new Uint8Array([0x1b, 0x70, 0x00, 0x19, 0xfa]);
 var _drawerAsked = false;
 async function openCashDrawer(manual){
   if(!manual && State.settings.drawerKick === false) return false;
   try{
-    if(!bluetoothSupported()) throw new Error('unsupported');
-    if(!blePrinterChar){
-      if(manual || (State.settings.drawerPrinter === true && !_drawerAsked)){ _drawerAsked = true; await connectBluetoothPrinter(); }
-      else throw new Error('no-printer');
-    }
-    try{ await writeBleInChunks(blePrinterChar, DRAWER_KICK); }
-    catch(e){ blePrinterChar = null; await connectBluetoothPrinter(); await writeBleInChunks(blePrinterChar, DRAWER_KICK); }
+    var canAsk = !!(manual || (State.settings.drawerPrinter === true && !_drawerAsked));
+    if(canAsk && !manual) _drawerAsked = true;
+    await tillSend(DRAWER_KICK, canAsk);
     if(State.settings.drawerPrinter !== true){ State.settings = Object.assign({}, State.settings, { drawerPrinter:true }); refs.settings.set(State.settings); }
     toast(tr('Till drawer opened'));
     return true;
   }catch(e){
-    toast(tr('Open the till drawer by hand. Connect a Bluetooth receipt printer with a cash drawer in Settings to open it automatically.'));
+    toast(tr('Open the till drawer by hand. Connect a receipt printer with a cash drawer on the Till page to open it automatically.'));
     return false;
   }
 }
 
 function bluetoothPrintButtonHtml(id){
-  var supported = bluetoothSupported();
-  return '<button class="btn btn-ghost btn-block" id="'+id+'" type="button" '+(supported?'':'disabled title="Bluetooth printing isn’t supported on this device/browser"')+' style="'+(supported?'':'opacity:.55;')+'">'+ (supported ? 'Print via Bluetooth' : 'Bluetooth printing unavailable') +'</button>';
+  var supported = tillConnSupported();
+  return '<button class="btn btn-ghost btn-block" id="'+id+'" type="button" '+(supported?'':'disabled')+' style="'+(supported?'':'opacity:.55;')+'">'+ tr(supported ? 'Print to receipt printer' : 'Receipt printer unavailable') +'</button>';
 }
 
 /* ============================== SALES INSIGHTS (dashboard) ============================== */
@@ -18993,7 +19061,7 @@ var LESSONS = [
       tip:'The Sync now button on the employee dashboard forces an update when the connection is slow.' },
     { title:'Printing, PDFs and the till drawer', text:'Reports, receipts and invoices are PDFs you can download or print from any computer or device.',
       where:'Any report, receipt or invoice → Print',
-      steps:['Click Print to use the normal print window of your computer or device, or Download PDF to keep a copy.','The till drawer opens through a Bluetooth receipt printer with a drawer port, using Chrome or Edge.','Safari on iPhone and iPad cannot open the drawer.'] }
+      steps:['Click Print to use the normal print window of your computer or device, or Download PDF to keep a copy.','The till drawer opens through a receipt printer with a drawer port. Choose the connection on the Till page.','Safari on iPhone and iPad cannot open the drawer.'] }
   ]},
   { id:'terminal', title:'Point of sale terminal', icon:'till', who:'all', slides:[
     { title:'Selling on the terminal', text:'The Point of sale screen is a fast, full screen place to sell. Every staff member signs in with their own PIN or password.',
@@ -19085,7 +19153,7 @@ var LESSONS = [
       tip:'Only give credit to people you know and trust, and check what they already owe before you agree.' },
     { title:'After the sale: receipts', text:'When a sale is recorded, Pesa asks if you want to give the customer a receipt.',
       where:'Sale recorded sheet',
-      steps:['Tap Not now if the customer does not need one.','Tap Print via Bluetooth to print on a Bluetooth receipt printer.','Tap Receipt PDF to save a receipt as a PDF file.','Tap Send receipt to share it by email, WhatsApp or SMS. Pick the customer or type a number, choose how to send, and Pesa opens your own app with the message ready. Check it, then tap Send there.'],
+      steps:['Tap Not now if the customer does not need one.','Tap Print to receipt printer to print on your receipt printer.','Tap Receipt PDF to save a receipt as a PDF file.','Tap Send receipt to share it by email, WhatsApp or SMS. Pick the customer or type a number, choose how to send, and Pesa opens your own app with the message ready. Check it, then tap Send there.'],
       tip:'Pesa never sends messages by itself. You are always in control of what leaves your phone.' }
   ]},
   { id:'till', title:'The till: opening and closing', icon:'till', who:'all', slides:[
@@ -19171,7 +19239,7 @@ var LESSONS = [
       tip:'Pesa gives each invoice its own number, like INV 0001, counting up.' },
     { title:'Saving and sending', text:'When the invoice is ready you have four choices.',
       where:'New invoice → buttons',
-      steps:['Download invoice PDF saves the invoice, uses up its number, and opens the Invoice ready screen.','Receipt PDF makes a receipt instead, without using an invoice number.','Send invoice lets you email, WhatsApp or SMS it. Pesa opens your own app with everything filled in.','Print via Bluetooth prints it on a Bluetooth printer.'],
+      steps:['Download invoice PDF saves the invoice, uses up its number, and opens the Invoice ready screen.','Receipt PDF makes a receipt instead, without using an invoice number.','Send invoice lets you email, WhatsApp or SMS it. Pesa opens your own app with everything filled in.','Print to receipt printer prints it on your receipt printer.'],
       tip:'Your logo and business details from Settings appear on every invoice.' },
     { title:'Finding old invoices', text:'Every saved invoice is kept in the Invoices list.',
       where:'Invoices',
@@ -19306,10 +19374,10 @@ var LESSONS = [
       steps:['Open Sell and tap the microphone button next to the search box.','Allow the microphone if your phone asks.','Say the product name clearly.','The results appear. Tap a product to add it to the cart.'],
       tip:'Voice search needs the microphone, and on most phones it also needs internet. If it is not available, the button is hidden.' }
   ]},
-  { id:'printing', title:'Bluetooth receipt printing', icon:'printer', who:'all', slides:[
-    { title:'Printing a receipt', text:'Pesa can print on a small Bluetooth receipt printer, if your phone and browser support Bluetooth.',
-      where:'Sale recorded → Print via Bluetooth',
-      steps:['Switch the printer on and put paper in it.','Pair the printer with your phone in the phone’s Bluetooth settings.','Make a sale and tap Print via Bluetooth on the Sale recorded screen.','Choose your printer from the list.','If the button is greyed out, your browser does not support Bluetooth. Use Receipt PDF instead.'],
+  { id:'printing', title:'Receipt printing', icon:'printer', who:'all', slides:[
+    { title:'Printing a receipt', text:'Pesa can print on a receipt printer connected by Bluetooth, USB, serial port or the RawBT app.',
+      where:'Sale recorded → Print to receipt printer',
+      steps:['Switch the printer on and put paper in it.','On the Till page choose how the printer is connected.','Make a sale and tap Print to receipt printer on the Sale recorded screen.','Choose your printer from the list.','If the button is greyed out, choose another connection or use Receipt PDF instead.'],
       tip:'You can also print invoices the same way, from the New invoice screen.' }
   ]},
   { id:'language', title:'Language and alerts', icon:'globe', who:'all', slides:[
@@ -20872,7 +20940,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.286';
+var APP_VERSION = '2026.10.287';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21190,6 +21258,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.287', items:[
+    'Connect your till by Bluetooth, USB, serial port or the RawBT app; choose it on the Till page'
+  ] },
   { v:'2026.10.286', items:[
     'Dashboard now comes before Messages in the menu'
   ] },

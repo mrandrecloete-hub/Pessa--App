@@ -1,4 +1,4 @@
-// The "Sale recorded" dialog: Print, Print via Bluetooth, Email, WhatsApp, Download receipt and Not now.
+// The "Sale recorded" dialog: Print, Print to receipt printer, Email, WhatsApp, Download receipt and Not now.
 // Email and WhatsApp open a send sheet limited to that channel. WhatsApp always carries the receipt PDF.
 const { chromium } = require('playwright');
 let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') + n + (c ? '' : '  -> ' + JSON.stringify(x))); if (!c) fail++; };
@@ -19,7 +19,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   const labels = await p.evaluate(() => { const m = document.getElementById('modalRoot'); return [...m.querySelectorAll('button')].map(x => x.textContent.trim().replace(/\s+/g, ' ')); });
   console.log('   buttons:', JSON.stringify(labels));
   ck('Print is offered', labels.some(l => l === 'Print'));
-  ck('Print via Bluetooth is offered', labels.some(l => /Bluetooth/i.test(l)));
+  ck('Print to receipt printer is offered', labels.some(l => /receipt printer/i.test(l)));
   ck('Email is offered', labels.some(l => l === 'Email'));
   ck('WhatsApp is offered', labels.some(l => l === 'WhatsApp'));
   ck('Download receipt is offered', labels.some(l => l === 'Download receipt'));
