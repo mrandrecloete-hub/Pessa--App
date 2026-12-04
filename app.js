@@ -14635,6 +14635,7 @@ var DG_CSS = '<style>.dg-grid{display:grid;grid-template-columns:repeat(auto-fit
   '.dg-ring{display:flex;align-items:center;gap:16px;margin-top:12px;}.dg-ring svg{width:118px;height:118px;flex:0 0 118px;}' +
   '.dg-leg{flex:1;min-width:0;font-size:12.5px;}.dg-leg div{display:flex;align-items:center;gap:8px;padding:3px 0;}.dg-leg i{width:10px;height:10px;border-radius:3px;flex:0 0 10px;}.dg-leg span{flex:1;}' +
   '@media (min-width:900px){.dg-ring{gap:28px;}.dg-ring svg{width:210px;height:210px;flex:0 0 210px;}.dg-leg{font-size:15px;}.dg-leg div{padding:5px 0;}.dg-leg i{width:14px;height:14px;flex:0 0 14px;}}' +
+  '@media (max-width:699px){.dg-grid{gap:8px;margin-top:8px;}.dg-card{padding:11px;border-radius:14px;}#dgTrend{margin-top:8px!important;}.dg-h{font-size:10.5px;}.dg-big{font-size:19px;}.dg-trend{height:80px;margin-top:6px;}.dg-ring{gap:12px;margin-top:8px;}.dg-ring svg{width:82px;height:82px;flex:0 0 82px;}.dg-leg{font-size:11.5px;}.dg-leg div{padding:1px 0;}}' +
   '.dg-rank{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;margin-right:2px;font-size:11px;font-weight:800;background:#FFC93C;color:#2a1c00;flex:0 0 22px;}' +
   '.dg-top .bfill{background:linear-gradient(90deg,#14F0A6,#FFC93C);}.dg-top .btrack{height:12px;border-radius:7px;}.dg-top .bfill{border-radius:7px;}</style>';
 function dgRing(parts, middle, label){
@@ -20870,7 +20871,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.282';
+var APP_VERSION = '2026.10.283';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21188,6 +21189,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.283', items:[
+    'On phones the dashboard tiles and graphs are smaller'
+  ] },
   { v:'2026.10.282', items:[
     'The footer now reads A product of Mula Pride Technologies'
   ] },
