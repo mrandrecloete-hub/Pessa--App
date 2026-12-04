@@ -12,7 +12,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   ck('every row has an icon', r.every(x=>x.icon), r.filter(x=>!x.icon));
   ck('the page rows use the 3D icons like the other rows', await p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].every(k=>!!d.querySelector('[data-drawer-row="'+k+'"] .ico.i3d img')); }));
   // open each page in the real menu: every feature is there, with its icon and count, and opens
-  const expect={ 'hub-tools':['insights','bizhub','smart','agent'], 'hub-stock':['stocktake','suppliers','pos','wastage'], 'hub-money':['tab-reconcile','vat','accountant'], 'hub-team':['tab-team','branches'], 'hub-pesa':['pay','pesaad'] };
+  const expect={ 'hub-tools':['insights','bizhub','smart','agent'], 'hub-stock':['stocktake','suppliers','pos','wastage'], 'hub-money':['tab-reconcile','vat','accountant'], 'hub-team':['tab-team','branches'], 'hub-pesa':['pay','pesaad','training','setup'] };
   for(const h of Object.keys(expect)){
     await p.evaluate(()=>window.__t.closeModal()); await p.waitForTimeout(450);
     await p.click('#menuBtn'); await p.waitForSelector('.drawer-row[data-drawer-row="'+h+'"]',{state:'attached'});
@@ -27,7 +27,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   const asRole=(role)=>p.evaluate(role=>{ const t=window.__t, u=t.State.users.find(x=>x.id===t.State.session.userId), old=u.role; u.role=role; const d=document.createElement('div'); d.innerHTML=t.menuRowsHtml(); const k=[...d.querySelectorAll('.drawer-row')].map(e=>e.getAttribute('data-drawer-row')); u.role=old; return k; },role);
   const cash=await asRole('cashier'); ck('a cashier sees no management pages', !cash.some(k=>/^hub-/.test(k)), cash);
   const mgr=await asRole('manager'); ck('a manager does not see owner only features (Branches, Pay for Pesa) but keeps their pages', mgr.includes('hub-stock') && mgr.includes('hub-tools'));
-  ck('a manager never gets owner only items inside a page', await p.evaluate(()=>{ const t=window.__t, u=t.State.users.find(x=>x.id===t.State.session.userId), old=u.role; u.role='manager'; const a=t.menuHubItems('hub-team').map(i=>i.k), c=t.menuHubItems('hub-pesa').map(i=>i.k); u.role=old; return a.join()==='tab-team' && c.join()==='pesaad'; }));
+  ck('a manager never gets owner only items inside a page', await p.evaluate(()=>{ const t=window.__t, u=t.State.users.find(x=>x.id===t.State.session.userId), old=u.role; u.role='manager'; const a=t.menuHubItems('hub-team').map(i=>i.k), c=t.menuHubItems('hub-pesa').map(i=>i.k); u.role=old; return a.join()==='tab-team' && c.join()==='pesaad,training'; }));
   ck('no page errors', errs.length===0, errs);
   await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
 })();

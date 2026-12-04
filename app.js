@@ -4725,6 +4725,7 @@ function openSetupSheet(){
       return '<div class="row"><div class="main"><div class="title" style="'+(s.done?'color:var(--text-muted);text-decoration:line-through;':'')+'">'+(s.done?'✓ ':'')+tr(s.t)+'</div><div class="sub">'+tr(s.d)+'</div></div>' +
         '<div class="trail">'+(s.done ? '' : '<button class="btn btn-primary" style="padding:6px 14px;min-height:0;" data-sg="'+s.go+'" type="button">'+tr('Do this')+'</button>')+'</div></div>';
     }).join('') + '</div>' +
+    '<div class="banner" style="display:block;margin-top:10px;"><b>'+tr('Connect your till or printer')+'</b><div>'+tr('On the Till page choose Bluetooth, USB, serial port or the RawBT app, then press Open drawer to test it.')+'</div></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="sgHide" type="button">'+tr(State.settings.setupAuto ? 'Do not show this guide automatically' : 'Show this guide when I sign in')+'</button></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="sgClose" type="button">'+tr('Close')+'</button></div>';
   var ov = openSheet(html);
@@ -14950,7 +14951,7 @@ var MENU_HUBS = {
   'hub-stock': { name:'Stock and suppliers', icon:null, items:[['stocktake', 'Stock take & variances', 'clipboard', 'm'], ['suppliers', 'Suppliers', 'truck', 'm'], ['pos', 'Purchase orders', 'clipboard', 'm'], ['wastage', 'Wastage & shrinkage', 'trash', 'm']] },
   'hub-money': { name:'Money and tax', icon:null, items:[['tab-reconcile', 'Reconciliation', 'check', 'm'], ['vat', 'NamRA VAT summary', 'percent', 'm'], ['accountant', 'Accountant', 'chartbar', 'm']] },
   'hub-team':  { name:'Team and branches', icon:null, items:[['tab-team', 'Employee tracking', 'people', 'm'], ['branches', 'Branches', 'branch', 'o']] },
-  'hub-pesa':  { name:'Pesa account and ads', icon:null, items:[['pay', 'Pay for Pesa', 'receipt', 'o'], ['pesaad', 'Pesa Ad', 'bolt', 'm']] }
+  'hub-pesa':  { name:'Pesa account and ads', icon:null, items:[['pay', 'Pay for Pesa', 'receipt', 'o'], ['pesaad', 'Pesa Ad', 'bolt', 'm'], ['training', 'Training manual', 'book', 'm'], ['setup', 'Setup guide', 'clipboard', 'o']] }
 };
 function menuItemCount(k){
   try{
@@ -15327,10 +15328,9 @@ function settingsMoreHtml(){
   if(isOwner() && licOn()) rows.push(['licence','Licence and subscription','Your plan and renewal']);
   if(isOwner()) rows.unshift(['pay','Pay for Pesa','Plans, prices and how to pay']);
   if(isManagerOrOwner()) rows.splice(isOwner() ? 1 : 0, 0, ['pesaad','Pesa Ad','Watch the promo video and share it']);
-  if(isOwner()) rows.push(['setup','Setup guide','Steps to get your shop ready']);
   if(!isInstalledApp()) rows.push(['install','Install Pesa on this device','Open it like a normal app']);
   if(isManagerOrOwner()) rows.push(['vouchers','Vouchers','Sanlam, BestHome and other platforms']);
-  rows.push(['training','Training','Short lessons and the manual']);
+  if(!isManagerOrOwner()) rows.push(['training','Training','Short lessons and the manual']);   // owners and managers find it under Pesa account and ads
   rows.push(['helpsearch','Search help','Find an answer fast']);
   rows.push(['display','Text size and contrast','Make Pesa easier to read']);
   rows.push(['compat','Check this computer','See if everything works here']);
@@ -19378,7 +19378,11 @@ var LESSONS = [
     { title:'Printing a receipt', text:'Pesa can print on a receipt printer connected by Bluetooth, USB, serial port or the RawBT app.',
       where:'Sale recorded → Print to receipt printer',
       steps:['Switch the printer on and put paper in it.','On the Till page choose how the printer is connected.','Make a sale and tap Print to receipt printer on the Sale recorded screen.','Choose your printer from the list.','If the button is greyed out, choose another connection or use Receipt PDF instead.'],
-      tip:'You can also print invoices the same way, from the New invoice screen.' }
+      tip:'You can also print invoices the same way, from the New invoice screen.' },
+    { title:'Connecting your till or printer', text:'Each device remembers its own connection. The printer must understand ESC/POS commands. iPhone and iPad cannot connect this way.',
+      where:'Till → How is your till or printer connected?',
+      steps:['Bluetooth printer: for Bluetooth Low Energy receipt printers, in Chrome or Edge.','USB cable printer: in Chrome or Edge, also on Android with an OTG cable.','Serial or COM port: on a computer, for serial printers or paired printers shown as a COM port.','RawBT app: on Android, for network, USB or built in printers. Install the RawBT app first.','Press Open drawer to test the connection.'],
+      tip:'If a Windows printer driver is using the USB printer, try the COM port choice or the normal Print button.' }
   ]},
   { id:'language', title:'Language and alerts', icon:'globe', who:'all', slides:[
     { title:'Changing the language', text:'Pesa can speak more than one language.',
@@ -20940,7 +20944,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.287';
+var APP_VERSION = '2026.10.288';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21258,6 +21262,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.288', items:[
+    'Training manual and Setup guide are now under Pesa account and ads, with how to connect your till'
+  ] },
   { v:'2026.10.287', items:[
     'Connect your till by Bluetooth, USB, serial port or the RawBT app; choose it on the Till page'
   ] },
