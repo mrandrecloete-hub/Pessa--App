@@ -44,6 +44,11 @@ def sv(name):
     return '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">%s</svg>' % I[name]
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
+import re
+IMGV = '20261206'  # change when pictures change so phones fetch them again
+def _v(h):
+    return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
+
 def page(fname, title, desc, body, extra_head='', og=None):
     nav = ''.join('<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if h == fname else '', t) for h, t in NAV)
     url = C['base'] + ('' if fname == 'index.html' else fname)
@@ -277,7 +282,7 @@ pages = {
  'terms.html': ('Terms of use | Mula Pride Technologies CC', 'The terms for using the Mula Pride Technologies CC website.', terms_page),
 }
 for f, (t, d, b) in pages.items():
-    open(os.path.join(ROOT, f), 'w', encoding='utf-8').write(page(f, t, d, b))
+    open(os.path.join(ROOT, f), 'w', encoding='utf-8').write(_v(page(f, t, d, b)))
 open(os.path.join(ROOT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s%s</loc></url>\n' % (C['base'], '' if f == 'index.html' else f) for f in pages) + '</urlset>\n')
 open(os.path.join(ROOT, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n' % C['base'])
 print('wrote', len(pages), 'pages')
