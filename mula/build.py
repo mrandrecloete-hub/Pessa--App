@@ -119,7 +119,7 @@ home = f'''
 <p class="lead rv d2">{C['company']} builds software, advises businesses and owns the products that help Namibian businesses run, grow and last.</p>
 <div class="cta rv d2"><a class="btn" href="products.html">Explore our products {sv('arrow')}</a><a class="btn ghost" href="contact.html">Talk to us</a></div>
 <div class="chips rv d3"><span class="chip"><i></i>Software</span><span class="chip r"><i></i>Consultancy</span><span class="chip"><i></i>Intellectual property</span><span class="chip r"><i></i>Training</span></div></div>
-<div class="art rv d1"><img src="img/logo-full-sm.webp" srcset="img/logo-full-sm.webp 768w, img/logo-full.webp 1536w" sizes="(max-width:980px) 90vw, 560px" alt="Mula Pride Technologies CC logo: a red and green lion with circuit lines" width="768" height="512"></div></div></section>
+<div class="art rv d1"><img src="img/logo-full-sm.webp" srcset="img/logo-full-sm.webp 768w, img/logo-full.webp 1219w" sizes="(max-width:980px) 90vw, 560px" alt="Mula Pride Technologies CC logo: a red and silver eagle head with circuit lines" width="768" height="812"></div></div></section>
 <div class="strip" aria-hidden="true"><div class="row">{''.join('<span>%s</span>' % w for w in ['Software','Consultancy','Intellectual property','Training','Support','Made in Namibia','Software','Consultancy','Intellectual property','Training','Support','Made in Namibia'])}</div></div>
 <section><div class="wrap split"><div><span class="eyebrow rv">Who we are</span><h2 class="h2 rv d1">The mother company of a growing family.</h2>
 <p class="lead rv d2">Mula Pride Technologies CC is where ideas become products. We build and look after Pesa Retail Namibia and RoyalStay Intelligence, and we are the home for the companies and products that come next.</p>
