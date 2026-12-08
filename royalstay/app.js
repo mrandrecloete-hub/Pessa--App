@@ -1071,7 +1071,7 @@ var State = {
   courseProgress: [],  // one document per person: {id:userId, courses:{cid:{modules:{mid:{read,practical,reflection,best,attempts}}, final, certs, completedAt}}, ext:{}}
   payRuns: [],         // monthly pay runs: {id:'YYYY-MM', month, lines, totalNet, status:'saved'|'paid'}
   appointments: [],    // salon bookings and the walk in queue (see tools/verticals.js)
-  hosRooms: [], hosBookings: [], hosTabs: [],   // hospitality rooms, room bookings and open tabs
+  hosRooms: [], hosBookings: [], hosTabs: [], hosActivities: [], hosTasks: [], hosMaint: [], hosTableRes: [], hosNews: [],    // hospitality rooms, room bookings and open tabs
   kitchenTickets: [], channelLogs: [], entTransfers: [],
   kitIngredients: [], kitPreps: [], kitDishes: [], kitPlates: [],   // kitchen weights: ingredients by weight, preparation and offcut records, plate recipes, plates served   // enterprise tools: kitchen and bar tickets, online shop log, stock transfers between branches
   agentNotes: [],      // {id, kind:'reorder'|'risk'|'accounts', level, title, body, status, createdAt} left by the RoyalStay AI Assistant
@@ -1208,7 +1208,7 @@ function initRefs(){
   refs.loyaltyLog = Store.collection('loyaltyLog');
   refs.accountingPeriods = Store.collection('accountingPeriods');
   refs.agentNotes = Store.collection('agentNotes');
-  ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates'].forEach(function(n){ refs[n] = Store.collection(n); });
+  ['appointments','hosRooms','hosBookings','hosTabs','hosActivities','hosTasks','hosMaint','hosTableRes','hosNews','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates'].forEach(function(n){ refs[n] = Store.collection(n); });
   refs.payRuns = Store.collection('payRuns');
   refs.courseProgress = Store.collection('courseProgress');
   refs.deletedRecords = Store.collection('deletedRecords');
@@ -1349,7 +1349,7 @@ function subscribeAll(){
     State.ready.reports = true;
     if(document.getElementById('app').style.display !== 'none') renderSoon();
   });
-  ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates'].forEach(function(n){
+  ['appointments','hosRooms','hosBookings','hosTabs','hosActivities','hosTasks','hosMaint','hosTableRes','hosNews','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates'].forEach(function(n){
     refs[n].onSnapshot(function(docs){
       State[n] = docs.map(function(d){ return Object.assign({id:d.id}, d.data); });
       try{ if(State.session && State.tab === 'dashboard' && typeof vertActive === 'function' && vertActive()) renderSoon(); }catch(e){}
@@ -14326,11 +14326,11 @@ function menuRowsHtml(){
   var allowedTabs = State.session ? roleTabs(State.session.role) : ['dashboard','sell','stock','credit','invoices','reports','expenses','till'];
   var rows = '';
   rows += '<div class="drawer-sub">Main menu</div>';
+  if(allowedTabs.indexOf('dashboard')!==-1) rows += drawerRowHtml('tab-dashboard', ICONS.dashboard, 'Dashboard');
   if(allowedTabs.indexOf('me')!==-1) rows += drawerRowHtml('tab-me', ICONS.dashboard, 'My dashboard');
   if(allowedTabs.indexOf('records')!==-1) rows += drawerRowHtml('tab-records', ICONS.clipboard, 'My records');
   var _um = unreadMessages().length; rows += drawerRowHtml('inbox', ICONS.bolt, 'Messages', _um ? _um : null);
   try{ rows += vertMenuRows(); }catch(e){}
-  if(allowedTabs.indexOf('dashboard')!==-1) rows += drawerRowHtml('tab-dashboard', ICONS.dashboard, 'Dashboard');
   if(allowedTabs.indexOf('sell')!==-1) rows += drawerRowHtml('tab-sell', ICONS.cart, 'Sell');
   if(allowedTabs.indexOf('stock')!==-1) rows += drawerRowHtml('tab-stock', ICONS.box, 'Stock');
   if(allowedTabs.indexOf('credit')!==-1) rows += drawerRowHtml('tab-credit', ICONS.people, 'Credit');
@@ -14340,11 +14340,6 @@ function menuRowsHtml(){
   if(allowedTabs.indexOf('till')!==-1) rows += drawerRowHtml('tab-till', ICONS.till, 'Till');
   if(State.session && State.session.role === 'stockclerk') rows += drawerRowHtml('wastage', ICONS.trash, 'Wastage & shrinkage');
   else rows += drawerRowHtml('terminal', ICONS.till, 'Point of sale');
-  if(isManagerOrOwner()){
-    // related features live together on one page, so the menu stays short; each page keeps its own icons
-    rows += '<div class="drawer-sub">Manage your business</div>';
-    ['hub-tools', 'hub-stock', 'hub-money', 'hub-team', 'hub-pesa'].forEach(function(k){ if(menuHubItems(k).length) rows += drawerRowHtml(k, MENU_HUBS[k].icon, MENU_HUBS[k].name, menuHubCount(k)); });
-  }
   rows += '<div class="drawer-sub">More</div>';
   rows += drawerRowHtml('settings', GEAR_ICON_SMALL, 'Settings', pfDue() ? '!' : null);
   rows += comingSoonHtml();
@@ -14491,6 +14486,8 @@ ICON3D_KEY['hub-tools'] = 'smart'; ICON3D_KEY['hub-stock'] = 'suppliers'; ICON3D
 var PAY_HERO_IMG = 'data:image/webp;base64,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';
 // RoyalStay draws every menu row in the same blue and gold line style as its hospitality rows, so the menu looks like one app
 var RS_MENU_ICON = {'tab-me':'dashboard','tab-records':'clipboard','inbox':'mail','tab-dashboard':'dashboard','tab-sell':'cart','tab-stock':'stack','tab-credit':'people','tab-invoices':'invoice','tab-reports':'chartbar','tab-expenses':'trendDown','tab-till':'till','terminal':'till','wastage':'trash','insights':'trendUp','bizhub':'stack','smart':'bolt','agent':'agent','tab-team':'people','tab-reconcile':'check','stocktake':'clipboard','suppliers':'truck','pos':'clipboard','branches':'branch','vat':'percent','accountant':'book','hub-tools':'bolt','hub-stock':'truck','hub-money':'percent','hub-team':'people','pay':'receipt'};
+/* the menu icons of the new look: one clear white line drawing per page, on a blue tile */
+var RS_NAV_ICON = {'inbox':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>','v-bookings':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V6M3 15h18v4M3 11h14a4 4 0 0 1 4 4"/><circle cx="7.5" cy="9" r="1.5"/></svg>','v-rooms':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M4 21h16"/><path d="M14 12h.01"/></svg>','v-tabs':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v6a2 2 0 0 0 4 0V3M8 11v10M17 21V3c-2 1-3 4-3 8h3"/></svg>','v-kds':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 14a4 4 0 1 1 1-7.9 4 4 0 0 1 8 0A4 4 0 1 1 17 14v6H7z"/><path d="M7 17h10"/></svg>','v-guests':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.5a3 3 0 0 1 0 5.5M18 14.5c1.8.8 3 2.9 3 5.5"/></svg>','v-comply':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg>','tab-dashboard':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>','tab-stock':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>','v-stallstock':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>','tab-invoices':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg>','tab-reports':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M6 20v-6M11 20V9M16 20v-9M5 9l6-5 4 3 5-4"/></svg>','tab-expenses':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h15a1 1 0 0 1 1 1v11H5a1 1 0 0 1-1-1zM4 7l12-3v3M16 13h4"/></svg>','settings':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>','v-tasks':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6M9 13l2 2 4-4"/></svg>','v-maint':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6a4 4 0 0 0 5 5L11 19.5a2.1 2.1 0 0 1-3-3L16.5 8M14.5 6A4 4 0 0 1 19 4l-2.5 2.5 1 2"/></svg>','v-news':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l9 5V5L7 10zM19 9a4 4 0 0 1 0 6M8 14l1 6h3"/></svg>','v-resv':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/></svg>','v-menu':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h6a2 2 0 0 1 1 1 2 2 0 0 1 1-1h6v15h-6a2 2 0 0 0-1 1 2 2 0 0 0-1-1H5zM12 5v15"/></svg>','v-stall':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h16v7H4zM6 13l1-5h10l1 5M9 8V4h6v4M10 17h4"/></svg>','v-house':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 4-7 7M9 10l5 5-3 6H4l1-5zM8 17l-1 4"/></svg>','v-activities':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16V8h11v8M14 11h4l3 3v3h-2M3 16v1h2M10 17h4"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></svg>','tab-me':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>','tab-records':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg>'};
 function drawerRowHtml(key, icon, label, count){
   var nm = RS_MENU_ICON[key] || (typeof icon === 'string' && MENU_HUBS[key] ? MENU_HUBS[key].icon : '');
   if(key === 'hub-pesa') icon = '<span class="brandmark" role="img" aria-label="RoyalStay" style="display:inline-block;width:30px;height:30px;"></span>';
@@ -14498,7 +14495,7 @@ function drawerRowHtml(key, icon, label, count){
   else if(MENU_HUBS[key] && MENU_HUBS[key].icon && ICONS[MENU_HUBS[key].icon]) icon = ICONS[MENU_HUBS[key].icon];
   var i3 = (RS_MENU_ICON[key] || MENU_HUBS[key]) ? null : ICON3D_KEY[key];
   return '<button class="drawer-row" type="button" data-drawer-row="'+key+'">' +
-    '<span class="ico">'+(i3?ico3(i3):icon)+'</span><span>'+esc(label)+'</span>' +
+    (RS_NAV_ICON[key] ? '<span class="ico rs-nav">'+RS_NAV_ICON[key] : '<span class="ico">'+(i3?ico3(i3):icon))+'</span><span>'+esc(label)+'</span>' +
     (count!=null ? '<span class="cnt">'+count+'</span>' : '') +
   '</button>';
 }
@@ -14694,13 +14691,22 @@ function settingsTopRowsHtml(){
   }
   var r = '';
   if(isOwner()) r += row('pay','Pay for RoyalStay','Plans, prices and how to pay','pay');
+  // the business tools live here, not in the side menu
+  if(isManagerOrOwner()) ['hub-tools', 'hub-money', 'hub-team', 'hub-pesa', 'hub-stock'].forEach(function(k){
+    if(!menuHubItems(k).length) return; var n = menuHubCount(k);
+    r += '<button class="row" type="button" data-hubrow="'+k+'" style="width:100%;text-align:left;display:flex;align-items:center;gap:10px;"><span class="qa-ico" style="flex-shrink:0;">'+(ICONS[MENU_HUBS[k].icon] || ICONS.clipboard)+'</span><div class="main"><div class="title">'+tr(MENU_HUBS[k].name)+'</div></div>'+(n ? '<div class="trail">'+n+'</div>' : '')+'</button>';
+  });
   return r ? '<div class="rowlist" style="margin-bottom:10px;">'+r+'</div>' : '';
 }
+document.addEventListener('click', function(e){
+  var b = e.target && e.target.closest ? e.target.closest('[data-hubrow]') : null; if(!b) return;
+  var k = b.getAttribute('data-hubrow'); closeModal(); setTimeout(function(){ openMenuHub(k); }, 200);
+});
 function openSettingsSheet(){
   if(isRestricted()) return openCashierSettingsSheet();
   var s = State.settings;
   var html = '<div class="sheet-head"><h2>'+tr('Settings')+'</h2></div>' +
-    settingsTopRowsHtml() +
+    vSettingsRunHtml() + settingsTopRowsHtml() +
     stGrp('Account','Your sign in and security',
 ''+
     accountSectionHtml() +
@@ -20220,7 +20226,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.7';
+var APP_VERSION = '2026.11.17';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20340,7 +20346,7 @@ function backupPayload(){
     invoices: State.invoices, reports: State.reports, suppliers: State.suppliers, purchaseOrders: State.purchaseOrders,
     branches: State.branches, wastage: State.wastage, tillSessions: State.tillSessions,
     posDevices: State.posDevices, posBatches: State.posBatches, messages: State.messages, workReports: State.workReports,
-    stockTakes: State.stockTakes, stockMoves: State.stockMoves, supplierInvoices: State.supplierInvoices, supplierPayments: State.supplierPayments, supplierStatements: State.supplierStatements, appointments: State.appointments, hosRooms: State.hosRooms, hosBookings: State.hosBookings, hosTabs: State.hosTabs, kitchenTickets: State.kitchenTickets, channelLogs: State.channelLogs, entTransfers: State.entTransfers, kitIngredients: State.kitIngredients, kitPreps: State.kitPreps, kitDishes: State.kitDishes, kitPlates: State.kitPlates,
+    stockTakes: State.stockTakes, stockMoves: State.stockMoves, supplierInvoices: State.supplierInvoices, supplierPayments: State.supplierPayments, supplierStatements: State.supplierStatements, appointments: State.appointments, hosRooms: State.hosRooms, hosBookings: State.hosBookings, hosTabs: State.hosTabs, hosActivities: State.hosActivities, hosTasks: State.hosTasks, hosMaint: State.hosMaint, hosTableRes: State.hosTableRes, hosNews: State.hosNews, kitchenTickets: State.kitchenTickets, channelLogs: State.channelLogs, entTransfers: State.entTransfers, kitIngredients: State.kitIngredients, kitPreps: State.kitPreps, kitDishes: State.kitDishes, kitPlates: State.kitPlates,
     quotes: State.quotes, recurring: State.recurring, loyaltyLog: State.loyaltyLog, accountingPeriods: State.accountingPeriods, payRuns: State.payRuns, courseProgress: State.courseProgress, deletedRecords: State.deletedRecords, clockLogs: State.clockLogs, tips: State.tips, calEvents: State.calEvents
   };
 }
@@ -20377,7 +20383,7 @@ async function restoreBackupData(data){
   await put(refs.branches, data.branches); await put(refs.wastage, data.wastage); await put(refs.tills, data.tillSessions);
   await put(refs.posDevices, data.posDevices); await put(refs.posBatches, data.posBatches); await put(refs.messages, data.messages); await put(refs.workReports, data.workReports);
   await put(refs.stockTakes, data.stockTakes); await put(refs.stockMoves, data.stockMoves); await put(refs.supplierInvoices, data.supplierInvoices);
-  await put(refs.supplierPayments, data.supplierPayments); await put(refs.supplierStatements, data.supplierStatements); await put(refs.appointments, data.appointments); await put(refs.hosRooms, data.hosRooms); await put(refs.hosBookings, data.hosBookings); await put(refs.hosTabs, data.hosTabs); await put(refs.kitchenTickets, data.kitchenTickets); await put(refs.channelLogs, data.channelLogs); await put(refs.entTransfers, data.entTransfers); await put(refs.kitIngredients, data.kitIngredients); await put(refs.kitPreps, data.kitPreps); await put(refs.kitDishes, data.kitDishes); await put(refs.kitPlates, data.kitPlates);
+  await put(refs.supplierPayments, data.supplierPayments); await put(refs.supplierStatements, data.supplierStatements); await put(refs.appointments, data.appointments); await put(refs.hosRooms, data.hosRooms); await put(refs.hosBookings, data.hosBookings); await put(refs.hosTabs, data.hosTabs); await put(refs.hosActivities, data.hosActivities); await put(refs.hosTasks, data.hosTasks); await put(refs.hosMaint, data.hosMaint); await put(refs.hosTableRes, data.hosTableRes); await put(refs.hosNews, data.hosNews); await put(refs.kitchenTickets, data.kitchenTickets); await put(refs.channelLogs, data.channelLogs); await put(refs.entTransfers, data.entTransfers); await put(refs.kitIngredients, data.kitIngredients); await put(refs.kitPreps, data.kitPreps); await put(refs.kitDishes, data.kitDishes); await put(refs.kitPlates, data.kitPlates);
   await put(refs.quotes, data.quotes); await put(refs.recurring, data.recurring); await put(refs.loyaltyLog, data.loyaltyLog); await put(refs.accountingPeriods, data.accountingPeriods); await put(refs.payRuns, data.payRuns); await put(refs.courseProgress, data.courseProgress); await put(refs.deletedRecords, data.deletedRecords); await put(refs.clockLogs, data.clockLogs); await put(refs.tips, data.tips); await put(refs.calEvents, data.calEvents);
   if(data.ledgers){
     for(var cid in data.ledgers){ await put(refs.customers.doc(cid).collection('ledger'), data.ledgers[cid]); }
@@ -20529,9 +20535,40 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
-  { v:'2026.11.7', items:[
-    'New page: Kitchen weights and plates. Weigh vegetables, meat and other food by gram or kg. When onions are peeled or tomato heads are cut off, weigh the raw item and the offcuts (or what is left): the offcuts go to Wastage by themselves and the rest goes into prepared stock. RoyalStay works out the yield and the true cost of a usable kilogram, and lets you save a plate with the weight of each ingredient on it, its cost, food cost percentage and a suggested price. Plates served are taken off prepared stock'
+  { v:'2026.11.17', items:[
+    'New page: Kitchen weights and plates (under Restaurant in the menu). Weigh vegetables, meat and other food by gram or kg. When onions are peeled or tomato heads are cut off, weigh the raw item and the offcuts (or what is left): the offcuts go to Wastage by themselves and the rest goes into prepared stock. RoyalStay works out the yield and the true cost of a usable kilogram, and lets you save a plate with the weight of each ingredient on it, its cost, food cost percentage and a suggested price. Plates served are taken off prepared stock'
   ]},
+  { v:'2026.11.16', items:[
+    'Smaller menu icons and rows, with more space between departments'
+  ] },
+  { v:'2026.11.15', items:[
+    'Run your business moved from the dashboard to the top of Settings'
+  ] },
+  { v:'2026.11.14', items:[
+    'Shorter side menu: Dashboard at the top, and each department opens and closes with a tap'
+  ] },
+  { v:'2026.11.13', items:[
+    'Smart tools, Money and tax, Team and properties and RoyalStay account moved into Settings'
+  ] },
+  { v:'2026.11.12', items:[
+    'Dashboard: a card for each department with live numbers, and repeated buttons removed'
+  ] },
+  { v:'2026.11.11', items:[
+    'Removed the Farmstall stock menu entry, which opened the same page as Stock'
+  ] },
+  { v:'2026.11.10', items:[
+    'New menu icons to match the new dashboard look'
+  ] },
+  { v:'2026.11.9', items:[
+    'New: staff tasks with assigned rooms and cleaning checklists, maintenance, table reservations, announcements and a restaurant menu'
+  ] },
+  { v:'2026.11.8', items:[
+    'New dashboard look with a lodge picture, navy cards and clearer icons'
+  ] },
+  { v:'2026.11.7', items:[
+    'The menu is now grouped by lodge department: Reception, Restaurant, Farmstall, Housekeeping and Activities',
+    'New room cleaning page and game drive bookings. Boat rides show as pending'
+  ] },
   { v:'2026.11.6', items:[
     'The last Pesa pictures are replaced with RoyalStay ones: the round Team emblem, the document stamp on the About page PDF (now reading Document issued), and the icons for paying, the About page and the assistant'
   ]},
@@ -21977,7 +22014,7 @@ function tillVarianceLimit(){ var v = Number(State.settings && State.settings.ti
 /*HARDEN3:END*/
 /*HARDEN4:START (generated by tools/embed_block.py from tools/harden_ops.js, edit that file instead)*/
 /* ===== RoyalStay hardening part 4: backup checks, recovery page, integrity report, privacy controls ===== */
-var BACKUP_ARRAYS = ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
+var BACKUP_ARRAYS = ['appointments','hosRooms','hosBookings','hosTabs','hosActivities','hosTasks','hosMaint','hosTableRes','hosNews','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
 /** Checks a backup before anything is restored from it. Returns { ok, problems, counts }. */
 function backupCheck(data){
   var problems = [], counts = {};
@@ -24785,18 +24822,20 @@ function vShop(){ return (State.company && (State.company.tradingName || State.c
 
 /* ---- sales made from an appointment, a room booking or a tab carry that link, and close the job once the sale is recorded ---- */
 function vertSaleMeta(){
-  var c = State.cart || [], a = c.find(function(i){ return i.apptId; }), b = c.find(function(i){ return i.bookingId; }), t = c.filter(function(i){ return i.tabId; }), ch = c.find(function(i){ return i.channelLogId; });
-  if(!a && !b && !t.length && !ch) return null;
+  var c = State.cart || [], a = c.find(function(i){ return i.apptId; }), b = c.find(function(i){ return i.bookingId; }), t = c.filter(function(i){ return i.tabId; }), ch = c.find(function(i){ return i.channelLogId; }), acts = c.filter(function(i){ return i.activityId; });
+  if(!a && !b && !t.length && !ch && !acts.length) return null;
   var extra = {}, tabIds = [];
   if(a){ extra.appointmentId = a.apptId; extra.stylistId = a.stylistId || ''; extra.stylistName = a.stylistName || ''; }
   if(b){ extra.bookingId = b.bookingId; extra.roomId = b.roomId || ''; }
   t.forEach(function(i){ if(tabIds.indexOf(i.tabId) < 0) tabIds.push(i.tabId); });
   if(tabIds.length) extra.tabIds = tabIds;
+  if(acts.length) extra.activityIds = acts.map(function(i){ return i.activityId; });
   if(ch){ extra.channelOrderId = ch.channelOrderId; extra.channel = ch.channel; }
   return { extra:extra, after:function(sale){
     var at = new Date().toISOString();
     if(a) vPatch('appointments', a.apptId, { status:'done', doneAt:at, saleTotal:sale.total });
     if(b) vPatch('hosBookings', b.bookingId, { status:'out', checkedOutAt:at, paidTotal:sale.total });
+    acts.forEach(function(i){ vPatch('hosActivities', i.activityId, { status:'done', doneAt:at }); });
     tabIds.forEach(function(id){ vPatch('hosTabs', id, { status:'closed', closedAt:at }); });
     if(ch) entPatch('channelLogs', ch.channelLogId, { status:'recorded', recordedAt:at, receiptNo:sale.receiptNo || '' });
   } };
@@ -24809,7 +24848,7 @@ function regPickedType(root){ return 'hospitality'; }
 /* ---- menu rows and page keys ---- */
 var VERT_PAGES = {
   beauty: [['v-appts', 'Appointments', 'clock'], ['v-queue', 'Walk in queue', 'people'], ['v-clients', 'Clients', 'people'], ['v-services', 'Services and prices', 'clipboard', 1], ['v-earn', 'Stylist earnings', 'chartbar', 1]],
-  hospitality: [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-tabs', 'Tables and tabs', 'receipt'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-guests', 'Guests', 'people'], ['v-yield', 'Kitchen weights and plates', 'stack'], ['v-comply', 'Licences and levy', 'clipboard', 1]]
+  hospitality: [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-tabs', 'Tables and tabs', 'receipt'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-guests', 'Guests', 'people'], ['v-comply', 'Licences and levy', 'clipboard', 1]]
 };
 /* What each business type does NOT need. Retail hides nothing. Everything hidden is still in the app and comes back if the business type is changed.
    Salon: no full screen point of sale (Sell does the job), no purchase orders, stock takes, wastage, branches or invoices, no barcode labels, import cost calculator, currency or quotes.
@@ -24839,6 +24878,29 @@ function vertFilterRows(html){
   return html;
 }
 (function(){ try{ var _mrh = menuRowsHtml; menuRowsHtml = function(){ return vertFilterRows(_mrh()); }; var _rt = roleTabs; roleTabs = function(role){ var a = _rt(role), h = VERT_HIDE[bizType()]; return h ? a.filter(function(x){ return h.tabs.indexOf(x) < 0; }) : a; }; }catch(e){} })();
+/* the side menu is short: each department opens and closes with a tap, and the choice is remembered on this device */
+var VH_OPEN_KEY = 'rs_menu_open';
+function vMenuOpen(){ try{ var a = JSON.parse(localStorage.getItem(VH_OPEN_KEY)); if(Array.isArray(a)) return a; }catch(e){} return ['Reception']; }
+function vMenuGroups(html){
+  var parts = html.split(/<div class="drawer-sub">([^<]*)<\/div>/), out = parts[0], open = vMenuOpen();
+  for(var i = 1; i < parts.length; i += 2){
+    var name = parts[i], body = parts[i + 1] || '';
+    if(name === 'Main menu' || name === 'More'){ out += '<div class="rs-group"><div class="drawer-sub">' + name + '</div>' + body + '</div>'; continue; }
+    var on = open.indexOf(name) > -1;
+    out += '<div class="rs-group' + (on ? '' : ' shut') + '"><button type="button" class="drawer-sub rs-head" data-grp="' + name + '" aria-expanded="' + on + '">' + name + '</button><div class="rs-items">' + body + '</div></div>';
+  }
+  return out;
+}
+(function(){ try{
+  var _g = menuRowsHtml; menuRowsHtml = function(){ return vMenuGroups(_g()); };
+  document.addEventListener('click', function(e){
+    var h = e.target && e.target.closest ? e.target.closest('[data-grp]') : null; if(!h) return;
+    var name = h.getAttribute('data-grp'), g = h.parentNode, on = g.classList.contains('shut');
+    g.classList.toggle('shut', !on); h.setAttribute('aria-expanded', on);
+    var list = vMenuOpen().filter(function(x){ return x !== name; }); if(on) list.push(name);
+    try{ localStorage.setItem(VH_OPEN_KEY, JSON.stringify(list)); }catch(err){}
+  });
+}catch(e){} })();
 /* the first run setup guide speaks the language of the business type */
 (function(){
   try{
@@ -24860,7 +24922,16 @@ function vertFilterRows(html){
   }catch(e){}
 })();
 /* header and footer: see through at every screen size, no bar, no gold line */
-var VERT_MGR = { 'v-services':1, 'v-earn':1, 'v-comply':1, 'v-type':1 };
+var VH_DEPTS = [
+  ['My work', [['v-tasks', 'Tasks and assigned rooms', 'clipboard'], ['v-maint', 'Maintenance', 'box'], ['v-news', 'News and announcements', 'people']]],
+  ['Reception', [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-guests', 'Guests', 'people']]],
+  ['Restaurant', [['v-tabs', 'Tables and tabs', 'receipt'], ['v-resv', 'Table reservations', 'clock'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-yield', 'Kitchen weights and plates', 'stack'], ['v-menu', 'Restaurant menu', 'invoice', 1]]],
+  ['Farmstall', [['v-stall', 'Farmstall till', 'till']]],
+  ['Housekeeping', [['v-house', 'Room cleaning', 'clipboard']]],
+  ['Activities', [['v-activities', 'Game drives and boat rides', 'clock']]],
+  ['Management', [['v-comply', 'Licences and levy', 'clipboard', 1]]]
+];
+var VERT_MGR = { 'v-menu':1, 'v-services':1, 'v-earn':1, 'v-comply':1, 'v-type':1 };
 /* the job names people see for the cashier and stock clerk roles change with the business type (the permissions underneath stay the same) */
 var VERT_ROLE_BASE = null;
 var VERT_JOBS = { beauty:['Barber', 'Stylist', 'Braider', 'Nail technician', 'Receptionist', 'Apprentice'], hospitality:['Receptionist', 'Waiter', 'Bartender', 'Cook', 'Housekeeper', 'Cashier'], retail:[] };
@@ -24889,8 +24960,17 @@ function vertMenuRows(){
   vertLabels();
   if(t !== 'retail'){
     // the owner sees which type this business is set to, right at the top, with one tap to change it
-    rows += '<div class="drawer-sub">' + (t === 'beauty' ? 'Barbershop and Salon' : 'Hospitality') + '</div>';
-    VERT_PAGES[t].forEach(function(p){ if(p[3] && !isManagerOrOwner()) return; rows += drawerRowHtml(p[0], ICONS[p[2]] || ICONS.clipboard, p[1]); });
+    if(t === 'hospitality'){
+      // the menu follows the departments of a lodge
+      VH_DEPTS.forEach(function(d){
+        var list = d[1].filter(function(p){ if(p[3] && !isManagerOrOwner()) return false; return !(p[0] === 'v-stall' && State.session && State.session.role === 'stockclerk'); });
+        if(list.length) rows += '<div class="drawer-sub">' + d[0] + '</div>' + list.map(function(p){ return drawerRowHtml(p[0], ICONS[p[2]] || ICONS.clipboard, p[1]); }).join('');
+      });
+      rows += '<div class="drawer-sub">Office</div>';
+    } else {
+      rows += '<div class="drawer-sub">Barbershop and Salon</div>';
+      VERT_PAGES[t].forEach(function(p){ if(p[3] && !isManagerOrOwner()) return; rows += drawerRowHtml(p[0], ICONS[p[2]] || ICONS.clipboard, p[1]); });
+    }
   }
   return rows;
 }
@@ -24898,10 +24978,10 @@ function vertDrawerAction(key){
   if(key.indexOf('v-') !== 0) return false;
   if(VERT_MGR[key] && !isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return true; }
   var m = { 'v-appts':function(){ openApptSheet(todayKey()); }, 'v-queue':openQueueSheet, 'v-clients':openClientsSheet, 'v-services':openServicesSheet, 'v-earn':openEarningsSheet,
-    'v-bookings':openBookingsSheet, 'v-rooms':openRoomsSheet, 'v-tabs':openTabsSheet, 'v-kds':function(){ openKitchenBoard(''); }, 'v-guests':openGuestsSheet, 'v-yield':function(){ openKitchenWeights(''); }, 'v-comply':openComplySheet, 'v-type':openBizTypeSheet }[key];
+    'v-bookings':openBookingsSheet, 'v-rooms':openRoomsSheet, 'v-tabs':openTabsSheet, 'v-kds':function(){ openKitchenBoard(''); }, 'v-guests':openGuestsSheet, 'v-yield':function(){ openKitchenWeights(''); }, 'v-stall':function(){ posOpen(); }, 'v-house':openHouseSheet, 'v-tasks':openTasksSheet, 'v-maint':openMaintSheet, 'v-news':openNewsSheet, 'v-resv':openResvSheet, 'v-menu':openMenuListSheet, 'v-activities':openActivitiesSheet, 'v-comply':openComplySheet, 'v-type':openBizTypeSheet }[key];
   if(m) m(); return !!m;
 }
-(function(){ try{ [['Appointments', 'v-appts'], ['Walk in queue', 'v-queue'], ['Clients', 'v-clients'], ['Services and prices', 'v-services'], ['Room bookings', 'v-bookings'], ['Rooms', 'v-rooms'], ['Tables and tabs', 'v-tabs'], ['Kitchen weights and plates', 'v-yield']].forEach(function(p){ AGENT_PAGES.unshift([new RegExp(p[0].toLowerCase().replace(/ and /g, '.*')), p[1], p[0]]); }); }catch(e){} })();
+(function(){ try{ [['Appointments', 'v-appts'], ['Walk in queue', 'v-queue'], ['Clients', 'v-clients'], ['Services and prices', 'v-services'], ['Room bookings', 'v-bookings'], ['Rooms', 'v-rooms'], ['Tables and tabs', 'v-tabs']].forEach(function(p){ AGENT_PAGES.unshift([new RegExp(p[0].toLowerCase().replace(/ and /g, '.*')), p[1], p[0]]); }); }catch(e){} })();
 
 /* ---- business type switcher (owner) ---- */
 function openBizTypeSheet(){
@@ -24991,13 +25071,22 @@ function vSetupCard(){
   return '<div class="section-title">' + tr('Get started') + '</div><div class="rowlist">' + steps.map(function(x, i){
     return '<button class="row" type="button" data-vq="' + x[2] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + (x[0] ? '&#10003; ' : (i + 1) + '. ') + tr(x[1]) + '</div></div><div class="trail">' + (x[0] ? tr('Done') : tr('Open')) + '</div></button>'; }).join('') + '</div>';
 }
-/* everything else the owner needs, kept right on the dashboard */
-function vManageTiles(){
+/* everything else the owner needs sits at the top of Settings, not on the dashboard */
+function vManageTiles(){ return ''; }
+function vSettingsRunHtml(){
   if(!isManagerOrOwner()) return '';
-  var t = bizType();
-  return '<div class="section-title">' + tr('Run your business') + '</div><div class="qa-row">' + vTile('team', 'people', 'Team') + vTile('addstaff', 'plus', 'Add employee') + vTile('expenses', 'receipt', 'Expenses') + vTile('stock', 'box', t === 'beauty' ? 'Products and stock' : 'Menu and stock') + '</div>' +
-    '<div class="qa-row">' + vTile('accountant', 'book', 'Accountant') + (t === 'beauty' ? vTile('vat', 'percent', 'VAT') : vTile('invoices', 'invoice', 'Invoices')) + vTile('msgs', 'bolt', 'Messages') + vTile('settings', 'info', 'Settings') + '</div>';
+  var tile = function(a, icon, label){ return vTile(a, icon, label).replace('data-vq=', 'data-run='); };
+  return '<div class="section-title">' + tr('Run your business') + '</div><div class="qa-row">' + tile('team', 'people', 'Team') + tile('addstaff', 'plus', 'Add employee') + tile('expenses', 'receipt', 'Expenses') + tile('stock', 'box', 'Menu and stock') + '</div>' +
+    '<div class="qa-row" style="margin-bottom:12px;">' + tile('accountant', 'book', 'Accountant') + tile('invoices', 'invoice', 'Invoices') + tile('msgs', 'bolt', 'Messages') + '</div>';
 }
+(function(){ try{
+  document.addEventListener('click', function(e){
+    var el = e.target && e.target.closest ? e.target.closest('[data-run]') : null; if(!el) return;
+    var go = { team:openTeamSheet, addstaff:function(){ openStaffSheet(null); }, expenses:function(){ setTab('expenses'); }, stock:function(){ setTab('stock'); },
+      accountant:function(){ handleDrawerAction('accountant'); }, invoices:function(){ setTab('invoices'); }, msgs:openInboxSheet }[el.getAttribute('data-run')];
+    if(go){ closeModal(); setTimeout(go, 200); }
+  });
+}catch(e){} })();
 /* an employee's own page: their jobs for today */
 function vertMeHtml(){
   var t = bizType(); if(t === 'retail') return '';
@@ -25263,21 +25352,42 @@ function openEarningsSheet(){
 function vRooms(){ return vList('hosRooms').filter(function(r){ return r.active !== false; }); }
 function vStaysOn(date){ return vList('hosBookings').filter(function(b){ return b.status !== 'cancelled' && b.checkIn <= date && b.checkOut > date; }); }
 function vRoomFree(roomId, a, b, exceptId){ return !vList('hosBookings').some(function(x){ return x.id !== exceptId && x.roomId === roomId && x.status !== 'cancelled' && x.status !== 'out' && x.checkIn < b && x.checkOut > a; }); }
+function vGlance(icon, label, val, color){ return '<div class="stat"><span class="vhd-ico">' + (ICONS[icon] || ICONS.clipboard) + '</span><div><div class="lbl">' + tr(label) + '</div><div class="v num small"' + (color ? ' style="color:' + color + ';"' : '') + '>' + val + '</div></div></div>'; }
+/* one card per department with its own live numbers; a tap opens that department */
+function vDeptCards(t){
+  var tasks = vList('hosTasks').filter(function(x){ return x.status !== 'cancelled'; }), done = tasks.filter(function(x){ return x.status === 'done'; }).length, open = tasks.length - done,
+      fix = vList('hosMaint').filter(function(x){ return x.status === 'open'; }), urgent = fix.filter(function(x){ return x.urgent; }).length,
+      dirty = vRooms().filter(function(r){ return r.status === 'dirty'; }).length,
+      resv = vList('hosTableRes').filter(function(x){ return x.status === 'booked' && x.date === t; }).length,
+      drives = vList('hosActivities').filter(function(x){ return x.status === 'booked' && x.date === t; }).length,
+      news = vList('hosNews').filter(function(x){ return x.active !== false; }).sort(function(a, b){ return String(b.createdAt).localeCompare(String(a.createdAt)); });
+  var cards = [
+    ['v-tasks', 'Staff tasks', open + ' ' + tr('open'), tasks.length ? Math.round(done * 100 / tasks.length) + '% ' + tr('completed') : tr('No tasks yet')],
+    ['v-house', 'Housekeeping', dirty + ' ' + tr('to clean'), dirty ? tr('Rooms waiting') : tr('All caught up')],
+    ['v-maint', 'Maintenance', fix.length + ' ' + tr('open'), urgent + ' ' + tr('urgent')],
+    ['v-resv', 'Restaurant', resv + ' ' + tr('reserved'), tr('Tables today')],
+    ['v-activities', 'Activities', drives + ' ' + tr('booked'), tr('Drives today')],
+    ['v-news', 'News', String(news.length), news.length ? news[0].title : tr('No announcements')]
+  ];
+  return '<div class="section-title">' + tr('Departments today') + '</div><div class="vhd-depts">' + cards.map(function(c){
+    return '<button class="stat" type="button" data-dept="' + c[0] + '"><span class="vhd-ico">' + (RS_NAV_ICON[c[0]] || '') + '</span><span style="min-width:0;"><span class="lbl">' + tr(c[1]) + '</span><span class="v num small">' + esc(c[2]) + '</span><span class="vhd-sub">' + esc(c[3]) + '</span></span></button>'; }).join('') + '</div>';
+}
+(function(){ try{ document.addEventListener('click', function(e){ var b = e.target && e.target.closest ? e.target.closest('[data-dept]') : null; if(b) vertDrawerAction(b.getAttribute('data-dept')); }); }catch(e){} })();
 function vHospDash(){
   var t = todayKey(), rooms = vRooms(), inhouse = vList('hosBookings').filter(function(b){ return b.status === 'in'; }),
       arrivals = vList('hosBookings').filter(function(b){ return b.status === 'reserved' && b.checkIn === t; }), departs = inhouse.filter(function(b){ return b.checkOut <= t; }),
       sales = vSalesToday(), total = vSum(sales, function(s){ return s.total; }), occ = rooms.length ? Math.round(inhouse.length * 100 / rooms.length) : 0, tabs = vList('hosTabs').filter(function(x){ return x.status === 'open'; });
   var h = vHero('Today’s takings', fmtMoney(total), occ + '% ' + tr('occupied') + ', ' + inhouse.length + ' ' + tr('of') + ' ' + rooms.length + ' ' + tr(rooms.length === 1 ? 'room' : 'rooms'));
-  h += '<div class="qa-row">' + vTile('newstay', 'plus', 'New booking') + vTile('tabs', 'receipt', 'Tabs', tabs.length ? tabs.length + ' ' + tr('open') : '') + vTile('rooms', 'box', 'Rooms') + '</div>';
-  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vStat('Arriving today', arrivals.length) + vStat('Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '') + vStat('In house', inhouse.length + ' ' + tr(inhouse.length === 1 ? 'room' : 'rooms')) + vStat('Open tabs', tabs.length) + vStat('Rooms ready', rooms.filter(function(r){ return (r.status || 'clean') === 'clean' && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length) + vStat('Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length) + '</div>';
+  h += '<div class="qa-row vhd-main">' + vTile('newstay', 'plus', 'New booking') + '</div>';
+  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vGlance('clock', 'Arriving today', arrivals.length) + vGlance('receipt', 'Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '') + vGlance('box', 'In house', inhouse.length + ' ' + tr(inhouse.length === 1 ? 'room' : 'rooms')) + vGlance('invoice', 'Open tabs', tabs.length) + vGlance('clipboard', 'Rooms ready', rooms.filter(function(r){ return (r.status || 'clean') === 'clean' && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length) + vGlance('people', 'Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length) + '</div>';
   h += '<div class="section-title">' + tr('Arrivals and departures') + '</div>';
   var ad = arrivals.map(function(b){ return [b, 'Arriving']; }).concat(departs.map(function(b){ return [b, 'Leaving']; }));
   h += ad.length ? '<div class="rowlist">' + ad.slice(0, 6).map(function(p){ var b = p[0]; return '<button class="row" type="button" data-vq="stay" data-id="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + nightsTxt(vNights(b.checkIn, b.checkOut)) + '</div></div><div class="trail"><span class="rolebadge">' + tr(p[1]) + '</span></div></button>'; }).join('') + '</div>' : '<div class="banner" style="display:block;">' + tr(rooms.length ? 'No arrivals or departures today.' : 'Add your rooms first, then take bookings.') + '</div>';
-  h += '<div class="section-title">' + tr('Your property') + '</div><div class="qa-row">' + vTile('bookings', 'clock', 'Bookings') + vTile('guests', 'people', 'Guests') + vTile('comply', 'clipboard', 'Licences') + vTile('reports', 'chartbar', 'Reports') + '</div><div class="qa-row">' + vTile('kitchen', 'stack', 'Kitchen weights') + '</div>';
+  h += vDeptCards(t);
   var m = t.slice(0, 7), roomRev = 0;
   (State.sales || []).forEach(function(s){ if(String(s.createdAt).slice(0, 7) === m) (s.items || []).forEach(function(i){ if(String(i.productId).indexOf('room:') === 0) roomRev += Number(i.lineTotal) || 0; }); });
   h += '<div class="banner" style="display:block;margin-top:10px;">' + tr('Room fees this month') + ': <b>' + fmtMoney(roomRev) + '</b>. ' + tr('Estimated Namibia Tourism Board levy at 2 percent') + ': <b>' + fmtMoney(roomRev * 0.02) + '</b>. ' + tr('This is an estimate, to be confirmed with the Namibia Tourism Board.') + '</div>';
-  return h;
+  return '<div class="vhd">' + h + '</div>';
 }
 
 /* ---- rooms ---- */
@@ -25467,6 +25577,167 @@ function openTabForm(tab, booking){
   function keep(){ var n = ov.querySelector('#tfName'); if(n) t.name = n.value; var r = ov.querySelector('#tfRoom'); if(r) t.bookingId = r.value; }
   function persist(){ keep(); if(!t.name.trim()){ toast(tr('Name the tab first.')); return false; } vSave('hosTabs', t.id, { name:t.name.trim(), items:t.items, status:'open', bookingId:t.bookingId || '', createdAt:t.createdAt, openedBy:t.openedBy }); syncNowSafe(); return true; }
   paint();
+}
+
+/* ---- housekeeping: the rooms that need attention come first ---- */
+function openHouseSheet(){
+  var order = { dirty:0, maintenance:1, clean:2 }, rooms = vRooms().slice().sort(function(a, b){ return order[a.status || 'clean'] - order[b.status || 'clean'] || String(a.name).localeCompare(String(b.name)); });
+  var dirty = rooms.filter(function(r){ return r.status === 'dirty'; }).length;
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Room cleaning') + '</h2></div>' +
+    (rooms.length ? '<div class="banner" style="display:block;">' + dirty + ' ' + tr('rooms need cleaning') + '</div><div class="rowlist">' + rooms.map(function(r){ return '<div class="row"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + esc(r.type || '') + '</div></div><div class="trail"><select data-hk="' + r.id + '">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Rooms appear here once reception adds them.') + '</div></div>') +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="hkClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#hkClose').addEventListener('click', closeModal);
+  ov.querySelectorAll('[data-hk]').forEach(function(s){ s.addEventListener('change', function(){ vPatch('hosRooms', s.getAttribute('data-hk'), { status:s.value }); syncNowSafe(); toast(tr('Room updated')); }); });
+}
+
+/* ---- activities: game drives, and boat rides once they start ---- */
+var VH_ACTS = { drive:'Game drive', boat:'Boat ride' };
+var VH_ACT_PENDING = { boat:1 };   // not offered yet: take this out when boat rides start
+function openActivitiesSheet(){
+  var today = todayKey(), list = vList('hosActivities').filter(function(a){ return a.status === 'booked'; }).sort(function(a, b){ return String(a.date + a.time).localeCompare(String(b.date + b.time)); });
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Game drives and boat rides') + '</h2></div><div class="banner" style="display:block;">' + tr('Boat rides are pending and cannot be booked yet.') + '</div>' +
+    (list.length ? '<div class="rowlist">' + list.map(function(a){ return '<button class="row" type="button" data-ac="' + a.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(tr(VH_ACTS[a.kind] || a.kind)) + ', ' + esc(a.guestName) + '</div><div class="sub">' + esc(vDayLabel(a.date)) + ' ' + esc(a.time || '') + ', ' + a.people + ' ' + tr('people') + (a.date < today ? ', ' + tr('not charged yet') : '') + '</div></div><div class="trail num"><b>' + fmtMoney(a.people * a.price) + '</b></div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No activities booked') + '</div></div>') +
+    '<div class="actions"><button class="btn btn-primary" id="acNew" type="button">' + tr('Book a game drive') + '</button><button class="btn btn-ghost" id="acClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#acClose').addEventListener('click', closeModal);
+  ov.querySelector('#acNew').addEventListener('click', function(){ closeModal(); openActivityForm(); });
+  ov.querySelectorAll('[data-ac]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openActivityView(vList('hosActivities').find(function(a){ return a.id === b.getAttribute('data-ac'); })); }); });
+}
+function openActivityForm(){
+  var kinds = Object.keys(VH_ACTS).filter(function(k){ return !VH_ACT_PENDING[k]; });
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Book an activity') + '</h2></div>' + vField('Activity', '<select id="afKind">' + vOpts(kinds.map(function(k){ return [k, tr(VH_ACTS[k])]; }), kinds[0]) + '</select>') +
+    vField('Guest name', '<input id="afGuest">') + '<div class="field-row">' + vField('Date', '<input id="afDate" type="date" value="' + todayKey() + '">') + vField('Time', '<input id="afTime" type="time">') + '</div>' +
+    '<div class="field-row">' + vField('People', '<input id="afPeople" type="number" inputmode="numeric" value="2">') + vField('Price per person (N$)', '<input id="afPrice" type="number" inputmode="decimal" step="0.01">') + '</div>' +
+    '<div id="afErr"></div><div class="actions"><button class="btn btn-primary" id="afSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost" id="afBack" type="button">' + tr('Back') + '</button></div>', { center:true });
+  ov.querySelector('#afBack').addEventListener('click', function(){ closeModal(); openActivitiesSheet(); });
+  ov.querySelector('#afSave').addEventListener('click', function(){
+    var guest = ov.querySelector('#afGuest').value.trim(), date = ov.querySelector('#afDate').value, people = parseInt(ov.querySelector('#afPeople').value, 10), price = parseFloat(ov.querySelector('#afPrice').value);
+    if(!guest || !date || !(people > 0) || !isFinite(price) || price < 0){ ov.querySelector('#afErr').innerHTML = '<div class="banner">' + esc(tr('Enter the guest, date, number of people and price.')) + '</div>'; return; }
+    vSave('hosActivities', uid('ac'), { kind:ov.querySelector('#afKind').value, guestName:guest, date:date, time:ov.querySelector('#afTime').value, people:people, price:price, status:'booked', createdAt:new Date().toISOString() });
+    syncNowSafe(); closeModal(); openActivitiesSheet();
+  });
+}
+function openActivityView(a){
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(tr(VH_ACTS[a.kind] || a.kind)) + '</h2></div><div class="banner" style="display:block;">' + esc(a.guestName) + ', ' + esc(vDayLabel(a.date)) + ' ' + esc(a.time || '') + ', ' + a.people + ' x ' + fmtMoney(a.price) + ' = ' + fmtMoney(a.people * a.price) + '</div>' +
+    '<div class="actions" style="flex-wrap:wrap;"><button class="btn btn-primary" id="avCharge" type="button">' + tr('Charge') + '</button><button class="btn btn-danger" id="avCancel" type="button">' + tr('Cancel this booking') + '</button><button class="btn btn-ghost" id="avBack" type="button">' + tr('Back') + '</button></div>', { center:true });
+  ov.querySelector('#avBack').addEventListener('click', function(){ closeModal(); openActivitiesSheet(); });
+  ov.querySelector('#avCancel').addEventListener('click', function(){ vPatch('hosActivities', a.id, { status:'cancelled' }); logAudit('update', 'activity', a.id, 'Cancelled activity for ' + a.guestName); syncNowSafe(); closeModal(); openActivitiesSheet(); });
+  ov.querySelector('#avCharge').addEventListener('click', function(){
+    if(!vCartIsFree()) return;
+    vCartAdd({ productId:'activity:' + a.kind, name:VH_ACTS[a.kind] + ', ' + a.guestName, unitPrice:a.price, qty:a.people, activityId:a.id }); vOpenCharge();
+  });
+}
+
+/* ---- staff tasks with assigned rooms and cleaning checklists, maintenance, table reservations, news, restaurant menu ---- */
+var VH_CHECK = ['Strip and make the bed', 'Clean the bathroom', 'Replace towels and soap', 'Empty the bins', 'Sweep and mop the floor', 'Check lights, water and keys'];
+function vMe(){ return (State.session && State.session.name) || ''; }
+function vStaffNames(){ return (State.users || []).filter(function(u){ return u.active !== false && u.name; }).map(function(u){ return [u.name, u.name]; }); }
+function vErr(ov, msg){ ov.querySelector('#vxErr').innerHTML = '<div class="banner">' + esc(tr(msg)) + '</div>'; }
+function vListSheet(title, rows, empty, addLabel, onAdd, onRow){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr(title) + '</h2></div>' +
+    (rows.length ? '<div class="rowlist">' + rows.map(function(r){ return '<button class="row" type="button" data-vx="' + r.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(r.title) + '</div><div class="sub">' + esc(r.sub) + '</div></div><div class="trail">' + esc(r.trail || '') + '</div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr(empty) + '</div></div>') +
+    '<div class="actions">' + (addLabel ? '<button class="btn btn-primary" id="vxAdd" type="button">' + tr(addLabel) + '</button>' : '') + '<button class="btn btn-ghost" id="vxClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#vxClose').addEventListener('click', closeModal);
+  var a = ov.querySelector('#vxAdd'); if(a) a.addEventListener('click', function(){ closeModal(); onAdd(); });
+  ov.querySelectorAll('[data-vx]').forEach(function(b){ b.addEventListener('click', function(){ if(onRow){ closeModal(); onRow(b.getAttribute('data-vx')); } }); });
+}
+function vFormSheet(title, body, back, onSave, extra){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr(title) + '</h2></div>' + body + '<div id="vxErr"></div><div class="actions" style="flex-wrap:wrap;"><button class="btn btn-primary" id="vxSave" type="button">' + tr('Save') + '</button>' + (extra ? '<button class="btn btn-danger" id="vxExtra" type="button">' + tr(extra[0]) + '</button>' : '') + '<button class="btn btn-ghost" id="vxBack" type="button">' + tr('Back') + '</button></div>', { center:true });
+  function done(){ syncNowSafe(); closeModal(); back(); }
+  ov.querySelector('#vxBack').addEventListener('click', function(){ closeModal(); back(); });
+  ov.querySelector('#vxSave').addEventListener('click', function(){ if(onSave(ov) !== false) done(); });
+  var x = ov.querySelector('#vxExtra'); if(x) x.addEventListener('click', function(){ extra[1](); done(); });
+  return ov;
+}
+function vVal(ov, id){ return ov.querySelector(id).value.trim(); }
+
+/* tasks: a manager sees and assigns all; everyone else sees their own and the unassigned ones */
+function openTasksSheet(){
+  var mgr = isManagerOrOwner(), rows = vList('hosTasks').filter(function(x){ return x.status !== 'done' && x.status !== 'cancelled' && (mgr || !x.assignee || x.assignee === vMe()); })
+    .sort(function(a, b){ return String(a.due).localeCompare(String(b.due)); })
+    .map(function(x){ var c = x.checks || [], n = c.filter(function(i){ return i.ok; }).length; return { id:x.id, title:(x.roomName ? x.roomName + ': ' : '') + x.title, sub:(x.assignee || tr('Not assigned')) + ', ' + vDayLabel(x.due), trail:c.length ? n + '/' + c.length : '' }; });
+  vListSheet('Tasks and assigned rooms', rows, 'No open tasks', 'New task', function(){ openTaskForm(null); }, function(id){ openTaskForm(vList('hosTasks').find(function(x){ return x.id === id; })); });
+}
+function openTaskForm(task){
+  var rooms = vRooms(), checks = task ? (task.checks || []) : [];
+  var body = vField('Task', '<input id="tkTitle" value="' + esc(task ? task.title : '') + '" placeholder="e.g. Clean after check out">') +
+    vField('Room', '<select id="tkRoom">' + vOpts(rooms.map(function(r){ return [r.id, r.name]; }), task ? task.roomId : '', 'No room') + '</select>') +
+    vField('Assigned to', '<select id="tkWho">' + vOpts(vStaffNames(), task ? task.assignee : (isManagerOrOwner() ? '' : vMe()), 'Not assigned') + '</select>') +
+    vField('Due date', '<input id="tkDue" type="date" value="' + (task ? task.due : todayKey()) + '">') +
+    (task ? (checks.length ? '<div class="section-title">' + tr('Checklist') + '</div>' + checks.map(function(c, i){ return '<label style="display:flex;gap:10px;align-items:center;padding:6px 0;"><input type="checkbox" data-ck="' + i + '"' + (c.ok ? ' checked' : '') + ' style="width:auto;">' + esc(tr(c.t)) + '</label>'; }).join('') : '')
+      : '<label style="display:flex;gap:10px;align-items:center;padding:6px 0;"><input type="checkbox" id="tkList" style="width:auto;">' + tr('Add the room cleaning checklist') + '</label>');
+  function read(ov){ var rid = ov.querySelector('#tkRoom').value, r = rooms.find(function(x){ return x.id === rid; });
+    return { title:vVal(ov, '#tkTitle'), roomId:rid, roomName:r ? r.name : '', assignee:ov.querySelector('#tkWho').value, due:ov.querySelector('#tkDue').value || todayKey(),
+      checks:task ? checks.map(function(c, i){ var b = ov.querySelector('[data-ck="' + i + '"]'); return { t:c.t, ok:!!(b && b.checked) }; }) : (ov.querySelector('#tkList').checked ? VH_CHECK.map(function(t){ return { t:t, ok:false }; }) : []),
+      status:'open', createdBy:task ? task.createdBy : vMe(), createdAt:task ? task.createdAt : new Date().toISOString() }; }
+  var ov = vFormSheet(task ? 'Task' : 'New task', body, openTasksSheet, function(ov){ var d = read(ov); if(!d.title){ vErr(ov, 'Describe the task.'); return false; } vSave('hosTasks', task ? task.id : uid('tk'), d); },
+    task ? ['Mark as done', function(){ var d = read(ov); d.status = 'done'; d.doneBy = vMe(); d.doneAt = new Date().toISOString(); vSave('hosTasks', task.id, d);
+      // a finished checklist means the room is ready again
+      if(d.roomId && d.checks.length && d.checks.every(function(c){ return c.ok; })) vPatch('hosRooms', d.roomId, { status:'clean' }); }] : null);
+}
+
+/* maintenance requests */
+function openMaintSheet(){
+  var rows = vList('hosMaint').filter(function(x){ return x.status === 'open'; }).sort(function(a, b){ return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.createdAt).localeCompare(String(b.createdAt)); })
+    .map(function(x){ return { id:x.id, title:x.place + ': ' + x.problem, sub:tr('Reported by') + ' ' + x.createdBy + ', ' + vDayLabel(String(x.createdAt).slice(0, 10)), trail:x.urgent ? tr('Urgent') : '' }; });
+  vListSheet('Maintenance', rows, 'Nothing waiting for repair', 'Report a problem', function(){ openMaintForm(null); }, function(id){ openMaintForm(vList('hosMaint').find(function(x){ return x.id === id; })); });
+}
+function openMaintForm(m){
+  var body = vField('Room or place', '<input id="mtPlace" value="' + esc(m ? m.place : '') + '" placeholder="e.g. Room 3 or Kitchen">') + vField('What is wrong', '<input id="mtWhat" value="' + esc(m ? m.problem : '') + '">') +
+    '<label style="display:flex;gap:10px;align-items:center;padding:6px 0;"><input type="checkbox" id="mtUrg" style="width:auto;"' + (m && m.urgent ? ' checked' : '') + '>' + tr('Urgent') + '</label>';
+  vFormSheet(m ? 'Repair' : 'Report a problem', body, openMaintSheet, function(ov){
+    var place = vVal(ov, '#mtPlace'), what = vVal(ov, '#mtWhat'); if(!place || !what){ vErr(ov, 'Enter the place and what is wrong.'); return false; }
+    vSave('hosMaint', m ? m.id : uid('mt'), { place:place, problem:what, urgent:ov.querySelector('#mtUrg').checked, status:'open', createdBy:m ? m.createdBy : vMe(), createdAt:m ? m.createdAt : new Date().toISOString() });
+  }, m ? ['Mark as fixed', function(){ vPatch('hosMaint', m.id, { status:'done', doneBy:vMe(), doneAt:new Date().toISOString() }); }] : null);
+}
+
+/* table reservations */
+function openResvSheet(){
+  var t = todayKey(), rows = vList('hosTableRes').filter(function(x){ return x.status === 'booked' && x.date >= t; }).sort(function(a, b){ return String(a.date + a.time).localeCompare(String(b.date + b.time)); })
+    .map(function(x){ return { id:x.id, title:x.time + ' ' + x.name + ', ' + tr('table') + ' ' + x.table, sub:vDayLabel(x.date) + ', ' + x.people + ' ' + tr('people') + (x.phone ? ', ' + x.phone : '') }; });
+  vListSheet('Table reservations', rows, 'No tables reserved', 'Reserve a table', function(){ openResvForm(null); }, function(id){ openResvForm(vList('hosTableRes').find(function(x){ return x.id === id; })); });
+}
+function openResvForm(r){
+  var body = vField('Name', '<input id="rvName" value="' + esc(r ? r.name : '') + '">') + vField('Phone', '<input id="rvPhone" inputmode="tel" value="' + esc(r ? r.phone : '') + '">') +
+    '<div class="field-row">' + vField('Date', '<input id="rvDate" type="date" value="' + (r ? r.date : todayKey()) + '">') + vField('Time', '<input id="rvTime" type="time" value="' + (r ? r.time : '19:00') + '">') + '</div>' +
+    '<div class="field-row">' + vField('Table', '<input id="rvTable" value="' + esc(r ? r.table : '') + '">') + vField('People', '<input id="rvPeople" type="number" inputmode="numeric" value="' + (r ? r.people : 2) + '">') + '</div>';
+  vFormSheet(r ? 'Reservation' : 'Reserve a table', body, openResvSheet, function(ov){
+    var d = { name:vVal(ov, '#rvName'), phone:vVal(ov, '#rvPhone'), date:ov.querySelector('#rvDate').value, time:ov.querySelector('#rvTime').value, table:vVal(ov, '#rvTable'), people:parseInt(ov.querySelector('#rvPeople').value, 10), status:'booked', createdAt:r ? r.createdAt : new Date().toISOString() };
+    if(!d.name || !d.date || !d.time || !d.table || !(d.people > 0)){ vErr(ov, 'Enter the name, date, time, table and number of people.'); return false; }
+    // one table is held for two hours
+    var mins = function(x){ var p = String(x).split(':'); return (+p[0]) * 60 + (+p[1]); };
+    var clash = vList('hosTableRes').find(function(x){ return x.status === 'booked' && (!r || x.id !== r.id) && x.date === d.date && String(x.table).toLowerCase() === d.table.toLowerCase() && Math.abs(mins(x.time) - mins(d.time)) < 120; });
+    if(clash){ vErr(ov, 'That table is already reserved close to this time.'); return false; }
+    vSave('hosTableRes', r ? r.id : uid('tr'), d);
+  }, r ? ['Cancel reservation', function(){ vPatch('hosTableRes', r.id, { status:'cancelled' }); }] : null);
+}
+
+/* news and announcements */
+function openNewsSheet(){
+  var mgr = isManagerOrOwner(), list = vList('hosNews').filter(function(x){ return x.active !== false; }).sort(function(a, b){ return String(b.createdAt).localeCompare(String(a.createdAt)); });
+  vListSheet('News and announcements', list.map(function(x){ return { id:x.id, title:x.title, sub:(x.body ? x.body + ' · ' : '') + x.createdBy + ', ' + vDayLabel(String(x.createdAt).slice(0, 10)) }; }), 'No announcements', mgr ? 'New announcement' : '', function(){ openNewsForm(null); }, mgr ? function(id){ openNewsForm(list.find(function(x){ return x.id === id; })); } : null);
+}
+function openNewsForm(n){
+  var body = vField('Heading', '<input id="nwTitle" value="' + esc(n ? n.title : '') + '">') + vField('Message', '<textarea id="nwBody" rows="3">' + esc(n ? n.body : '') + '</textarea>');
+  vFormSheet(n ? 'Announcement' : 'New announcement', body, openNewsSheet, function(ov){
+    var title = vVal(ov, '#nwTitle'); if(!title){ vErr(ov, 'Enter a heading.'); return false; }
+    vSave('hosNews', n ? n.id : uid('nw'), { title:title, body:vVal(ov, '#nwBody'), active:true, createdBy:n ? n.createdBy : vMe(), createdAt:n ? n.createdAt : new Date().toISOString() });
+  }, n ? ['Remove', function(){ vPatch('hosNews', n.id, { active:false }); }] : null);
+}
+
+/* restaurant menu: menu items are products in the Menu category, so tabs and the till find them */
+function openMenuListSheet(){
+  var items = (State.products || []).filter(function(p){ return p.category === 'Menu' && !p.hidden && !p.archived; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+  vListSheet('Restaurant menu', items.map(function(p){ return { id:p.id, title:p.name, sub:tr('Menu item'), trail:fmtMoney(p.sellPrice || 0) }; }), 'No menu items yet', 'Add a menu item', function(){ openMenuItemForm(null); }, function(id){ openMenuItemForm(items.find(function(p){ return p.id === id; })); });
+}
+function openMenuItemForm(it){
+  var body = vField('Dish or drink', '<input id="miName" value="' + esc(it ? it.name : '') + '">') + vField('Price (N$)', '<input id="miPrice" type="number" inputmode="decimal" step="0.01" value="' + (it ? it.sellPrice : '') + '">');
+  vFormSheet(it ? 'Menu item' : 'Add a menu item', body, function(){ setTimeout(openMenuListSheet, 350); }, function(ov){
+    var name = vVal(ov, '#miName'), price = parseFloat(ov.querySelector('#miPrice').value), now = new Date().toISOString();
+    if(!name || !(price >= 0)){ vErr(ov, 'Enter the name and price.'); return false; }
+    if(it) refs.products.doc(it.id).update({ name:name, sellPrice:price, updatedAt:now });
+    else refs.products.doc(uid('pr')).set({ name:name, category:'Menu', unit:'', costPrice:0, sellPrice:price, stockQty:null, lowStock:null, barcode:'', expiryDate:'', supplierId:'', createdAt:now, updatedAt:now });
+    logAudit(it ? 'update' : 'create', 'product', it ? it.id : null, 'Menu item ' + name);
+  }, it ? ['Remove from menu', function(){ refs.products.doc(it.id).update({ hidden:true, archived:true }); logAudit('update', 'product', it.id, 'Removed menu item ' + it.name); }] : null);
 }
 
 /* ---- guests and compliance ---- */

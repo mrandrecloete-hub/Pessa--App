@@ -8,7 +8,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('top bar gear is gone', !(await p.isVisible('#settingsBtn')));
 
  await p.waitForTimeout(500);
- const keys=await p.evaluate(()=>{ const t=window.__t, top=[...document.querySelectorAll('#appSidebar [data-drawer-row]')].map(e=>e.getAttribute('data-drawer-row')); return top.concat(...top.filter(k=>/^hub-/.test(k)).map(h=>t.menuHubItems(h).map(i=>i.k))); });
+ const keys=await p.evaluate(()=>{ const t=window.__t, top=[...document.querySelectorAll('#appSidebar [data-drawer-row]')].map(e=>e.getAttribute('data-drawer-row')); return top.concat(...['hub-tools','hub-money','hub-team','hub-pesa'].map(h=>t.menuHubItems(h).map(i=>i.k))); });
  ck('Settings is the last menu row', (await p.evaluate(()=>{ const r=[...document.querySelectorAll('#appSidebar [data-drawer-row]')]; return r[r.length-1].getAttribute('data-drawer-row'); }))==='settings', keys);
  for(const k of ['audit','security','licence','setup','training','helpsearch','display','compat','pilotform','legal','about']) ck('menu no longer lists '+k, !keys.includes(k));
  for(const k of ['tab-stock','inbox','tab-reports','vat','accountant']) ck('menu still lists '+k, keys.includes(k));

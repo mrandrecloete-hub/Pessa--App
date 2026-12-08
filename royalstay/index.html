@@ -1827,6 +1827,47 @@
   /* dropdown lists: the list that opens must be dark with light text wherever the page is dark (no white list with white text) */
   .overlay .sheet select, .app.pg-bg select, .app.inv-bg select, #posRoot select, .authscreen select, .regpage select{ color-scheme:dark; }
   .overlay .sheet select option, .overlay .sheet select optgroup, .app.pg-bg select option, .app.pg-bg select optgroup, .app.inv-bg select option, #posRoot select option, #posRoot select optgroup, .authscreen select option, .authscreen select optgroup, .regpage select option{ background-color:#0B132A !important; color:#F6F9FF !important; }
+
+  /* RoyalStay hospitality dashboard: navy cards, orange glow, lodge picture */
+  .vhd{ background:#060A24; border-radius:18px; padding:10px; color:#fff; }
+  .vhd .hero-card{ background:linear-gradient(100deg,#1A0C04 0%,rgba(60,26,6,.92) 30%,rgba(20,10,40,0) 52%), url(hero-lodge.webp) right center / cover no-repeat #0A0F2E !important; border:1.5px solid #E8821E; box-shadow:0 0 18px rgba(255,128,20,.35); min-height:170px; }
+  .vhd .hero-card::before, .vhd .hero-card::after, .vhd .hero-card > img{ display:none !important; }
+  .vhd .qa-btn, .vhd .stat{ background:linear-gradient(160deg,#171A5C,#0B1038) !important; border:1px solid #4B47C9 !important; border-radius:14px; color:#fff !important; }
+  .vhd .qa-lbl, .vhd .qa-sub, .vhd .stat .lbl, .vhd .stat .v{ color:#fff; }
+  .vhd .qa-ico, .vhd .vhd-ico{ background:#2630C8 !important; color:#fff !important; border-radius:50%; width:42px; height:42px; display:flex; align-items:center; justify-content:center; flex:none; box-shadow:0 0 12px rgba(60,80,255,.55); }
+  .vhd .vhd-ico svg{ width:22px; height:22px; }
+  .vhd .stat{ display:flex; align-items:center; gap:12px; }
+  .vhd .vhd-main .qa-btn{ flex-direction:row; justify-content:flex-start; gap:12px; flex:1; }
+  .vhd .vhd-main .qa-btn::after{ content:"\203A"; margin-left:auto; font-size:24px; color:#9C98FF; }
+  .vhd .section-title{ color:#fff !important; justify-content:flex-start; gap:8px; }
+  .vhd .section-title::before{ content:""; width:4px; height:18px; border-radius:2px; background:#FF7A18; flex:none; }
+  .vhd .banner, .vhd .row{ background:#10153F; color:#fff; border-color:#34379A; }
+  .vhd .row .title, .vhd .row .sub{ color:#fff; }
+  @media (min-width:1024px){ .vhd .stats{ grid-template-columns:repeat(4,1fr); } }
+  @media (max-width:520px){ .vhd .vhd-main .qa-btn{ flex-direction:column; justify-content:center; } .vhd .vhd-main .qa-btn::after{ content:none; } }
+  #appSidebar .drawer-row.active{ background:linear-gradient(90deg,rgba(255,122,24,.38),rgba(255,122,24,.08)); box-shadow:inset 0 0 0 1.5px #FF8A24, 0 0 14px rgba(255,122,24,.45); color:#FFA13D; }
+  .drawer-row .ico.rs-nav, .drawer-row.active .ico.rs-nav{ width:40px; height:40px; border-radius:11px; color:#fff; background:linear-gradient(145deg,#3540D8,#141A6E); box-shadow:inset 0 0 0 1px #5D63F0, 0 0 10px rgba(60,80,255,.4); }
+  .drawer-row .ico.rs-nav svg{ width:22px; height:22px; }
+  .drawer-row.active .ico.rs-nav{ background:linear-gradient(145deg,#FF9A2E,#B84A00); box-shadow:inset 0 0 0 1px #FFB35C, 0 0 12px rgba(255,122,24,.6); }
+  .vhd .vhd-depts{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .vhd .vhd-depts .stat{ text-align:left; font-family:inherit; cursor:pointer; min-width:0; }
+  .vhd .vhd-depts .lbl, .vhd .vhd-depts .v, .vhd .vhd-sub{ display:block; }
+  .vhd .vhd-sub{ font-size:11.5px; color:#B9C2FF; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  @media (min-width:1024px){ .vhd .vhd-depts{ grid-template-columns:repeat(3,1fr); } .vhd .vhd-main .qa-btn{ max-width:320px; } }
+  .rs-group{ margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid rgba(140,150,255,.18); }
+  .rs-group:last-of-type{ border-bottom:none; }
+  button.drawer-sub.rs-head{ display:flex; width:100%; align-items:center; justify-content:space-between; background:none; border:none; cursor:pointer; font-family:inherit; text-align:left; min-height:38px; margin-top:0; margin-bottom:0; }
+  button.drawer-sub.rs-head::after{ content:"\25BE"; font-size:14px; }
+  .rs-group.shut button.drawer-sub.rs-head::after{ content:"\25B8"; }
+  .rs-group.shut .rs-items{ display:none; }
+  /* compact side menu: smaller icons and rows, clear space between departments */
+  .drawer-row{ padding-top:5px; padding-bottom:5px; gap:10px; font-size:13.5px; }
+  .drawer-row .ico.rs-nav, .drawer-row.active .ico.rs-nav{ width:28px; height:28px; border-radius:8px; }
+  .drawer-row .ico.rs-nav svg{ width:16px; height:16px; }
+  .rs-group{ margin-bottom:18px; padding-bottom:10px; }
+  .rs-group .drawer-sub{ margin-top:0; margin-bottom:8px; }
+  button.drawer-sub.rs-head{ min-height:30px; margin-bottom:0; }
+  .rs-group:not(.shut) button.drawer-sub.rs-head{ margin-bottom:8px; }
 </style>
 
 <div class="authscreen" id="authScreen"></div>
@@ -1910,4 +1951,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.7"></script>
+<script src="app.js?v=2026.11.17"></script>

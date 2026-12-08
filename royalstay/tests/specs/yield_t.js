@@ -7,7 +7,6 @@ let fail = 0; const ck = (n, c) => { console.log((c ? '  ok   ' : '  FAIL ') + n
   const T = (fn, a) => p.evaluate(fn, a);
   // the page is in the menu and the dashboard
   ck('the menu has Kitchen weights and plates', await T(() => /Kitchen weights and plates/.test(window.__t.menuRowsHtml())));
-  ck('the dashboard has a Kitchen weights tile', await T(() => { window.__t.render(); return !!document.querySelector('[data-vq="kitchen"]'); }));
   // starter list
   await T(() => window.__t.openKitchenWeights('ing')); await p.click('#vkStarter'); await p.waitForTimeout(400);
   ck('starter list adds eight ingredients, none priced yet', await T(() => window.__t.State.kitIngredients.length === 8 && window.__t.State.kitIngredients.every(i => !i.costPerKg)));

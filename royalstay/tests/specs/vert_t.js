@@ -11,7 +11,7 @@ async function signup(b, type, name){
 const RETAIL_ONLY = ['tab-sell','tab-credit','terminal','tab-reconcile','suppliers','pos','stocktake','wastage','branches','pesaad'];
 const menuKeys = (p) => p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=(function(t){ return (function(t){ return t.menuRowsHtml() + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(t) + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(window.__t); return [...d.querySelectorAll('[data-drawer-row]')].map(e=>e.getAttribute('data-drawer-row')); });
 async function addStaff(p, name, job){
-  await p.evaluate(()=>{ window.__t.closeModal(); }); await p.click('[data-vq="addstaff"]'); await p.waitForSelector('#sfName');
+  await p.evaluate(()=>{ window.__t.closeModal(); window.__t.openSettingsSheet(); }); await p.click('[data-run="addstaff"]'); await p.waitForSelector('#sfName');
   await p.fill('#sfName',name); await p.fill('#sfJob',job); await p.click('[data-sfmode="direct"]'); await p.fill('#sfPass','4821'); await p.click('#sfSave'); await p.waitForTimeout(800);
 }
 async function asEmployee(p, name){
@@ -27,7 +27,7 @@ const charge = async p => { await p.waitForSelector('[data-pm="cash"]'); await p
    ck('there is no business type choice on sign up', (await p.$$('input[name="rcBizType"]')).length===0 && !(await p.$('#regTypeBox'))); await ctx.close(); }
  // ---------- hospitality
  { const p=await signup(b,'hospitality','Oryx Guest House');
-   let r=await p.evaluate(()=>({ type:window.__t.bizType(), vq:!!document.querySelector('[data-vq="bookings"]'), txt:document.body.innerText }));
+   let r=await p.evaluate(()=>({ type:window.__t.bizType(), vq:!!document.querySelector('[data-vq="newstay"]'), txt:document.body.innerText }));
    ck('hospitality gets its own dashboard', r.type==='hospitality' && r.vq && /arriving today/i.test(r.txt) && /tourism board/i.test(r.txt));
    await p.evaluate(()=>window.__t.openRoomForm(null)); await p.fill('#rfName','Room 1'); await p.fill('#rfRate','850'); await p.click('#rfSave'); await p.waitForTimeout(500);
    await p.evaluate(()=>window.__t.closeModal()); await p.evaluate(()=>window.__t.openRoomForm(null)); await p.fill('#rfName','Room 2'); await p.fill('#rfRate','650'); await p.click('#rfSave'); await p.waitForTimeout(500);
@@ -58,12 +58,30 @@ const charge = async p => { await p.waitForSelector('[data-pm="cash"]'); await p
    ck('booking checked out, tab closed, stock taken off', f.b.status==='out' && f.t.status==='closed' && f.stock===48);
    await p.evaluate(()=>window.__t.render());
    ck('dashboard shows room fees and the levy estimate', /room fees this month/i.test(await p.evaluate(()=>document.body.innerText)) && /1,?700/.test(await p.evaluate(()=>document.body.innerText)));
-   const own = await p.evaluate(()=>{ window.__t.render(); return { team:!!document.querySelector('[data-vq="team"]'), add:!!document.querySelector('[data-vq="addstaff"]'), sup:!document.querySelector('[data-vq="suppliers"]') && !document.querySelector('[data-vq="till"]') && !document.querySelector('[data-vq="sell"]') && !document.querySelector('[data-vq="assistant"]'), stock:!!document.querySelector('[data-vq="stock"]') }; });
-   ck('owner dashboard has Team, Add employee and Menu and stock, and no retail tiles (Sell, Suppliers, Till, AI)', own.team && own.add && own.sup && own.stock);
+   const own = await p.evaluate(()=>{ window.__t.closeModal(); window.__t.openSettingsSheet(); return { team:!!document.querySelector('[data-run="team"]'), add:!!document.querySelector('[data-run="addstaff"]'), sup:!document.querySelector('[data-vq="suppliers"]') && !document.querySelector('[data-vq="till"]') && !document.querySelector('[data-vq="sell"]') && !document.querySelector('[data-vq="assistant"]'), stock:!!document.querySelector('[data-run="stock"]') }; });
+   ck('Settings has Team, Add employee and Menu and stock, and no retail tiles (Sell, Suppliers, Till, AI)', own.team && own.add && own.sup && own.stock);
    const hm = await p.evaluate(()=>({ menu:(function(t){ return (function(t){ return t.menuRowsHtml() + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(t) + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(window.__t) }));
    { const k = await menuKeys(p); ck('hospitality menu has its own pages and none of the retail ones', ['v-bookings','v-rooms','v-tabs','v-guests','v-comply','tab-invoices','tab-reports','tab-expenses','tab-team','accountant','settings'].every(x=>k.indexOf(x)>-1) && RETAIL_ONLY.concat(['tab-till','tab-credit']).every(x=>k.indexOf(x)<0)); }
-   await p.evaluate(()=>window.__t.closeModal()); await p.click('[data-vq="addstaff"]'); await p.waitForSelector('#sfName');
+   await p.evaluate(()=>{ window.__t.closeModal(); window.__t.openSettingsSheet(); }); await p.click('[data-run="addstaff"]'); await p.waitForSelector('#sfName');
    ck('staff form uses hospitality job names', /Front desk, Waiter or Bar staff/.test(await p.evaluate(()=>[...document.querySelectorAll('#sfRole option')].map(o=>o.textContent).join('|')))); await p.evaluate(()=>window.__t.closeModal());
+   await p.evaluate(()=>{ window.__t.closeModal(); window.__t.handleDrawerAction('v-house'); }); ck('room cleaning page opens', /Room cleaning/.test(await p.evaluate(()=>document.body.innerText)));
+   await p.evaluate(()=>{ window.__t.closeModal(); window.__t.handleDrawerAction('v-activities'); }); await p.click('#acNew'); await p.fill('#afGuest','Anna'); await p.fill('#afPrice','300'); await p.click('#afSave'); await p.waitForTimeout(600);
+   ck('game drive booked', await p.evaluate(()=>window.__t.State.hosActivities.length===1));
+   await p.click('[data-ac]'); await p.click('#avCharge'); await charge(p);
+   ck('game drive charged and marked done', await p.evaluate(()=>window.__t.State.hosActivities[0].status==='done' && window.__t.State.sales.some(s=>Math.round(s.total)===600)));
+   const go = k => p.evaluate(k=>{ window.__t.closeModal(); window.__t.handleDrawerAction(k); }, k);
+   await go('v-tasks'); await p.click('#vxAdd'); await p.fill('#tkTitle','Clean room'); await p.selectOption('#tkRoom',{index:1}); await p.check('#tkList'); await p.click('#vxSave'); await p.waitForTimeout(500);
+   ck('task saved with a checklist', await p.evaluate(()=>window.__t.State.hosTasks[0].checks.length===6));
+   await p.click('[data-vx]'); for(let i=0;i<6;i++) await p.check('[data-ck="'+i+'"]'); await p.click('#vxExtra'); await p.waitForTimeout(500);
+   ck('finished checklist marks the task done and the room clean', await p.evaluate(()=>{ const t=window.__t.State.hosTasks[0]; return t.status==='done' && window.__t.State.hosRooms.find(r=>r.id===t.roomId).status==='clean'; }));
+   await go('v-maint'); await p.click('#vxAdd'); await p.fill('#mtPlace','Room 1'); await p.fill('#mtWhat','Tap leaks'); await p.click('#vxSave'); await p.waitForTimeout(500);
+   ck('maintenance request saved', await p.evaluate(()=>window.__t.State.hosMaint.length===1));
+   await go('v-resv'); for(const n of ['Anna','Ben']){ await p.click('#vxAdd'); await p.fill('#rvName',n); await p.fill('#rvTable','4'); await p.click('#vxSave'); await p.waitForTimeout(500); }
+   ck('the same table cannot be reserved twice', await p.evaluate(()=>window.__t.State.hosTableRes.length===1 && /already reserved/.test(document.querySelector('#vxErr').innerText)));
+   await go('v-news'); await p.click('#vxAdd'); await p.fill('#nwTitle','Staff meeting'); await p.click('#vxSave'); await p.waitForTimeout(500);
+   ck('announcement saved', await p.evaluate(()=>window.__t.State.hosNews.length===1));
+   await go('v-menu'); await p.click('#vxAdd'); await p.fill('#miName','Oryx steak'); await p.fill('#miPrice','180'); await p.click('#vxSave'); await p.waitForTimeout(900);
+   ck('menu item added', await p.evaluate(()=>window.__t.State.products.some(x=>x.name==='Oryx steak' && x.category==='Menu')));
    await addStaff(p,'Selma Waiter','Waiter'); await asEmployee(p,'Selma');
    const emp = await p.evaluate(()=>({ txt:document.body.innerText, menu:(function(t){ return (function(t){ return t.menuRowsHtml() + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(t) + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(window.__t) }));
    ck('front desk employee sees Front desk today', /front desk today/i.test(emp.txt));
