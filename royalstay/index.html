@@ -1846,6 +1846,9 @@
   @media (min-width:1024px){ .vhd .stats{ grid-template-columns:repeat(4,1fr); } }
   @media (max-width:520px){ .vhd .vhd-main .qa-btn{ flex-direction:column; justify-content:center; } .vhd .vhd-main .qa-btn::after{ content:none; } }
   #appSidebar .drawer-row.active{ background:linear-gradient(90deg,rgba(255,122,24,.38),rgba(255,122,24,.08)); box-shadow:inset 0 0 0 1.5px #FF8A24, 0 0 14px rgba(255,122,24,.45); color:#FFA13D; }
+  .drawer-row .ico.rs-nav, .drawer-row.active .ico.rs-nav{ width:40px; height:40px; border-radius:11px; color:#fff; background:linear-gradient(145deg,#3540D8,#141A6E); box-shadow:inset 0 0 0 1px #5D63F0, 0 0 10px rgba(60,80,255,.4); }
+  .drawer-row .ico.rs-nav svg{ width:22px; height:22px; }
+  .drawer-row.active .ico.rs-nav{ background:linear-gradient(145deg,#FF9A2E,#B84A00); box-shadow:inset 0 0 0 1px #FFB35C, 0 0 12px rgba(255,122,24,.6); }
 </style>
 
 <div class="authscreen" id="authScreen"></div>
@@ -1929,4 +1932,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.9"></script>
+<script src="app.js?v=2026.11.11"></script>
