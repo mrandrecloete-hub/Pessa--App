@@ -1071,7 +1071,7 @@ var State = {
   courseProgress: [],  // one document per person: {id:userId, courses:{cid:{modules:{mid:{read,practical,reflection,best,attempts}}, final, certs, completedAt}}, ext:{}}
   payRuns: [],         // monthly pay runs: {id:'YYYY-MM', month, lines, totalNet, status:'saved'|'paid'}
   appointments: [],    // salon bookings and the walk in queue (see tools/verticals.js)
-  hosRooms: [], hosBookings: [], hosTabs: [],   // hospitality rooms, room bookings and open tabs
+  hosRooms: [], hosBookings: [], hosTabs: [], hosActivities: [], hosTasks: [], hosMaint: [], hosTableRes: [], hosNews: [],    // hospitality rooms, room bookings and open tabs
   kitchenTickets: [], channelLogs: [], entTransfers: [],   // enterprise tools: kitchen and bar tickets, online shop log, stock transfers between branches
   agentNotes: [],      // {id, kind:'reorder'|'risk'|'accounts', level, title, body, status, createdAt} left by the RoyalStay AI Assistant
   accountingPeriods: [], // frozen monthly accounting packs: {id:'YYYY-MM', periodKey, revision, tb, pl, vat, bs, hash, prevHash, ...}
@@ -1207,7 +1207,7 @@ function initRefs(){
   refs.loyaltyLog = Store.collection('loyaltyLog');
   refs.accountingPeriods = Store.collection('accountingPeriods');
   refs.agentNotes = Store.collection('agentNotes');
-  ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers'].forEach(function(n){ refs[n] = Store.collection(n); });
+  ['appointments','hosRooms','hosBookings','hosTabs','hosActivities','hosTasks','hosMaint','hosTableRes','hosNews','kitchenTickets','channelLogs','entTransfers'].forEach(function(n){ refs[n] = Store.collection(n); });
   refs.payRuns = Store.collection('payRuns');
   refs.courseProgress = Store.collection('courseProgress');
   refs.deletedRecords = Store.collection('deletedRecords');
@@ -1348,7 +1348,7 @@ function subscribeAll(){
     State.ready.reports = true;
     if(document.getElementById('app').style.display !== 'none') renderSoon();
   });
-  ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers'].forEach(function(n){
+  ['appointments','hosRooms','hosBookings','hosTabs','hosActivities','hosTasks','hosMaint','hosTableRes','hosNews','kitchenTickets','channelLogs','entTransfers'].forEach(function(n){
     refs[n].onSnapshot(function(docs){
       State[n] = docs.map(function(d){ return Object.assign({id:d.id}, d.data); });
       try{ if(State.session && State.tab === 'dashboard' && typeof vertActive === 'function' && vertActive()) renderSoon(); }catch(e){}
@@ -20218,7 +20218,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.6';
+var APP_VERSION = '2026.11.9';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20338,7 +20338,7 @@ function backupPayload(){
     invoices: State.invoices, reports: State.reports, suppliers: State.suppliers, purchaseOrders: State.purchaseOrders,
     branches: State.branches, wastage: State.wastage, tillSessions: State.tillSessions,
     posDevices: State.posDevices, posBatches: State.posBatches, messages: State.messages, workReports: State.workReports,
-    stockTakes: State.stockTakes, stockMoves: State.stockMoves, supplierInvoices: State.supplierInvoices, supplierPayments: State.supplierPayments, supplierStatements: State.supplierStatements, appointments: State.appointments, hosRooms: State.hosRooms, hosBookings: State.hosBookings, hosTabs: State.hosTabs, kitchenTickets: State.kitchenTickets, channelLogs: State.channelLogs, entTransfers: State.entTransfers,
+    stockTakes: State.stockTakes, stockMoves: State.stockMoves, supplierInvoices: State.supplierInvoices, supplierPayments: State.supplierPayments, supplierStatements: State.supplierStatements, appointments: State.appointments, hosRooms: State.hosRooms, hosBookings: State.hosBookings, hosTabs: State.hosTabs, hosActivities: State.hosActivities, hosTasks: State.hosTasks, hosMaint: State.hosMaint, hosTableRes: State.hosTableRes, hosNews: State.hosNews, kitchenTickets: State.kitchenTickets, channelLogs: State.channelLogs, entTransfers: State.entTransfers,
     quotes: State.quotes, recurring: State.recurring, loyaltyLog: State.loyaltyLog, accountingPeriods: State.accountingPeriods, payRuns: State.payRuns, courseProgress: State.courseProgress, deletedRecords: State.deletedRecords, clockLogs: State.clockLogs, tips: State.tips, calEvents: State.calEvents
   };
 }
@@ -20375,7 +20375,7 @@ async function restoreBackupData(data){
   await put(refs.branches, data.branches); await put(refs.wastage, data.wastage); await put(refs.tills, data.tillSessions);
   await put(refs.posDevices, data.posDevices); await put(refs.posBatches, data.posBatches); await put(refs.messages, data.messages); await put(refs.workReports, data.workReports);
   await put(refs.stockTakes, data.stockTakes); await put(refs.stockMoves, data.stockMoves); await put(refs.supplierInvoices, data.supplierInvoices);
-  await put(refs.supplierPayments, data.supplierPayments); await put(refs.supplierStatements, data.supplierStatements); await put(refs.appointments, data.appointments); await put(refs.hosRooms, data.hosRooms); await put(refs.hosBookings, data.hosBookings); await put(refs.hosTabs, data.hosTabs); await put(refs.kitchenTickets, data.kitchenTickets); await put(refs.channelLogs, data.channelLogs); await put(refs.entTransfers, data.entTransfers);
+  await put(refs.supplierPayments, data.supplierPayments); await put(refs.supplierStatements, data.supplierStatements); await put(refs.appointments, data.appointments); await put(refs.hosRooms, data.hosRooms); await put(refs.hosBookings, data.hosBookings); await put(refs.hosTabs, data.hosTabs); await put(refs.hosActivities, data.hosActivities); await put(refs.hosTasks, data.hosTasks); await put(refs.hosMaint, data.hosMaint); await put(refs.hosTableRes, data.hosTableRes); await put(refs.hosNews, data.hosNews); await put(refs.kitchenTickets, data.kitchenTickets); await put(refs.channelLogs, data.channelLogs); await put(refs.entTransfers, data.entTransfers);
   await put(refs.quotes, data.quotes); await put(refs.recurring, data.recurring); await put(refs.loyaltyLog, data.loyaltyLog); await put(refs.accountingPeriods, data.accountingPeriods); await put(refs.payRuns, data.payRuns); await put(refs.courseProgress, data.courseProgress); await put(refs.deletedRecords, data.deletedRecords); await put(refs.clockLogs, data.clockLogs); await put(refs.tips, data.tips); await put(refs.calEvents, data.calEvents);
   if(data.ledgers){
     for(var cid in data.ledgers){ await put(refs.customers.doc(cid).collection('ledger'), data.ledgers[cid]); }
@@ -20527,6 +20527,16 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.9', items:[
+    'New: staff tasks with assigned rooms and cleaning checklists, maintenance, table reservations, announcements and a restaurant menu'
+  ] },
+  { v:'2026.11.8', items:[
+    'New dashboard look with a lodge picture, navy cards and clearer icons'
+  ] },
+  { v:'2026.11.7', items:[
+    'The menu is now grouped by lodge department: Reception, Restaurant, Farmstall, Housekeeping and Activities',
+    'New room cleaning page and game drive bookings. Boat rides show as pending'
+  ] },
   { v:'2026.11.6', items:[
     'The last Pesa pictures are replaced with RoyalStay ones: the round Team emblem, the document stamp on the About page PDF (now reading Document issued), and the icons for paying, the About page and the assistant'
   ]},
@@ -21972,7 +21982,7 @@ function tillVarianceLimit(){ var v = Number(State.settings && State.settings.ti
 /*HARDEN3:END*/
 /*HARDEN4:START (generated by tools/embed_block.py from tools/harden_ops.js, edit that file instead)*/
 /* ===== RoyalStay hardening part 4: backup checks, recovery page, integrity report, privacy controls ===== */
-var BACKUP_ARRAYS = ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
+var BACKUP_ARRAYS = ['appointments','hosRooms','hosBookings','hosTabs','hosActivities','hosTasks','hosMaint','hosTableRes','hosNews','kitchenTickets','channelLogs','entTransfers','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
 /** Checks a backup before anything is restored from it. Returns { ok, problems, counts }. */
 function backupCheck(data){
   var problems = [], counts = {};
@@ -24780,18 +24790,20 @@ function vShop(){ return (State.company && (State.company.tradingName || State.c
 
 /* ---- sales made from an appointment, a room booking or a tab carry that link, and close the job once the sale is recorded ---- */
 function vertSaleMeta(){
-  var c = State.cart || [], a = c.find(function(i){ return i.apptId; }), b = c.find(function(i){ return i.bookingId; }), t = c.filter(function(i){ return i.tabId; }), ch = c.find(function(i){ return i.channelLogId; });
-  if(!a && !b && !t.length && !ch) return null;
+  var c = State.cart || [], a = c.find(function(i){ return i.apptId; }), b = c.find(function(i){ return i.bookingId; }), t = c.filter(function(i){ return i.tabId; }), ch = c.find(function(i){ return i.channelLogId; }), acts = c.filter(function(i){ return i.activityId; });
+  if(!a && !b && !t.length && !ch && !acts.length) return null;
   var extra = {}, tabIds = [];
   if(a){ extra.appointmentId = a.apptId; extra.stylistId = a.stylistId || ''; extra.stylistName = a.stylistName || ''; }
   if(b){ extra.bookingId = b.bookingId; extra.roomId = b.roomId || ''; }
   t.forEach(function(i){ if(tabIds.indexOf(i.tabId) < 0) tabIds.push(i.tabId); });
   if(tabIds.length) extra.tabIds = tabIds;
+  if(acts.length) extra.activityIds = acts.map(function(i){ return i.activityId; });
   if(ch){ extra.channelOrderId = ch.channelOrderId; extra.channel = ch.channel; }
   return { extra:extra, after:function(sale){
     var at = new Date().toISOString();
     if(a) vPatch('appointments', a.apptId, { status:'done', doneAt:at, saleTotal:sale.total });
     if(b) vPatch('hosBookings', b.bookingId, { status:'out', checkedOutAt:at, paidTotal:sale.total });
+    acts.forEach(function(i){ vPatch('hosActivities', i.activityId, { status:'done', doneAt:at }); });
     tabIds.forEach(function(id){ vPatch('hosTabs', id, { status:'closed', closedAt:at }); });
     if(ch) entPatch('channelLogs', ch.channelLogId, { status:'recorded', recordedAt:at, receiptNo:sale.receiptNo || '' });
   } };
@@ -24855,7 +24867,16 @@ function vertFilterRows(html){
   }catch(e){}
 })();
 /* header and footer: see through at every screen size, no bar, no gold line */
-var VERT_MGR = { 'v-services':1, 'v-earn':1, 'v-comply':1, 'v-type':1 };
+var VH_DEPTS = [
+  ['My work', [['v-tasks', 'Tasks and assigned rooms', 'clipboard'], ['v-maint', 'Maintenance', 'box'], ['v-news', 'News and announcements', 'people']]],
+  ['Reception', [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-guests', 'Guests', 'people']]],
+  ['Restaurant', [['v-tabs', 'Tables and tabs', 'receipt'], ['v-resv', 'Table reservations', 'clock'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-menu', 'Restaurant menu', 'invoice', 1]]],
+  ['Farmstall', [['v-stall', 'Farmstall till', 'till'], ['v-stallstock', 'Farmstall stock', 'box']]],
+  ['Housekeeping', [['v-house', 'Room cleaning', 'clipboard']]],
+  ['Activities', [['v-activities', 'Game drives and boat rides', 'clock']]],
+  ['Management', [['v-comply', 'Licences and levy', 'clipboard', 1]]]
+];
+var VERT_MGR = { 'v-menu':1, 'v-services':1, 'v-earn':1, 'v-comply':1, 'v-type':1 };
 /* the job names people see for the cashier and stock clerk roles change with the business type (the permissions underneath stay the same) */
 var VERT_ROLE_BASE = null;
 var VERT_JOBS = { beauty:['Barber', 'Stylist', 'Braider', 'Nail technician', 'Receptionist', 'Apprentice'], hospitality:['Receptionist', 'Waiter', 'Bartender', 'Cook', 'Housekeeper', 'Cashier'], retail:[] };
@@ -24884,8 +24905,17 @@ function vertMenuRows(){
   vertLabels();
   if(t !== 'retail'){
     // the owner sees which type this business is set to, right at the top, with one tap to change it
-    rows += '<div class="drawer-sub">' + (t === 'beauty' ? 'Barbershop and Salon' : 'Hospitality') + '</div>';
-    VERT_PAGES[t].forEach(function(p){ if(p[3] && !isManagerOrOwner()) return; rows += drawerRowHtml(p[0], ICONS[p[2]] || ICONS.clipboard, p[1]); });
+    if(t === 'hospitality'){
+      // the menu follows the departments of a lodge
+      VH_DEPTS.forEach(function(d){
+        var list = d[1].filter(function(p){ if(p[3] && !isManagerOrOwner()) return false; return !(p[0] === 'v-stall' && State.session && State.session.role === 'stockclerk'); });
+        if(list.length) rows += '<div class="drawer-sub">' + d[0] + '</div>' + list.map(function(p){ return drawerRowHtml(p[0], ICONS[p[2]] || ICONS.clipboard, p[1]); }).join('');
+      });
+      rows += '<div class="drawer-sub">Office</div>';
+    } else {
+      rows += '<div class="drawer-sub">Barbershop and Salon</div>';
+      VERT_PAGES[t].forEach(function(p){ if(p[3] && !isManagerOrOwner()) return; rows += drawerRowHtml(p[0], ICONS[p[2]] || ICONS.clipboard, p[1]); });
+    }
   }
   return rows;
 }
@@ -24893,7 +24923,7 @@ function vertDrawerAction(key){
   if(key.indexOf('v-') !== 0) return false;
   if(VERT_MGR[key] && !isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return true; }
   var m = { 'v-appts':function(){ openApptSheet(todayKey()); }, 'v-queue':openQueueSheet, 'v-clients':openClientsSheet, 'v-services':openServicesSheet, 'v-earn':openEarningsSheet,
-    'v-bookings':openBookingsSheet, 'v-rooms':openRoomsSheet, 'v-tabs':openTabsSheet, 'v-kds':function(){ openKitchenBoard(''); }, 'v-guests':openGuestsSheet, 'v-comply':openComplySheet, 'v-type':openBizTypeSheet }[key];
+    'v-bookings':openBookingsSheet, 'v-rooms':openRoomsSheet, 'v-tabs':openTabsSheet, 'v-kds':function(){ openKitchenBoard(''); }, 'v-guests':openGuestsSheet, 'v-stall':function(){ posOpen(); }, 'v-stallstock':function(){ setTab('stock'); }, 'v-house':openHouseSheet, 'v-tasks':openTasksSheet, 'v-maint':openMaintSheet, 'v-news':openNewsSheet, 'v-resv':openResvSheet, 'v-menu':openMenuListSheet, 'v-activities':openActivitiesSheet, 'v-comply':openComplySheet, 'v-type':openBizTypeSheet }[key];
   if(m) m(); return !!m;
 }
 (function(){ try{ [['Appointments', 'v-appts'], ['Walk in queue', 'v-queue'], ['Clients', 'v-clients'], ['Services and prices', 'v-services'], ['Room bookings', 'v-bookings'], ['Rooms', 'v-rooms'], ['Tables and tabs', 'v-tabs']].forEach(function(p){ AGENT_PAGES.unshift([new RegExp(p[0].toLowerCase().replace(/ and /g, '.*')), p[1], p[0]]); }); }catch(e){} })();
@@ -25258,13 +25288,14 @@ function openEarningsSheet(){
 function vRooms(){ return vList('hosRooms').filter(function(r){ return r.active !== false; }); }
 function vStaysOn(date){ return vList('hosBookings').filter(function(b){ return b.status !== 'cancelled' && b.checkIn <= date && b.checkOut > date; }); }
 function vRoomFree(roomId, a, b, exceptId){ return !vList('hosBookings').some(function(x){ return x.id !== exceptId && x.roomId === roomId && x.status !== 'cancelled' && x.status !== 'out' && x.checkIn < b && x.checkOut > a; }); }
+function vGlance(icon, label, val, color){ return '<div class="stat"><span class="vhd-ico">' + (ICONS[icon] || ICONS.clipboard) + '</span><div><div class="lbl">' + tr(label) + '</div><div class="v num small"' + (color ? ' style="color:' + color + ';"' : '') + '>' + val + '</div></div></div>'; }
 function vHospDash(){
   var t = todayKey(), rooms = vRooms(), inhouse = vList('hosBookings').filter(function(b){ return b.status === 'in'; }),
       arrivals = vList('hosBookings').filter(function(b){ return b.status === 'reserved' && b.checkIn === t; }), departs = inhouse.filter(function(b){ return b.checkOut <= t; }),
       sales = vSalesToday(), total = vSum(sales, function(s){ return s.total; }), occ = rooms.length ? Math.round(inhouse.length * 100 / rooms.length) : 0, tabs = vList('hosTabs').filter(function(x){ return x.status === 'open'; });
   var h = vHero('Today’s takings', fmtMoney(total), occ + '% ' + tr('occupied') + ', ' + inhouse.length + ' ' + tr('of') + ' ' + rooms.length + ' ' + tr(rooms.length === 1 ? 'room' : 'rooms'));
-  h += '<div class="qa-row">' + vTile('newstay', 'plus', 'New booking') + vTile('tabs', 'receipt', 'Tabs', tabs.length ? tabs.length + ' ' + tr('open') : '') + vTile('rooms', 'box', 'Rooms') + '</div>';
-  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vStat('Arriving today', arrivals.length) + vStat('Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '') + vStat('In house', inhouse.length + ' ' + tr(inhouse.length === 1 ? 'room' : 'rooms')) + vStat('Open tabs', tabs.length) + vStat('Rooms ready', rooms.filter(function(r){ return (r.status || 'clean') === 'clean' && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length) + vStat('Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length) + '</div>';
+  h += '<div class="qa-row vhd-main">' + vTile('newstay', 'plus', 'New booking') + vTile('tabs', 'receipt', 'Tabs', tabs.length ? tabs.length + ' ' + tr('open') : '') + vTile('rooms', 'box', 'Rooms') + '</div>';
+  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vGlance('clock', 'Arriving today', arrivals.length) + vGlance('receipt', 'Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '') + vGlance('box', 'In house', inhouse.length + ' ' + tr(inhouse.length === 1 ? 'room' : 'rooms')) + vGlance('invoice', 'Open tabs', tabs.length) + vGlance('clipboard', 'Rooms ready', rooms.filter(function(r){ return (r.status || 'clean') === 'clean' && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length) + vGlance('people', 'Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length) + '</div>';
   h += '<div class="section-title">' + tr('Arrivals and departures') + '</div>';
   var ad = arrivals.map(function(b){ return [b, 'Arriving']; }).concat(departs.map(function(b){ return [b, 'Leaving']; }));
   h += ad.length ? '<div class="rowlist">' + ad.slice(0, 6).map(function(p){ var b = p[0]; return '<button class="row" type="button" data-vq="stay" data-id="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + nightsTxt(vNights(b.checkIn, b.checkOut)) + '</div></div><div class="trail"><span class="rolebadge">' + tr(p[1]) + '</span></div></button>'; }).join('') + '</div>' : '<div class="banner" style="display:block;">' + tr(rooms.length ? 'No arrivals or departures today.' : 'Add your rooms first, then take bookings.') + '</div>';
@@ -25272,7 +25303,7 @@ function vHospDash(){
   var m = t.slice(0, 7), roomRev = 0;
   (State.sales || []).forEach(function(s){ if(String(s.createdAt).slice(0, 7) === m) (s.items || []).forEach(function(i){ if(String(i.productId).indexOf('room:') === 0) roomRev += Number(i.lineTotal) || 0; }); });
   h += '<div class="banner" style="display:block;margin-top:10px;">' + tr('Room fees this month') + ': <b>' + fmtMoney(roomRev) + '</b>. ' + tr('Estimated Namibia Tourism Board levy at 2 percent') + ': <b>' + fmtMoney(roomRev * 0.02) + '</b>. ' + tr('This is an estimate, to be confirmed with the Namibia Tourism Board.') + '</div>';
-  return h;
+  return '<div class="vhd">' + h + '</div>';
 }
 
 /* ---- rooms ---- */
@@ -25462,6 +25493,167 @@ function openTabForm(tab, booking){
   function keep(){ var n = ov.querySelector('#tfName'); if(n) t.name = n.value; var r = ov.querySelector('#tfRoom'); if(r) t.bookingId = r.value; }
   function persist(){ keep(); if(!t.name.trim()){ toast(tr('Name the tab first.')); return false; } vSave('hosTabs', t.id, { name:t.name.trim(), items:t.items, status:'open', bookingId:t.bookingId || '', createdAt:t.createdAt, openedBy:t.openedBy }); syncNowSafe(); return true; }
   paint();
+}
+
+/* ---- housekeeping: the rooms that need attention come first ---- */
+function openHouseSheet(){
+  var order = { dirty:0, maintenance:1, clean:2 }, rooms = vRooms().slice().sort(function(a, b){ return order[a.status || 'clean'] - order[b.status || 'clean'] || String(a.name).localeCompare(String(b.name)); });
+  var dirty = rooms.filter(function(r){ return r.status === 'dirty'; }).length;
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Room cleaning') + '</h2></div>' +
+    (rooms.length ? '<div class="banner" style="display:block;">' + dirty + ' ' + tr('rooms need cleaning') + '</div><div class="rowlist">' + rooms.map(function(r){ return '<div class="row"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + esc(r.type || '') + '</div></div><div class="trail"><select data-hk="' + r.id + '">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Rooms appear here once reception adds them.') + '</div></div>') +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="hkClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#hkClose').addEventListener('click', closeModal);
+  ov.querySelectorAll('[data-hk]').forEach(function(s){ s.addEventListener('change', function(){ vPatch('hosRooms', s.getAttribute('data-hk'), { status:s.value }); syncNowSafe(); toast(tr('Room updated')); }); });
+}
+
+/* ---- activities: game drives, and boat rides once they start ---- */
+var VH_ACTS = { drive:'Game drive', boat:'Boat ride' };
+var VH_ACT_PENDING = { boat:1 };   // not offered yet: take this out when boat rides start
+function openActivitiesSheet(){
+  var today = todayKey(), list = vList('hosActivities').filter(function(a){ return a.status === 'booked'; }).sort(function(a, b){ return String(a.date + a.time).localeCompare(String(b.date + b.time)); });
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Game drives and boat rides') + '</h2></div><div class="banner" style="display:block;">' + tr('Boat rides are pending and cannot be booked yet.') + '</div>' +
+    (list.length ? '<div class="rowlist">' + list.map(function(a){ return '<button class="row" type="button" data-ac="' + a.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(tr(VH_ACTS[a.kind] || a.kind)) + ', ' + esc(a.guestName) + '</div><div class="sub">' + esc(vDayLabel(a.date)) + ' ' + esc(a.time || '') + ', ' + a.people + ' ' + tr('people') + (a.date < today ? ', ' + tr('not charged yet') : '') + '</div></div><div class="trail num"><b>' + fmtMoney(a.people * a.price) + '</b></div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No activities booked') + '</div></div>') +
+    '<div class="actions"><button class="btn btn-primary" id="acNew" type="button">' + tr('Book a game drive') + '</button><button class="btn btn-ghost" id="acClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#acClose').addEventListener('click', closeModal);
+  ov.querySelector('#acNew').addEventListener('click', function(){ closeModal(); openActivityForm(); });
+  ov.querySelectorAll('[data-ac]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openActivityView(vList('hosActivities').find(function(a){ return a.id === b.getAttribute('data-ac'); })); }); });
+}
+function openActivityForm(){
+  var kinds = Object.keys(VH_ACTS).filter(function(k){ return !VH_ACT_PENDING[k]; });
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Book an activity') + '</h2></div>' + vField('Activity', '<select id="afKind">' + vOpts(kinds.map(function(k){ return [k, tr(VH_ACTS[k])]; }), kinds[0]) + '</select>') +
+    vField('Guest name', '<input id="afGuest">') + '<div class="field-row">' + vField('Date', '<input id="afDate" type="date" value="' + todayKey() + '">') + vField('Time', '<input id="afTime" type="time">') + '</div>' +
+    '<div class="field-row">' + vField('People', '<input id="afPeople" type="number" inputmode="numeric" value="2">') + vField('Price per person (N$)', '<input id="afPrice" type="number" inputmode="decimal" step="0.01">') + '</div>' +
+    '<div id="afErr"></div><div class="actions"><button class="btn btn-primary" id="afSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost" id="afBack" type="button">' + tr('Back') + '</button></div>', { center:true });
+  ov.querySelector('#afBack').addEventListener('click', function(){ closeModal(); openActivitiesSheet(); });
+  ov.querySelector('#afSave').addEventListener('click', function(){
+    var guest = ov.querySelector('#afGuest').value.trim(), date = ov.querySelector('#afDate').value, people = parseInt(ov.querySelector('#afPeople').value, 10), price = parseFloat(ov.querySelector('#afPrice').value);
+    if(!guest || !date || !(people > 0) || !isFinite(price) || price < 0){ ov.querySelector('#afErr').innerHTML = '<div class="banner">' + esc(tr('Enter the guest, date, number of people and price.')) + '</div>'; return; }
+    vSave('hosActivities', uid('ac'), { kind:ov.querySelector('#afKind').value, guestName:guest, date:date, time:ov.querySelector('#afTime').value, people:people, price:price, status:'booked', createdAt:new Date().toISOString() });
+    syncNowSafe(); closeModal(); openActivitiesSheet();
+  });
+}
+function openActivityView(a){
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(tr(VH_ACTS[a.kind] || a.kind)) + '</h2></div><div class="banner" style="display:block;">' + esc(a.guestName) + ', ' + esc(vDayLabel(a.date)) + ' ' + esc(a.time || '') + ', ' + a.people + ' x ' + fmtMoney(a.price) + ' = ' + fmtMoney(a.people * a.price) + '</div>' +
+    '<div class="actions" style="flex-wrap:wrap;"><button class="btn btn-primary" id="avCharge" type="button">' + tr('Charge') + '</button><button class="btn btn-danger" id="avCancel" type="button">' + tr('Cancel this booking') + '</button><button class="btn btn-ghost" id="avBack" type="button">' + tr('Back') + '</button></div>', { center:true });
+  ov.querySelector('#avBack').addEventListener('click', function(){ closeModal(); openActivitiesSheet(); });
+  ov.querySelector('#avCancel').addEventListener('click', function(){ vPatch('hosActivities', a.id, { status:'cancelled' }); logAudit('update', 'activity', a.id, 'Cancelled activity for ' + a.guestName); syncNowSafe(); closeModal(); openActivitiesSheet(); });
+  ov.querySelector('#avCharge').addEventListener('click', function(){
+    if(!vCartIsFree()) return;
+    vCartAdd({ productId:'activity:' + a.kind, name:VH_ACTS[a.kind] + ', ' + a.guestName, unitPrice:a.price, qty:a.people, activityId:a.id }); vOpenCharge();
+  });
+}
+
+/* ---- staff tasks with assigned rooms and cleaning checklists, maintenance, table reservations, news, restaurant menu ---- */
+var VH_CHECK = ['Strip and make the bed', 'Clean the bathroom', 'Replace towels and soap', 'Empty the bins', 'Sweep and mop the floor', 'Check lights, water and keys'];
+function vMe(){ return (State.session && State.session.name) || ''; }
+function vStaffNames(){ return (State.users || []).filter(function(u){ return u.active !== false && u.name; }).map(function(u){ return [u.name, u.name]; }); }
+function vErr(ov, msg){ ov.querySelector('#vxErr').innerHTML = '<div class="banner">' + esc(tr(msg)) + '</div>'; }
+function vListSheet(title, rows, empty, addLabel, onAdd, onRow){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr(title) + '</h2></div>' +
+    (rows.length ? '<div class="rowlist">' + rows.map(function(r){ return '<button class="row" type="button" data-vx="' + r.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(r.title) + '</div><div class="sub">' + esc(r.sub) + '</div></div><div class="trail">' + esc(r.trail || '') + '</div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr(empty) + '</div></div>') +
+    '<div class="actions">' + (addLabel ? '<button class="btn btn-primary" id="vxAdd" type="button">' + tr(addLabel) + '</button>' : '') + '<button class="btn btn-ghost" id="vxClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#vxClose').addEventListener('click', closeModal);
+  var a = ov.querySelector('#vxAdd'); if(a) a.addEventListener('click', function(){ closeModal(); onAdd(); });
+  ov.querySelectorAll('[data-vx]').forEach(function(b){ b.addEventListener('click', function(){ if(onRow){ closeModal(); onRow(b.getAttribute('data-vx')); } }); });
+}
+function vFormSheet(title, body, back, onSave, extra){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr(title) + '</h2></div>' + body + '<div id="vxErr"></div><div class="actions" style="flex-wrap:wrap;"><button class="btn btn-primary" id="vxSave" type="button">' + tr('Save') + '</button>' + (extra ? '<button class="btn btn-danger" id="vxExtra" type="button">' + tr(extra[0]) + '</button>' : '') + '<button class="btn btn-ghost" id="vxBack" type="button">' + tr('Back') + '</button></div>', { center:true });
+  function done(){ syncNowSafe(); closeModal(); back(); }
+  ov.querySelector('#vxBack').addEventListener('click', function(){ closeModal(); back(); });
+  ov.querySelector('#vxSave').addEventListener('click', function(){ if(onSave(ov) !== false) done(); });
+  var x = ov.querySelector('#vxExtra'); if(x) x.addEventListener('click', function(){ extra[1](); done(); });
+  return ov;
+}
+function vVal(ov, id){ return ov.querySelector(id).value.trim(); }
+
+/* tasks: a manager sees and assigns all; everyone else sees their own and the unassigned ones */
+function openTasksSheet(){
+  var mgr = isManagerOrOwner(), rows = vList('hosTasks').filter(function(x){ return x.status !== 'done' && x.status !== 'cancelled' && (mgr || !x.assignee || x.assignee === vMe()); })
+    .sort(function(a, b){ return String(a.due).localeCompare(String(b.due)); })
+    .map(function(x){ var c = x.checks || [], n = c.filter(function(i){ return i.ok; }).length; return { id:x.id, title:(x.roomName ? x.roomName + ': ' : '') + x.title, sub:(x.assignee || tr('Not assigned')) + ', ' + vDayLabel(x.due), trail:c.length ? n + '/' + c.length : '' }; });
+  vListSheet('Tasks and assigned rooms', rows, 'No open tasks', 'New task', function(){ openTaskForm(null); }, function(id){ openTaskForm(vList('hosTasks').find(function(x){ return x.id === id; })); });
+}
+function openTaskForm(task){
+  var rooms = vRooms(), checks = task ? (task.checks || []) : [];
+  var body = vField('Task', '<input id="tkTitle" value="' + esc(task ? task.title : '') + '" placeholder="e.g. Clean after check out">') +
+    vField('Room', '<select id="tkRoom">' + vOpts(rooms.map(function(r){ return [r.id, r.name]; }), task ? task.roomId : '', 'No room') + '</select>') +
+    vField('Assigned to', '<select id="tkWho">' + vOpts(vStaffNames(), task ? task.assignee : (isManagerOrOwner() ? '' : vMe()), 'Not assigned') + '</select>') +
+    vField('Due date', '<input id="tkDue" type="date" value="' + (task ? task.due : todayKey()) + '">') +
+    (task ? (checks.length ? '<div class="section-title">' + tr('Checklist') + '</div>' + checks.map(function(c, i){ return '<label style="display:flex;gap:10px;align-items:center;padding:6px 0;"><input type="checkbox" data-ck="' + i + '"' + (c.ok ? ' checked' : '') + ' style="width:auto;">' + esc(tr(c.t)) + '</label>'; }).join('') : '')
+      : '<label style="display:flex;gap:10px;align-items:center;padding:6px 0;"><input type="checkbox" id="tkList" style="width:auto;">' + tr('Add the room cleaning checklist') + '</label>');
+  function read(ov){ var rid = ov.querySelector('#tkRoom').value, r = rooms.find(function(x){ return x.id === rid; });
+    return { title:vVal(ov, '#tkTitle'), roomId:rid, roomName:r ? r.name : '', assignee:ov.querySelector('#tkWho').value, due:ov.querySelector('#tkDue').value || todayKey(),
+      checks:task ? checks.map(function(c, i){ var b = ov.querySelector('[data-ck="' + i + '"]'); return { t:c.t, ok:!!(b && b.checked) }; }) : (ov.querySelector('#tkList').checked ? VH_CHECK.map(function(t){ return { t:t, ok:false }; }) : []),
+      status:'open', createdBy:task ? task.createdBy : vMe(), createdAt:task ? task.createdAt : new Date().toISOString() }; }
+  var ov = vFormSheet(task ? 'Task' : 'New task', body, openTasksSheet, function(ov){ var d = read(ov); if(!d.title){ vErr(ov, 'Describe the task.'); return false; } vSave('hosTasks', task ? task.id : uid('tk'), d); },
+    task ? ['Mark as done', function(){ var d = read(ov); d.status = 'done'; d.doneBy = vMe(); d.doneAt = new Date().toISOString(); vSave('hosTasks', task.id, d);
+      // a finished checklist means the room is ready again
+      if(d.roomId && d.checks.length && d.checks.every(function(c){ return c.ok; })) vPatch('hosRooms', d.roomId, { status:'clean' }); }] : null);
+}
+
+/* maintenance requests */
+function openMaintSheet(){
+  var rows = vList('hosMaint').filter(function(x){ return x.status === 'open'; }).sort(function(a, b){ return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.createdAt).localeCompare(String(b.createdAt)); })
+    .map(function(x){ return { id:x.id, title:x.place + ': ' + x.problem, sub:tr('Reported by') + ' ' + x.createdBy + ', ' + vDayLabel(String(x.createdAt).slice(0, 10)), trail:x.urgent ? tr('Urgent') : '' }; });
+  vListSheet('Maintenance', rows, 'Nothing waiting for repair', 'Report a problem', function(){ openMaintForm(null); }, function(id){ openMaintForm(vList('hosMaint').find(function(x){ return x.id === id; })); });
+}
+function openMaintForm(m){
+  var body = vField('Room or place', '<input id="mtPlace" value="' + esc(m ? m.place : '') + '" placeholder="e.g. Room 3 or Kitchen">') + vField('What is wrong', '<input id="mtWhat" value="' + esc(m ? m.problem : '') + '">') +
+    '<label style="display:flex;gap:10px;align-items:center;padding:6px 0;"><input type="checkbox" id="mtUrg" style="width:auto;"' + (m && m.urgent ? ' checked' : '') + '>' + tr('Urgent') + '</label>';
+  vFormSheet(m ? 'Repair' : 'Report a problem', body, openMaintSheet, function(ov){
+    var place = vVal(ov, '#mtPlace'), what = vVal(ov, '#mtWhat'); if(!place || !what){ vErr(ov, 'Enter the place and what is wrong.'); return false; }
+    vSave('hosMaint', m ? m.id : uid('mt'), { place:place, problem:what, urgent:ov.querySelector('#mtUrg').checked, status:'open', createdBy:m ? m.createdBy : vMe(), createdAt:m ? m.createdAt : new Date().toISOString() });
+  }, m ? ['Mark as fixed', function(){ vPatch('hosMaint', m.id, { status:'done', doneBy:vMe(), doneAt:new Date().toISOString() }); }] : null);
+}
+
+/* table reservations */
+function openResvSheet(){
+  var t = todayKey(), rows = vList('hosTableRes').filter(function(x){ return x.status === 'booked' && x.date >= t; }).sort(function(a, b){ return String(a.date + a.time).localeCompare(String(b.date + b.time)); })
+    .map(function(x){ return { id:x.id, title:x.time + ' ' + x.name + ', ' + tr('table') + ' ' + x.table, sub:vDayLabel(x.date) + ', ' + x.people + ' ' + tr('people') + (x.phone ? ', ' + x.phone : '') }; });
+  vListSheet('Table reservations', rows, 'No tables reserved', 'Reserve a table', function(){ openResvForm(null); }, function(id){ openResvForm(vList('hosTableRes').find(function(x){ return x.id === id; })); });
+}
+function openResvForm(r){
+  var body = vField('Name', '<input id="rvName" value="' + esc(r ? r.name : '') + '">') + vField('Phone', '<input id="rvPhone" inputmode="tel" value="' + esc(r ? r.phone : '') + '">') +
+    '<div class="field-row">' + vField('Date', '<input id="rvDate" type="date" value="' + (r ? r.date : todayKey()) + '">') + vField('Time', '<input id="rvTime" type="time" value="' + (r ? r.time : '19:00') + '">') + '</div>' +
+    '<div class="field-row">' + vField('Table', '<input id="rvTable" value="' + esc(r ? r.table : '') + '">') + vField('People', '<input id="rvPeople" type="number" inputmode="numeric" value="' + (r ? r.people : 2) + '">') + '</div>';
+  vFormSheet(r ? 'Reservation' : 'Reserve a table', body, openResvSheet, function(ov){
+    var d = { name:vVal(ov, '#rvName'), phone:vVal(ov, '#rvPhone'), date:ov.querySelector('#rvDate').value, time:ov.querySelector('#rvTime').value, table:vVal(ov, '#rvTable'), people:parseInt(ov.querySelector('#rvPeople').value, 10), status:'booked', createdAt:r ? r.createdAt : new Date().toISOString() };
+    if(!d.name || !d.date || !d.time || !d.table || !(d.people > 0)){ vErr(ov, 'Enter the name, date, time, table and number of people.'); return false; }
+    // one table is held for two hours
+    var mins = function(x){ var p = String(x).split(':'); return (+p[0]) * 60 + (+p[1]); };
+    var clash = vList('hosTableRes').find(function(x){ return x.status === 'booked' && (!r || x.id !== r.id) && x.date === d.date && String(x.table).toLowerCase() === d.table.toLowerCase() && Math.abs(mins(x.time) - mins(d.time)) < 120; });
+    if(clash){ vErr(ov, 'That table is already reserved close to this time.'); return false; }
+    vSave('hosTableRes', r ? r.id : uid('tr'), d);
+  }, r ? ['Cancel reservation', function(){ vPatch('hosTableRes', r.id, { status:'cancelled' }); }] : null);
+}
+
+/* news and announcements */
+function openNewsSheet(){
+  var mgr = isManagerOrOwner(), list = vList('hosNews').filter(function(x){ return x.active !== false; }).sort(function(a, b){ return String(b.createdAt).localeCompare(String(a.createdAt)); });
+  vListSheet('News and announcements', list.map(function(x){ return { id:x.id, title:x.title, sub:(x.body ? x.body + ' · ' : '') + x.createdBy + ', ' + vDayLabel(String(x.createdAt).slice(0, 10)) }; }), 'No announcements', mgr ? 'New announcement' : '', function(){ openNewsForm(null); }, mgr ? function(id){ openNewsForm(list.find(function(x){ return x.id === id; })); } : null);
+}
+function openNewsForm(n){
+  var body = vField('Heading', '<input id="nwTitle" value="' + esc(n ? n.title : '') + '">') + vField('Message', '<textarea id="nwBody" rows="3">' + esc(n ? n.body : '') + '</textarea>');
+  vFormSheet(n ? 'Announcement' : 'New announcement', body, openNewsSheet, function(ov){
+    var title = vVal(ov, '#nwTitle'); if(!title){ vErr(ov, 'Enter a heading.'); return false; }
+    vSave('hosNews', n ? n.id : uid('nw'), { title:title, body:vVal(ov, '#nwBody'), active:true, createdBy:n ? n.createdBy : vMe(), createdAt:n ? n.createdAt : new Date().toISOString() });
+  }, n ? ['Remove', function(){ vPatch('hosNews', n.id, { active:false }); }] : null);
+}
+
+/* restaurant menu: menu items are products in the Menu category, so tabs and the till find them */
+function openMenuListSheet(){
+  var items = (State.products || []).filter(function(p){ return p.category === 'Menu' && !p.hidden && !p.archived; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+  vListSheet('Restaurant menu', items.map(function(p){ return { id:p.id, title:p.name, sub:tr('Menu item'), trail:fmtMoney(p.sellPrice || 0) }; }), 'No menu items yet', 'Add a menu item', function(){ openMenuItemForm(null); }, function(id){ openMenuItemForm(items.find(function(p){ return p.id === id; })); });
+}
+function openMenuItemForm(it){
+  var body = vField('Dish or drink', '<input id="miName" value="' + esc(it ? it.name : '') + '">') + vField('Price (N$)', '<input id="miPrice" type="number" inputmode="decimal" step="0.01" value="' + (it ? it.sellPrice : '') + '">');
+  vFormSheet(it ? 'Menu item' : 'Add a menu item', body, function(){ setTimeout(openMenuListSheet, 350); }, function(ov){
+    var name = vVal(ov, '#miName'), price = parseFloat(ov.querySelector('#miPrice').value), now = new Date().toISOString();
+    if(!name || !(price >= 0)){ vErr(ov, 'Enter the name and price.'); return false; }
+    if(it) refs.products.doc(it.id).update({ name:name, sellPrice:price, updatedAt:now });
+    else refs.products.doc(uid('pr')).set({ name:name, category:'Menu', unit:'', costPrice:0, sellPrice:price, stockQty:null, lowStock:null, barcode:'', expiryDate:'', supplierId:'', createdAt:now, updatedAt:now });
+    logAudit(it ? 'update' : 'create', 'product', it ? it.id : null, 'Menu item ' + name);
+  }, it ? ['Remove from menu', function(){ refs.products.doc(it.id).update({ hidden:true, archived:true }); logAudit('update', 'product', it.id, 'Removed menu item ' + it.name); }] : null);
 }
 
 /* ---- guests and compliance ---- */

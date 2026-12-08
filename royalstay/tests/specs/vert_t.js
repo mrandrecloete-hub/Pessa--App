@@ -64,6 +64,24 @@ const charge = async p => { await p.waitForSelector('[data-pm="cash"]'); await p
    { const k = await menuKeys(p); ck('hospitality menu has its own pages and none of the retail ones', ['v-bookings','v-rooms','v-tabs','v-guests','v-comply','tab-invoices','tab-reports','tab-expenses','tab-team','accountant','settings'].every(x=>k.indexOf(x)>-1) && RETAIL_ONLY.concat(['tab-till','tab-credit']).every(x=>k.indexOf(x)<0)); }
    await p.evaluate(()=>window.__t.closeModal()); await p.click('[data-vq="addstaff"]'); await p.waitForSelector('#sfName');
    ck('staff form uses hospitality job names', /Front desk, Waiter or Bar staff/.test(await p.evaluate(()=>[...document.querySelectorAll('#sfRole option')].map(o=>o.textContent).join('|')))); await p.evaluate(()=>window.__t.closeModal());
+   await p.evaluate(()=>{ window.__t.closeModal(); window.__t.handleDrawerAction('v-house'); }); ck('room cleaning page opens', /Room cleaning/.test(await p.evaluate(()=>document.body.innerText)));
+   await p.evaluate(()=>{ window.__t.closeModal(); window.__t.handleDrawerAction('v-activities'); }); await p.click('#acNew'); await p.fill('#afGuest','Anna'); await p.fill('#afPrice','300'); await p.click('#afSave'); await p.waitForTimeout(600);
+   ck('game drive booked', await p.evaluate(()=>window.__t.State.hosActivities.length===1));
+   await p.click('[data-ac]'); await p.click('#avCharge'); await charge(p);
+   ck('game drive charged and marked done', await p.evaluate(()=>window.__t.State.hosActivities[0].status==='done' && window.__t.State.sales.some(s=>Math.round(s.total)===600)));
+   const go = k => p.evaluate(k=>{ window.__t.closeModal(); window.__t.handleDrawerAction(k); }, k);
+   await go('v-tasks'); await p.click('#vxAdd'); await p.fill('#tkTitle','Clean room'); await p.selectOption('#tkRoom',{index:1}); await p.check('#tkList'); await p.click('#vxSave'); await p.waitForTimeout(500);
+   ck('task saved with a checklist', await p.evaluate(()=>window.__t.State.hosTasks[0].checks.length===6));
+   await p.click('[data-vx]'); for(let i=0;i<6;i++) await p.check('[data-ck="'+i+'"]'); await p.click('#vxExtra'); await p.waitForTimeout(500);
+   ck('finished checklist marks the task done and the room clean', await p.evaluate(()=>{ const t=window.__t.State.hosTasks[0]; return t.status==='done' && window.__t.State.hosRooms.find(r=>r.id===t.roomId).status==='clean'; }));
+   await go('v-maint'); await p.click('#vxAdd'); await p.fill('#mtPlace','Room 1'); await p.fill('#mtWhat','Tap leaks'); await p.click('#vxSave'); await p.waitForTimeout(500);
+   ck('maintenance request saved', await p.evaluate(()=>window.__t.State.hosMaint.length===1));
+   await go('v-resv'); for(const n of ['Anna','Ben']){ await p.click('#vxAdd'); await p.fill('#rvName',n); await p.fill('#rvTable','4'); await p.click('#vxSave'); await p.waitForTimeout(500); }
+   ck('the same table cannot be reserved twice', await p.evaluate(()=>window.__t.State.hosTableRes.length===1 && /already reserved/.test(document.querySelector('#vxErr').innerText)));
+   await go('v-news'); await p.click('#vxAdd'); await p.fill('#nwTitle','Staff meeting'); await p.click('#vxSave'); await p.waitForTimeout(500);
+   ck('announcement saved', await p.evaluate(()=>window.__t.State.hosNews.length===1));
+   await go('v-menu'); await p.click('#vxAdd'); await p.fill('#miName','Oryx steak'); await p.fill('#miPrice','180'); await p.click('#vxSave'); await p.waitForTimeout(900);
+   ck('menu item added', await p.evaluate(()=>window.__t.State.products.some(x=>x.name==='Oryx steak' && x.category==='Menu')));
    await addStaff(p,'Selma Waiter','Waiter'); await asEmployee(p,'Selma');
    const emp = await p.evaluate(()=>({ txt:document.body.innerText, menu:(function(t){ return (function(t){ return t.menuRowsHtml() + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(t) + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(window.__t) }));
    ck('front desk employee sees Front desk today', /front desk today/i.test(emp.txt));
