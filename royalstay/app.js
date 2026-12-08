@@ -1072,7 +1072,8 @@ var State = {
   payRuns: [],         // monthly pay runs: {id:'YYYY-MM', month, lines, totalNet, status:'saved'|'paid'}
   appointments: [],    // salon bookings and the walk in queue (see tools/verticals.js)
   hosRooms: [], hosBookings: [], hosTabs: [],   // hospitality rooms, room bookings and open tabs
-  kitchenTickets: [], channelLogs: [], entTransfers: [],   // enterprise tools: kitchen and bar tickets, online shop log, stock transfers between branches
+  kitchenTickets: [], channelLogs: [], entTransfers: [],
+  kitIngredients: [], kitPreps: [], kitDishes: [], kitPlates: [],   // kitchen weights: ingredients by weight, preparation and offcut records, plate recipes, plates served   // enterprise tools: kitchen and bar tickets, online shop log, stock transfers between branches
   agentNotes: [],      // {id, kind:'reorder'|'risk'|'accounts', level, title, body, status, createdAt} left by the RoyalStay AI Assistant
   accountingPeriods: [], // frozen monthly accounting packs: {id:'YYYY-MM', periodKey, revision, tb, pl, vat, bs, hash, prevHash, ...}
   wastage: [],         // {id, productId, productName, qty, reason, notes, recordedBy, createdAt}
@@ -1207,7 +1208,7 @@ function initRefs(){
   refs.loyaltyLog = Store.collection('loyaltyLog');
   refs.accountingPeriods = Store.collection('accountingPeriods');
   refs.agentNotes = Store.collection('agentNotes');
-  ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers'].forEach(function(n){ refs[n] = Store.collection(n); });
+  ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates'].forEach(function(n){ refs[n] = Store.collection(n); });
   refs.payRuns = Store.collection('payRuns');
   refs.courseProgress = Store.collection('courseProgress');
   refs.deletedRecords = Store.collection('deletedRecords');
@@ -1348,7 +1349,7 @@ function subscribeAll(){
     State.ready.reports = true;
     if(document.getElementById('app').style.display !== 'none') renderSoon();
   });
-  ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers'].forEach(function(n){
+  ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates'].forEach(function(n){
     refs[n].onSnapshot(function(docs){
       State[n] = docs.map(function(d){ return Object.assign({id:d.id}, d.data); });
       try{ if(State.session && State.tab === 'dashboard' && typeof vertActive === 'function' && vertActive()) renderSoon(); }catch(e){}
@@ -1563,7 +1564,7 @@ function dataGuard(coll, op, id, existing, patch){
 }
 /* ---- removal approval: important records are only removed with a manager or owner password and a reason ----
    The delete is held, one approval sheet covers everything removed together, and the originals go to the archive. */
-var REMOVAL_GATED = ['products','customers','suppliers','expenses','invoices','purchaseOrders','supplierInvoices','supplierPayments','supplierStatements','stockTakes','stockMoves','wastage','payRuns','branches','clockLogs','tips'];
+var REMOVAL_GATED = ['products','customers','suppliers','expenses','invoices','purchaseOrders','supplierInvoices','supplierPayments','supplierStatements','stockTakes','stockMoves','wastage','payRuns','branches','clockLogs','tips','kitIngredients','kitPreps','kitDishes'];
 var _remOk = 0, _remQ = [], _remTimer = null;
 function removalQueue(coll, id, existing){
   if(!_remQ.some(function(x){ return x.coll === coll && x.id === id; })) _remQ.push({ coll:coll, id:id, data:existing });
@@ -12897,7 +12898,7 @@ function computeReportFigures(start, end, opts){
     fig.wastageCount = wIn.length;
     fig.wastageValue = wIn.reduce(function(s,w){
       var p = State.products.find(function(x){ return x.id===w.productId; });
-      return s + (w.qty||0) * (p ? p.costPrice||0 : 0);
+      return s + (w.qty||0) * (p ? p.costPrice||0 : (Number(w.unitCost)||0));
     }, 0);
     var tIn = State.tillSessions.filter(function(t){ if(t.status!=='closed' || !t.closedAt) return false; var d=new Date(t.closedAt); return d>=start && d<end; });
     fig.tills = { closedCount:tIn.length,
@@ -16075,10 +16076,10 @@ function openWastageSheet(){
     if(State.wastage.length===0){ list.innerHTML = '<div class="empty" style="padding:16px 0;">No wastage recorded yet. Log damaged or expired stock here to keep your numbers accurate.</div>'; return; }
     var totalValue = State.wastage.reduce(function(s,w){
       var p = State.products.find(function(x){ return x.id===w.productId; });
-      return s + (w.qty||0) * (p?p.costPrice||0:0);
+      return s + (w.qty||0) * (p?p.costPrice||0:(Number(w.unitCost)||0));
     },0);
     list.innerHTML = '<div class="banner">Total recorded loss (at cost): <strong class="num">'+fmtMoney(totalValue)+'</strong></div><div class="rowlist">' + State.wastage.map(function(w){
-      return '<div class="row" style="cursor:default;"><div class="avatar">'+ICONS.warn+'</div><div class="main"><div class="title">'+esc(w.productName)+'</div><div class="sub">'+esc(w.reason)+' · '+fmtDateTime(w.createdAt)+(w.recordedBy?' · '+esc(w.recordedBy):'')+'</div></div><div class="trail"><div class="amt num">-'+w.qty+'</div>'+(isManagerOrOwner() ? '<button class="btn btn-ghost" data-wdel="'+w.id+'" type="button" style="padding:4px 10px;font-size:12px;margin-top:4px;">'+tr('Delete')+'</button>' : '')+'</div></div>';
+      return '<div class="row" style="cursor:default;"><div class="avatar">'+ICONS.warn+'</div><div class="main"><div class="title">'+esc(w.productName)+'</div><div class="sub">'+esc(w.reason)+' · '+fmtDateTime(w.createdAt)+(w.recordedBy?' · '+esc(w.recordedBy):'')+'</div></div><div class="trail"><div class="amt num">-'+w.qty+(w.unit ? ' '+esc(w.unit) : '')+'</div>'+(isManagerOrOwner() ? '<button class="btn btn-ghost" data-wdel="'+w.id+'" type="button" style="padding:4px 10px;font-size:12px;margin-top:4px;">'+tr('Delete')+'</button>' : '')+'</div></div>';
     }).join('') + '</div>';
     list.querySelectorAll('[data-wdel]').forEach(function(b){ b.addEventListener('click', function(){ openWastageDeleteSheet(State.wastage.find(function(x){ return x.id === b.getAttribute('data-wdel'); })); }); });
   }
@@ -16358,6 +16359,7 @@ function acctBuild(G){
   G.supInv.forEach(function(i){ add(acctSupInvJournal({ id:i.id, date:i.date || acctDK(i.createdAt), amount:i.amount, vat:i.vat, number:i.number, supplierName:G.sup[i.supplierId] }, ctx)); });
   G.supPay.forEach(function(p){ add(acctSupPayJournal({ id:p.id, date:p.date || acctDK(p.createdAt), amount:p.amount, method:p.method, ref:p.ref, supplierName:G.sup[p.supplierId] })); });
   G.wastage.forEach(function(w){
+    if(w.source === 'kitchen') return;   // kitchen offcuts are management figures: ingredient purchases are not stock in the books
     var p = w.productId ? G.byId[w.productId] : null;
     add(acctWasteJournal({ id:w.id, createdAt:w.createdAt, qty:w.qty, unitCost:w.unitCost, productName:w.productName, reason:w.reason }, p ? Number(p.costPrice) || 0 : 0, ctx));
   });
@@ -19438,7 +19440,7 @@ function smartRiskFlags(){
   Object.keys(del).forEach(function(k){ if(del[k] >= 3) flags.push({ level:'med', title:k+' deleted '+del[k]+' records this week', body:'Open the Activity log to see what was deleted.' }); });
   // wastage by user
   var wa = {};
-  State.wastage.forEach(function(w){ if(new Date(w.createdAt).getTime() >= since30){ var k = w.recordedBy || 'Unknown'; var p = State.products.find(function(x){ return x.id === w.productId; }); var m = wa[k] || (wa[k] = { n:0, v:0 }); m.n++; m.v += (w.qty||0)*((p&&p.costPrice)||0); } });
+  State.wastage.forEach(function(w){ if(new Date(w.createdAt).getTime() >= since30){ var k = w.recordedBy || 'Unknown'; var p = State.products.find(function(x){ return x.id === w.productId; }); var m = wa[k] || (wa[k] = { n:0, v:0 }); m.n++; m.v += (w.qty||0)*((p&&p.costPrice)||(!p&&Number(w.unitCost))||0); } });
   Object.keys(wa).forEach(function(k){ if(wa[k].n >= 5) flags.push({ level:'med', title:k+' recorded wastage '+wa[k].n+' times', body:'Worth about '+fmtMoney(wa[k].v)+' at cost in 30 days.' }); });
   // credit limit
   overLimitCustomers().forEach(function(c){ flags.push({ level:'med', title:c.name+' is over the credit limit', body:'Owes '+fmtMoney(c.balance)+' against a limit of '+fmtMoney(c.creditLimit)+'.' }); });
@@ -19642,7 +19644,7 @@ function rcStockMovement(base){
   });
   State.wastage.forEach(function(w){
     if(!w.createdAt || new Date(w.createdAt).getTime() < since) return;
-    var p = pm[w.productId], q = Number(w.qty)||0; m.waste.q += q; m.waste.c += q*(p ? Number(p.costPrice)||0 : 0); m.waste.r += q*(p ? Number(p.sellPrice)||0 : 0);
+    var p = pm[w.productId], q = Number(w.qty)||0; m.waste.q += q; m.waste.c += q*(p ? Number(p.costPrice)||0 : (Number(w.unitCost)||0)); m.waste.r += q*(p ? Number(p.sellPrice)||0 : 0);
   });
   var cur = stockTotals();
   var exp = { q: base.qty + m.recv.q + m.adds.q - m.sold.q - m.waste.q, c: base.cost + m.recv.c + m.adds.c - m.sold.c - m.waste.c, r: base.retail + m.recv.r + m.adds.r - m.sold.r - m.waste.r };
@@ -20218,7 +20220,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.6';
+var APP_VERSION = '2026.11.7';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20338,7 +20340,7 @@ function backupPayload(){
     invoices: State.invoices, reports: State.reports, suppliers: State.suppliers, purchaseOrders: State.purchaseOrders,
     branches: State.branches, wastage: State.wastage, tillSessions: State.tillSessions,
     posDevices: State.posDevices, posBatches: State.posBatches, messages: State.messages, workReports: State.workReports,
-    stockTakes: State.stockTakes, stockMoves: State.stockMoves, supplierInvoices: State.supplierInvoices, supplierPayments: State.supplierPayments, supplierStatements: State.supplierStatements, appointments: State.appointments, hosRooms: State.hosRooms, hosBookings: State.hosBookings, hosTabs: State.hosTabs, kitchenTickets: State.kitchenTickets, channelLogs: State.channelLogs, entTransfers: State.entTransfers,
+    stockTakes: State.stockTakes, stockMoves: State.stockMoves, supplierInvoices: State.supplierInvoices, supplierPayments: State.supplierPayments, supplierStatements: State.supplierStatements, appointments: State.appointments, hosRooms: State.hosRooms, hosBookings: State.hosBookings, hosTabs: State.hosTabs, kitchenTickets: State.kitchenTickets, channelLogs: State.channelLogs, entTransfers: State.entTransfers, kitIngredients: State.kitIngredients, kitPreps: State.kitPreps, kitDishes: State.kitDishes, kitPlates: State.kitPlates,
     quotes: State.quotes, recurring: State.recurring, loyaltyLog: State.loyaltyLog, accountingPeriods: State.accountingPeriods, payRuns: State.payRuns, courseProgress: State.courseProgress, deletedRecords: State.deletedRecords, clockLogs: State.clockLogs, tips: State.tips, calEvents: State.calEvents
   };
 }
@@ -20375,7 +20377,7 @@ async function restoreBackupData(data){
   await put(refs.branches, data.branches); await put(refs.wastage, data.wastage); await put(refs.tills, data.tillSessions);
   await put(refs.posDevices, data.posDevices); await put(refs.posBatches, data.posBatches); await put(refs.messages, data.messages); await put(refs.workReports, data.workReports);
   await put(refs.stockTakes, data.stockTakes); await put(refs.stockMoves, data.stockMoves); await put(refs.supplierInvoices, data.supplierInvoices);
-  await put(refs.supplierPayments, data.supplierPayments); await put(refs.supplierStatements, data.supplierStatements); await put(refs.appointments, data.appointments); await put(refs.hosRooms, data.hosRooms); await put(refs.hosBookings, data.hosBookings); await put(refs.hosTabs, data.hosTabs); await put(refs.kitchenTickets, data.kitchenTickets); await put(refs.channelLogs, data.channelLogs); await put(refs.entTransfers, data.entTransfers);
+  await put(refs.supplierPayments, data.supplierPayments); await put(refs.supplierStatements, data.supplierStatements); await put(refs.appointments, data.appointments); await put(refs.hosRooms, data.hosRooms); await put(refs.hosBookings, data.hosBookings); await put(refs.hosTabs, data.hosTabs); await put(refs.kitchenTickets, data.kitchenTickets); await put(refs.channelLogs, data.channelLogs); await put(refs.entTransfers, data.entTransfers); await put(refs.kitIngredients, data.kitIngredients); await put(refs.kitPreps, data.kitPreps); await put(refs.kitDishes, data.kitDishes); await put(refs.kitPlates, data.kitPlates);
   await put(refs.quotes, data.quotes); await put(refs.recurring, data.recurring); await put(refs.loyaltyLog, data.loyaltyLog); await put(refs.accountingPeriods, data.accountingPeriods); await put(refs.payRuns, data.payRuns); await put(refs.courseProgress, data.courseProgress); await put(refs.deletedRecords, data.deletedRecords); await put(refs.clockLogs, data.clockLogs); await put(refs.tips, data.tips); await put(refs.calEvents, data.calEvents);
   if(data.ledgers){
     for(var cid in data.ledgers){ await put(refs.customers.doc(cid).collection('ledger'), data.ledgers[cid]); }
@@ -20527,6 +20529,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.7', items:[
+    'New page: Kitchen weights and plates. Weigh vegetables, meat and other food by gram or kg. When onions are peeled or tomato heads are cut off, weigh the raw item and the offcuts (or what is left): the offcuts go to Wastage by themselves and the rest goes into prepared stock. RoyalStay works out the yield and the true cost of a usable kilogram, and lets you save a plate with the weight of each ingredient on it, its cost, food cost percentage and a suggested price. Plates served are taken off prepared stock'
+  ]},
   { v:'2026.11.6', items:[
     'The last Pesa pictures are replaced with RoyalStay ones: the round Team emblem, the document stamp on the About page PDF (now reading Document issued), and the icons for paying, the About page and the assistant'
   ]},
@@ -21972,7 +21977,7 @@ function tillVarianceLimit(){ var v = Number(State.settings && State.settings.ti
 /*HARDEN3:END*/
 /*HARDEN4:START (generated by tools/embed_block.py from tools/harden_ops.js, edit that file instead)*/
 /* ===== RoyalStay hardening part 4: backup checks, recovery page, integrity report, privacy controls ===== */
-var BACKUP_ARRAYS = ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
+var BACKUP_ARRAYS = ['appointments','hosRooms','hosBookings','hosTabs','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
 /** Checks a backup before anything is restored from it. Returns { ok, problems, counts }. */
 function backupCheck(data){
   var problems = [], counts = {};
@@ -24761,7 +24766,6 @@ function bizType(){ return 'hospitality'; }   // RoyalStay is for lodges, guest 
 function vertActive(){ return true; }
 function vAddDays(key, n){ var d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + n); return todayKey(d); }
 function vDayLabel(key){ try{ return new Date(key + 'T12:00:00').toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' }); }catch(e){ return key; } }
-function nightsTxt(n){ return n + ' ' + tr(n === 1 ? 'night' : 'nights'); }
 function vNights(a, b){ return Math.max(1, Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000)); }
 function vList(n){ var a = State[n]; return Array.isArray(a) ? a : []; }
 function vSave(coll, id, doc){ var ref = refs[coll].doc(id); ref.set(doc); var o = Object.assign({ id:id }, doc), l = vList(coll).filter(function(x){ return x.id !== id; }); l.push(o); State[coll] = l; return o; }
@@ -24804,7 +24808,7 @@ function regPickedType(root){ return 'hospitality'; }
 /* ---- menu rows and page keys ---- */
 var VERT_PAGES = {
   beauty: [['v-appts', 'Appointments', 'clock'], ['v-queue', 'Walk in queue', 'people'], ['v-clients', 'Clients', 'people'], ['v-services', 'Services and prices', 'clipboard', 1], ['v-earn', 'Stylist earnings', 'chartbar', 1]],
-  hospitality: [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-tabs', 'Tables and tabs', 'receipt'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-guests', 'Guests', 'people'], ['v-comply', 'Licences and levy', 'clipboard', 1]]
+  hospitality: [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-tabs', 'Tables and tabs', 'receipt'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-guests', 'Guests', 'people'], ['v-yield', 'Kitchen weights and plates', 'stack'], ['v-comply', 'Licences and levy', 'clipboard', 1]]
 };
 /* What each business type does NOT need. Retail hides nothing. Everything hidden is still in the app and comes back if the business type is changed.
    Salon: no full screen point of sale (Sell does the job), no purchase orders, stock takes, wastage, branches or invoices, no barcode labels, import cost calculator, currency or quotes.
@@ -24893,10 +24897,10 @@ function vertDrawerAction(key){
   if(key.indexOf('v-') !== 0) return false;
   if(VERT_MGR[key] && !isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return true; }
   var m = { 'v-appts':function(){ openApptSheet(todayKey()); }, 'v-queue':openQueueSheet, 'v-clients':openClientsSheet, 'v-services':openServicesSheet, 'v-earn':openEarningsSheet,
-    'v-bookings':openBookingsSheet, 'v-rooms':openRoomsSheet, 'v-tabs':openTabsSheet, 'v-kds':function(){ openKitchenBoard(''); }, 'v-guests':openGuestsSheet, 'v-comply':openComplySheet, 'v-type':openBizTypeSheet }[key];
+    'v-bookings':openBookingsSheet, 'v-rooms':openRoomsSheet, 'v-tabs':openTabsSheet, 'v-kds':function(){ openKitchenBoard(''); }, 'v-guests':openGuestsSheet, 'v-yield':function(){ openKitchenWeights(''); }, 'v-comply':openComplySheet, 'v-type':openBizTypeSheet }[key];
   if(m) m(); return !!m;
 }
-(function(){ try{ [['Appointments', 'v-appts'], ['Walk in queue', 'v-queue'], ['Clients', 'v-clients'], ['Services and prices', 'v-services'], ['Room bookings', 'v-bookings'], ['Rooms', 'v-rooms'], ['Tables and tabs', 'v-tabs']].forEach(function(p){ AGENT_PAGES.unshift([new RegExp(p[0].toLowerCase().replace(/ and /g, '.*')), p[1], p[0]]); }); }catch(e){} })();
+(function(){ try{ [['Appointments', 'v-appts'], ['Walk in queue', 'v-queue'], ['Clients', 'v-clients'], ['Services and prices', 'v-services'], ['Room bookings', 'v-bookings'], ['Rooms', 'v-rooms'], ['Tables and tabs', 'v-tabs'], ['Kitchen weights and plates', 'v-yield']].forEach(function(p){ AGENT_PAGES.unshift([new RegExp(p[0].toLowerCase().replace(/ and /g, '.*')), p[1], p[0]]); }); }catch(e){} })();
 
 /* ---- business type switcher (owner) ---- */
 function openBizTypeSheet(){
@@ -25016,7 +25020,7 @@ function vertInit(){
     var a = el.getAttribute('data-vq'), id = el.getAttribute('data-id') || '';
     var go = { sell:function(){ setTab('sell'); }, stock:function(){ setTab('stock'); }, expenses:function(){ setTab('expenses'); }, reports:function(){ setTab('reports'); },
       appts:function(){ openApptSheet(todayKey()); }, queue:openQueueSheet, clients:openClientsSheet, services:openServicesSheet, earn:openEarningsSheet, newbook:function(){ openApptForm(null, todayKey()); },
-      bookings:openBookingsSheet, rooms:openRoomsSheet, tabs:openTabsSheet, guests:openGuestsSheet, comply:openComplySheet, newstay:function(){ openStayForm(null); },
+      bookings:openBookingsSheet, rooms:openRoomsSheet, tabs:openTabsSheet, guests:openGuestsSheet, comply:openComplySheet, kitchen:function(){ openKitchenWeights(''); }, newstay:function(){ openStayForm(null); },
       team:openTeamSheet, addstaff:function(){ openStaffSheet(null); }, suppliers:function(){ handleDrawerAction('suppliers'); }, accountant:function(){ handleDrawerAction('accountant'); }, msgs:openInboxSheet, tools:openBizHub, till:function(){ setTab('till'); }, settings:openSettingsSheet, smart:openSmartToolsSheet, assistant:openAgentSheet, vat:function(){ handleDrawerAction('vat'); }, invoices:function(){ setTab('invoices'); },
       retail:function(){ State.showRetailDash = true; render(); }, vert:function(){ State.showRetailDash = false; render(); },
       appt:function(){ var a2 = vList('appointments').find(function(x){ return x.id === id; }); if(a2) openApptSheet(a2.date); }, stay:function(){ var b = vList('hosBookings').find(function(x){ return x.id === id; }); if(b) openStayView(b); } }[a];
@@ -25262,13 +25266,13 @@ function vHospDash(){
   var t = todayKey(), rooms = vRooms(), inhouse = vList('hosBookings').filter(function(b){ return b.status === 'in'; }),
       arrivals = vList('hosBookings').filter(function(b){ return b.status === 'reserved' && b.checkIn === t; }), departs = inhouse.filter(function(b){ return b.checkOut <= t; }),
       sales = vSalesToday(), total = vSum(sales, function(s){ return s.total; }), occ = rooms.length ? Math.round(inhouse.length * 100 / rooms.length) : 0, tabs = vList('hosTabs').filter(function(x){ return x.status === 'open'; });
-  var h = vHero('Today’s takings', fmtMoney(total), occ + '% ' + tr('occupied') + ', ' + inhouse.length + ' ' + tr('of') + ' ' + rooms.length + ' ' + tr(rooms.length === 1 ? 'room' : 'rooms'));
+  var h = vHero('Today’s takings', fmtMoney(total), occ + '% ' + tr('occupied') + ', ' + inhouse.length + ' ' + tr('of') + ' ' + rooms.length + ' ' + tr('rooms'));
   h += '<div class="qa-row">' + vTile('newstay', 'plus', 'New booking') + vTile('tabs', 'receipt', 'Tabs', tabs.length ? tabs.length + ' ' + tr('open') : '') + vTile('rooms', 'box', 'Rooms') + '</div>';
-  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vStat('Arriving today', arrivals.length) + vStat('Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '') + vStat('In house', inhouse.length + ' ' + tr(inhouse.length === 1 ? 'room' : 'rooms')) + vStat('Open tabs', tabs.length) + vStat('Rooms ready', rooms.filter(function(r){ return (r.status || 'clean') === 'clean' && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length) + vStat('Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length) + '</div>';
+  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vStat('Arriving today', arrivals.length) + vStat('Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '') + vStat('In house', inhouse.length + ' ' + tr('rooms')) + vStat('Open tabs', tabs.length) + vStat('Rooms ready', rooms.filter(function(r){ return (r.status || 'clean') === 'clean' && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length) + vStat('Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length) + '</div>';
   h += '<div class="section-title">' + tr('Arrivals and departures') + '</div>';
   var ad = arrivals.map(function(b){ return [b, 'Arriving']; }).concat(departs.map(function(b){ return [b, 'Leaving']; }));
-  h += ad.length ? '<div class="rowlist">' + ad.slice(0, 6).map(function(p){ var b = p[0]; return '<button class="row" type="button" data-vq="stay" data-id="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + nightsTxt(vNights(b.checkIn, b.checkOut)) + '</div></div><div class="trail"><span class="rolebadge">' + tr(p[1]) + '</span></div></button>'; }).join('') + '</div>' : '<div class="banner" style="display:block;">' + tr(rooms.length ? 'No arrivals or departures today.' : 'Add your rooms first, then take bookings.') + '</div>';
-  h += '<div class="section-title">' + tr('Your property') + '</div><div class="qa-row">' + vTile('bookings', 'clock', 'Bookings') + vTile('guests', 'people', 'Guests') + vTile('comply', 'clipboard', 'Licences') + vTile('reports', 'chartbar', 'Reports') + '</div>';
+  h += ad.length ? '<div class="rowlist">' + ad.slice(0, 6).map(function(p){ var b = p[0]; return '<button class="row" type="button" data-vq="stay" data-id="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + vNights(b.checkIn, b.checkOut) + ' ' + tr('nights') + '</div></div><div class="trail"><span class="rolebadge">' + tr(p[1]) + '</span></div></button>'; }).join('') + '</div>' : '<div class="banner" style="display:block;">' + tr(rooms.length ? 'No arrivals or departures today.' : 'Add your rooms first, then take bookings.') + '</div>';
+  h += '<div class="section-title">' + tr('Your property') + '</div><div class="qa-row">' + vTile('bookings', 'clock', 'Bookings') + vTile('guests', 'people', 'Guests') + vTile('comply', 'clipboard', 'Licences') + vTile('reports', 'chartbar', 'Reports') + '</div><div class="qa-row">' + vTile('kitchen', 'stack', 'Kitchen weights') + '</div>';
   var m = t.slice(0, 7), roomRev = 0;
   (State.sales || []).forEach(function(s){ if(String(s.createdAt).slice(0, 7) === m) (s.items || []).forEach(function(i){ if(String(i.productId).indexOf('room:') === 0) roomRev += Number(i.lineTotal) || 0; }); });
   h += '<div class="banner" style="display:block;margin-top:10px;">' + tr('Room fees this month') + ': <b>' + fmtMoney(roomRev) + '</b>. ' + tr('Estimated Namibia Tourism Board levy at 2 percent') + ': <b>' + fmtMoney(roomRev * 0.02) + '</b>. ' + tr('This is an estimate, to be confirmed with the Namibia Tourism Board.') + '</div>';
@@ -25282,41 +25286,12 @@ function openRoomsSheet(){
   var rooms = vRooms(), inhouse = vList('hosBookings').filter(function(b){ return b.status === 'in'; });
   var html = '<div class="sheet-head"><h2>' + tr('Rooms') + '</h2></div>' +
     (rooms.length ? '<div class="rowlist">' + rooms.map(function(r){ var occ = inhouse.find(function(b){ return b.roomId === r.id; }); return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + esc(r.type || '') + ' · ' + (r.capacity || 2) + ' ' + tr('guests') + (occ ? ' · ' + tr('In use by') + ' ' + esc(occ.guestName) : '') + '</div></div><div class="trail num"><b>' + fmtMoney(r.rate || 0) + '</b><div class="sub">' + tr('per night') + '</div></div></div><div class="actions" style="margin:8px 0 0;"><select data-rs="' + r.id + '" style="flex:1;">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select><button class="btn btn-ghost" type="button" data-re="' + r.id + '" style="padding:6px 10px;">' + tr('Edit') + '</button></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No rooms yet') + '</div></div>') +
-    '<div class="actions"><button class="btn btn-primary" id="rmAdd" type="button">' + tr('Add a room') + '</button><button class="btn btn-ghost" id="rmBatch" type="button">' + tr('Add several rooms') + '</button><button class="btn btn-ghost" id="rmClose" type="button">' + tr('Close') + '</button></div>';
+    '<div class="actions"><button class="btn btn-primary" id="rmAdd" type="button">' + tr('Add a room') + '</button><button class="btn btn-ghost" id="rmClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#rmClose').addEventListener('click', closeModal);
   ov.querySelector('#rmAdd').addEventListener('click', function(){ closeModal(); openRoomForm(null); });
-  ov.querySelector('#rmBatch').addEventListener('click', function(){ closeModal(); openRoomsBatchForm(); });
   ov.querySelectorAll('[data-rs]').forEach(function(s){ s.addEventListener('change', function(){ vPatch('hosRooms', s.getAttribute('data-rs'), { status:s.value }); toast(tr('Room updated')); }); });
   ov.querySelectorAll('[data-re]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openRoomForm(rooms.find(function(r){ return r.id === b.getAttribute('data-re'); })); }); });
-}
-// a lodge with many rooms of one kind adds them in one go: a name start, the first number, how many, the type, the sleeps and the rate
-function openRoomsBatchForm(){
-  var html = '<div class="sheet-head"><h2>' + tr('Add several rooms') + '</h2></div>' +
-    '<div class="banner" style="display:block;">' + tr('For rooms of the same kind. Example: start of the name Room, first number 1, how many 5 gives Room 1 to Room 5. You can change any room afterwards.') + '</div>' +
-    '<div class="field-row">' + vField('Start of the name', '<input id="rbPre" value="Room " placeholder="e.g. Room or Chalet">') + vField('First number', '<input id="rbFrom" type="number" inputmode="numeric" value="1">') + '</div>' +
-    '<div class="field-row">' + vField('How many rooms', '<input id="rbCount" type="number" inputmode="numeric" value="5">') + vField('Sleeps', '<input id="rbCap" type="number" inputmode="numeric" value="2">') + '</div>' +
-    vField('Type', '<select id="rbType">' + vOpts(VH_TYPES.map(function(x){ return [x, x]; }), 'Double') + '</select>') +
-    vField('Rate per night (N$)', '<input id="rbRate" type="number" inputmode="decimal" step="0.01">') +
-    '<div id="rbPrev" class="note" style="margin:6px 0;"></div><div id="rbErr"></div>' +
-    '<div class="actions"><button class="btn btn-primary" id="rbSave" type="button">' + tr('Add the rooms') + '</button><button class="btn btn-ghost" id="rbBack" type="button">' + tr('Back') + '</button></div>';
-  var ov = openSheet(html, { center:true });
-  function names(){ var pre = ov.querySelector('#rbPre').value, from = parseInt(ov.querySelector('#rbFrom').value, 10), n = parseInt(ov.querySelector('#rbCount').value, 10), out = []; if(!isFinite(from) || !isFinite(n) || n < 1) return out; for(var i = 0; i < Math.min(n, 60); i++) out.push((pre + (from + i)).trim()); return out; }
-  function prev(){ var a = names(); ov.querySelector('#rbPrev').textContent = a.length ? (a.length > 1 ? a[0] + ' ' + tr('to') + ' ' + a[a.length - 1] : a[0]) : ''; }
-  ['#rbPre', '#rbFrom', '#rbCount'].forEach(function(id){ ov.querySelector(id).addEventListener('input', prev); }); prev();
-  ov.querySelector('#rbBack').addEventListener('click', function(){ closeModal(); openRoomsSheet(); });
-  ov.querySelector('#rbSave').addEventListener('click', function(){
-    var a = names(), rate = parseFloat(ov.querySelector('#rbRate').value), n = parseInt(ov.querySelector('#rbCount').value, 10);
-    if(!a.length || !isFinite(rate) || rate < 0){ ov.querySelector('#rbErr').innerHTML = '<div class="banner">' + esc(tr('Enter the first number, how many rooms and the rate.')) + '</div>'; return; }
-    if(n > 60){ ov.querySelector('#rbErr').innerHTML = '<div class="banner">' + esc(tr('Add up to 60 rooms at a time.')) + '</div>'; return; }
-    var have = {}; vList('hosRooms').forEach(function(x){ have[String(x.name).toLowerCase()] = 1; });
-    var clash = a.filter(function(x){ return have[x.toLowerCase()]; });
-    if(clash.length){ ov.querySelector('#rbErr').innerHTML = '<div class="banner">' + esc(tr('A room with this name already exists:') + ' ' + clash[0]) + '</div>'; return; }
-    var type = ov.querySelector('#rbType').value, cap = parseInt(ov.querySelector('#rbCap').value, 10) || 2, now = new Date().toISOString();
-    a.forEach(function(nm){ vSave('hosRooms', uid('rm'), { name:nm, type:type, capacity:cap, rate:rate, status:'clean', active:true, createdAt:now }); });
-    logAudit('create', 'room', null, 'Added ' + a.length + ' rooms');
-    syncNowSafe(); toast(a.length + ' ' + tr('rooms added')); closeModal(); openRoomsSheet();
-  });
 }
 function openRoomForm(r){
   var html = '<div class="sheet-head"><h2>' + tr(r ? 'Edit room' : 'Add a room') + '</h2></div>' + vField('Room name or number', '<input id="rfName" value="' + esc(r ? r.name : '') + '" placeholder="e.g. Room 1 or Chalet Oryx">') +
@@ -25341,7 +25316,7 @@ function openBookingsSheet(){
   var board = rooms.length ? '<div style="overflow-x:auto;margin:6px 0 10px;"><table style="border-collapse:collapse;font-size:11px;min-width:100%;color:#EAEFFB;"><tr><th style="text-align:left;padding:3px 6px;">' + tr('Room') + '</th>' + days.map(function(d){ return '<th style="padding:3px 4px;">' + d.slice(8) + '</th>'; }).join('') + '</tr>' +
     rooms.map(function(r){ return '<tr><td style="padding:3px 6px;white-space:nowrap;">' + esc(r.name) + '</td>' + days.map(function(d){ var b = vStaysOn(d).find(function(x){ return x.roomId === r.id; }); return '<td style="padding:0;"><div style="height:22px;min-width:18px;margin:1px;border-radius:5px;background:' + (b ? (b.status === 'in' ? '#2B57D4' : '#F2C25A') : 'rgba(255,255,255,.08)') + ';" title="' + esc(b ? b.guestName : '') + '"></div></td>'; }).join('') + '</tr>'; }).join('') + '</table><div class="sub" style="margin-top:4px;"><span style="color:#2B57D4;">&#9632;</span> ' + tr('In house') + ' <span style="color:#F2C25A;">&#9632;</span> ' + tr('Reserved') + '</div></div>' : '';
   var html = '<div class="sheet-head"><h2>' + tr('Room bookings') + '</h2></div>' + board +
-    (open.length ? '<div class="rowlist">' + open.map(function(b){ return '<button class="row" type="button" data-st="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + esc(vDayLabel(b.checkIn)) + ' to ' + esc(vDayLabel(b.checkOut)) + ' · ' + nightsTxt(vNights(b.checkIn, b.checkOut)) + '</div></div><div class="trail"><span class="rolebadge">' + tr(b.status === 'in' ? 'In house' : 'Reserved') + '</span></div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No current or upcoming bookings') + '</div></div>') +
+    (open.length ? '<div class="rowlist">' + open.map(function(b){ return '<button class="row" type="button" data-st="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + esc(vDayLabel(b.checkIn)) + ' to ' + esc(vDayLabel(b.checkOut)) + ' · ' + vNights(b.checkIn, b.checkOut) + ' ' + tr('nights') + '</div></div><div class="trail"><span class="rolebadge">' + tr(b.status === 'in' ? 'In house' : 'Reserved') + '</span></div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No current or upcoming bookings') + '</div></div>') +
     '<div class="actions"><button class="btn btn-primary" id="bkNew" type="button">' + tr('New booking') + '</button><button class="btn btn-ghost" id="bkClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#bkClose').addEventListener('click', closeModal);
@@ -25380,7 +25355,7 @@ function stayFolio(b){
 }
 function openStayView(b){
   var f = stayFolio(b), html = '<div class="sheet-head"><h2>' + esc(b.guestName) + '</h2></div><div class="rowlist">' +
-    '<div class="row"><div class="main"><div class="title">' + esc(b.roomName) + '</div><div class="sub">' + esc(vDayLabel(b.checkIn)) + ' to ' + esc(vDayLabel(b.checkOut)) + ' · ' + nightsTxt(f.nights) + ' · ' + (b.adults || 1) + ' ' + tr('guests') + '</div></div><div class="trail"><span class="rolebadge">' + tr({ reserved:'Reserved', in:'In house', out:'Checked out', cancelled:'Cancelled' }[b.status]) + '</span></div></div>' +
+    '<div class="row"><div class="main"><div class="title">' + esc(b.roomName) + '</div><div class="sub">' + esc(vDayLabel(b.checkIn)) + ' to ' + esc(vDayLabel(b.checkOut)) + ' · ' + f.nights + ' ' + tr('nights') + ' · ' + (b.adults || 1) + ' ' + tr('guests') + '</div></div><div class="trail"><span class="rolebadge">' + tr({ reserved:'Reserved', in:'In house', out:'Checked out', cancelled:'Cancelled' }[b.status]) + '</span></div></div>' +
     '<div class="row"><div class="main"><div class="title">' + tr('Room') + ' (' + f.nights + ' x ' + fmtMoney(b.rate) + ')</div></div><div class="trail num">' + fmtMoney(f.room) + '</div></div>' +
     f.tabs.map(function(x){ return '<div class="row"><div class="main"><div class="title">' + esc(x.name) + '</div><div class="sub">' + tr('Added to the room') + '</div></div><div class="trail num">' + fmtMoney(vSum(x.items || [], function(i){ return i.qty * i.unitPrice; })) + '</div></div>'; }).join('') +
     '<div class="row"><div class="main"><div class="title"><b>' + tr('Total') + '</b></div></div><div class="trail num"><b>' + fmtMoney(f.total) + '</b></div></div>' + (b.deposit ? '<div class="row"><div class="main"><div class="title">' + tr('Deposit already received') + '</div></div><div class="trail num">' + fmtMoney(b.deposit) + '</div></div><div class="row"><div class="main"><div class="title"><b>' + tr('Balance to collect') + '</b></div></div><div class="trail num"><b>' + fmtMoney(f.due) + '</b></div></div>' : '') + '</div>' +
@@ -25427,25 +25402,11 @@ function openTabForm(tab, booking){
       (stays.length ? vField('Put this on a room', '<select id="tfRoom">' + vOpts(stays.map(function(b){ return [b.id, b.roomName + ' ' + b.guestName]; }), t.bookingId, 'Not on a room') + '</select>') : '') +
       '<div class="section-title">' + tr('Items') + '</div>' + (t.items.length ? '<div class="rowlist">' + t.items.map(function(i, n){ return '<div class="row"><div class="main"><div class="title">' + esc(i.name) + '</div><div class="sub">' + fmtMoney(i.unitPrice) + '</div></div><div class="trail" style="display:flex;gap:6px;align-items:center;"><button class="btn btn-ghost" data-m="' + n + '" type="button" style="padding:4px 10px;">-</button><b>' + i.qty + '</b><button class="btn btn-ghost" data-p="' + n + '" type="button" style="padding:4px 10px;">+</button></div></div>'; }).join('') + '</div><div class="row"><div class="main"><div class="title"><b>' + tr('Total') + '</b></div></div><div class="trail num"><b>' + fmtMoney(vTabTotal(t)) + '</b></div></div>' : '<div class="banner" style="display:block;">' + tr('Nothing added yet.') + '</div>') +
       '<div class="field"><label>' + tr('Add an item') + '</label><input id="tfQ" placeholder="' + esc(tr('Search the menu and drinks')) + '" autocomplete="off"></div><div id="tfRes"></div>' +
-      '<div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"><button class="btn btn-ghost" id="tfSave" type="button">' + tr('Save tab') + '</button>' + (t.items.length ? '<button class="btn btn-ghost" id="tfKitchen" type="button">' + tr('Send to kitchen and bar') + '</button>' : '') + (t.items.length ? '<button class="btn btn-primary" id="tfCharge" type="button">' + tr('Charge the tab') + '</button>' : '') + '<button class="btn btn-ghost" id="tfBack" type="button">' + tr('Back') + '</button></div>';
+      '<div class="actions" style="flex-wrap:wrap;"><button class="btn btn-ghost" id="tfSave" type="button">' + tr('Save tab') + '</button>' + (t.items.length ? '<button class="btn btn-ghost" id="tfKitchen" type="button">' + tr('Send to kitchen and bar') + '</button>' : '') + (t.items.length ? '<button class="btn btn-primary" id="tfCharge" type="button">' + tr('Charge the tab') + '</button>' : '') + '<button class="btn btn-ghost" id="tfBack" type="button">' + tr('Back') + '</button></div>';
     var q = ov.querySelector('#tfQ');
     q.addEventListener('input', function(){
       var s = q.value.toLowerCase().trim(), hits = s ? prods.filter(function(p){ return String(p.name).toLowerCase().indexOf(s) > -1; }).slice(0, 8) : [];
       ov.querySelector('#tfRes').innerHTML = hits.length ? '<div class="rowlist">' + hits.map(function(p){ return '<button class="row" type="button" data-add="' + p.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(p.name) + '</div></div><div class="trail num">' + fmtMoney(p.sellPrice || 0) + '</div></button>'; }).join('') + '</div>' : '';
-      // a new property has no menu yet: nothing found means the item can be added right here, with its price, and it joins the menu
-      if(s && !hits.length){
-        ov.querySelector('#tfRes').innerHTML = '<div class="field-row" style="align-items:flex-end;"><div class="field"><label>' + esc(tr('New item')) + ': ' + esc(q.value.trim()) + '</label><input id="tfNewPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="' + esc(tr('Price (N$)')) + '"></div><button class="btn btn-primary" id="tfNewAdd" type="button" style="margin-bottom:12px;">' + tr('Add to the menu and this tab') + '</button></div>';
-        ov.querySelector('#tfNewAdd').addEventListener('click', function(){
-          var price = parseFloat(ov.querySelector('#tfNewPrice').value), nm = q.value.trim();
-          if(!(price >= 0)){ toast(tr('Enter the price first.')); return; }
-          keep(); var pid = uid('pr'), now = new Date().toISOString();
-          var data = { name:nm, category:'Menu', unit:'', costPrice:0, sellPrice:price, stockQty:null, lowStock:null, barcode:'', expiryDate:'', supplierId:'', createdAt:now, updatedAt:now };
-          if(State.settings.currentBranchId && State.settings.currentBranchId !== 'all') data.branchId = State.settings.currentBranchId;
-          refs.products.doc(pid).set(data); logAudit('create', 'product', pid, 'Added ' + nm + ' from a tab');
-          var np = Object.assign({ id:pid }, data); prods.push(np);
-          t.items.push({ productId:pid, name:nm, qty:1, unitPrice:price, cost:0 }); paint();
-        });
-      }
       ov.querySelectorAll('[data-add]').forEach(function(b){ b.addEventListener('click', function(){ keep(); var p = prods.find(function(x){ return x.id === b.getAttribute('data-add'); }), ex = t.items.find(function(i){ return i.productId === p.id; }); if(ex) ex.qty++; else t.items.push({ productId:p.id, name:p.name, qty:1, unitPrice:p.sellPrice || 0, cost:p.costPrice || 0 }); paint(); }); });
     });
     ov.querySelectorAll('[data-p]').forEach(function(b){ b.addEventListener('click', function(){ keep(); t.items[+b.getAttribute('data-p')].qty++; paint(); }); });
@@ -25468,7 +25429,7 @@ function openTabForm(tab, booking){
 function openGuestsSheet(){
   var map = {}; vList('hosBookings').filter(function(b){ return b.status !== 'cancelled'; }).forEach(function(b){ var k = String(b.guestName).toLowerCase(), m = map[k] || (map[k] = { name:b.guestName, phone:b.phone, n:0, last:'', nights:0 }); m.n++; m.nights += vNights(b.checkIn, b.checkOut); if(b.checkIn > m.last) m.last = b.checkIn; });
   var list = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a, b){ return String(b.last).localeCompare(String(a.last)); });
-  var html = '<div class="sheet-head"><h2>' + tr('Guests') + '</h2></div>' + (list.length ? '<div class="rowlist">' + list.slice(0, 100).map(function(g){ return '<div class="row"><div class="main"><div class="title">' + esc(g.name) + '</div><div class="sub">' + esc(g.phone || tr('No phone')) + ' · ' + tr('last stay') + ' ' + esc(vDayLabel(g.last)) + '</div></div><div class="trail">' + g.n + ' ' + tr(g.n === 1 ? 'stay' : 'stays') + '<div class="sub">' + nightsTxt(g.nights) + '</div></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Guests appear here after their first booking.') + '</div></div>') + '<div class="actions"><button class="btn btn-ghost btn-block" id="gsClose" type="button">' + tr('Close') + '</button></div>';
+  var html = '<div class="sheet-head"><h2>' + tr('Guests') + '</h2></div>' + (list.length ? '<div class="rowlist">' + list.slice(0, 100).map(function(g){ return '<div class="row"><div class="main"><div class="title">' + esc(g.name) + '</div><div class="sub">' + esc(g.phone || tr('No phone')) + ' · ' + tr('last stay') + ' ' + esc(vDayLabel(g.last)) + '</div></div><div class="trail">' + g.n + ' ' + tr(g.n === 1 ? 'stay' : 'stays') + '<div class="sub">' + g.nights + ' ' + tr('nights') + '</div></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Guests appear here after their first booking.') + '</div></div>') + '<div class="actions"><button class="btn btn-ghost btn-block" id="gsClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html); ov.querySelector('#gsClose').addEventListener('click', closeModal);
 }
 function openComplySheet(){
@@ -25479,6 +25440,248 @@ function openComplySheet(){
   var ov = openSheet(html); ov.querySelector('#cpClose').addEventListener('click', closeModal);
   ov.querySelector('#cpSave').addEventListener('click', function(){ btSave({ ntbNumber:ov.querySelector('#cpNtb').value.trim(), liquorNumber:ov.querySelector('#cpLiq').value.trim(), liquorExpiry:ov.querySelector('#cpLiqD').value, healthExpiry:ov.querySelector('#cpHcD').value }); toast(tr('Saved')); closeModal(); });
 }
+/* ---- kitchen weights and plates ----
+   Ingredients are bought and stocked by weight. When onions are peeled or tomato heads are cut off, the cook weighs the raw item and the offcuts
+   (or what is left), the offcuts go to Wastage by themselves and the usable weight goes into prepared stock. The yield of each ingredient is worked out
+   from those weighings, so the cost of one usable kilogram is true. A plate (recipe) is the weight of each prepared ingredient on one plate, with its cost
+   and food cost percentage. Collections: kitIngredients, kitPreps, kitDishes, kitPlates. Kitchen offcuts show in Wastage; they are management figures and
+   are not posted to the accountant's books (ingredient purchases are not tracked as stock there). */
+var VK_KINDS = ['Vegetable', 'Fruit', 'Meat', 'Chicken', 'Fish', 'Dairy', 'Dry goods', 'Other'];
+var VK_OFFCUTS = ['Peels', 'Tops and heads', 'Stalks and cores', 'Skin', 'Bones', 'Fat and trim', 'Seeds and pips', 'Spoiled parts', 'Other'];
+var VK_STARTER = [['Tomatoes', 'Vegetable'], ['Onions', 'Vegetable'], ['Potatoes', 'Vegetable'], ['Carrots', 'Vegetable'], ['Green peppers', 'Vegetable'], ['Cabbage', 'Vegetable'], ['Butternut', 'Vegetable'], ['Garlic', 'Vegetable']];
+function vkIngs(){ return vList('kitIngredients').filter(function(i){ return i.active !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); }); }
+function vkIng(id){ return vList('kitIngredients').find(function(i){ return i.id === id; }); }
+function vkNum(v){ var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
+function vkR(n, d){ var f = Math.pow(10, d == null ? 1 : d); return Math.round((Number(n) || 0) * f) / f; }
+function vkFmtG(g){ g = Number(g) || 0; return Math.abs(g) >= 1000 ? vkR(g / 1000, 3) + ' kg' : vkR(g, 1) + ' g'; }
+function vkPct(n){ return vkR((Number(n) || 0) * 100, 1) + '%'; }
+function vkWho(){ return State.session ? State.session.name : ''; }
+function vkWField(id, label, unit, val){
+  return '<div class="field"><label id="' + id + 'L">' + tr(label) + '</label><div style="display:flex;gap:8px;"><input id="' + id + '" type="number" inputmode="decimal" step="any" min="0" value="' + (val === '' || val == null ? '' : val) + '" style="flex:1;min-width:0;"><select id="' + id + 'U" style="width:84px;"><option value="g"' + (unit === 'g' ? ' selected' : '') + '>g</option><option value="kg"' + (unit === 'kg' ? ' selected' : '') + '>kg</option></select></div></div>';
+}
+function vkReadW(ov, id){ var n = vkNum(ov.querySelector('#' + id).value), u = ov.querySelector('#' + id + 'U'); return n * (u && u.value === 'kg' ? 1000 : 1); }
+/* how much of the raw weight is usable, from the last 10 preparations of that ingredient (null when it was never weighed) */
+function vkYield(ing){
+  var l = vList('kitPreps').filter(function(p){ return p.ingredientId === ing.id; }).sort(function(a, b){ return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 10);
+  var raw = vSum(l, function(p){ return p.rawG; }), use = vSum(l, function(p){ return p.usableG; });
+  return raw > 0 ? use / raw : null;
+}
+function vkUsableKgCost(ing){ var y = vkYield(ing), c = Number(ing.costPerKg) || 0; return y && y > 0 ? c / y : c; }
+function vkLineCost(l){ var ing = vkIng(l.ingredientId); return ing ? (Number(l.grams) || 0) / 1000 * vkUsableKgCost(ing) : 0; }
+function vkDishCost(d){ return vSum(d.lines || [], vkLineCost); }
+function vkDishPossible(d){
+  var best = null; (d.lines || []).forEach(function(l){ var g = Number(l.grams) || 0, ing = vkIng(l.ingredientId); if(g <= 0 || !ing) return; var n = Math.floor((Number(ing.prepG) || 0) / g); best = best === null ? n : Math.min(best, n); });
+  return best === null ? 0 : best;
+}
+function vkAudit(what, id, text){ try{ logAudit(what, 'kitchen', id, text); }catch(e){} }
+
+var _vkTab = 'ing';
+function openKitchenWeights(tab){
+  tab = tab || _vkTab || 'ing'; _vkTab = tab;
+  var tabs = [['ing', 'Ingredients'], ['prep', 'Prepare and weigh'], ['dish', 'Plates'], ['sum', 'Offcuts and yield']];
+  var html = '<div class="sheet-head"><h2>' + tr('Kitchen weights and plates') + '</h2></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + tabs.map(function(t){ return '<button class="btn ' + (t[0] === tab ? 'btn-primary' : 'btn-ghost') + '" type="button" data-vkt="' + t[0] + '" style="padding:6px 12px;font-size:13px;">' + tr(t[1]) + '</button>'; }).join('') + '</div>' +
+    '<div id="vkBody"></div><div class="actions"><button class="btn btn-ghost" id="vkClose" type="button">' + tr('Close') + '</button></div>';
+  var ov = openSheet(html), body = ov.querySelector('#vkBody');
+  ov.querySelector('#vkClose').addEventListener('click', closeModal);
+  ov.querySelectorAll('[data-vkt]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openKitchenWeights(b.getAttribute('data-vkt')); }); });
+  var mgr = isManagerOrOwner();
+  if(tab === 'ing'){
+    var ings = vkIngs();
+    var h = '<div class="banner" style="display:block;margin-bottom:8px;">' + tr('How it works: 1. Add each ingredient and the price you pay per kg. 2. Receive stock when you buy. 3. Prepare and weigh: weigh the raw item, then the offcuts or what is left. The offcuts go to Wastage by themselves. 4. Plates: put the weight of each ingredient that goes on one plate, to see the true cost of a plate.') + '</div>' +
+      '<div class="actions" style="margin-bottom:8px;"><button class="btn btn-primary" id="vkAddIng" type="button">' + tr('Add an ingredient') + '</button>' + (ings.length ? '' : '<button class="btn btn-ghost" id="vkStarter" type="button">' + tr('Add a starter list') + '</button>') + '</div>';
+    h += ings.length ? '<div class="rowlist">' + ings.map(function(i){
+      var y = vkYield(i), noPrice = !(Number(i.costPerKg) > 0);
+      return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(i.name) + '</div><div class="sub" style="white-space:normal;">' + esc(tr(i.kind || 'Other')) + ' · ' + tr('Raw stock') + ' ' + vkFmtG(i.stockG) + ' · ' + tr('Prepared') + ' ' + vkFmtG(i.prepG) + '</div>' +
+        '<div class="sub" style="white-space:normal;">' + (noPrice ? '<span style="color:var(--danger);">' + tr('No price yet') + '</span>' : fmtMoney(i.costPerKg) + ' ' + tr('per kg bought') + ' · ' + fmtMoney(vkUsableKgCost(i)) + ' ' + tr('per usable kg')) + ' · ' + (y === null ? tr('Yield not weighed yet') : tr('Yield') + ' ' + vkPct(y)) + '</div></div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px;"><button class="btn btn-ghost" type="button" data-vkrec="' + i.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Receive') + '</button><button class="btn btn-ghost" type="button" data-vkprep="' + i.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Weigh') + '</button><button class="btn btn-ghost" type="button" data-vked="' + i.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Edit') + '</button></div></div></div>';
+    }).join('') + '</div>' : '<div class="empty" style="padding:14px 0;">' + tr('No ingredients yet. Add the vegetables, meat and other food you buy by weight.') + '</div>';
+    body.innerHTML = h;
+    body.querySelector('#vkAddIng').addEventListener('click', function(){ closeModal(); openVkIngForm(null); });
+    var st = body.querySelector('#vkStarter'); if(st) st.addEventListener('click', function(){ VK_STARTER.forEach(function(p){ vSave('kitIngredients', uid('ki'), { name:p[0], kind:p[1], costPerKg:0, stockG:0, prepG:0, active:true, createdAt:new Date().toISOString() }); }); toast(tr('Starter list added. Now add the price per kg for each one.')); closeModal(); openKitchenWeights('ing'); });
+    body.querySelectorAll('[data-vked]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openVkIngForm(vkIng(b.getAttribute('data-vked'))); }); });
+    body.querySelectorAll('[data-vkrec]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openVkReceive(vkIng(b.getAttribute('data-vkrec'))); }); });
+    body.querySelectorAll('[data-vkprep]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openVkPrep(b.getAttribute('data-vkprep')); }); });
+  } else if(tab === 'prep'){
+    var preps = vList('kitPreps').slice().sort(function(a, b){ return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 30);
+    body.innerHTML = '<div class="banner" style="display:block;margin-bottom:8px;">' + tr('Weigh the raw item before you peel or cut it. Then weigh the offcuts (peels, tops, bones) or weigh what is left. The offcuts are recorded in Wastage and the rest goes into prepared stock.') + '</div>' +
+      '<div class="actions" style="margin-bottom:8px;"><button class="btn btn-primary" id="vkNewPrep" type="button">' + tr('Prepare and weigh') + '</button></div>' +
+      (preps.length ? '<div class="rowlist">' + preps.map(function(p){ var y = p.rawG > 0 ? p.usableG / p.rawG : 0;
+        return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(p.ingredientName) + '</div><div class="sub" style="white-space:normal;">' + esc(fmtDateTime(p.createdAt)) + (p.by ? ' · ' + esc(p.by) : '') + '</div><div class="sub" style="white-space:normal;">' + tr('Raw') + ' ' + vkFmtG(p.rawG) + ' → ' + tr('usable') + ' ' + vkFmtG(p.usableG) + ' (' + vkPct(y) + ') · ' + tr('offcuts') + ' ' + vkFmtG(p.offcutG) + (p.offcutKind ? ' (' + esc(tr(p.offcutKind)) + ')' : '') + '</div></div>' +
+          (mgr ? '<button class="btn btn-ghost" type="button" data-vkpdel="' + p.id + '" style="padding:4px 10px;font-size:12px;align-self:flex-start;">' + tr('Delete') + '</button>' : '') + '</div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 0;">' + tr('Nothing weighed yet.') + '</div>');
+    body.querySelector('#vkNewPrep').addEventListener('click', function(){ closeModal(); openVkPrep(''); });
+    body.querySelectorAll('[data-vkpdel]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-vkpdel'); closeModal(); vkDeletePrep(vList('kitPreps').find(function(x){ return x.id === id; })); }); });
+  } else if(tab === 'dish'){
+    var dishes = vList('kitDishes').filter(function(d){ return d.active !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+    body.innerHTML = '<div class="banner" style="display:block;margin-bottom:8px;">' + tr('A plate is the weight of each prepared ingredient that goes on one plate. Weigh a plate once, save it here and see what a plate costs and what it should sell for.') + '</div>' +
+      '<div class="actions" style="margin-bottom:8px;"><button class="btn btn-primary" id="vkNewDish" type="button">' + tr('Add a plate') + '</button></div>' +
+      (dishes.length ? '<div class="rowlist">' + dishes.map(function(d){ var c = vkDishCost(d), pr = Number(d.price) || 0, wt = vSum(d.lines || [], function(l){ return l.grams; });
+        return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(d.name) + '</div><div class="sub" style="white-space:normal;">' + tr('Plate weight') + ' ' + vkFmtG(wt) + ' · ' + tr('Cost') + ' ' + fmtMoney(c) + (pr ? ' · ' + tr('Price') + ' ' + fmtMoney(pr) + ' · ' + tr('Food cost') + ' ' + vkPct(c / pr) : '') + '</div><div class="sub" style="white-space:normal;">' + tr('Plates you can make from prepared stock') + ': <b>' + vkDishPossible(d) + '</b></div></div>' +
+          '<div style="display:flex;flex-direction:column;gap:4px;"><button class="btn btn-ghost" type="button" data-vkserve="' + d.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Serve') + '</button><button class="btn btn-ghost" type="button" data-vkded="' + d.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Edit') + '</button></div></div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 0;">' + tr('No plates yet.') + '</div>');
+    body.querySelector('#vkNewDish').addEventListener('click', function(){ closeModal(); openVkDish(null); });
+    body.querySelectorAll('[data-vkded]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-vkded'); closeModal(); openVkDish(vList('kitDishes').find(function(x){ return x.id === id; })); }); });
+    body.querySelectorAll('[data-vkserve]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-vkserve'); closeModal(); openVkServe(vList('kitDishes').find(function(x){ return x.id === id; })); }); });
+  } else {
+    var days = _vkDays || 30;
+    body.innerHTML = '<div class="field"><label>' + tr('Period') + '</label><select id="vkDays">' + vOpts([['7', tr('Last 7 days')], ['30', tr('Last 30 days')], ['90', tr('Last 90 days')], ['0', tr('All time')]], String(days)) + '</select></div><div id="vkSum"></div>';
+    var draw = function(){
+      var since = days ? Date.now() - days * 86400000 : 0, preps = vList('kitPreps').filter(function(p){ return new Date(p.createdAt).getTime() >= since; }), by = {};
+      preps.forEach(function(p){ var m = by[p.ingredientId] || (by[p.ingredientId] = { name:p.ingredientName, raw:0, use:0, off:0, cost:0 }); m.raw += p.rawG; m.use += p.usableG; m.off += p.offcutG; m.cost += (p.offcutG / 1000) * (Number(p.costPerKg) || 0); });
+      var rows = Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return b.cost - a.cost; }), tot = { raw:vSum(rows, function(r){ return r.raw; }), off:vSum(rows, function(r){ return r.off; }), cost:vSum(rows, function(r){ return r.cost; }) };
+      var plates = vList('kitPlates').filter(function(p){ return new Date(p.createdAt).getTime() >= since; });
+      body.querySelector('#vkSum').innerHTML = '<div class="stats">' + vStat('Weighed raw', vkFmtG(tot.raw)) + vStat('Offcuts to wastage', vkFmtG(tot.off)) + vStat('Offcut cost', fmtMoney(tot.cost), tot.cost ? 'var(--danger)' : '') + vStat('Plates served', vSum(plates, function(p){ return p.plates; })) + '</div>' +
+        (rows.length ? '<div class="rowlist" style="margin-top:8px;">' + rows.map(function(r){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub" style="white-space:normal;">' + tr('Raw') + ' ' + vkFmtG(r.raw) + ' · ' + tr('usable') + ' ' + vkFmtG(r.use) + ' · ' + tr('offcuts') + ' ' + vkFmtG(r.off) + '</div></div><div class="trail"><div class="amt num">' + vkPct(r.raw > 0 ? r.use / r.raw : 0) + '</div><div class="sub" style="white-space:normal;">' + tr('yield') + ' · ' + fmtMoney(r.cost) + '</div></div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 0;">' + tr('Nothing weighed in this period.') + '</div>') +
+        '<div class="banner" style="display:block;margin-top:10px;">' + tr('Offcuts are also listed in Wastage. They are management figures from your own weighing. They are not posted to the accountant’s books: ingredient purchases are not tracked as stock there. Tax and accounting treatment is to be confirmed with your accountant and the relevant legal bodies, authorities and entities of Namibia.') + '</div>';
+    };
+    draw(); body.querySelector('#vkDays').addEventListener('change', function(e){ days = parseInt(e.target.value, 10) || 0; _vkDays = days; draw(); });
+  }
+}
+var _vkDays = 30;
+
+function openVkIngForm(i){
+  var html = '<div class="sheet-head"><h2>' + tr(i ? 'Edit ingredient' : 'Add an ingredient') + '</h2></div>' + vField('Name', '<input id="ifName" value="' + esc(i ? i.name : '') + '" placeholder="e.g. Tomatoes">') +
+    vField('Kind', '<select id="ifKind">' + vOpts(VK_KINDS.map(function(x){ return [x, tr(x)]; }), i ? i.kind : 'Vegetable') + '</select>') +
+    vField('Price you pay per kg (N$)', '<input id="ifCost" type="number" inputmode="decimal" step="0.01" min="0" value="' + (i ? i.costPerKg || '' : '') + '">') +
+    vkWField('ifStock', i ? 'Raw stock on hand (before preparing)' : 'Stock on hand now (optional)', 'kg', i ? vkR((i.stockG || 0) / 1000, 3) : '') +
+    (i ? vkWField('ifPrep', 'Prepared stock on hand (ready to cook)', 'kg', vkR((i.prepG || 0) / 1000, 3)) : '') +
+    '<div id="ifErr"></div><div class="actions"><button class="btn btn-primary" id="ifSave" type="button">' + tr('Save') + '</button>' + (i ? '<button class="btn btn-danger" id="ifOff" type="button">' + tr('Hide this ingredient') + '</button>' : '') + '<button class="btn btn-ghost" id="ifBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true });
+  ov.querySelector('#ifBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('ing'); });
+  ov.querySelector('#ifSave').addEventListener('click', function(){
+    var name = ov.querySelector('#ifName').value.trim(), cost = vkNum(ov.querySelector('#ifCost').value);
+    if(!name || cost < 0){ ov.querySelector('#ifErr').innerHTML = '<div class="banner">' + esc(tr('Enter the name and the price per kg.')) + '</div>'; return; }
+    if(vkIngs().some(function(x){ return x.name.toLowerCase() === name.toLowerCase() && (!i || x.id !== i.id); })){ ov.querySelector('#ifErr').innerHTML = '<div class="banner">' + esc(tr('That ingredient is already in the list.')) + '</div>'; return; }
+    vSave('kitIngredients', i ? i.id : uid('ki'), { name:name, kind:ov.querySelector('#ifKind').value, costPerKg:cost, stockG:vkR(vkReadW(ov, 'ifStock'), 2), prepG:i ? vkR(vkReadW(ov, 'ifPrep'), 2) : 0, active:true, createdAt:i ? i.createdAt : new Date().toISOString() });
+    syncNowSafe(); toast(tr('Saved')); closeModal(); openKitchenWeights('ing');
+  });
+  var off = ov.querySelector('#ifOff'); if(off) off.addEventListener('click', function(){ vPatch('kitIngredients', i.id, { active:false }); closeModal(); openKitchenWeights('ing'); });
+}
+
+function openVkReceive(i){
+  if(!i) return openKitchenWeights('ing');
+  var html = '<div class="sheet-head"><h2>' + tr('Receive stock') + ': ' + esc(i.name) + '</h2></div><div class="banner" style="display:block;">' + tr('Weigh what was delivered. Enter what you paid in total and the price per kg is updated to the average of old and new stock.') + '</div>' +
+    vkWField('rcW', 'Weight received', 'kg', '') + vField('Total paid for it (N$, optional)', '<input id="rcPaid" type="number" inputmode="decimal" step="0.01" min="0">') +
+    '<div id="rcErr"></div><div class="actions"><button class="btn btn-primary" id="rcSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost" id="rcBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true });
+  ov.querySelector('#rcBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('ing'); });
+  ov.querySelector('#rcSave').addEventListener('click', function(){
+    var w = vkReadW(ov, 'rcW'), paid = vkNum(ov.querySelector('#rcPaid').value);
+    if(!(w > 0)){ ov.querySelector('#rcErr').innerHTML = '<div class="banner">' + esc(tr('Enter the weight received.')) + '</div>'; return; }
+    var patch = { stockG:vkR((i.stockG || 0) + w, 2) };
+    if(paid > 0){ var oldVal = (i.stockG || 0) / 1000 * (Number(i.costPerKg) || 0); patch.costPerKg = vkR((oldVal + paid) / (patch.stockG / 1000), 2); }
+    vPatch('kitIngredients', i.id, patch); vkAudit('update', i.id, 'Received ' + vkFmtG(w) + ' of ' + i.name + (paid > 0 ? ' for ' + fmtMoney(paid) : ''));
+    syncNowSafe(); toast(tr('Stock received')); closeModal(); openKitchenWeights('ing');
+  });
+}
+
+function openVkPrep(ingId){
+  var ings = vkIngs();
+  if(!ings.length){ toast(tr('Add an ingredient first.')); return openKitchenWeights('ing'); }
+  var html = '<div class="sheet-head"><h2>' + tr('Prepare and weigh') + '</h2></div><div class="banner" style="display:block;">' + tr('Weigh the item before you peel or cut it. Then weigh the offcuts, or weigh what is left. The offcuts go to Wastage by themselves.') + '</div>' +
+    vField('Ingredient', '<select id="pvIng">' + vOpts(ings.map(function(x){ return [x.id, x.name]; }), ingId || ings[0].id) + '</select>') +
+    vkWField('pvRaw', 'Raw weight (before preparing)', 'kg', '') +
+    vField('I weighed', '<select id="pvMode"><option value="off">' + esc(tr('The offcuts (peels, heads, bones)')) + '</option><option value="use">' + esc(tr('What is left, ready to use')) + '</option></select>') +
+    vkWField('pvOther', 'Weight of the offcuts', 'g', '') +
+    vField('What are the offcuts?', '<select id="pvKind">' + vOpts(VK_OFFCUTS.map(function(x){ return [x, tr(x)]; }), 'Peels') + '</select>') +
+    vField('Note (optional)', '<input id="pvNote">') +
+    '<div id="pvLive" class="banner" style="display:block;"></div><div id="pvErr"></div><div class="actions"><button class="btn btn-primary" id="pvSave" type="button">' + tr('Save weights') + '</button><button class="btn btn-ghost" id="pvBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true });
+  function calc(){ var raw = vkReadW(ov, 'pvRaw'), o = vkReadW(ov, 'pvOther'), mode = ov.querySelector('#pvMode').value; return { raw:raw, off:mode === 'off' ? o : raw - o, use:mode === 'off' ? raw - o : o, ok:raw > 0 && o >= 0 && o <= raw }; }
+  function live(){
+    var c = calc(), ing = vkIng(ov.querySelector('#pvIng').value), mode = ov.querySelector('#pvMode').value;
+    ov.querySelector('#pvOtherL').textContent = tr(mode === 'off' ? 'Weight of the offcuts' : 'Weight left, ready to use');
+    ov.querySelector('#pvLive').innerHTML = c.raw > 0 && c.ok ? tr('Raw') + ' <b>' + vkFmtG(c.raw) + '</b> · ' + tr('Offcuts to wastage') + ' <b>' + vkFmtG(c.off) + '</b> (' + vkPct(c.off / c.raw) + ') · ' + tr('Ready to use') + ' <b>' + vkFmtG(c.use) + '</b> (' + vkPct(c.use / c.raw) + ')' + (ing && c.use > 0 && Number(ing.costPerKg) > 0 ? '<br>' + tr('Offcut cost') + ' <b>' + fmtMoney(c.off / 1000 * ing.costPerKg) + '</b> · ' + tr('This time, one usable kg costs') + ' <b>' + fmtMoney(ing.costPerKg * c.raw / c.use) + '</b>' : '') : esc(tr('Enter the raw weight and the second weight to see the result.'));
+  }
+  ['#pvIng', '#pvMode', '#pvRaw', '#pvRawU', '#pvOther', '#pvOtherU'].forEach(function(s){ ov.querySelector(s).addEventListener('input', live); ov.querySelector(s).addEventListener('change', live); }); live();
+  ov.querySelector('#pvBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('prep'); });
+  ov.querySelector('#pvSave').addEventListener('click', function(){
+    var c = calc(), ing = vkIng(ov.querySelector('#pvIng').value);
+    if(!ing || !c.ok){ ov.querySelector('#pvErr').innerHTML = '<div class="banner">' + esc(tr('Check the weights: the offcuts or what is left cannot be more than the raw weight.')) + '</div>'; return; }
+    var id = uid('kp'), wid = c.off > 0 ? uid('kw') : '', iso = new Date().toISOString(), kind = ov.querySelector('#pvKind').value, note = ov.querySelector('#pvNote').value.trim(), cpg = (Number(ing.costPerKg) || 0) / 1000;
+    vSave('kitPreps', id, { ingredientId:ing.id, ingredientName:ing.name, rawG:vkR(c.raw, 2), usableG:vkR(c.use, 2), offcutG:vkR(c.off, 2), offcutKind:c.off > 0 ? kind : '', note:note, costPerKg:Number(ing.costPerKg) || 0, wastageId:wid, by:vkWho(), createdAt:iso });
+    if(wid) vSave('wastage', wid, { productId:'', productName:ing.name + ' (offcuts)', qty:vkR(c.off, 1), unit:'g', reason:'preparation offcuts', notes:kind + '. Raw ' + vkFmtG(c.raw) + ', ready to use ' + vkFmtG(c.use) + (note ? '. ' + note : ''), unitCost:cpg, source:'kitchen', prepId:id, recordedBy:vkWho(), createdAt:iso });
+    vPatch('kitIngredients', ing.id, { stockG:Math.max(0, vkR((ing.stockG || 0) - c.raw, 2)), prepG:vkR((ing.prepG || 0) + c.use, 2) });
+    vkAudit('create', id, 'Prepared ' + ing.name + ': raw ' + vkFmtG(c.raw) + ', offcuts ' + vkFmtG(c.off) + ', ready ' + vkFmtG(c.use));
+    syncNowSafe(); toast(c.raw > (ing.stockG || 0) ? tr('Saved. Raw stock was lower than this weight, so it is now 0: check your stock.') : tr('Saved. Offcuts recorded in Wastage.')); closeModal(); openKitchenWeights('prep');
+  });
+}
+function vkDeletePrep(p){
+  if(!p) return openKitchenWeights('prep');
+  withRemoval('a kitchen preparation record', function(){
+    var ing = vkIng(p.ingredientId);
+    if(ing) vPatch('kitIngredients', ing.id, { stockG:vkR((ing.stockG || 0) + (p.rawG || 0), 2), prepG:Math.max(0, vkR((ing.prepG || 0) - (p.usableG || 0), 2)) });
+    try{ refs.kitPreps.doc(p.id).delete(); }catch(e){} State.kitPreps = vList('kitPreps').filter(function(x){ return x.id !== p.id; });
+    if(p.wastageId){ try{ refs.wastage.doc(p.wastageId).delete(); }catch(e){} State.wastage = vList('wastage').filter(function(x){ return x.id !== p.wastageId; }); }
+    vkAudit('delete', p.id, 'Deleted preparation of ' + p.ingredientName + ' (stock put back, offcut record removed)');
+    toast(tr('Removed. Stock put back.'));
+  });
+  setTimeout(function(){ openKitchenWeights('prep'); }, 120);
+}
+
+function openVkDish(d){
+  var ings = vkIngs();
+  if(!ings.length){ toast(tr('Add an ingredient first.')); return openKitchenWeights('ing'); }
+  var lines = d ? (d.lines || []).map(function(l){ return { ingredientId:l.ingredientId, grams:l.grams }; }) : [{ ingredientId:ings[0].id, grams:'' }];
+  var menu = (State.products || []).filter(function(p){ return !p.isService && p.name; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+  var html = '<div class="sheet-head"><h2>' + tr(d ? 'Edit plate' : 'Add a plate') + '</h2></div>' + vField('Name of the plate', '<input id="dfName" value="' + esc(d ? d.name : '') + '" placeholder="e.g. Chicken stew and rice">') +
+    '<div class="field-row">' + vField('Selling price (N$)', '<input id="dfPrice" type="number" inputmode="decimal" step="0.01" min="0" value="' + (d ? d.price || '' : '') + '">') + vField('Target food cost %', '<input id="dfTarget" type="number" inputmode="decimal" min="1" max="99" value="' + (d ? d.targetPct || 30 : 30) + '">') + '</div>' +
+    vField('Menu item it belongs to (optional)', '<select id="dfProd">' + vOpts(menu.map(function(p){ return [p.id, p.name]; }), d ? d.productId : '', 'None') + '</select>') +
+    '<div class="section-title">' + tr('What goes on one plate (prepared weight)') + '</div><div id="dfLines"></div><div class="actions"><button class="btn btn-ghost" id="dfAdd" type="button">' + tr('Add an ingredient to the plate') + '</button></div>' +
+    '<div id="dfLive" class="banner" style="display:block;margin-top:8px;"></div>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input type="checkbox" id="dfCopy"> ' + tr('Copy the plate cost to the menu item cost price when I save') + '</label>' +
+    '<div id="dfErr"></div><div class="actions"><button class="btn btn-primary" id="dfSave" type="button">' + tr('Save') + '</button>' + (d ? '<button class="btn btn-ghost" id="dfServe" type="button">' + tr('Serve plates') + '</button><button class="btn btn-danger" id="dfOff" type="button">' + tr('Hide this plate') + '</button>' : '') + '<button class="btn btn-ghost" id="dfBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true });
+  function live(){
+    var c = vSum(lines, vkLineCost), price = vkNum(ov.querySelector('#dfPrice').value), tp = vkNum(ov.querySelector('#dfTarget').value) || 30, wt = vSum(lines, function(l){ return l.grams; });
+    var missing = lines.some(function(l){ var g = vkIng(l.ingredientId); return g && !(Number(g.costPerKg) > 0) && Number(l.grams) > 0; });
+    ov.querySelector('#dfLive').innerHTML = tr('Plate weight') + ' <b>' + vkFmtG(wt) + '</b> · ' + tr('Cost of one plate') + ' <b>' + fmtMoney(c) + '</b>' + (price > 0 ? '<br>' + tr('Food cost') + ' <b>' + vkPct(c / price) + '</b> · ' + tr('Profit per plate') + ' <b>' + fmtMoney(price - c) + '</b>' : '') + (c > 0 ? '<br>' + tr('Price for a food cost of') + ' ' + vkR(tp, 1) + '%: <b>' + fmtMoney(c / (tp / 100)) + '</b>' : '') + (missing ? '<br><span style="color:var(--danger);">' + esc(tr('An ingredient has no price yet, so the cost is too low.')) + '</span>' : '');
+  }
+  function drawLines(){
+    var box = ov.querySelector('#dfLines');
+    box.innerHTML = lines.map(function(l, n){ return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;"><select data-lsel="' + n + '" style="flex:1;min-width:0;">' + vOpts(ings.map(function(x){ return [x.id, x.name]; }), l.ingredientId) + '</select><input data-lg="' + n + '" type="number" inputmode="decimal" step="any" min="0" placeholder="g" value="' + (l.grams === '' ? '' : l.grams) + '" style="width:84px;"><span style="font-size:12px;">g</span><button class="btn btn-ghost" type="button" data-ldel="' + n + '" style="padding:4px 10px;">×</button></div>'; }).join('');
+    box.querySelectorAll('[data-lsel]').forEach(function(s){ s.addEventListener('change', function(){ lines[+s.getAttribute('data-lsel')].ingredientId = s.value; live(); }); });
+    box.querySelectorAll('[data-lg]').forEach(function(s){ s.addEventListener('input', function(){ lines[+s.getAttribute('data-lg')].grams = s.value === '' ? '' : vkNum(s.value); live(); }); });
+    box.querySelectorAll('[data-ldel]').forEach(function(b){ b.addEventListener('click', function(){ lines.splice(+b.getAttribute('data-ldel'), 1); drawLines(); live(); }); });
+  }
+  drawLines(); live();
+  ['#dfPrice', '#dfTarget'].forEach(function(s){ ov.querySelector(s).addEventListener('input', live); });
+  ov.querySelector('#dfAdd').addEventListener('click', function(){ lines.push({ ingredientId:ings[0].id, grams:'' }); drawLines(); live(); });
+  ov.querySelector('#dfBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('dish'); });
+  ov.querySelector('#dfSave').addEventListener('click', function(){
+    var name = ov.querySelector('#dfName').value.trim(), use = lines.filter(function(l){ return Number(l.grams) > 0; });
+    if(!name || !use.length){ ov.querySelector('#dfErr').innerHTML = '<div class="banner">' + esc(tr('Enter the plate name and the weight of at least one ingredient.')) + '</div>'; return; }
+    var pid = ov.querySelector('#dfProd').value, cost = vSum(use, vkLineCost);
+    vSave('kitDishes', d ? d.id : uid('kd'), { name:name, price:vkNum(ov.querySelector('#dfPrice').value), targetPct:vkNum(ov.querySelector('#dfTarget').value) || 30, productId:pid, active:true, lines:use.map(function(l){ var g = vkIng(l.ingredientId); return { ingredientId:l.ingredientId, name:g ? g.name : '', grams:vkR(l.grams, 1) }; }), createdAt:d ? d.createdAt : new Date().toISOString() });
+    if(pid && ov.querySelector('#dfCopy').checked){ try{ refs.products.doc(pid).update({ costPrice:vkR(cost, 2) }); }catch(e){} }
+    vkAudit(d ? 'update' : 'create', d ? d.id : '', 'Plate ' + name + ' costs ' + fmtMoney(cost));
+    syncNowSafe(); toast(tr('Saved')); closeModal(); openKitchenWeights('dish');
+  });
+  var sv = ov.querySelector('#dfServe'); if(sv) sv.addEventListener('click', function(){ closeModal(); openVkServe(d); });
+  var off = ov.querySelector('#dfOff'); if(off) off.addEventListener('click', function(){ vPatch('kitDishes', d.id, { active:false }); closeModal(); openKitchenWeights('dish'); });
+}
+
+function openVkServe(d){
+  if(!d) return openKitchenWeights('dish');
+  var html = '<div class="sheet-head"><h2>' + tr('Serve plates') + ': ' + esc(d.name) + '</h2></div><div class="banner" style="display:block;">' + tr('The weight on the plate is taken off prepared stock. Use this when a batch is served or sold.') + '</div>' +
+    vField('Number of plates', '<input id="svN" type="number" inputmode="numeric" min="1" value="1">') + '<div id="svLive" class="banner" style="display:block;"></div><div id="svErr"></div>' +
+    '<div class="actions"><button class="btn btn-primary" id="svSave" type="button">' + tr('Record plates') + '</button><button class="btn btn-ghost" id="svBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true }), force = false;
+  function need(n){ return (d.lines || []).map(function(l){ var g = vkIng(l.ingredientId), want = (Number(l.grams) || 0) * n; return { name:l.name, want:want, have:g ? Number(g.prepG) || 0 : 0 }; }); }
+  function live(){ var n = Math.max(0, parseInt(ov.querySelector('#svN').value, 10) || 0), r = need(n); force = false; ov.querySelector('#svSave').textContent = tr('Record plates');
+    ov.querySelector('#svLive').innerHTML = r.map(function(x){ return esc(x.name) + ': ' + tr('needs') + ' <b>' + vkFmtG(x.want) + '</b>, ' + tr('prepared stock') + ' ' + vkFmtG(x.have) + (x.want > x.have ? ' <span style="color:var(--danger);">(' + tr('short') + ')</span>' : ''); }).join('<br>') + '<br>' + tr('Cost of these plates') + ': <b>' + fmtMoney(vkDishCost(d) * n) + '</b>'; }
+  ov.querySelector('#svN').addEventListener('input', live); live();
+  ov.querySelector('#svBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('dish'); });
+  ov.querySelector('#svSave').addEventListener('click', function(){
+    var n = parseInt(ov.querySelector('#svN').value, 10) || 0; if(n < 1){ ov.querySelector('#svErr').innerHTML = '<div class="banner">' + esc(tr('Enter the number of plates.')) + '</div>'; return; }
+    var r = need(n), short = r.filter(function(x){ return x.want > x.have; });
+    if(short.length && !force){ force = true; ov.querySelector('#svSave').textContent = tr('Record anyway'); ov.querySelector('#svErr').innerHTML = '<div class="banner">' + esc(tr('There is not enough prepared stock for all of these plates. Prepare and weigh more, or record anyway and the stock is set to 0.')) + '</div>'; return; }
+    (d.lines || []).forEach(function(l){ var g = vkIng(l.ingredientId); if(g) vPatch('kitIngredients', g.id, { prepG:Math.max(0, vkR((g.prepG || 0) - (Number(l.grams) || 0) * n, 2)) }); });
+    vSave('kitPlates', uid('kt'), { dishId:d.id, name:d.name, plates:n, cost:vkR(vkDishCost(d) * n, 2), by:vkWho(), createdAt:new Date().toISOString() });
+    vkAudit('create', d.id, 'Served ' + n + ' x ' + d.name);
+    syncNowSafe(); toast(tr('Plates recorded')); closeModal(); openKitchenWeights('dish');
+  });
+}
+
 /* alerts for the Alert centre */
 function vertAlerts(){
   var out = [], t = todayKey(), type = bizType();

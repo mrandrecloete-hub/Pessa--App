@@ -56,7 +56,7 @@ function regPickedType(root){ return 'hospitality'; }
 /* ---- menu rows and page keys ---- */
 var VERT_PAGES = {
   beauty: [['v-appts', 'Appointments', 'clock'], ['v-queue', 'Walk in queue', 'people'], ['v-clients', 'Clients', 'people'], ['v-services', 'Services and prices', 'clipboard', 1], ['v-earn', 'Stylist earnings', 'chartbar', 1]],
-  hospitality: [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-tabs', 'Tables and tabs', 'receipt'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-guests', 'Guests', 'people'], ['v-comply', 'Licences and levy', 'clipboard', 1]]
+  hospitality: [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-tabs', 'Tables and tabs', 'receipt'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-guests', 'Guests', 'people'], ['v-yield', 'Kitchen weights and plates', 'stack'], ['v-comply', 'Licences and levy', 'clipboard', 1]]
 };
 /* What each business type does NOT need. Retail hides nothing. Everything hidden is still in the app and comes back if the business type is changed.
    Salon: no full screen point of sale (Sell does the job), no purchase orders, stock takes, wastage, branches or invoices, no barcode labels, import cost calculator, currency or quotes.
@@ -145,10 +145,10 @@ function vertDrawerAction(key){
   if(key.indexOf('v-') !== 0) return false;
   if(VERT_MGR[key] && !isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return true; }
   var m = { 'v-appts':function(){ openApptSheet(todayKey()); }, 'v-queue':openQueueSheet, 'v-clients':openClientsSheet, 'v-services':openServicesSheet, 'v-earn':openEarningsSheet,
-    'v-bookings':openBookingsSheet, 'v-rooms':openRoomsSheet, 'v-tabs':openTabsSheet, 'v-kds':function(){ openKitchenBoard(''); }, 'v-guests':openGuestsSheet, 'v-comply':openComplySheet, 'v-type':openBizTypeSheet }[key];
+    'v-bookings':openBookingsSheet, 'v-rooms':openRoomsSheet, 'v-tabs':openTabsSheet, 'v-kds':function(){ openKitchenBoard(''); }, 'v-guests':openGuestsSheet, 'v-yield':function(){ openKitchenWeights(''); }, 'v-comply':openComplySheet, 'v-type':openBizTypeSheet }[key];
   if(m) m(); return !!m;
 }
-(function(){ try{ [['Appointments', 'v-appts'], ['Walk in queue', 'v-queue'], ['Clients', 'v-clients'], ['Services and prices', 'v-services'], ['Room bookings', 'v-bookings'], ['Rooms', 'v-rooms'], ['Tables and tabs', 'v-tabs']].forEach(function(p){ AGENT_PAGES.unshift([new RegExp(p[0].toLowerCase().replace(/ and /g, '.*')), p[1], p[0]]); }); }catch(e){} })();
+(function(){ try{ [['Appointments', 'v-appts'], ['Walk in queue', 'v-queue'], ['Clients', 'v-clients'], ['Services and prices', 'v-services'], ['Room bookings', 'v-bookings'], ['Rooms', 'v-rooms'], ['Tables and tabs', 'v-tabs'], ['Kitchen weights and plates', 'v-yield']].forEach(function(p){ AGENT_PAGES.unshift([new RegExp(p[0].toLowerCase().replace(/ and /g, '.*')), p[1], p[0]]); }); }catch(e){} })();
 
 /* ---- business type switcher (owner) ---- */
 function openBizTypeSheet(){
@@ -268,7 +268,7 @@ function vertInit(){
     var a = el.getAttribute('data-vq'), id = el.getAttribute('data-id') || '';
     var go = { sell:function(){ setTab('sell'); }, stock:function(){ setTab('stock'); }, expenses:function(){ setTab('expenses'); }, reports:function(){ setTab('reports'); },
       appts:function(){ openApptSheet(todayKey()); }, queue:openQueueSheet, clients:openClientsSheet, services:openServicesSheet, earn:openEarningsSheet, newbook:function(){ openApptForm(null, todayKey()); },
-      bookings:openBookingsSheet, rooms:openRoomsSheet, tabs:openTabsSheet, guests:openGuestsSheet, comply:openComplySheet, newstay:function(){ openStayForm(null); },
+      bookings:openBookingsSheet, rooms:openRoomsSheet, tabs:openTabsSheet, guests:openGuestsSheet, comply:openComplySheet, kitchen:function(){ openKitchenWeights(''); }, newstay:function(){ openStayForm(null); },
       team:openTeamSheet, addstaff:function(){ openStaffSheet(null); }, suppliers:function(){ handleDrawerAction('suppliers'); }, accountant:function(){ handleDrawerAction('accountant'); }, msgs:openInboxSheet, tools:openBizHub, till:function(){ setTab('till'); }, settings:openSettingsSheet, smart:openSmartToolsSheet, assistant:openAgentSheet, vat:function(){ handleDrawerAction('vat'); }, invoices:function(){ setTab('invoices'); },
       retail:function(){ State.showRetailDash = true; render(); }, vert:function(){ State.showRetailDash = false; render(); },
       appt:function(){ var a2 = vList('appointments').find(function(x){ return x.id === id; }); if(a2) openApptSheet(a2.date); }, stay:function(){ var b = vList('hosBookings').find(function(x){ return x.id === id; }); if(b) openStayView(b); } }[a];
@@ -520,7 +520,7 @@ function vHospDash(){
   h += '<div class="section-title">' + tr('Arrivals and departures') + '</div>';
   var ad = arrivals.map(function(b){ return [b, 'Arriving']; }).concat(departs.map(function(b){ return [b, 'Leaving']; }));
   h += ad.length ? '<div class="rowlist">' + ad.slice(0, 6).map(function(p){ var b = p[0]; return '<button class="row" type="button" data-vq="stay" data-id="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + vNights(b.checkIn, b.checkOut) + ' ' + tr('nights') + '</div></div><div class="trail"><span class="rolebadge">' + tr(p[1]) + '</span></div></button>'; }).join('') + '</div>' : '<div class="banner" style="display:block;">' + tr(rooms.length ? 'No arrivals or departures today.' : 'Add your rooms first, then take bookings.') + '</div>';
-  h += '<div class="section-title">' + tr('Your property') + '</div><div class="qa-row">' + vTile('bookings', 'clock', 'Bookings') + vTile('guests', 'people', 'Guests') + vTile('comply', 'clipboard', 'Licences') + vTile('reports', 'chartbar', 'Reports') + '</div>';
+  h += '<div class="section-title">' + tr('Your property') + '</div><div class="qa-row">' + vTile('bookings', 'clock', 'Bookings') + vTile('guests', 'people', 'Guests') + vTile('comply', 'clipboard', 'Licences') + vTile('reports', 'chartbar', 'Reports') + '</div><div class="qa-row">' + vTile('kitchen', 'stack', 'Kitchen weights') + '</div>';
   var m = t.slice(0, 7), roomRev = 0;
   (State.sales || []).forEach(function(s){ if(String(s.createdAt).slice(0, 7) === m) (s.items || []).forEach(function(i){ if(String(i.productId).indexOf('room:') === 0) roomRev += Number(i.lineTotal) || 0; }); });
   h += '<div class="banner" style="display:block;margin-top:10px;">' + tr('Room fees this month') + ': <b>' + fmtMoney(roomRev) + '</b>. ' + tr('Estimated Namibia Tourism Board levy at 2 percent') + ': <b>' + fmtMoney(roomRev * 0.02) + '</b>. ' + tr('This is an estimate, to be confirmed with the Namibia Tourism Board.') + '</div>';
@@ -688,6 +688,248 @@ function openComplySheet(){
   var ov = openSheet(html); ov.querySelector('#cpClose').addEventListener('click', closeModal);
   ov.querySelector('#cpSave').addEventListener('click', function(){ btSave({ ntbNumber:ov.querySelector('#cpNtb').value.trim(), liquorNumber:ov.querySelector('#cpLiq').value.trim(), liquorExpiry:ov.querySelector('#cpLiqD').value, healthExpiry:ov.querySelector('#cpHcD').value }); toast(tr('Saved')); closeModal(); });
 }
+/* ---- kitchen weights and plates ----
+   Ingredients are bought and stocked by weight. When onions are peeled or tomato heads are cut off, the cook weighs the raw item and the offcuts
+   (or what is left), the offcuts go to Wastage by themselves and the usable weight goes into prepared stock. The yield of each ingredient is worked out
+   from those weighings, so the cost of one usable kilogram is true. A plate (recipe) is the weight of each prepared ingredient on one plate, with its cost
+   and food cost percentage. Collections: kitIngredients, kitPreps, kitDishes, kitPlates. Kitchen offcuts show in Wastage; they are management figures and
+   are not posted to the accountant's books (ingredient purchases are not tracked as stock there). */
+var VK_KINDS = ['Vegetable', 'Fruit', 'Meat', 'Chicken', 'Fish', 'Dairy', 'Dry goods', 'Other'];
+var VK_OFFCUTS = ['Peels', 'Tops and heads', 'Stalks and cores', 'Skin', 'Bones', 'Fat and trim', 'Seeds and pips', 'Spoiled parts', 'Other'];
+var VK_STARTER = [['Tomatoes', 'Vegetable'], ['Onions', 'Vegetable'], ['Potatoes', 'Vegetable'], ['Carrots', 'Vegetable'], ['Green peppers', 'Vegetable'], ['Cabbage', 'Vegetable'], ['Butternut', 'Vegetable'], ['Garlic', 'Vegetable']];
+function vkIngs(){ return vList('kitIngredients').filter(function(i){ return i.active !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); }); }
+function vkIng(id){ return vList('kitIngredients').find(function(i){ return i.id === id; }); }
+function vkNum(v){ var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
+function vkR(n, d){ var f = Math.pow(10, d == null ? 1 : d); return Math.round((Number(n) || 0) * f) / f; }
+function vkFmtG(g){ g = Number(g) || 0; return Math.abs(g) >= 1000 ? vkR(g / 1000, 3) + ' kg' : vkR(g, 1) + ' g'; }
+function vkPct(n){ return vkR((Number(n) || 0) * 100, 1) + '%'; }
+function vkWho(){ return State.session ? State.session.name : ''; }
+function vkWField(id, label, unit, val){
+  return '<div class="field"><label id="' + id + 'L">' + tr(label) + '</label><div style="display:flex;gap:8px;"><input id="' + id + '" type="number" inputmode="decimal" step="any" min="0" value="' + (val === '' || val == null ? '' : val) + '" style="flex:1;min-width:0;"><select id="' + id + 'U" style="width:84px;"><option value="g"' + (unit === 'g' ? ' selected' : '') + '>g</option><option value="kg"' + (unit === 'kg' ? ' selected' : '') + '>kg</option></select></div></div>';
+}
+function vkReadW(ov, id){ var n = vkNum(ov.querySelector('#' + id).value), u = ov.querySelector('#' + id + 'U'); return n * (u && u.value === 'kg' ? 1000 : 1); }
+/* how much of the raw weight is usable, from the last 10 preparations of that ingredient (null when it was never weighed) */
+function vkYield(ing){
+  var l = vList('kitPreps').filter(function(p){ return p.ingredientId === ing.id; }).sort(function(a, b){ return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 10);
+  var raw = vSum(l, function(p){ return p.rawG; }), use = vSum(l, function(p){ return p.usableG; });
+  return raw > 0 ? use / raw : null;
+}
+function vkUsableKgCost(ing){ var y = vkYield(ing), c = Number(ing.costPerKg) || 0; return y && y > 0 ? c / y : c; }
+function vkLineCost(l){ var ing = vkIng(l.ingredientId); return ing ? (Number(l.grams) || 0) / 1000 * vkUsableKgCost(ing) : 0; }
+function vkDishCost(d){ return vSum(d.lines || [], vkLineCost); }
+function vkDishPossible(d){
+  var best = null; (d.lines || []).forEach(function(l){ var g = Number(l.grams) || 0, ing = vkIng(l.ingredientId); if(g <= 0 || !ing) return; var n = Math.floor((Number(ing.prepG) || 0) / g); best = best === null ? n : Math.min(best, n); });
+  return best === null ? 0 : best;
+}
+function vkAudit(what, id, text){ try{ logAudit(what, 'kitchen', id, text); }catch(e){} }
+
+var _vkTab = 'ing';
+function openKitchenWeights(tab){
+  tab = tab || _vkTab || 'ing'; _vkTab = tab;
+  var tabs = [['ing', 'Ingredients'], ['prep', 'Prepare and weigh'], ['dish', 'Plates'], ['sum', 'Offcuts and yield']];
+  var html = '<div class="sheet-head"><h2>' + tr('Kitchen weights and plates') + '</h2></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + tabs.map(function(t){ return '<button class="btn ' + (t[0] === tab ? 'btn-primary' : 'btn-ghost') + '" type="button" data-vkt="' + t[0] + '" style="padding:6px 12px;font-size:13px;">' + tr(t[1]) + '</button>'; }).join('') + '</div>' +
+    '<div id="vkBody"></div><div class="actions"><button class="btn btn-ghost" id="vkClose" type="button">' + tr('Close') + '</button></div>';
+  var ov = openSheet(html), body = ov.querySelector('#vkBody');
+  ov.querySelector('#vkClose').addEventListener('click', closeModal);
+  ov.querySelectorAll('[data-vkt]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openKitchenWeights(b.getAttribute('data-vkt')); }); });
+  var mgr = isManagerOrOwner();
+  if(tab === 'ing'){
+    var ings = vkIngs();
+    var h = '<div class="banner" style="display:block;margin-bottom:8px;">' + tr('How it works: 1. Add each ingredient and the price you pay per kg. 2. Receive stock when you buy. 3. Prepare and weigh: weigh the raw item, then the offcuts or what is left. The offcuts go to Wastage by themselves. 4. Plates: put the weight of each ingredient that goes on one plate, to see the true cost of a plate.') + '</div>' +
+      '<div class="actions" style="margin-bottom:8px;"><button class="btn btn-primary" id="vkAddIng" type="button">' + tr('Add an ingredient') + '</button>' + (ings.length ? '' : '<button class="btn btn-ghost" id="vkStarter" type="button">' + tr('Add a starter list') + '</button>') + '</div>';
+    h += ings.length ? '<div class="rowlist">' + ings.map(function(i){
+      var y = vkYield(i), noPrice = !(Number(i.costPerKg) > 0);
+      return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(i.name) + '</div><div class="sub" style="white-space:normal;">' + esc(tr(i.kind || 'Other')) + ' · ' + tr('Raw stock') + ' ' + vkFmtG(i.stockG) + ' · ' + tr('Prepared') + ' ' + vkFmtG(i.prepG) + '</div>' +
+        '<div class="sub" style="white-space:normal;">' + (noPrice ? '<span style="color:var(--danger);">' + tr('No price yet') + '</span>' : fmtMoney(i.costPerKg) + ' ' + tr('per kg bought') + ' · ' + fmtMoney(vkUsableKgCost(i)) + ' ' + tr('per usable kg')) + ' · ' + (y === null ? tr('Yield not weighed yet') : tr('Yield') + ' ' + vkPct(y)) + '</div></div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px;"><button class="btn btn-ghost" type="button" data-vkrec="' + i.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Receive') + '</button><button class="btn btn-ghost" type="button" data-vkprep="' + i.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Weigh') + '</button><button class="btn btn-ghost" type="button" data-vked="' + i.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Edit') + '</button></div></div></div>';
+    }).join('') + '</div>' : '<div class="empty" style="padding:14px 0;">' + tr('No ingredients yet. Add the vegetables, meat and other food you buy by weight.') + '</div>';
+    body.innerHTML = h;
+    body.querySelector('#vkAddIng').addEventListener('click', function(){ closeModal(); openVkIngForm(null); });
+    var st = body.querySelector('#vkStarter'); if(st) st.addEventListener('click', function(){ VK_STARTER.forEach(function(p){ vSave('kitIngredients', uid('ki'), { name:p[0], kind:p[1], costPerKg:0, stockG:0, prepG:0, active:true, createdAt:new Date().toISOString() }); }); toast(tr('Starter list added. Now add the price per kg for each one.')); closeModal(); openKitchenWeights('ing'); });
+    body.querySelectorAll('[data-vked]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openVkIngForm(vkIng(b.getAttribute('data-vked'))); }); });
+    body.querySelectorAll('[data-vkrec]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openVkReceive(vkIng(b.getAttribute('data-vkrec'))); }); });
+    body.querySelectorAll('[data-vkprep]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openVkPrep(b.getAttribute('data-vkprep')); }); });
+  } else if(tab === 'prep'){
+    var preps = vList('kitPreps').slice().sort(function(a, b){ return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 30);
+    body.innerHTML = '<div class="banner" style="display:block;margin-bottom:8px;">' + tr('Weigh the raw item before you peel or cut it. Then weigh the offcuts (peels, tops, bones) or weigh what is left. The offcuts are recorded in Wastage and the rest goes into prepared stock.') + '</div>' +
+      '<div class="actions" style="margin-bottom:8px;"><button class="btn btn-primary" id="vkNewPrep" type="button">' + tr('Prepare and weigh') + '</button></div>' +
+      (preps.length ? '<div class="rowlist">' + preps.map(function(p){ var y = p.rawG > 0 ? p.usableG / p.rawG : 0;
+        return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(p.ingredientName) + '</div><div class="sub" style="white-space:normal;">' + esc(fmtDateTime(p.createdAt)) + (p.by ? ' · ' + esc(p.by) : '') + '</div><div class="sub" style="white-space:normal;">' + tr('Raw') + ' ' + vkFmtG(p.rawG) + ' → ' + tr('usable') + ' ' + vkFmtG(p.usableG) + ' (' + vkPct(y) + ') · ' + tr('offcuts') + ' ' + vkFmtG(p.offcutG) + (p.offcutKind ? ' (' + esc(tr(p.offcutKind)) + ')' : '') + '</div></div>' +
+          (mgr ? '<button class="btn btn-ghost" type="button" data-vkpdel="' + p.id + '" style="padding:4px 10px;font-size:12px;align-self:flex-start;">' + tr('Delete') + '</button>' : '') + '</div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 0;">' + tr('Nothing weighed yet.') + '</div>');
+    body.querySelector('#vkNewPrep').addEventListener('click', function(){ closeModal(); openVkPrep(''); });
+    body.querySelectorAll('[data-vkpdel]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-vkpdel'); closeModal(); vkDeletePrep(vList('kitPreps').find(function(x){ return x.id === id; })); }); });
+  } else if(tab === 'dish'){
+    var dishes = vList('kitDishes').filter(function(d){ return d.active !== false; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+    body.innerHTML = '<div class="banner" style="display:block;margin-bottom:8px;">' + tr('A plate is the weight of each prepared ingredient that goes on one plate. Weigh a plate once, save it here and see what a plate costs and what it should sell for.') + '</div>' +
+      '<div class="actions" style="margin-bottom:8px;"><button class="btn btn-primary" id="vkNewDish" type="button">' + tr('Add a plate') + '</button></div>' +
+      (dishes.length ? '<div class="rowlist">' + dishes.map(function(d){ var c = vkDishCost(d), pr = Number(d.price) || 0, wt = vSum(d.lines || [], function(l){ return l.grams; });
+        return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(d.name) + '</div><div class="sub" style="white-space:normal;">' + tr('Plate weight') + ' ' + vkFmtG(wt) + ' · ' + tr('Cost') + ' ' + fmtMoney(c) + (pr ? ' · ' + tr('Price') + ' ' + fmtMoney(pr) + ' · ' + tr('Food cost') + ' ' + vkPct(c / pr) : '') + '</div><div class="sub" style="white-space:normal;">' + tr('Plates you can make from prepared stock') + ': <b>' + vkDishPossible(d) + '</b></div></div>' +
+          '<div style="display:flex;flex-direction:column;gap:4px;"><button class="btn btn-ghost" type="button" data-vkserve="' + d.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Serve') + '</button><button class="btn btn-ghost" type="button" data-vkded="' + d.id + '" style="padding:4px 10px;font-size:12px;">' + tr('Edit') + '</button></div></div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 0;">' + tr('No plates yet.') + '</div>');
+    body.querySelector('#vkNewDish').addEventListener('click', function(){ closeModal(); openVkDish(null); });
+    body.querySelectorAll('[data-vkded]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-vkded'); closeModal(); openVkDish(vList('kitDishes').find(function(x){ return x.id === id; })); }); });
+    body.querySelectorAll('[data-vkserve]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-vkserve'); closeModal(); openVkServe(vList('kitDishes').find(function(x){ return x.id === id; })); }); });
+  } else {
+    var days = _vkDays || 30;
+    body.innerHTML = '<div class="field"><label>' + tr('Period') + '</label><select id="vkDays">' + vOpts([['7', tr('Last 7 days')], ['30', tr('Last 30 days')], ['90', tr('Last 90 days')], ['0', tr('All time')]], String(days)) + '</select></div><div id="vkSum"></div>';
+    var draw = function(){
+      var since = days ? Date.now() - days * 86400000 : 0, preps = vList('kitPreps').filter(function(p){ return new Date(p.createdAt).getTime() >= since; }), by = {};
+      preps.forEach(function(p){ var m = by[p.ingredientId] || (by[p.ingredientId] = { name:p.ingredientName, raw:0, use:0, off:0, cost:0 }); m.raw += p.rawG; m.use += p.usableG; m.off += p.offcutG; m.cost += (p.offcutG / 1000) * (Number(p.costPerKg) || 0); });
+      var rows = Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return b.cost - a.cost; }), tot = { raw:vSum(rows, function(r){ return r.raw; }), off:vSum(rows, function(r){ return r.off; }), cost:vSum(rows, function(r){ return r.cost; }) };
+      var plates = vList('kitPlates').filter(function(p){ return new Date(p.createdAt).getTime() >= since; });
+      body.querySelector('#vkSum').innerHTML = '<div class="stats">' + vStat('Weighed raw', vkFmtG(tot.raw)) + vStat('Offcuts to wastage', vkFmtG(tot.off)) + vStat('Offcut cost', fmtMoney(tot.cost), tot.cost ? 'var(--danger)' : '') + vStat('Plates served', vSum(plates, function(p){ return p.plates; })) + '</div>' +
+        (rows.length ? '<div class="rowlist" style="margin-top:8px;">' + rows.map(function(r){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub" style="white-space:normal;">' + tr('Raw') + ' ' + vkFmtG(r.raw) + ' · ' + tr('usable') + ' ' + vkFmtG(r.use) + ' · ' + tr('offcuts') + ' ' + vkFmtG(r.off) + '</div></div><div class="trail"><div class="amt num">' + vkPct(r.raw > 0 ? r.use / r.raw : 0) + '</div><div class="sub" style="white-space:normal;">' + tr('yield') + ' · ' + fmtMoney(r.cost) + '</div></div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 0;">' + tr('Nothing weighed in this period.') + '</div>') +
+        '<div class="banner" style="display:block;margin-top:10px;">' + tr('Offcuts are also listed in Wastage. They are management figures from your own weighing. They are not posted to the accountant’s books: ingredient purchases are not tracked as stock there. Tax and accounting treatment is to be confirmed with your accountant and the relevant legal bodies, authorities and entities of Namibia.') + '</div>';
+    };
+    draw(); body.querySelector('#vkDays').addEventListener('change', function(e){ days = parseInt(e.target.value, 10) || 0; _vkDays = days; draw(); });
+  }
+}
+var _vkDays = 30;
+
+function openVkIngForm(i){
+  var html = '<div class="sheet-head"><h2>' + tr(i ? 'Edit ingredient' : 'Add an ingredient') + '</h2></div>' + vField('Name', '<input id="ifName" value="' + esc(i ? i.name : '') + '" placeholder="e.g. Tomatoes">') +
+    vField('Kind', '<select id="ifKind">' + vOpts(VK_KINDS.map(function(x){ return [x, tr(x)]; }), i ? i.kind : 'Vegetable') + '</select>') +
+    vField('Price you pay per kg (N$)', '<input id="ifCost" type="number" inputmode="decimal" step="0.01" min="0" value="' + (i ? i.costPerKg || '' : '') + '">') +
+    vkWField('ifStock', i ? 'Raw stock on hand (before preparing)' : 'Stock on hand now (optional)', 'kg', i ? vkR((i.stockG || 0) / 1000, 3) : '') +
+    (i ? vkWField('ifPrep', 'Prepared stock on hand (ready to cook)', 'kg', vkR((i.prepG || 0) / 1000, 3)) : '') +
+    '<div id="ifErr"></div><div class="actions"><button class="btn btn-primary" id="ifSave" type="button">' + tr('Save') + '</button>' + (i ? '<button class="btn btn-danger" id="ifOff" type="button">' + tr('Hide this ingredient') + '</button>' : '') + '<button class="btn btn-ghost" id="ifBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true });
+  ov.querySelector('#ifBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('ing'); });
+  ov.querySelector('#ifSave').addEventListener('click', function(){
+    var name = ov.querySelector('#ifName').value.trim(), cost = vkNum(ov.querySelector('#ifCost').value);
+    if(!name || cost < 0){ ov.querySelector('#ifErr').innerHTML = '<div class="banner">' + esc(tr('Enter the name and the price per kg.')) + '</div>'; return; }
+    if(vkIngs().some(function(x){ return x.name.toLowerCase() === name.toLowerCase() && (!i || x.id !== i.id); })){ ov.querySelector('#ifErr').innerHTML = '<div class="banner">' + esc(tr('That ingredient is already in the list.')) + '</div>'; return; }
+    vSave('kitIngredients', i ? i.id : uid('ki'), { name:name, kind:ov.querySelector('#ifKind').value, costPerKg:cost, stockG:vkR(vkReadW(ov, 'ifStock'), 2), prepG:i ? vkR(vkReadW(ov, 'ifPrep'), 2) : 0, active:true, createdAt:i ? i.createdAt : new Date().toISOString() });
+    syncNowSafe(); toast(tr('Saved')); closeModal(); openKitchenWeights('ing');
+  });
+  var off = ov.querySelector('#ifOff'); if(off) off.addEventListener('click', function(){ vPatch('kitIngredients', i.id, { active:false }); closeModal(); openKitchenWeights('ing'); });
+}
+
+function openVkReceive(i){
+  if(!i) return openKitchenWeights('ing');
+  var html = '<div class="sheet-head"><h2>' + tr('Receive stock') + ': ' + esc(i.name) + '</h2></div><div class="banner" style="display:block;">' + tr('Weigh what was delivered. Enter what you paid in total and the price per kg is updated to the average of old and new stock.') + '</div>' +
+    vkWField('rcW', 'Weight received', 'kg', '') + vField('Total paid for it (N$, optional)', '<input id="rcPaid" type="number" inputmode="decimal" step="0.01" min="0">') +
+    '<div id="rcErr"></div><div class="actions"><button class="btn btn-primary" id="rcSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost" id="rcBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true });
+  ov.querySelector('#rcBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('ing'); });
+  ov.querySelector('#rcSave').addEventListener('click', function(){
+    var w = vkReadW(ov, 'rcW'), paid = vkNum(ov.querySelector('#rcPaid').value);
+    if(!(w > 0)){ ov.querySelector('#rcErr').innerHTML = '<div class="banner">' + esc(tr('Enter the weight received.')) + '</div>'; return; }
+    var patch = { stockG:vkR((i.stockG || 0) + w, 2) };
+    if(paid > 0){ var oldVal = (i.stockG || 0) / 1000 * (Number(i.costPerKg) || 0); patch.costPerKg = vkR((oldVal + paid) / (patch.stockG / 1000), 2); }
+    vPatch('kitIngredients', i.id, patch); vkAudit('update', i.id, 'Received ' + vkFmtG(w) + ' of ' + i.name + (paid > 0 ? ' for ' + fmtMoney(paid) : ''));
+    syncNowSafe(); toast(tr('Stock received')); closeModal(); openKitchenWeights('ing');
+  });
+}
+
+function openVkPrep(ingId){
+  var ings = vkIngs();
+  if(!ings.length){ toast(tr('Add an ingredient first.')); return openKitchenWeights('ing'); }
+  var html = '<div class="sheet-head"><h2>' + tr('Prepare and weigh') + '</h2></div><div class="banner" style="display:block;">' + tr('Weigh the item before you peel or cut it. Then weigh the offcuts, or weigh what is left. The offcuts go to Wastage by themselves.') + '</div>' +
+    vField('Ingredient', '<select id="pvIng">' + vOpts(ings.map(function(x){ return [x.id, x.name]; }), ingId || ings[0].id) + '</select>') +
+    vkWField('pvRaw', 'Raw weight (before preparing)', 'kg', '') +
+    vField('I weighed', '<select id="pvMode"><option value="off">' + esc(tr('The offcuts (peels, heads, bones)')) + '</option><option value="use">' + esc(tr('What is left, ready to use')) + '</option></select>') +
+    vkWField('pvOther', 'Weight of the offcuts', 'g', '') +
+    vField('What are the offcuts?', '<select id="pvKind">' + vOpts(VK_OFFCUTS.map(function(x){ return [x, tr(x)]; }), 'Peels') + '</select>') +
+    vField('Note (optional)', '<input id="pvNote">') +
+    '<div id="pvLive" class="banner" style="display:block;"></div><div id="pvErr"></div><div class="actions"><button class="btn btn-primary" id="pvSave" type="button">' + tr('Save weights') + '</button><button class="btn btn-ghost" id="pvBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true });
+  function calc(){ var raw = vkReadW(ov, 'pvRaw'), o = vkReadW(ov, 'pvOther'), mode = ov.querySelector('#pvMode').value; return { raw:raw, off:mode === 'off' ? o : raw - o, use:mode === 'off' ? raw - o : o, ok:raw > 0 && o >= 0 && o <= raw }; }
+  function live(){
+    var c = calc(), ing = vkIng(ov.querySelector('#pvIng').value), mode = ov.querySelector('#pvMode').value;
+    ov.querySelector('#pvOtherL').textContent = tr(mode === 'off' ? 'Weight of the offcuts' : 'Weight left, ready to use');
+    ov.querySelector('#pvLive').innerHTML = c.raw > 0 && c.ok ? tr('Raw') + ' <b>' + vkFmtG(c.raw) + '</b> · ' + tr('Offcuts to wastage') + ' <b>' + vkFmtG(c.off) + '</b> (' + vkPct(c.off / c.raw) + ') · ' + tr('Ready to use') + ' <b>' + vkFmtG(c.use) + '</b> (' + vkPct(c.use / c.raw) + ')' + (ing && c.use > 0 && Number(ing.costPerKg) > 0 ? '<br>' + tr('Offcut cost') + ' <b>' + fmtMoney(c.off / 1000 * ing.costPerKg) + '</b> · ' + tr('This time, one usable kg costs') + ' <b>' + fmtMoney(ing.costPerKg * c.raw / c.use) + '</b>' : '') : esc(tr('Enter the raw weight and the second weight to see the result.'));
+  }
+  ['#pvIng', '#pvMode', '#pvRaw', '#pvRawU', '#pvOther', '#pvOtherU'].forEach(function(s){ ov.querySelector(s).addEventListener('input', live); ov.querySelector(s).addEventListener('change', live); }); live();
+  ov.querySelector('#pvBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('prep'); });
+  ov.querySelector('#pvSave').addEventListener('click', function(){
+    var c = calc(), ing = vkIng(ov.querySelector('#pvIng').value);
+    if(!ing || !c.ok){ ov.querySelector('#pvErr').innerHTML = '<div class="banner">' + esc(tr('Check the weights: the offcuts or what is left cannot be more than the raw weight.')) + '</div>'; return; }
+    var id = uid('kp'), wid = c.off > 0 ? uid('kw') : '', iso = new Date().toISOString(), kind = ov.querySelector('#pvKind').value, note = ov.querySelector('#pvNote').value.trim(), cpg = (Number(ing.costPerKg) || 0) / 1000;
+    vSave('kitPreps', id, { ingredientId:ing.id, ingredientName:ing.name, rawG:vkR(c.raw, 2), usableG:vkR(c.use, 2), offcutG:vkR(c.off, 2), offcutKind:c.off > 0 ? kind : '', note:note, costPerKg:Number(ing.costPerKg) || 0, wastageId:wid, by:vkWho(), createdAt:iso });
+    if(wid) vSave('wastage', wid, { productId:'', productName:ing.name + ' (offcuts)', qty:vkR(c.off, 1), unit:'g', reason:'preparation offcuts', notes:kind + '. Raw ' + vkFmtG(c.raw) + ', ready to use ' + vkFmtG(c.use) + (note ? '. ' + note : ''), unitCost:cpg, source:'kitchen', prepId:id, recordedBy:vkWho(), createdAt:iso });
+    vPatch('kitIngredients', ing.id, { stockG:Math.max(0, vkR((ing.stockG || 0) - c.raw, 2)), prepG:vkR((ing.prepG || 0) + c.use, 2) });
+    vkAudit('create', id, 'Prepared ' + ing.name + ': raw ' + vkFmtG(c.raw) + ', offcuts ' + vkFmtG(c.off) + ', ready ' + vkFmtG(c.use));
+    syncNowSafe(); toast(c.raw > (ing.stockG || 0) ? tr('Saved. Raw stock was lower than this weight, so it is now 0: check your stock.') : tr('Saved. Offcuts recorded in Wastage.')); closeModal(); openKitchenWeights('prep');
+  });
+}
+function vkDeletePrep(p){
+  if(!p) return openKitchenWeights('prep');
+  withRemoval('a kitchen preparation record', function(){
+    var ing = vkIng(p.ingredientId);
+    if(ing) vPatch('kitIngredients', ing.id, { stockG:vkR((ing.stockG || 0) + (p.rawG || 0), 2), prepG:Math.max(0, vkR((ing.prepG || 0) - (p.usableG || 0), 2)) });
+    try{ refs.kitPreps.doc(p.id).delete(); }catch(e){} State.kitPreps = vList('kitPreps').filter(function(x){ return x.id !== p.id; });
+    if(p.wastageId){ try{ refs.wastage.doc(p.wastageId).delete(); }catch(e){} State.wastage = vList('wastage').filter(function(x){ return x.id !== p.wastageId; }); }
+    vkAudit('delete', p.id, 'Deleted preparation of ' + p.ingredientName + ' (stock put back, offcut record removed)');
+    toast(tr('Removed. Stock put back.'));
+  });
+  setTimeout(function(){ openKitchenWeights('prep'); }, 120);
+}
+
+function openVkDish(d){
+  var ings = vkIngs();
+  if(!ings.length){ toast(tr('Add an ingredient first.')); return openKitchenWeights('ing'); }
+  var lines = d ? (d.lines || []).map(function(l){ return { ingredientId:l.ingredientId, grams:l.grams }; }) : [{ ingredientId:ings[0].id, grams:'' }];
+  var menu = (State.products || []).filter(function(p){ return !p.isService && p.name; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+  var html = '<div class="sheet-head"><h2>' + tr(d ? 'Edit plate' : 'Add a plate') + '</h2></div>' + vField('Name of the plate', '<input id="dfName" value="' + esc(d ? d.name : '') + '" placeholder="e.g. Chicken stew and rice">') +
+    '<div class="field-row">' + vField('Selling price (N$)', '<input id="dfPrice" type="number" inputmode="decimal" step="0.01" min="0" value="' + (d ? d.price || '' : '') + '">') + vField('Target food cost %', '<input id="dfTarget" type="number" inputmode="decimal" min="1" max="99" value="' + (d ? d.targetPct || 30 : 30) + '">') + '</div>' +
+    vField('Menu item it belongs to (optional)', '<select id="dfProd">' + vOpts(menu.map(function(p){ return [p.id, p.name]; }), d ? d.productId : '', 'None') + '</select>') +
+    '<div class="section-title">' + tr('What goes on one plate (prepared weight)') + '</div><div id="dfLines"></div><div class="actions"><button class="btn btn-ghost" id="dfAdd" type="button">' + tr('Add an ingredient to the plate') + '</button></div>' +
+    '<div id="dfLive" class="banner" style="display:block;margin-top:8px;"></div>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input type="checkbox" id="dfCopy"> ' + tr('Copy the plate cost to the menu item cost price when I save') + '</label>' +
+    '<div id="dfErr"></div><div class="actions"><button class="btn btn-primary" id="dfSave" type="button">' + tr('Save') + '</button>' + (d ? '<button class="btn btn-ghost" id="dfServe" type="button">' + tr('Serve plates') + '</button><button class="btn btn-danger" id="dfOff" type="button">' + tr('Hide this plate') + '</button>' : '') + '<button class="btn btn-ghost" id="dfBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true });
+  function live(){
+    var c = vSum(lines, vkLineCost), price = vkNum(ov.querySelector('#dfPrice').value), tp = vkNum(ov.querySelector('#dfTarget').value) || 30, wt = vSum(lines, function(l){ return l.grams; });
+    var missing = lines.some(function(l){ var g = vkIng(l.ingredientId); return g && !(Number(g.costPerKg) > 0) && Number(l.grams) > 0; });
+    ov.querySelector('#dfLive').innerHTML = tr('Plate weight') + ' <b>' + vkFmtG(wt) + '</b> · ' + tr('Cost of one plate') + ' <b>' + fmtMoney(c) + '</b>' + (price > 0 ? '<br>' + tr('Food cost') + ' <b>' + vkPct(c / price) + '</b> · ' + tr('Profit per plate') + ' <b>' + fmtMoney(price - c) + '</b>' : '') + (c > 0 ? '<br>' + tr('Price for a food cost of') + ' ' + vkR(tp, 1) + '%: <b>' + fmtMoney(c / (tp / 100)) + '</b>' : '') + (missing ? '<br><span style="color:var(--danger);">' + esc(tr('An ingredient has no price yet, so the cost is too low.')) + '</span>' : '');
+  }
+  function drawLines(){
+    var box = ov.querySelector('#dfLines');
+    box.innerHTML = lines.map(function(l, n){ return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;"><select data-lsel="' + n + '" style="flex:1;min-width:0;">' + vOpts(ings.map(function(x){ return [x.id, x.name]; }), l.ingredientId) + '</select><input data-lg="' + n + '" type="number" inputmode="decimal" step="any" min="0" placeholder="g" value="' + (l.grams === '' ? '' : l.grams) + '" style="width:84px;"><span style="font-size:12px;">g</span><button class="btn btn-ghost" type="button" data-ldel="' + n + '" style="padding:4px 10px;">×</button></div>'; }).join('');
+    box.querySelectorAll('[data-lsel]').forEach(function(s){ s.addEventListener('change', function(){ lines[+s.getAttribute('data-lsel')].ingredientId = s.value; live(); }); });
+    box.querySelectorAll('[data-lg]').forEach(function(s){ s.addEventListener('input', function(){ lines[+s.getAttribute('data-lg')].grams = s.value === '' ? '' : vkNum(s.value); live(); }); });
+    box.querySelectorAll('[data-ldel]').forEach(function(b){ b.addEventListener('click', function(){ lines.splice(+b.getAttribute('data-ldel'), 1); drawLines(); live(); }); });
+  }
+  drawLines(); live();
+  ['#dfPrice', '#dfTarget'].forEach(function(s){ ov.querySelector(s).addEventListener('input', live); });
+  ov.querySelector('#dfAdd').addEventListener('click', function(){ lines.push({ ingredientId:ings[0].id, grams:'' }); drawLines(); live(); });
+  ov.querySelector('#dfBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('dish'); });
+  ov.querySelector('#dfSave').addEventListener('click', function(){
+    var name = ov.querySelector('#dfName').value.trim(), use = lines.filter(function(l){ return Number(l.grams) > 0; });
+    if(!name || !use.length){ ov.querySelector('#dfErr').innerHTML = '<div class="banner">' + esc(tr('Enter the plate name and the weight of at least one ingredient.')) + '</div>'; return; }
+    var pid = ov.querySelector('#dfProd').value, cost = vSum(use, vkLineCost);
+    vSave('kitDishes', d ? d.id : uid('kd'), { name:name, price:vkNum(ov.querySelector('#dfPrice').value), targetPct:vkNum(ov.querySelector('#dfTarget').value) || 30, productId:pid, active:true, lines:use.map(function(l){ var g = vkIng(l.ingredientId); return { ingredientId:l.ingredientId, name:g ? g.name : '', grams:vkR(l.grams, 1) }; }), createdAt:d ? d.createdAt : new Date().toISOString() });
+    if(pid && ov.querySelector('#dfCopy').checked){ try{ refs.products.doc(pid).update({ costPrice:vkR(cost, 2) }); }catch(e){} }
+    vkAudit(d ? 'update' : 'create', d ? d.id : '', 'Plate ' + name + ' costs ' + fmtMoney(cost));
+    syncNowSafe(); toast(tr('Saved')); closeModal(); openKitchenWeights('dish');
+  });
+  var sv = ov.querySelector('#dfServe'); if(sv) sv.addEventListener('click', function(){ closeModal(); openVkServe(d); });
+  var off = ov.querySelector('#dfOff'); if(off) off.addEventListener('click', function(){ vPatch('kitDishes', d.id, { active:false }); closeModal(); openKitchenWeights('dish'); });
+}
+
+function openVkServe(d){
+  if(!d) return openKitchenWeights('dish');
+  var html = '<div class="sheet-head"><h2>' + tr('Serve plates') + ': ' + esc(d.name) + '</h2></div><div class="banner" style="display:block;">' + tr('The weight on the plate is taken off prepared stock. Use this when a batch is served or sold.') + '</div>' +
+    vField('Number of plates', '<input id="svN" type="number" inputmode="numeric" min="1" value="1">') + '<div id="svLive" class="banner" style="display:block;"></div><div id="svErr"></div>' +
+    '<div class="actions"><button class="btn btn-primary" id="svSave" type="button">' + tr('Record plates') + '</button><button class="btn btn-ghost" id="svBack" type="button">' + tr('Back') + '</button></div>';
+  var ov = openSheet(html, { center:true }), force = false;
+  function need(n){ return (d.lines || []).map(function(l){ var g = vkIng(l.ingredientId), want = (Number(l.grams) || 0) * n; return { name:l.name, want:want, have:g ? Number(g.prepG) || 0 : 0 }; }); }
+  function live(){ var n = Math.max(0, parseInt(ov.querySelector('#svN').value, 10) || 0), r = need(n); force = false; ov.querySelector('#svSave').textContent = tr('Record plates');
+    ov.querySelector('#svLive').innerHTML = r.map(function(x){ return esc(x.name) + ': ' + tr('needs') + ' <b>' + vkFmtG(x.want) + '</b>, ' + tr('prepared stock') + ' ' + vkFmtG(x.have) + (x.want > x.have ? ' <span style="color:var(--danger);">(' + tr('short') + ')</span>' : ''); }).join('<br>') + '<br>' + tr('Cost of these plates') + ': <b>' + fmtMoney(vkDishCost(d) * n) + '</b>'; }
+  ov.querySelector('#svN').addEventListener('input', live); live();
+  ov.querySelector('#svBack').addEventListener('click', function(){ closeModal(); openKitchenWeights('dish'); });
+  ov.querySelector('#svSave').addEventListener('click', function(){
+    var n = parseInt(ov.querySelector('#svN').value, 10) || 0; if(n < 1){ ov.querySelector('#svErr').innerHTML = '<div class="banner">' + esc(tr('Enter the number of plates.')) + '</div>'; return; }
+    var r = need(n), short = r.filter(function(x){ return x.want > x.have; });
+    if(short.length && !force){ force = true; ov.querySelector('#svSave').textContent = tr('Record anyway'); ov.querySelector('#svErr').innerHTML = '<div class="banner">' + esc(tr('There is not enough prepared stock for all of these plates. Prepare and weigh more, or record anyway and the stock is set to 0.')) + '</div>'; return; }
+    (d.lines || []).forEach(function(l){ var g = vkIng(l.ingredientId); if(g) vPatch('kitIngredients', g.id, { prepG:Math.max(0, vkR((g.prepG || 0) - (Number(l.grams) || 0) * n, 2)) }); });
+    vSave('kitPlates', uid('kt'), { dishId:d.id, name:d.name, plates:n, cost:vkR(vkDishCost(d) * n, 2), by:vkWho(), createdAt:new Date().toISOString() });
+    vkAudit('create', d.id, 'Served ' + n + ' x ' + d.name);
+    syncNowSafe(); toast(tr('Plates recorded')); closeModal(); openKitchenWeights('dish');
+  });
+}
+
 /* alerts for the Alert centre */
 function vertAlerts(){
   var out = [], t = todayKey(), type = bizType();
