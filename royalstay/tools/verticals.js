@@ -282,13 +282,22 @@ function vSetupCard(){
   return '<div class="section-title">' + tr('Get started') + '</div><div class="rowlist">' + steps.map(function(x, i){
     return '<button class="row" type="button" data-vq="' + x[2] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + (x[0] ? '&#10003; ' : (i + 1) + '. ') + tr(x[1]) + '</div></div><div class="trail">' + (x[0] ? tr('Done') : tr('Open')) + '</div></button>'; }).join('') + '</div>';
 }
-/* everything else the owner needs, kept right on the dashboard */
-function vManageTiles(){
+/* everything else the owner needs sits at the top of Settings, not on the dashboard */
+function vManageTiles(){ return ''; }
+function vSettingsRunHtml(){
   if(!isManagerOrOwner()) return '';
-  var t = bizType();
-  return '<div class="section-title">' + tr('Run your business') + '</div><div class="qa-row">' + vTile('team', 'people', 'Team') + vTile('addstaff', 'plus', 'Add employee') + vTile('expenses', 'receipt', 'Expenses') + vTile('stock', 'box', t === 'beauty' ? 'Products and stock' : 'Menu and stock') + '</div>' +
-    '<div class="qa-row">' + vTile('accountant', 'book', 'Accountant') + (t === 'beauty' ? vTile('vat', 'percent', 'VAT') : vTile('invoices', 'invoice', 'Invoices')) + vTile('msgs', 'bolt', 'Messages') + vTile('settings', 'info', 'Settings') + '</div>';
+  var tile = function(a, icon, label){ return vTile(a, icon, label).replace('data-vq=', 'data-run='); };
+  return '<div class="section-title">' + tr('Run your business') + '</div><div class="qa-row">' + tile('team', 'people', 'Team') + tile('addstaff', 'plus', 'Add employee') + tile('expenses', 'receipt', 'Expenses') + tile('stock', 'box', 'Menu and stock') + '</div>' +
+    '<div class="qa-row" style="margin-bottom:12px;">' + tile('accountant', 'book', 'Accountant') + tile('invoices', 'invoice', 'Invoices') + tile('msgs', 'bolt', 'Messages') + '</div>';
 }
+(function(){ try{
+  document.addEventListener('click', function(e){
+    var el = e.target && e.target.closest ? e.target.closest('[data-run]') : null; if(!el) return;
+    var go = { team:openTeamSheet, addstaff:function(){ openStaffSheet(null); }, expenses:function(){ setTab('expenses'); }, stock:function(){ setTab('stock'); },
+      accountant:function(){ handleDrawerAction('accountant'); }, invoices:function(){ setTab('invoices'); }, msgs:openInboxSheet }[el.getAttribute('data-run')];
+    if(go){ closeModal(); setTimeout(go, 200); }
+  });
+}catch(e){} })();
 /* an employee's own page: their jobs for today */
 function vertMeHtml(){
   var t = bizType(); if(t === 'retail') return '';

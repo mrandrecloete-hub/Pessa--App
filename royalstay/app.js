@@ -14705,7 +14705,7 @@ function openSettingsSheet(){
   if(isRestricted()) return openCashierSettingsSheet();
   var s = State.settings;
   var html = '<div class="sheet-head"><h2>'+tr('Settings')+'</h2></div>' +
-    settingsTopRowsHtml() +
+    vSettingsRunHtml() + settingsTopRowsHtml() +
     stGrp('Account','Your sign in and security',
 ''+
     accountSectionHtml() +
@@ -20224,7 +20224,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.14';
+var APP_VERSION = '2026.11.15';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20533,6 +20533,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.15', items:[
+    'Run your business moved from the dashboard to the top of Settings'
+  ] },
   { v:'2026.11.14', items:[
     'Shorter side menu: Dashboard at the top, and each department opens and closes with a tap'
   ] },
@@ -25060,13 +25063,22 @@ function vSetupCard(){
   return '<div class="section-title">' + tr('Get started') + '</div><div class="rowlist">' + steps.map(function(x, i){
     return '<button class="row" type="button" data-vq="' + x[2] + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + (x[0] ? '&#10003; ' : (i + 1) + '. ') + tr(x[1]) + '</div></div><div class="trail">' + (x[0] ? tr('Done') : tr('Open')) + '</div></button>'; }).join('') + '</div>';
 }
-/* everything else the owner needs, kept right on the dashboard */
-function vManageTiles(){
+/* everything else the owner needs sits at the top of Settings, not on the dashboard */
+function vManageTiles(){ return ''; }
+function vSettingsRunHtml(){
   if(!isManagerOrOwner()) return '';
-  var t = bizType();
-  return '<div class="section-title">' + tr('Run your business') + '</div><div class="qa-row">' + vTile('team', 'people', 'Team') + vTile('addstaff', 'plus', 'Add employee') + vTile('expenses', 'receipt', 'Expenses') + vTile('stock', 'box', t === 'beauty' ? 'Products and stock' : 'Menu and stock') + '</div>' +
-    '<div class="qa-row">' + vTile('accountant', 'book', 'Accountant') + (t === 'beauty' ? vTile('vat', 'percent', 'VAT') : vTile('invoices', 'invoice', 'Invoices')) + vTile('msgs', 'bolt', 'Messages') + vTile('settings', 'info', 'Settings') + '</div>';
+  var tile = function(a, icon, label){ return vTile(a, icon, label).replace('data-vq=', 'data-run='); };
+  return '<div class="section-title">' + tr('Run your business') + '</div><div class="qa-row">' + tile('team', 'people', 'Team') + tile('addstaff', 'plus', 'Add employee') + tile('expenses', 'receipt', 'Expenses') + tile('stock', 'box', 'Menu and stock') + '</div>' +
+    '<div class="qa-row" style="margin-bottom:12px;">' + tile('accountant', 'book', 'Accountant') + tile('invoices', 'invoice', 'Invoices') + tile('msgs', 'bolt', 'Messages') + '</div>';
 }
+(function(){ try{
+  document.addEventListener('click', function(e){
+    var el = e.target && e.target.closest ? e.target.closest('[data-run]') : null; if(!el) return;
+    var go = { team:openTeamSheet, addstaff:function(){ openStaffSheet(null); }, expenses:function(){ setTab('expenses'); }, stock:function(){ setTab('stock'); },
+      accountant:function(){ handleDrawerAction('accountant'); }, invoices:function(){ setTab('invoices'); }, msgs:openInboxSheet }[el.getAttribute('data-run')];
+    if(go){ closeModal(); setTimeout(go, 200); }
+  });
+}catch(e){} })();
 /* an employee's own page: their jobs for today */
 function vertMeHtml(){
   var t = bizType(); if(t === 'retail') return '';
