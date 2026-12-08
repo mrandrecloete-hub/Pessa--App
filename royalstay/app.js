@@ -14325,11 +14325,11 @@ function menuRowsHtml(){
   var allowedTabs = State.session ? roleTabs(State.session.role) : ['dashboard','sell','stock','credit','invoices','reports','expenses','till'];
   var rows = '';
   rows += '<div class="drawer-sub">Main menu</div>';
+  if(allowedTabs.indexOf('dashboard')!==-1) rows += drawerRowHtml('tab-dashboard', ICONS.dashboard, 'Dashboard');
   if(allowedTabs.indexOf('me')!==-1) rows += drawerRowHtml('tab-me', ICONS.dashboard, 'My dashboard');
   if(allowedTabs.indexOf('records')!==-1) rows += drawerRowHtml('tab-records', ICONS.clipboard, 'My records');
   var _um = unreadMessages().length; rows += drawerRowHtml('inbox', ICONS.bolt, 'Messages', _um ? _um : null);
   try{ rows += vertMenuRows(); }catch(e){}
-  if(allowedTabs.indexOf('dashboard')!==-1) rows += drawerRowHtml('tab-dashboard', ICONS.dashboard, 'Dashboard');
   if(allowedTabs.indexOf('sell')!==-1) rows += drawerRowHtml('tab-sell', ICONS.cart, 'Sell');
   if(allowedTabs.indexOf('stock')!==-1) rows += drawerRowHtml('tab-stock', ICONS.box, 'Stock');
   if(allowedTabs.indexOf('credit')!==-1) rows += drawerRowHtml('tab-credit', ICONS.people, 'Credit');
@@ -20224,7 +20224,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.13';
+var APP_VERSION = '2026.11.14';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20533,6 +20533,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.14', items:[
+    'Shorter side menu: Dashboard at the top, and each department opens and closes with a tap'
+  ] },
   { v:'2026.11.13', items:[
     'Smart tools, Money and tax, Team and properties and RoyalStay account moved into Settings'
   ] },
@@ -24864,6 +24867,29 @@ function vertFilterRows(html){
   return html;
 }
 (function(){ try{ var _mrh = menuRowsHtml; menuRowsHtml = function(){ return vertFilterRows(_mrh()); }; var _rt = roleTabs; roleTabs = function(role){ var a = _rt(role), h = VERT_HIDE[bizType()]; return h ? a.filter(function(x){ return h.tabs.indexOf(x) < 0; }) : a; }; }catch(e){} })();
+/* the side menu is short: each department opens and closes with a tap, and the choice is remembered on this device */
+var VH_OPEN_KEY = 'rs_menu_open';
+function vMenuOpen(){ try{ var a = JSON.parse(localStorage.getItem(VH_OPEN_KEY)); if(Array.isArray(a)) return a; }catch(e){} return ['Reception']; }
+function vMenuGroups(html){
+  var parts = html.split(/<div class="drawer-sub">([^<]*)<\/div>/), out = parts[0], open = vMenuOpen();
+  for(var i = 1; i < parts.length; i += 2){
+    var name = parts[i], body = parts[i + 1] || '';
+    if(name === 'Main menu' || name === 'More'){ out += '<div class="rs-group"><div class="drawer-sub">' + name + '</div>' + body + '</div>'; continue; }
+    var on = open.indexOf(name) > -1;
+    out += '<div class="rs-group' + (on ? '' : ' shut') + '"><button type="button" class="drawer-sub rs-head" data-grp="' + name + '" aria-expanded="' + on + '">' + name + '</button><div class="rs-items">' + body + '</div></div>';
+  }
+  return out;
+}
+(function(){ try{
+  var _g = menuRowsHtml; menuRowsHtml = function(){ return vMenuGroups(_g()); };
+  document.addEventListener('click', function(e){
+    var h = e.target && e.target.closest ? e.target.closest('[data-grp]') : null; if(!h) return;
+    var name = h.getAttribute('data-grp'), g = h.parentNode, on = g.classList.contains('shut');
+    g.classList.toggle('shut', !on); h.setAttribute('aria-expanded', on);
+    var list = vMenuOpen().filter(function(x){ return x !== name; }); if(on) list.push(name);
+    try{ localStorage.setItem(VH_OPEN_KEY, JSON.stringify(list)); }catch(err){}
+  });
+}catch(e){} })();
 /* the first run setup guide speaks the language of the business type */
 (function(){
   try{

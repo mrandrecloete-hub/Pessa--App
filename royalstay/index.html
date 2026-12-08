@@ -1854,6 +1854,12 @@
   .vhd .vhd-depts .lbl, .vhd .vhd-depts .v, .vhd .vhd-sub{ display:block; }
   .vhd .vhd-sub{ font-size:11.5px; color:#B9C2FF; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   @media (min-width:1024px){ .vhd .vhd-depts{ grid-template-columns:repeat(3,1fr); } .vhd .vhd-main .qa-btn{ max-width:320px; } }
+  .rs-group{ margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid rgba(140,150,255,.18); }
+  .rs-group:last-of-type{ border-bottom:none; }
+  button.drawer-sub.rs-head{ display:flex; width:100%; align-items:center; justify-content:space-between; background:none; border:none; cursor:pointer; font-family:inherit; text-align:left; min-height:38px; margin-top:0; margin-bottom:0; }
+  button.drawer-sub.rs-head::after{ content:"\25BE"; font-size:14px; }
+  .rs-group.shut button.drawer-sub.rs-head::after{ content:"\25B8"; }
+  .rs-group.shut .rs-items{ display:none; }
 </style>
 
 <div class="authscreen" id="authScreen"></div>
@@ -1937,4 +1943,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.13"></script>
+<script src="app.js?v=2026.11.14"></script>
