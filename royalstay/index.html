@@ -1860,6 +1860,14 @@
   button.drawer-sub.rs-head::after{ content:"\25BE"; font-size:14px; }
   .rs-group.shut button.drawer-sub.rs-head::after{ content:"\25B8"; }
   .rs-group.shut .rs-items{ display:none; }
+  /* compact side menu: smaller icons and rows, clear space between departments */
+  .drawer-row{ padding-top:5px; padding-bottom:5px; gap:10px; font-size:13.5px; }
+  .drawer-row .ico.rs-nav, .drawer-row.active .ico.rs-nav{ width:28px; height:28px; border-radius:8px; }
+  .drawer-row .ico.rs-nav svg{ width:16px; height:16px; }
+  .rs-group{ margin-bottom:18px; padding-bottom:10px; }
+  .rs-group .drawer-sub{ margin-top:0; margin-bottom:8px; }
+  button.drawer-sub.rs-head{ min-height:30px; margin-bottom:0; }
+  .rs-group:not(.shut) button.drawer-sub.rs-head{ margin-bottom:8px; }
 </style>
 
 <div class="authscreen" id="authScreen"></div>
@@ -1943,4 +1951,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.15"></script>
+<script src="app.js?v=2026.11.16"></script>
