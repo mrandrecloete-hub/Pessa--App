@@ -20324,7 +20324,7 @@ function pesaForceRefresh(){
       var jsReq = mj ? fetch(mj[1], { cache:'no-store' }).then(function(jr){ if(!jr.ok) throw new Error('x'); return jr; }) : Promise.resolve(null);
       return jsReq.then(function(jr){
         return caches.keys().then(function(ks){
-          var cur = ks.filter(function(k){ return /^pesa-shell-/.test(k); }).sort().pop();
+          var cur = ks.filter(function(k){ return /^royalstay-shell-/.test(k); }).sort(function(x, y){ return (parseInt(x.replace(/\D+/g, ''), 10) || 0) - (parseInt(y.replace(/\D+/g, ''), 10) || 0); }).pop();   // RoyalStay's own saved copy, the newest number
           if(!cur) return null;
           return caches.open(cur).then(function(c){
             return (jr ? c.put(new Request('./' + mj[1]), jr) : Promise.resolve()).then(function(){ return c.put(new Request('./index.html'), copy); });
@@ -20536,7 +20536,8 @@ function openHealthSheet(){
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
   { v:'2026.11.17', items:[
-    'New page: Kitchen weights and plates (under Restaurant in the menu). Weigh vegetables, meat and other food by gram or kg. When onions are peeled or tomato heads are cut off, weigh the raw item and the offcuts (or what is left): the offcuts go to Wastage by themselves and the rest goes into prepared stock. RoyalStay works out the yield and the true cost of a usable kilogram, and lets you save a plate with the weight of each ingredient on it, its cost, food cost percentage and a suggested price. Plates served are taken off prepared stock'
+    'New page: Kitchen weights and plates (under Restaurant in the menu). Weigh vegetables, meat and other food by gram or kg. When onions are peeled or tomato heads are cut off, weigh the raw item and the offcuts (or what is left): the offcuts go to Wastage by themselves and the rest goes into prepared stock. RoyalStay works out the yield and the true cost of a usable kilogram, and lets you save a plate with the weight of each ingredient on it, its cost, food cost percentage and a suggested price. Plates served are taken off prepared stock',
+    'Update now now really updates: the new page was being saved under the wrong name (the Pesa one), so RoyalStay reloaded the old version and the update bar came back. It now saves into RoyalStay\'s own saved copy first'
   ]},
   { v:'2026.11.16', items:[
     'Smaller menu icons and rows, with more space between departments'
