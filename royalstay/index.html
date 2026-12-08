@@ -1849,6 +1849,11 @@
   .drawer-row .ico.rs-nav, .drawer-row.active .ico.rs-nav{ width:40px; height:40px; border-radius:11px; color:#fff; background:linear-gradient(145deg,#3540D8,#141A6E); box-shadow:inset 0 0 0 1px #5D63F0, 0 0 10px rgba(60,80,255,.4); }
   .drawer-row .ico.rs-nav svg{ width:22px; height:22px; }
   .drawer-row.active .ico.rs-nav{ background:linear-gradient(145deg,#FF9A2E,#B84A00); box-shadow:inset 0 0 0 1px #FFB35C, 0 0 12px rgba(255,122,24,.6); }
+  .vhd .vhd-depts{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .vhd .vhd-depts .stat{ text-align:left; font-family:inherit; cursor:pointer; min-width:0; }
+  .vhd .vhd-depts .lbl, .vhd .vhd-depts .v, .vhd .vhd-sub{ display:block; }
+  .vhd .vhd-sub{ font-size:11.5px; color:#B9C2FF; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  @media (min-width:1024px){ .vhd .vhd-depts{ grid-template-columns:repeat(3,1fr); } .vhd .vhd-main .qa-btn{ max-width:320px; } }
 </style>
 
 <div class="authscreen" id="authScreen"></div>
@@ -1932,4 +1937,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.11"></script>
+<script src="app.js?v=2026.11.13"></script>
