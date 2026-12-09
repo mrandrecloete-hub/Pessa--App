@@ -19,6 +19,8 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  await p.evaluate(()=>window.__t.agentTick('test')); await p.waitForTimeout(2500);
  const r = await p.evaluate(()=>{ const t=window.__t, S=t.State; return { kinds:S.agentNotes.map(n=>n.kind+':'+n.level), titles:S.agentNotes.map(n=>n.title), msgs:S.messages.filter(m=>m.fromId==='pesa-ai').length, periods:S.accountingPeriods.length, alerts:t.smartAlerts().filter(a=>/^agent-/.test(a.id)).length, dash:S.agentNotes.some(n=>/[-‐-―−–—]/.test(n.title.replace(/[A-Za-z]+-[0-9a-z]+/,'')) ) }; });
  console.log(r);
+ await p.waitForTimeout(2300);
+ ck('Max button is visible in the bottom right corner', await p.evaluate(()=>{ const b=document.getElementById('agFabBtn'); if(!b||!b.offsetWidth) return false; const q=b.getBoundingClientRect(); return q.right>innerWidth-40 && q.bottom>innerHeight-40; }));
  ck('reorder draft note', r.kinds.some(k=>k.startsWith('reorder')));
  ck('risk warnings raised (shortage, deletions, exempt, below cost)', r.kinds.filter(k=>k.startsWith('risk')).length>=4);
  ck('monthly pack filed by the accountant', r.periods>=1 && r.kinds.some(k=>k.startsWith('accounts')));

@@ -181,7 +181,7 @@ function agentFabInit(){
   document.body.appendChild(b);
   function sync(){
     try{
-      var show = !!(State.session && isManagerOrOwner() && !isRestricted() && !document.querySelector('.authscreen'));
+      var show = !!(State.session && isManagerOrOwner() && !isRestricted() && !(document.querySelector('.authscreen') && document.querySelector('.authscreen').offsetWidth > 0));
       b.style.display = show ? 'flex' : 'none';
       var f = document.querySelector('.fab');
       b.classList.toggle('up', !!(f && f.offsetWidth > 0));
