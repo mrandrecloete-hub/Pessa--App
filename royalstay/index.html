@@ -1887,6 +1887,10 @@
   .topbar, .topbar::before, .topbar::after{ background:transparent !important; background-image:none !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
   .app-emblem, .app-emblem::before, .app-emblem::after, .appmain > .app-emblem{ background:transparent !important; background-image:none !important; border:0 !important; box-shadow:none !important; }
   .vhd, .dkd{ background:transparent !important; background-image:none !important; border:0 !important; box-shadow:none !important; border-radius:0 !important; }
+  /* glass footer: the page slides through it and shows blurred behind the lettering */
+  .appmain{ position:relative; }
+  .app-emblem{ position:absolute !important; left:0; right:0; bottom:0; z-index:5; background:rgba(14,26,70,.28) !important; -webkit-backdrop-filter:blur(14px) saturate(1.4); backdrop-filter:blur(14px) saturate(1.4); border-top:1px solid rgba(160,190,255,.18) !important; box-shadow:0 -6px 24px rgba(0,0,0,.18) !important; }
+  .content{ padding-bottom:120px !important; }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">RoyalStay</div><div class="bm-sub">Preparing your shop</div></div>
 <div class="app" id="app">
@@ -1957,4 +1961,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.29"></script>
+<script src="app.js?v=2026.11.30"></script>
