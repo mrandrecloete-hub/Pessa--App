@@ -176,7 +176,7 @@ function agentFabInit(){
   b.id = 'agFabBtn'; b.type = 'button';
   b.setAttribute('aria-label', 'Max, the RoyalStay AI Assistant');
   b.title = 'Max, the RoyalStay AI Assistant';
-  b.innerHTML = '<img src="' + AGENT_ICON + '" alt="" draggable="false">';
+  b.innerHTML = '<img src="./max-ai-s.webp" alt="" draggable="false">';
   b.addEventListener('click', function(){ try{ openAgentSheet(); }catch(e){} });
   document.body.appendChild(b);
   function sync(){
@@ -363,7 +363,7 @@ function agentParse(raw){
 var AGENT_CSS = '<style>' +
   '.ag-hero{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin:6px 0 14px;min-height:150px;}.ag-hero .tx{flex:1 1 58%;}' +
   '.ag-hello{font-size:26px;line-height:1.12;font-weight:800;color:#fff;margin:0;}.ag-hello b{color:#F2C25A;}.ag-sub{font-size:13.5px;line-height:1.45;color:#DDE4F5;margin-top:8px;}' +
-  '.ag-robot{flex:0 0 40%;max-width:170px;width:40%;height:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35));}' +
+  '.ag-robot{flex:0 0 40%;max-width:190px;width:42%;height:auto;border-radius:18px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35));}' +
   '.ag-ask{display:flex;align-items:center;gap:8px;border-radius:999px;padding:6px 6px 6px 14px;background:rgba(255,255,255,.1);border:1px solid rgba(124,157,240,.4);}' +
   '.ac-dark .ag-ask input#agQ{background:transparent !important;border:0 !important;box-shadow:none !important;}.ag-ask svg.sp{flex:0 0 auto;color:#7C9DF0;}.ag-ask input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#F6F9FF;font:inherit;font-size:15px;padding:9px 2px;}.ag-ask input::placeholder{color:#CDD7EF;opacity:.85;}' +
   '.ag-send{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:0;background:linear-gradient(135deg,#2B57D4,#143799);color:#040C25;display:flex;align-items:center;justify-content:center;cursor:pointer;}' +
@@ -399,7 +399,7 @@ function openAgentSheet(){
   var col = { high:'#FF9B8C', med:'#F2C25A', info:'#CDD7EF' };
   var html = ACCT_CSS3 + AGENT_CSS +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="ac-top"><img src="' + AGENT_ICON + '" alt="" draggable="false" style="height:54px;width:auto;border-radius:14px;"><span class="ag-word">RoyalStay<small>' + tr('AI ASSISTANT') + '</small></span><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span></div>' +
+    '<div class="ac-top"><img src="./max-ai-s.webp" alt="" draggable="false" style="height:54px;width:54px;object-fit:cover;border-radius:50%;"><span class="ag-word">RoyalStay<small>' + tr('AI ASSISTANT') + '</small></span><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span></div>' +
     '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('Hello, I am your') + '<br><b>RoyalStay</b> ' + tr('AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div><img class="ag-robot" src="' + AGENT_ROBOT + '" alt="" draggable="false"></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
