@@ -20228,7 +20228,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.26';
+var APP_VERSION = '2026.11.27';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20537,6 +20537,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.27', items:[
+    'Log out row now shows in the menu under Settings'
+  ] },
   { v:'2026.11.26', items:[
     'Log out button under Settings in the menu'
   ] },
@@ -24915,7 +24918,7 @@ function vertTiles(kind, tiles){ var h = VERT_HIDE[bizType()]; if(!h || !h[kind]
    every business needs (messages, reports, expenses, team, accounts, settings). Retail keeps the full RoyalStay app and none of the pages below. */
 var VERT_KEEP = {
   beauty:      ['inbox', 'tab-dashboard', 'tab-stock', 'tab-reports', 'tab-expenses', 'tab-team', 'vat', 'accountant', 'pay', 'v-type', 'settings', 'hub-money', 'hub-team', 'hub-pesa'],
-  hospitality: ['inbox', 'tab-dashboard', 'tab-stock', 'tab-invoices', 'tab-reports', 'tab-expenses', 'tab-team', 'vat', 'accountant', 'pay', 'v-type', 'settings', 'hub-money', 'hub-team', 'hub-pesa', 'hub-tools', 'insights', 'bizhub', 'smart', 'agent']
+  hospitality: ['inbox', 'tab-dashboard', 'tab-stock', 'tab-invoices', 'tab-reports', 'tab-expenses', 'tab-team', 'vat', 'accountant', 'pay', 'v-type', 'settings', 'hub-money', 'hub-team', 'hub-pesa', 'hub-tools', 'insights', 'bizhub', 'smart', 'agent', 'logout']
 };
 function vStrictRows(html){
   var t = bizType(), keep = VERT_KEEP[t].concat(['tab-me', 'tab-records']); if(!isManagerOrOwner()) keep.push('tab-till');
