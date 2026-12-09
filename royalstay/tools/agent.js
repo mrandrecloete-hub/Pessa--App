@@ -165,6 +165,29 @@ function agentStart(){
   if(_agent.started) return; _agent.started = true;
   try{ window.addEventListener('online', function(){ setTimeout(function(){ agentTick('online'); }, 4000); }); }catch(e){}
   setTimeout(function(){ agentTick('boot'); }, 30000);
+  try{ agentFabInit(); }catch(e){}
+}
+/* the round assistant button in the bottom right corner (owner and manager only); it opens the AI Assistant page */
+function agentFabInit(){
+  var st = document.createElement('style');
+  st.textContent = '#agFabBtn{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:27;width:56px;height:56px;border-radius:50%;padding:0;border:2px solid rgba(255,150,40,.85);background:#0B267A;box-shadow:0 6px 18px rgba(0,0,0,.4);cursor:pointer;display:none;align-items:center;justify-content:center;overflow:hidden;}#agFabBtn img{width:46px;height:46px;border-radius:50%;object-fit:cover;pointer-events:none;}#agFabBtn.up{bottom:calc(86px + env(safe-area-inset-bottom,0px));}@media print{#agFabBtn{display:none !important;}}';
+  document.head.appendChild(st);
+  var b = document.createElement('button');
+  b.id = 'agFabBtn'; b.type = 'button';
+  b.setAttribute('aria-label', 'Max, the RoyalStay AI Assistant');
+  b.title = 'Max, the RoyalStay AI Assistant';
+  b.innerHTML = '<img src="' + AGENT_ICON + '" alt="" draggable="false">';
+  b.addEventListener('click', function(){ try{ openAgentSheet(); }catch(e){} });
+  document.body.appendChild(b);
+  function sync(){
+    try{
+      var show = !!(State.session && isManagerOrOwner() && !isRestricted() && !document.querySelector('.authscreen'));
+      b.style.display = show ? 'flex' : 'none';
+      var f = document.querySelector('.fab');
+      b.classList.toggle('up', !!(f && f.offsetWidth > 0));
+    }catch(e){}
+  }
+  sync(); setInterval(sync, 2000);
 }
 /* the notes shown in the Alert centre (newest first, last 10 days, not dismissed) */
 function agentAlerts(){
