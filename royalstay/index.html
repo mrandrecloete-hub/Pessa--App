@@ -1881,6 +1881,11 @@
   /* every dropdown list in the app, on every screen and theme, opens dark with light text */
   select{ color-scheme:dark; }
   select option, select optgroup{ background-color:#0B132A !important; color:#F6F9FF !important; }
+
+  /* clear look: the side menu, the header and the footer have no panel colour and no boundary line, the page picture shows through */
+  #appSidebar{ background:transparent !important; border-right:0 !important; border-left:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  .topbar, .topbar::before, .topbar::after{ background:transparent !important; background-image:none !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  .app-emblem, .app-emblem::before, .app-emblem::after, .appmain > .app-emblem{ background:transparent !important; background-image:none !important; border:0 !important; box-shadow:none !important; }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">RoyalStay</div><div class="bm-sub">Preparing your shop</div></div>
 <div class="app" id="app">
@@ -1951,4 +1956,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.27"></script>
+<script src="app.js?v=2026.11.28"></script>
