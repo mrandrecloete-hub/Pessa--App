@@ -11,8 +11,8 @@ CONFIG = dict(
     address='Unit 30, La Rene Complex, Kleine Kuppe, Windhoek, Namibia',
     base='https://pesanamibia.abrdns.com/mula/',
     retail='https://pesanamibia.abrdns.com/', hosp='https://pesanamibia.abrdns.com/royalstay/', pesa_site='https://pesanamibia.abrdns.com/site/',
-    # honest status line: change or remove it when the corporation is registered and you have its registration number
-    status='Name reserved with BIPA. Registration of the Close Corporation is in progress.',
+    regno='CC/2026/14761',                             # as shown on the BIPA business name search
+    status='Registered with BIPA as a Close Corporation. Registration number CC/2026/14761, registered on 7 December 2026.',
 )
 C = CONFIG
 I = {
@@ -150,7 +150,7 @@ home = f'''
 <section style="background:linear-gradient(180deg,transparent,rgba(255,255,255,.02),transparent)"><div class="wrap"><div class="head center"><span class="eyebrow rv">How we work</span><h2 class="h2 rv d1">From first chat to a working system.</h2></div><div class="steps">
 <div class="step rv"><h3>Discover</h3><p>We listen and look at how the business really runs.</p></div><div class="step rv d1"><h3>Design</h3><p>A clear plan, a fixed scope and a simple price.</p></div><div class="step rv d2"><h3>Build</h3><p>Short rounds, so you see progress and can steer it.</p></div><div class="step rv d3"><h3>Launch</h3><p>Setup, data moved across and your team trained.</p></div><div class="step rv d3"><h3>Support</h3><p>Updates, help and honest advice as you grow.</p></div></div></div></section>
 <section><div class="wrap"><div class="head center"><span class="eyebrow rv">Questions</span><h2 class="h2 rv d1">Straight answers.</h2></div><div class="faq">
-<details class="rv"><summary>Is Mula Pride Technologies CC registered?</summary><p>{html.escape(C['status'])} We will update this page with the registration details as soon as the corporation is registered.</p></details>
+<details class="rv"><summary>Is Mula Pride Technologies CC registered?</summary><p>{html.escape(C['status'])} You can check it yourself on the public company search of the Business and Intellectual Property Authority (BIPA) by searching for the business name. Tax and other registrations are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.</p></details>
 <details class="rv"><summary>What does Mula mean?</summary><p>Mula is Namibian slang for money. Mula Pride is the pride of looking after your money well and building something you are proud of.</p></details>
 <details class="rv"><summary>Do your apps need the internet?</summary><p>They work offline for selling, booking, stock and reports. They need the internet the first time you open them, to turn on syncing, and to send things such as email or WhatsApp messages.</p></details>
 <details class="rv"><summary>Where is my business data kept?</summary><p>On your own devices first. If you choose to turn on syncing, it goes to your own online space that you set up. We do not run a central server that holds your records.</p></details>
@@ -236,8 +236,8 @@ DOC_STATUS = {'issued': ('Issued', 'ok'), 'published': ('Published by us', 'ok')
 DOCS = [
  ('Registration', 'Name reservation', 'Reservation of the name Mula Pride Technologies CC, approved by the Registrar of Companies and Close Corporations on 26 November 2026 and valid until 25 January 2027. The name of the person who applied is hidden.', 'issued', 'bipa-name-reservation.pdf'),
  ('Registration', 'Founding statement (form CC1)', 'The founding statement for the Close Corporation. It holds the personal details of the members, so it is kept on file and not published here.', 'private', ''),
- ('Registration', 'Certificate of incorporation', 'Issued by BIPA when the registration of the Close Corporation is complete.', 'progress', ''),
- ('Registration', 'Registration number and member details', 'Shown here, without private personal data, once registration is complete.', 'planned', ''),
+ ('Registration', 'Certificate of incorporation', 'BIPA lists the corporation as registered. A copy of the certificate, without private personal data, will be shown here when it is ready.', 'progress', ''),
+ ('Registration', 'Registration number', 'Registered with BIPA as Mula Pride Technologies CC, registration number CC/2026/14761, registered on 7 December 2026, shown as REGISTERED on the BIPA company search. Member details are personal and are not published here.', 'published', ''),
  ('Tax and compliance', 'Income tax registration', 'Registration of the corporation with the tax authority. To be confirmed with the relevant legal bodies, authorities and entities of Namibia.', 'planned', ''),
  ('Tax and compliance', 'VAT registration, if it applies', 'Whether and when VAT registration applies is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.', 'planned', ''),
  ('Tax and compliance', 'Social Security registration', 'Registration as an employer, if and when staff are employed. To be confirmed with the relevant authorities.', 'planned', ''),
