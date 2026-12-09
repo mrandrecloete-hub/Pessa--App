@@ -1896,6 +1896,8 @@
   .app-emblem img{ filter:drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
   /* the page slides under a tinted glass bar that fades from clear to deep blue, so the name never sits on top of other lettering */
   .app-emblem{ background:linear-gradient(to bottom, rgba(5,12,38,.55), rgba(3,9,26,.92)) !important; }
+  /* the footer panel sits only behind the Namibian emblem and name; the rest of the bottom edge stays clear */
+  .app-emblem{ left:50% !important; right:auto !important; transform:translateX(-50%); width:max-content; max-width:92%; padding:6px 26px 8px !important; border-radius:18px 18px 0 0; border:1px solid rgba(160,190,255,.18) !important; border-bottom:0 !important; background:linear-gradient(to bottom, rgba(5,12,38,.78), rgba(3,9,26,.95)) !important; box-shadow:none !important; }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">RoyalStay</div><div class="bm-sub">Preparing your shop</div></div>
 <div class="app" id="app">
@@ -1966,4 +1968,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.32"></script>
+<script src="app.js?v=2026.11.33"></script>
