@@ -90,14 +90,14 @@ function vertFilterRows(html){
 }
 (function(){ try{ var _mrh = menuRowsHtml; menuRowsHtml = function(){ return vertFilterRows(_mrh()); }; var _rt = roleTabs; roleTabs = function(role){ var a = _rt(role), h = VERT_HIDE[bizType()]; return h ? a.filter(function(x){ return h.tabs.indexOf(x) < 0; }) : a; }; }catch(e){} })();
 /* the side menu is short: each department opens and closes with a tap, and the choice is remembered on this device */
-var VH_OPEN_KEY = 'rs_menu_open';
-function vMenuOpen(){ try{ var a = JSON.parse(localStorage.getItem(VH_OPEN_KEY)); if(Array.isArray(a)) return a; }catch(e){} return ['Reception']; }
+var VH_OPEN_KEY = 'rs_menu_closed';
+function vMenuClosed(){ try{ var a = JSON.parse(localStorage.getItem(VH_OPEN_KEY)); if(Array.isArray(a)) return a; }catch(e){} return []; }
 function vMenuGroups(html){
-  var parts = html.split(/<div class="drawer-sub">([^<]*)<\/div>/), out = parts[0], open = vMenuOpen();
+  var parts = html.split(/<div class="drawer-sub">([^<]*)<\/div>/), out = parts[0], closed = vMenuClosed();
   for(var i = 1; i < parts.length; i += 2){
     var name = parts[i], body = parts[i + 1] || '';
     if(name === 'Main menu' || name === 'More'){ out += '<div class="rs-group"><div class="drawer-sub">' + name + '</div>' + body + '</div>'; continue; }
-    var on = open.indexOf(name) > -1;
+    var on = closed.indexOf(name) < 0;
     out += '<div class="rs-group' + (on ? '' : ' shut') + '"><button type="button" class="drawer-sub rs-head" data-grp="' + name + '" aria-expanded="' + on + '">' + name + '</button><div class="rs-items">' + body + '</div></div>';
   }
   return out;
@@ -108,7 +108,7 @@ function vMenuGroups(html){
     var h = e.target && e.target.closest ? e.target.closest('[data-grp]') : null; if(!h) return;
     var name = h.getAttribute('data-grp'), g = h.parentNode, on = g.classList.contains('shut');
     g.classList.toggle('shut', !on); h.setAttribute('aria-expanded', on);
-    var list = vMenuOpen().filter(function(x){ return x !== name; }); if(on) list.push(name);
+    var list = vMenuClosed().filter(function(x){ return x !== name; }); if(!on) list.push(name);
     try{ localStorage.setItem(VH_OPEN_KEY, JSON.stringify(list)); }catch(err){}
   });
 }catch(e){} })();
