@@ -1904,6 +1904,8 @@
   @media (min-width:1024px){ body::after{ left:calc(50% + 132px); } }
   @media print{ body::after{ display:none !important; } }
   .app-emblem img{ height:48px; width:auto; filter:drop-shadow(0 2px 4px rgba(0,0,0,.55)) !important; background:none !important; }
+  .regpage img.reg-map{ height:auto; width:84px; animation:none; filter:drop-shadow(0 6px 10px rgba(0,11,50,.5)); }
+  @media (min-width:900px){ .regpage img.reg-map{ width:120px; } }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">RoyalStay</div><div class="bm-sub">Preparing your shop</div></div>
 <div class="app" id="app">
@@ -1974,4 +1976,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.35"></script>
+<script src="app.js?v=2026.11.36"></script>

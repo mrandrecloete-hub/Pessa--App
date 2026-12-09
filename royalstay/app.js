@@ -6086,7 +6086,7 @@ var REG_IC = {
   device:'<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'
 };
 var REG_TOWNS = ['Windhoek','Swakopmund','Walvis Bay','Oshakati','Ongwediva','Ondangwa','Rundu','Katima Mulilo','Keetmanshoop','Mariental','Otjiwarongo','Tsumeb','Grootfontein','Lüderitz','Gobabis','Okahandja','Rehoboth','Henties Bay','Outjo','Opuwo','Eenhana','Nkurenkuru','Omaruru','Karibib','Usakos','Oranjemund','Khorixas','Karasburg'];
-var REG_MAP_SVG = '<svg class="reg-map" viewBox="-6 -6 152 134" aria-hidden="true"><defs><clipPath id="regNamClip"><path d="M2.5,4.5 L20.0,2.0 L28.0,6.0 L45.0,6.0 L65.0,6.0 L68.0,10.0 L85.0,11.0 L100.0,11.5 L119.0,7.0 L130.0,7.0 L137.5,10.0 L125.0,12.0 L120.0,15.0 L100.0,14.0 L95.0,15.0 L95.0,52.0 L85.0,52.0 L85.0,79.5 L85.0,112.0 L75.0,116.0 L65.0,121.0 L55.0,119.0 L49.5,118.0 L42.0,108.0 L36.5,98.5 L33.0,82.0 L30.0,62.0 L25.0,50.0 L15.0,32.0 L18.0,26.0 L10.0,21.0Z"/></clipPath></defs><path d="M2.5,4.5 L20.0,2.0 L28.0,6.0 L45.0,6.0 L65.0,6.0 L68.0,10.0 L85.0,11.0 L100.0,11.5 L119.0,7.0 L130.0,7.0 L137.5,10.0 L125.0,12.0 L120.0,15.0 L100.0,14.0 L95.0,15.0 L95.0,52.0 L85.0,52.0 L85.0,79.5 L85.0,112.0 L75.0,116.0 L65.0,121.0 L55.0,119.0 L49.5,118.0 L42.0,108.0 L36.5,98.5 L33.0,82.0 L30.0,62.0 L25.0,50.0 L15.0,32.0 L18.0,26.0 L10.0,21.0Z" fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><g clip-path="url(#regNamClip)"><rect x="-10" y="-10" width="160" height="140" fill="#0A3FC0"/><polygon points="150,-10 150,130 -10,130" fill="#003BB0"/><line x1="-15" y1="135" x2="155" y2="-13" stroke="#fff" stroke-width="40"/><line x1="-15" y1="135" x2="155" y2="-13" stroke="#EE2A1F" stroke-width="29"/><g stroke="#FFD21A" stroke-width="2.2" stroke-linecap="round"><line x1="39.6" y1="22.0" x2="44.0" y2="22.0"/><line x1="38.4" y1="26.3" x2="42.3" y2="28.5"/><line x1="35.3" y1="29.4" x2="37.5" y2="33.3"/><line x1="31.0" y1="30.6" x2="31.0" y2="35.0"/><line x1="26.7" y1="29.4" x2="24.5" y2="33.3"/><line x1="23.6" y1="26.3" x2="19.7" y2="28.5"/><line x1="22.4" y1="22.0" x2="18.0" y2="22.0"/><line x1="23.6" y1="17.7" x2="19.7" y2="15.5"/><line x1="26.7" y1="14.6" x2="24.5" y2="10.7"/><line x1="31.0" y1="13.4" x2="31.0" y2="9.0"/><line x1="35.3" y1="14.6" x2="37.5" y2="10.7"/><line x1="38.4" y1="17.7" x2="42.3" y2="15.5"/></g><circle cx="31" cy="22" r="6.6" fill="#FFD21A" stroke="#1B4FD8" stroke-width="1.6"/><circle cx="31" cy="22" r="3.6" fill="#FFC400"/></g><path d="M2.5,4.5 L20.0,2.0 L28.0,6.0 L45.0,6.0 L65.0,6.0 L68.0,10.0 L85.0,11.0 L100.0,11.5 L119.0,7.0 L130.0,7.0 L137.5,10.0 L125.0,12.0 L120.0,15.0 L100.0,14.0 L95.0,15.0 L95.0,52.0 L85.0,52.0 L85.0,79.5 L85.0,112.0 L75.0,116.0 L65.0,121.0 L55.0,119.0 L49.5,118.0 L42.0,108.0 L36.5,98.5 L33.0,82.0 L30.0,62.0 L25.0,50.0 L15.0,32.0 L18.0,26.0 L10.0,21.0Z" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+var REG_MAP_SVG = '<img class="reg-map" src="./namibia-emblem.webp" alt="" draggable="false">';
 function regIc(n, cls){
   return '<svg class="'+(cls||'ico')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(REG_IC[n]||'')+'</svg>';
 }
@@ -20228,7 +20228,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.35';
+var APP_VERSION = '2026.11.36';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20537,6 +20537,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.36', items:[
+    'Namibia emblem on the sign up and login page instead of the map flag'
+  ] },
   { v:'2026.11.35', items:[
     'Namibian emblem as supplied, blended into the footer'
   ] },
