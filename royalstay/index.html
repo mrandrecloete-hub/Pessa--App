@@ -1898,6 +1898,11 @@
   .app-emblem{ background:linear-gradient(to bottom, rgba(5,12,38,.55), rgba(3,9,26,.92)) !important; }
   /* the footer panel sits only behind the Namibian emblem and name; the rest of the bottom edge stays clear */
   .app-emblem{ left:50% !important; right:auto !important; transform:translateX(-50%); width:max-content; max-width:92%; padding:6px 26px 8px !important; border-radius:18px 18px 0 0; border:1px solid rgba(160,190,255,.18) !important; border-bottom:0 !important; background:linear-gradient(to bottom, rgba(5,12,38,.78), rgba(3,9,26,.95)) !important; box-shadow:none !important; }
+  /* one background logo only, in the middle of the page area, on the dashboard, every page and the assistant page */
+  .dkd::before, .dkd::after, .app-watermark::before, .app-watermark::after, .drawer .app-watermark::before, .ac-dark::before, .ac-dark::after{ display:none !important; }
+  body::after{ content:""; position:fixed; left:50%; top:50%; width:min(70vw,440px); aspect-ratio:1; transform:translate(-50%,-50%); background:var(--logo-img) center/contain no-repeat; opacity:.1; pointer-events:none; z-index:1; }
+  @media (min-width:1024px){ body::after{ left:calc(50% + 132px); } }
+  @media print{ body::after{ display:none !important; } }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">RoyalStay</div><div class="bm-sub">Preparing your shop</div></div>
 <div class="app" id="app">
@@ -1968,4 +1973,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.33"></script>
+<script src="app.js?v=2026.11.34"></script>
