@@ -62,11 +62,11 @@ def page(fname, title, desc, body, extra_head='', og=None):
 <meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="css/style.css"><link rel="preload" href="img/logo-full-sm.webp" as="image">{extra_head}
 <script type="application/ld+json">{ld}</script></head>
 <body><a class="skip" href="#main">Skip to the content</a>
-<header class="hdr"><div class="wrap"><a class="brand" href="index.html" aria-label="{C['company']}, home"><img src="img/emblem.webp" alt="" width="44" height="44"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a>
+<header class="hdr"><div class="wrap"><a class="brand" href="index.html" aria-label="{C['company']}, home"><img src="img/emblem.webp" alt="" width="65" height="40"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a>
 <nav class="nav" id="nav" aria-label="Main">{nav}</nav><a class="btn sm" href="contact.html">Talk to us</a><button class="burger" aria-label="Open the menu" aria-expanded="false" aria-controls="nav"><span></span></button></div></header>
 <main id="main">{body}</main>
 <footer><div class="wrap"><div class="fgrid">
-<div><a class="brand" href="index.html"><img src="img/emblem.webp" alt="" width="44" height="44"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a><p style="margin-top:18px;max-width:34ch">The home of the Pesa family of products, and of the companies and ideas still to come. Proudly Namibian.</p></div>
+<div><a class="brand" href="index.html"><img src="img/emblem.webp" alt="" width="65" height="40"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a><p style="margin-top:18px;max-width:34ch">The home of the Pesa family of products, and of the companies and ideas still to come. Proudly Namibian.</p></div>
 <div><h4>Company</h4><ul><li><a href="about.html">About us</a></li><li><a href="services.html">Services</a></li><li><a href="products.html">Products</a></li><li><a href="documents.html">Documents</a></li><li><a href="contact.html">Contact</a></li></ul></div>
 <div><h4>Products</h4><ul><li><a href="{C['retail']}">Pesa Retail Namibia</a></li><li><a href="{C['hosp']}">RoyalStay Intelligence</a></li><li><a href="{C['pesa_site']}">Pesa website</a></li></ul><h4 style="margin-top:22px">Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms of use</a></li></ul></div>
 <div><h4>Visit and write</h4><p>{C['address']}</p><p><a href="mailto:{C['email']}" style="color:var(--green2)">{C['email']}</a></p></div></div>
@@ -124,7 +124,7 @@ home = f'''
 <p class="lead rv d2">{C['company']} builds software, advises businesses and owns the products that help Namibian businesses run, grow and last.</p>
 <div class="cta rv d2"><a class="btn" href="products.html">Explore our products {sv('arrow')}</a><a class="btn ghost" href="contact.html">Talk to us</a></div>
 <div class="chips rv d3"><span class="chip"><i></i>Software</span><span class="chip r"><i></i>Consultancy</span><span class="chip"><i></i>Intellectual property</span><span class="chip r"><i></i>Training</span></div></div>
-<div class="art rv d1"><img src="img/logo-full-sm.webp" srcset="img/logo-full-sm.webp 768w, img/logo-full.webp 1333w" sizes="(max-width:980px) 90vw, 560px" alt="Mula Pride Technologies CC logo: a red and silver eagle head with circuit lines" width="768" height="680"></div></div></section>
+<div class="art rv d1"><img src="img/logo-full-sm.webp" srcset="img/logo-full-sm.webp 768w, img/logo-full.webp 1333w" sizes="(max-width:980px) 90vw, 560px" alt="Mula Pride Technologies CC logo: a red and silver eagle head with circuit lines" width="768" height="474"></div></div></section>
 <div class="strip" aria-hidden="true"><div class="row">{''.join('<span>%s</span>' % w for w in ['Software','Consultancy','Intellectual property','Training','Support','Made in Namibia','Software','Consultancy','Intellectual property','Training','Support','Made in Namibia'])}</div></div>
 <section><div class="wrap split"><div><span class="eyebrow rv">Who we are</span><h2 class="h2 rv d1">The mother company of a growing family.</h2>
 <p class="lead rv d2">Mula Pride Technologies CC is where ideas become products. We build and look after Pesa Retail Namibia and RoyalStay Intelligence, and we are the home for the companies and products that come next.</p>

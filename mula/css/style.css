@@ -25,7 +25,7 @@ p{ margin:0 0 1em; }
 .hdr{ position:sticky; top:0; z-index:100; background:rgba(5,5,6,.78); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:1px solid var(--line); }
 .hdr .wrap{ display:flex; align-items:center; gap:22px; height:72px; }
 .brand{ display:flex; align-items:center; gap:12px; text-decoration:none; font-family:'Mula Display',sans-serif; font-weight:900; letter-spacing:.02em; }
-.brand img{ width:44px; height:44px; object-fit:cover; border-radius:12px; background:#0b0b0e; }
+.brand img{ width:auto; height:40px; object-fit:contain; }
 .brand b{ font-size:16px; line-height:1; display:block; }
 .brand b i{ font-style:normal; color:#eceef4; } .brand b u{ text-decoration:none; color:var(--red2); }
 .brand small{ display:block; font-size:9.5px; letter-spacing:.34em; color:var(--silver); margin-top:4px; font-weight:700; }
@@ -65,7 +65,7 @@ section{ position:relative; padding:96px 0; }
 .chip i{ display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--green); margin-right:8px; box-shadow:var(--glow-g); }
 .chip.r i{ background:var(--red); box-shadow:var(--glow-r); }
 .hero .art{ position:relative; }
-.hero .art img{ width:100%; max-width:540px; margin-left:auto; display:block; height:auto; mix-blend-mode:screen; filter:saturate(1.05); animation:float 7s ease-in-out infinite; -webkit-mask-image:radial-gradient(ellipse 62% 60% at 50% 50%,#000 62%,transparent 100%); mask-image:radial-gradient(ellipse 62% 60% at 50% 50%,#000 62%,transparent 100%); }
+.hero .art img{ width:100%; max-width:540px; margin-left:auto; display:block; height:auto; filter:saturate(1.05) drop-shadow(0 10px 40px rgba(242,34,46,.25)); animation:float 7s ease-in-out infinite; }
 .hero .art:after{ content:''; position:absolute; inset:12% 8%; background:radial-gradient(closest-side,rgba(242,34,46,.22),transparent); filter:blur(30px); z-index:-1; }
 @keyframes float{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-12px);} }
 .circuit{ position:absolute; left:42%; right:0; top:8%; height:520px; width:58%; opacity:.6; pointer-events:none; z-index:1; -webkit-mask-image:linear-gradient(90deg,transparent,#000 30%); mask-image:linear-gradient(90deg,transparent,#000 30%); }
