@@ -45,7 +45,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261206'  # change when pictures change so phones fetch them again
+IMGV = '20261210'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 
@@ -59,7 +59,7 @@ def page(fname, title, desc, body, extra_head='', og=None):
 <title>{html.escape(title)}</title><meta name="description" content="{html.escape(desc, True)}"><meta name="theme-color" content="#050506"><meta name="color-scheme" content="dark">
 <link rel="canonical" href="{url}"><link rel="icon" href="img/icon-32.png" sizes="32x32"><link rel="icon" href="img/icon-512.png" sizes="512x512"><link rel="apple-touch-icon" href="img/icon-180.png">
 <meta property="og:type" content="website"><meta property="og:site_name" content="{C['company']}"><meta property="og:title" content="{html.escape(title, True)}"><meta property="og:description" content="{html.escape(desc, True)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{C['base']}img/og.jpg">
-<meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="css/style.css"><link rel="preload" href="img/logo-full-sm.webp" as="image">{extra_head}
+<meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="css/style.css?v={IMGV}"><link rel="preload" href="img/logo-full-sm.webp" as="image">{extra_head}
 <script type="application/ld+json">{ld}</script></head>
 <body><a class="skip" href="#main">Skip to the content</a>
 <header class="hdr"><div class="wrap"><a class="brand" href="index.html" aria-label="{C['company']}, home"><img src="img/emblem.webp" alt="" width="65" height="40"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a>
@@ -71,7 +71,7 @@ def page(fname, title, desc, body, extra_head='', og=None):
 <div><h4>Products</h4><ul><li><a href="{C['retail']}">Pesa Retail Namibia</a></li><li><a href="{C['hosp']}">RoyalStay Intelligence</a></li><li><a href="{C['pesa_site']}">Pesa website</a></li></ul><h4 style="margin-top:22px">Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms of use</a></li></ul></div>
 <div><h4>Visit and write</h4><p>{C['address']}</p><p><a href="mailto:{C['email']}" style="color:var(--green2)">{C['email']}</a></p></div></div>
 <div class="fbot"><span>&copy; <span id="yr">{datetime.date.today().year}</span> {C['company']}. All rights reserved.</span><span>{html.escape(C['status'])}</span></div></div></footer>
-<script src="js/main.js" defer></script></body></html>'''
+<script src="js/main.js?v={IMGV}" defer></script></body></html>'''
 
 def cta_band(title='Have an idea, a problem or a business to grow?', text='Tell us what you need. We reply in plain language, with a clear next step and no jargon.', btn='Start the conversation'):
     return f'<section><div class="wrap"><div class="band rv"><h2>{title}</h2><p>{text}</p><a class="btn" href="contact.html">{btn} {sv("arrow")}</a></div></div></section>'
