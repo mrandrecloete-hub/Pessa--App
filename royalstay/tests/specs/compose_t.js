@@ -1,0 +1,25 @@
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,300):'')); if(!c) fail++; };
+(async()=>{
+ const b=await chromium.launch(); const p=await (await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'})).newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await p.goto('http://localhost:8933/index.html'); await p.waitForSelector('#rcCompanyName');
+ await p.fill('#rcCompanyName','Msg'); await p.fill('#rcOwnerPassword','aaaa1111'); await p.fill('#rcOwnerPassword2','aaaa1111'); await p.click('#rcSubmit');
+ await p.waitForSelector('#cnAgree'); await p.click('#cnAgree'); await p.click('#cnAccept'); await p.waitForSelector('.hero-card'); await p.waitForTimeout(3000);
+ await p.evaluate(()=>window.__t.openComposeMessageSheet('all')); await p.waitForSelector('#cmBody'); await p.waitForTimeout(500);
+ await p.screenshot({path:(process.env.PESA_OUT||'/tmp/')+'compose_phone.png'});
+ await p.click('[data-cmk="announcement"]'); await p.fill('#cmTitle','Meeting'); await p.click('[data-tb="b"]');
+ ck('bold button writes bold text', (await p.inputValue('#cmBody'))==='**bold**');
+ await p.fill('#cmBody','**Hi** all https://example.com/a_b_c <img src=x onerror=alert(1)>'); ck('counter counts', /^\d+\/1600$/.test(await p.innerText('#cmBodyN')));
+ await p.setInputFiles('#cmDoc',{name:'list.txt',mimeType:'text/plain',buffer:Buffer.from('hello')}); await p.waitForTimeout(300);
+ await p.check('#cmUrgent'); await p.click('#cmSend'); await p.waitForTimeout(500);
+ const m=await p.evaluate(()=>window.__t.State.messages[0]);
+ ck('saved as urgent announcement with the file', m.kind==='announcement' && m.urgent && m.fileName==='list.txt', m);
+ await p.evaluate(id=>window.__t.openThreadSheet(id), m.id); await p.waitForSelector('.mv-txt');
+ const h=await p.innerHTML('.mv-chat');
+ ck('bold, link and file show', h.includes('<b>Hi</b>') && h.includes('href="https://example.com/a_b_c"') && h.includes('download="list.txt"'), h);
+ ck('typed HTML stays as text', (await p.$('.mv-txt img'))===null);
+ ck('no page errors', errs.length===0, errs);
+ await p.setViewportSize({width:900,height:1000}); await p.evaluate(()=>window.__t.openComposeMessageSheet('all')); await p.waitForTimeout(600); await p.screenshot({path:'/tmp/compose_wide.png'});
+ await p.setViewportSize({width:412,height:915}); await p.waitForTimeout(300); await p.screenshot({path:'/tmp/compose_phone.png'});
+ await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
+})();

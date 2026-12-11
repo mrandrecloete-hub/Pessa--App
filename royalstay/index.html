@@ -1873,6 +1873,8 @@
   .rs-group .drawer-sub{ margin-top:0; margin-bottom:8px; }
   button.drawer-sub.rs-head{ min-height:30px; margin-bottom:0; }
   .rs-group:not(.shut) button.drawer-sub.rs-head{ margin-bottom:8px; }
+/* the assistant button must not cover Send or the microphone in messages */
+body:has(.sheet.mv-full) #agFabBtn, body:has(.sheet.cmx) #agFabBtn { display:none !important; }
 </style>
 
 <div class="authscreen" id="authScreen"></div>
@@ -1983,4 +1985,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.43"></script>
+<script src="app.js?v=2026.11.44"></script>

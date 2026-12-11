@@ -6724,14 +6724,15 @@ var MV_IC = {
 var MV_EMOJI = ['😀','😂','😊','😍','😎','😅','🤔','😢','😡','👍','👌','🙏','👏','🙌','💪','🤝','👋','🔥','💯','✅','❌','⚠️','⭐','🎉','❤️','💰','🛒','📦','🧾','🕒','🚚','📞','📷','🍞','🥩','🥤','🍺','🏪'];
 function msgDur(s){ s = Math.max(0, Math.round(+s || 0)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
 function msgPreview(m){
-  var b = String(m.body||'').trim();
+  var b = msgPlain(m.body).trim();
+  if(m.file && !b && !m.img && !m.audio) return '📎 ' + (m.fileName || tr('File'));
   if(m.mediaGone && !b && !m.img && !m.audio) return (/img/.test(m.mediaGone) ? '📷 ' : '🎤 ')+tr('Removed to save space');
   if(m.img && !b) return '📷 '+tr('Photo');
   if(m.audio && !b) return '🎤 '+tr('Voice message')+' '+msgDur(m.dur);
   return (m.img ? '📷 ' : m.audio ? '🎤 ' : '') + b;
 }
 // ---- keeping chat storage small: photos and voice notes are removed after a while, the words stay ----
-function msgMediaBytes(){ var n = 0; State.messages.forEach(function(m){ if(m.img) n += m.img.length; if(m.audio) n += m.audio.length; }); return Math.round(n * 0.75); }
+function msgMediaBytes(){ var n = 0; State.messages.forEach(function(m){ if(m.img) n += m.img.length; if(m.audio) n += m.audio.length; if(m.file) n += m.file.length; }); return Math.round(n * 0.75); }
 function msgMediaDays(){ var d = State.settings && State.settings.msgMediaDays; return d === 0 ? 0 : (d > 0 ? d : 60); }
 function msgMb(b){ return b < 100*1024 ? Math.max(0, Math.round(b/1024))+' KB' : (b/1048576).toFixed(1)+' MB'; }
 var _msgSwept = false;
@@ -6740,9 +6741,9 @@ function msgSweepMedia(force){
   var days = msgMediaDays(); if(!days) return 0;
   var cutoff = Date.now() - days * 86400000, n = 0;
   State.messages.forEach(function(m){
-    if(!(m.img || m.audio) || new Date(m.createdAt).getTime() > cutoff) return;
+    if(!(m.img || m.audio || m.file) || new Date(m.createdAt).getTime() > cutoff) return;
     n++;
-    refs.messages.doc(m.id).update({ img:'', audio:'', mediaGone:(m.img ? 'img' : '') + (m.audio ? 'audio' : '') });
+    refs.messages.doc(m.id).update({ img:'', audio:'', file:'', mediaGone:(m.img ? 'img' : '') + (m.audio ? 'audio' : '') + (m.file ? 'file' : '') });
   });
   if(n){ syncNowSafe(); try{ logAudit('other','message',null,'Removed photos and voice notes older than '+days+' days from '+n+' messages'); }catch(e){} }
   return n;
@@ -6885,32 +6886,133 @@ function msgCallMenuHtml(userId){
   }
   return h + '</div>';
 }
+/* ---- Send a message: the page drawn to the owner's design ---- */
+var MSG_BODY_MAX = 1600, MSG_PACK_MAX = 800000;   // everything attached to one message must still fit one synced record
+var MSG_KINDS = { message:'Message', instruction:'Instruction', announcement:'Announcement' };
+function msgKindLabel(k){ return tr(MSG_KINDS[k] || 'Message'); }
+function msgPlain(t){ return String(t || '').replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/__([^_\n]+)__/g, '$1').replace(/\*([^*\n]+)\*/g, '$1'); }
+// bold, italic, underline and links. The words are escaped first, and only web addresses become links.
+function msgRich(t){
+  return String(t || '').split(/(https?:\/\/[^\s<>"']+)/g).map(function(p, i){
+    if(i % 2) return '<a href="' + esc(p) + '" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">' + esc(p) + '</a>';
+    return esc(p).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/__([^_\n]+)__/g, '<u>$1</u>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>');
+  }).join('');
+}
+// an attached file is only ever offered as a download, never opened as a page
+function msgFileHtml(x){
+  var m = /^data:[^,]*;base64,([A-Za-z0-9+\/=]+)$/.exec(String(x.file || '')); if(!m) return '';
+  var n = String(x.fileName || 'file').replace(/[\\\/:*?"<>|]+/g, '_').slice(0, 80);
+  return '<a class="mv-file" download="' + esc(n) + '" href="data:application/octet-stream;base64,' + m[1] + '" style="display:flex;gap:6px;align-items:center;color:inherit;text-decoration:underline;margin:4px 0;word-break:break-all;">📎 ' + esc(n) + '</a>';
+}
+function cmxIc(p, fill){ return '<svg viewBox="0 0 24 24" width="22" height="22" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
+var CMX = {
+  people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0Z"/><circle cx="17" cy="9" r="2.8"/><path d="M17.5 14a5 5 0 0 1 4.5 5h-4"/>',
+  send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z"/>', chat:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>',
+  cap:'<path d="M22 9 12 4 2 9l10 5Z"/><path d="M6 11v5c3 3 9 3 12 0v-5M22 9v6"/>', bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
+  tag:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M7.5 7.5h.01"/>', pen:'<path d="M17 3a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5Z"/>',
+  clip:'<path d="m21 11-8.5 8.500a5.500 5.500 0 0 1-7.8-7.8l9-9a3.700 3.700 0 0 1 5.2 5.200l-9 9a1.800 1.800 0 0 1-2.600-2.600L15.500 6"/>',
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14s1.500 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>', image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.500" cy="8.500" r="1.500"/><path d="m21 15-5-5L5 21"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/>', mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>', camera:'<path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="3.500"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>'
+};
+var CMX_CSS = '<style>' +
+  '@media (min-width:700px){.sheet.cmx{max-width:640px !important;width:640px;}}' +
+  '.sheet.cmx{background:linear-gradient(180deg,#04124a,#020a2c 40%,#01061f);border:2px solid #1668ff;box-shadow:0 0 22px rgba(22,104,255,.65),inset 0 0 30px rgba(22,104,255,.25);color:#fff;}' +
+  '.cmx .cmx-hd{margin:2px 0 14px;padding:0 0 12px;border-bottom:1px solid #1668ff;box-shadow:0 6px 10px -8px #3d8bff;}' +
+  '.cmx .cmx-hd h2{font-family:Inter,system-ui,sans-serif;margin:0;font-size:30px;font-weight:800;color:#fff;line-height:1.15;}.cmx .cmx-hd h2 b{color:#3cc4ff;}.cmx .cmx-hd p{margin:4px 0 0;color:#66d4ff;font-size:15px;}' +
+  '.cmx .cmx-bell{position:absolute;right:62px;top:16px;width:40px;height:40px;border-radius:12px;border:1px solid #3d7dff;background:#0a1d5e;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;}' +
+  '.cmx .cmx-l{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14.5px;margin:14px 0 7px;color:#fff;}.cmx .cmx-l svg{color:#35a7ff;}.cmx .cmx-l em{font-style:normal;color:#8fd8ff;}' +
+  '.cmx .cmx-box{display:flex;align-items:center;gap:10px;border:1px solid #2f7bff;border-radius:16px;background:#0a1a55;padding:0 14px;box-shadow:inset 0 0 14px rgba(47,123,255,.25);}' +
+  '.cmx .cmx-box>svg{color:#35a7ff;flex:none;}.cmx .cmx-box select,.cmx .cmx-box input{flex:1;min-width:0;width:100%;border:0;background:transparent !important;border:0 !important;color:#fff;font:inherit;font-size:16px;padding:14px 0;box-shadow:none !important;outline:0;}' +
+  '.cmx select option{background:#0a1a55;color:#fff;}.cmx ::placeholder{color:#6aa4ff;opacity:1;}.cmx .cmx-n{font-size:13px;color:#8fd8ff;white-space:nowrap;}' +
+  '.cmx .cmx-box:focus-within,.cmx .cmx-ed:focus-within{border-color:#4fd2ff;}' +
+  '.cmx .cmx-types{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}.cmx .cmx-atts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}' +
+  '.cmx .cmx-b{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:8px;border-radius:14px;border:1px solid #2f62d8;background:#0c1e60;color:#fff;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;text-align:center;}' +
+  '.cmx .cmx-atts .cmx-b svg{color:#35b4ff;}.cmx .cmx-b.active,.cmx .cmx-b.rec{background:linear-gradient(180deg,#1b6bff,#0538d8);border-color:#6fd0ff;box-shadow:0 0 16px rgba(40,120,255,.9);}.cmx .cmx-b.rec svg{color:#fff;}' +
+  '.cmx .cmx-ed{border:1px solid #2f7bff;border-radius:16px;background:#0a1a55;overflow:hidden;}' +
+  '.cmx .cmx-ed textarea{display:block;width:100%;border:0;border-radius:0;background:transparent !important;color:#fff;font:inherit;font-size:16px;padding:14px;resize:vertical;min-height:108px;box-shadow:none;outline:0;}' +
+  '.cmx .cmx-bar{display:flex;align-items:center;flex-wrap:wrap;gap:2px;border-top:1px solid #2a56b8;padding:5px 8px;}' +
+  '.cmx .cmx-bar button{width:36px;height:36px;border:0;background:transparent;color:#fff;font:inherit;font-size:19px;font-weight:800;cursor:pointer;border-radius:8px;display:flex;align-items:center;justify-content:center;}' +
+  '.cmx .cmx-bar button:hover{background:#15308a;}.cmx .cmx-bar i.sep{width:1px;height:22px;background:#4a7be0;margin:0 6px;}.cmx .cmx-bar .cmx-n{margin-left:auto;}' +
+  '.cmx .cmx-emo{display:flex;flex-wrap:wrap;gap:4px;padding:4px 8px 8px;}.cmx .cmx-emo[hidden]{display:none;}' +
+  '.cmx .cmx-urg{display:flex;align-items:center;gap:10px;margin:16px 0;font-weight:700;}.cmx .cmx-info{width:26px;height:26px;border-radius:50%;border:2px solid #35a7ff;background:transparent;color:#35a7ff;font-weight:800;cursor:pointer;padding:0;}' +
+  '.cmx .cmx-sw{margin-left:auto;position:relative;width:66px;height:34px;flex:none;}.cmx .cmx-sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;z-index:1;}' +
+  '.cmx .cmx-sw span{position:absolute;inset:0;border-radius:20px;background:#27335f;}.cmx .cmx-sw span:after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;}' +
+  '.cmx .cmx-sw input:checked+span{background:#ff1747;box-shadow:0 0 14px rgba(255,23,71,.8);}.cmx .cmx-sw input:checked+span:after{left:35px;}.cmx .cmx-sw input:focus-visible+span{outline:2px solid #fff;}' +
+  '.cmx .cmx-go{display:grid;grid-template-columns:1fr 1.2fr;gap:14px;}.cmx .cmx-go .cmx-b{min-height:60px;font-size:17px;border-radius:18px;}' +
+  '.cmx .cmx-go .cmx-send{background:linear-gradient(180deg,#12d6ff,#0a66ff);border-color:#8fe9ff;color:#001033;box-shadow:0 0 18px rgba(20,170,255,.9);}' +
+  '.cmx .cmx-atts .cmx-b{white-space:nowrap;font-size:13px;}@media (max-width:640px){.cmx .cmx-atts{grid-template-columns:1fr 1fr;}}' +
+  '@media (max-width:520px){.cmx .cmx-types .cmx-b{flex-direction:column;gap:3px;font-size:12.5px;}.cmx .cmx-hd h2{font-size:26px;}}' +
+  '</style>';
 function openComposeMessageSheet(to){
   var staff = staffList().filter(function(u){ return u.active !== false; });
-  var html = '<div class="sheet-head"><h2>'+tr('Send a message')+'</h2></div>' +
-    '<div class="field"><label>'+tr('To')+'</label><select id="cmTo"><option value="all">'+tr('All employees')+' ('+staff.length+')</option>'+staff.map(function(u){ return '<option value="'+u.id+'"'+(u.id===to?' selected':'')+'>'+esc(u.name)+' · '+esc(tr(ROLE_LABELS[u.role]||u.role))+'</option>'; }).join('')+'</select></div>' +
-    '<div class="field"><label>'+tr('Type')+'</label><div class="segbtns"><button type="button" class="segbtn active" data-cmk="message">'+tr('Message')+'</button><button type="button" class="segbtn" data-cmk="instruction">'+tr('Instruction')+'</button></div></div>' +
-    '<div class="field"><label>'+tr('Subject (optional)')+'</label><input id="cmTitle" maxlength="80"></div>' +
-    '<div class="field"><label>'+tr('Message')+'</label><textarea id="cmBody" rows="4" style="width:100%;" placeholder="'+tr('e.g. Please count the bread before closing today.')+'"></textarea></div>' +
-    '<div class="field"><label>'+tr('Attach')+'</label><div class="mv-att"><button type="button" class="btn btn-ghost" id="cmPhoto">'+MV_IC.image+' '+tr('Photo')+'</button>'+(MsgRec.supported() ? '<button type="button" class="btn btn-ghost" id="cmVoice">'+MV_IC.mic+' <span>'+tr('Voice note')+'</span></button>' : '')+'</div><input type="file" id="cmFile" accept="image/*" hidden><div id="cmAtt"></div></div>' +
-    '<div class="field"><label><input type="checkbox" id="cmUrgent" style="width:auto;margin-right:8px;">'+tr('Urgent')+'</label></div>' +
-    '<div class="actions"><button class="btn btn-ghost btn-block" id="cmCancel" type="button">'+tr('Cancel')+'</button><button class="btn btn-primary btn-block" id="cmSend" type="button">'+tr('Send')+'</button></div>';
-  var ov = openSheet(html), kind = 'message', img = null, aud = null, recording = false;
+  var lab = function(ic, text, extra){ return '<div class="cmx-l">' + cmxIc(CMX[ic]) + '<span>' + tr(text) + (extra || '') + '</span></div>'; };
+  var kb = function(k, ic){ return '<button type="button" class="cmx-b' + (k === 'message' ? ' active' : '') + '" data-cmk="' + k + '" aria-pressed="' + (k === 'message') + '">' + cmxIc(CMX[ic]) + '<span>' + msgKindLabel(k) + '</span></button>'; };
+  var ab = function(id, ic, text){ return '<button type="button" class="cmx-b" id="' + id + '">' + cmxIc(CMX[ic]) + '<span>' + tr(text) + '</span></button>'; };
+  var tb = function(act, label, inner){ return '<button type="button" data-tb="' + act + '" aria-label="' + esc(tr(label)) + '" title="' + esc(tr(label)) + '">' + inner + '</button>'; };
+  var html = CMX_CSS + '<button type="button" class="cmx-bell" id="cmBell" aria-label="' + esc(tr('Messages')) + '">' + cmxIc(CMX.bell) + '</button>' +
+    '<div class="cmx-hd"><h2>' + tr('Send a') + ' <b>' + tr('message') + '</b></h2><p>' + tr('Reach your employees instantly') + '</p></div>' +
+    lab('people', 'To') + '<div class="cmx-box">' + cmxIc(CMX.people) + '<select id="cmTo"><option value="all">'+tr('All employees')+' ('+staff.length+')</option>'+staff.map(function(u){ return '<option value="'+u.id+'"'+(u.id===to?' selected':'')+'>'+esc(u.name)+' · '+esc(tr(ROLE_LABELS[u.role]||u.role))+'</option>'; }).join('')+'</select></div>' +
+    lab('send', 'Message Type') + '<div class="cmx-types">' + kb('message', 'chat') + kb('instruction', 'cap') + kb('announcement', 'bell') + '</div>' +
+    lab('tag', 'Subject (optional)') + '<div class="cmx-box"><input id="cmTitle" maxlength="100" placeholder="' + esc(tr('Enter a subject...')) + '"><span class="cmx-n" id="cmTitleN">0/100</span></div>' +
+    lab('pen', 'Message') + '<div class="cmx-ed"><textarea id="cmBody" rows="4" maxlength="' + MSG_BODY_MAX + '" placeholder="' + esc(tr('Type your message here...')) + '"></textarea>' +
+      '<div class="cmx-bar">' + tb('b', 'Bold', '<b>B</b>') + tb('i', 'Italic', '<i>I</i>') + tb('u', 'Underline', '<u>U</u>') + '<i class="sep"></i>' + tb('emoji', 'Emoji', cmxIc(CMX.smile)) + tb('photo', 'Add Photo', cmxIc(CMX.image)) + tb('file', 'Attach File', cmxIc(CMX.clip)) + tb('link', 'Add a link', cmxIc(CMX.link)) + '<i class="sep"></i><span class="cmx-n" id="cmBodyN">0/' + MSG_BODY_MAX + '</span></div>' +
+      '<div class="cmx-emo cmx-bar" id="cmEmo" hidden>' + ['😀','😊','👍','🙏','👏','🎉','✅','⚠️','❗','🔥','🛏️','🧹','🍽️','🔧','⏰','📌'].map(function(e){ return '<button type="button" data-emo="' + e + '">' + e + '</button>'; }).join('') + '</div></div>' +
+    lab('clip', 'Attachments', ' <em>(' + tr('Optional') + ')</em>') + '<div class="cmx-atts">' + ab('cmPhoto', 'image', 'Add Photo') + (MsgRec.supported() ? ab('cmVoice', 'mic', 'Voice Note') : '') + ab('cmAttach', 'file', 'Attach File') + ab('cmTake', 'camera', 'Take Photo') + '</div>' +
+    '<input type="file" id="cmFile" accept="image/*" hidden><input type="file" id="cmCam" accept="image/*" capture="environment" hidden><input type="file" id="cmDoc" hidden><div id="cmAtt"></div>' +
+    '<div class="cmx-urg"><span aria-hidden="true" style="font-size:26px;">🔥</span><label for="cmUrgent" style="margin:0;color:#fff;font-size:15px;">' + tr('Mark as Urgent') + '</label><button type="button" class="cmx-info" id="cmInfo" aria-label="' + esc(tr('What does urgent do?')) + '">i</button><span class="cmx-sw"><input type="checkbox" id="cmUrgent" role="switch"><span></span></span></div>' +
+    '<div class="cmx-go"><button class="cmx-b" id="cmCancel" type="button">' + cmxIc(CMX.x) + '<span>' + tr('Cancel') + '</span></button><button class="cmx-b cmx-send" id="cmSend" type="button">' + cmxIc(CMX.send) + '<span>' + tr('Send Message') + '</span></button></div>';
+  var ov = openSheet(html), kind = 'message', img = null, aud = null, doc1 = null, recording = false;
+  ov.querySelector('.sheet').classList.add('cmx');
+  var body = ov.querySelector('#cmBody'), title = ov.querySelector('#cmTitle');
+  function count(){ ov.querySelector('#cmBodyN').textContent = body.value.length + '/' + MSG_BODY_MAX; ov.querySelector('#cmTitleN').textContent = title.value.length + '/100'; }
+  body.addEventListener('input', count); title.addEventListener('input', count);
+  function insert(before, after, sample){
+    var a = body.selectionStart, b = body.selectionEnd, sel = body.value.slice(a, b) || sample;
+    if(body.value.length - (b - a) + before.length + sel.length + after.length > MSG_BODY_MAX){ toast(tr('The message is full')); return; }
+    body.setRangeText(before + sel + after, a, b); body.focus(); body.setSelectionRange(a + before.length, a + before.length + sel.length); count();
+  }
+  ov.querySelectorAll('[data-tb]').forEach(function(x){ x.addEventListener('click', function(){
+    var k = x.getAttribute('data-tb');
+    if(k === 'b') insert('**', '**', tr('bold'));
+    else if(k === 'i') insert('*', '*', tr('italic'));
+    else if(k === 'u') insert('__', '__', tr('underline'));
+    else if(k === 'link') insert('', '', 'https://');
+    else if(k === 'emoji'){ var e = ov.querySelector('#cmEmo'); e.hidden = !e.hidden; }
+    else if(k === 'photo') ov.querySelector('#cmFile').click();
+    else ov.querySelector('#cmDoc').click();
+  }); });
+  ov.querySelectorAll('[data-emo]').forEach(function(x){ x.addEventListener('click', function(){ var a = body.selectionEnd; body.setSelectionRange(a, a); insert('', '', x.getAttribute('data-emo')); body.setSelectionRange(body.selectionEnd, body.selectionEnd); }); });
+  ov.querySelector('#cmBell').addEventListener('click', function(){ MsgRec.cancel(); openInboxSheet(); });
+  ov.querySelector('#cmInfo').addEventListener('click', function(){ toast(tr('Urgent messages are clearly marked as urgent for the person who receives them.')); });
+  ov.querySelector('#cmTake').addEventListener('click', function(){ ov.querySelector('#cmCam').click(); });
+  ov.querySelector('#cmAttach').addEventListener('click', function(){ ov.querySelector('#cmDoc').click(); });
+  function fits(len, slot){
+    var other = (slot !== 'img' && img ? img.dataUrl.length : 0) + (slot !== 'aud' && aud ? aud.url.length : 0) + (slot !== 'doc' && doc1 ? doc1.url.length : 0);
+    if(len + other > MSG_PACK_MAX){ toast(tr('That is too big to send. Use a smaller file, or remove another attachment.')); return false; }
+    return true;
+  }
+  ov.querySelector('#cmDoc').addEventListener('change', function(){
+    var f = this.files && this.files[0]; this.value = ''; if(!f) return;
+    if(f.size > MSG_PACK_MAX * 0.74){ toast(tr('That file is too big. Choose one under 500 KB.')); return; }
+    msgBlobToDataUrl(f).then(function(u){ if(!fits(u.length, 'doc')) return; doc1 = { url:u, name:f.name, size:f.size }; att(); }, function(){ toast(tr('Could not read that file.')); });
+  });
   function att(){
     var h = '';
     if(img) h += '<div class="mv-pend"><img src="'+esc(safeImg(img.dataUrl))+'" alt=""><span>'+tr('Photo')+' · '+Math.round(img.dataUrl.length*0.75/1024)+' KB</span><button type="button" class="mv-ib dark" data-rm="img" aria-label="'+tr('Remove')+'">'+MV_IC.x+'</button></div>';
     if(aud) h += '<div class="mv-pend"><audio controls src="'+esc(safeAudio(aud.url))+'" style="flex:1;min-width:0;height:36px;"></audio><button type="button" class="mv-ib dark" data-rm="aud" aria-label="'+tr('Remove')+'">'+MV_IC.x+'</button></div>';
+    if(doc1) h += '<div class="mv-pend"><span style="flex:1;min-width:0;word-break:break-all;">📎 '+esc(doc1.name)+' · '+msgMb(doc1.size)+'</span><button type="button" class="mv-ib dark" data-rm="doc" aria-label="'+tr('Remove')+'">'+MV_IC.x+'</button></div>';
     var box = ov.querySelector('#cmAtt'); box.innerHTML = h;
-    box.querySelectorAll('[data-rm]').forEach(function(b){ b.addEventListener('click', function(){ if(b.getAttribute('data-rm') === 'img') img = null; else aud = null; att(); }); });
+    box.querySelectorAll('[data-rm]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-rm'); if(k === 'img') img = null; else if(k === 'aud') aud = null; else doc1 = null; att(); }); });
   }
-  ov.querySelectorAll('[data-cmk]').forEach(function(b){ b.addEventListener('click', function(){ kind = b.getAttribute('data-cmk'); ov.querySelectorAll('[data-cmk]').forEach(function(x){ x.classList.toggle('active', x===b); }); }); });
+  ov.querySelectorAll('[data-cmk]').forEach(function(b){ b.addEventListener('click', function(){ kind = b.getAttribute('data-cmk'); ov.querySelectorAll('[data-cmk]').forEach(function(x){ x.classList.toggle('active', x===b); x.setAttribute('aria-pressed', x===b); }); }); });
   ov.querySelector('#cmCancel').addEventListener('click', function(){ MsgRec.cancel(); closeModal(); });
   ov.querySelector('#cmPhoto').addEventListener('click', function(){ ov.querySelector('#cmFile').click(); });
-  ov.querySelector('#cmFile').addEventListener('change', function(){
-    var f = this.files && this.files[0]; if(!f) return;
+  ['#cmFile','#cmCam'].forEach(function(sel){ ov.querySelector(sel).addEventListener('change', function(){
+    var f = this.files && this.files[0]; this.value = ''; if(!f) return;
     if(!/^image\//.test(f.type)){ toast(tr('Choose a photo.')); return; }
-    msgCompressImage(f).then(function(r){ img = r; att(); }, function(){ toast(tr('Could not read that photo.')); });
-  });
+    msgCompressImage(f).then(function(r){ if(!fits(r.dataUrl.length, 'img')) return; img = r; att(); }, function(){ toast(tr('Could not read that photo.')); });
+  }); });
   var vb = ov.querySelector('#cmVoice');
   function stopVoice(){
     return MsgRec.stop().then(function(rec){
@@ -6919,6 +7021,7 @@ function openComposeMessageSheet(to){
       if(rec.dur < 1){ toast(tr('That was too short. Try again.')); return; }
       return msgBlobToDataUrl(rec.blob).then(function(u){
         if(u.length > MSG_AUDIO_MAX){ toast(tr('That voice note is too long to send. Keep it under 2 minutes.')); return; }
+        if(!fits(u.length, 'aud')) return;
         aud = { url:u, dur:Math.round(rec.dur) }; att();
       });
     });
@@ -6934,14 +7037,15 @@ function openComposeMessageSheet(to){
   });
   ov.querySelector('#cmSend').addEventListener('click', function(){
     if(recording){ toast(tr('Stop the recording first')); return; }
-    var body = ov.querySelector('#cmBody').value.trim(); if(!body && !img && !aud){ toast(tr('Type a message')); return; }
+    var text = body.value.trim(); if(!text && !img && !aud && !doc1){ toast(tr('Type a message')); return; }
     var toV = ov.querySelector('#cmTo').value, tu = State.users.find(function(x){ return x.id === toV; });
     var doc = { to:toV, toName: tu ? tu.name : 'All employees', fromId:State.session.userId, fromName:State.session.name, kind:kind, urgent:ov.querySelector('#cmUrgent').checked,
-      title:ov.querySelector('#cmTitle').value.trim(), body:body, readBy:{}, createdAt:new Date().toISOString() };
+      title:title.value.trim(), body:text, readBy:{}, createdAt:new Date().toISOString() };
     if(img){ doc.img = img.dataUrl; doc.imgW = img.w; doc.imgH = img.h; }
     if(aud){ doc.audio = aud.url; doc.dur = aud.dur; }
+    if(doc1){ doc.file = doc1.url; doc.fileName = doc1.name; }
     refs.messages.add(doc);
-    logAudit('other','message',null,(kind==='instruction'?'Instruction':'Message')+' sent to '+(tu?tu.name:'all employees'));
+    logAudit('other','message',null,MSG_KINDS[kind]+' sent to '+(tu?tu.name:'all employees'));
     syncNowSafe(); closeModal(); toast(tr('Message sent'));
   });
 }
@@ -6950,7 +7054,7 @@ function openSentMessagesSheet(){
   var list = State.messages.slice(0,60);
   var html = '<div class="sheet-head"><h2>'+tr('Sent messages')+'</h2></div>' + (list.length ? '<div class="rowlist">'+list.map(function(m){
     var reads = Object.keys(m.readBy||{}).length, of = m.to === 'all' ? staffN : 1;
-    return '<div class="row"><div class="main"><div class="title">'+(m.urgent?'⚠ ':'')+esc(m.title||msgPreview(m).slice(0,40))+'</div><div class="sub">'+esc(tr(m.kind==='instruction'?'Instruction':'Message'))+' · '+tr('To')+' '+esc(m.to==='all'?tr('All employees'):m.toName)+' · '+esc(fmtDateTime(m.createdAt))+'</div><div class="sub">'+tr('Read by')+' '+reads+' / '+of+(reads?' ('+esc(Object.keys(m.readBy).map(function(id){ var u = State.users.find(function(x){ return x.id===id; }); return u?u.name:'?'; }).join(', '))+')':'')+'</div></div></div>';
+    return '<div class="row"><div class="main"><div class="title">'+(m.urgent?'⚠ ':'')+esc(m.title||msgPreview(m).slice(0,40))+'</div><div class="sub">'+esc(msgKindLabel(m.kind))+' · '+tr('To')+' '+esc(m.to==='all'?tr('All employees'):m.toName)+' · '+esc(fmtDateTime(m.createdAt))+'</div><div class="sub">'+tr('Read by')+' '+reads+' / '+of+(reads?' ('+esc(Object.keys(m.readBy).map(function(id){ var u = State.users.find(function(x){ return x.id===id; }); return u?u.name:'?'; }).join(', '))+')':'')+'</div></div></div>';
   }).join('')+'</div>' : '<div class="empty" style="padding:14px 0;">'+tr('No messages sent yet.')+'</div>') +
     '<div class="actions"><button class="btn btn-primary btn-block" id="smNew" type="button">'+tr('Send a message')+'</button></div>';
   var ov = openSheet(html); ov.querySelector('#smNew').addEventListener('click', function(){ openComposeMessageSheet('all'); });
@@ -7026,7 +7130,7 @@ function openInboxSheet(){
       var prev = (mine ? tr('You')+': ' : (l.fromId !== r.fromId || l.threadId ? l.fromName+': ' : '')) + msgPreview(l);
       return '<div class="mv-cardwrap"><span class="tick mv-tick" data-mtick="'+r.id+'" role="checkbox" aria-checked="false" aria-label="'+tr('Select')+'"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><button type="button" class="mv-card'+(t.unread?' unread':'')+'" data-thread="'+r.id+'">' + msgAvatar(other, r.fromId === me && r.to === 'all' ? 'all' : '') +
         '<div class="mv-main"><div class="mv-top"><span class="mv-name">'+esc(other)+'</span><span class="mv-time">'+esc(msgTime(l.createdAt))+'</span></div>' +
-        '<div class="mv-title">'+(r.urgent?'<span class="mv-pill urgent">'+tr('Urgent')+'</span>':'')+(r.kind==='instruction'?'<span class="mv-pill inst">'+tr('Instruction')+'</span>':'')+esc(r.title || '')+'</div>' +
+        '<div class="mv-title">'+(r.urgent?'<span class="mv-pill urgent">'+tr('Urgent')+'</span>':'')+(r.kind==='instruction'||r.kind==='announcement'?'<span class="mv-pill inst">'+msgKindLabel(r.kind)+'</span>':'')+esc(r.title || '')+'</div>' +
         '<div class="mv-prev">'+esc(prev.slice(0,110))+'</div></div>' +
         (t.unread ? '<span class="mv-badge">'+t.unread+'</span>' : '') + '</button></div>';
     }).join('') : '<div class="mv-empty"><div class="e">💬</div><div class="t">'+tr('No messages yet.')+'</div>'+(canSend ? '<div class="s">'+tr('Send a message or instruction to your team.')+'</div>' : '<div class="s">'+tr('Messages from your employer will show here.')+'</div>')+'</div>') + '</div></div>' +
@@ -7086,7 +7190,7 @@ function openThreadSheet(rootId){
     var reads = Object.keys(r.readBy||{}).length, of = r.to === 'all' ? staffN : 1;
     var other = iAmSender ? (r.to === 'all' ? tr('All employees') : r.toName) : r.fromName;
     top.innerHTML = '<div class="mv-bar"><button type="button" class="mv-ib" id="mvBack" aria-label="'+tr('Back')+'">‹</button>' + msgAvatar(other, iAmSender && r.to === 'all' ? 'all' : '') +
-      '<div class="mv-main"><div class="mv-name">'+esc(other)+'</div><div class="mv-sub">'+(r.urgent?'⚠ '+tr('Urgent')+' · ':'')+esc(tr(r.kind==='instruction'?'Instruction':'Message'))+(iAmSender ? ' · '+tr('Read by')+' '+reads+' / '+of : '')+'</div></div>' +
+      '<div class="mv-main"><div class="mv-name">'+esc(other)+'</div><div class="mv-sub">'+(r.urgent?'⚠ '+tr('Urgent')+' · ':'')+esc(msgKindLabel(r.kind))+(iAmSender ? ' · '+tr('Read by')+' '+reads+' / '+of : '')+'</div></div>' +
       (otherId ? '<button type="button" class="mv-ib" id="mvCall" aria-label="'+tr('Call')+'">'+MV_IC.phone+'</button>' : '') +
       '<button type="button" class="mv-ib'+(selMode?' on':'')+'" id="mvTrash" aria-label="'+tr('Select messages to delete')+'">'+ICONS.trash+'</button></div>' +
       (selMode ? '<div class="tickbar"><span class="tc"><b>'+Object.keys(bsel).length+'</b> '+tr('selected')+'</span><button class="btn btn-ghost" type="button" id="mvAll">'+tr('Select all')+'</button><button class="btn btn-ghost" type="button" id="mvNone">'+tr('Deselect all')+'</button><button class="btn btn-danger" type="button" id="mvDelSel"'+(Object.keys(bsel).length?'':' disabled')+'>'+ICONS.trash+' '+tr('Delete')+'</button></div>' : '') +
@@ -7097,8 +7201,8 @@ function openThreadSheet(rootId){
       if(day !== lastDay){ lastDay = day; sep = '<div class="mv-day">'+esc(msgDayLabel(x.createdAt))+'</div>'; }
       var media = !!(x.img || x.audio);
       return sep + '<div class="mv-row'+(mine?' me':'')+'">'+(selMode ? '<span class="tick mv-tick'+(bsel[x.id]?' on':'')+'" data-btick="'+x.id+'" role="checkbox" aria-checked="'+(!!bsel[x.id])+'"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '')+(mine?'':msgAvatar(x.fromName))+'<div class="mv-bub'+(mine?' me':'')+(x.kind==='instruction'?' inst':'')+(media?' media':'')+'">' + (mine?'':'<div class="mv-who">'+esc(x.fromName)+'</div>') +
-        (x.img ? '<img class="mv-img" data-lb="'+x.id+'" src="'+esc(safeImg(x.img))+'" alt="'+tr('Photo')+'"'+(x.imgW && x.imgH ? ' width="'+x.imgW+'" height="'+x.imgH+'"' : '')+'>' : '') + (x.audio ? msgVoiceHtml(x) : '') + (x.mediaGone && !x.img && !x.audio ? '<div class="mv-gone">'+(/img/.test(x.mediaGone) ? '📷 '+tr('Photo removed to save space') : '🎤 '+tr('Voice note removed to save space'))+'</div>' : '') +
-        (x.body ? '<div class="mv-txt">'+esc(x.body)+'</div>' : '') + '<div class="mv-meta">'+esc(msgTime(x.createdAt))+ticks(x)+'</div></div></div>';
+        (x.img ? '<img class="mv-img" data-lb="'+x.id+'" src="'+esc(safeImg(x.img))+'" alt="'+tr('Photo')+'"'+(x.imgW && x.imgH ? ' width="'+x.imgW+'" height="'+x.imgH+'"' : '')+'>' : '') + (x.audio ? msgVoiceHtml(x) : '') + (x.file ? msgFileHtml(x) : '') + (x.mediaGone && !x.img && !x.audio && !x.file ? '<div class="mv-gone">'+(/img/.test(x.mediaGone) ? '📷 '+tr('Photo removed to save space') : '🎤 '+tr('Voice note removed to save space'))+'</div>' : '') +
+        (x.body ? '<div class="mv-txt">'+msgRich(x.body)+'</div>' : '') + '<div class="mv-meta">'+esc(msgTime(x.createdAt))+ticks(x)+'</div></div></div>';
     }).join('');
     if(first || near || t.items.length !== lastN) chat.scrollTop = chat.scrollHeight;
     lastN = t.items.length;
@@ -20241,7 +20345,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.43';
+var APP_VERSION = '2026.11.44';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20550,6 +20654,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.44', items:[
+    'Send a message has a new look, with announcements, bold, italic and underline, emoji, links, file attachments and taking a photo.'
+  ] },
   { v:'2026.11.43', items:[
     'Account has its own picture icon in the menu.'
   ] },
