@@ -47,7 +47,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261211l'  # change when pictures change so phones fetch them again
+IMGV = '20261211m'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 
@@ -180,13 +180,20 @@ about = f'''
 
 # ---------------------------------------------------------------- services
 
+def svc_art(key, vis):
+    # a picture in img/svc-<key>.webp replaces the drawing for that service
+    if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img', 'svc-%s.webp' % key)):
+        return VIS[vis]()
+    alt = {'websites': 'Illustration of a lodge website on a laptop and the same site on a phone'}.get(key, '')
+    return '<img class="vis" src="img/svc-%s.webp" alt="%s" width="1200" height="800" loading="lazy">' % (key, alt)
+
 def svc_block(i, row):
     key, eb, title, intro, items, good, vis = row
     big = i < 3
     li = ''.join('<li>%s</li>' % x for x in items)
     return ('<section id="%s" class="svc%s"><div class="wrap svc-grid %s"><div class="svc-text"><span class="eyebrow rv">%s</span><h2 class="h2 rv d1">%s</h2><p class="lead rv d2">%s</p>'
             '<ul class="tick rv d2">%s</ul><p class="good rv d3"><b>Good for:</b> %s</p><a class="btn %s rv d3" href="contact.html">Talk to us about this %s</a></div>'
-            '<div class="svc-art rv d1"><div class="frame">%s</div></div></div></section>') % (key, ' big' if big else '', 'flip' if i % 2 else '', eb, title, intro, li, good, '' if big else 'ghost', sv('arrow'), VIS[vis]())
+            '<div class="svc-art rv d1"><div class="frame">%s</div></div></div></section>') % (key, ' big' if big else '', 'flip' if i % 2 else '', eb, title, intro, li, good, '' if big else 'ghost', sv('arrow'), svc_art(key, vis))
 svc_chips = '<section class="chipnav"><div class="wrap"><div class="jump rv">' + ''.join('<a href="#%s">%s</a>' % (r[0], r[1]) for r in svc_more) + '</div></div></section>'
 svc_sections = ''.join(svc_block(i, r) for i, r in enumerate(svc_more))
 engage = [('Project', 'A clear scope, a fixed price and a delivery date, for a defined piece of work.'), ('Retainer', 'A monthly arrangement for support, updates and advice when you need us regularly.'), ('Licence', 'Use our ready made products under a licence, with setup and training included.')]
