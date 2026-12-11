@@ -11,6 +11,7 @@ CONFIG = dict(
     address='Unit 30, La Rene Complex, Kleine Kuppe, Windhoek, Namibia',
     base='https://pesanamibia.abrdns.com/mula/',
     retail='https://pesanamibia.abrdns.com/', hosp='https://pesanamibia.abrdns.com/royalstay/', pesa_site='https://pesanamibia.abrdns.com/site/',
+    whatsapp='264836768512', whatsapp_show='+264 83 676 8512',
     regno='CC/2026/14761',                             # as shown on the BIPA business name search
     status='Registered with BIPA as a Close Corporation. Registration number CC/2026/14761, registered on 7 December 2026.',
 )
@@ -45,7 +46,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261211b'  # change when pictures change so phones fetch them again
+IMGV = '20261211c'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 
@@ -65,6 +66,7 @@ def page(fname, title, desc, body, extra_head='', og=None):
 <header class="hdr"><div class="wrap"><a class="brand" href="index.html" aria-label="{C['company']}, home"><img src="img/emblem.webp" alt="" width="65" height="40"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a>
 <nav class="nav" id="nav" aria-label="Main">{nav}</nav><a class="btn sm" href="contact.html">Talk to us</a><button class="burger" aria-label="Open the menu" aria-expanded="false" aria-controls="nav"><span></span></button></div></header>
 <main id="main">{body}</main>
+<a class="wa" href="https://wa.me/{C['whatsapp']}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.6-4.8A9 9 0 1 1 8 19.5z"/><path d="M8.8 8.2c.3-.6 1-.5 1.3.1l.7 1.6-.7.9c.7 1.5 1.8 2.6 3.2 3.2l.8-.8 1.7.8c.5.3.3 1.4-.6 1.8-2.6 1-7.4-3.700-6.4-7.600z"/></svg><span>WhatsApp</span></a>
 <footer><div class="wrap"><div class="fgrid">
 <div><a class="brand" href="index.html"><img src="img/emblem.webp" alt="" width="65" height="40"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a><p style="margin-top:18px;max-width:34ch">The home of the Pesa family of products, and of the companies and ideas still to come. Proudly Namibian.</p></div>
 <div><h4>Company</h4><ul><li><a href="about.html">About us</a></li><li><a href="services.html">Services</a></li><li><a href="products.html">Products</a></li><li><a href="documents.html">Documents</a></li><li><a href="contact.html">Contact</a></li></ul></div>
@@ -214,7 +216,7 @@ products_page = f'''
 contact_page = f'''
 <section class="phero"><div class="wrap"><div class="crumbs"><a href="index.html">Home</a> / Contact</div><span class="eyebrow">Contact</span><h1>Let us talk.</h1><p class="lead">Tell us about your business, your idea or your problem. We read every message.</p></div></section>
 <section><div class="wrap contact"><div><h2 class="h2" style="font-size:32px">Get in touch.</h2><p class="lead" style="font-size:17px">Write to us, or fill in the form and your own email app opens with the message ready to send.</p>
-<div class="clist"><div class="citem">{ic('mail')}<div><b>Email</b><a href="mailto:{C['email']}">{C['email']}</a></div></div><div class="citem">{ic('pin','g')}<div><b>Office</b><span>{C['address']}</span></div></div><div class="citem">{ic('layers')}<div><b>Our products</b><span><a href="{C['retail']}">Pesa Retail Namibia</a> and <a href="{C['hosp']}">RoyalStay Intelligence</a></span></div></div></div></div>
+<div class="clist"><div class="citem">{ic('chat','g')}<div><b>WhatsApp</b><a href="https://wa.me/{C['whatsapp']}" target="_blank" rel="noopener">{C['whatsapp_show']}</a></div></div><div class="citem">{ic('mail')}<div><b>Email</b><a href="mailto:{C['email']}">{C['email']}</a></div></div><div class="citem">{ic('pin','g')}<div><b>Office</b><span>{C['address']}</span></div></div><div class="citem">{ic('layers')}<div><b>Our products</b><span><a href="{C['retail']}">Pesa Retail Namibia</a> and <a href="{C['hosp']}">RoyalStay Intelligence</a></span></div></div></div></div>
 <div class="panel"><form id="contactForm" novalidate><div class="f2"><div><label for="cfName">Your name</label><input id="cfName" autocomplete="name" required></div><div><label for="cfMail">Your email</label><input id="cfMail" type="email" autocomplete="email" required></div></div>
 <div class="f2"><div><label for="cfPhone">Phone (optional)</label><input id="cfPhone" type="tel" autocomplete="tel"></div><div><label for="cfFirm">Business (optional)</label><input id="cfFirm" autocomplete="organization"></div></div>
 <div><label for="cfTopic">What is it about?</label><select id="cfTopic"><option>Pesa Retail Namibia</option><option>RoyalStay Intelligence</option><option>A custom app or system</option><option>Consultancy</option><option>Training</option><option>Licensing or a partnership</option><option>Something else</option></select></div>

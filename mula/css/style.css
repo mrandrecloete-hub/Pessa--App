@@ -248,3 +248,5 @@ footer p{ color:var(--muted); font-size:14.5px; }
 
 .founder-pic{ max-width:440px; width:100%; margin:0 auto; } .founder-pic img{ display:block; width:100%; height:auto; border-radius:28px; border:1px solid var(--line2); box-shadow:0 40px 70px -35px rgba(242,34,46,.45); }
 .founder-role{ color:var(--red2); font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:13px; margin-bottom:16px; }
+.wa{ position:fixed; right:18px; bottom:18px; z-index:60; display:flex; align-items:center; gap:10px; padding:13px 20px; border-radius:999px; background:#25d366; color:#04210f; font-weight:800; box-shadow:0 14px 30px -10px rgba(0,0,0,.8); } .wa svg{ width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+@media(max-width:600px){ .wa{ padding:14px; } .wa span{ display:none; } footer{ padding-bottom:80px; } }
