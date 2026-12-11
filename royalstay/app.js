@@ -10147,7 +10147,7 @@ function resizeImageFile(file, maxDim, quality){
    Three professional pairings. The chosen one styles the headings and text in
    the app, and every PDF (invoices, receipts, reports, VAT summary, About). */
 var FONT_SETS = {
-  elegant:{ label:'Elegant: Playfair Display headings with Inter text', cssHead:"'RoyalStay Playfair', Georgia, serif", cssBody:"'RoyalStay Inter', 'Inter', system-ui, sans-serif",
+  elegant:{ label:'Clean: Inter on screen, Playfair Display headings on documents', cssHead:"'RoyalStay Inter', 'Inter', system-ui, sans-serif", cssBody:"'RoyalStay Inter', 'Inter', system-ui, sans-serif",
     head:'PlayfairDisplay-Bold', body:{ normal:'Inter-Regular', bold:'Inter-Bold', italic:'Inter-Italic' } },
   modern:{ label:'Modern: Montserrat headings with Inter text', cssHead:"'RoyalStay Montserrat', 'RoyalStay Inter', system-ui, sans-serif", cssBody:"'RoyalStay Inter', 'Inter', system-ui, sans-serif",
     head:'Montserrat-Bold', body:{ normal:'Inter-Regular', bold:'Inter-Bold', italic:'Inter-Italic' } },
@@ -20345,7 +20345,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.46';
+var APP_VERSION = '2026.11.47';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20654,6 +20654,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.47', items:[
+    'Headings now use the same clean font as the rest of the text.'
+  ] },
   { v:'2026.11.46', items:[
     'The small arrows beside the menu headings are gone.'
   ] },

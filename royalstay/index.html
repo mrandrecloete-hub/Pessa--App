@@ -307,7 +307,7 @@
   @font-face{ font-family:'RoyalStay Lora'; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/Lora-Regular.ttf) format('truetype'); }
   @font-face{ font-family:'RoyalStay Lora'; font-weight:700; font-style:normal; font-display:swap; src:url(fonts/Lora-Bold.ttf) format('truetype'); }
   @font-face{ font-family:'RoyalStay Lora'; font-weight:400; font-style:italic; font-display:swap; src:url(fonts/Lora-Italic.ttf) format('truetype'); }
-  :root{ --font-head: 'RoyalStay Playfair', Georgia, 'Times New Roman', serif; --font-sans: 'RoyalStay Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif; }
+  :root{ --font-head: 'RoyalStay Inter', 'Inter', system-ui, sans-serif; --font-sans: 'RoyalStay Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif; }
   body{
     margin:0; background:var(--bg); color:var(--text);
     font-family:var(--font-sans);
@@ -374,7 +374,7 @@
     filter:drop-shadow(0 1px 3px rgba(0,0,0,0.3));
   }
   h1,h2,h3,.display{ font-family:var(--font-head); font-weight:700; letter-spacing:0; text-wrap:balance; margin:0; }
-  .num{ font-family:'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric:tabular-nums; }
+  .num{ font-family:var(--font-sans); font-variant-numeric:tabular-nums; }
   button{ font-family:inherit; }
   input,select,textarea{ font-family:inherit; }
 
@@ -1983,4 +1983,4 @@ body:has(.sheet.mv-full) #agFabBtn, body:has(.sheet.cmx) #agFabBtn { display:non
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.46"></script>
+<script src="app.js?v=2026.11.47"></script>
