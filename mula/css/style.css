@@ -253,3 +253,4 @@ footer p{ color:var(--muted); font-size:14.5px; }
 .family .core img{ width:84%; max-width:84%; height:auto; transform:none; }
 .node .dot.pic{ overflow:hidden; width:76px; height:76px; } .node .dot.pic img{ width:100%; height:100%; object-fit:cover; } .node.n2 .dot.pic img{ width:80%; height:80%; object-fit:contain; }
 @media(max-width:600px){ .node .dot.pic{ width:56px; height:56px; } }
+.founder-pic{ max-width:500px; } .founder-pic img{ border:0; border-radius:0; box-shadow:none; -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent),linear-gradient(180deg,transparent,#000 16%,#000 76%,transparent); -webkit-mask-composite:source-in; mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent),linear-gradient(180deg,transparent,#000 16%,#000 76%,transparent); mask-composite:intersect; }
