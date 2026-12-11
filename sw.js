@@ -75,7 +75,7 @@ self.addEventListener('fetch', function(evt){
   if(/\/hospitality\//.test(url)) return;
   // The Mula Pride Technologies CC company website lives in /mula/ with plain pages of its own.
   if(/\/mula\//.test(url)) return;
-  // RoyalStay Intelligence lives in /royalstay/ with its own service worker. Never answer it with this app's saved page.
+  // RoyalStay Hospitality lives in /royalstay/ with its own service worker. Never answer it with this app's saved page.
   if(/\/royalstay\//.test(url)) return;
   // Video files are streamed by the browser itself (range requests), never kept by the shell cache.
   if(/\.(mp4|webm)(\?|$)/i.test(url)) return;

@@ -11,7 +11,7 @@ const kp = await crypto.subtle.generateKey({ name:'ECDSA', namedCurve:'P-256' },
 const priv = await crypto.subtle.exportKey('jwk', kp.privateKey), pub = await crypto.subtle.exportKey('jwk', kp.publicKey);
 const rows = []; let n = 0, now = Date.parse('2026-10-05T10:00:00Z'); const sent = [];
 const db = { byRef: async r => rows.filter(x => x.ref === r).map(x => ({...x})), insert: async r => { rows.push({...r}); }, update: async (id, p) => Object.assign(rows.find(x => x.id === id), p), pending: async () => rows.filter(x => x.status === 'pending') };
-const SELLER = { name:'RoyalStay Namibia', email:'x@y.z', whatsapp:'081 821 1692', place:'Windhoek, Namibia' };
+const SELLER = { name:'RoyalStay Hospitality', email:'x@y.z', whatsapp:'081 821 1692', place:'Windhoek, Namibia' };
 const deps = { db, mail: async m => { sent.push(m); }, now: () => now, privJwk: priv, adminToken:'secret-token', seller: SELLER, makeDocs: () => make(jsPDF, ASSETS, SELLER), genId: () => 'id' + (++n) };
 const A = { headers:{ 'x-admin-token':'secret-token' } };
 const call = (action, o) => handle(Object.assign({ method:'POST', action, query:{}, headers:{}, body:{} }, o), deps);

@@ -1,4 +1,4 @@
-# RoyalStay Intelligence
+# RoyalStay Hospitality
 
 Run your whole property from one app: reservations, front desk, rooms and housekeeping, restaurant and bar tabs, a kitchen and bar board, guests, invoices and receipts, VAT, staff and payroll, backups and the Max assistant. Made in Namibia for lodges, guest houses and hotels.
 

@@ -6,7 +6,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  const { jsPDF } = require('jspdf');
  const kp = await crypto.subtle.generateKey({ name:'ECDSA', namedCurve:'P-256' }, true, ['sign','verify']);
  const priv = await crypto.subtle.exportKey('jwk', kp.privateKey), pub = await crypto.subtle.exportKey('jwk', kp.publicKey);
- const rows=[]; let n=0, mails=[]; const SELLER={name:'RoyalStay Namibia',email:'x@y.z',whatsapp:'081 821 1692',place:'Windhoek, Namibia'};
+ const rows=[]; let n=0, mails=[]; const SELLER={name:'RoyalStay Hospitality',email:'x@y.z',whatsapp:'081 821 1692',place:'Windhoek, Namibia'};
  const deps={ db:{ byRef:async r=>rows.filter(x=>x.ref===r).map(x=>({...x})), insert:async r=>{rows.push({...r});}, update:async(id,p)=>Object.assign(rows.find(x=>x.id===id),p), pending:async()=>rows.filter(x=>x.status==='pending') },
   mail:async m=>{mails.push(m);}, now:()=>Date.now(), privJwk:priv, adminToken:'tok', seller:SELLER, makeDocs:()=>make(jsPDF,ASSETS,SELLER), genId:()=>'i'+(++n) };
  const CORS={'access-control-allow-origin':'*','access-control-allow-headers':'content-type, x-admin-token','access-control-allow-methods':'GET, POST, OPTIONS'}; let down=false;

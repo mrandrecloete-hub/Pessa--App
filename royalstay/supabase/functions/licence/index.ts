@@ -7,7 +7,7 @@ import { make } from '../_shared/licdocs.mjs';
 import { ASSETS } from '../_shared/assets.mjs';
 import { jsPDF } from 'npm:jspdf@2.5.1';
 
-const SELLER = { name:'RoyalStay Namibia', email:'ecrypted5@gmail.com', whatsapp:'081 821 1692', place:'Windhoek, Namibia' };
+const SELLER = { name:'RoyalStay Hospitality', email:'ecrypted5@gmail.com', whatsapp:'081 821 1692', place:'Windhoek, Namibia' };
 const CORS = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'content-type, x-admin-token, authorization, apikey', 'access-control-allow-methods':'GET, POST, OPTIONS' };
 const URL_ = Deno.env.get('SUPABASE_URL'), SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const H = { apikey:SRK, Authorization:'Bearer ' + SRK, 'Content-Type':'application/json' };
