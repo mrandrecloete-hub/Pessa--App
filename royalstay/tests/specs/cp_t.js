@@ -34,7 +34,7 @@ const { chromium } = require('playwright');
     await p.fill('#rcOwnerPassword','Tr1cky-Pass'); await p.fill('#rcOwnerPassword2','Tr1cky-Pass'); await p.click('#rcSubmit');
     await p.waitForSelector('#cnAgree'); await p.click('#cnAgree'); await p.click('#cnAccept'); await p.waitForSelector('.hero-card'); await p.evaluate(()=>{ try{ window.__t.btSave({ setupHidden:true }); window.__t.pfSave({ remindAt:Date.now() }); }catch(e){} });
     const liteCls=await p.evaluate(()=>document.documentElement.className); if(!/\blite\b/.test(liteCls)) throw new Error('FAIL the simple look is not always on: '+liteCls); console.log('simple look always on:', JSON.stringify(liteCls), 'switch removed:', (await p.$('#perfLite'))===null);
-    await p.evaluate(()=>document.getElementById('settingsBtn').click()); await p.waitForSelector('#acctCompat');
+    await p.evaluate(()=>document.getElementById('settingsBtn').click()); await p.evaluate(()=>document.querySelectorAll('.st-grp').forEach(d=>d.open=true)); await p.waitForSelector('#acctCompat');
     await p.click('#acctCompat'); await p.waitForTimeout(300); await p.screenshot({path:'compat_sheet.png'});
     console.log('compat text has Look and speed:', /Look and speed/.test(await p.innerText('.sheet')));
     await ctx.close(); }
