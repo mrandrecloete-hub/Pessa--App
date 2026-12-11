@@ -36,6 +36,10 @@ def build(root):
     out = os.path.join(root, 'demos'); os.makedirs(out, exist_ok=True)
     for d in DEMOS:
         a, b, c = d['nav']
+        # a photograph in img/hero-<slug>.webp replaces the drawing
+        photo = os.path.exists(os.path.join(root, 'img', 'hero-%s.webp' % d['slug']))
+        if photo:
+            d = dict(d, full=True, art='<img class="scene" src="../img/hero-%s.webp?v=1" alt="" style="object-fit:cover;object-position:70%% 50%%"><div class="scene" style="background:linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.2) 60%%,rgba(0,0,0,.05))"></div>' % d['slug'])
         cards = ''.join('<article class="card"><h3>%s</h3><p>%s</p><span>%s</span></article>' % x for x in d['cards'])
         h = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{d['name']} | Sample website by Mula Pride</title>
 <style>:root{{--bg:{d['bg']};--ink:{d['ink']};--acc:{d['accent']};--on:{d['onacc']};--f:{d['font']}}}{CSS}</style></head><body>
