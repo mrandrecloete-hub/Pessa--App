@@ -14140,7 +14140,7 @@ var DKD_CSS = '<style>' +
 function dashWrap(inner){
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><div class="dkd-gold"></div><h2 class="dkd-h">' + tr('Dashboard') + '</h2><div class="dkd-tag">' + tr('Run your whole property from one app') + '</div>' + inner +
-    '<div class="dkd-foot">' + tr('Your numbers. Our focus.') + '</div></div>';
+    '<div class="dkd-foot">' + tr('Your comfort. Our duty.') + '</div></div>';
 }
 function renderDashboard(){
   if(!State.ready.sales || !State.ready.expenses || !State.ready.products || !State.ready.customers){
@@ -17581,7 +17581,7 @@ function openAccountantSheet(){
         '<select id="acSetVat"><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
     '</div>' +
     '<div class="rep-note" style="margin-top:12px;">' + tr('RoyalStay does not see your bank, fixed assets, loans, payroll taxes, owner drawings or income tax. These documents support your records and your accountant. They are not audited and are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and your accountant.') + '</div>';
-  html += '<div class="ac-foot"><i>RoyalStay</i><span>' + tr('Your numbers. Our focus.') + '</span></div></div>' +
+  html += '<div class="ac-foot"><i>RoyalStay</i><span>' + tr('Your comfort. Our duty.') + '</span></div></div>' +
     '<div id="acDetail" style="display:none;">' +
       '<button type="button" class="ac-back" id="acBack">&larr; ' + tr('Back to Accounting') + '</button>' +
       '<h2 class="ac-h" id="acVTitle" style="font-size:30px;"></h2><div class="ac-gold"></div>' +
@@ -20345,7 +20345,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.44';
+var APP_VERSION = '2026.11.45';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20654,6 +20654,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.45', items:[
+    'The line at the bottom now reads Your comfort. Our duty.'
+  ] },
   { v:'2026.11.44', items:[
     'Send a message has a new look, with announcements, bold, italic and underline, emoji, links, file attachments and taking a photo.'
   ] },
