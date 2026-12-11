@@ -257,3 +257,4 @@ footer p{ color:var(--muted); font-size:14.5px; }
 .phones.big .phone{ width:260px; } @media(max-width:600px){ .phones.big .phone{ width:150px; } }
 .demos{ display:grid; grid-template-columns:repeat(3,1fr); gap:26px; } .demo{ display:block; color:inherit; } .demo .shot{ display:block; border-radius:18px; overflow:hidden; border:1px solid var(--line2); margin-bottom:14px; } .demo img{ display:block; width:100%; height:auto; } .demo b{ display:block; font-size:18px; } .demo small{ color:var(--muted); font-size:14px; }
 @media(max-width:900px){ .demos{ grid-template-columns:1fr; } }
+.demo, .demo b, .demo small, .wa{ text-decoration:none; }
