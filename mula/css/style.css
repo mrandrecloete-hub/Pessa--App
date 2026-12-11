@@ -245,3 +245,6 @@ footer p{ color:var(--muted); font-size:14.5px; }
 .jump a.on{ color:#fff; border-color:rgba(242,34,46,.7); background:rgba(242,34,46,.12); }
 @media (max-width:980px){ .docs{ grid-template-columns:1fr 1fr; } } @media (max-width:640px){ .docs{ grid-template-columns:1fr; } }
 .jump a{ text-decoration:none; }
+
+.founder-pic{ max-width:440px; width:100%; margin:0 auto; } .founder-pic img{ display:block; width:100%; height:auto; border-radius:28px; border:1px solid var(--line2); box-shadow:0 40px 70px -35px rgba(242,34,46,.45); }
+.founder-role{ color:var(--red2); font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:13px; margin-bottom:16px; }
