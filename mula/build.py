@@ -47,7 +47,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261211r'  # change when pictures change so phones fetch them again
+IMGV = '20261211s'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 
@@ -184,7 +184,7 @@ def svc_art(key, vis):
     # a picture in img/svc-<key>.webp replaces the drawing for that service
     if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'img', 'svc-%s.webp' % key)):
         return VIS[vis]()
-    alt = {'websites': 'Illustration of a lodge website on a laptop and the same site on a phone', 'apps': 'Illustration of a shop sales app on two phones beside a receipt printer', 'software': 'Illustration of a business dashboard, a screen of code and a notepad of screen sketches', 'consultancy': 'Illustration of a consultant and a business owner looking at a roadmap: review, plan, build, grow', 'implementation': 'Illustration of a laptop, phone, till, printer and card machine on a shop counter connected to the cloud'}.get(key, '')
+    alt = {'websites': 'Illustration of a lodge website on a laptop and the same site on a phone', 'apps': 'Illustration of a shop sales app on two phones beside a receipt printer', 'software': 'Illustration of a business dashboard, a screen of code and a notepad of screen sketches', 'consultancy': 'Illustration of a consultant and a business owner looking at a roadmap: review, plan, build, grow', 'implementation': 'Illustration of a laptop, phone, till, printer and card machine on a shop counter connected to the cloud', 'licensing': 'Illustration of a software licence, a shield with a tick, a key and books on intellectual property'}.get(key, '')
     return '<img class="vis" src="img/svc-%s.webp" alt="%s" width="1200" height="800" loading="lazy">' % (key, alt)
 
 def svc_block(i, row):
