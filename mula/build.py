@@ -4,6 +4,7 @@ Edit the words here, not in the generated .html files. Contact details are in th
 import os, html, datetime, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from visuals import VIS
+import demos
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CONFIG = dict(
     company='Mula Pride Technologies CC',
@@ -46,7 +47,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261211f'  # change when pictures change so phones fetch them again
+IMGV = '20261211g'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 
@@ -192,6 +193,7 @@ engage = [('Project', 'A clear scope, a fixed price and a delivery date, for a d
 services_page = f'''
 <section class="phero"><div class="wrap"><div class="crumbs"><a href="index.html">Home</a> / Services</div><span class="eyebrow">Services</span><h1>What we can do for you.</h1><p class="lead">Practical help with software, systems and the people who use them.</p></div></section>
 {svc_chips}
+{demos.showcase()}
 {svc_sections}
 <section style="background:linear-gradient(180deg,transparent,rgba(255,255,255,.02),transparent)"><div class="wrap"><div class="head center"><span class="eyebrow rv">Ways to work with us</span><h2 class="h2 rv d1">Pick what suits your business.</h2></div><div class="cards">{''.join('<article class="card %s rv d%d">%s<h3>%s</h3><p>%s</p></article>' % ('g' if i == 1 else '', i, ic(['layers','life','shield'][i], 'g' if i == 1 else ''), t, d) for i, (t, d) in enumerate(engage))}</div></div></section>
 <section><div class="wrap"><div class="head center"><span class="eyebrow rv">How we work</span><h2 class="h2 rv d1">Five steps, no surprises.</h2></div><div class="steps">
@@ -308,3 +310,5 @@ for f, (t, d, b) in pages.items():
 open(os.path.join(ROOT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s%s</loc></url>\n' % (C['base'], '' if f == 'index.html' else f) for f in pages) + '</urlset>\n')
 open(os.path.join(ROOT, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n' % C['base'])
 print('wrote', len(pages), 'pages')
+
+demos.build(ROOT)
