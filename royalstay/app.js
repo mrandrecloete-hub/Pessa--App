@@ -6721,7 +6721,7 @@ var MV_IC = {
   tk1:'<svg viewBox="0 0 18 12" width="16" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5 6 10.5 15 1.8"/></svg>',
   tk2:'<svg viewBox="0 0 22 12" width="20" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6.5 5.5 10.5 14 2M8.5 9.6l1 .9L19 1.8"/></svg>'
 };
-var MV_EMOJI = ['😀','😂','😊','😍','😎','😅','🤔','😢','😡','👍','👌','🙏','👏','🙌','💪','🤝','👋','🔥','💯','✅','❌','⚠️','⭐','🎉','❤️','💰','🛒','📦','🧾','🕒','🚚','📞','📷','🍞','🥩','🥤','🍺','🏪'];
+var MV_EMOJI = ['😀','😬','😁','😂','😃','😄','😅','😆','😇','😉','😊','🙂','🙃','☺️','😋','😌','😍','😘','😗','😙','😚','😜','😝','😛','🤑','🤓','😎','🤗','😏','😶','😐','😑','😒','🙄','🤔','😳','😞','😟','😠','😡','😔','😕','🙁','☹️','😣','😖','😫','😩','😤','😮','😱','😨','😰','😯','😦','😧','😢','😥','😪','😓','😭','😵','😲','🤐','😷','🤒','🤕','😴','💤','💩','😈','👿','👹','👺','💀','👻','👽','🤖','😺','😸','😹','😻','😼','😽','🙀','😿','😾','🙌','👏','👋','👍','👊','✊','✌️','👌','✋','💪','🙏','☝️','👆','👇','👈','👉','🤘','🖖','✍️','💅','👄','👅','👂','👃','👁️','👀','👤','🗣️','👶','👦','👧','👨','👩','👱','👴','👵','👲','👳','👮','👷','💂','🕵️','🎅','👼','👸','👰','🚶','🏃','💃','👯','👫','👬','👭','🙇','💁','🙅','🙆','🙋','🙎','🙍','💇','💆','🤝','🔥','💯','✅','❌','⚠️','⭐','🎉','❤️','💰','🛒','📦','🧾','🕒','🚚','📞','📷','🍞','🥩','🥤','🍺','🏪','❗','🛏️','🧹','🍽️','🔧','⏰','📌'];
 function msgDur(s){ s = Math.max(0, Math.round(+s || 0)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
 function msgPreview(m){
   var b = msgPlain(m.body).trim();
@@ -6934,7 +6934,7 @@ var CMX_CSS = '<style>' +
   '.cmx .cmx-bar{display:flex;align-items:center;flex-wrap:wrap;gap:2px;border-top:1px solid #2a56b8;padding:5px 8px;}' +
   '.cmx .cmx-bar button{width:36px;height:36px;border:0;background:transparent;color:#fff;font:inherit;font-size:19px;font-weight:800;cursor:pointer;border-radius:8px;display:flex;align-items:center;justify-content:center;}' +
   '.cmx .cmx-bar button:hover{background:#15308a;}.cmx .cmx-bar i.sep{width:1px;height:22px;background:#4a7be0;margin:0 6px;}.cmx .cmx-bar .cmx-n{margin-left:auto;}' +
-  '.cmx .cmx-emo{display:flex;flex-wrap:wrap;gap:4px;padding:4px 8px 8px;}.cmx .cmx-emo[hidden]{display:none;}' +
+  '.cmx .cmx-emo{display:flex;flex-wrap:wrap;gap:4px;padding:4px 8px 8px;max-height:200px;overflow-y:auto;}.cmx .cmx-emo[hidden]{display:none;}' +
   '.cmx .cmx-urg{display:flex;align-items:center;gap:10px;margin:16px 0;font-weight:700;}.cmx .cmx-info{width:26px;height:26px;border-radius:50%;border:2px solid #35a7ff;background:transparent;color:#35a7ff;font-weight:800;cursor:pointer;padding:0;}' +
   '.cmx .cmx-sw{margin-left:auto;position:relative;width:66px;height:34px;flex:none;}.cmx .cmx-sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;z-index:1;}' +
   '.cmx .cmx-sw span{position:absolute;inset:0;border-radius:20px;background:#27335f;}.cmx .cmx-sw span:after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;}' +
@@ -6957,7 +6957,7 @@ function openComposeMessageSheet(to){
     lab('tag', 'Subject (optional)') + '<div class="cmx-box"><input id="cmTitle" maxlength="100" placeholder="' + esc(tr('Enter a subject...')) + '"><span class="cmx-n" id="cmTitleN">0/100</span></div>' +
     lab('pen', 'Message') + '<div class="cmx-ed"><textarea id="cmBody" rows="4" maxlength="' + MSG_BODY_MAX + '" placeholder="' + esc(tr('Type your message here...')) + '"></textarea>' +
       '<div class="cmx-bar">' + tb('b', 'Bold', '<b>B</b>') + tb('i', 'Italic', '<i>I</i>') + tb('u', 'Underline', '<u>U</u>') + '<i class="sep"></i>' + tb('emoji', 'Emoji', cmxIc(CMX.smile)) + tb('photo', 'Add Photo', cmxIc(CMX.image)) + tb('file', 'Attach File', cmxIc(CMX.clip)) + tb('link', 'Add a link', cmxIc(CMX.link)) + '<i class="sep"></i><span class="cmx-n" id="cmBodyN">0/' + MSG_BODY_MAX + '</span></div>' +
-      '<div class="cmx-emo cmx-bar" id="cmEmo" hidden>' + ['😀','😊','👍','🙏','👏','🎉','✅','⚠️','❗','🔥','🛏️','🧹','🍽️','🔧','⏰','📌'].map(function(e){ return '<button type="button" data-emo="' + e + '">' + e + '</button>'; }).join('') + '</div></div>' +
+      '<div class="cmx-emo cmx-bar" id="cmEmo" hidden>' + MV_EMOJI.map(function(e){ return '<button type="button" data-emo="' + e + '">' + e + '</button>'; }).join('') + '</div></div>' +
     lab('clip', 'Attachments', ' <em>(' + tr('Optional') + ')</em>') + '<div class="cmx-atts">' + ab('cmPhoto', 'image', 'Add Photo') + (MsgRec.supported() ? ab('cmVoice', 'mic', 'Voice Note') : '') + ab('cmAttach', 'file', 'Attach File') + ab('cmTake', 'camera', 'Take Photo') + '</div>' +
     '<input type="file" id="cmFile" accept="image/*" hidden><input type="file" id="cmCam" accept="image/*" capture="environment" hidden><input type="file" id="cmDoc" hidden><div id="cmAtt"></div>' +
     '<div class="cmx-urg"><span aria-hidden="true" style="font-size:26px;">🔥</span><label for="cmUrgent" style="margin:0;color:#fff;font-size:15px;">' + tr('Mark as Urgent') + '</label><button type="button" class="cmx-info" id="cmInfo" aria-label="' + esc(tr('What does urgent do?')) + '">i</button><span class="cmx-sw"><input type="checkbox" id="cmUrgent" role="switch"><span></span></span></div>' +
@@ -20345,7 +20345,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.47';
+var APP_VERSION = '2026.11.48';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20654,6 +20654,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.48', items:[
+    'Many more emoji in messages and chat replies.'
+  ] },
   { v:'2026.11.47', items:[
     'Headings now use the same clean font as the rest of the text.'
   ] },
