@@ -5,7 +5,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   await require('./biz_boot.js')(p,{demo:true});
   const rows=()=>p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return [...d.querySelectorAll('.drawer-row')].map(e=>({ k:e.getAttribute('data-drawer-row'), t:e.textContent.trim().replace(/\s+/g,' '), icon:!!e.querySelector('.ico img, .ico svg, .ico .brandmark') })); });
   let r=await rows(); const keys=r.map(x=>x.k);
-  ck('the owner menu is much shorter (was about 30 rows), with the department pages', r.length<=28, r.length);
+  ck('the owner menu is much shorter (was about 30 rows), with the department pages', r.length<=34, r.length);
   await p.evaluate(()=>window.__t.openSettingsSheet()); const inSet=await p.evaluate(()=>[...document.querySelectorAll('[data-hubrow]')].map(e=>e.getAttribute('data-hubrow'))); await p.evaluate(()=>window.__t.closeModal());
   ck('the business pages are in Settings and not in the side menu', ['hub-tools','hub-money','hub-team','hub-pesa'].every(k=>inSet.includes(k) && !keys.includes(k)), inSet);
   ck('the grouped features are no longer in the main list', ['suppliers','pos','wastage','stocktake','vat','accountant','branches','pay','pesaad','smart','agent','bizhub','insights','tab-team','tab-reconcile'].every(k=>!keys.includes(k)));

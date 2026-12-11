@@ -20345,7 +20345,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.49';
+var APP_VERSION = '2026.11.50';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20654,6 +20654,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.50', items:[
+    'New pages: Online booking, Bar and drink costs, Spa appointments, Treatments and prices, Stores with receiving, and End of day.',
+    'Rooms can be marked Inspected.'
+  ] },
   { v:'2026.11.49', items:[
     'The app is now named RoyalStay Hospitality'
   ] },
@@ -25371,7 +25375,7 @@ function vertInit(){
 
 /* ==================================== BARBERSHOP AND SALON ==================================== */
 function vServices(){ return (State.products || []).filter(function(p){ return p.isService; }); }
-var VS_STATUS = { booked:'Booked', arrived:'Arrived', inchair:'In the chair', waiting:'Waiting', done:'Done', noshow:'No show', cancelled:'Cancelled' };
+var VS_STATUS = { booked:'Booked', arrived:'Arrived', inchair:'In progress', waiting:'Waiting', done:'Done', noshow:'No show', cancelled:'Cancelled' };
 function vApptsOn(date){ return vList('appointments').filter(function(a){ return a.date === date && a.status !== 'cancelled'; }); }
 function vBeautyDash(){
   var t = todayKey(), all = vApptsOn(t), sales = vSalesToday(), total = vSum(sales, function(s){ return s.total; });
@@ -25404,7 +25408,7 @@ function openServicesSheet(){
   ov.querySelector('#svClose').addEventListener('click', closeModal);
   ov.querySelector('#svAdd').addEventListener('click', function(){ openServiceForm(null); });
   var st = ov.querySelector('#svStarter'); if(st) st.addEventListener('click', function(){
-    VS_STARTER.forEach(function(s){ refs.products.doc().set({ name:s[0], category:s[3], unit:'', costPrice:0, sellPrice:s[1], stockQty:null, lowStock:null, barcode:'', expiryDate:'', supplierId:'', isService:true, durationMin:s[2], createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() }); });
+    (bizType() === 'hospitality' ? [['Full body massage', 450, 60, 'Massage'], ['Back and neck massage', 280, 30, 'Massage'], ['Facial', 350, 45, 'Facial'], ['Manicure', 150, 45, 'Nails'], ['Pedicure', 180, 60, 'Nails']] : VS_STARTER).forEach(function(s){ refs.products.doc().set({ name:s[0], category:s[3], unit:'', costPrice:0, sellPrice:s[1], stockQty:null, lowStock:null, barcode:'', expiryDate:'', supplierId:'', isService:true, durationMin:s[2], createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() }); });
     logAudit('create', 'product', null, 'Added starter salon services'); syncNowSafe(); closeModal(); setTimeout(openServicesSheet, 400);
   });
   ov.querySelectorAll('[data-sv]').forEach(function(b){ b.addEventListener('click', function(){ openServiceForm(vServices().find(function(p){ return p.id === b.getAttribute('data-sv'); })); }); });
@@ -25413,7 +25417,7 @@ function openServiceForm(p){
   var html = '<div class="sheet-head"><h2>' + tr(p ? 'Edit service' : 'Add a service') + '</h2></div>' +
     vField('Service name', '<input id="svName" value="' + esc(p ? p.name : '') + '" placeholder="e.g. Fade">') +
     '<div class="field-row">' + vField('Price (N$)', '<input id="svPrice" type="number" inputmode="decimal" step="0.01" value="' + (p ? p.sellPrice : '') + '">') + vField('Minutes it takes', '<input id="svMin" type="number" inputmode="numeric" value="' + (p ? p.durationMin || 30 : 30) + '">') + '</div>' +
-    vField('Group', '<select id="svCat">' + vOpts(['Barber', 'Hair', 'Nails', 'Beauty', 'Treatment', 'Other'].map(function(x){ return [x, x]; }), p ? p.category : 'Barber') + '</select>') +
+    vField('Group', '<select id="svCat">' + vOpts((bizType() === 'hospitality' ? ['Massage', 'Facial', 'Nails', 'Body', 'Treatment', 'Other'] : ['Barber', 'Hair', 'Nails', 'Beauty', 'Treatment', 'Other']).map(function(x){ return [x, x]; }), p ? p.category : (bizType() === 'hospitality' ? 'Massage' : 'Barber')) + '</select>') +
     '<div id="svErr"></div><div class="actions"><button class="btn btn-primary btn-block" id="svSave" type="button">' + tr('Save') + '</button>' + (p ? '<button class="btn btn-danger" id="svOff" type="button">' + tr('Hide this service') + '</button>' : '') + '<button class="btn btn-ghost" id="svBack" type="button">' + tr('Back') + '</button></div>';
   var ov = openSheet(html, { center:true });
   ov.querySelector('#svBack').addEventListener('click', function(){ closeModal(); openServicesSheet(); });
@@ -25482,9 +25486,9 @@ function openApptForm(a, date, from){
     vField('Phone or WhatsApp', '<input id="apPhone" inputmode="tel" placeholder="081 234 5678" value="' + esc(src.clientPhone || '') + '">') +
     vField('Services', svc.length ? '<div id="apSvc" style="display:grid;gap:6px;">' + svc.map(function(p){ return '<label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" data-s="' + p.id + '" style="width:auto;"' + ((src.serviceIds || []).indexOf(p.id) > -1 ? ' checked' : '') + '><span style="flex:1;">' + esc(p.name) + '</span><span class="num">' + fmtMoney(p.sellPrice || 0) + '</span></label>'; }).join('') + '</div>' : '<div class="banner">' + tr('Add your services first under Services and prices.') + '</div>') +
     '<div class="field-row">' + vField('Date', '<input id="apDate" type="date" value="' + (src.date && a ? src.date : date) + '">') + vField('Time', '<input id="apTime" type="time" value="' + (a ? a.time : '09:00') + '">') + '</div>' +
-    vField('Barber or stylist', '<select id="apStaff">' + vOpts(staff.map(function(u){ return [u.id, u.name]; }), src.stylistId, 'Anyone') + '</select>') +
+    vField(bizType() === 'hospitality' ? 'Therapist' : 'Barber or stylist', '<select id="apStaff">' + vOpts(staff.map(function(u){ return [u.id, u.name]; }), src.stylistId, 'Anyone') + '</select>') +
     '<div class="field-row">' + vField('Deposit received (N$, optional)', '<input id="apDep" type="number" inputmode="decimal" step="0.01" value="' + (src.deposit || '') + '">') + '</div>' +
-    vField('Notes (hair type, style wanted, allergies)', '<textarea id="apNotes" rows="2">' + esc(src.notes || '') + '</textarea>') +
+    vField(bizType() === 'hospitality' ? 'Notes (preferences, allergies)' : 'Notes (hair type, style wanted, allergies)', '<textarea id="apNotes" rows="2">' + esc(src.notes || '') + '</textarea>') +
     '<div id="apErr"></div><div class="actions"><button class="btn btn-primary btn-block" id="apSave" type="button">' + tr('Save booking') + '</button><button class="btn btn-ghost" id="apBack" type="button">' + tr('Back') + '</button></div>';
   var ov = openSheet(html, { center:true });
   ov.querySelector('#apBack').addEventListener('click', function(){ closeModal(); openApptSheet(date); });
@@ -25518,7 +25522,7 @@ function openQueueSheet(){
     (q.length ? '<div class="rowlist">' + q.map(function(a, i){ return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><div class="main"><div class="title">' + (a.status === 'waiting' ? (i + 1) + '. ' : '') + esc(a.clientName) + '</div><div class="sub">' + esc((a.serviceNames || []).join(', ')) + (a.stylistName ? ' · ' + esc(a.stylistName) : '') + '</div></div><div class="trail num"><b>' + fmtMoney(a.total || 0) + '</b><div class="sub">' + esc(tr(VS_STATUS[a.status])) + '</div></div></div><div class="actions" style="margin:8px 0 0;">' + apptButtons(a) + '</div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Nobody waiting') + '</div></div>') +
     '<div class="section-title">' + tr('Add someone') + '</div>' +
     vField('Name', '<input id="qName" placeholder="First name">') + vField('Service', '<select id="qSvc">' + vOpts(svc.map(function(p){ return [p.id, p.name + ' (' + fmtMoney(p.sellPrice || 0) + ')']; }), '', 'Choose a service') + '</select>') +
-    vField('Barber or stylist', '<select id="qStaff">' + vOpts(staff.map(function(u){ return [u.id, u.name]; }), '', 'Next free') + '</select>') +
+    vField(bizType() === 'hospitality' ? 'Therapist' : 'Barber or stylist', '<select id="qStaff">' + vOpts(staff.map(function(u){ return [u.id, u.name]; }), '', 'Next free') + '</select>') +
     '<div id="qErr"></div><div class="actions"><button class="btn btn-primary" id="qAdd" type="button">' + tr('Add to the queue') + '</button><button class="btn btn-ghost" id="qClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#qClose').addEventListener('click', closeModal);
@@ -25630,7 +25634,7 @@ function vHospDash(){
       sales = vSalesToday(), total = vSum(sales, function(s){ return s.total; }), occ = rooms.length ? Math.round(inhouse.length * 100 / rooms.length) : 0, tabs = vList('hosTabs').filter(function(x){ return x.status === 'open'; });
   var h = vHero('Today’s takings', fmtMoney(total), occ + '% ' + tr('occupied') + ', ' + inhouse.length + ' ' + tr('of') + ' ' + rooms.length + ' ' + tr(rooms.length === 1 ? 'room' : 'rooms'));
   h += '<div class="qa-row vhd-main">' + vTile('newstay', 'plus', 'New booking', '', 'v-bookings') + '</div>';
-  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vGlance('clock', 'Arriving today', arrivals.length, '', 'v-bookings') + vGlance('receipt', 'Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '', 'logout') + vGlance('box', 'In house', inhouse.length + ' ' + tr(inhouse.length === 1 ? 'room' : 'rooms'), '', 'v-rooms') + vGlance('invoice', 'Open tabs', tabs.length, '', 'v-tabs') + vGlance('clipboard', 'Rooms ready', rooms.filter(function(r){ return (r.status || 'clean') === 'clean' && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length, '', 'v-house') + vGlance('people', 'Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length, '', 'v-guests') + '</div>';
+  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vGlance('clock', 'Arriving today', arrivals.length, '', 'v-bookings') + vGlance('receipt', 'Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '', 'logout') + vGlance('box', 'In house', inhouse.length + ' ' + tr(inhouse.length === 1 ? 'room' : 'rooms'), '', 'v-rooms') + vGlance('invoice', 'Open tabs', tabs.length, '', 'v-tabs') + vGlance('clipboard', 'Rooms ready', rooms.filter(function(r){ return /^(clean|inspected)$/.test(r.status || 'clean') && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length, '', 'v-house') + vGlance('people', 'Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length, '', 'v-guests') + '</div>';
   h += '<div class="section-title">' + tr('Arrivals and departures') + '</div>';
   var ad = arrivals.map(function(b){ return [b, 'Arriving']; }).concat(departs.map(function(b){ return [b, 'Leaving']; }));
   h += ad.length ? '<div class="rowlist">' + ad.slice(0, 6).map(function(p){ var b = p[0]; return '<button class="row" type="button" data-vq="stay" data-id="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + nightsTxt(vNights(b.checkIn, b.checkOut)) + '</div></div><div class="trail"><span class="rolebadge">' + tr(p[1]) + '</span></div></button>'; }).join('') + '</div>' : '<div class="banner" style="display:block;">' + tr(rooms.length ? 'No arrivals or departures today.' : 'Add your rooms first, then take bookings.') + '</div>';
@@ -25643,7 +25647,7 @@ function vHospDash(){
 
 /* ---- rooms ---- */
 var VH_TYPES = ['Single', 'Double', 'Twin', 'Family', 'Suite', 'Chalet', 'Campsite', 'Dormitory bed'];
-var VH_STATUS = { clean:'Clean and ready', dirty:'Needs cleaning', maintenance:'Out of order' };
+var VH_STATUS = { clean:'Clean and ready', inspected:'Inspected', dirty:'Needs cleaning', maintenance:'Out of order' };
 function openRoomsSheet(){
   var rooms = vRooms(), inhouse = vList('hosBookings').filter(function(b){ return b.status === 'in'; });
   var html = '<div class="sheet-head"><h2>' + tr('Rooms') + '</h2></div>' +
@@ -25714,7 +25718,7 @@ function openBookingsSheet(){
   ov.querySelector('#bkNew').addEventListener('click', function(){ closeModal(); openStayForm(null); });
   ov.querySelectorAll('[data-st]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openStayView(vList('hosBookings').find(function(x){ return x.id === b.getAttribute('data-st'); })); }); });
 }
-var VH_SOURCES = ['Walk in', 'Phone', 'WhatsApp', 'Booking.com', 'Airbnb', 'Travel agent', 'Other'];
+var VH_SOURCES = ['Walk in', 'Phone', 'WhatsApp', 'Booking.com', 'Airbnb', 'Online', 'Travel agent', 'Other'];
 function openStayForm(b){
   var rooms = vRooms(), t = todayKey();
   if(!rooms.length){ toast(tr('Add your rooms first.')); openRoomsSheet(); return; }
@@ -25832,7 +25836,7 @@ function openTabForm(tab, booking){
 
 /* ---- housekeeping: the rooms that need attention come first ---- */
 function openHouseSheet(){
-  var order = { dirty:0, maintenance:1, clean:2 }, rooms = vRooms().slice().sort(function(a, b){ return order[a.status || 'clean'] - order[b.status || 'clean'] || String(a.name).localeCompare(String(b.name)); });
+  var order = { dirty:0, maintenance:1, clean:2, inspected:3 }, rooms = vRooms().slice().sort(function(a, b){ return order[a.status || 'clean'] - order[b.status || 'clean'] || String(a.name).localeCompare(String(b.name)); });
   var dirty = rooms.filter(function(r){ return r.status === 'dirty'; }).length;
   var ov = openSheet('<div class="sheet-head"><h2>' + tr('Room cleaning') + '</h2></div>' +
     (rooms.length ? '<div class="banner" style="display:block;">' + dirty + ' ' + tr('rooms need cleaning') + '</div><div class="rowlist">' + rooms.map(function(r){ return '<div class="row"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + esc(r.type || '') + '</div></div><div class="trail"><select data-hk="' + r.id + '">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Rooms appear here once reception adds them.') + '</div></div>') +
@@ -26264,6 +26268,181 @@ function vertAlerts(){
   return out;
 }
 /*VERT:END*/
+/* ---- pages for the departments on the website: online booking, bar, spa, stores, end of day ---- */
+function rsHead(t){ return '<div class="sheet-head"><h2>' + tr(t) + '</h2></div>'; }
+function rsNote(t){ return '<div class="banner" style="display:block;">' + tr(t) + '</div>'; }
+function rsBtn(id, label, cls){ return '<button type="button" class="btn ' + (cls || 'btn-ghost') + '" id="' + id + '">' + tr(label) + '</button>'; }
+function rsBar(inner){ return '<div class="actions" style="flex-wrap:wrap;">' + inner + '</div>'; }
+function rsRow(title, sub, trail){ return '<div class="row"><div class="main"><div class="title">' + esc(title) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div>' + (trail ? '<div class="trail num"><b>' + trail + '</b></div>' : '') + '</div>'; }
+function rsList(rows){ return '<div class="rowlist">' + rows + '</div>'; }
+function rsOn(ov, id, fn){ var el = ov.querySelector('#' + id); if(el) el.addEventListener('click', fn); }
+function rsGo(fn){ return function(){ closeModal(); setTimeout(fn, 80); }; }
+function rsErr(ov, id, m){ ov.querySelector('#' + id).innerHTML = '<div class="banner">' + esc(tr(m)) + '</div>'; }
+function rsSetting(patch){ State.settings = Object.assign({}, State.settings, patch); refs.settings.set(State.settings); syncNowSafe(); }
+function rsGoods(){ return (State.products || []).filter(function(p){ return !p.isService && !p.hidden && !p.archived; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); }); }
+function rsDept(p){ return String(p.category || '').trim() || 'No department'; }
+
+/* stores */
+function openStoresSheet(){
+  var goods = rsGoods(), depts = {}, mgr = isManagerOrOwner();
+  goods.forEach(function(p){
+    var d = depts[rsDept(p)] || (depts[rsDept(p)] = { n:0, value:0, low:0 }), q = Number(p.stockQty) || 0, min = p.lowStock != null && p.lowStock !== '' ? Number(p.lowStock) : Number(State.settings.lowStockDefault) || 0;
+    d.n++; d.value += Math.max(0, q) * (Number(p.costPrice) || 0); if(p.stockQty != null && q <= min) d.low++;
+  });
+  var ov = openSheet(rsHead('Stores') + rsBar(rsBtn('stReceive', 'Receive stock', 'btn-primary') + rsBtn('stWaste', 'Record waste') + rsBtn('stCount', 'Count stock') + rsBtn('stList', 'Stock list') +
+    (mgr ? rsBtn('stReorder', 'What to reorder') + rsBtn('stSup', 'Suppliers') + rsBtn('stPo', 'Purchase orders') : '')) + '<div class="section-title">' + tr('Stock by department') + '</div>' +
+    (goods.length ? rsList(Object.keys(depts).sort().map(function(k){ var d = depts[k]; return rsRow(k, d.n + ' ' + tr('items') + (d.low ? ' · ' + d.low + ' ' + tr('low') : ''), mgr ? fmtMoney(d.value) : ''); }).join('')) + '<div class="sub">' + tr('The department is the category of each product. Value is at cost price.') + '</div>' : rsNote('No stock yet. Add products under Stock list, then receive deliveries here.')));
+  rsOn(ov, 'stReceive', rsGo(openReceiveSheet)); rsOn(ov, 'stWaste', rsGo(openWastageSheet)); rsOn(ov, 'stCount', rsGo(openStockTakeStartSheet)); rsOn(ov, 'stList', rsGo(function(){ setTab('stock'); }));
+  rsOn(ov, 'stReorder', rsGo(openReorderSheet)); rsOn(ov, 'stSup', rsGo(openSuppliersSheet)); rsOn(ov, 'stPo', rsGo(openPurchaseOrdersSheet));
+}
+function openReceiveSheet(){
+  var goods = rsGoods();
+  if(!goods.length){ toast(tr('Add your products first.')); setTab('stock'); return; }
+  var ov = openSheet(rsHead('Receive stock') + rsNote('Enter what was delivered. If you enter what you paid, the cost price becomes the average of old and new stock. Record the payment itself under Expenses or the supplier.') +
+    vField('Product', '<select id="rvP">' + vOpts(goods.map(function(p){ return [p.id, p.name + ' (' + (Number(p.stockQty) || 0) + ')']; }), '') + '</select>') +
+    '<div class="field-row">' + vField('Quantity received', '<input id="rvQ" type="number" inputmode="decimal" min="0" step="any">') + vField('Total paid (N$, optional)', '<input id="rvC" type="number" inputmode="decimal" min="0" step="0.01">') + '</div>' +
+    vField('Supplier or delivery note (optional)', '<input id="rvN" maxlength="80">') + '<div id="rvErr"></div>' + rsBar(rsBtn('rvSave', 'Add to stock', 'btn-primary') + rsBtn('rvBack', 'Back')));
+  rsOn(ov, 'rvBack', rsGo(openStoresSheet));
+  rsOn(ov, 'rvSave', function(){
+    var p = goods.find(function(x){ return x.id === ov.querySelector('#rvP').value; }), q = parseFloat(ov.querySelector('#rvQ').value), paid = parseFloat(ov.querySelector('#rvC').value) || 0, note = ov.querySelector('#rvN').value.trim();
+    if(!p || !(q > 0)) return rsErr(ov, 'rvErr', 'Enter the quantity received.');
+    var have = Number(p.stockQty) || 0, cost = Number(p.costPrice) || 0, patch = { stockQty:r2(have + q), updatedAt:new Date().toISOString() };
+    if(paid > 0) patch.costPrice = r2((Math.max(0, have) * cost + paid) / (Math.max(0, have) + q));
+    Object.assign(p, patch); refs.products.doc(p.id).update(patch);
+    recordStockMove('manual', q, paid > 0 ? paid : q * cost, q * (Number(p.sellPrice) || 0), 'Received ' + p.name + (note ? ', ' + note : ''));
+    logAudit('update', 'product', p.id, 'Received ' + q + ' of ' + p.name + (note ? ' from ' + note : ''));
+    syncNowSafe(); toast(tr('Stock added')); closeModal(); setTimeout(openStoresSheet, 80);
+  });
+}
+
+/* bar: what drinks sold for and what they cost */
+var RS_DRINK_RE = /drink|beer|wine|spirit|cider|cocktail|beverage|juice|liquor|alcohol|cooldrink|coffee|\bbar\b|water|soft/i;
+function rsBarCats(){
+  var all = {}; rsGoods().forEach(function(p){ all[rsDept(p)] = 1; });
+  var saved = State.settings.barCats;
+  return { all:Object.keys(all).sort(), on:Array.isArray(saved) ? saved : Object.keys(all).filter(function(c){ return RS_DRINK_RE.test(c); }) };
+}
+function rsBarFigures(from){
+  var cats = rsBarCats().on, byId = {}, out = { sales:0, cost:0, items:{} };
+  (State.products || []).forEach(function(p){ byId[p.id] = p; });
+  (State.sales || []).forEach(function(s){
+    if(s.voided || todayKey(new Date(s.createdAt)) < from) return;
+    (s.items || []).forEach(function(i){
+      var p = byId[i.productId]; if(!p || cats.indexOf(rsDept(p)) < 0) return;
+      var q = Number(i.qty) || 0, v = q * (Number(i.unitPrice != null ? i.unitPrice : i.price) || 0), c = q * (Number(i.cost != null && i.cost !== '' ? i.cost : p.costPrice) || 0);
+      out.sales += v; out.cost += c; var d = out.items[p.name] || (out.items[p.name] = { q:0, v:0, c:0 }); d.q += q; d.v += v; d.c += c;
+    });
+  });
+  return out;
+}
+function openBarSheet(period){
+  period = period || 'today';
+  var t = todayKey(), from = period === 'week' ? vAddDays(t, -6) : period === 'month' ? t.slice(0, 8) + '01' : t, mgr = isManagerOrOwner();
+  var f = rsBarFigures(from), cats = rsBarCats(), names = Object.keys(f.items).sort(function(a, b){ return f.items[b].v - f.items[a].v; }).slice(0, 30);
+  var ov = openSheet(rsHead('Bar') + rsBar(rsBtn('brTabs', 'Open tabs and till', 'btn-primary') + rsBtn('brBoard', 'Kitchen and bar board') + rsBtn('brStock', 'Drink stock')) + (!mgr ? '' :
+    '<div class="section-title">' + tr('Cost of sales for drinks') + '</div>' + rsBar([['today', 'Today'], ['week', '7 days'], ['month', 'This month']].map(function(x){ return rsBtn('br_' + x[0], x[1], period === x[0] ? 'btn-primary' : 'btn-ghost'); }).join('')) +
+    rsList(rsRow('Drink sales', '', fmtMoney(f.sales)) + rsRow('Cost of those drinks', 'Cost of sales ' + (f.sales > 0 ? Math.round(f.cost / f.sales * 100) + '%' : '-'), fmtMoney(f.cost)) + rsRow('Gross profit', '', fmtMoney(f.sales - f.cost))) +
+    (names.length ? rsList(names.map(function(n){ var d = f.items[n]; return rsRow(n, d.q + ' ' + tr('sold') + ' · ' + tr('Cost') + ' ' + fmtMoney(d.c), fmtMoney(d.v)); }).join('')) : '') +
+    '<div class="section-title">' + tr('Which categories are drinks?') + '</div>' + (cats.all.length ? cats.all.map(function(c, n){ return '<label style="display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" data-bc="' + n + '" style="width:auto;"' + (cats.on.indexOf(c) > -1 ? ' checked' : '') + '>' + esc(c) + '</label>'; }).join('') : rsNote('Add your drinks to the stock list with a category such as Drinks or Beer.'))));
+  rsOn(ov, 'brTabs', rsGo(openTabsSheet)); rsOn(ov, 'brBoard', rsGo(function(){ openKitchenBoard(''); })); rsOn(ov, 'brStock', rsGo(function(){ setTab('stock'); }));
+  ['today', 'week', 'month'].forEach(function(k){ rsOn(ov, 'br_' + k, rsGo(function(){ openBarSheet(k); })); });
+  ov.querySelectorAll('[data-bc]').forEach(function(x){ x.addEventListener('change', function(){
+    var on = []; ov.querySelectorAll('[data-bc]').forEach(function(y){ if(y.checked) on.push(cats.all[y.getAttribute('data-bc')]); });
+    rsSetting({ barCats:on }); closeModal(); setTimeout(function(){ openBarSheet(period); }, 80);
+  }); });
+}
+
+/* spa: put a treatment on a guest's room, paid at check out */
+function openSpaRoomSheet(){
+  var appts = vList('appointments').filter(function(a){ return a.date === todayKey() && ['done', 'cancelled', 'noshow'].indexOf(a.status) < 0; });
+  var stays = vList('hosBookings').filter(function(b){ return b.status === 'in'; });
+  if(!appts.length || !stays.length){ toast(tr(!stays.length ? 'No guest is checked in.' : 'No open spa appointments today.')); openApptSheet(todayKey()); return; }
+  var ov = openSheet(rsHead('Charge to a room') + rsNote('The treatment goes on the guest bill and is paid at check out.') +
+    vField('Appointment', '<select id="spA">' + vOpts(appts.map(function(a){ return [a.id, (a.time || '') + ' ' + a.clientName + ' ' + fmtMoney(a.total || 0)]; }), '') + '</select>') +
+    vField('Room', '<select id="spR">' + vOpts(stays.map(function(b){ return [b.id, b.roomName + ' ' + b.guestName]; }), '') + '</select>') + '<div id="spErr"></div>' + rsBar(rsBtn('spSave', 'Add to the room', 'btn-primary') + rsBtn('spBack', 'Back')));
+  rsOn(ov, 'spBack', rsGo(function(){ openApptSheet(todayKey()); }));
+  rsOn(ov, 'spSave', function(){
+    var a = appts.find(function(x){ return x.id === ov.querySelector('#spA').value; }), b = stays.find(function(x){ return x.id === ov.querySelector('#spR').value; });
+    var items = vServices().filter(function(p){ return (a.serviceIds || []).indexOf(p.id) > -1; }).map(function(p){ return { productId:p.id, name:p.name, unitPrice:Number(p.sellPrice) || 0, cost:0, qty:1 }; });
+    if(!items.length) return rsErr(ov, 'spErr', 'This appointment has no treatment chosen. Edit it first.');
+    var dep = Number(a.deposit) || 0; if(dep > 0) items.push({ productId:'deposit', name:'Deposit already paid', unitPrice:-dep, cost:0, qty:1 });
+    var id = uid('tb'); vSave('hosTabs', id, { name:'Spa: ' + a.clientName, items:items, status:'open', bookingId:b.id, createdAt:new Date().toISOString(), openedBy:State.session ? State.session.name : '' });
+    vPatch('appointments', a.id, { status:'done', tabId:id });
+    logAudit('other', 'booking', b.id, 'Spa treatment added to ' + b.roomName); syncNowSafe(); toast(tr('Added to the room')); closeModal(); setTimeout(function(){ openStayView(b); }, 80);
+  });
+}
+
+/* online booking: guests fill in a web page, the request arrives on WhatsApp, staff paste it in here */
+function rsBookLink(){
+  var base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '');
+  var wa = String(State.settings.bookWa || '').replace(/\D/g, ''); if(/^0\d{9}$/.test(wa)) wa = '264' + wa.slice(1);
+  return wa ? base + 'book.html?n=' + encodeURIComponent(vShop()) + '&w=' + wa : '';
+}
+function rsReadRequest(text){
+  var m = /RS1:([A-Za-z0-9_-]+)/.exec(String(text || '')); if(!m) return null;
+  try{
+    var o = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(o.i) || !/^\d{4}-\d{2}-\d{2}$/.test(o.o) || o.o <= o.i || !String(o.g || '').trim()) return null;
+    return { guest:String(o.g).trim().slice(0, 80), phone:String(o.p || '').slice(0, 30), checkIn:o.i, checkOut:o.o, adults:Math.max(1, Math.min(50, parseInt(o.a, 10) || 1)), notes:String(o.t || '').slice(0, 300) };
+  }catch(e){ return null; }
+}
+function openOnlineBookingSheet(){
+  var mgr = isManagerOrOwner(), link = rsBookLink();
+  var ov = openSheet(rsHead('Online booking') + rsNote('Share your booking page. A guest fills it in and sends the request to your WhatsApp. Copy that message, paste it below and choose a free room. Nothing is booked until you do.') +
+    (mgr ? vField('WhatsApp number that receives requests', '<input id="obWa" inputmode="tel" placeholder="081 234 5678" value="' + esc(State.settings.bookWa || '') + '">') + rsBar(rsBtn('obSaveWa', 'Save number')) : '') +
+    (link ? vField('Your booking page', '<input id="obLink" readonly value="' + esc(link) + '">') + rsBar(rsBtn('obCopy', 'Copy link', 'btn-primary') + rsBtn('obOpen', 'See the page')) : rsNote('Save the WhatsApp number to get your booking page link.')) +
+    '<div class="section-title">' + tr('Add a booking request') + '</div>' + vField('Paste the WhatsApp message here', '<textarea id="obMsg" rows="4"></textarea>') + '<div id="obErr"></div>' + rsBar(rsBtn('obRead', 'Read request', 'btn-primary')));
+  rsOn(ov, 'obSaveWa', function(){
+    var v = ov.querySelector('#obWa').value.trim(); if(v.replace(/\D/g, '').length < 9) return rsErr(ov, 'obErr', 'Enter a full WhatsApp number.');
+    rsSetting({ bookWa:v }); closeModal(); setTimeout(openOnlineBookingSheet, 80);
+  });
+  rsOn(ov, 'obCopy', function(){ copyText(link, tr('Link copied')); });
+  rsOn(ov, 'obOpen', function(){ window.open(link, '_blank', 'noopener'); });
+  rsOn(ov, 'obRead', function(){
+    var r = rsReadRequest(ov.querySelector('#obMsg').value); if(!r) return rsErr(ov, 'obErr', 'That message has no booking request. Paste the whole message, including the code at the end.');
+    closeModal(); setTimeout(function(){ openRequestSheet(r); }, 80);
+  });
+}
+function openRequestSheet(r){
+  var free = vRooms().filter(function(x){ return x.status !== 'maintenance' && vRoomFree(x.id, r.checkIn, r.checkOut); });
+  var ov = openSheet(rsHead('Booking request') + rsList(rsRow(r.guest, r.phone) + rsRow(vDayLabel(r.checkIn) + ' to ' + vDayLabel(r.checkOut), nightsTxt(vNights(r.checkIn, r.checkOut)) + ' · ' + r.adults + ' ' + tr('guests'))) + (r.notes ? '<div class="banner" style="display:block;">' + esc(r.notes) + '</div>' : '') +
+    (free.length ? vField('Free room', '<select id="rqRoom">' + vOpts(free.map(function(x){ return [x.id, x.name + ' (' + fmtMoney(x.rate || 0) + ')']; }), '') + '</select>') : rsNote('No room is free for these dates.')) + rsBar((free.length ? rsBtn('rqSave', 'Book this room', 'btn-primary') : '') + rsBtn('rqBack', 'Back')));
+  rsOn(ov, 'rqBack', rsGo(openOnlineBookingSheet));
+  rsOn(ov, 'rqSave', function(){
+    var room = free.find(function(x){ return x.id === ov.querySelector('#rqRoom').value; });
+    if(!vRoomFree(room.id, r.checkIn, r.checkOut)){ toast(tr('That room has just been booked.')); return; }
+    var cust = vClientsList().find(function(x){ return String(x.name).toLowerCase() === r.guest.toLowerCase(); });
+    if(!cust){ var cid = uid('c'); refs.customers.doc(cid).set({ name:r.guest, phone:r.phone, balance:0, createdAt:new Date().toISOString() }); cust = { id:cid }; }
+    var id = uid('bk'); vSave('hosBookings', id, { guestName:r.guest, customerId:cust.id, phone:r.phone, email:'', adults:r.adults, checkIn:r.checkIn, checkOut:r.checkOut, roomId:room.id, roomName:room.name, rate:Number(room.rate) || 0, deposit:0, source:'Online', notes:r.notes, status:'reserved', createdAt:new Date().toISOString() });
+    logAudit('create', 'booking', id, 'Online booking request accepted for ' + r.guest); syncNowSafe(); toast(tr('Booking saved')); closeModal(); setTimeout(openBookingsSheet, 80);
+  });
+}
+
+(function(){ try{
+  var dept = function(n){ var d = VH_DEPTS.find(function(x){ return x[0] === n; }); if(!d){ d = [n, []]; VH_DEPTS.splice(VH_DEPTS.length - 1, 0, d); } return d[1]; };
+  dept('Reception').push(['v-online', 'Online booking', 'clock']);
+  dept('Bar').push(['v-bar', 'Bar and drink costs', 'receipt']);
+  dept('Spa').push(['v-spa', 'Spa appointments', 'people'], ['v-treatments', 'Treatments and prices', 'invoice', 1]);
+  dept('Stores').push(['v-stores', 'Stores', 'box']);
+  dept('Management').push(['v-eod', 'End of day', 'clock', 1]);
+  VERT_MGR['v-treatments'] = 1; VERT_MGR['v-eod'] = 1;
+  Object.assign(RS_NAV_PIC_ALIAS, { 'v-online':'v-bookings', 'v-bar':'v-tabs', 'v-spa':'v-guests', 'v-treatments':'v-menu', 'v-stores':'tab-stock', 'v-eod':'tab-reports' });
+  var pages = { 'v-online':openOnlineBookingSheet, 'v-bar':function(){ openBarSheet(); }, 'v-spa':function(){ openApptSheet(todayKey()); }, 'v-treatments':openServicesSheet, 'v-stores':openStoresSheet, 'v-eod':function(){ openEodSheet(); } };
+  var base = vertDrawerAction;
+  vertDrawerAction = function(key){
+    if(!pages[key]) return base(key);
+    if(VERT_MGR[key] && !isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return true; }
+    pages[key](); return true;
+  };
+  var appts = openApptSheet;
+  openApptSheet = function(date){
+    appts(date);
+    var close = document.querySelector('#apClose'); if(!close || bizType() !== 'hospitality') return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost'; b.id = 'apRoom'; b.textContent = tr('Charge to a room');
+    b.addEventListener('click', rsGo(openSpaRoomSheet)); close.parentNode.insertBefore(b, close);
+  };
+}catch(e){ console.error(e); } })();
+
 Store.ready.then(function(){
   initRefs();
   subscribeAll();

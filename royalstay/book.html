@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Request a booking</title>
+<style>
+body{margin:0;background:#050b22;color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;padding:20px;}
+main{max-width:460px;margin:0 auto;}h1{font-size:26px;margin:0 0 4px;}p{color:#b9c7ff;margin:0 0 14px;}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px;}
+input,textarea{box-sizing:border-box;width:100%;padding:13px;border-radius:12px;border:1px solid #2f7bff;background:#0a1a55;color:#fff;font:inherit;color-scheme:dark;}
+button{width:100%;margin-top:18px;padding:15px;border:0;border-radius:14px;background:#12a8ff;color:#001033;font:inherit;font-weight:800;cursor:pointer;}
+#msg{color:#ffd27a;margin-top:12px;}
+</style>
+</head>
+<body>
+<main>
+<h1 id="name">Request a booking</h1>
+<p>Send your request on WhatsApp. Your room is booked only once the property confirms it.</p>
+<form id="f" novalidate>
+<label for="g">Your name</label><input id="g" maxlength="80" autocomplete="name">
+<label for="p">Phone or WhatsApp number</label><input id="p" maxlength="30" inputmode="tel" autocomplete="tel">
+<label for="i">Check in</label><input id="i" type="date">
+<label for="o">Check out</label><input id="o" type="date">
+<label for="a">Number of guests</label><input id="a" type="number" min="1" max="50" value="2">
+<label for="t">Anything else? (optional)</label><textarea id="t" rows="3" maxlength="300"></textarea>
+<button type="submit">Send on WhatsApp</button>
+<div id="msg" role="alert"></div>
+</form>
+</main>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search), name = (q.get('n') || '').slice(0, 80), wa = (q.get('w') || '').replace(/\D/g, '');
+  var $ = function(id){ return document.getElementById(id); };
+  if(name) $('name').textContent = 'Book at ' + name;
+  var d = new Date(), today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  $('i').min = today; $('o').min = today;
+  $('f').addEventListener('submit', function(e){
+    e.preventDefault();
+    var o = { g:$('g').value.trim(), p:$('p').value.trim(), i:$('i').value, o:$('o').value, a:parseInt($('a').value, 10) || 1, t:$('t').value.trim() };
+    function fail(m){ $('msg').textContent = m; }
+    if(wa.length < 9) return fail('This booking link is not complete. Ask the property for a new link.');
+    if(!o.g || o.p.replace(/\D/g, '').length < 7) return fail('Enter your name and phone number.');
+    if(!o.i || !o.o || o.i < today || o.o <= o.i) return fail('Choose a check in date from today and a later check out date.');
+    var code = btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var text = 'Booking request' + (name ? ' for ' + name : '') + '\nName: ' + o.g + '\nPhone: ' + o.p + '\nCheck in: ' + o.i + '\nCheck out: ' + o.o + '\nGuests: ' + o.a + (o.t ? '\nNote: ' + o.t : '') + '\n\nRS1:' + code;
+    location.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(text);
+  });
+})();
+</script>
+</body>
+</html>
