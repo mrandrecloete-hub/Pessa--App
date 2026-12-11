@@ -46,7 +46,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261211c'  # change when pictures change so phones fetch them again
+IMGV = '20261211d'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 
@@ -156,7 +156,7 @@ home = f'''
 </div></div></section>
 <section style="background:radial-gradient(60% 60% at 50% 40%,rgba(242,34,46,.07),transparent)"><div class="wrap split"><div><span class="eyebrow rv">One family</span><h2 class="h2 rv d1">Built to grow, one product at a time.</h2><p class="lead rv d2">Every new product starts from the same strong base: the way we handle your records, your languages, your offline days and your support. Add a product, keep the same trust.</p><p class="rv d2" style="color:var(--muted)">More products and companies will join the family. If you have a business problem that deserves its own app, we would like to hear it.</p><a class="btn rv d3" href="contact.html">Pitch us an idea {sv('arrow')}</a></div>
 <div class="family rv d1" aria-label="The Mula Pride family: Pesa Retail Namibia, RoyalStay Intelligence and the products to come"><div class="ring"></div><div class="ring two"></div><div class="core"><img src="img/emblem.webp" alt=""></div>
-<div class="node n1"><div class="dot"><svg viewBox="0 0 24 24">{I['store']}</svg></div>Pesa Retail<br>Namibia</div><div class="node n2"><div class="dot"><svg viewBox="0 0 24 24">{I['bed']}</svg></div>RoyalStay<br>Hospitality</div><div class="node n3 next"><div class="dot"><svg viewBox="0 0 24 24">{I['plus']}</svg></div>The next<br>product</div></div></div></section>
+<div class="node n1"><div class="dot pic"><img src="img/pesa-icon.webp" alt="" width="192" height="192"></div>Pesa Retail<br>Namibia</div><div class="node n2"><div class="dot pic"><img src="img/royalstay-icon.webp" alt="" width="192" height="192"></div>RoyalStay<br>Hospitality</div><div class="node n3 next"><div class="dot"><svg viewBox="0 0 24 24">{I['plus']}</svg></div>The next<br>product</div></div></div></section>
 <section><div class="wrap"><div class="head center"><span class="eyebrow rv">Why Mula Pride</span><h2 class="h2 rv d1">The things we will not compromise on.</h2></div><div class="cards">
 <article class="card rv">{ic('flag')}<h3>Built in Namibia</h3><p>We know the VAT questions, the public holidays, the load shedding of the connection and the way a Namibian shop really runs.</p></article>
 <article class="card g rv d1">{ic('off')}<h3>Works offline</h3><p>Sell, book and count even when the internet drops. It catches up by itself when the connection returns.</p></article>
