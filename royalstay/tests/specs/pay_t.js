@@ -23,7 +23,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('WhatsApp message has plan, amount, reference', /Premium \(yearly\)/.test(dec)&&/N\$15,000\.00/.test(dec)&&dec.includes(ref)&&/Pay Shop/.test(dec), dec);
  ck('WhatsApp goes to the RoyalStay number', /wa\.me\/264/.test(href), href);
  // details filled in
- await p.evaluate(()=>{ Object.assign(window.__t.PAY_DETAILS,{accountName:'RoyalStay Namibia',bankName:'Test Bank',accountNumber:'1234567890',branchCode:'123456'}); });
+ await p.evaluate(()=>{ Object.assign(window.__t.PAY_DETAILS,{accountName:'RoyalStay Hospitality',bankName:'Test Bank',accountNumber:'1234567890',branchCode:'123456'}); });
  await p.click('[data-payper="monthly"]'); t=await txt();
  ck('details appear once filled in', /Test Bank/.test(t)&&/1234567890/.test(t)&&!(await p.$('#payNoDetails')), t);
  ck('copy buttons present', (await p.$$('[data-paycopy]')).length>=4);

@@ -7766,7 +7766,7 @@ function eraseDeviceNow(){
   ids.concat(['default']).forEach(function(rid){ try{ Persist.dropWs(rid); }catch(e){} });
   return Persist.saved().catch(function(){}).then(function(){
     return Promise.all(['pesa_backups_v1', 'pesa_bkfolder_v1'].map(function(n){ return new Promise(function(res){ try{ var r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = function(){ res(); }; setTimeout(res, 1500); }catch(e){ res(); } }); }));
-  }).then(function(){ try{ [localStorage, sessionStorage].forEach(function(st){ Object.keys(st).forEach(function(k){ if(k.indexOf('hosp:') !== 0 && k.indexOf('rsi:') !== 0) st.removeItem(k); }); }); }catch(e){} });   // Pesa Hospitality Namibia keeps its own records at this address (keys starting hosp:) and so does RoyalStay Intelligence (keys starting rsi:), so erasing the shop app never touches them
+  }).then(function(){ try{ [localStorage, sessionStorage].forEach(function(st){ Object.keys(st).forEach(function(k){ if(k.indexOf('hosp:') !== 0 && k.indexOf('rsi:') !== 0) st.removeItem(k); }); }); }catch(e){} });   // Pesa Hospitality Namibia keeps its own records at this address (keys starting hosp:) and so does RoyalStay Hospitality (keys starting rsi:), so erasing the shop app never touches them
 }
 function lastUserKey(){ return 'pesa_last_user_' + WS.id; }
 function wireLoginView(root){
@@ -21417,7 +21417,7 @@ var CHANGELOG = [
     'The Till page has an Open drawer button that opens the cash drawer through the Bluetooth receipt printer'
   ]},
   { v:'2026.10.234', items:[
-    'RoyalStay Intelligence, the hospitality app for lodges, guest houses, hotels, restaurants and bars, now opens at the same address under /royalstay/ with its own records, and erasing this device keeps them'
+    'RoyalStay Hospitality, the hospitality app for lodges, guest houses, hotels, restaurants and bars, now opens at the same address under /royalstay/ with its own records, and erasing this device keeps them'
   ]},
   { v:'2026.10.233', items:[
     'The company website of Mula Pride Technologies CC, the mother company of the Pesa family, is now published at /mula/ (the app no longer answers that address with its saved page)'

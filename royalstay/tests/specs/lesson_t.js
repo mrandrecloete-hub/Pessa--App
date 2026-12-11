@@ -5,7 +5,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  const L = await p.evaluate(()=>{ const l=window.__t.LESSONS[0]; return { id:l.id, n:l.slides.length, who:l.who, titles:l.slides.map(s=>s.title), all:JSON.stringify(l) }; });
  ck('developer lesson is first, for everyone', L.id==='developer' && L.who==='all'); ck('7 slides', L.n===7);
  ck('no personal phone or email in the lesson', !/081 821 1692/.test(L.all) && !/ecrypted5@gmail.com/.test(L.all));
- ck('the lesson names RoyalStay and Namibia, with no personal biography', /RoyalStay Intelligence/.test(L.all) && /Namibia/.test(L.all) && !/years? old/.test(L.all));
+ ck('the lesson names RoyalStay and Namibia, with no personal biography', /RoyalStay Hospitality/.test(L.all) && /Namibia/.test(L.all) && !/years? old/.test(L.all));
  ck('no "phone" in the new lesson', !/\bphone\b/i.test(L.all));
  // record what the speech engine is asked to say
  await p.evaluate(()=>{ window.__said=[]; const ss=window.speechSynthesis; ss.speak=function(u){ window.__said.push(u.text); setTimeout(()=>{ try{u.onend&&u.onend();}catch(e){} },5); }; ss.cancel=function(){}; ss.getVoices=function(){return [];}; });

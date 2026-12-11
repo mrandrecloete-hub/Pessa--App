@@ -8,7 +8,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('no voice buttons', !/\bvoice|narrat|Play all/i.test(txt) && !(await p.$('#trNarr')) && !(await p.$('#trVoice')), txt.slice(0,200));
  ck('PDF button there', !!(await p.$('#trPdf')));
  await p.click('[data-lesson="developer"]'); await p.waitForTimeout(400);
- ck('lesson shows its text and no personal photo', !(await p.$('.dev-photo img')) && /Welcome to RoyalStay Intelligence/.test(await p.innerText('#lsBody')));
+ ck('lesson shows its text and no personal photo', !(await p.$('.dev-photo img')) && /Welcome to RoyalStay Hospitality/.test(await p.innerText('#lsBody')));
  ck('no play or voice controls in lesson', !(await p.$('#lsPlay')) && !(await p.$('#lsMute')) && !(await p.$('#lsVoice')));
  for(let i=0;i<12 && !/Lesson complete/.test(await p.innerText('#lsBody'));i++){ await p.click('#lsNext'); } await p.waitForTimeout(300);
  ck('reaches lesson complete', /Lesson complete/.test(await p.innerText('#lsBody')) );

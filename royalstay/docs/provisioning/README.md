@@ -24,7 +24,7 @@ This is what makes licence keys automatic. It lives in YOUR OWN Supabase project
 3. Install the Supabase CLI and log in. From the repo folder run:
    `supabase link --project-ref <your-project-ref>`
 4. Set the secrets (the private key is the JSON from the issuer tool, on one line):
-   `supabase secrets set LICENCE_PRIVATE_JWK='{"kty":"EC",...}' ADMIN_TOKEN='<a long random phrase only you know>' RESEND_API_KEY='re_...' MAIL_FROM='RoyalStay Namibia <licences@your-domain>'`
+   `supabase secrets set LICENCE_PRIVATE_JWK='{"kty":"EC",...}' ADMIN_TOKEN='<a long random phrase only you know>' RESEND_API_KEY='re_...' MAIL_FROM='RoyalStay Hospitality <licences@your-domain>'`
 5. Deploy: `supabase functions deploy licence --no-verify-jwt`
    The address is `https://<your-project-ref>.supabase.co/functions/v1/licence`.
 6. In `index.html` set `LIC_PUBLIC_KEY` (public key JSON), `LIC_SERVER` (the address above) and `LIC_ENFORCE_FROM` (the day trials start counting). Fill `PAY_DETAILS`. Publish.

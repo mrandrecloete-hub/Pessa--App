@@ -13,6 +13,14 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  for(const k of ['audit','security','licence','setup','training','helpsearch','display','compat','pilotform','legal','about']) ck('menu no longer lists '+k, !keys.includes(k));
  for(const k of ['tab-stock','inbox','tab-reports','vat','accountant']) ck('menu still lists '+k, keys.includes(k));
  console.log('   menu rows:',keys.length);
+ ck('Account sits right above Settings', (await p.evaluate(()=>[...document.querySelectorAll('#appSidebar [data-drawer-row]')].map(x=>x.getAttribute('data-drawer-row')).slice(-3).join(',')))==='my-account,settings,logout');
+ await p.click('#menuBtn'); await p.waitForTimeout(300); await p.evaluate(()=>[...document.querySelectorAll('[data-drawer-row="my-account"]')].filter(e=>e.offsetParent).pop().click()); await p.waitForSelector('#acctChangePwBtn'); await p.waitForTimeout(500);
+ ck('Account page has log out, password and fingerprint box', await p.evaluate(()=>!!document.querySelector('#acctLogoutBtn') && !!document.querySelector('#bioBox').innerHTML));
+ await p.screenshot({path:'/tmp/account.png'}); await p.evaluate(()=>window.__t.closeModal()); await p.waitForTimeout(300);
+ await p.click('#menuBtn'); await p.waitForTimeout(300); await p.screenshot({path:'/tmp/menu.png'});
+ await p.evaluate(()=>window.__t.closeModal()); await p.evaluate(()=>window.__t.openSettingsSheet()); await p.waitForTimeout(300);
+ ck('Settings no longer holds the account block', await p.evaluate(()=>!document.querySelector('#acctLogoutBtn') && !!document.querySelector('#acctDisplay')));
+ await p.evaluate(()=>window.__t.closeModal()); await p.waitForTimeout(300);
  await p.click('#menuBtn'); await p.waitForTimeout(300); await p.evaluate(()=>[...document.querySelectorAll('[data-drawer-row="settings"]')].filter(e=>e.offsetParent).pop().click()); await p.waitForSelector('.st-grp');
  const more=await p.evaluate(()=>{ [...document.querySelectorAll('.st-grp')].forEach(d=>d.open=true); return [...document.querySelectorAll('[data-more]')].map(e=>e.getAttribute('data-more')); });
  for(const k of ['audit','security','setup','training','helpsearch','display','compat','pilotform','legal','about']) ck('Settings lists '+k, more.includes(k), more);

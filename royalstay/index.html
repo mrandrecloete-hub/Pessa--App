@@ -1,7 +1,7 @@
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
 <script>
-/* RoyalStay Intelligence keeps its own storage. It is served from the same web address as Pesa Retail Namibia, and a browser gives both
+/* RoyalStay Hospitality keeps its own storage. It is served from the same web address as Pesa Retail Namibia, and a browser gives both
    the same storage, so without this the two apps would show each other's companies and data.
    Every key and database name this app uses is given the prefix "rsi:", so each app sees only its own records. */
 (function(){ try{
@@ -203,14 +203,14 @@
   w.addEventListener('load', function(){ setTimeout(function(){ if(!w.__pesaBoot) show(); }, 800); });
 })();
 </script>
-<title>RoyalStay Namibia</title>
+<title>RoyalStay Hospitality</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B1736">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="RoyalStay">
-<meta name="application-name" content="RoyalStay Namibia">
+<meta name="application-name" content="RoyalStay Hospitality">
 <meta name="description" content="RoyalStay, shop management, invoicing and reporting for small Namibian businesses.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -307,7 +307,7 @@
   @font-face{ font-family:'RoyalStay Lora'; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/Lora-Regular.ttf) format('truetype'); }
   @font-face{ font-family:'RoyalStay Lora'; font-weight:700; font-style:normal; font-display:swap; src:url(fonts/Lora-Bold.ttf) format('truetype'); }
   @font-face{ font-family:'RoyalStay Lora'; font-weight:400; font-style:italic; font-display:swap; src:url(fonts/Lora-Italic.ttf) format('truetype'); }
-  :root{ --font-head: 'RoyalStay Playfair', Georgia, 'Times New Roman', serif; --font-sans: 'RoyalStay Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif; }
+  :root{ --font-head: 'RoyalStay Inter', 'Inter', system-ui, sans-serif; --font-sans: 'RoyalStay Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif; }
   body{
     margin:0; background:var(--bg); color:var(--text);
     font-family:var(--font-sans);
@@ -374,7 +374,7 @@
     filter:drop-shadow(0 1px 3px rgba(0,0,0,0.3));
   }
   h1,h2,h3,.display{ font-family:var(--font-head); font-weight:700; letter-spacing:0; text-wrap:balance; margin:0; }
-  .num{ font-family:'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric:tabular-nums; }
+  .num{ font-family:var(--font-sans); font-variant-numeric:tabular-nums; }
   button{ font-family:inherit; }
   input,select,textarea{ font-family:inherit; }
 
@@ -1859,8 +1859,6 @@
   .rs-group{ margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid rgba(140,150,255,.18); }
   .rs-group:last-of-type{ border-bottom:none; }
   button.drawer-sub.rs-head{ display:flex; width:100%; align-items:center; justify-content:space-between; background:none; border:none; cursor:pointer; font-family:inherit; text-align:left; min-height:38px; margin-top:0; margin-bottom:0; }
-  button.drawer-sub.rs-head::after{ content:"\25BE"; font-size:14px; }
-  .rs-group.shut button.drawer-sub.rs-head::after{ content:"\25B8"; }
   .rs-group.shut .rs-items{ display:none; }
   /* compact side menu: smaller icons and rows, clear space between departments */
   .drawer-row{ padding-top:5px; padding-bottom:5px; gap:10px; font-size:13.5px; }
@@ -1873,6 +1871,8 @@
   .rs-group .drawer-sub{ margin-top:0; margin-bottom:8px; }
   button.drawer-sub.rs-head{ min-height:30px; margin-bottom:0; }
   .rs-group:not(.shut) button.drawer-sub.rs-head{ margin-bottom:8px; }
+/* the assistant button must not cover Send or the microphone in messages */
+body:has(.sheet.mv-full) #agFabBtn, body:has(.sheet.cmx) #agFabBtn { display:none !important; }
 </style>
 
 <div class="authscreen" id="authScreen"></div>
@@ -1983,4 +1983,4 @@
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.40"></script>
+<script src="app.js?v=2026.11.50"></script>

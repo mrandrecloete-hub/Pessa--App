@@ -2,7 +2,7 @@
 
 Vanilla HTML/CSS/JS PWA for lodges, guest houses, hotels, restaurants and bars (Namibia). It runs like Pesa: static files on free hosting (GitHub Pages), each property's data saved on its own devices, and optional sync through the property's own Supabase project. There is no app server and no dependency on Render or any host that has to stay awake. The page is `index.html`; ALL app code is in `app.js` (loaded as `app.js?v=VERSION`). Word lists are `lang_af.js` and `lang_de.js`. Also `sw.js`, `manifest.json`, `version.json`, `docs/`, `tools/`, `tests/`.
 
-Origin: built from the Pesa retail engine (version 2026.10.206) with its hospitality layer restored, in Pesa's own green and gold. Its sister is Pesa Retail Namibia (repository Pessa--App); this one is named Pesa Hospitality Namibia on the tab and when installed. The feature list follows the RoyalStay Intelligence server app, rebuilt to run on the device (see docs/HOSPITALITY.md). The separate server version (NestJS and Postgres) lives in the private repository Hospitality-Intelligence-. This app is hospitality only: there is no choice of business type.
+Origin: built from the Pesa retail engine (version 2026.10.206) with its hospitality layer restored, in Pesa's own green and gold. Its sister is Pesa Retail Namibia (repository Pessa--App); this one is named Pesa Hospitality Namibia on the tab and when installed. The feature list follows the RoyalStay Hospitality server app, rebuilt to run on the device (see docs/HOSPITALITY.md). The separate server version (NestJS and Postgres) lives in the private repository Hospitality-Intelligence-. This app is hospitality only: there is no choice of business type.
 
 ## Rules
 - Improve only; do not remove working features. No dashes in app wording.

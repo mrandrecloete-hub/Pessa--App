@@ -492,7 +492,7 @@ function openAccountantSheet(){
         '<select id="acSetVat"><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
     '</div>' +
     '<div class="rep-note" style="margin-top:12px;">' + tr('RoyalStay does not see your bank, fixed assets, loans, payroll taxes, owner drawings or income tax. These documents support your records and your accountant. They are not audited and are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and your accountant.') + '</div>';
-  html += '<div class="ac-foot"><i>RoyalStay</i><span>' + tr('Your numbers. Our focus.') + '</span></div></div>' +
+  html += '<div class="ac-foot"><i>RoyalStay</i><span>' + tr('Your comfort. Our duty.') + '</span></div></div>' +
     '<div id="acDetail" style="display:none;">' +
       '<button type="button" class="ac-back" id="acBack">&larr; ' + tr('Back to Accounting') + '</button>' +
       '<h2 class="ac-h" id="acVTitle" style="font-size:30px;"></h2><div class="ac-gold"></div>' +

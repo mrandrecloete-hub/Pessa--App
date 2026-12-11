@@ -14,7 +14,7 @@ const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split
     for (const f of pages) {
       const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
       p.on('response', r => { if (r.status() >= 400) bad404.push(r.url()); });
-      await p.goto(B + f); await p.waitForLoadState('load'); await p.evaluate(() => document.querySelectorAll('.rv').forEach(e => e.classList.add('in'))); await p.waitForTimeout(300);
+      await p.goto(B + f); await p.waitForLoadState('load'); await p.evaluate(() => { document.querySelectorAll('.rv').forEach(e => e.classList.add('in')); document.querySelectorAll('img[loading=lazy]').forEach(i => i.loading = 'eager'); }); await p.waitForTimeout(300);
       const m = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, h1: (document.querySelector('h1') || {}).textContent || '', imgs: [...document.images].filter(i => !i.complete || i.naturalWidth === 0).map(i => i.src) }));
       ck(name + ' ' + f + ': no errors, no sideways scroll, pictures load', errs.length === 0 && m.over <= 1 && m.imgs.length === 0, { errs, over: m.over, imgs: m.imgs });
       if (shots && (f === 'index.html' || f === 'products.html' || f === 'contact.html')) await p.screenshot({ path: '/tmp/claude-0/stk/mula_' + name + '_' + f.replace('.html', '') + '.png', fullPage: true });
