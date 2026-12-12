@@ -18600,6 +18600,7 @@ function openVatSummarySheet(){
    person; this stops casual sharing and unpaid use, which is what a small business product needs. */
 var LIC_PUBLIC_KEY = null;     // paste the public key from the issuer tool here, for example {"kty":"EC","crv":"P-256","x":"...","y":"..."}
 var LIC_TRIAL_DAYS = 14, LIC_GRACE_DAYS = 7;
+var LIC_DROP_TO_FREE = true;   // true: when the trial or a plan ends, Pesa keeps working on Pesa Free. false: lock the app instead
 var LIC_ENFORCE_FROM = '';     // "YYYY-MM-DD": businesses created before this day start their trial on it
 var LIC_SERVER = '';           // the web address of the licence server (supabase/functions/licence). Blank: keys are sent by hand on WhatsApp
 // users = most active staff accounts (the owner counts), branches = most branches (the main shop counts). 0 means no limit.
@@ -18673,10 +18674,11 @@ function licStatus(){
   if(now <= tEnd) return { state:'trial', daysLeft:tLeft, exp:licDate(tEnd) };
   return { state:'expired', reason:'trial', exp:licDate(tEnd) };
 }
-function licPlanName(s){ return s.plan ? tr(LIC_PLANS[s.plan].name) : ''; }
+function licPlanName(s){ if(s.state === 'expired') return tr(LIC_PLANS.free.name); return s.plan ? tr(LIC_PLANS[s.plan].name) : ''; }
 /** The limits that apply right now. During the trial everything is open. */
 function licLimits(){
   var s = licStatus();
+  if(s.state === 'expired') return LIC_PLANS.free;   // an ended trial or plan drops to Pesa Free: nothing is locked or deleted
   return (s.state === 'active' || s.state === 'grace') ? LIC_PLANS[s.plan] : LIC_OPEN;
 }
 /** Used before adding a staff member or a branch. Returns false (and explains) when the plan is full. */
@@ -18702,7 +18704,8 @@ function licMailUrl(s){ return buildMailtoUrl(DEV_EMAIL, 'Pesa licence ' + licRe
  *  owner can always make a backup from the lock screen. */
 function licRenderGate(s){
   var g = document.getElementById('licGate');
-  if(!s || s.state !== 'expired'){ if(g) g.remove(); return; }
+  // An ended trial or plan no longer locks Pesa: it drops to Pesa Free (see licLimits). The full lock screen is kept for a switch.
+  if(!s || s.state !== 'expired' || LIC_DROP_TO_FREE){ if(g) g.remove(); return; }
   if(!g){ g = document.createElement('div'); g.id = 'licGate'; document.body.appendChild(g); try{ closeModal(); }catch(e){} }
   var owner = isOwner();
   g.innerHTML = '<div class="licgate-card">' +
@@ -18788,16 +18791,17 @@ function licPoll(){
 }
 function licBannerText(s){
   if(s.state === 'trial') return tr('Free trial: {0} days left.').replace('{0}', Math.max(0, s.daysLeft));
-  if(s.state === 'grace') return tr('Your subscription ended. Pesa locks in {0} days unless you renew.').replace('{0}', Math.max(0, s.graceLeft));
+  if(s.state === 'grace') return tr('Your subscription ended. Pesa drops to Pesa Free in {0} days unless you renew.').replace('{0}', Math.max(0, s.graceLeft));
   if(s.state === 'active') return tr('Your subscription ends in {0} days.').replace('{0}', Math.max(0, s.daysLeft));
+  if(s.state === 'expired') return tr('Your plan has ended, so Pesa is now on Pesa Free. Your records are safe. Subscribe to get Pro or Business back.');
   return '';
 }
 /** A strip at the top of the dashboard when the trial is running or the subscription is close to ending. */
 function licBannerHtml(){
   if(!licOn() || !isManagerOrOwner()) return '';
   var s = licStatus();
-  if(!(s.state === 'trial' || s.state === 'grace' || (s.state === 'active' && s.daysLeft <= 14))) return '';
-  var warn = s.state === 'grace' || (s.state !== 'active' && s.daysLeft <= 5) || (s.state === 'active' && s.daysLeft <= 7);
+  if(!(s.state === 'trial' || s.state === 'grace' || s.state === 'expired' || (s.state === 'active' && s.daysLeft <= 14))) return '';
+  var warn = s.state === 'grace' || s.state === 'expired' || (s.state !== 'active' && s.daysLeft <= 5) || (s.state === 'active' && s.daysLeft <= 7);
   return '<div class="banner" style="display:block;' + (warn ? 'border-color:#D98E2B;' : '') + '"><b>' + esc(licBannerText(s)) + '</b> ' +
     (isOwner() ? '<button class="btn btn-primary" type="button" id="licPayNow" style="margin-top:8px;">' + esc(tr(s.state === 'active' ? 'Renew now' : 'Pay for Pesa')) + '</button>' : esc(tr('Ask the owner to renew.'))) + '</div>';
 }
@@ -20952,7 +20956,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.290';
+var APP_VERSION = '2026.10.291';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21270,6 +21274,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.291', items:[
+    'When the 14 day free trial or a paid plan ends, Pesa no longer locks: it drops to Pesa Free (2 staff accounts, 1 branch) and nothing is deleted',
+    'Subscribe again at any time to get Pesa Pro or Pesa Business back'
+  ] },
   { v:'2026.10.290', items:[
     'New plans: Pesa Free N$0, Pesa Pro N$299 a month per shop (N$2,990 a year), Pesa Business N$699 a month for up to 3 branches (N$6,990 a year), setup and training N$1,500 once',
     'Plans are paid by bank transfer or debit order to Mula Pride Technologies CC, and lodges and guesthouses are pointed to RoyalStay Hospitality'

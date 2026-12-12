@@ -24,7 +24,8 @@ const { chromium } = require('playwright'); const boot=require('./biz_boot.js');
   console.log('expired trial:', await st(), 'gate shown', await p.locator('#licGate').count());
   await p.screenshot({path:'lic_gate.png'});
   // wrong-business key is refused
-  await p.click('#lgKey'); await p.waitForSelector('#lcKey');
+  const lim0 = await p.evaluate(()=>window.__t.licLimits()); console.log('expired trial drops to Free, no lock:', JSON.stringify(lim0), 'gate', await p.locator('#licGate').count()); if(lim0.users!==2||lim0.branches!==1||await p.locator('#licGate').count()!==0){ console.log('FAIL expired should drop to Pesa Free'); process.exit(1); }
+  await p.evaluate(()=>window.__t.openLicenceSheet()); await p.waitForSelector('#lcKey');
   await p.fill('#lcKey', key1); await p.click('#lcGo'); await p.waitForTimeout(500); console.log('wrong business:', (await p.innerText('#lcMsg')).slice(0,100));
   // tampered key
   const key2 = await issue(ref2,'pro',1);

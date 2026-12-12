@@ -18004,7 +18004,7 @@ function openVatSummarySheet(){
    by accident. Honest limit: a program that runs on the customer's own device can always be changed by a skilled
    person; this stops casual sharing and unpaid use, which is what a small business product needs. */
 var LIC_PUBLIC_KEY = null;     // paste the public key from the issuer tool here, for example {"kty":"EC","crv":"P-256","x":"...","y":"..."}
-var LIC_TRIAL_DAYS = 14, LIC_GRACE_DAYS = 7;
+var LIC_TRIAL_DAYS = 14, LIC_GRACE_DAYS = 7;   // 14 days free, then access expires by itself and the app locks until a plan is paid (RoyalStay has no free plan)
 var LIC_ENFORCE_FROM = '';     // "YYYY-MM-DD": businesses created before this day start their trial on it
 var LIC_SERVER = '';           // the web address of the licence server (supabase/functions/licence). Blank: keys are sent by hand on WhatsApp
 // users = most active staff accounts (the owner counts), branches = most branches (the main shop counts). 0 means no limit.
@@ -20353,7 +20353,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.51';
+var APP_VERSION = '2026.11.52';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20662,6 +20662,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.52', items:[
+    'The 14 day free trial now says clearly that access expires by itself after 14 days until a plan is paid, and nothing is deleted'
+  ] },
   { v:'2026.11.51', items:[
     'New plans: RoyalStay Starter N$1,500, Standard N$2,500 and Premium N$3,500 a month per property (pay 10 months, get 12), setup and training N$5,000 once, paid by bank transfer or debit order to Mula Pride Technologies CC'
   ] },
