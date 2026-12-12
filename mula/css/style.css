@@ -281,3 +281,5 @@ footer p{ color:var(--muted); font-size:14.5px; }
 .pprice{ font-size:48px; font-weight:900; line-height:1.05; letter-spacing:-.02em; margin-top:6px; } .pprice small{ font-size:15px; font-weight:600; color:var(--muted); letter-spacing:0; }
 .pyr{ color:var(--silver); font-weight:700; font-size:15px; } .ppay{ color:var(--muted); font-size:13px; margin-top:auto; padding-top:10px; }
 @media(max-width:900px){ .pgrid{ grid-template-columns:1fr; } }
+
+.pgrid.four{ grid-template-columns:repeat(4,1fr); } @media(max-width:1100px){ .pgrid.four{ grid-template-columns:repeat(2,1fr); } } @media(max-width:700px){ .pgrid.four{ grid-template-columns:1fr; } }

@@ -1,7 +1,7 @@
 /* Creating and checking RoyalStay licence keys. Works in Deno (Supabase) and Node, using WebCrypto.
    A key is  PESA1.<payload>.<signature>  where the payload is JSON { v, ref, plan, exp, iat, shop }.
    It is the same format tools/issuer.html makes and the app checks. */
-export const PLANS = { starter:{ m:1500, y:15000, name:'RoyalStay Starter' }, standard:{ m:2500, y:25000, name:'RoyalStay Standard' }, premium:{ m:3500, y:35000, name:'RoyalStay Premium' } };
+export const PLANS = { lite:{ m:700, y:7000, name:'RoyalStay Lite' }, starter:{ m:1500, y:15000, name:'RoyalStay Starter' }, standard:{ m:2500, y:25000, name:'RoyalStay Standard' }, premium:{ m:3500, y:35000, name:'RoyalStay Premium' } };
 export const REF_RE = /^PESA-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
 export function b64u(u8){ let s = ''; for(let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }

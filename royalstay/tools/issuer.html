@@ -73,7 +73,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
   </div>
   <div class="row">
     <div><label for="iPlan">Plan</label>
-      <select id="iPlan"><option value="starter">RoyalStay Starter</option><option value="standard" selected>RoyalStay Standard</option><option value="premium">RoyalStay Premium</option></select></div>
+      <select id="iPlan"><option value="lite">RoyalStay Lite</option><option value="starter">RoyalStay Starter</option><option value="standard" selected>RoyalStay Standard</option><option value="premium">RoyalStay Premium</option></select></div>
     <div><label for="iMonths">Period</label>
       <select id="iMonths"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></div>
   </div>
@@ -270,8 +270,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 
   /* ---------- client documents: proof of payment and licence certificate ---------- */
   var SELLER = { name:'RoyalStay Hospitality', email:'ecrypted5@gmail.com', whatsapp:'081 821 1692', place:'Windhoek, Namibia' };
-  var PRICES = { starter:{ m:1500, y:15000 }, standard:{ m:2500, y:25000 }, premium:{ m:3500, y:35000 } };
-  var LIMITS = { starter:'Small guesthouse, up to 10 rooms', standard:'11 to 30 rooms, restaurant included', premium:'31 or more rooms, or several departments' };
+  var PRICES = { lite:{ m:700, y:7000 }, starter:{ m:1500, y:15000 }, standard:{ m:2500, y:25000 }, premium:{ m:3500, y:35000 } };
+  var LIMITS = { lite:'Up to 5 rooms: rooms, bookings and the guest bill only', starter:'6 to 10 rooms', standard:'11 to 30 rooms, restaurant included', premium:'31 or more rooms, or several departments' };
   var lastIssue = null;
   function cap(w){ return w.charAt(0).toUpperCase() + w.slice(1); }
   function money(n){ n = Number(n) || 0; return 'N$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
