@@ -6,7 +6,7 @@
 function make(J, ASSETS, SELLER){
   function pad(n){ return n < 10 ? '0' + n : '' + n; }
   function money(n){ n = Number(n) || 0; return 'N$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  var LIMITS = { starter:'Up to 3 staff accounts, 1 branch', business:'Up to 10 staff accounts, 3 branches', premium:'Unlimited staff accounts and branches' };
+  var LIMITS = { starter:'Small guesthouse, up to 10 rooms', standard:'11 to 30 rooms, restaurant included', premium:'31 or more rooms, or several departments' };
   function cap(w){ return w.charAt(0).toUpperCase() + w.slice(1); }
   function nice(isoStr){ var d = new Date(isoStr + 'T00:00:00'); return isNaN(d) ? isoStr : d.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' }); }
   function periodWord(m){ return m === 1 ? 'monthly' : m === 12 ? 'yearly' : m + ' months'; }

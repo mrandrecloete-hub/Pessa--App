@@ -23,10 +23,10 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.evaluate(()=>window.__t.openPaySheet()); await p.waitForSelector('#payPaid');
  ck('I have paid button shown', true); ck('email shown for documents', /owner@shop\.com/.test(await p.innerText('#payRoot')));
  await p.click('[data-payplan="starter"]'); await p.click('#payPaid'); await p.waitForSelector('#payWaiting');
- ck('server has pending request with ref, shop, email, plan', rows.length===1 && rows[0].ref===ref && rows[0].shop==='Auto Shop' && rows[0].email==='owner@shop.com' && rows[0].plan==='starter' && rows[0].amount_due===500, rows);
+ ck('server has pending request with ref, shop, email, plan', rows.length===1 && rows[0].ref===ref && rows[0].shop==='Auto Shop' && rows[0].email==='owner@shop.com' && rows[0].plan==='starter' && rows[0].amount_due===1500, rows);
  await p.click('#payCheck'); await p.waitForTimeout(600);
  ck('still waiting while not approved', !!(await p.$('#payWaiting')) && (await p.evaluate(()=>window.__t.licStatus().state))!=='active');
- const r=await handle({method:'POST',action:'approve',query:{},headers:{'x-admin-token':'tok'},body:{ref,amount:500}},deps);
+ const r=await handle({method:'POST',action:'approve',query:{},headers:{'x-admin-token':'tok'},body:{ref,amount:1500}},deps);
  ck('server approved and emailed', r.body.ok && r.body.emailed && mails.length===1 && mails[0].to==='owner@shop.com', r.body);
  await p.click('#payCheck'); await p.waitForFunction(()=>window.__t.licStatus().state==='active',null,{timeout:8000}).catch(()=>{});
  const st=await p.evaluate(()=>window.__t.licStatus()); ck('app is active by itself, plan starter', st.state==='active'&&st.plan==='starter', st);

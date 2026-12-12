@@ -18009,10 +18009,11 @@ var LIC_ENFORCE_FROM = '';     // "YYYY-MM-DD": businesses created before this d
 var LIC_SERVER = '';           // the web address of the licence server (supabase/functions/licence). Blank: keys are sent by hand on WhatsApp
 // users = most active staff accounts (the owner counts), branches = most branches (the main shop counts). 0 means no limit.
 var LIC_PLANS = {
-  starter:  { name:'Starter',  users:3,  branches:1 },
-  business: { name:'Business', users:10, branches:3 },
-  premium:  { name:'Premium',  users:0,  branches:0 }
+  starter:  { name:'RoyalStay Starter',  users:5,  branches:1, rooms:'Up to 10 rooms' },
+  standard: { name:'RoyalStay Standard', users:15, branches:1, rooms:'11 to 30 rooms, restaurant included' },
+  premium:  { name:'RoyalStay Premium',  users:0,  branches:1, rooms:'31+ rooms or several departments: restaurant, farmstall, game drives, activities' }
 };
+var LIC_OPEN = { name:'RoyalStay', users:0, branches:0 };   // used during the trial and while licensing is off: nothing is limited
 var _licInfo = null;           // the saved key after checking: { rawKey, payload } or { rawKey, error }
 var _licNotified = false;
 
@@ -18081,7 +18082,7 @@ function licPlanName(s){ return s.plan ? tr(LIC_PLANS[s.plan].name) : ''; }
 /** The limits that apply right now. During the trial everything is open. */
 function licLimits(){
   var s = licStatus();
-  return (s.state === 'active' || s.state === 'grace') ? LIC_PLANS[s.plan] : LIC_PLANS.premium;
+  return (s.state === 'active' || s.state === 'grace') ? LIC_PLANS[s.plan] : LIC_OPEN;
 }
 /** Used before adding a staff member or a branch. Returns false (and explains) when the plan is full. */
 function licAllow(kind){
@@ -18211,10 +18212,12 @@ function licBannerHtml(){
    screen says "coming soon" instead of showing it. RoyalStay never takes a payment itself: the shop pays you,
    sends proof, and you send back a licence key. */
 var PAY_PLANS = {
-  starter:  { monthly:500,  yearly:5000 },
-  business: { monthly:900,  yearly:9000 },
-  premium:  { monthly:1500, yearly:15000 }
+  starter:  { monthly:1500, yearly:15000 },   // per property, pay 10 months get 12
+  standard: { monthly:2500, yearly:25000 },
+  premium:  { monthly:3500, yearly:35000 }
 };
+var PAY_SETUP = 5000;                          // setup and training, once
+var PAY_METHOD_LINE = 'Paid by bank transfer or debit order to Mula Pride Technologies CC.';
 var PAY_DETAILS = {
   accountName:'', bankName:'', accountNumber:'', branchCode:'', accountType:'',
   walletName:'', walletNumber:''
@@ -18227,7 +18230,7 @@ function payWhatsAppText(plan, period){
     '\nReference: ' + (licRef() || '') + '\nMy proof of payment is attached.';
 }
 function openPaySheet(){
-  var sel = { plan:'business', period:'monthly' };
+  var sel = { plan:'standard', period:'monthly' };
   try{ var cur = licStatus(); if(cur && cur.plan && PAY_PLANS[cur.plan]) sel.plan = cur.plan; }catch(e){}
   var ov = openSheet('<div id="payRoot"></div>');
   function copyRow(label, value){
@@ -18259,8 +18262,8 @@ function openPaySheet(){
     var plans = Object.keys(PAY_PLANS).map(function(k){
       var pl = LIC_PLANS[k], pr = PAY_PLANS[k], on = sel.plan === k;
       return '<button type="button" class="row" data-payplan="'+k+'" style="width:100%;text-align:left;'+(on ? 'border-color:var(--primary);box-shadow:0 0 0 2px var(--primary) inset;' : '')+'">' +
-        '<div class="main"><div class="title">'+esc(tr(pl.name))+(on ? ' ✓' : '')+'</div><div class="sub">'+(pl.users ? tr('Up to {0} staff accounts').replace('{0}', pl.users) : tr('Unlimited staff accounts'))+' · '+(pl.branches ? tr('up to {0} branches').replace('{0}', pl.branches) : tr('unlimited branches'))+'</div></div>' +
-        '<div class="trail"><b>'+fmtMoney(sel.period === 'yearly' ? pr.yearly : pr.monthly)+'</b><div class="sub">'+(sel.period === 'yearly' ? tr('per year') : tr('per month'))+'</div></div></button>';
+        '<div class="main"><div class="title">'+esc(tr(pl.name))+(on ? ' ✓' : '')+'</div><div class="sub">'+esc(tr(pl.rooms))+'</div></div>' +
+        '<div class="trail"><b style="font-size:18px;">'+fmtMoney(sel.period === 'yearly' ? pr.yearly : pr.monthly)+'</b><div class="sub">'+(sel.period === 'yearly' ? tr('per year, pay 10 months get 12') : tr('per month, per property'))+'</div></div></button>';
     }).join('');
     var det = '';
     if(payHasDetails()){
@@ -18281,6 +18284,8 @@ function openPaySheet(){
       (st ? '<div class="banner">'+ICONS.info+'<span>'+esc(st)+'</span></div>' : '') +
       '<div style="display:flex;gap:8px;margin:6px 0 10px;"><button type="button" class="btn '+(sel.period === 'monthly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="monthly" style="flex:1;">'+tr('Monthly')+'</button><button type="button" class="btn '+(sel.period === 'yearly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="yearly" style="flex:1;">'+tr('Yearly: 2 months free')+'</button></div>' +
       '<div class="rowlist">'+plans+'</div>' +
+      '<div class="small" style="margin:6px 0 0;font-size:12px;color:var(--text-muted);">'+tr(PAY_METHOD_LINE)+'</div>' +
+      '<div class="small" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);">'+tr('Setup and training is N$5,000 once. Yearly: pay 10 months, get 12.')+'</div>' +
       '<div class="section-title">'+tr('How to pay')+'</div>' +
       '<div class="banner" style="display:block;"><div style="font-size:12px;color:var(--text-muted);">'+tr('Amount to pay')+'</div><div class="num" id="payAmt" style="font-size:22px;font-weight:800;">'+fmtMoney(amt)+'</div></div>' +
       det +
@@ -18317,7 +18322,7 @@ function openPaySheet(){
 /** A practice run of paying for RoyalStay. No bank, no money and no real licence: it only shows the steps, with made up account details. */
 var PAY_DEMO_DETAILS = { accountName:'ROYALSTAY DEMO ACCOUNT', bankName:'Demo Bank Namibia', accountNumber:'0000000000', branchCode:'000000', accountType:'Practice only' };
 function openPayDemoSheet(){
-  var d = { step:1, plan:'business', period:'monthly' };
+  var d = { step:1, plan:'standard', period:'monthly' };
   var ov = openSheet('<div id="pdRoot"></div>', { noBack:false });
   function row(l, v){ return '<div class="row"><div class="main"><div class="title">'+esc(tr(l))+'</div></div><div class="trail"><b style="font-family:monospace;">'+esc(v)+'</b></div></div>'; }
   function endDate(){ var t = new Date(); t.setMonth(t.getMonth() + (d.period === 'yearly' ? 12 : 1)); return licDate(t.getTime()); }
@@ -18359,9 +18364,10 @@ function openLicenceSheet(){
   var stText = s.state === 'trial' ? tr('Free trial') : s.state === 'active' ? tr('Active') : s.state === 'grace' ? tr('Ended, short grace period') : s.state === 'expired' ? tr('Ended') : tr('Checking…');
   var stColor = s.state === 'active' ? '#2F4A7D' : (s.state === 'trial' ? '#C98A1B' : '#B3402A');
   var planRows = Object.keys(LIC_PLANS).map(function(k){
-    var p = LIC_PLANS[k];
+    var p = LIC_PLANS[k], pp = PAY_PLANS[k];
     return '<div class="row"><div class="main"><div class="title">' + esc(tr(p.name)) + (s.plan === k && s.state !== 'trial' ? ' ✓' : '') + '</div>' +
-      '<div class="sub">' + (p.users ? tr('Up to {0} staff accounts').replace('{0}', p.users) : tr('Unlimited staff accounts')) + ' · ' + (p.branches ? tr('up to {0} branches').replace('{0}', p.branches) : tr('unlimited branches')) + '</div></div></div>';
+      '<div class="sub">' + esc(tr(p.rooms)) + '</div></div>' +
+      '<div class="trail"><b style="font-size:18px;">' + fmtMoney(pp.monthly) + '</b><div class="sub">' + tr('per month, per property') + ' · ' + fmtMoney(pp.yearly) + ' ' + tr('per year') + '</div></div></div>';
   }).join('');
   var html = '<div class="sheet-head"><h2>' + tr('Licence and subscription') + '</h2></div>' +
     '<div class="rowlist">' +
@@ -18376,7 +18382,9 @@ function openLicenceSheet(){
     '<div class="field" style="margin-top:14px;"><label>' + tr('Licence key') + '</label><textarea id="lcKey" rows="3" placeholder="PESA1.…" style="font-family:monospace;font-size:12px;"></textarea></div>' +
     '<div id="lcMsg"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="lcGo" type="button">' + tr('Activate key') + '</button></div>' +
-    '<div class="sheet-head" style="margin-top:16px;"><h3 style="margin:0;font-size:15px;">' + tr('Plans') + '</h3></div><div class="rowlist">' + planRows + '</div>';
+    '<div class="sheet-head" style="margin-top:16px;"><h3 style="margin:0;font-size:15px;">' + tr('Plans') + '</h3></div><div class="rowlist">' + planRows + '</div>' +
+    '<div class="small" style="margin-top:8px;font-size:12px;color:var(--text-muted);">' + tr(PAY_METHOD_LINE) + '</div>' +
+    '<div class="small" style="margin-top:4px;font-size:12px;color:var(--text-muted);">' + tr('Setup and training is N$5,000 once. Yearly: pay 10 months, get 12.') + '</div>';
   var ov = openSheet(html);
   function say(t, ok){ ov.querySelector('#lcMsg').innerHTML = '<div class="banner">' + (ok ? ICONS.check : ICONS.warn) + '<span>' + esc(t) + '</span></div>'; }
   ov.querySelector('#lcCopy').addEventListener('click', function(){ copyText(licRef(), tr('Reference copied')); });
@@ -20345,7 +20353,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.50';
+var APP_VERSION = '2026.11.51';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20654,6 +20662,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.51', items:[
+    'New plans: RoyalStay Starter N$1,500, Standard N$2,500 and Premium N$3,500 a month per property (pay 10 months, get 12), setup and training N$5,000 once, paid by bank transfer or debit order to Mula Pride Technologies CC'
+  ] },
   { v:'2026.11.50', items:[
     'New pages: Online booking, Bar and drink costs, Spa appointments, Treatments and prices, Stores with receiving, and End of day.',
     'Rooms can be marked Inspected.'

@@ -73,7 +73,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
   </div>
   <div class="row">
     <div><label for="iPlan">Plan</label>
-      <select id="iPlan"><option value="starter">Starter</option><option value="business" selected>Business</option><option value="premium">Premium</option></select></div>
+      <select id="iPlan"><option value="pro">Pesa Pro</option><option value="business" selected>Pesa Business</option></select></div>
     <div><label for="iMonths">Period</label>
       <select id="iMonths"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></div>
   </div>
@@ -270,8 +270,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 
   /* ---------- client documents: proof of payment and licence certificate ---------- */
   var SELLER = { name:'Pesa Namibia', email:'ecrypted5@gmail.com', whatsapp:'081 821 1692', place:'Windhoek, Namibia' };
-  var PRICES = { starter:{ m:500, y:5000 }, business:{ m:900, y:9000 }, premium:{ m:1500, y:15000 } };
-  var LIMITS = { starter:'Up to 3 staff accounts, 1 branch', business:'Up to 10 staff accounts, 3 branches', premium:'Unlimited staff accounts and branches' };
+  var PRICES = { pro:{ m:299, y:2990 }, business:{ m:699, y:6990 } };
+  var LIMITS = { free:'Up to 2 staff accounts, 1 branch', pro:'Up to 5 staff accounts, 1 shop', business:'Up to 20 staff accounts, up to 3 branches' };
   var lastIssue = null;
   function cap(w){ return w.charAt(0).toUpperCase() + w.slice(1); }
   function money(n){ n = Number(n) || 0; return 'N$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }

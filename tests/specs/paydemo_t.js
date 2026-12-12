@@ -8,10 +8,10 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.evaluate(()=>window.__t.openPaySheet()); await p.waitForSelector('#payDemo'); await p.click('#payDemo'); await p.waitForSelector('#pdNext');
  const t=()=>p.innerText('#pdRoot');
  ck('demo banner', /DEMO ONLY/.test(await t()));
- await p.click('[data-dplan="starter"]'); await p.click('[data-dper="yearly"]'); await p.click('#pdNext'); await p.waitForSelector('#pdPaid');
- let x=await t(); ck('fake details and amount', /0000000000/.test(x)&&/Demo Bank/.test(x)&&/N\$5,000\.00/.test(x), x);
+ await p.click('[data-dplan="pro"]'); await p.click('[data-dper="yearly"]'); await p.click('#pdNext'); await p.waitForSelector('#pdPaid');
+ let x=await t(); ck('fake details and amount', /0000000000/.test(x)&&/Demo Bank/.test(x)&&/N\$2,990.00/.test(x), x);
  await p.click('#pdPaid'); await p.waitForSelector('#pdApprove'); await p.click('#pdApprove'); await p.waitForSelector('#pdAgain');
- x=await t(); ck('confirmed screen with plan, amount, valid until', /Payment confirmed/.test(x)&&/Starter/.test(x)&&/N\$5,000\.00/.test(x)&&/Valid until/.test(x), x);
+ x=await t(); ck('confirmed screen with plan, amount, valid until', /Payment confirmed/.test(x)&&/Pesa Pro/.test(x)&&/N\$2,990\.00/.test(x)&&/Valid until/.test(x), x);
  ck('real settings untouched', await p.evaluate(()=>!window.__t.State.settings.licenseKey));
  await p.click('#pdAgain'); await p.waitForSelector('#pdNext'); await p.click('#pdClose').catch(()=>{});
  ck('no page errors', errs.length===0, errs);

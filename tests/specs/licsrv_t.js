@@ -22,19 +22,19 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  const ref=await p.evaluate(()=>window.__t.licRef());
  await p.evaluate(()=>window.__t.openPaySheet()); await p.waitForSelector('#payPaid');
  ck('I have paid button shown', true); ck('email shown for documents', /owner@shop\.com/.test(await p.innerText('#payRoot')));
- await p.click('[data-payplan="starter"]'); await p.click('#payPaid'); await p.waitForSelector('#payWaiting');
- ck('server has pending request with ref, shop, email, plan', rows.length===1 && rows[0].ref===ref && rows[0].shop==='Auto Shop' && rows[0].email==='owner@shop.com' && rows[0].plan==='starter' && rows[0].amount_due===500, rows);
+ await p.click('[data-payplan="pro"]'); await p.click('#payPaid'); await p.waitForSelector('#payWaiting');
+ ck('server has pending request with ref, shop, email, plan', rows.length===1 && rows[0].ref===ref && rows[0].shop==='Auto Shop' && rows[0].email==='owner@shop.com' && rows[0].plan==='pro' && rows[0].amount_due===299, rows);
  await p.click('#payCheck'); await p.waitForTimeout(600);
  ck('still waiting while not approved', !!(await p.$('#payWaiting')) && (await p.evaluate(()=>window.__t.licStatus().state))!=='active');
- const r=await handle({method:'POST',action:'approve',query:{},headers:{'x-admin-token':'tok'},body:{ref,amount:500}},deps);
+ const r=await handle({method:'POST',action:'approve',query:{},headers:{'x-admin-token':'tok'},body:{ref,amount:299}},deps);
  ck('server approved and emailed', r.body.ok && r.body.emailed && mails.length===1 && mails[0].to==='owner@shop.com', r.body);
  await p.click('#payCheck'); await p.waitForFunction(()=>window.__t.licStatus().state==='active',null,{timeout:8000}).catch(()=>{});
- const st=await p.evaluate(()=>window.__t.licStatus()); ck('app is active by itself, plan starter', st.state==='active'&&st.plan==='starter', st);
+ const st=await p.evaluate(()=>window.__t.licStatus()); ck('app is active by itself, plan pro', st.state==='active'&&st.plan==='pro', st);
  ck('key saved in settings', await p.evaluate(()=>/^PESA1\./.test(window.__t.State.settings.licenseKey||'')));
  ck('pending flag cleared', await p.evaluate(()=>window.__t.licPendingGet()===null));
  // a key for another business is refused
- const bad=await handle({method:'POST',action:'approve',query:{},headers:{'x-admin-token':'tok'},body:{ref:'PESA-ZZZZ-ZZZZ',amount:1,plan:'premium'}},deps);
- ck('another business key exists on server but is not served for this ref', (await handle({method:'GET',action:'status',query:{ref},headers:{},body:{}},deps)).body.plan==='starter' && bad.status===200);
+ const bad=await handle({method:'POST',action:'approve',query:{},headers:{'x-admin-token':'tok'},body:{ref:'PESA-ZZZZ-ZZZZ',amount:1,plan:'business'}},deps);
+ ck('another business key exists on server but is not served for this ref', (await handle({method:'GET',action:'status',query:{ref},headers:{},body:{}},deps)).body.plan==='pro' && bad.status===200);
  // server down gives a clear message
  down=true; await p.evaluate(()=>window.__t.openPaySheet()); await p.waitForTimeout(500);
  ck('no page errors', errs.length===0, errs);

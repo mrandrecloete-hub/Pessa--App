@@ -14,7 +14,7 @@ const { chromium } = require('playwright'); const boot=require('./biz_boot.js');
   console.log('banner html', (await p.evaluate(()=>window.__t.licBannerHtml())).replace(/<[^>]+>/g,'').slice(0,90));
   // issue a key with the issuer UI
   const issue = async(ref,plan,months,from)=>{ await iss.fill('#iRef',ref); await iss.selectOption('#iPlan',plan); await iss.selectOption('#iMonths',String(months)); await iss.fill('#iFrom',from||''); await iss.click('#iGo'); await iss.waitForFunction(()=>document.getElementById('iOut').value.startsWith('PESA1.')); return iss.inputValue('#iOut'); };
-  const key1 = await issue(ref,'starter',1); console.log('key len', key1.length, key1.slice(0,12));
+  const key1 = await issue(ref,'pro',1); console.log('key len', key1.length, key1.slice(0,12));
   console.log('issuer message:', (await iss.innerText('#issueMsg')).slice(0,120));
   console.log('issuer check:', await (async()=>{ await iss.fill('#cKey',key1); await iss.click('#cGo'); await iss.waitForTimeout(300); return (await iss.innerText('#checkMsg')).slice(0,100); })());
   // expire the trial: make company 20 days old (the reference changes with it)
@@ -27,14 +27,14 @@ const { chromium } = require('playwright'); const boot=require('./biz_boot.js');
   await p.click('#lgKey'); await p.waitForSelector('#lcKey');
   await p.fill('#lcKey', key1); await p.click('#lcGo'); await p.waitForTimeout(500); console.log('wrong business:', (await p.innerText('#lcMsg')).slice(0,100));
   // tampered key
-  const key2 = await issue(ref2,'starter',1);
+  const key2 = await issue(ref2,'pro',1);
   const tam = key2.slice(0,-3) + (key2.endsWith('AAA')?'BBB':'AAA');
   await p.fill('#lcKey', tam); await p.click('#lcGo'); await p.waitForTimeout(500); console.log('tampered:', (await p.innerText('#lcMsg')).slice(0,100));
   await p.fill('#lcKey','hello'); await p.click('#lcGo'); await p.waitForTimeout(300); console.log('junk:', (await p.innerText('#lcMsg')).slice(0,100));
   // correct key
   await p.fill('#lcKey', key2); await p.click('#lcGo'); await p.waitForTimeout(900);
   console.log('after activate:', await st(), 'gate', await p.locator('#licGate').count(), 'key saved', await p.evaluate(()=>!!window.__t.State.settings.licenseKey));
-  // plan limits (starter: 3 users)
+  // plan limits (pro: 5 users)
   const lim = await p.evaluate(async()=>{ const t=window.__t, out=[]; for(let i=0;i<4;i++){ const ok=t.licAllow('users'); out.push(ok); if(ok) await t.refs.users.doc().set({name:'U'+i,role:'cashier',passHash:'x',active:true}); await new Promise(r=>setTimeout(r,80)); } return out; });
   console.log('user limit pattern (owner counts)', JSON.stringify(lim), 'branch allowed', await p.evaluate(()=>[window.__t.licAllow('branches')]));
   // grace and expired subscription via keys signed with the issuer's own private key

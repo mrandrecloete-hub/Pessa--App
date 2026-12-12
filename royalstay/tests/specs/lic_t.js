@@ -47,7 +47,7 @@ const { chromium } = require('playwright'); const boot=require('./biz_boot.js');
     console.log(lbl, await st(), 'gate', await p.locator('#licGate').count());
   }
   // a key that ends earlier than the current one is refused; renewal from the issuer extends
-  const keyR = await issue(ref2,'business',3, day(5)); const payload = JSON.parse(Buffer.from(keyR.split('.')[1],'base64url').toString()); console.log('renewal exp', payload.exp, 'expected ~', day(5), '+3 months');
+  const keyR = await issue(ref2,'standard',3, day(5)); const payload = JSON.parse(Buffer.from(keyR.split('.')[1],'base64url').toString()); console.log('renewal exp', payload.exp, 'expected ~', day(5), '+3 months');
   // clock rollback
   await p.evaluate(()=>localStorage.setItem('pesa_lic_seen', String(Date.now()+30*864e5)));
   console.log('rolled back clock sees:', await st());

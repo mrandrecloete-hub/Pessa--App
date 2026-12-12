@@ -272,3 +272,12 @@ footer p{ color:var(--muted); font-size:14.5px; }
 #founder{ position:relative; isolation:isolate; background:#000; overflow:hidden; }
 #founder:before{ content:''; position:absolute; inset:0; z-index:-1; background:url('../img/founder-bg.webp?v=20261211l') right center / auto 100% no-repeat; opacity:.36; }
 @media(max-width:980px){ #founder:before{ background-position:center 82%; background-size:115% auto; opacity:.26; } }
+
+/* pricing */
+.ptitle{ text-align:center; font-size:26px; font-weight:900; margin:34px 0 18px; }
+.pgrid{ display:grid; gap:22px; grid-template-columns:repeat(3,1fr); }
+.pcard2{ background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line); border-radius:var(--radius); padding:30px; display:flex; flex-direction:column; gap:8px; }
+.pcard2 h3{ font-size:22px; font-weight:900; } .pcard2 .psub{ color:var(--muted); font-size:14px; min-height:42px; }
+.pprice{ font-size:48px; font-weight:900; line-height:1.05; letter-spacing:-.02em; margin-top:6px; } .pprice small{ font-size:15px; font-weight:600; color:var(--muted); letter-spacing:0; }
+.pyr{ color:var(--silver); font-weight:700; font-size:15px; } .ppay{ color:var(--muted); font-size:13px; margin-top:auto; padding-top:10px; }
+@media(max-width:900px){ .pgrid{ grid-template-columns:1fr; } }

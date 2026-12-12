@@ -190,8 +190,8 @@ section{padding-block:clamp(64px,9vw,112px);position:relative}
 .plan .tag{position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:var(--gold);color:var(--on-gold);font:800 12px/1 var(--f-body);letter-spacing:.14em;text-transform:uppercase;padding:8px 14px;border-radius:99px}
 .plan h3{font-size:26px;font-weight:800}
 .plan .for{color:var(--muted);font-size:15px}
-.price{font:800 54px/1 var(--f-head);letter-spacing:-.03em}.price small{font:600 16px var(--f-body);color:var(--muted);letter-spacing:0}
-.plan ul{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:10px;flex:1}
+.price{font:800 64px/1 var(--f-head);letter-spacing:-.03em}.price small{font:600 16px var(--f-body);color:var(--muted);letter-spacing:0}
+.plan .yr{color:var(--gold);font-weight:700;font-size:15px;margin:-4px 0 0}.plan .paynote{color:var(--muted);font-size:13px;margin:0}.plan ul{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:10px;flex:1}
 .plan li{display:flex;gap:10px;color:#D5EBE0;font-size:15.5px}
 .plan li:before{content:"✓";color:var(--mint);font-weight:800}
 .plan .btn{width:100%}
@@ -449,18 +449,18 @@ footer{background:#030B08;border-top:1px solid var(--line);padding:46px 0 30px;c
 <!-- PRICES -->
 <section id="prices">
   <div class="wrap">
-    <div class="show-head rv"><span class="eyebrow">Prices in N$</span><h2 class="h2">Pay monthly. <em>Stop when you like.</em></h2><p class="lead">Every plan has every feature. The only difference is how many people and branches use Pesa. Start with 14 days free.</p></div>
+    <div class="show-head rv"><span class="eyebrow">Prices in N$</span><h2 class="h2">Pay monthly. <em>Stop when you like.</em></h2><p class="lead">Pesa is for retail and shops. Start with 14 days free. Pesa Free stays free for very small traders.</p></div>
     <div class="plans">
-      <div class="plan rv"><h3>Starter</h3><p class="for">One shop with a small team.</p><div class="price">N$149<small> / month</small></div><ul><li>Up to 3 accounts</li><li>1 branch</li><li>Every feature</li><li>Support from the Pesa team</li></ul><a class="btn btn-ghost" href="../">Try Starter free</a></div>
-      <div class="plan pop rv"><span class="tag">Most shops</span><h3>Business</h3><p class="for">A busy shop, or a few branches.</p><div class="price">N$299<small> / month</small></div><ul><li>Up to 10 accounts</li><li>Up to 3 branches</li><li>Every feature</li><li>Support from the Pesa team</li></ul><a class="btn btn-gold" href="../">Try Business free</a></div>
-      <div class="plan rv"><h3>Premium</h3><p class="for">A larger business with no limits.</p><div class="price">N$549<small> / month</small></div><ul><li>Unlimited accounts</li><li>Unlimited branches</li><li>Every feature</li><li>Support from the Pesa team</li></ul><a class="btn btn-ghost" href="../">Try Premium free</a></div>
+      <div class="plan rv"><h3>Pesa Free</h3><p class="for">For very small traders.</p><div class="price">N$0<small> / month</small></div><ul><li>Up to 2 accounts</li><li>1 shop</li><li>Core selling and stock</li></ul><a class="btn btn-ghost" href="../">Start free</a></div>
+      <div class="plan pop rv"><span class="tag">Most shops</span><h3>Pesa Pro</h3><p class="for">One shop, per shop.</p><div class="price">N$299<small> / month</small></div><p class="yr">or N$2,990 a year (2 months free)</p><ul><li>Up to 5 accounts</li><li>1 shop</li><li>Every feature</li><li>Support from the Pesa team</li></ul><p class="paynote">Paid by bank transfer or debit order to Mula Pride Technologies CC.</p><a class="btn btn-gold" href="../">Try Pro free</a></div>
+      <div class="plan rv"><h3>Pesa Business</h3><p class="for">Up to 3 branches.</p><div class="price">N$699<small> / month</small></div><p class="yr">or N$6,990 a year (2 months free)</p><ul><li>Up to 20 accounts</li><li>Up to 3 branches</li><li>Every feature</li><li>Support from the Pesa team</li></ul><p class="paynote">Paid by bank transfer or debit order to Mula Pride Technologies CC.</p><a class="btn btn-ghost" href="../">Try Business free</a></div>
     </div>
-    <p class="save">Pay for 12 months and get 2 months free: you pay for 10. You can also pay for 1, 3 or 6 months. Prices are in Namibian dollars. Nothing renews by itself and we never keep your payment details.</p>
-    <div class="show-head rv" style="margin-top:80px"><h2 class="h2" style="font-size:clamp(28px,4vw,42px)">How to get your <em>licence.</em></h2><p class="lead">No card, no sign up form. You pay by transfer or mobile wallet and we send a key.</p></div>
+    <p class="save">Setup and training is N$1,500 once. Yearly plans give 2 months free: you pay for 10. Prices are in Namibian dollars. We never keep your payment details. Lodges, guesthouses and hotels: see <a href="../royalstay/" target="_blank" rel="noopener">RoyalStay Hospitality</a>.</p>
+    <div class="show-head rv" style="margin-top:80px"><h2 class="h2" style="font-size:clamp(28px,4vw,42px)">How to get your <em>licence.</em></h2><p class="lead">No card, no sign up form. You pay by bank transfer or debit order to Mula Pride Technologies CC and we send a key.</p></div>
     <div class="lic">
       <div class="rv"><span class="n">1</span><h3>Try Pesa free for 14 days</h3><p>Open the app, register your shop and use every feature. Nothing is deleted when the trial ends.</p></div>
       <div class="rv"><span class="n">2</span><h3>Find your licence reference</h3><p>In Pesa open the menu, then Licence and subscription. It looks like PESA-XXXX-XXXX and belongs to your shop only.</p></div>
-      <div class="rv"><span class="n">3</span><h3>Pay and send proof</h3><p>Pay the plan you chose by electronic transfer or mobile wallet. We give you the payment details when you message us. Send your reference and proof of payment.</p></div>
+      <div class="rv"><span class="n">3</span><h3>Pay and send proof</h3><p>Pay the plan you chose by bank transfer or debit order to Mula Pride Technologies CC. We give you the payment details when you message us. Send your reference and proof of payment.</p></div>
       <div class="rv"><span class="n">4</span><h3>Paste your key</h3><p>We confirm your payment and send a licence key. Paste it in Licence and subscription and Pesa unlocks for the period you paid for.</p></div>
     </div>
     <p class="save">Contact details will be shared by the Pesa Representative Team.</p>

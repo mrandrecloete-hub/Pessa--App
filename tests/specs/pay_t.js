@@ -11,16 +11,16 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.evaluate(()=>{ document.querySelectorAll('.st-grp').forEach(d=>d.open=true); document.querySelector('[data-more="pay"]').click(); }); await p.waitForSelector('#payAmt');
  const txt=()=>p.innerText('#payRoot');
  let t=await txt();
- ck('shows all three plans', /Starter/.test(t)&&/Business/.test(t)&&/Premium/.test(t), t);
- ck('starts monthly with Business N$900', /N\$900\.00/.test(await p.innerText('#payAmt')), await p.innerText('#payAmt'));
+ ck('shows both paid plans, payment line and RoyalStay pointer', /Pesa Pro/.test(t)&&/Pesa Business/.test(t)&&!/Premium/.test(t)&&/RoyalStay Hospitality/.test(t)&&/Paid by bank transfer or debit order to Mula Pride Technologies CC/.test(t), t);
+ ck('starts monthly with Business N$699', /N\$699\.00/.test(await p.innerText('#payAmt')), await p.innerText('#payAmt'));
  ck('details say coming soon when empty', !!(await p.$('#payNoDetails')));
  ck('no account number shown', !/\d{8,}/.test(t.replace(/PESA-[A-Z0-9-]+/,'')), t);
- await p.click('[data-payplan="starter"]'); ck('Starter monthly is N$500', /N\$500\.00/.test(await p.innerText('#payAmt')));
- await p.click('[data-payper="yearly"]'); ck('Starter yearly is N$5,000 (2 months free)', /N\$5,000\.00/.test(await p.innerText('#payAmt')), await p.innerText('#payAmt'));
- await p.click('[data-payplan="premium"]'); ck('Premium yearly is N$15,000', /N\$15,000\.00/.test(await p.innerText('#payAmt')));
+ await p.click('[data-payplan="pro"]'); ck('Pro monthly is N$299', /N\$299\.00/.test(await p.innerText('#payAmt')));
+ await p.click('[data-payper="yearly"]'); ck('Pro yearly is N$2,990 (2 months free)', /N\$2,990\.00/.test(await p.innerText('#payAmt')), await p.innerText('#payAmt'));
+ await p.click('[data-payplan="business"]'); ck('Business yearly is N$6,990', /N\$6,990\.00/.test(await p.innerText('#payAmt')));
  const ref=await p.evaluate(()=>window.__t.licRef()); ck('shows this business reference', ref && (await txt()).includes(ref), ref);
  const href=await p.getAttribute('#payWa','href'); const dec=decodeURIComponent(href.split('text=')[1]||'');
- ck('WhatsApp message has plan, amount, reference', /Premium \(yearly\)/.test(dec)&&/N\$15,000\.00/.test(dec)&&dec.includes(ref)&&/Pay Shop/.test(dec), dec);
+ ck('WhatsApp message has plan, amount, reference', /Pesa Business \(yearly\)/.test(dec)&&/N\$6,990\.00/.test(dec)&&dec.includes(ref)&&/Pay Shop/.test(dec), dec);
  ck('WhatsApp goes to the Pesa number', /wa\.me\/264/.test(href), href);
  // details filled in
  await p.evaluate(()=>{ Object.assign(window.__t.PAY_DETAILS,{accountName:'Pesa Namibia',bankName:'Test Bank',accountNumber:'1234567890',branchCode:'123456'}); });

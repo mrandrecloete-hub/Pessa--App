@@ -1,7 +1,7 @@
 /* Creating and checking Pesa licence keys. Works in Deno (Supabase) and Node, using WebCrypto.
    A key is  PESA1.<payload>.<signature>  where the payload is JSON { v, ref, plan, exp, iat, shop }.
    It is the same format tools/issuer.html makes and the app checks. */
-export const PLANS = { starter:{ m:500, y:5000, name:'Starter' }, business:{ m:900, y:9000, name:'Business' }, premium:{ m:1500, y:15000, name:'Premium' } };
+export const PLANS = { pro:{ m:299, y:2990, name:'Pesa Pro' }, business:{ m:699, y:6990, name:'Pesa Business' } };
 export const REF_RE = /^PESA-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
 export function b64u(u8){ let s = ''; for(let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
