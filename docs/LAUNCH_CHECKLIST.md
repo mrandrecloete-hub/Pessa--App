@@ -48,11 +48,11 @@ What is built and tested is listed in the app's About page and changelog. This p
 
 ## Automatic licences (licence server)
 
-Keys are made by the licence server, not by hand. A shop taps **I have paid** in Pay for Pesa, you check your bank, open `tools/approve.html`, tap **Payment received, approve**, and the server makes the key, emails the client the proof of payment and licence certificate, and the shop's app switches the licence on by itself. `tools/issuer.html` stays as the manual fallback.
+Keys are made by the licence server, not by hand. A shop taps **I have paid** in Pay for Pesa, you check your bank, open `tools/licence_admin.html`, tap **Confirm payment** (the server makes the key and emails you a preview), then **Send to customer** (the client gets the key and both PDFs and the shop's app switches the licence on by itself). Setup: `docs/provisioning/LICENCE_ADMIN.md`. `tools/issuer.html` stays as the manual fallback.
 
 To switch it on, do these once (details in `docs/provisioning/README.md`, section Licence server):
 - [ ] Create your own Supabase project for the licence server and run `03_licence_requests.sql`
-- [ ] Make the signing key pair in `tools/issuer.html`; keep the private key secret
+- [ ] Make the signing key pair with **Set up signing keys** on `tools/licence_admin.html` (the private key stays in Supabase Vault), download the encrypted backup, then run `node tools/apply_public_key.js`
 - [ ] Set the function secrets and deploy the `licence` function
 - [ ] Create a Resend account, verify your sending address, set `RESEND_API_KEY` and `MAIL_FROM`
 - [ ] Paste the public key into `LIC_PUBLIC_KEY` and the function address into `LIC_SERVER` in `index.html`; set `LIC_ENFORCE_FROM`

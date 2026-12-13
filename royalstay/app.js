@@ -18050,7 +18050,7 @@ function licVerify(raw){
     .then(function(k){ return crypto.subtle.verify({ name:'ECDSA', hash:'SHA-256' }, k, sig, data); })
     .then(function(ok){
       if(!ok) return { error:tr('This key is not valid. Check that it was copied completely.') };
-      if(!payload || payload.v !== 1 || !LIC_PLANS[payload.plan] || !/^\d{4}-\d{2}-\d{2}$/.test(payload.exp || '')) return { error:tr('This key is not valid for this version of RoyalStay.') };
+      if(!payload || payload.v !== 1 || (payload.app && payload.app !== 'royalstay') || !LIC_PLANS[payload.plan] || !/^\d{4}-\d{2}-\d{2}$/.test(payload.exp || '')) return { error:tr('This key is not valid for this version of RoyalStay.') };
       if(payload.ref !== licRef()) return { error:tr('This key was issued for a different business. Send your Licence reference to get the right one.') };
       return { payload:payload };
     }, function(){ return { error:tr('Could not check the key on this device.') }; });
@@ -18166,7 +18166,7 @@ function licServerFetch(action, body){
 /** Tells the server this business has paid. Resolves when it is recorded. */
 function licSendRequest(plan, period){
   var shop = (State.settings && State.settings.shopName) || (State.company && (State.company.tradingName || State.company.companyName)) || '';
-  return licServerFetch('request', { ref:licRef(), shop:shop, email:licOwnerEmail(), plan:plan, period:period }).then(function(){
+  return licServerFetch('request', { app:'royalstay', ref:licRef(), shop:shop, email:licOwnerEmail(), plan:plan, period:period }).then(function(){
     licPendingSet({ plan:plan, period:period, at:Date.now() }); return true;
   });
 }
@@ -18178,7 +18178,7 @@ function licPoll(){
   if(typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve('error');
   _licPolling = true;
   return licServerFetch('status').then(function(j){
-    if(j.status === 'approved' && j.key){
+    if((j.status === 'issued' || j.status === 'approved') && j.key){
       return licVerify(j.key).then(function(res){
         if(res.error) return 'error';
         var cur = _licInfo && _licInfo.payload;
@@ -20355,7 +20355,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.53';
+var APP_VERSION = '2026.11.54';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20664,6 +20664,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.54', items:[
+    'Licence requests now say which app they are for, a key made for another app is refused, and the app collects a licence key only after the owner has sent it'
+  ] },
   { v:'2026.11.53', items:[
     'New RoyalStay Lite plan: N$700 a month per property for up to 5 rooms (rooms, bookings and the guest bill), Starter is now 6 to 10 rooms, setup and training N$2,000 once on Lite'
   ] },

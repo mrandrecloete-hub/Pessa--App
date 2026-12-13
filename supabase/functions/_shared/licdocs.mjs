@@ -6,7 +6,10 @@
 function make(J, ASSETS, SELLER){
   function pad(n){ return n < 10 ? '0' + n : '' + n; }
   function money(n){ n = Number(n) || 0; return 'N$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  var LIMITS = { free:'Up to 2 staff accounts, 1 branch', pro:'Up to 5 staff accounts, 1 shop', business:'Up to 20 staff accounts, up to 3 branches' };
+  var LIMITS = { free:'Up to 2 staff accounts, 1 branch', pro:'Up to 5 staff accounts, 1 shop', business:'Up to 20 staff accounts, up to 3 branches', lite:'Up to 5 rooms: rooms, bookings and the guest bill only', starter:'6 to 10 rooms', standard:'11 to 30 rooms, restaurant included', premium:'31 or more rooms, or several departments' };
+  var CUR = {};   // the document being built: d.app is 'pesa' (default) or 'royalstay'
+  function prod(){ return CUR.app === 'royalstay' ? 'RoyalStay' : 'Pesa'; }
+  function planName(d){ return d.planName || (prod() + ' ' + cap(d.plan)); }
   function cap(w){ return w.charAt(0).toUpperCase() + w.slice(1); }
   function nice(isoStr){ var d = new Date(isoStr + 'T00:00:00'); return isNaN(d) ? isoStr : d.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' }); }
   function periodWord(m){ return m === 1 ? 'monthly' : m === 12 ? 'yearly' : m + ' months'; }
@@ -14,9 +17,9 @@ function make(J, ASSETS, SELLER){
   function docHeader(doc, title, status){
     var W = 210; doc.setFillColor.apply(doc, RGB.deep); doc.rect(0, 0, W, 34, 'F');
     doc.setFillColor.apply(doc, RGB.green); doc.rect(0, 0, W, 30, 'F');
-    try{ doc.addImage(ASSETS.logo, 'PNG', 14, 6, 18 * 349 / 360, 18); }catch(e){}
-    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.text('PESA', 36, 16);
-    doc.setFontSize(7); doc.setTextColor.apply(doc, RGB.gold); doc.text('YOUR MULA, YOUR PRIDE', 36, 21.5, { charSpace:0.8 });
+    if(prod() === 'Pesa'){ try{ doc.addImage(ASSETS.logo, 'PNG', 14, 6, 18 * 349 / 360, 18); }catch(e){} }
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.text(prod().toUpperCase(), 36, 16);
+    doc.setFontSize(7); doc.setTextColor.apply(doc, RGB.gold); doc.text(prod() === 'Pesa' ? 'YOUR MULA, YOUR PRIDE' : 'RUN YOUR WHOLE PROPERTY FROM ONE APP', 36, 21.5, { charSpace:0.8 });
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
     doc.text(SELLER.name, W - 14, 12, { align:'right' }); doc.text(SELLER.place, W - 14, 17, { align:'right' });
     doc.text(SELLER.email, W - 14, 22, { align:'right' });
@@ -65,6 +68,7 @@ function make(J, ASSETS, SELLER){
   }
   function proofNumber(d){ return 'PP-' + d.paid.replace(/-/g, '') + '-' + d.ref.slice(-4) + '-' + String(d.seq || 1).padStart(3, '0'); }
   function buildProof(d){
+    CUR = d;
     var doc = new J({ unit:'mm', format:'a4', compress:true }), M = 14, W = 210 - 2 * M;
     var y = docHeader(doc, 'PROOF OF PAYMENT', 'PAID');
     y += strip(doc, M, y, W, [['Proof no.', proofNumber(d)], ['Payment date', nice(d.paid)], ['Paid by', d.method], ['Licence reference', d.ref]]) + 6;
@@ -76,8 +80,8 @@ function make(J, ASSETS, SELLER){
     doc.setFillColor.apply(doc, RGB.green); doc.rect(M, y, W, 8, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5);
     doc.text('DESCRIPTION', M + 3, y + 5.3, { charSpace:0.5 }); doc.text('SUBSCRIPTION PERIOD', M + 98, y + 5.3, { charSpace:0.5 }); doc.text('AMOUNT', M + W - 5, y + 5.3, { align:'right', charSpace:0.5 });
     y += 8; doc.setDrawColor.apply(doc, RGB.line);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor.apply(doc, RGB.ink); doc.text('Pesa ' + cap(d.plan) + ' plan', M + 3, y + 7);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor.apply(doc, RGB.muted); doc.text('Pesa shop management software, ' + periodWord(d.months) + ' subscription', M + 3, y + 12);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor.apply(doc, RGB.ink); doc.text(planName(d) + ' plan', M + 3, y + 7);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor.apply(doc, RGB.muted); doc.text((prod() === 'Pesa' ? 'Pesa shop management software, ' : 'RoyalStay hospitality management software, ') + periodWord(d.months) + ' subscription', M + 3, y + 12);
     doc.setFontSize(9); doc.setTextColor.apply(doc, RGB.ink); doc.text(nice(d.from) + ' to ' + nice(d.exp), M + 98, y + 7);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(money(d.amount), M + W - 3, y + 7, { align:'right' });
     y += 17; doc.line(M, y, M + W, y); y += 6;
@@ -95,12 +99,13 @@ function make(J, ASSETS, SELLER){
     return doc;
   }
   function buildCert(d){
+    CUR = d;
     var doc = new J({ unit:'mm', format:'a4', compress:true }), M = 14, W = 210 - 2 * M;
     var y = docHeader(doc, 'LICENCE CERTIFICATE', 'ACTIVE');
-    y += strip(doc, M, y, W, [['Licence reference', d.ref], ['Plan', cap(d.plan)], ['Valid from', nice(d.from)], ['Valid until', nice(d.exp)]]) + 6;
+    y += strip(doc, M, y, W, [['Licence reference', d.ref], ['Plan', planName(d)], ['Valid from', nice(d.from)], ['Valid until', nice(d.exp)]]) + 6;
     var cw = (W - 6) / 2, ch = 30;
     card(doc, M, y, cw, ch, 'Licensed to'); lines(doc, [d.shop || d.client || 'Customer', d.client && d.shop && d.client !== d.shop ? d.client : '', d.email], M + 7.5, y + 15, cw - 12, 10);
-    card(doc, M + cw + 6, y, cw, ch, 'What this plan includes'); lines(doc, [cap(d.plan) + ' plan', LIMITS[d.plan], 'Every Pesa feature'], M + cw + 13.5, y + 15, cw - 12, 9.5);
+    card(doc, M + cw + 6, y, cw, ch, 'What this plan includes'); lines(doc, [planName(d) + ' plan', LIMITS[d.plan], 'Every ' + prod() + ' feature'], M + cw + 13.5, y + 15, cw - 12, 9.5);
     y += ch + 8;
     // key block
     var key = d.key, per = 62, rows = []; for(var i = 0; i < key.length; i += per) rows.push(key.slice(i, i + per));
@@ -110,14 +115,14 @@ function make(J, ASSETS, SELLER){
     doc.setFont('courier', 'bold'); doc.setFontSize(8.6); doc.setTextColor.apply(doc, RGB.ink); rows.forEach(function(r, i){ doc.text(r, M + 7, y + 17.5 + i * 4.6); });
     y += kh + 8;
     card(doc, M, y, W, 50, 'How to switch your licence on');
-    var steps = ['Open Pesa and sign in as the owner of the business.', 'Tap the menu, then Settings, then Security, help and about, then Licence and subscription.', 'Copy the whole licence key above, starting with PESA1, and paste it into the Licence key box.', 'Tap Activate key. You will see a message saying your licence is active.'];
+    var steps = ['Open ' + prod() + ' and sign in as the owner of the business.', 'Tap the menu, then Settings, then Security, help and about, then Licence and subscription.', 'Copy the whole licence key above, starting with PESA1, and paste it into the Licence key box.', 'Tap Activate key. You will see a message saying your licence is active.'];
     doc.setFontSize(9); steps.forEach(function(t, i){
       var yy = y + 15 + i * 8.6; doc.setFillColor.apply(doc, RGB.green); doc.circle(M + 9, yy - 1.2, 2.7, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.text(String(i + 1), M + 9, yy + 0.1, { align:'center' });
       doc.setTextColor.apply(doc, RGB.ink); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(doc.splitTextToSize(t, W - 28), M + 15, yy);
     });
     y += 58;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8.3); doc.setTextColor.apply(doc, RGB.muted);
-    var n = ['This key only works for the business with Licence reference ' + d.ref + '. Keep it private and do not share it.', 'Your records stay on your own device. When the licence ends you have a short grace period to renew, and nothing is ever deleted.', 'To renew or change plan, open Pay for Pesa in Settings, or message us on WhatsApp ' + SELLER.whatsapp + '.'];
+    var n = ['This key only works for the business with Licence reference ' + d.ref + '. Keep it private and do not share it.', 'Your records stay on your own device. When the licence ends you have a short grace period to renew, and nothing is ever deleted.', 'To renew or change plan, open Pay for ' + prod() + ' in Settings, or message us on WhatsApp ' + SELLER.whatsapp + '.'];
     var yy = y; n.forEach(function(t){ var p = doc.splitTextToSize('•  ' + t, W - 48); doc.text(p, M, yy); yy += p.length * 4.2 + 1.8; });
     stamp(doc, M + W - 22, Math.max(y + 12, 246), new Date(d.paid + 'T12:00:00'));
     docFooter(doc, 'Licence certificate ' + d.ref);

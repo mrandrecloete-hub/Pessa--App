@@ -18645,7 +18645,7 @@ function licVerify(raw){
     .then(function(k){ return crypto.subtle.verify({ name:'ECDSA', hash:'SHA-256' }, k, sig, data); })
     .then(function(ok){
       if(!ok) return { error:tr('This key is not valid. Check that it was copied completely.') };
-      if(!payload || payload.v !== 1 || !LIC_PLANS[payload.plan] || !/^\d{4}-\d{2}-\d{2}$/.test(payload.exp || '')) return { error:tr('This key is not valid for this version of Pesa.') };
+      if(!payload || payload.v !== 1 || (payload.app && payload.app !== 'pesa') || !LIC_PLANS[payload.plan] || !/^\d{4}-\d{2}-\d{2}$/.test(payload.exp || '')) return { error:tr('This key is not valid for this version of Pesa.') };
       if(payload.ref !== licRef()) return { error:tr('This key was issued for a different business. Send your Licence reference to get the right one.') };
       return { payload:payload };
     }, function(){ return { error:tr('Could not check the key on this device.') }; });
@@ -18763,7 +18763,7 @@ function licServerFetch(action, body){
 /** Tells the server this business has paid. Resolves when it is recorded. */
 function licSendRequest(plan, period){
   var shop = (State.settings && State.settings.shopName) || (State.company && (State.company.tradingName || State.company.companyName)) || '';
-  return licServerFetch('request', { ref:licRef(), shop:shop, email:licOwnerEmail(), plan:plan, period:period }).then(function(){
+  return licServerFetch('request', { app:'pesa', ref:licRef(), shop:shop, email:licOwnerEmail(), plan:plan, period:period }).then(function(){
     licPendingSet({ plan:plan, period:period, at:Date.now() }); return true;
   });
 }
@@ -18775,7 +18775,7 @@ function licPoll(){
   if(typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve('error');
   _licPolling = true;
   return licServerFetch('status').then(function(j){
-    if(j.status === 'approved' && j.key){
+    if((j.status === 'issued' || j.status === 'approved') && j.key){
       return licVerify(j.key).then(function(res){
         if(res.error) return 'error';
         var cur = _licInfo && _licInfo.payload;
@@ -20956,7 +20956,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.291';
+var APP_VERSION = '2026.10.292';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21274,6 +21274,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.292', items:[
+    'Licence requests now say which app they are for, and a key made for another app is refused',
+    'The app collects a licence key only after the owner has confirmed the payment and tapped Send to customer'
+  ] },
   { v:'2026.10.291', items:[
     'When the 14 day free trial or a paid plan ends, Pesa no longer locks: it drops to Pesa Free (2 staff accounts, 1 branch) and nothing is deleted',
     'Subscribe again at any time to get Pesa Pro or Pesa Business back'

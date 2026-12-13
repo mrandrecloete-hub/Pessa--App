@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Licence admin</title>
+<style>
+:root{--g:#0B4A38;--gold:#C9962A;--ink:#10241C;--mut:#5B6F66;--line:#CFE5D8;--tint:#F1F7F4;--bad:#B3402A;--ok:#2F7D4F}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--tint)}
+header{background:var(--g);color:#fff;padding:14px 16px;border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:10px}header h1{margin:0;font-size:18px}
+main{max-width:960px;margin:0 auto;padding:14px 16px 60px;display:grid;gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+h2{margin:0;font-size:16px}h3{margin:0;font-size:14px}
+label{font-size:12px;color:var(--mut);display:grid;gap:3px}input,select{font:inherit;padding:9px;border:1px solid var(--line);border-radius:8px;width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10px;background:var(--g);color:#fff;cursor:pointer}button.ghost{background:#fff;color:var(--g);border:1px solid var(--g)}button.bad{background:var(--bad)}button.gold{background:var(--gold);color:#1a1303}button:disabled{opacity:.5;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.msg{padding:9px 12px;border-radius:8px;font-size:14px}.msg.good{background:#E3F3EA;color:#1D5A37}.msg.bad{background:#FBE9E5;color:var(--bad)}.msg.warn{background:#FFF4DB;color:#7A5200}
+.hint{color:var(--mut);font-size:13px;margin:0}code,.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all}
+.req{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px}.req.awaiting_payment{border-left:5px solid var(--gold)}.req.ready_to_send{border-left:5px solid #2F6BD9}.req.issued{border-left:5px solid var(--ok)}.req.rejected,.req.cancelled{border-left:5px solid #999;opacity:.8}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--tint);border:1px solid var(--line)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button{padding:6px 12px}.tabs button.on{background:var(--g);color:#fff}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:2px 10px;font-size:14px}.kv b{color:var(--mut);font-weight:600}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1>Licence admin: Pesa and RoyalStay</h1><div class="actions"><span id="who" class="hint" style="color:#cfe"></span><button class="ghost" id="logout" hidden>Sign out</button></div></header>
+<main>
+
+<section class="card" id="setup">
+  <h2>Connect to your Supabase project</h2>
+  <p class="hint">Once per browser. Find these in Supabase, Project Settings, API. The anon key is meant to be public. Never type the service role key here.</p>
+  <div class="row2"><label>Project URL<input id="sUrl" placeholder="https://abcdxyz.supabase.co" autocomplete="off"></label><label>Anon (public) key<input id="sAnon" autocomplete="off"></label></div>
+  <div class="actions"><button id="sSave">Save</button></div>
+</section>
+
+<section class="card" id="login" hidden>
+  <h2>Sign in</h2>
+  <p class="hint">Only the owner login works. The server checks it on every action, not this page.</p>
+  <div class="row2"><label>Email<input id="lEmail" type="email" autocomplete="username"></label><label>Password<input id="lPass" type="password" autocomplete="current-password"></label></div>
+  <div class="actions"><button id="lGo">Sign in</button><button class="ghost" id="lSetup">Change project</button></div>
+  <div id="lMsg"></div>
+</section>
+
+<div id="app" hidden>
+<section class="card" id="keys">
+  <h2>1. Signing keys</h2>
+  <div id="keyBox" class="hint">Loading…</div>
+  <div class="actions" id="keyActs"></div>
+  <div id="keyMsg"></div>
+</section>
+
+<section class="card">
+  <h2>2. Licence requests</h2>
+  <div class="tabs" id="tabs"></div>
+  <div class="actions"><button class="ghost" id="reload">Refresh</button><button class="ghost" id="csv">Download CSV of all records</button></div>
+  <div id="reqMsg"></div>
+  <div id="reqs" style="display:grid;gap:10px"></div>
+</section>
+</div>
+</main>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var cfg = { url:'', anon:'' }, token = '', data = [], tab = 'awaiting_payment', keyInfo = null;
+  try{ cfg = JSON.parse(localStorage.getItem('licadmin_cfg') || '{}') || cfg; }catch(e){}
+  try{ token = sessionStorage.getItem('licadmin_tok') || ''; }catch(e){}   // the sign in lasts only while this tab is open
+
+  function el(tag, attrs, kids){ var n = document.createElement(tag); Object.keys(attrs || {}).forEach(function(k){ if(k === 'text') n.textContent = attrs[k]; else if(k === 'cls') n.className = attrs[k]; else n.setAttribute(k, attrs[k]); }); (kids || []).forEach(function(c){ n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return n; }
+  function msg(id, text, kind){ var b = $(id); b.textContent = ''; if(text) b.appendChild(el('div', { cls:'msg ' + (kind || 'good'), text:text })); }
+  function money(n){ return 'N$' + Number(n || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function day(s){ return s ? String(s).slice(0, 10) : ''; }
+  var fn = function(){ return cfg.url.replace(/\/+$/, '') + '/functions/v1/licence'; };
+
+  function call(action, body, raw){
+    return fetch(fn() + '?a=' + action, { method:'POST', headers:{ 'content-type':'application/json', apikey:cfg.anon, authorization:'Bearer ' + token }, body:JSON.stringify(body || {}) }).then(function(r){
+      if(r.status === 401){ signOut(); throw new Error('Please sign in again.'); }
+      if(raw && r.ok) return r.blob().then(function(b){ return { blob:b, name:(/filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'download' }; });
+      return r.json().then(function(j){ if(!r.ok) throw Object.assign(new Error(j.message || j.warning || j.error || 'Something went wrong.'), { body:j, status:r.status }); return j; });
+    });
+  }
+  function save(blob, name){ var a = el('a', { href:URL.createObjectURL(blob), download:name }); document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+
+  function show(){
+    var ready = !!(cfg.url && cfg.anon);
+    $('setup').hidden = ready; $('login').hidden = !ready || !!token; $('app').hidden = !token; $('logout').hidden = !token;
+    if(token){ loadKeys(); loadReqs(); }
+  }
+  function signOut(){ token = ''; try{ sessionStorage.removeItem('licadmin_tok'); }catch(e){} $('who').textContent = ''; show(); }
+  $('logout').onclick = signOut;
+  $('lSetup').onclick = function(){ cfg = { url:'', anon:'' }; try{ localStorage.removeItem('licadmin_cfg'); }catch(e){} $('sUrl').value = ''; $('sAnon').value = ''; show(); };
+  $('sSave').onclick = function(){ var u = $('sUrl').value.trim().replace(/\/+$/, ''), a = $('sAnon').value.trim();
+    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u) || a.length < 20 || a.length > 4000){ alert('Check the project URL (https://xxxx.supabase.co) and the anon key.'); return; }
+    var role = ''; try{ role = JSON.parse(atob((a.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/'))).role || ''; }catch(e){}
+    if(role === 'service_role'){ alert('That is the service role key. Do not use it here. Use the anon key.'); return; }
+    cfg = { url:u, anon:a }; try{ localStorage.setItem('licadmin_cfg', JSON.stringify(cfg)); }catch(e){} show(); };
+  $('lGo').onclick = function(){
+    msg('lMsg', 'Signing in…', 'warn');
+    fetch(cfg.url + '/auth/v1/token?grant_type=password', { method:'POST', headers:{ 'content-type':'application/json', apikey:cfg.anon }, body:JSON.stringify({ email:$('lEmail').value.trim(), password:$('lPass').value }) })
+      .then(function(r){ return r.json().then(function(j){ if(!r.ok || !j.access_token) throw new Error('Wrong email or password.'); return j; }); })
+      .then(function(j){ token = j.access_token; try{ sessionStorage.setItem('licadmin_tok', token); }catch(e){} $('lPass').value = ''; return call('me'); })
+      .then(function(m){ $('who').textContent = m.email; msg('lMsg', ''); show(); })
+      .catch(function(e){ token = ''; msg('lMsg', e.message === 'Please sign in again.' ? 'This login is not the licence owner.' : e.message, 'bad'); });
+  };
+
+  /* ---------- keys ---------- */
+  function loadKeys(){
+    call('keys_status').then(function(k){ keyInfo = k; drawKeys(); }).catch(function(e){ msg('keyMsg', e.message, 'bad'); });
+  }
+  function drawKeys(){
+    var box = $('keyBox'), acts = $('keyActs'); box.textContent = ''; acts.textContent = '';
+    if(!keyInfo.exists){
+      box.appendChild(el('p', { cls:'hint', text:'No signing keys yet. One key pair serves both Pesa and RoyalStay. The private key is made on the server and kept in Supabase Vault. You will never see it.' }));
+      acts.appendChild(el('button', { id:'kMake', text:'Set up signing keys' }));
+      $('kMake').onclick = function(){ makeKeys(''); };
+      return;
+    }
+    var kv = el('div', { cls:'kv' }, [ el('b', { text:'Made' }), el('span', { text:keyInfo.created_at }), el('b', { text:'Fingerprint' }), el('span', { cls:'mono', text:keyInfo.fingerprint }), el('b', { text:'Public key' }), el('code', { id:'pubTxt', text:JSON.stringify(keyInfo.public_key) }) ]);
+    box.appendChild(kv);
+    box.appendChild(el('p', { cls:'hint', text:'The public key goes into LIC_PUBLIC_KEY in app.js and royalstay/app.js (tools/apply_public_key.js does it). It is safe to share.' }));
+    acts.appendChild(el('button', { cls:'ghost', id:'kCopy', text:'Copy public key' }));
+    acts.appendChild(el('button', { cls:'ghost', id:'kBackup', text:'Download encrypted backup' }));
+    acts.appendChild(el('button', { cls:'bad', id:'kReplace', text:'Replace keys…' }));
+    $('kCopy').onclick = function(){ (navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(keyInfo.public_key)) : Promise.reject()).then(function(){ msg('keyMsg', 'Public key copied.'); }, function(){ msg('keyMsg', 'Copy it by hand from the box above.', 'warn'); }); };
+    $('kBackup').onclick = function(){
+      var p1 = prompt('Choose a passphrase of at least 12 characters. It encrypts the backup file. It is NOT stored anywhere: if you lose it the backup cannot be opened.');
+      if(p1 === null) return; if(p1.length < 12){ msg('keyMsg', 'The passphrase must be at least 12 characters.', 'bad'); return; }
+      var p2 = prompt('Type the passphrase again.'); if(p2 !== p1){ msg('keyMsg', 'The two passphrases did not match. Nothing was downloaded.', 'bad'); return; }
+      call('keys_backup', { passphrase:p1 }).then(function(r){ save(new Blob([JSON.stringify(r.file, null, 2)], { type:'application/json' }), r.filename); msg('keyMsg', 'Encrypted backup downloaded. Keep the file and the passphrase in different safe places.'); }).catch(function(e){ msg('keyMsg', e.message, 'bad'); });
+    };
+    $('kReplace').onclick = function(){
+      var w = prompt('WARNING: if you replace the keys, EVERY licence already issued will stop working until both apps carry the new public key and each customer is sent a new licence.\n\nTo go ahead, type exactly: REPLACE KEYS');
+      if(w === null) return; if(w !== 'REPLACE KEYS'){ msg('keyMsg', 'Not replaced. You must type REPLACE KEYS exactly.', 'warn'); return; } makeKeys(w);
+    };
+  }
+  function makeKeys(confirmText){
+    msg('keyMsg', 'Making keys…', 'warn');
+    call('keys_create', { confirm:confirmText }).then(function(r){
+      msg('keyMsg', (r.replaced ? 'Keys replaced. ' : 'Keys made. ') + (r.emailed ? 'The public key and fingerprint were emailed to you.' : 'The email could not be sent (' + (r.mailError || 'email not set up') + '). Copy the public key from this page.'), r.emailed ? 'good' : 'warn'); loadKeys();
+    }).catch(function(e){ msg('keyMsg', e.message, 'bad'); });
+  }
+
+  /* ---------- requests ---------- */
+  var TABS = [['awaiting_payment', 'Awaiting payment'], ['ready_to_send', 'Ready to send'], ['issued', 'Issued'], ['closed', 'Rejected and cancelled'], ['all', 'All']];
+  function loadReqs(){ call('list').then(function(r){ data = r.requests || []; drawReqs(); }).catch(function(e){ msg('reqMsg', e.message, 'bad'); }); }
+  $('reload').onclick = loadReqs;
+  $('csv').onclick = function(){ call('export_csv', {}, true).then(function(f){ save(f.blob, f.name); }).catch(function(e){ msg('reqMsg', e.message, 'bad'); }); };
+  function count(t){ return data.filter(function(r){ return t === 'all' || (t === 'closed' ? (r.status === 'rejected' || r.status === 'cancelled') : r.status === t); }).length; }
+  function drawReqs(){
+    var tabs = $('tabs'); tabs.textContent = '';
+    TABS.forEach(function(t){ var b = el('button', { cls:'ghost' + (tab === t[0] ? ' on' : ''), text:t[1] + ' (' + count(t[0]) + ')' }); b.onclick = function(){ tab = t[0]; drawReqs(); }; tabs.appendChild(b); });
+    var box = $('reqs'); box.textContent = '';
+    var list = data.filter(function(r){ return tab === 'all' || (tab === 'closed' ? (r.status === 'rejected' || r.status === 'cancelled') : r.status === tab); });
+    if(!list.length) box.appendChild(el('p', { cls:'hint', text:'Nothing here.' }));
+    list.forEach(function(r){ box.appendChild(card(r)); });
+  }
+  function card(r){
+    var prod = r.app === 'royalstay' ? 'RoyalStay' : 'Pesa';
+    var c = el('div', { cls:'req ' + r.status });
+    c.appendChild(el('div', { cls:'actions' }, [ el('h3', { text:(r.shop || '(no name)') }), el('span', { cls:'pill', text:r.status.replace(/_/g, ' ') }) ]));
+    var rows = [['App and plan', prod + ' ' + r.plan + ' (' + r.period + ')'], ['Reference', r.ref], ['Email', r.email || '(none)'], ['Amount due', money(r.amount_due)], ['Asked', day(r.created_at)]];
+    if(r.paid_amount != null) rows.push(['Confirmed', money(r.paid_amount) + ' on ' + (r.paid_date || '') + (r.bank_ref ? ', ' + r.bank_ref : '')]);
+    if(r.exp) rows.push(['Valid', (r.from_date || '') + ' to ' + r.exp]);
+    if(r.issued_at) rows.push(['Issued', day(r.issued_at)]);
+    if(r.note) rows.push(['Note', r.note]);
+    var kv = el('div', { cls:'kv' }); rows.forEach(function(x){ kv.appendChild(el('b', { text:x[0] })); kv.appendChild(el('span', { text:x[1] })); }); c.appendChild(kv);
+    var out = el('div', {}); c.appendChild(out);
+    var acts = el('div', { cls:'actions' }); c.appendChild(acts);
+    if(r.status === 'awaiting_payment'){
+      var f = el('div', { cls:'row3' }, [
+        el('label', {}, ['Amount received (N$)', el('input', { cls:'iAmt', type:'number', step:'0.01', min:'0', value:String(r.amount_due || 0) })]),
+        el('label', {}, ['Date paid', el('input', { cls:'iDate', type:'date', value:new Date().toISOString().slice(0, 10) })]),
+        el('label', {}, ['Method', el('input', { cls:'iMeth', value:'EFT / bank transfer' })]),
+        el('label', {}, ['Bank reference', el('input', { cls:'iBank' })]) ]);
+      c.insertBefore(f, out);
+      var go = el('button', { cls:'gold', text:'Confirm payment' });
+      go.onclick = function(){
+        var amt = f.querySelector('.iAmt').value; if(amt === '' || isNaN(Number(amt))){ msg2(out, 'Type the amount that arrived in the bank.', 'bad'); return; }
+        if(!confirm('Confirm ONLY if the money is already in the bank.\n\n' + (r.shop || r.ref) + ': ' + money(amt) + '\n\nThis makes the key and emails YOU a preview. The customer gets nothing yet.')) return;
+        go.disabled = true; msg2(out, 'Working…', 'warn');
+        call('confirm', { id:r.id, amount:Number(amt), paidDate:f.querySelector('.iDate').value, method:f.querySelector('.iMeth').value, bankRef:f.querySelector('.iBank').value })
+          .then(function(){ msg('reqMsg', 'Payment confirmed for ' + (r.shop || r.ref) + '. A preview was emailed to you. Check it, then open Ready to send and tap Send to customer.'); tab = 'ready_to_send'; loadReqs(); })
+          .catch(function(e){ go.disabled = false; msg2(out, e.message, 'bad'); });
+      };
+      acts.appendChild(go);
+    }
+    if(r.status === 'ready_to_send'){
+      var em = el('label', {}, ['Customer email', el('input', { cls:'iMail', type:'email', value:r.email || '' })]); c.insertBefore(em, out);
+      var send = el('button', { text:'Send to customer' });
+      send.onclick = function(){
+        var to = em.querySelector('.iMail').value.trim();
+        if(!confirm('Send the licence key and both PDFs to ' + (to || 'the customer') + ' now?\n\nYou get a copy. This cannot be undone.')) return;
+        send.disabled = true; msg2(out, 'Sending…', 'warn');
+        call('send', { id:r.id, confirm:true, email:to })
+          .then(function(j){ msg('reqMsg', 'Sent to ' + (to || 'the customer') + ' and marked issued.' + (j.copyError ? ' ' + j.copyError : ' A copy was emailed to you.')); tab = 'issued'; loadReqs(); })
+          .catch(function(e){ send.disabled = false; msg2(out, e.message, 'bad'); });
+      };
+      acts.appendChild(send);
+    }
+    if(r.status === 'awaiting_payment' || r.status === 'ready_to_send'){
+      [['reject', 'Reject', 'Why are you rejecting this request? (optional note)'], ['cancel', 'Cancel', 'Note for the record (optional)']].forEach(function(x){
+        var b = el('button', { cls:'ghost', text:x[1] });
+        b.onclick = function(){ var n = prompt(x[2]); if(n === null) return; b.disabled = true;
+          call(x[0], { id:r.id, note:n }).then(function(){ msg('reqMsg', 'Request ' + (x[0] === 'reject' ? 'rejected' : 'cancelled') + '. Nothing was sent to the customer.'); loadReqs(); }).catch(function(e){ b.disabled = false; msg2(out, e.message, 'bad'); }); };
+        acts.appendChild(b);
+      });
+    }
+    return c;
+  }
+  function msg2(box, text, kind){ box.textContent = ''; box.appendChild(el('div', { cls:'msg ' + kind, text:text })); }
+
+  show();
+})();
+</script></body></html>
