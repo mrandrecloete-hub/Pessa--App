@@ -153,6 +153,8 @@ function docsAiParse(raw){
   if((m = t.match(re('(quote|quotation|invoice)\\s+(?:of\\s+|with\\s+)?(\\d.+?)\\s+(?:for|to)\\s+(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[3].trim(), m[2]);
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|who are you|what is your name|what's your name|who (made|built|created) you)(\s+blaze)?$/i.test(t))
     return { text:'I am Blaze, the assistant in Pesa, built by Björn. I do not have an age like a person does.' };
+  var goTo = docGoRequest(t.toLowerCase());
+  if(goTo) return goTo;
   var help = appHelpAnswer(t.toLowerCase());
   if(help) return help;
   var rep = docReportRequest(t.toLowerCase());
@@ -174,5 +176,54 @@ function docsAiParse(raw){
       return 'Opening the letter.';
     } };
   }
+  return null;
+}
+
+/* "take me to team in settings": flips straight to the page or the part of Settings. Each page keeps its own password and role checks. */
+var DOC_GO = [
+  ['team|staff|employees?|my team|team list', 'Team', function(){ openTeamSheet(); }],
+  ['add (an )?(employee|staff( member)?|cashier)|invite staff', 'Team', function(){ openTeamSheet(); }],
+  ['settings?', 'Settings', function(){ openSettingsSheet(); }],
+  ['(blaze|ai|assistant)', 'Pesa AI settings', function(){ openAiSettingsSheet(); }],
+  ['add (a )?product|new product', 'New product', function(){ setTab('stock'); setTimeout(openProductSheet, 150); }],
+  ['add (a )?customer|new customer', 'New customer', function(){ setTab('credit'); setTimeout(openCustomerSheet, 150); }],
+  ['quotes?', 'Quotes', function(){ openQuotesSheet(); }],
+  ['debtors|who owes( me)?', 'Debtors', function(){ openDebtorsSheet(); }],
+  ['account|password|change (my )?password|my sign in', 'Account', function(){ docShowSetting('Account'); }],
+  ['shop|shop name|low stock alert', 'Shop settings', function(){ docShowSetting('Shop name'); }],
+  ['company|company details', 'Company details', function(){ docShowSetting('Company details'); }],
+  ['language', 'Language', function(){ docShowSetting('Language'); }],
+  ['invoice branding|branding|logo|letterhead|slogan', 'Invoice branding', function(){ docShowSetting('Invoice branding'); }],
+  ['(document )?template|font', 'Document template', function(){ docShowSetting('Document template'); }],
+  ['cash drawer|printer|receipt printer|hardware', 'Cash drawer and printer', function(){ docShowSetting('Cash drawer'); }],
+  ['tax records|namra', 'Tax records', function(){ docShowSetting('Tax records'); }],
+  ['customer display', 'Customer display', function(){ docShowSetting('Customer display'); }],
+  ['backups?|restore', 'Backups', function(){ docShowSetting('Backups'); }],
+  ['notifications?|emails?', 'Notifications and email', function(){ docShowSetting('Notifications and email'); }],
+  ['sync|cloud|cloud sync', 'Cloud sync', function(){ docShowSetting('Cloud sync and backup'); }],
+  ['privacy|data controls|vat settings|tax settings', 'Privacy, tax and data controls', function(){ docShowSetting('Privacy, tax and data controls'); }],
+  ['share( pesa| app)?', 'Share Pesa', function(){ docShowSetting('Share Pesa'); }],
+  ['security|help|support|activity log', 'Security, help and about', function(){ docShowSetting('Security, help and about'); }]
+];
+function docShowSetting(label){
+  openSettingsSheet();
+  setTimeout(function(){
+    var want = String(tr(label)).toLowerCase(), sheet = document.querySelector('.overlay .sheet'); if(!sheet) return;
+    var all = sheet.querySelectorAll('summary .st-t, .section-title, label, button'), el = null;
+    for(var i = 0; i < all.length && !el; i++) if(String(all[i].textContent).trim().toLowerCase().indexOf(want) === 0) el = all[i];
+    if(!el) return;
+    if(el.className === 'st-t'){ el = el.closest('details'); el.open = true; }
+    for(var d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    el.scrollIntoView({ block:'start' }); el.style.outline = '2px solid #F2B529'; el.style.outlineOffset = '3px';
+    setTimeout(function(){ el.style.outline = ''; el.style.outlineOffset = ''; }, 2500);
+  }, 350);
+}
+function docGoRequest(q){
+  var verb = /^(please\s+|can you\s+|could you\s+|blaze[\s,]+)*(take me to|bring me to|go to|goto|open|show me|navigate to|switch to|flip to|direct me to|i want to go to|lead me to)\s+/;
+  var said = verb.test(q), rest = q.replace(verb, '');
+  if(!said && !/\s(settings?|page)$/.test(q)) return null;
+  var core = rest.replace(/\b(the|my|page|screen|section|tab|menu|in|on|under|of|please)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  var inner = core.replace(/\bsettings?\b/g, ' ').replace(/\s+/g, ' ').trim() || core;
+  for(var i = 0; i < DOC_GO.length; i++) if(new RegExp('^(' + DOC_GO[i][0] + ')$').test(inner)) return { text:'Opening ' + DOC_GO[i][1] + '.', open:true, run:DOC_GO[i][2] };
   return null;
 }
