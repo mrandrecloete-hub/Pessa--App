@@ -1,0 +1,178 @@
+/* ============================== DOCUMENTS FROM THE ASSISTANT ==============================
+ * "quote 5 sugar and 2 bread for Maria", "invoice for Maria: 3 milk", "sales report for last month",
+ * "payment reminder for John", "write a letter to John about the late delivery".
+ * Prices and balances always come from the shop records, never from the AI. Nothing is saved before the owner confirms.
+ * Blaze only drafts the wording of a letter, which the owner reads and edits. Wording avoids dashes on purpose. */
+function docFindProducts(name){
+  var q = String(name || '').toLowerCase().trim(), all = State.products || [];
+  if(!q) return [];
+  var forms = [q]; if(/s$/.test(q) && q.length > 3) forms.push(q.slice(0, -1));
+  var low = function(p){ return String(p.name || '').toLowerCase(); };
+  var exact = all.filter(function(p){ return forms.indexOf(low(p)) >= 0; });
+  if(exact.length) return exact.slice(0, 1);
+  return all.filter(function(p){ return forms.some(function(f){ return f.split(/\s+/).every(function(w){ return (' ' + low(p)).indexOf(' ' + w) >= 0; }); }); });
+}
+function docItems(list){
+  var out = { items:[], problems:[] };
+  String(list || '').split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
+    if(!part) return;
+    var m = part.match(/^(\d+)\s*(?:x\s+|×\s*|units? of |of )?(.+)$/i), qty = m ? parseInt(m[1], 10) : 1, name = (m ? m[2] : part).trim();
+    var f = docFindProducts(name);
+    if(f.length === 1 && qty > 0) out.items.push({ productId:f[0].id, desc:f[0].name, qty:qty, unitPrice:Number(f[0].sellPrice) || 0 });
+    else if(f.length > 1) out.problems.push(name + ': which one? ' + f.slice(0, 5).map(function(p){ return p.name; }).join(', '));
+    else out.problems.push(name + ': not in your stock list');
+  });
+  return out;
+}
+function docCustomer(name){
+  var q = String(name || '').toLowerCase().trim(), all = State.customers || [];
+  var exact = all.filter(function(c){ return String(c.name || '').toLowerCase() === q; });
+  if(exact.length === 1) return { one:exact[0] };
+  var some = all.filter(function(c){ return (' ' + String(c.name || '').toLowerCase()).indexOf(' ' + q) >= 0; });
+  return some.length === 1 ? { one:some[0] } : { several:some };
+}
+function docContact(c){ return c ? [c.phone, c.email].filter(Boolean).join(', ') : ''; }
+function docSaveQuote(name, cust, items){
+  var n = State.settings.quoteNextNumber || 1, number = 'QUO-' + String(n).padStart(4, '0');
+  var data = { billToName:name, billToContact:docContact(cust), customerId:cust ? cust.id : null, items:items, total:btItemsTotal(items), notes:'', validUntil:'',
+    number:number, status:'open', dateStr:todayKey(), createdAt:new Date().toISOString(), createdBy:State.session ? State.session.name : '' };
+  var d = refs.quotes.doc(); d.set(data); btSave({ quoteNextNumber:n + 1 });
+  logAudit('create', 'quote', d.id, 'Pesa AI Assistant created quote ' + number + ' for ' + name + ', ' + fmtMoney(data.total) + ' at the owner request');
+  return { id:d.id, data:data };
+}
+function docSaleDocument(kind, custName, list){
+  var found = docItems(list);
+  if(found.problems.length) return { text:'I could not make the ' + kind + ' yet. Please check these and ask again.', lines:found.problems };
+  if(!found.items.length) return { text:'Tell me what to put on it, for example: ' + kind + ' 2 bread and 1 milk for Maria.' };
+  var c = docCustomer(custName);
+  if(c.several && c.several.length > 1) return { text:'Several customers match ' + custName + '. Which one?', lines:c.several.slice(0, 6).map(function(x){ return x.name; }) };
+  var name = c.one ? c.one.name : custName.replace(/\b\w/g, function(x){ return x.toUpperCase(); });
+  var lines = found.items.map(function(i){ return i.qty + ' x ' + i.desc + ' at ' + fmtMoney(i.unitPrice) + ' = ' + fmtMoney(i.qty * i.unitPrice); });
+  lines.push('Total ' + fmtMoney(btItemsTotal(found.items)));
+  if(kind === 'quote') return { text:'Save this quote for ' + name + '?', lines:lines, confirm:function(){
+    var s = docSaveQuote(name, c.one, found.items);
+    setTimeout(function(){ closeModal(); setTimeout(function(){ openQuoteView(s.id, s.data); }, 250); }, 300);
+    return 'Quote ' + s.data.number + ' saved. Opening it now.';
+  } };
+  return { text:'Open a new invoice for ' + name + ' with these lines? You check it and save it on the next screen.', lines:lines, confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ openInvoiceSheet({ billToName:name, billToContact:docContact(c.one), customerId:c.one ? c.one.id : null, items:found.items }); }, 250); }, 300);
+    return 'Opening the invoice. It is not saved until you save it there.';
+  } };
+}
+/* any wording that asks for a sales report is answered here, so it never waits for the AI */
+function docReportRequest(q){
+  if(!/\breport\b/.test(q) || /\b(stock|staff|work|vat|tax|till|profit|loss|expenses?|customers?|suppliers?|risk|refunds?|letter)\b/.test(q)) return null;
+  if(!/^(please\s+|can you\s+|could you\s+)?(make|create|prepare|generate|print|download|do|give|get|draw|write|i want|i need|report|(a\s+|the\s+)?(sales|daily|weekly|monthly|yearly|business)\s+report)\b/.test(q)) return null;
+  var rest = q.replace(/\b(please|can|could|you|make|create|prepare|generate|print|download|do|give|get|draw|write|i|want|need|me|my|a|an|the|new|sales?|business|report|for|of|on|from|pdf|shop|all|this|now)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  var months = ['january','february','march','april','may','june','july','august','september','october','november','december'], mi = months.indexOf(rest), rg = null;
+  if(mi >= 0){ var now = new Date(), y = now.getFullYear() - (mi > now.getMonth() ? 1 : 0), end = new Date(y, mi + 1, 0); rg = { from:todayKey(new Date(y, mi, 1)), to:todayKey(end > now ? now : end) }; }
+  else if(/^(|today|todays|today's|daily|yesterday|yesterdays|yesterday's|week|weekly|month|monthly|last month|last months|last month's|year|yearly)$/.test(rest)) rg = docReportRange(rest);
+  if(!rg) return { text:'Which period should the report cover?', lines:['For example: report for today, report for this week, report for last month, or report for November.'] };
+  return { text:'Make the report from ' + fmtDateNice(rg.from) + ' to ' + fmtDateNice(rg.to) + '?', confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ openRecordDocSheet(tr('Report'), fmtDateNice(rg.from) + ' · ' + fmtDateNice(rg.to), function(){ return buildReportPdfForRange(rg.from, rg.to); }, 'report-' + rg.from + '-to-' + rg.to + '.pdf'); }, 250); }, 300);
+    return 'Opening the report.';
+  } };
+}
+function docReportRange(q){
+  var now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), from = new Date(y, m, 1), to = now;
+  if(/yesterday/.test(q)){ from = to = new Date(y, m, d - 1); }
+  else if(/today|daily/.test(q)){ from = now; }
+  else if(/week/.test(q)){ from = new Date(y, m, d - 6); }
+  else if(/last month/.test(q)){ from = new Date(y, m - 1, 1); to = new Date(y, m, 0); }
+  else if(/year/.test(q)){ from = new Date(y, 0, 1); }
+  return { from:todayKey(from), to:todayKey(to) };
+}
+function docLetterTemplate(kind, name, cust, topic){
+  var me = senderIdentity().name, today = fmtDateNice(new Date());
+  if(kind === 'reminder') return ['Dear ' + name + ',', '',
+    'This is a friendly reminder from ' + me + ' that your account has an outstanding balance of ' + fmtMoney(cust.balance || 0) + ' as of ' + today + '.', '',
+    'Please settle it at your earliest convenience. If you have already paid, thank you, and please ignore this letter.', '', 'Kind regards,', me].join('\n');
+  return [today, '', 'Dear ' + name + ',', '', topic ? 'I am writing to you about ' + topic.replace(/\.$/, '') + '.' : '', '', 'Kind regards,', me].join('\n');
+}
+function docPdf(text){
+  var C = getJsPDF(), doc = newPdfDoc(C, { unit:'mm', format:'a4' }), h = drawDocHeader(doc), y = h.y + 6;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+  doc.splitTextToSize(String(text || ''), h.contentW).forEach(function(line){
+    if(y > h.limit){ doc.addPage(); y = pdTop(doc, 16); doc.setFont('helvetica', 'normal'); doc.setFontSize(11); }
+    doc.setTextColor(20, 30, 26); doc.text(line, h.margin, y); y += 6;
+  });
+  return doc;
+}
+function openLetterSheet(title, text, ask){
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' +
+    '<div class="field"><label>' + tr('Letter') + '</label><textarea id="dlText" rows="14" style="width:100%;">' + esc(text) + '</textarea></div>' +
+    '<div id="dlNote" style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + esc(tr('Read it before you send it.')) + '</div>' +
+    '<div class="actions"><button class="btn btn-primary" id="dlPdf" type="button">' + tr('Download') + '</button><button class="btn btn-ghost" id="dlPr" type="button">' + tr('Print') + '</button></div>' +
+    '<div class="actions">' + (ask && aiReady() ? '<button class="btn btn-ghost" id="dlAi" type="button">' + tr('Write with AI') + '</button>' : '') + '<button class="btn btn-ghost" id="dlX" type="button">' + tr('Close') + '</button></div>');
+  var box = ov.querySelector('#dlText'), note = ov.querySelector('#dlNote');
+  async function make(){ var ok = await ensureJsPDF(); if(!ok){ toast(tr('Couldn’t load the PDF engine, check your connection and try again')); return null; } return docPdf(box.value); }
+  ov.querySelector('#dlPdf').addEventListener('click', async function(){ var d = await make(); if(d){ var ok = await saveGeneratedPdf(d, 'letter-' + todayKey() + '.pdf'); if(ok) toast(tr('Downloaded')); } });
+  ov.querySelector('#dlPr').addEventListener('click', async function(){ var d = await make(); if(d) printPdfDoc(d); });
+  ov.querySelector('#dlX').addEventListener('click', closeModal);
+  var ai = ov.querySelector('#dlAi');
+  if(ai) ai.addEventListener('click', function(){
+    var before = box.value; ai.disabled = true; note.textContent = tr('Writing, this can take a few minutes on a small computer.');
+    aiAsk(ask).then(function(a){
+      ai.disabled = false;
+      if(box.value !== before){ note.textContent = tr('You changed the letter, so it was left as you wrote it.'); return; }
+      box.value = a.text; note.textContent = [tr('Written by AI. Check the names, amounts and dates.')].concat(a.notes || []).join(' ');
+    }, function(e){ ai.disabled = false; note.textContent = aiErrorText(e); });
+  });
+}
+/* "how do I ..." and "where do I ..." are answered at once from the app's own training lessons, so no AI is needed */
+function appHelpAnswer(q){
+  if(!/^(please\s+)?(how\s+(do|can|would|should)\s+(i|we|you)|how\s+to|where\s+(do|can)\s+(i|we)|where\s+is|where's|show me how)\b/.test(q)) return null;
+  var stop = /^(please|how|do|does|can|would|should|we|you|to|where|is|show|me|the|an|in|on|of|for|my|our|with|and|pesa|app|see|find|it|at)$/;
+  var stem = function(w){ var s = w.replace(/(ing|es|s|e)$/, ''); return s.length >= 3 ? s : w; };
+  var clean = function(x){ return String(x).toLowerCase().replace(/back(ed|ing)? up/g, 'backup'); };
+  var toks = clean(q).split(/[^a-z0-9]+/).filter(function(w){ return w.length > 1 && !stop.test(w); }).map(stem);
+  if(!toks.length) return null;
+  var has = function(hay, w){ return (' ' + hay).indexOf(' ' + w) >= 0; }, best = null;
+  lessonsForRole().forEach(function(l){ (l.slides || []).forEach(function(sl){
+    var title = clean(sl.title || ''), head = clean(l.title) + ' ' + title, hay = head + ' ' + clean([sl.text, sl.where, sl.tip, (sl.steps || []).join(' ')].join(' '));
+    if(!toks.every(function(w){ return has(hay, w); })) return;
+    var inTitle = toks.filter(function(w){ return has(title, w); }).length;
+    if(!inTitle) return;
+    var score = inTitle * 4 + toks.filter(function(w){ return has(head, w); }).length + ((sl.steps || []).length ? 1 : 0) - title.length / 200;
+    if(!best || score > best.score) best = { score:score, slide:sl, lesson:l };
+  }); });
+  if(!best) return null;
+  var sl = best.slide, lines = [];
+  if(sl.text) lines.push(sl.text);
+  (sl.steps || []).forEach(function(x, i){ lines.push((i + 1) + '. ' + x); });
+  if(sl.where) lines.push('Where: ' + sl.where);
+  if(sl.tip) lines.push('Tip: ' + sl.tip);
+  return { text:sl.title || best.lesson.title, lines:lines };
+}
+/* returns an assistant reply for a document request, or null when the text is something else */
+function docsAiParse(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m;
+  var lead = '^(?:please\\s+|can you\\s+|could you\\s+)?(?:(?:make|create|prepare|write|draft|generate|print|download|do|give)\\s+)?(?:me\\s+)?(?:(?:a|an|the|new)\\s+)?';
+  var re = function(s){ return new RegExp(lead + s, 'i'); };
+  if((m = t.match(re('(quote|quotation|invoice)\\s+for\\s+([^:]+?)\\s*(?::|\\bwith\\b)\\s*(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[2].trim(), m[3]);
+  if((m = t.match(re('(quote|quotation|invoice)\\s+(?:of\\s+|with\\s+)?(\\d.+?)\\s+(?:for|to)\\s+(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[3].trim(), m[2]);
+  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|who are you|what is your name|what's your name|who (made|built|created) you)(\s+blaze)?$/i.test(t))
+    return { text:'I am Blaze, the assistant in Pesa, built by Björn. I do not have an age like a person does.' };
+  var help = appHelpAnswer(t.toLowerCase());
+  if(help) return help;
+  var rep = docReportRequest(t.toLowerCase());
+  if(rep) return rep;
+  if((m = t.match(re('(?:(?:payment|friendly)\\s+)?reminder(?:\\s+letter)?\\s+(?:for|to)\\s+(.+)$')))){
+    var c = docCustomer(m[1]);
+    if(!c.one) return { text:c.several && c.several.length ? 'Which customer do you mean?' : 'I could not find a customer called ' + m[1] + '.', lines:(c.several || []).slice(0, 6).map(function(x){ return x.name; }) };
+    if(!(Number(c.one.balance) > 0)) return { text:c.one.name + ' does not owe you anything, so I did not write a reminder.' };
+    return { text:'Open a payment reminder for ' + c.one.name + ', who owes ' + fmtMoney(c.one.balance) + '?', confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet('Payment reminder', docLetterTemplate('reminder', c.one.name, c.one), ''); }, 250); }, 300);
+      return 'Opening the letter.';
+    } };
+  }
+  if((m = t.match(re('letter\\s+(?:to|for)\\s+(.+?)(?:\\s+(?:about|regarding|saying(?:\\s+that)?)\\s+(.+))?$')))){
+    var who = docCustomer(m[1]).one, name = who ? who.name : m[1].replace(/\b\w/g, function(x){ return x.toUpperCase(); }), topic = (m[2] || '').trim();
+    var ask = topic ? 'Write a short, polite business letter to ' + name + ' from ' + senderIdentity().name + ' about: ' + topic.slice(0, 500) + '. Give only the letter. Do not invent amounts or dates.' : '';
+    return { text:'Open a letter to ' + name + (topic ? ' about ' + topic : '') + '?', confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet('Letter to ' + name, docLetterTemplate('letter', name, who, topic), ask); }, 250); }, 300);
+      return 'Opening the letter.';
+    } };
+  }
+  return null;
+}
