@@ -15847,6 +15847,17 @@ function updateHeader(){
   document.getElementById('todayTotalEl').textContent = fmtMoney(todayTotal);
   var _tp = document.querySelector('.todaypill'); if(_tp) _tp.style.display = isRestricted() ? 'none' : '';
   updateSyncBadge();
+  updateAiDock();
+}
+
+/* The assistant button at the bottom of the screen: owners and managers only, like the menu entry. */
+function updateAiDock(){
+  var b = document.getElementById('aiDock'); if(!b) return;
+  if(!b._w){ b._w = 1; b.addEventListener('click', function(){ openAgentSheet(); }); }
+  var show = false;
+  try{ show = !!(State.session && isManagerOrOwner() && !isRestricted()); }catch(e){}
+  b.hidden = !show;
+  if(show) dashGlassSize();
 }
 
 function dashGlassSize(){
@@ -20956,7 +20967,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.292';
+var APP_VERSION = '2026.10.293';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21274,6 +21285,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.293', items:[
+    'The Pesa AI Assistant now has its own button at the bottom of the screen for owners and managers'
+  ]},
   { v:'2026.10.292', items:[
     'Licence requests now say which app they are for, and a key made for another app is refused',
     'The app collects a licence key only after the owner has confirmed the payment and tapped Send to customer'
