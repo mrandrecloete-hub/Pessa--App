@@ -14616,15 +14616,15 @@ function launcherHtml(){
   }
   var h = '<div class="lt-grid">';
   if(at.indexOf('sell') > -1) h += '<button class="lt lt-sell" type="button" data-launch="tab-sell"><span class="lt-i">' + ico3('sell') + '</span><span class="lt-sl"><b>' + tr('Sell') + '</b><i>' + tr('Start a new sale') + '</i></span></button>';
-  [['tab-stock', 'stock', 'Stock', 'y', 'stock'], ['tab-credit', 'credit', 'Customers', 'g', 'credit'], ['tab-invoices', 'invoices', 'Invoices', 'y', 'invoices'],
-   ['tab-reports', 'reports', 'Reports', 'g', 'reports'], ['tab-expenses', 'expenses', 'Expenses', 'y', 'expenses'], ['tab-till', 'till', 'Till', 'g', 'till']].forEach(function(t){
+  [['tab-stock', 'stock', 'Stock', 'g', 'stock'], ['tab-credit', 'credit', 'Customers', 'g', 'credit'], ['tab-invoices', 'invoices', 'Invoices', 'g', 'invoices'],
+   ['tab-reports', 'reports', 'Reports', 'g', 'reports'], ['tab-expenses', 'expenses', 'Expenses', 'g', 'expenses'], ['tab-till', 'till', 'Till', 'g', 'till']].forEach(function(t){
     if(at.indexOf(t[4]) > -1) h += tile(t[0], ico3(t[1]), t[2], t[3]);
   });
-  h += tile('inbox', ico3('messages'), 'Messages', 'y', um ? '<span class="lt-badge">' + um + '</span>' : '');
+  h += tile('inbox', ico3('messages'), 'Messages', 'g', um ? '<span class="lt-badge">' + um + '</span>' : '');
   if(at.indexOf('team') > -1) h += tile('tab-team', ico3('team'), 'Team', 'g');
-  if(dpCanFin() || acctCanView()) h += tile('dept-fin', ico3('finance'), 'Finance and Accounting', 'y');
+  if(dpCanFin() || acctCanView()) h += tile('dept-fin', ico3('finance'), 'Finance and Accounting', 'g');
   h += tile('dept-hr', ico3('hr'), isManagerOrOwner() ? 'HR' : 'My leave', 'g');
-  h += tile('settings', GEAR_ICON_SMALL, 'Settings', 'd');
+  h += tile('settings', GEAR_ICON_SMALL, 'Settings', 'g');
   return h + '</div>';
 }
 /* ---- dashboard graphs: still pictures (no animation), drawn only from saved records ---- */
@@ -20967,7 +20967,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.294';
+var APP_VERSION = '2026.10.295';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21285,6 +21285,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.295', items:[
+    'All dashboard tiles are now green'
+  ]},
   { v:'2026.10.294', items:[
     'The Pesa AI Assistant page has a new look with a bigger robot wearing the Pesa logo and glowing quick action cards'
   ]},
