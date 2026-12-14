@@ -2,6 +2,7 @@
 // Usage: await require('./biz_boot.js')(page);  The app must be served on http://localhost:8933/index.html (see tests/README or mk.sh).
 module.exports = async function boot(p, opts){
   opts = opts || {};
+  await p.addInitScript(()=>{ try{ localStorage.setItem('pesaNoPreview','1'); }catch(e){} });
   await p.goto('http://localhost:8933/index.html');
   await p.waitForSelector('#rcCompanyName');
   await p.fill('#rcCompanyName', opts.name || 'Test Bakery');

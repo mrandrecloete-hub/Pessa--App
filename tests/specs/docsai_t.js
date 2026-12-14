@@ -46,5 +46,13 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  await p.fill('#agQ','zzzz qqqq'); await p.click('#agGo'); await p.waitForTimeout(1200);
  ck('no dead end', (await p.$$('#agOut [data-ag-c]')).length>=3);
  await (await p.$('.overlay .sheet')).screenshot({path:'/tmp/dip/ui.png'});
+ await p.evaluate(()=>{ window.__t.closeModal(); localStorage.removeItem('pesaNoPreview'); window.__t.agentParse('payment reminder for Maria').confirm(); }); await p.waitForTimeout(900);
+ await p.click('#dlPr'); await p.waitForSelector('#pvImg',{timeout:8000}).catch(()=>{});
+ ck('preview shows before printing', await p.evaluate(()=>{ const i=document.querySelector('#pvImg'); return !!i && i.naturalWidth>500 && /Print/.test(document.querySelector('#pvGo').textContent); }));
+ await p.screenshot({path:'/tmp/dip/pv.png'}); await p.click('#pvNo');
+ await p.click('#dlPdf'); await p.waitForSelector('#pvImg',{timeout:8000}).catch(()=>{});
+ ck('preview shows before download', !!(await p.$('#pvImg')) && !(await p.$('#xpSel')));
+ await p.click('#pvGo'); await p.waitForSelector('#xpSel',{timeout:5000}).catch(()=>{});
+ ck('then the format choice', !!(await p.$('#xpSel'))); if(await p.$('#xpNo')) await p.click('#xpNo');
  ck('no page errors', errs.length===0); if(errs.length) console.log(errs.slice(0,3));
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0); })();

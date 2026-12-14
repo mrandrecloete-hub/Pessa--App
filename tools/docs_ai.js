@@ -279,3 +279,33 @@ function docSmartParse(t){
   r2.lines = ['I read that as: ' + fixed].concat(r2.lines || []);
   return r2;
 }
+
+/* ---- look before you print or download: every document is shown on screen first ----
+ * Draws the pages as a picture, so it works on phones too. Resolves true to carry on, false when the person closes it.
+ * If a preview cannot be drawn, the job carries on so nothing is ever blocked. */
+function docPreview(doc, label){
+  try{ if(localStorage.getItem('pesaNoPreview')) return Promise.resolve(true); }catch(e){}
+  if(!doc || !doc.__cap) return Promise.resolve(true);
+  return new Promise(function(resolve){
+    var back = document.createElement('div'), url = '', done = false;
+    back.id = 'pvBack'; back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true'); back.setAttribute('aria-label', tr('Preview'));
+    back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:#0B1F18;display:flex;flex-direction:column;';
+    back.innerHTML = '<div style="padding:10px 14px;color:#fff;font-weight:800;">' + esc(tr('Preview')) + '</div>' +
+      '<div id="pvBody" style="flex:1;overflow:auto;padding:0 10px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
+      '<div style="display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#fff;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div>';
+    document.body.appendChild(back);
+    function finish(v){ if(done) return; done = true; document.removeEventListener('keydown', onKey, true); if(url) URL.revokeObjectURL(url); back.remove(); resolve(v); }
+    function onKey(e){ if(e.key === 'Escape'){ e.stopPropagation(); finish(false); } }
+    document.addEventListener('keydown', onKey, true);
+    back.querySelector('#pvNo').addEventListener('click', function(){ finish(false); });
+    back.querySelector('#pvGo').addEventListener('click', function(){ finish(true); });
+    var body = back.querySelector('#pvBody');
+    function failed(){ if(!done) body.textContent = tr('The preview could not be drawn. You can still carry on.'); }
+    xpPicture(doc, 'png').then(function(blob){
+      if(done) return; if(!blob) return failed();
+      url = URL.createObjectURL(blob);
+      body.innerHTML = '<img id="pvImg" alt="" style="width:100%;max-width:760px;height:auto;background:#fff;">';
+      body.firstChild.src = url;
+    }, failed);
+  });
+}
