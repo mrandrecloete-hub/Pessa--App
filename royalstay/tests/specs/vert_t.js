@@ -26,7 +26,7 @@ const charge = async p => { await p.waitForSelector('[data-pm="cash"]'); await p
  { const ctx=await b.newContext({viewport:{width:390,height:900},serviceWorkers:'block'}); const p=await ctx.newPage(); await p.goto('http://localhost:8933/index.html'); await p.waitForSelector('#rcCompanyName');
    ck('there is no business type choice on sign up', (await p.$$('input[name="rcBizType"]')).length===0 && !(await p.$('#regTypeBox'))); await ctx.close(); }
  // ---------- hospitality
- { const p=await signup(b,'hospitality','Oryx Guest House');
+ { const p=await signup(b,'hospitality','Kudu Lantern Guesthouse');
    let r=await p.evaluate(()=>({ type:window.__t.bizType(), vq:!!document.querySelector('[data-vq="newstay"]'), txt:document.body.innerText }));
    ck('hospitality gets its own dashboard', r.type==='hospitality' && r.vq && /arriving today/i.test(r.txt) && /tourism board/i.test(r.txt));
    await p.evaluate(()=>window.__t.openRoomForm(null)); await p.fill('#rfName','Room 1'); await p.fill('#rfRate','850'); await p.click('#rfSave'); await p.waitForTimeout(500);

@@ -609,15 +609,33 @@ function vHospDash(){
 /* ---- rooms ---- */
 var VH_TYPES = ['Single', 'Double', 'Twin', 'Family', 'Suite', 'Chalet', 'Campsite', 'Dormitory bed'];
 var VH_STATUS = { clean:'Clean and ready', dirty:'Needs cleaning', maintenance:'Out of order' };
+// optional room details a guest asks about: the beds, what kind of unit it is, and who may stay
+var VH_BEDS = ['Single beds', 'Single or three quarter beds', 'Double bed', 'Queen size bed', 'King size bed', 'Bunk beds'];
+var VH_UNITS = ['Room', 'Apartment', 'Free standing unit', 'Chalet', 'Tent'];
+// sample rooms for trying the app, shown for the made up Kudu Lantern Guesthouse; the owner sets the rates
+var VH_SAMPLE_ROOMS = [
+  { name:'Twin Room', type:'Twin', capacity:2, beds:'Single or three quarter beds', unit:'Apartment', who:'All ages welcome' },
+  { name:'Luxury King Room', type:'Double', capacity:2, beds:'King size bed', unit:'Free standing unit', who:'All ages welcome' },
+  { name:'Luxury Room Self Catering', type:'Family', capacity:4, beds:'Single or three quarter beds', unit:'Free standing unit', who:'2 adults and 2 children. All ages welcome', selfCatering:true }
+];
+function vRoomDetails(r){ return [r.beds ? tr(r.beds) : '', r.unit ? tr(r.unit) : '', r.selfCatering ? tr('Self catering') : '', r.who || ''].filter(Boolean).join(' · '); }
 function openRoomsSheet(){
   var rooms = vRooms(), inhouse = vList('hosBookings').filter(function(b){ return b.status === 'in'; });
   var html = '<div class="sheet-head"><h2>' + tr('Rooms') + '</h2></div>' +
-    (rooms.length ? '<div class="rowlist">' + rooms.map(function(r){ var occ = inhouse.find(function(b){ return b.roomId === r.id; }); return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + esc(r.type || '') + ' · ' + (r.capacity || 2) + ' ' + tr('guests') + (occ ? ' · ' + tr('In use by') + ' ' + esc(occ.guestName) : '') + '</div></div><div class="trail num"><b>' + fmtMoney(r.rate || 0) + '</b><div class="sub">' + tr('per night') + '</div></div></div><div class="actions" style="margin:8px 0 0;"><select data-rs="' + r.id + '" style="flex:1;">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select><button class="btn btn-ghost" type="button" data-re="' + r.id + '" style="padding:6px 10px;">' + tr('Edit') + '</button></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No rooms yet') + '</div></div>') +
-    '<div class="actions"><button class="btn btn-primary" id="rmAdd" type="button">' + tr('Add a room') + '</button><button class="btn btn-ghost" id="rmBatch" type="button">' + tr('Add several rooms') + '</button><button class="btn btn-ghost" id="rmClose" type="button">' + tr('Close') + '</button></div>';
+    (rooms.length ? '<div class="rowlist">' + rooms.map(function(r){ var occ = inhouse.find(function(b){ return b.roomId === r.id; }); return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + esc(r.type || '') + ' · ' + (r.capacity || 2) + ' ' + tr('guests') + (occ ? ' · ' + tr('In use by') + ' ' + esc(occ.guestName) : '') + '</div>' + (vRoomDetails(r) ? '<div class="sub">' + esc(vRoomDetails(r)) + '</div>' : '') + '</div><div class="trail num"><b>' + fmtMoney(r.rate || 0) + '</b><div class="sub">' + tr('per night') + '</div></div></div><div class="actions" style="margin:8px 0 0;"><select data-rs="' + r.id + '" style="flex:1;">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select><button class="btn btn-ghost" type="button" data-re="' + r.id + '" style="padding:6px 10px;">' + tr('Edit') + '</button></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No rooms yet') + '</div></div>') +
+    '<div class="actions"><button class="btn btn-primary" id="rmAdd" type="button">' + tr('Add a room') + '</button><button class="btn btn-ghost" id="rmBatch" type="button">' + tr('Add several rooms') + '</button><button class="btn btn-ghost" id="rmSample" type="button">' + tr('Add sample rooms') + '</button><button class="btn btn-ghost" id="rmClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#rmClose').addEventListener('click', closeModal);
   ov.querySelector('#rmAdd').addEventListener('click', function(){ closeModal(); openRoomForm(null); });
   ov.querySelector('#rmBatch').addEventListener('click', function(){ closeModal(); openRoomsBatchForm(); });
+  ov.querySelector('#rmSample').addEventListener('click', function(){
+    var have = {}; vList('hosRooms').forEach(function(x){ have[String(x.name).toLowerCase()] = 1; });
+    var add = VH_SAMPLE_ROOMS.filter(function(x){ return !have[x.name.toLowerCase()]; }), now = new Date().toISOString();
+    if(!add.length){ toast(tr('The sample rooms are already in your list')); return; }
+    add.forEach(function(x){ vSave('hosRooms', uid('rm'), Object.assign({}, x, { rate:0, status:'clean', active:true, sample:true, createdAt:now })); });
+    logAudit('create', 'room', null, 'Added ' + add.length + ' sample rooms');
+    syncNowSafe(); toast(add.length + ' ' + tr('sample rooms added. Set each rate before you take bookings.')); closeModal(); openRoomsSheet();
+  });
   ov.querySelectorAll('[data-rs]').forEach(function(s){ s.addEventListener('change', function(){ vPatch('hosRooms', s.getAttribute('data-rs'), { status:s.value }); toast(tr('Room updated')); }); });
   ov.querySelectorAll('[data-re]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openRoomForm(rooms.find(function(r){ return r.id === b.getAttribute('data-re'); })); }); });
 }
@@ -653,13 +671,16 @@ function openRoomForm(r){
   var html = '<div class="sheet-head"><h2>' + tr(r ? 'Edit room' : 'Add a room') + '</h2></div>' + vField('Room name or number', '<input id="rfName" value="' + esc(r ? r.name : '') + '" placeholder="e.g. Room 1 or Chalet Oryx">') +
     '<div class="field-row">' + vField('Type', '<select id="rfType">' + vOpts(VH_TYPES.map(function(x){ return [x, x]; }), r ? r.type : 'Double') + '</select>') + vField('Sleeps', '<input id="rfCap" type="number" inputmode="numeric" value="' + (r ? r.capacity || 2 : 2) + '">') + '</div>' +
     vField('Rate per night (N$)', '<input id="rfRate" type="number" inputmode="decimal" step="0.01" value="' + (r ? r.rate || '' : '') + '">') +
+    '<div class="field-row">' + vField('Beds', '<select id="rfBeds">' + vOpts(VH_BEDS.map(function(x){ return [x, tr(x)]; }), r ? r.beds || '' : '', 'Not set') + '</select>') + vField('Kind of unit', '<select id="rfUnit">' + vOpts(VH_UNITS.map(function(x){ return [x, tr(x)]; }), r ? r.unit || '' : '', 'Not set') + '</select>') + '</div>' +
+    vField('Who can stay', '<input id="rfWho" maxlength="80" value="' + esc(r ? r.who || '' : '') + '" placeholder="' + esc(tr('e.g. 2 adults and 2 children. All ages welcome')) + '">') +
+    '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="rfSelf" type="checkbox"' + (r && r.selfCatering ? ' checked' : '') + '> ' + tr('Self catering') + '</label>' +
     '<div id="rfErr"></div><div class="actions"><button class="btn btn-primary" id="rfSave" type="button">' + tr('Save') + '</button>' + (r ? '<button class="btn btn-danger" id="rfOff" type="button">' + tr('Hide this room') + '</button>' : '') + '<button class="btn btn-ghost" id="rfBack" type="button">' + tr('Back') + '</button></div>';
   var ov = openSheet(html, { center:true });
   ov.querySelector('#rfBack').addEventListener('click', function(){ closeModal(); openRoomsSheet(); });
   ov.querySelector('#rfSave').addEventListener('click', function(){
     var name = ov.querySelector('#rfName').value.trim(), rate = parseFloat(ov.querySelector('#rfRate').value);
     if(!name || !isFinite(rate) || rate < 0){ ov.querySelector('#rfErr').innerHTML = '<div class="banner">' + esc(tr('Enter the room name and its rate.')) + '</div>'; return; }
-    vSave('hosRooms', r ? r.id : uid('rm'), { name:name, type:ov.querySelector('#rfType').value, capacity:parseInt(ov.querySelector('#rfCap').value, 10) || 2, rate:rate, status:r ? r.status : 'clean', active:true, createdAt:r ? r.createdAt : new Date().toISOString() });
+    vSave('hosRooms', r ? r.id : uid('rm'), Object.assign(r && r.sample ? { sample:true } : {}, { name:name, type:ov.querySelector('#rfType').value, capacity:parseInt(ov.querySelector('#rfCap').value, 10) || 2, rate:rate, beds:ov.querySelector('#rfBeds').value, unit:ov.querySelector('#rfUnit').value, who:ov.querySelector('#rfWho').value.trim(), selfCatering:ov.querySelector('#rfSelf').checked, status:r ? r.status : 'clean', active:true, createdAt:r ? r.createdAt : new Date().toISOString() }));
     syncNowSafe(); closeModal(); openRoomsSheet();
   });
   var off = ov.querySelector('#rfOff'); if(off) off.addEventListener('click', function(){ vPatch('hosRooms', r.id, { active:false }); closeModal(); openRoomsSheet(); });

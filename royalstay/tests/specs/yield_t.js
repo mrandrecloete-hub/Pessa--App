@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const boot = require('./biz_boot.js'
 let fail = 0; const ck = (n, c) => { console.log((c ? '  ok   ' : '  FAIL ') + n); if (!c) fail++; };
 (async () => { const b = await chromium.launch();
   const ctx = await b.newContext({ viewport:{ width:390, height:900 }, serviceWorkers:'block' }); const p = await ctx.newPage(); p.__errs = []; p.on('pageerror', e => p.__errs.push(e.message));
-  await boot(p, { name:'Oryx Lodge' });
+  await boot(p, { name:'Quiverbrook Lodge' });
   const T = (fn, a) => p.evaluate(fn, a);
   // the page is in the menu and the dashboard
   ck('the menu has Kitchen weights and plates', await T(() => /Kitchen weights and plates/.test(window.__t.menuRowsHtml())));

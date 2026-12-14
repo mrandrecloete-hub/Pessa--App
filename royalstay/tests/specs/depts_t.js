@@ -3,7 +3,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
 (async()=>{
  const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await p.goto('http://localhost:8933/index.html'); await p.waitForSelector('#rcCompanyName');
- await p.fill('#rcCompanyName','Dune Lodge'); await p.fill('#rcOwnerPassword','aaaa1111'); await p.fill('#rcOwnerPassword2','aaaa1111'); await p.click('#rcSubmit');
+ await p.fill('#rcCompanyName','Saltpan Owl Lodge'); await p.fill('#rcOwnerPassword','aaaa1111'); await p.fill('#rcOwnerPassword2','aaaa1111'); await p.click('#rcSubmit');
  await p.waitForSelector('#cnAgree'); await p.click('#cnAgree'); await p.click('#cnAccept'); await p.waitForSelector('.hero-card'); await p.waitForTimeout(2000);
  const go=async k=>{ await p.evaluate(()=>window.__t.closeModal()); await p.waitForTimeout(150); await p.evaluate(k=>window.__t.vertDrawerAction(k),k); await p.waitForTimeout(500); };
  const text=()=>p.evaluate(()=>[...document.querySelectorAll('.sheet')].pop().innerText);
