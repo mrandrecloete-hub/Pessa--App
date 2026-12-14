@@ -1987,6 +1987,8 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   /* a business that hides the Pesa logo sees its own at the top instead */
   html.own-brand .topbar .brandmark{ background:var(--brand-logo-img) center/contain no-repeat !important; }
   html.own-brand .topbar .brandmark > *{ display:none !important; }
+  /* Dashboard figure cards are all green */
+  html body #app.dash-bg #content .stats .stat:nth-child(n), html body #app.dash-bg #content .paysplit .pt:nth-child(n){ border-color:rgba(44,255,176,.45); border-top-color:#14F0A6; background:linear-gradient(155deg,rgba(0,150,100,.55),rgba(3,70,50,.82)); }
   html.own-brand .app-emblem{ display:none !important; }
   .ai-dock{ position:absolute; right:14px; bottom:calc(var(--ft-h,52px) + 8px); z-index:30; display:flex; align-items:center; gap:8px; padding:11px 16px; border-radius:999px; border:1px solid #F2C25A; background:#0B5A45; color:#fff; font:700 13px/1 inherit; font-family:inherit; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.35); }
   .ai-dock[hidden]{ display:none; }
@@ -2064,4 +2066,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.295"></script>
+<script src="app.js?v=2026.10.296"></script>

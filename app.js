@@ -20967,7 +20967,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.295';
+var APP_VERSION = '2026.10.296';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21285,6 +21285,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.296', items:[
+    'The figure cards on the dashboard are now green'
+  ]},
   { v:'2026.10.295', items:[
     'All dashboard tiles are now green'
   ]},
