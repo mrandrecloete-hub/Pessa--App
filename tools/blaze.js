@@ -258,19 +258,37 @@ function blazeLoadLib(){
   _bz.lib = import('./vendor/wllama/index.min.js').catch(function(e){ _bz.lib = null; throw e; });
   return _bz.lib;
 }
+/* a small bar that stays on screen on every page while the model is downloading, so the owner can always see how far it is */
+function blazeBar(text, pc){
+  var el = document.getElementById('bzDlBar');
+  if(!text){ if(el) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div'); el.id = 'bzDlBar'; el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top,0px));max-width:460px;margin:0 auto;z-index:2147483000;background:#06231B;color:#F6FFFA;border:1px solid #2BD4A0;border-radius:12px;padding:9px 12px;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;';
+    el.innerHTML = '<div></div><div style="height:8px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:6px;"><div style="height:100%;width:0;background:#2BD4A0;"></div></div>';
+    document.body.appendChild(el);
+  }
+  el.firstChild.textContent = text; el.lastChild.firstChild.style.width = pc + '%';
+}
+function blazeBarProgress(p, saved){
+  var pc = p && p.total ? Math.max(1, Math.min(99, Math.round(p.loaded / p.total * 100))) : 1;
+  blazeBar(tr(saved ? 'Getting Blaze ready' : 'Downloading Blaze') + ' ' + pc + '%' + (p && p.total ? ' (' + fmtBytes(p.loaded) + ' of ' + fmtBytes(p.total) + ')' : '') + (saved ? '' : '. ' + tr('Keep Pesa open.')), pc);
+}
+function blazeBarEnd(text, pc){ blazeBar(text, pc); clearTimeout(_bz.barT); _bz.barT = setTimeout(function(){ blazeBar(''); }, 8000); }
 /* load the model into memory (downloads it the first time). onProgress({loaded,total}) */
 function blazeLoad(onProgress){
   var cap = blazeCapability(); if(!cap.ok) return Promise.reject(new Error('device_weak'));
   var url = blazeUrlFor(cap); if(!/^https:\/\/[^\s]+\.gguf(\?[^\s]*)?$/i.test(url || '')) return Promise.reject(new Error('no_model_address'));
   if(_bz.w && _bz.loadedUrl === url) return Promise.resolve(_bz.w);
   if(_bz.loading) return _bz.loading;
+  var saved = !!blazeDownloaded(); clearTimeout(_bz.barT); blazeBar(tr(saved ? 'Getting Blaze ready' : 'Downloading Blaze. Keep Pesa open.'), 1);
   _bz.loading = blazeLoadLib().then(function(lib){
     var W = lib.Wllama, w = new W({ default:new URL('./vendor/wllama/wllama.wasm', document.baseURI).href }, { logger:lib.LoggerWithoutDebug || undefined });
-    return w.loadModelFromUrl(url, { n_ctx:4096, useCache:true, progressCallback:function(p){ try{ if(onProgress) onProgress(p); }catch(e){} } }).then(function(){ _bz.w = w; _bz.loadedUrl = url; blazeMark(url, cap.quant); _bz.loading = null; return w; });
-  }).catch(function(e){ _bz.loading = null; throw e; });
+    return w.loadModelFromUrl(url, { n_ctx:4096, useCache:true, progressCallback:function(p){ try{ blazeBarProgress(p, saved); if(onProgress) onProgress(p); }catch(e){} } }).then(function(){ _bz.w = w; _bz.loadedUrl = url; blazeMark(url, cap.quant); _bz.loading = null; if(saved) blazeBar(''); else blazeBarEnd(tr('Blaze is downloaded and ready on this device.'), 100); return w; });
+  }).catch(function(e){ _bz.loading = null; blazeBarEnd(tr(saved ? 'Blaze could not be loaded.' : 'The Blaze download stopped. Open Pesa AI settings and try again.'), 0); throw e; });
   return _bz.loading;
 }
-function blazeUnload(){ var w = _bz.w; _bz.w = null; _bz.loadedUrl = ''; if(w && w.exit) try{ w.exit(); }catch(e){} }
+function blazeUnload(){ blazeBar(''); var w = _bz.w; _bz.w = null; _bz.loadedUrl = ''; if(w && w.exit) try{ w.exit(); }catch(e){} }
 /* remove the saved model file from this device */
 function blazeForget(){
   blazeUnload(); blazeUnmark();

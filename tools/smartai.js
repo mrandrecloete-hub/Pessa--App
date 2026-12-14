@@ -226,9 +226,10 @@ function openAiSettingsSheet(){
         .then(function(){ bzFill.style.width = '100%'; bzSt.textContent = tr('Blaze is ready on this device.'); bzGo.style.display = ''; bzStop.style.display = 'none'; bzBar.style.display = 'none'; bzPaint(); })
         .catch(function(e){ bzGo.style.display = ''; bzStop.style.display = 'none'; bzBar.style.display = 'none'; bzSt.textContent = stopped ? tr('Download cancelled.') : (/firewall/i.test(String((e && e.message) || e)) ? tr('The Pesa firewall blocked the download. In Strict mode, switch the firewall to Standard or allow the model host, then try again.') : tr('Blaze could not be loaded: ') + String((e && e.message) || e).slice(0, 120)); });
     }
-    storageRoom(cap.quant, function(ok){ if(!ok){ bzSt.textContent = tr('There may not be enough free space on this device for Blaze (' + BLAZE_SIZES[cap.quant] + ').'); return; }
+    var size = /q4/i.test(url) ? 'q4' : cap.quant;
+    storageRoom(cap.quant, function(ok){ if(!ok){ bzSt.textContent = tr('There may not be enough free space on this device for Blaze (' + BLAZE_SIZES[size] + ').'); return; }
       if(blazeDownloaded()){ run(); return; }
-      confirmSheet(tr('Download Blaze?'), tr('The Blaze model file is ' + BLAZE_SIZES[cap.quant] + '. It is downloaded once and kept on this device. Use Wi-Fi if you can, because it may use a lot of mobile data.'), tr('Download'), function(){ run(); }); });
+      confirmSheet(tr('Download Blaze?'), tr('The Blaze model file is ' + BLAZE_SIZES[size] + '. It is downloaded once and kept on this device. Use Wi-Fi if you can, because it may use a lot of mobile data.'), tr('Download'), function(){ run(); }); });
   });
   bzStop.addEventListener('click', function(){ if(bzCtl) bzCtl.stop(); });
   ov.querySelector('#aiBzDel').addEventListener('click', function(){ blazeForget().then(function(){ bzPaint(); bzSt.textContent = tr('Blaze was removed from this device.'); }); });

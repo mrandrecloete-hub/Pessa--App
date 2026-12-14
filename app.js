@@ -20971,7 +20971,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.304';
+var APP_VERSION = '2026.10.305';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21289,6 +21289,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.305', items:[
+    'A download bar for Blaze stays on screen on every page until it is finished'
+  ]},
   { v:'2026.10.304', items:[
     'Blaze on this device: the model file address for phones is now filled in already, so a shop only ticks Run Blaze on this device and taps Download'
   ] },
@@ -25212,7 +25215,7 @@ function openAiSettingsSheet(){
     '<div class="banner" style="display:block;">' + tr('Blaze is a small AI model that can run on this device. Questions then stay on this device: nothing is sent to a server. A small model can be wrong, so Pesa checks its figures against your shop numbers and tells you when an amount did not come from your records. It cannot change anything. It is not tax, legal or accounting advice.') + '</div>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiDev" type="checkbox"' + (c.device ? ' checked' : '') + '> ' + tr('Run Blaze on this device') + '</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiOnly" type="checkbox"' + (c.deviceOnly ? ' checked' : '') + '> ' + tr('Never send shop data off this device') + '</label>' +
-    '<div class="field"><label>' + tr('Model file address, phones (small file)') + '</label><input id="aiQ4" type="url" inputmode="url" autocomplete="off" placeholder="https://huggingface.co/.../blaze-q4_k_m.gguf" value="' + esc(c.blazeQ4 || BLAZE_DEFAULT_Q4) + '"></div>' +
+    '<div class="field"><label>' + tr('Model file address, phones (small file)') + '</label><input id="aiQ4" type="url" inputmode="url" autocomplete="off" placeholder="https://huggingface.co/.../blaze-q4_k_m.gguf" value="' + esc(c.blazeQ4) + '"></div>' +
     '<div class="field"><label>' + tr('Model file address, computers (full size file)') + '</label><input id="aiQ8" type="url" inputmode="url" autocomplete="off" placeholder="https://huggingface.co/.../blaze-q8.gguf" value="' + esc(c.blazeQ8) + '"></div>' +
     '<div id="aiBzStatus" class="note" style="min-height:20px;"></div><div id="aiBzBar" style="display:none;height:8px;border-radius:6px;background:var(--border,#dfe6e1);overflow:hidden;margin:4px 0 8px;"><div id="aiBzFill" style="height:100%;width:0;background:var(--primary,#0B7A5C);"></div></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="aiBzGo" type="button">' + tr('Download Blaze to this device') + '</button><button class="btn btn-ghost btn-block" id="aiBzStop" type="button" style="display:none;">' + tr('Cancel download') + '</button><button class="btn btn-ghost btn-block" id="aiBzDel" type="button">' + tr('Remove Blaze from this device') + '</button></div>' +
@@ -25237,9 +25240,10 @@ function openAiSettingsSheet(){
         .then(function(){ bzFill.style.width = '100%'; bzSt.textContent = tr('Blaze is ready on this device.'); bzGo.style.display = ''; bzStop.style.display = 'none'; bzBar.style.display = 'none'; bzPaint(); })
         .catch(function(e){ bzGo.style.display = ''; bzStop.style.display = 'none'; bzBar.style.display = 'none'; bzSt.textContent = stopped ? tr('Download cancelled.') : (/firewall/i.test(String((e && e.message) || e)) ? tr('The Pesa firewall blocked the download. In Strict mode, switch the firewall to Standard or allow the model host, then try again.') : tr('Blaze could not be loaded: ') + String((e && e.message) || e).slice(0, 120)); });
     }
-    storageRoom(cap.quant, function(ok){ if(!ok){ bzSt.textContent = tr('There may not be enough free space on this device for Blaze (' + BLAZE_SIZES[cap.quant] + ').'); return; }
+    var size = /q4/i.test(url) ? 'q4' : cap.quant;
+    storageRoom(cap.quant, function(ok){ if(!ok){ bzSt.textContent = tr('There may not be enough free space on this device for Blaze (' + BLAZE_SIZES[size] + ').'); return; }
       if(blazeDownloaded()){ run(); return; }
-      confirmSheet(tr('Download Blaze?'), tr('The Blaze model file is ' + BLAZE_SIZES[cap.quant] + '. It is downloaded once and kept on this device. Use Wi-Fi if you can, because it may use a lot of mobile data.'), tr('Download'), function(){ run(); }); });
+      confirmSheet(tr('Download Blaze?'), tr('The Blaze model file is ' + BLAZE_SIZES[size] + '. It is downloaded once and kept on this device. Use Wi-Fi if you can, because it may use a lot of mobile data.'), tr('Download'), function(){ run(); }); });
   });
   bzStop.addEventListener('click', function(){ if(bzCtl) bzCtl.stop(); });
   ov.querySelector('#aiBzDel').addEventListener('click', function(){ blazeForget().then(function(){ bzPaint(); bzSt.textContent = tr('Blaze was removed from this device.'); }); });
@@ -25543,19 +25547,37 @@ function blazeLoadLib(){
   _bz.lib = import('./vendor/wllama/index.min.js').catch(function(e){ _bz.lib = null; throw e; });
   return _bz.lib;
 }
+/* a small bar that stays on screen on every page while the model is downloading, so the owner can always see how far it is */
+function blazeBar(text, pc){
+  var el = document.getElementById('bzDlBar');
+  if(!text){ if(el) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div'); el.id = 'bzDlBar'; el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top,0px));max-width:460px;margin:0 auto;z-index:2147483000;background:#06231B;color:#F6FFFA;border:1px solid #2BD4A0;border-radius:12px;padding:9px 12px;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;';
+    el.innerHTML = '<div></div><div style="height:8px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:6px;"><div style="height:100%;width:0;background:#2BD4A0;"></div></div>';
+    document.body.appendChild(el);
+  }
+  el.firstChild.textContent = text; el.lastChild.firstChild.style.width = pc + '%';
+}
+function blazeBarProgress(p, saved){
+  var pc = p && p.total ? Math.max(1, Math.min(99, Math.round(p.loaded / p.total * 100))) : 1;
+  blazeBar(tr(saved ? 'Getting Blaze ready' : 'Downloading Blaze') + ' ' + pc + '%' + (p && p.total ? ' (' + fmtBytes(p.loaded) + ' of ' + fmtBytes(p.total) + ')' : '') + (saved ? '' : '. ' + tr('Keep Pesa open.')), pc);
+}
+function blazeBarEnd(text, pc){ blazeBar(text, pc); clearTimeout(_bz.barT); _bz.barT = setTimeout(function(){ blazeBar(''); }, 8000); }
 /* load the model into memory (downloads it the first time). onProgress({loaded,total}) */
 function blazeLoad(onProgress){
   var cap = blazeCapability(); if(!cap.ok) return Promise.reject(new Error('device_weak'));
   var url = blazeUrlFor(cap); if(!/^https:\/\/[^\s]+\.gguf(\?[^\s]*)?$/i.test(url || '')) return Promise.reject(new Error('no_model_address'));
   if(_bz.w && _bz.loadedUrl === url) return Promise.resolve(_bz.w);
   if(_bz.loading) return _bz.loading;
+  var saved = !!blazeDownloaded(); clearTimeout(_bz.barT); blazeBar(tr(saved ? 'Getting Blaze ready' : 'Downloading Blaze. Keep Pesa open.'), 1);
   _bz.loading = blazeLoadLib().then(function(lib){
     var W = lib.Wllama, w = new W({ default:new URL('./vendor/wllama/wllama.wasm', document.baseURI).href }, { logger:lib.LoggerWithoutDebug || undefined });
-    return w.loadModelFromUrl(url, { n_ctx:4096, useCache:true, progressCallback:function(p){ try{ if(onProgress) onProgress(p); }catch(e){} } }).then(function(){ _bz.w = w; _bz.loadedUrl = url; blazeMark(url, cap.quant); _bz.loading = null; return w; });
-  }).catch(function(e){ _bz.loading = null; throw e; });
+    return w.loadModelFromUrl(url, { n_ctx:4096, useCache:true, progressCallback:function(p){ try{ blazeBarProgress(p, saved); if(onProgress) onProgress(p); }catch(e){} } }).then(function(){ _bz.w = w; _bz.loadedUrl = url; blazeMark(url, cap.quant); _bz.loading = null; if(saved) blazeBar(''); else blazeBarEnd(tr('Blaze is downloaded and ready on this device.'), 100); return w; });
+  }).catch(function(e){ _bz.loading = null; blazeBarEnd(tr(saved ? 'Blaze could not be loaded.' : 'The Blaze download stopped. Open Pesa AI settings and try again.'), 0); throw e; });
   return _bz.loading;
 }
-function blazeUnload(){ var w = _bz.w; _bz.w = null; _bz.loadedUrl = ''; if(w && w.exit) try{ w.exit(); }catch(e){} }
+function blazeUnload(){ blazeBar(''); var w = _bz.w; _bz.w = null; _bz.loadedUrl = ''; if(w && w.exit) try{ w.exit(); }catch(e){} }
 /* remove the saved model file from this device */
 function blazeForget(){
   blazeUnload(); blazeUnmark();
