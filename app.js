@@ -20971,7 +20971,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.303';
+var APP_VERSION = '2026.10.304';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21289,6 +21289,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.304', items:[
+    'Blaze on this device: the model file address for phones is now filled in already, so a shop only ticks Run Blaze on this device and taps Download'
+  ] },
   { v:'2026.10.303', items:[
     'Blaze on the assistant page now blinks and waves'
   ]},
@@ -25209,7 +25212,7 @@ function openAiSettingsSheet(){
     '<div class="banner" style="display:block;">' + tr('Blaze is a small AI model that can run on this device. Questions then stay on this device: nothing is sent to a server. A small model can be wrong, so Pesa checks its figures against your shop numbers and tells you when an amount did not come from your records. It cannot change anything. It is not tax, legal or accounting advice.') + '</div>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiDev" type="checkbox"' + (c.device ? ' checked' : '') + '> ' + tr('Run Blaze on this device') + '</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiOnly" type="checkbox"' + (c.deviceOnly ? ' checked' : '') + '> ' + tr('Never send shop data off this device') + '</label>' +
-    '<div class="field"><label>' + tr('Model file address, phones (small file)') + '</label><input id="aiQ4" type="url" inputmode="url" autocomplete="off" placeholder="https://huggingface.co/.../blaze-q4_k_m.gguf" value="' + esc(c.blazeQ4) + '"></div>' +
+    '<div class="field"><label>' + tr('Model file address, phones (small file)') + '</label><input id="aiQ4" type="url" inputmode="url" autocomplete="off" placeholder="https://huggingface.co/.../blaze-q4_k_m.gguf" value="' + esc(c.blazeQ4 || BLAZE_DEFAULT_Q4) + '"></div>' +
     '<div class="field"><label>' + tr('Model file address, computers (full size file)') + '</label><input id="aiQ8" type="url" inputmode="url" autocomplete="off" placeholder="https://huggingface.co/.../blaze-q8.gguf" value="' + esc(c.blazeQ8) + '"></div>' +
     '<div id="aiBzStatus" class="note" style="min-height:20px;"></div><div id="aiBzBar" style="display:none;height:8px;border-radius:6px;background:var(--border,#dfe6e1);overflow:hidden;margin:4px 0 8px;"><div id="aiBzFill" style="height:100%;width:0;background:var(--primary,#0B7A5C);"></div></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="aiBzGo" type="button">' + tr('Download Blaze to this device') + '</button><button class="btn btn-ghost btn-block" id="aiBzStop" type="button" style="display:none;">' + tr('Cancel download') + '</button><button class="btn btn-ghost btn-block" id="aiBzDel" type="button">' + tr('Remove Blaze from this device') + '</button></div>' +
@@ -25297,6 +25300,8 @@ var BLAZE_TOOLS = [{"name":"calc","description":"Exact arithmetic. Use it for ev
 /*TOOLS:END*/
 var BLAZE_SIZES = { q4:'about 1 GB', q8:'about 1.6 GB' };
 var BLAZE_DL_KEY = 'pesa_blaze_dl_v1';
+/* The small model file for phones, hosted by the owner on Hugging Face. It pre fills the address box so a shop only has to tap Download. The owner can still type another address. */
+var BLAZE_DEFAULT_Q4 = 'https://huggingface.co/blaziboy28/Blaze/resolve/main/blaze-v2-q4_k_m.gguf';
 var _bz = { lib:null, w:null, loading:null, loadedUrl:'', busy:false };
 
 function blazeToolsFor(){ return BLAZE_TOOLS; }
@@ -25514,7 +25519,7 @@ function blazeToolRun(name, input){
 /* ---- Blaze on this device ---- */
 function blazeDevCfg(){
   var c = aiCfg();
-  return { on:!!c.device, only:!!c.deviceOnly, q4:c.blazeQ4 || '', q8:c.blazeQ8 || '' };
+  return { on:!!c.device, only:!!c.deviceOnly, q4:c.blazeQ4 || BLAZE_DEFAULT_Q4, q8:c.blazeQ8 || '' };
 }
 function blazeDownloaded(){ try{ return !!JSON.parse(localStorage.getItem(BLAZE_DL_KEY) || 'null'); }catch(e){ return false; } }
 function blazeMark(url, quant){ try{ localStorage.setItem(BLAZE_DL_KEY, JSON.stringify({ url:url, quant:quant, at:new Date().toISOString() })); }catch(e){} }

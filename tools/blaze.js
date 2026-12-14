@@ -15,6 +15,8 @@ var BLAZE_TOOLS = [{"name":"calc","description":"Exact arithmetic. Use it for ev
 /*TOOLS:END*/
 var BLAZE_SIZES = { q4:'about 1 GB', q8:'about 1.6 GB' };
 var BLAZE_DL_KEY = 'pesa_blaze_dl_v1';
+/* The small model file for phones, hosted by the owner on Hugging Face. It pre fills the address box so a shop only has to tap Download. The owner can still type another address. */
+var BLAZE_DEFAULT_Q4 = 'https://huggingface.co/blaziboy28/Blaze/resolve/main/blaze-v2-q4_k_m.gguf';
 var _bz = { lib:null, w:null, loading:null, loadedUrl:'', busy:false };
 
 function blazeToolsFor(){ return BLAZE_TOOLS; }
@@ -232,7 +234,7 @@ function blazeToolRun(name, input){
 /* ---- Blaze on this device ---- */
 function blazeDevCfg(){
   var c = aiCfg();
-  return { on:!!c.device, only:!!c.deviceOnly, q4:c.blazeQ4 || '', q8:c.blazeQ8 || '' };
+  return { on:!!c.device, only:!!c.deviceOnly, q4:c.blazeQ4 || BLAZE_DEFAULT_Q4, q8:c.blazeQ8 || '' };
 }
 function blazeDownloaded(){ try{ return !!JSON.parse(localStorage.getItem(BLAZE_DL_KEY) || 'null'); }catch(e){ return false; } }
 function blazeMark(url, quant){ try{ localStorage.setItem(BLAZE_DL_KEY, JSON.stringify({ url:url, quant:quant, at:new Date().toISOString() })); }catch(e){} }
