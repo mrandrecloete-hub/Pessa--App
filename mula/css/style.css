@@ -283,3 +283,7 @@ footer p{ color:var(--muted); font-size:14.5px; }
 @media(max-width:900px){ .pgrid{ grid-template-columns:1fr; } }
 
 .pgrid.four{ grid-template-columns:repeat(4,1fr); } @media(max-width:1100px){ .pgrid.four{ grid-template-columns:repeat(2,1fr); } } @media(max-width:700px){ .pgrid.four{ grid-template-columns:1fr; } }
+
+/* no stripes beside headings */
+.eyebrow:before, .eyebrow:after{ content:none; display:none; }
+.eyebrow{ gap:0; }
