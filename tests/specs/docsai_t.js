@@ -19,6 +19,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
    o.letter=t.agentParse('write a letter to John about the late delivery');
    o.words=['report of my sales for last month','make me a report of my sales','i need a sales report for november','generate report please','report for the last 3 weeks'].map(x=>{ const r=t.agentParse(x); return (r.confirm?'yes ':'no ')+r.text; });
    o.help=['how do i add a product','how to make a sale','where do i see who owes me','how do i make a backup','how do i add a customer','how do i do a refund','how do i add stock','how do i open the till','how do i add an expense','how do i send a quote'].map(x=>{ const r=t.agentParse(x); return r.text+' | '+(r.lines||[]).join(' ').slice(0,120); });
+   o.who=t.agentParse('blaze how old are you').text;
    o.other=t.agentParse('how much did I sell today?');
    for(const k of ['inv','rep','letter','owes','none']) o[k]={ text:o[k].text, confirm:!!o[k].confirm };
    return o; });
@@ -30,6 +31,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  ck('other report wordings are caught without the AI', a.words.slice(0,4).every(w=>/^yes Make the report/.test(w)) && /Which period/.test(a.words[4]));
  const want=['Adding one product','Charging a cash sale','owes you',null,'Adding a customer',null,'Adding one product','Opening your till','Adding an expense',null];
  ck('how to questions are answered from the lessons', want.every((w,i)=>!w || a.help[i].split(' | ')[0].indexOf(w)>=0));
+ ck('who and age answered at once', /I am Blaze/.test(a.who));
  ck('ordinary questions still answered', !!a.other.text && !/did not understand/.test(a.other.text));
  await p.evaluate(()=>window.__t.agentParse('payment reminder for Maria').confirm()); await p.waitForTimeout(900);
  const body = await p.evaluate(()=>{ const x=document.querySelector('#dlText'); return x ? x.value : ''; });

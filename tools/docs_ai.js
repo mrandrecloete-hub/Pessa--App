@@ -151,6 +151,8 @@ function docsAiParse(raw){
   var re = function(s){ return new RegExp(lead + s, 'i'); };
   if((m = t.match(re('(quote|quotation|invoice)\\s+for\\s+([^:]+?)\\s*(?::|\\bwith\\b)\\s*(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[2].trim(), m[3]);
   if((m = t.match(re('(quote|quotation|invoice)\\s+(?:of\\s+|with\\s+)?(\\d.+?)\\s+(?:for|to)\\s+(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[3].trim(), m[2]);
+  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|who are you|what is your name|what's your name|who (made|built|created) you)(\s+blaze)?$/i.test(t))
+    return { text:'I am Blaze, the assistant in Pesa, built by Björn. I do not have an age like a person does.' };
   var help = appHelpAnswer(t.toLowerCase());
   if(help) return help;
   var rep = docReportRequest(t.toLowerCase());

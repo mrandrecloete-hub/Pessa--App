@@ -20971,7 +20971,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.301';
+var APP_VERSION = '2026.10.302';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21289,6 +21289,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.302', items:[
+    'Fixed: Blaze could fail after the last speed change, so that change is undone',
+    'Questions about who Blaze is are answered at once'
+  ]},
   { v:'2026.10.301', items:[
     'Ask the assistant how to do something in Pesa and it answers straight away from the training lessons'
   ]},
@@ -25766,6 +25770,8 @@ function docsAiParse(raw){
   var re = function(s){ return new RegExp(lead + s, 'i'); };
   if((m = t.match(re('(quote|quotation|invoice)\\s+for\\s+([^:]+?)\\s*(?::|\\bwith\\b)\\s*(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[2].trim(), m[3]);
   if((m = t.match(re('(quote|quotation|invoice)\\s+(?:of\\s+|with\\s+)?(\\d.+?)\\s+(?:for|to)\\s+(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[3].trim(), m[2]);
+  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|who are you|what is your name|what's your name|who (made|built|created) you)(\s+blaze)?$/i.test(t))
+    return { text:'I am Blaze, the assistant in Pesa, built by Björn. I do not have an age like a person does.' };
   var help = appHelpAnswer(t.toLowerCase());
   if(help) return help;
   var rep = docReportRequest(t.toLowerCase());
