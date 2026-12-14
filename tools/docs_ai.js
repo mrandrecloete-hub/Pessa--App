@@ -119,6 +119,31 @@ function openLetterSheet(title, text, ask){
     }, function(e){ ai.disabled = false; note.textContent = aiErrorText(e); });
   });
 }
+/* "how do I ..." and "where do I ..." are answered at once from the app's own training lessons, so no AI is needed */
+function appHelpAnswer(q){
+  if(!/^(please\s+)?(how\s+(do|can|would|should)\s+(i|we|you)|how\s+to|where\s+(do|can)\s+(i|we)|where\s+is|where's|show me how)\b/.test(q)) return null;
+  var stop = /^(please|how|do|does|can|would|should|we|you|to|where|is|show|me|the|an|in|on|of|for|my|our|with|and|pesa|app|see|find|it|at)$/;
+  var stem = function(w){ var s = w.replace(/(ing|es|s|e)$/, ''); return s.length >= 3 ? s : w; };
+  var clean = function(x){ return String(x).toLowerCase().replace(/back(ed|ing)? up/g, 'backup'); };
+  var toks = clean(q).split(/[^a-z0-9]+/).filter(function(w){ return w.length > 1 && !stop.test(w); }).map(stem);
+  if(!toks.length) return null;
+  var has = function(hay, w){ return (' ' + hay).indexOf(' ' + w) >= 0; }, best = null;
+  lessonsForRole().forEach(function(l){ (l.slides || []).forEach(function(sl){
+    var title = clean(sl.title || ''), head = clean(l.title) + ' ' + title, hay = head + ' ' + clean([sl.text, sl.where, sl.tip, (sl.steps || []).join(' ')].join(' '));
+    if(!toks.every(function(w){ return has(hay, w); })) return;
+    var inTitle = toks.filter(function(w){ return has(title, w); }).length;
+    if(!inTitle) return;
+    var score = inTitle * 4 + toks.filter(function(w){ return has(head, w); }).length + ((sl.steps || []).length ? 1 : 0) - title.length / 200;
+    if(!best || score > best.score) best = { score:score, slide:sl, lesson:l };
+  }); });
+  if(!best) return null;
+  var sl = best.slide, lines = [];
+  if(sl.text) lines.push(sl.text);
+  (sl.steps || []).forEach(function(x, i){ lines.push((i + 1) + '. ' + x); });
+  if(sl.where) lines.push('Where: ' + sl.where);
+  if(sl.tip) lines.push('Tip: ' + sl.tip);
+  return { text:sl.title || best.lesson.title, lines:lines };
+}
 /* returns an assistant reply for a document request, or null when the text is something else */
 function docsAiParse(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m;
@@ -126,6 +151,8 @@ function docsAiParse(raw){
   var re = function(s){ return new RegExp(lead + s, 'i'); };
   if((m = t.match(re('(quote|quotation|invoice)\\s+for\\s+([^:]+?)\\s*(?::|\\bwith\\b)\\s*(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[2].trim(), m[3]);
   if((m = t.match(re('(quote|quotation|invoice)\\s+(?:of\\s+|with\\s+)?(\\d.+?)\\s+(?:for|to)\\s+(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[3].trim(), m[2]);
+  var help = appHelpAnswer(t.toLowerCase());
+  if(help) return help;
   var rep = docReportRequest(t.toLowerCase());
   if(rep) return rep;
   if((m = t.match(re('(?:(?:payment|friendly)\\s+)?reminder(?:\\s+letter)?\\s+(?:for|to)\\s+(.+)$')))){
