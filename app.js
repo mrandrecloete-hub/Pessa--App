@@ -14631,7 +14631,7 @@ function launcherHtml(){
 var DG_CSS = '<style>.dg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px;}' +
   '.dg-card{border:1px solid var(--border);border-radius:18px;padding:16px;background:linear-gradient(160deg,var(--surface),var(--surface-3));min-width:0;}' +
   '.dg-h{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.85;}.dg-big{font-size:24px;font-weight:800;margin:4px 0 2px;}.dg-sub{font-size:12px;color:var(--text-muted);}' +
-  '.dg-trend{display:block;width:100%;height:130px;margin-top:10px;}.dg-x{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px;}' +
+  '.dg-trend{display:block;width:100%;height:190px;margin-top:10px;}.dg-x{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px;}' +
   '.dg-ring{display:flex;align-items:center;gap:16px;margin-top:12px;}.dg-ring svg{width:118px;height:118px;flex:0 0 118px;}' +
   '.dg-leg{flex:1;min-width:0;font-size:12.5px;}.dg-leg div{display:flex;align-items:center;gap:8px;padding:3px 0;}.dg-leg i{width:10px;height:10px;border-radius:3px;flex:0 0 10px;}.dg-leg span{flex:1;}' +
   '@media (min-width:900px){.dg-ring{gap:28px;}.dg-ring svg{width:210px;height:210px;flex:0 0 210px;}.dg-leg{font-size:15px;}.dg-leg div{padding:5px 0;}.dg-leg i{width:14px;height:14px;flex:0 0 14px;}}' +
@@ -14718,12 +14718,16 @@ function dgRiskHtml(monthSales){
 function dashGraphsHtml(monthSales, lowCount){
   var days = lastNDaysTotals(State.sales, 30), sum = days.reduce(function(a, d){ return a + d.total; }, 0);
   var max = Math.max.apply(null, days.map(function(d){ return d.total; }).concat([1])), W = 300, H = 110;
-  var pts = days.map(function(d, i){ return (i * W / (days.length - 1)).toFixed(1) + ',' + (H - 6 - Math.max(0, d.total) / max * (H - 16)).toFixed(1); });
+  var cols = ['#FDC365', '#1E9CDB', '#F9636B', '#A6D281', '#22A7E0'], step = W / days.length;
+  var bars = days.map(function(d, i){
+    var v = Math.max(0, d.total), h = v > 0 ? Math.max(3, v / max * (H - 8)) : 2;
+    return '<rect class="dg-bar" x="' + (i * step + 0.6).toFixed(2) + '" y="' + (H - h).toFixed(2) + '" width="' + (step - 1.2).toFixed(2) + '" height="' + h.toFixed(2) + '" fill="' + cols[i % cols.length] + '"><title>' + esc(fmtMoney(v)) + '</title></rect>';
+  }).join('');
   var trend = '<div class="dg-card" id="dgTrend" style="margin-top:16px;"><div class="dg-h">' + tr('Sales, last 30 days') + '</div><div class="dg-big num">' + fmtMoney(sum) + '</div>' +
     '<div class="dg-sub">' + (sum > 0 ? tr('Best day') + ': ' + fmtMoney(max) : tr('Your graph fills in as you make sales.')) + '</div>' +
-    '<svg class="dg-trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(tr('Sales, last 30 days')) + '"><defs><linearGradient id="dgFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14F0A6" stop-opacity=".55"/><stop offset="1" stop-color="#14F0A6" stop-opacity="0"/></linearGradient></defs>' +
+    '<svg class="dg-trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(tr('Sales, last 30 days')) + '">' +
     [0.25, 0.5, 0.75].map(function(g){ return '<line x1="0" x2="' + W + '" y1="' + (H * g) + '" y2="' + (H * g) + '" stroke="rgba(128,160,150,.22)" stroke-width="1" vector-effect="non-scaling-stroke"/>'; }).join('') +
-    '<polygon points="0,' + H + ' ' + pts.join(' ') + ' ' + W + ',' + H + '" fill="url(#dgFill)"/><polyline points="' + pts.join(' ') + '" fill="none" stroke="#14F0A6" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>' +
+    bars + '<path d="M0 0V' + H + 'H' + W + '" fill="none" stroke="rgba(230,255,244,.75)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>' +
     '<div class="dg-x"><span>' + tr('30 days ago') + '</span><span>' + tr('Today') + '</span></div></div>';
   var by = { cash:0, card:0, wallet:0, credit:0, other:0 };
   monthSales.forEach(function(s){ salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'other'] += q.amount; }); });
@@ -20967,7 +20971,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.296';
+var APP_VERSION = '2026.10.297';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21285,6 +21289,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.297', items:[
+    'Sales for the last 30 days now shows as a coloured bar graph'
+  ]},
   { v:'2026.10.296', items:[
     'The figure cards on the dashboard are now green'
   ]},
