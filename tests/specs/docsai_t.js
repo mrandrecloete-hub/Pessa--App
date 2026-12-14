@@ -17,6 +17,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
    o.rep=t.agentParse('sales report for last month');
    o.owes=t.agentParse('payment reminder for Maria'); o.none=t.agentParse('payment reminder for John');
    o.letter=t.agentParse('write a letter to John about the late delivery');
+   o.words=['report of my sales for last month','make me a report of my sales','i need a sales report for november','generate report please','report for the last 3 weeks'].map(x=>{ const r=t.agentParse(x); return (r.confirm?'yes ':'no ')+r.text; });
    o.other=t.agentParse('how much did I sell today?');
    for(const k of ['inv','rep','letter','owes','none']) o[k]={ text:o[k].text, confirm:!!o[k].confirm };
    return o; });
@@ -25,6 +26,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  ck('unknown product is not guessed', !a.unknown.confirm && /not in your stock list/.test(a.unknown.lines.join(' ')));
  ck('invoice, report and letter ask first', !!a.inv.confirm && !!a.rep.confirm && !!a.letter.confirm);
  ck('reminder only for a customer who owes', /250/.test(a.owes.text) && !!a.owes.confirm && !a.none.confirm);
+ ck('other report wordings are caught without the AI', a.words.slice(0,4).every(w=>/^yes Make the report/.test(w)) && /Which period/.test(a.words[4]));
  ck('ordinary questions still answered', !!a.other.text && !/did not understand/.test(a.other.text));
  await p.evaluate(()=>window.__t.agentParse('payment reminder for Maria').confirm()); await p.waitForTimeout(900);
  const body = await p.evaluate(()=>{ const x=document.querySelector('#dlText'); return x ? x.value : ''; });

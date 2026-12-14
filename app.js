@@ -20971,7 +20971,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.298';
+var APP_VERSION = '2026.10.299';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21289,6 +21289,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.299', items:[
+    'The assistant understands more ways of asking for a report'
+  ]},
   { v:'2026.10.298', items:[
     'The assistant now makes quotes, invoices, reports, payment reminders and letters when you ask. It asks before anything is saved'
   ]},
@@ -25665,6 +25668,20 @@ function docSaleDocument(kind, custName, list){
     return 'Opening the invoice. It is not saved until you save it there.';
   } };
 }
+/* any wording that asks for a sales report is answered here, so it never waits for the AI */
+function docReportRequest(q){
+  if(!/\breport\b/.test(q) || /\b(stock|staff|work|vat|tax|till|profit|loss|expenses?|customers?|suppliers?|risk|refunds?|letter)\b/.test(q)) return null;
+  if(!/^(please\s+|can you\s+|could you\s+)?(make|create|prepare|generate|print|download|do|give|get|draw|write|i want|i need|report|(a\s+|the\s+)?(sales|daily|weekly|monthly|yearly|business)\s+report)\b/.test(q)) return null;
+  var rest = q.replace(/\b(please|can|could|you|make|create|prepare|generate|print|download|do|give|get|draw|write|i|want|need|me|my|a|an|the|new|sales?|business|report|for|of|on|from|pdf|shop|all|this|now)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  var months = ['january','february','march','april','may','june','july','august','september','october','november','december'], mi = months.indexOf(rest), rg = null;
+  if(mi >= 0){ var now = new Date(), y = now.getFullYear() - (mi > now.getMonth() ? 1 : 0), end = new Date(y, mi + 1, 0); rg = { from:todayKey(new Date(y, mi, 1)), to:todayKey(end > now ? now : end) }; }
+  else if(/^(|today|todays|today's|daily|yesterday|yesterdays|yesterday's|week|weekly|month|monthly|last month|last months|last month's|year|yearly)$/.test(rest)) rg = docReportRange(rest);
+  if(!rg) return { text:'Which period should the report cover?', lines:['For example: report for today, report for this week, report for last month, or report for November.'] };
+  return { text:'Make the report from ' + fmtDateNice(rg.from) + ' to ' + fmtDateNice(rg.to) + '?', confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ openRecordDocSheet(tr('Report'), fmtDateNice(rg.from) + ' · ' + fmtDateNice(rg.to), function(){ return buildReportPdfForRange(rg.from, rg.to); }, 'report-' + rg.from + '-to-' + rg.to + '.pdf'); }, 250); }, 300);
+    return 'Opening the report.';
+  } };
+}
 function docReportRange(q){
   var now = new Date(), y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), from = new Date(y, m, 1), to = now;
   if(/yesterday/.test(q)){ from = to = new Date(y, m, d - 1); }
@@ -25718,13 +25735,8 @@ function docsAiParse(raw){
   var re = function(s){ return new RegExp(lead + s, 'i'); };
   if((m = t.match(re('(quote|quotation|invoice)\\s+for\\s+([^:]+?)\\s*(?::|\\bwith\\b)\\s*(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[2].trim(), m[3]);
   if((m = t.match(re('(quote|quotation|invoice)\\s+(?:of\\s+|with\\s+)?(\\d.+?)\\s+(?:for|to)\\s+(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[3].trim(), m[2]);
-  if((m = t.match(re('(?:(?:sales|daily|weekly|monthly|yearly|business)\\s+)?report(?:\\s+(?:for|of|on)?\\s*(?:the\\s+|this\\s+)?(today|yesterday|week|month|last month|year))?$')))){
-    var rg = docReportRange(t.toLowerCase());
-    return { text:'Make the report from ' + fmtDateNice(rg.from) + ' to ' + fmtDateNice(rg.to) + '?', confirm:function(){
-      setTimeout(function(){ closeModal(); setTimeout(function(){ openRecordDocSheet(tr('Report'), fmtDateNice(rg.from) + ' · ' + fmtDateNice(rg.to), function(){ return buildReportPdfForRange(rg.from, rg.to); }, 'report-' + rg.from + '-to-' + rg.to + '.pdf'); }, 250); }, 300);
-      return 'Opening the report.';
-    } };
-  }
+  var rep = docReportRequest(t.toLowerCase());
+  if(rep) return rep;
   if((m = t.match(re('(?:(?:payment|friendly)\\s+)?reminder(?:\\s+letter)?\\s+(?:for|to)\\s+(.+)$')))){
     var c = docCustomer(m[1]);
     if(!c.one) return { text:c.several && c.several.length ? 'Which customer do you mean?' : 'I could not find a customer called ' + m[1] + '.', lines:(c.several || []).slice(0, 6).map(function(x){ return x.name; }) };
