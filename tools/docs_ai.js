@@ -122,6 +122,8 @@ function openLetterSheet(title, text, ask){
 /* "how do I ..." and "where do I ..." are answered at once from the app's own training lessons, so no AI is needed */
 function appHelpAnswer(q){
   if(!/^(please\s+)?(how\s+(do|can|would|should)\s+(i|we|you)|how\s+to|where\s+(do|can)\s+(i|we)|where\s+is|where's|show me how)\b/.test(q)) return null;
+  if(/\b(refunds?|void)\b/.test(q)) return { text:'Refunding or voiding a sale', lines:['1. Open Sales and refunds and find the sale by receipt number, customer or cashier.', '2. Tap the sale, then tap Refund items. Enter how many to refund.', '3. A manager or the owner must approve it. It cannot be undone.', 'Void sale cancels the whole sale, only on the day it was made and before the till is closed.'], go:'sales', label:'Open sales', run:function(){ openSalesLedgerSheet(); } };
+  if(/\b(quote|quotation)s?\b/.test(q)) return { text:'Sending a quote', lines:['1. Type it to me, for example: quote 2 bread for Maria. Then tap Confirm.', '2. The quote opens. Tap WhatsApp or Email to send it, or Download to save the PDF.'], go:'quotes', label:'Open quotes', run:function(){ openQuotesSheet(); } };
   var stop = /^(please|how|do|does|can|would|should|we|you|to|where|is|show|me|the|an|in|on|of|for|my|our|with|and|pesa|app|see|find|it|at)$/;
   var stem = function(w){ var s = w.replace(/(ing|es|s|e)$/, ''); return s.length >= 3 ? s : w; };
   var clean = function(x){ return String(x).toLowerCase().replace(/back(ed|ing)? up/g, 'backup'); };
@@ -187,6 +189,7 @@ var DOC_GO = [
   ['(blaze|ai|assistant)', 'Pesa AI settings', function(){ openAiSettingsSheet(); }],
   ['add (a )?product|new product', 'New product', function(){ setTab('stock'); setTimeout(openProductSheet, 150); }],
   ['add (a )?customer|new customer', 'New customer', function(){ setTab('credit'); setTimeout(openCustomerSheet, 150); }],
+  ['sales and refunds|refunds?', 'Sales and refunds', function(){ openSalesLedgerSheet(); }],
   ['quotes?', 'Quotes', function(){ openQuotesSheet(); }],
   ['debtors|who owes( me)?', 'Debtors', function(){ openDebtorsSheet(); }],
   ['account|password|change (my )?password|my sign in', 'Account', function(){ docShowSetting('Account'); }],
@@ -226,4 +229,53 @@ function docGoRequest(q){
   var inner = core.replace(/\bsettings?\b/g, ' ').replace(/\s+/g, ' ').trim() || core;
   for(var i = 0; i < DOC_GO.length; i++) if(new RegExp('^(' + DOC_GO[i][0] + ')$').test(inner)) return { text:'Opening ' + DOC_GO[i][1] + '.', open:true, run:DOC_GO[i][2] };
   return null;
+}
+
+/* ---- easier to use: tap buttons, forgiving spelling, and no dead ends ---- */
+/* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
+var DOC_QUICK = [
+  ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
+  ['Make a quote', 'quote 1 ', true], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+];
+function docChoiceHtml(list){
+  return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';
+}
+function docWireChoices(root, inp, ask){
+  root.querySelectorAll('[data-ag-c]').forEach(function(b){ b.addEventListener('click', function(){
+    var t = b.getAttribute('data-ag-c');
+    if(b.getAttribute('data-ag-fill') === '1'){ inp.value = t; inp.focus(); } else ask(t);
+  }); });
+}
+/* the choices closest to what was typed, for when the assistant did not understand */
+function docClosest(q){
+  var words = String(q || '').toLowerCase().split(/[^a-z]+/).filter(function(w){ return w.length > 2; });
+  var scored = DOC_QUICK.map(function(c){ var hay = (c[0] + ' ' + c[1]).toLowerCase(); return { c:c, n:words.filter(function(w){ return hay.indexOf(w) >= 0; }).length }; });
+  return scored.sort(function(a, b){ return b.n - a.n; }).slice(0, 4).map(function(x){ return x.c; });
+}
+var DOC_WORDS = ['customer','invoice','quote','report','expense','product','settings','reminder','letter','supplier','stock','sales','price','message','backup','accountant','refund','today','yesterday','month','language','printer','profit','branches','training','dashboard','receipt'];
+function docOneOff(a, b){
+  if(a === b || Math.abs(a.length - b.length) > 1) return false;
+  var i = 0; while(i < a.length && a[i] === b[i]) i++;
+  if(a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+/* fixes one letter slips in command words only. Names of products, customers and staff are left as typed. */
+function docFixTypos(text){
+  var names = ' ' + [].concat(State.products || [], State.customers || [], State.users || []).map(function(x){ return String(x.name || '').toLowerCase(); }).join(' ') + ' ';
+  return String(text).replace(/[A-Za-z]{5,}/g, function(w){
+    var l = w.toLowerCase();
+    if(DOC_WORDS.indexOf(l) >= 0 || DOC_WORDS.indexOf(l.replace(/s$/, '')) >= 0 || names.indexOf(' ' + l + ' ') >= 0) return w;
+    var hit = DOC_WORDS.filter(function(v){ return docOneOff(l, v); });
+    return hit.length === 1 ? hit[0] : w;
+  });
+}
+/* reads the request as typed first; only if that makes no sense, tries again with the spelling fixed */
+function docSmartParse(t){
+  var r = agentParse(t);
+  if(!/^I did not understand/.test(r.text)) return r;
+  var fixed = docFixTypos(t); if(fixed === t) return r;
+  var r2 = agentParse(fixed);
+  if(/^I did not understand/.test(r2.text)) return r;
+  r2.lines = ['I read that as: ' + fixed].concat(r2.lines || []);
+  return r2;
 }

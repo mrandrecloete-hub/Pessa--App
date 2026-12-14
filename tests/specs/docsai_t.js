@@ -36,5 +36,15 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  await p.evaluate(()=>window.__t.agentParse('payment reminder for Maria').confirm()); await p.waitForTimeout(900);
  const body = await p.evaluate(()=>{ const x=document.querySelector('#dlText'); return x ? x.value : ''; });
  ck('reminder letter opens with the balance', /Maria Shikongo/.test(body) && /250/.test(body));
+ const e = await p.evaluate(()=>{ const t=window.__t; return { typo:t.docFixTypos('sales reprot for this moth'), r:t.docSmartParse('paymnet remindr for Maria').text, keep:t.docFixTypos('quote 2 white sugar for Maria'), refund:t.agentParse('how do i do a refund').text }; });
+ ck('spelling slips are forgiven, names kept', /report/.test(e.typo) && e.keep==='quote 2 white sugar for Maria');
+ ck('refund how to', /Refunding/.test(e.refund));
+ await p.evaluate(()=>{ window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForTimeout(500);
+ ck('tap buttons on the assistant page', (await p.$$('.ag-choices [data-ag-c]')).length>=6);
+ await p.click('.ag-choices [data-ag-c="who owes me?"]'); await p.waitForTimeout(1200);
+ ck('a button asks for you', /250/.test(await p.evaluate(()=>document.querySelector('#agOut').innerText)));
+ await p.fill('#agQ','zzzz qqqq'); await p.click('#agGo'); await p.waitForTimeout(1200);
+ ck('no dead end', (await p.$$('#agOut [data-ag-c]')).length>=3);
+ await (await p.$('.overlay .sheet')).screenshot({path:'/tmp/dip/ui.png'});
  ck('no page errors', errs.length===0); if(errs.length) console.log(errs.slice(0,3));
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0); })();

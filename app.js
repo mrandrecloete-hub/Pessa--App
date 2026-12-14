@@ -20971,7 +20971,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.306';
+var APP_VERSION = '2026.10.307';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21289,6 +21289,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.307', items:[
+    'The assistant is easier to use: tap buttons for common jobs, it forgives small spelling slips, and it offers choices when it is not sure',
+    'How to refund a sale and how to send a quote'
+  ]},
   { v:'2026.10.306', items:[
     'Ask the assistant to take you to a page or a setting, for example take me to team in settings'
   ]},
@@ -25774,6 +25778,8 @@ function openLetterSheet(title, text, ask){
 /* "how do I ..." and "where do I ..." are answered at once from the app's own training lessons, so no AI is needed */
 function appHelpAnswer(q){
   if(!/^(please\s+)?(how\s+(do|can|would|should)\s+(i|we|you)|how\s+to|where\s+(do|can)\s+(i|we)|where\s+is|where's|show me how)\b/.test(q)) return null;
+  if(/\b(refunds?|void)\b/.test(q)) return { text:'Refunding or voiding a sale', lines:['1. Open Sales and refunds and find the sale by receipt number, customer or cashier.', '2. Tap the sale, then tap Refund items. Enter how many to refund.', '3. A manager or the owner must approve it. It cannot be undone.', 'Void sale cancels the whole sale, only on the day it was made and before the till is closed.'], go:'sales', label:'Open sales', run:function(){ openSalesLedgerSheet(); } };
+  if(/\b(quote|quotation)s?\b/.test(q)) return { text:'Sending a quote', lines:['1. Type it to me, for example: quote 2 bread for Maria. Then tap Confirm.', '2. The quote opens. Tap WhatsApp or Email to send it, or Download to save the PDF.'], go:'quotes', label:'Open quotes', run:function(){ openQuotesSheet(); } };
   var stop = /^(please|how|do|does|can|would|should|we|you|to|where|is|show|me|the|an|in|on|of|for|my|our|with|and|pesa|app|see|find|it|at)$/;
   var stem = function(w){ var s = w.replace(/(ing|es|s|e)$/, ''); return s.length >= 3 ? s : w; };
   var clean = function(x){ return String(x).toLowerCase().replace(/back(ed|ing)? up/g, 'backup'); };
@@ -25839,6 +25845,7 @@ var DOC_GO = [
   ['(blaze|ai|assistant)', 'Pesa AI settings', function(){ openAiSettingsSheet(); }],
   ['add (a )?product|new product', 'New product', function(){ setTab('stock'); setTimeout(openProductSheet, 150); }],
   ['add (a )?customer|new customer', 'New customer', function(){ setTab('credit'); setTimeout(openCustomerSheet, 150); }],
+  ['sales and refunds|refunds?', 'Sales and refunds', function(){ openSalesLedgerSheet(); }],
   ['quotes?', 'Quotes', function(){ openQuotesSheet(); }],
   ['debtors|who owes( me)?', 'Debtors', function(){ openDebtorsSheet(); }],
   ['account|password|change (my )?password|my sign in', 'Account', function(){ docShowSetting('Account'); }],
@@ -25878,6 +25885,55 @@ function docGoRequest(q){
   var inner = core.replace(/\bsettings?\b/g, ' ').replace(/\s+/g, ' ').trim() || core;
   for(var i = 0; i < DOC_GO.length; i++) if(new RegExp('^(' + DOC_GO[i][0] + ')$').test(inner)) return { text:'Opening ' + DOC_GO[i][1] + '.', open:true, run:DOC_GO[i][2] };
   return null;
+}
+
+/* ---- easier to use: tap buttons, forgiving spelling, and no dead ends ---- */
+/* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
+var DOC_QUICK = [
+  ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
+  ['Make a quote', 'quote 1 ', true], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+];
+function docChoiceHtml(list){
+  return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';
+}
+function docWireChoices(root, inp, ask){
+  root.querySelectorAll('[data-ag-c]').forEach(function(b){ b.addEventListener('click', function(){
+    var t = b.getAttribute('data-ag-c');
+    if(b.getAttribute('data-ag-fill') === '1'){ inp.value = t; inp.focus(); } else ask(t);
+  }); });
+}
+/* the choices closest to what was typed, for when the assistant did not understand */
+function docClosest(q){
+  var words = String(q || '').toLowerCase().split(/[^a-z]+/).filter(function(w){ return w.length > 2; });
+  var scored = DOC_QUICK.map(function(c){ var hay = (c[0] + ' ' + c[1]).toLowerCase(); return { c:c, n:words.filter(function(w){ return hay.indexOf(w) >= 0; }).length }; });
+  return scored.sort(function(a, b){ return b.n - a.n; }).slice(0, 4).map(function(x){ return x.c; });
+}
+var DOC_WORDS = ['customer','invoice','quote','report','expense','product','settings','reminder','letter','supplier','stock','sales','price','message','backup','accountant','refund','today','yesterday','month','language','printer','profit','branches','training','dashboard','receipt'];
+function docOneOff(a, b){
+  if(a === b || Math.abs(a.length - b.length) > 1) return false;
+  var i = 0; while(i < a.length && a[i] === b[i]) i++;
+  if(a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+/* fixes one letter slips in command words only. Names of products, customers and staff are left as typed. */
+function docFixTypos(text){
+  var names = ' ' + [].concat(State.products || [], State.customers || [], State.users || []).map(function(x){ return String(x.name || '').toLowerCase(); }).join(' ') + ' ';
+  return String(text).replace(/[A-Za-z]{5,}/g, function(w){
+    var l = w.toLowerCase();
+    if(DOC_WORDS.indexOf(l) >= 0 || DOC_WORDS.indexOf(l.replace(/s$/, '')) >= 0 || names.indexOf(' ' + l + ' ') >= 0) return w;
+    var hit = DOC_WORDS.filter(function(v){ return docOneOff(l, v); });
+    return hit.length === 1 ? hit[0] : w;
+  });
+}
+/* reads the request as typed first; only if that makes no sense, tries again with the spelling fixed */
+function docSmartParse(t){
+  var r = agentParse(t);
+  if(!/^I did not understand/.test(r.text)) return r;
+  var fixed = docFixTypos(t); if(fixed === t) return r;
+  var r2 = agentParse(fixed);
+  if(/^I did not understand/.test(r2.text)) return r;
+  r2.lines = ['I read that as: ' + fixed].concat(r2.lines || []);
+  return r2;
 }
 /*DOCSAI:END*/
 /*AGENT:START (generated by tools/embed_block.py from tools/agent.js, edit that file instead)*/
@@ -26295,6 +26351,7 @@ function openAgentSheet(){
     '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('Hello, I am your') + '<br><b>Pesa</b> ' + tr('AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div></div></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
+    docChoiceHtml(DOC_QUICK) +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3ddc97' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
     '<div class="ag-h">' + tr('Quick actions') + '</div><div class="ag-grid">' + AGENT_TILES.map(function(t, i){
@@ -26317,13 +26374,14 @@ function openAgentSheet(){
     var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
       (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
       (r.confirm ? '<button class="btn btn-primary" id="agYes" type="button">' + tr('Confirm') + '</button><button class="btn btn-ghost" id="agNo" type="button">' + tr('Cancel') + '</button>' : '') +
-      ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + '</div></div>';
+      ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + '</div>' + (r.choices ? docChoiceHtml(r.choices) : '') + '</div>';
     out.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div>';
     var token = ++_agent.say;
     setTimeout(function(){ if(token !== _agent.say) return; paint(h, r); }, 750);
   }
   function paint(h, r){
     out.innerHTML = h;
+    docWireChoices(out, inp, ask);
     var y = out.querySelector('#agYes'), n = out.querySelector('#agNo'), o = out.querySelector('#agOpen');
     if(y) y.addEventListener('click', function(){
       y.disabled = true;
@@ -26336,8 +26394,9 @@ function openAgentSheet(){
   }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
-    var r; try{ r = agentParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
+    var r; try{ r = docSmartParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ askAi(t); return; }
+    if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : ['For open questions, turn on Blaze: tap the Blaze line under the question box.'], choices:docClosest(t) };
     show(t, r);
   }
   function askAi(t){
@@ -26349,8 +26408,9 @@ function openAgentSheet(){
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
       out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
-    }, function(e){ if(token !== _agent.say) return; show(t, { text:aiErrorText(e) }); });
+    }, function(e){ if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
   }
+  docWireChoices(ov, inp, ask);
   ov.querySelector('#agGo').addEventListener('click', function(){ ask(inp.value); });
   inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(inp.value); } });
   var mic = ov.querySelector('#agMic'); if(mic) mic.addEventListener('click', function(){ startVoiceSearch(mic, ask); });
