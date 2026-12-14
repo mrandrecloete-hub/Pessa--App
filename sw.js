@@ -5,8 +5,8 @@
 //
 // Bump CACHE whenever the shell changes so old installs pick up new
 // deploys immediately instead of serving one version stale.
-var CACHE = 'pesa-shell-v332';
-var APPJS = './app.js?v=2026.10.299';
+var CACHE = 'pesa-shell-v333';
+var APPJS = './app.js?v=2026.10.300';
 var SHELL = ['./index.html', APPJS, './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-512-maskable.png', './jspdf.umd.min.js', './lang_af.js', './lang_de.js',
   './fonts/Inter-Regular.ttf', './fonts/Inter-Bold.ttf', './fonts/Inter-Italic.ttf', './fonts/PlayfairDisplay-Bold.ttf',
   './fonts/Montserrat-Bold.ttf', './fonts/Lora-Regular.ttf', './fonts/Lora-Bold.ttf', './fonts/Lora-Italic.ttf', './fonts/PermanentMarker.woff2'];
@@ -61,6 +61,14 @@ self.addEventListener('activate', function(evt){
   );
 });
 
+// Lets Blaze (the on device AI) use more than one processor core. This newer browser setting keeps sign in pop ups working.
+// Browsers that do not know it ignore it.
+function isolate(res){
+  if(!res || res.status !== 200 || res.type === 'opaque' || res.redirected) return res;
+  var h = new Headers(res.headers); h.set('Document-Isolation-Policy', 'isolate-and-credentialless');
+  return new Response(res.body, { status:res.status, statusText:res.statusText, headers:h });
+}
+
 function isNetworkFirst(url){
   return NETWORK_FIRST.some(function(name){ return url.indexOf(name) !== -1; }) || url.endsWith('/');
 }
@@ -97,7 +105,7 @@ self.addEventListener('fetch', function(evt){
       });
       if(cached){ fresh.catch(function(){}); return cached; }
       return fresh.catch(function(){ return caches.match(evt.request); });
-    }));
+    }).then(function(res){ return evt.request.mode === 'navigate' ? isolate(res) : res; }));
     return;
   }
 
