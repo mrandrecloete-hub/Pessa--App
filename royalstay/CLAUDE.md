@@ -14,6 +14,7 @@ Origin: built from the Pesa retail engine (version 2026.10.206) with its hospita
 
 ## Code layout
 - Source blocks are edited in `tools/*.js` and embedded into app.js with `python3 tools/embed_block.py NAME file.js` (VERT `verticals.js` is the hospitality layer: rooms, bookings, stays, folios, tabs, kitchen and bar board, guests, licences and levy; also ENT `enterprise.js`, BLAZE, SMARTAI, AGENT, HARDEN1 to HARDEN4). The accountant page is `tools/accounts_ui.js` with `node tools/embed_accounts_ui.js`. Re-run after editing the source; `node tests/check.js` says when a block is out of date.
+- Lodge shops, powered by Pesa (the Mula Pride suite), are at the end of `tools/verticals.js`: the farmstall and curio shop sell on the POS in shop mode (`POS.shop`, `lsOpenTill`), with the same staff logins and the one product list. A product's `shop` is 'farmstall', 'curio', 'both' or empty; sales record `shop` and `shopName`. Once licensing is on, the shops open in the trial, with RoyalStay Premium (`LS_PREMIUM_INCLUDES_SHOPS`) or with a Pesa Pro or Business key for the lodge's own Licence reference (`State.settings.pesaShopKey`, checked by `lsVerifyPesaKey`).
 - Hospitality only: `bizType()` always returns 'hospitality' and the sign up has no type choice (`tools/verticals.js`).
 - Data: `Store.collection(name)`, `refs.x.doc(id).set/update/delete`, `State.*`. Money that is added up by payment method must go through `salePayParts`.
 - Important deletes need a manager or owner password and a reason (`withRemoval`).
