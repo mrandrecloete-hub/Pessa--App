@@ -292,7 +292,7 @@ function docPreview(doc, label){
     back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:#0B1F18;display:flex;flex-direction:column;';
     back.innerHTML = '<div style="padding:10px 14px;color:#fff;font-weight:800;">' + esc(tr('Preview')) + '</div>' +
       '<div id="pvBody" style="flex:1;overflow:auto;padding:0 10px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
-      '<div style="display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#fff;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div>';
+      '<div style="display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#fff;background:transparent;border:1px solid #6FBFA2;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div>';
     document.body.appendChild(back);
     function finish(v){ if(done) return; done = true; document.removeEventListener('keydown', onKey, true); if(url) URL.revokeObjectURL(url); back.remove(); resolve(v); }
     function onKey(e){ if(e.key === 'Escape'){ e.stopPropagation(); finish(false); } }

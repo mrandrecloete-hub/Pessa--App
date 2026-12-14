@@ -20976,7 +20976,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.308';
+var APP_VERSION = '2026.10.309';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21294,6 +21294,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.309', items:[
+    'The Close button on the preview is easier to read'
+  ]},
   { v:'2026.10.308', items:[
     'Every document, report and receipt is shown on screen before you print or download it'
   ]},
@@ -25956,7 +25959,7 @@ function docPreview(doc, label){
     back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:#0B1F18;display:flex;flex-direction:column;';
     back.innerHTML = '<div style="padding:10px 14px;color:#fff;font-weight:800;">' + esc(tr('Preview')) + '</div>' +
       '<div id="pvBody" style="flex:1;overflow:auto;padding:0 10px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
-      '<div style="display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#fff;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div>';
+      '<div style="display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#fff;background:transparent;border:1px solid #6FBFA2;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div>';
     document.body.appendChild(back);
     function finish(v){ if(done) return; done = true; document.removeEventListener('keydown', onKey, true); if(url) URL.revokeObjectURL(url); back.remove(); resolve(v); }
     function onKey(e){ if(e.key === 'Escape'){ e.stopPropagation(); finish(false); } }
