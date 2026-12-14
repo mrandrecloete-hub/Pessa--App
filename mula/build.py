@@ -47,7 +47,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261214d'  # change when pictures change so phones fetch them again
+IMGV = '20261214e'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 
@@ -129,7 +129,7 @@ faq_section = f'''<section><div class="wrap"><div class="head center"><span clas
 <details class="rv"><summary>Can you build something just for my business?</summary><p>Yes. We build custom apps and systems, and we also license our own products. Tell us the problem and we will tell you honestly which one fits.</p></details>
 <details class="rv"><summary>Do you give legal, tax or accounting advice?</summary><p>No. Our tools help you keep records and produce figures for your accountant. Tax, privacy and legal matters are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and with your own advisers.</p></details></div></div></section>'''
 founder = """<section id="founder"><div class="wrap split"><div class="founder-pic rv"><img src="img/founder.webp" alt="Bjorn Van Rensburg, Founder and CEO of Mula Pride Technologies CC" width="800" height="1000" loading="lazy"></div>
-<div><span class="eyebrow rv">Meet the founder</span><h2 class="h2 rv d1">Bjorn Van Rensburg</h2><p class="founder-role rv d1">Founder and CEO</p>
+<div><span class="eyebrow rv">Meet the founder</span><p class="founder-role rv d1">Founder and CEO</p>
 <p class="lead rv d2">I started Mula Pride Technologies with one belief: a Namibian business deserves tools built for the way it really works.</p>
 <p class="rv d2" style="color:var(--muted)">Our owners do not wait for perfect conditions. They open the doors, count the cash, carry the credit and keep going when the connection drops. They should not have to run all of that from a notebook, or from software designed for somewhere else.</p>
 <p class="rv d2" style="color:var(--muted)">So we build here, for here. Pesa Retail Namibia and RoyalStay Hospitality are the beginning, not the finish line. My promise is simple: plain language, honest answers and products that earn their place in your business every day.</p>
