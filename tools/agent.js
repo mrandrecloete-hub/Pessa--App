@@ -490,12 +490,13 @@ function openAgentSheet(){
     ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(t)).then(function(a){
       clearInterval(tk); if(token !== _agent.say) return;
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
-      out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
+      if(a.picOnly){ out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
+      else out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
       if(a.images && a.images.length){      // small pictures from the web, each opens the page it came from
         var row = document.createElement('div'); row.className = 'ag-pics';
         a.images.forEach(function(im){ var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = im.title || ''; var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); row.appendChild(l); });
-        var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr('Pictures from the web. Tap one to open its page.');
+        var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr(a.picOnly ? 'Tap a picture to open it on its page.' : 'Pictures from the web. Tap one to open its page.');
         var box = out.querySelector('.ag-msg:last-child'); if(box){ box.appendChild(row); box.appendChild(cap); }
       }
     }, function(e){ clearInterval(tk); if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });

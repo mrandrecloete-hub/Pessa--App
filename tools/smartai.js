@@ -217,6 +217,10 @@ var AI_WEB_SAY = /\b(search (the )?(web|internet|online)|google (it|this|that|fo
 var AI_WEB_TOPIC = /\b(latest news|the news|news (about|on)|exchange rate|rand to|dollar to|weather|capital of|population of)\b/i;
 var AI_PIC_RE = /\b(pictures?|photos?|images?|pics?)\b|\blooks? like\b/i;
 function aiImagesWanted(q){ return AI_PIC_RE.test(String(q || '')); }
+/* a picture request is answered with the pictures only, unless the owner also asks for links or for facts */
+function aiLinksWanted(q){ return /\b(links?|urls?|web ?sites?|sources?|pages?)\b/i.test(String(q || '')); }
+function aiInfoWanted(q){ return /\b(tell me|about|what is|what are|who|how|why|explain|describe|facts?|information|info)\b/i.test(String(q || '')); }
+function aiPicsOnly(q){ return aiImagesWanted(q) && !aiLinksWanted(q) && !aiInfoWanted(q); }
 var AI_SHOP_RE = /\b(my|our|i sold|did i|we sold|sales?|stock|invoice|quote|customers?|till|expenses?|profit|refund|supplier|shop|product)\b/i;
 function aiWebWanted(q){
   q = String(q || ''); if(AI_WEB_SAY.test(q)) return true;                  // the owner asked for a search outright
@@ -241,6 +245,12 @@ function aiImageSearch(query){
 /* search, then let Blaze write the answer from the results only; the sources are listed under it */
 function aiWebAsk(question){
   _ai.busy = true; _ai.phase = 'searching'; _ai.t0 = Date.now();
+  if(aiPicsOnly(question)){                       // pictures only: no search text, no Blaze answer, no list of websites
+    return aiImageSearch(question).then(function(pics){
+      _ai.busy = false; _ai.phase = '';
+      return pics.length ? { text:'', lines:[], notes:[], images:pics, picOnly:true, via:'web', web:true } : { text:'I could not find pictures for that. Try asking in other words.', lines:[], notes:[], via:'web' };
+    });
+  }
   var picsP = aiImagesWanted(question) ? aiImageSearch(question) : Promise.resolve([]);
   return aiWebSearch(question).catch(function(e){ _ai.busy = false; _ai.ctl = null; throw e; }).then(function(rows){
     if(!rows.length){ _ai.busy = false; return { text:'I searched the web but found nothing useful for that. Try asking in other words.', lines:[], notes:[], via:'web' }; }

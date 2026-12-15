@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.328';
+var APP_VERSION = '2026.10.329';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,6 +21268,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.329', items:[
+    'A picture request now shows only the pictures (no text and no list of websites). Ask for links, or ask Blaze to tell you about something, and the written answer with its sources comes back too'
+  ]},
   { v:'2026.10.328', items:[
     'Blaze can show pictures: ask for pictures or photos of something (for example show me pictures of an oryx) and small thumbnails from a web picture search appear under the answer, each opening the page it came from. It needs the Serper search key on your Pesa AI server and uses one more search each time'
   ]},
@@ -25283,6 +25286,10 @@ var AI_WEB_SAY = /\b(search (the )?(web|internet|online)|google (it|this|that|fo
 var AI_WEB_TOPIC = /\b(latest news|the news|news (about|on)|exchange rate|rand to|dollar to|weather|capital of|population of)\b/i;
 var AI_PIC_RE = /\b(pictures?|photos?|images?|pics?)\b|\blooks? like\b/i;
 function aiImagesWanted(q){ return AI_PIC_RE.test(String(q || '')); }
+/* a picture request is answered with the pictures only, unless the owner also asks for links or for facts */
+function aiLinksWanted(q){ return /\b(links?|urls?|web ?sites?|sources?|pages?)\b/i.test(String(q || '')); }
+function aiInfoWanted(q){ return /\b(tell me|about|what is|what are|who|how|why|explain|describe|facts?|information|info)\b/i.test(String(q || '')); }
+function aiPicsOnly(q){ return aiImagesWanted(q) && !aiLinksWanted(q) && !aiInfoWanted(q); }
 var AI_SHOP_RE = /\b(my|our|i sold|did i|we sold|sales?|stock|invoice|quote|customers?|till|expenses?|profit|refund|supplier|shop|product)\b/i;
 function aiWebWanted(q){
   q = String(q || ''); if(AI_WEB_SAY.test(q)) return true;                  // the owner asked for a search outright
@@ -25307,6 +25314,12 @@ function aiImageSearch(query){
 /* search, then let Blaze write the answer from the results only; the sources are listed under it */
 function aiWebAsk(question){
   _ai.busy = true; _ai.phase = 'searching'; _ai.t0 = Date.now();
+  if(aiPicsOnly(question)){                       // pictures only: no search text, no Blaze answer, no list of websites
+    return aiImageSearch(question).then(function(pics){
+      _ai.busy = false; _ai.phase = '';
+      return pics.length ? { text:'', lines:[], notes:[], images:pics, picOnly:true, via:'web', web:true } : { text:'I could not find pictures for that. Try asking in other words.', lines:[], notes:[], via:'web' };
+    });
+  }
   var picsP = aiImagesWanted(question) ? aiImageSearch(question) : Promise.resolve([]);
   return aiWebSearch(question).catch(function(e){ _ai.busy = false; _ai.ctl = null; throw e; }).then(function(rows){
     if(!rows.length){ _ai.busy = false; return { text:'I searched the web but found nothing useful for that. Try asking in other words.', lines:[], notes:[], via:'web' }; }
@@ -26915,12 +26928,13 @@ function openAgentSheet(){
     ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(t)).then(function(a){
       clearInterval(tk); if(token !== _agent.say) return;
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
-      out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
+      if(a.picOnly){ out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
+      else out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
       if(a.images && a.images.length){      // small pictures from the web, each opens the page it came from
         var row = document.createElement('div'); row.className = 'ag-pics';
         a.images.forEach(function(im){ var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = im.title || ''; var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); row.appendChild(l); });
-        var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr('Pictures from the web. Tap one to open its page.');
+        var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr(a.picOnly ? 'Tap a picture to open it on its page.' : 'Pictures from the web. Tap one to open its page.');
         var box = out.querySelector('.ag-msg:last-child'); if(box){ box.appendChild(row); box.appendChild(cap); }
       }
     }, function(e){ clearInterval(tk); if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
