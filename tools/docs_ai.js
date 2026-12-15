@@ -349,6 +349,7 @@ function docSuggestions(){
     { text:'Turn on Watch Blaze work and I will show every tap on the screen.', label:'How', say:'how do I watch you work' },
     { text:'Teach me your shop’s own words: when I say coke I mean Coca Cola 500ml.', label:'Teach me', say:'when I say ', fill:true },
     { text:'Ask me for a briefing: good morning, or brief me.', label:'Brief me', say:'brief me' },
+    { text:'Ask me what to do today and I will plan your day.', label:'Plan my day', say:'what should I do today' },
     { text:'Ask for a weekly summary, a margin check or your best customers.', label:'Weekly summary', say:'weekly summary' },
     { text:'I can write your supplier orders and your debtor reminders.', label:'Supplier orders', say:'order from my suppliers' },
     { text:'Count your stock out loud and I will compare it: counted 12 bread, 8 milk.', label:'Stock take', say:'stock take' },
@@ -861,6 +862,44 @@ function docQuietRequest(raw){
   return null;
 }
 
+/* ---- Blaze: customer statements, what you owe suppliers, and a plan for the day ---- */
+function docStatementRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:open |show |get |make |give me |print |send |prepare |write )?(?:me )?(?:a |an |the )?(?:customer )?(?:statement|statement of account|account statement)(?: (?:for|of|to))\s+(.{2,50})$/i) || t.match(/^(?:please\s+)?(?:open |show |get )?(.{2,50}?)(?:'s|s')?\s+(?:statement|account statement|statement of account)$/i);
+  if(!m) return null;
+  var who = docCustomer(String(m[1]).replace(/^(?:the|my|customer)\s+/i, '')).one; if(!who) return null;
+  return { text:'Open the statement of account for ' + who.name + ' (balance ' + dgMoney(who.balance || 0) + ')? You can then download it, print it, or send a summary on WhatsApp.', confirmLabel:'Open statement', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ openStatementSheet(who); }, 250); }, 300); return 'Opening the statement.'; } };
+}
+function dsOwed(){
+  var out = []; (State.suppliers || []).forEach(function(sp){ var d; try{ d = rcSupplierData(sp.id); }catch(e){ return; } if(d && d.owed > 0.004){ var invs = (State.supplierInvoices || []).filter(function(i){ return i.supplierId === sp.id; }).sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); }); out.push({ sp:sp, owed:d.owed, oldest:invs.length ? invs[0].date : '' }); } });
+  return out.sort(function(a, b){ return b.owed - a.owed; });
+}
+function docSupplierOwedRequest(raw){
+  var q = dmQ(raw);
+  if(/^(?:please\s+)?(?:who|what|how much) do (?:i|we) owe(?: (?:my |our |the )?suppliers?)?$|^(?:what|how much) (?:do (?:i|we) owe|is owed to) (?:my |our |the )?suppliers?$|^supplier (?:balances?|payments?|debts?|payables?|payments? due)$|^(?:payments? due|bills? (?:to pay|due))$/.test(q)){
+    var ow = dsOwed(); if(!ow.length) return { text:'You owe no supplier anything according to the invoices and payments recorded.' };
+    var tot = ow.reduce(function(a, x){ return a + x.owed; }, 0);
+    return { text:'You owe ' + ow.length + ' supplier(s) ' + dgMoney(tot) + ' in total, going by the invoices and payments recorded.', lines:ow.slice(0, 8).map(function(x){ return x.sp.name + ': ' + dgMoney(x.owed) + (x.oldest ? ', oldest invoice ' + x.oldest : ''); }), confirmLabel:'Write to the suppliers', confirm:function(){
+      var shop = btShop(), cards = ow.map(function(x){ var nm = x.sp.contact || x.sp.name || 'there'; return { head:x.sp.name + ': ' + dgMoney(x.owed), sub:x.sp.phone || 'No phone number on file', text:'Hello ' + nm + ', this is ' + shop + '. Our records show we owe you ' + dgMoney(x.owed) + '. Please send us your latest statement so we can match it with our books. Thank you.', phone:x.sp.phone || '', email:x.sp.email || '', subject:'Statement request from ' + shop, kind:'supplier', id:x.sp.id, rows:4 }; });
+      setTimeout(function(){ closeModal(); setTimeout(function(){ dsSheet('Supplier statements', 'This asks each supplier for a statement so you can match it. It does not promise a payment date. Open each in WhatsApp or email and send it yourself.', cards, null); }, 250); }, 300); return 'Opening the messages.'; } };
+  }
+  return null;
+}
+function docPlanRequest(raw){
+  var q = dmQ(raw); if(!/^(?:please\s+)?(?:what should i do(?: today| now| first)?|plan my day|my plan(?: for today)?|today'?s? plan|what(?:'s| is) (?:on|up) today|what needs (?:my )?attention(?: today)?|to do today|my day|what now|morning plan|where do i start)$/.test(q)) return null;
+  var steps = [];
+  var due = docRemindersDue(); due.slice(0, 3).forEach(function(x){ steps.push('Reminder: ' + x.t); });
+  try{ var mm = dbMem(), k = String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0'); Object.keys(mm.bdays).forEach(function(id){ if(mm.bdays[id] === k){ var c = (State.customers || []).filter(function(x){ return x.id === id; })[0]; if(c) steps.push('Birthday today: ' + c.name + '. Say: birthday messages.'); } }); }catch(e){}
+  try{ if(State.till && !State.till.current && !isCashier()){ /* no till check for owners */ } }catch(e){}
+  try{ var ex = btExpiryList().filter(function(x){ return x.days <= 3; }); if(ex.length) steps.push(ex.length + ' product(s) expire within 3 days: ' + ex.slice(0, 2).map(function(x){ return x.p.name; }).join(', ') + '. Sell or mark them down.'); }catch(e){}
+  try{ var rs = reorderSuggestions(); if(rs.length) steps.push('Order stock: ' + rs.length + ' product(s) are running low, starting with ' + rs[0].product.name + '. Say: order from my suppliers.'); }catch(e){}
+  var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; }).sort(function(a, b){ return b.balance - a.balance; }); if(owe.length) steps.push('Follow up ' + owe.length + ' debtor(s), biggest is ' + owe[0].name + ' (' + dgMoney(owe[0].balance) + '). Say: chase debtors.');
+  var so = dsOwed(); if(so.length) steps.push('You owe ' + so.length + ' supplier(s) ' + dgMoney(so.reduce(function(a, x){ return a + x.owed; }, 0)) + '. Say: who do I owe.');
+  try{ var hi = agentRiskFindings().filter(function(f){ return f.level === 'high'; }); if(hi.length) steps.push('Look at: ' + hi[0].title + '.'); }catch(e){}
+  var td = dgSales(dgDay(0), dgDay(1)); if(!td.length && new Date().getHours() >= 10) steps.push('No sale has been recorded yet today.');
+  if(!steps.length) return { text:'Nothing needs your attention right now. A good time to count stock or message your best customers.' };
+  return { text:'Here is your plan, most important first.', lines:steps.slice(0, 8).map(function(x, i){ return (i + 1) + '. ' + x; }) };
+}
+
 function docActionRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, c, p;
   if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
@@ -1083,6 +1122,9 @@ function docsAiParse(raw){
   var sgr = docSuggestRequest(t); if(sgr) return sgr;
   var fl = docFillRequest(t); if(fl) return fl;
   var tl = docTillRequest(t); if(tl) return tl;
+  var pln = docPlanRequest(t); if(pln) return pln;
+  var sto = docSupplierOwedRequest(t); if(sto) return sto;
+  var stm = docStatementRequest(t); if(stm) return stm;
   var qt = docQuietRequest(t); if(qt) return qt;
   var cc = docCostChangeRequest(t); if(cc) return cc;
   var pt = docPriceTargetRequest(t); if(pt) return pt;
