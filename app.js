@@ -20962,7 +20962,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.362';
+var APP_VERSION = '2026.10.363';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21280,6 +21280,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.363', items:[
+    'The studio voice switch is hidden in the Blaze panel (it stays on the phone deep male voice)'
+  ] },
   { v:'2026.10.362', items:[
     'Ask Blaze about your own books in plain words: how much did I spend on rent this month, what was my best day, what is my average sale, how much did I sell of bread, how much does Maria owe',
     'Blaze can say the end of day out loud when you close the till. Say: speak my end of day when I close the till (and stop speaking the end of day to turn it off)'
@@ -28738,6 +28741,8 @@ function bvApply(u){ try{ var v = bvPick(); if(v){ u.voice = v; u.lang = v.lang;
 /* Blaze's studio voice from ElevenLabs, through the shop's own "speak" function (the ElevenLabs key stays on that server, never in the app).
  * Optional: switch it on in the Blaze panel. If it cannot be reached, the phone's own voice is used and the owner is told once. */
 var _bv = { audio:null, down:0, told:false };
+/* the studio voice switch is hidden unless it is already on or was shown on purpose (localStorage pesa_eleven_show = 1) */
+function bvStudioShown(){ try{ return localStorage.getItem('pesa_eleven_v1') === '1' || localStorage.getItem('pesa_eleven_show') === '1'; }catch(e){ return false; } }
 function bvRemoteWanted(){ try{ return localStorage.getItem('pesa_eleven_v1') === '1'; }catch(e){ return false; } }
 function bvRemoteOn(){ try{ return bvRemoteWanted() && aiCfg().ready && Date.now() > _bv.down; }catch(e){ return false; } }
 function bvUrl(){ return String(aiCfg().url || '').replace(/\/assistant\/?$/, '/speak'); }
@@ -28986,8 +28991,10 @@ function openAgentSheet(){
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agIntro" type="checkbox"' + (introOff() ? '' : ' checked') + '> ' + tr('Play the welcome intro') + '</label></div>' +
-    '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agEl" type="checkbox"' + (bvRemoteWanted() ? ' checked' : '') + '> ' + tr('Use the studio voice') + '</label></div>' +
-    '<div class="ag-vrow" style="font-size:12px;opacity:.85;">' + tr('Needs the speak function on your own server (see docs/provisioning/VOICE.md). With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') + '</div>' +
+    (bvStudioShown() ? (
+'<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agEl" type="checkbox"' + (bvRemoteWanted() ? ' checked' : '') + '> ' + tr('Use the studio voice') + '</label></div>' +
+    '<div class="ag-vrow" style="font-size:12px;opacity:.85;">' + tr('Needs the speak function on your own server (see docs/provisioning/VOICE.md). With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') + '</div>'
+    ) : '') +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;">' + tr('Blaze voice') + ' <select id="agVoice" style="max-width:55%;"><option value="">' + esc(tr('Deep male (automatic)')) + '</option>' + bvAll().map(function(v){ return '<option value="' + esc(v.name) + '"' + (v.name === (function(){ try{ return localStorage.getItem('pesa_voice_v1'); }catch(e){ return ''; } })() ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') + '</select> <button type="button" class="ag-note" id="agVoiceTry">' + tr('Hear it') + '</button></label></div>' +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agHot" type="checkbox"' + (hotOn() ? ' checked' : '') + (hotSupported() ? '' : ' disabled') + '> ' + tr('Hey Blaze, listen on every screen') + '</label></div>' +
     '<div class="ag-vrow" style="font-size:12px;opacity:.85;">' + tr('Say Hey Blaze, then what you want, from any screen while you are signed in. It also logs you out: Hey Blaze, log out. It stops at the sign in screen, so only a PIN or password signs in. While this is on, your phone sends what it hears to its speech service. Changes still need a tap to confirm.') + '</div>' +
