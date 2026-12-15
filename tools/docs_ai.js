@@ -141,7 +141,7 @@ function docActionRequest(raw){
   if((m = q.match(/^(?:please\s+)?(?:complete|finish|finalise|finalize|charge|checkout|check out|pay|take payment|close)(?:\s+(?:the|this|my))?(?:\s+(?:sale|cart|order|bill))?(?:\s+(?:by|with|in|using)?\s*(cash|card))?$/)) && (m[1] || /sale|cart|order|bill|checkout|check out|charge/.test(q))){
     if(!State.cart.length) return { text:'The cart is empty. Tell me what to sell first, for example: sell 2 bread and 1 milk.' };
     var meth = m[1] || (/\bcard\b/.test(q) ? 'card' : 'cash'), tot = cartTotal();
-    return { text:'Complete the sale of ' + cartCount() + ' items for ' + money(tot) + ', paid by ' + meth + '?', lines:State.cart.slice(0, 6).map(function(i){ return i.qty + ' x ' + i.name; }), confirm:function(){ setTimeout(function(){ finalizeSale(meth, null); }, 250); return 'Recording the sale.'; } };
+    return { text:'Complete the sale of ' + cartCount() + ' items for ' + money(tot) + ', paid by ' + meth + '?', lines:State.cart.slice(0, 6).map(function(i){ return i.qty + ' x ' + i.name; }), confirm:function(){ if(typeof agWatchOn === 'function' && agWatchOn()){ setTimeout(function(){ closeModal(); agWatchRun([{ say:'Opening the cart', run:function(){ if(State.tab !== 'sell') setTab('sell'); }, wait:600 }, { say:'Opening the cart', find:function(){ return document.getElementById('openCartBtn'); }, click:true, wait:600 }, { say:'Tapping Charge', find:function(){ return document.getElementById('chargeBtn'); }, click:true, wait:600 }, { say:'Choosing ' + meth, find:function(){ return document.querySelector('[data-pm="' + meth + '"]'); }, click:true, wait:500 }, { say:'Confirming the sale', find:function(){ return document.getElementById('confirmChargeBtn'); }, click:true, wait:900 }]); }, 100); return 'Watch the screen.'; } setTimeout(function(){ finalizeSale(meth, null); }, 250); return 'Recording the sale.'; } };
   }
   // sell several named products: "sell 2 bread and 3 milk by card"
   if((m = q.match(/^(?:please\s+)?(?:sell|ring up|add to (?:the )?cart)\s+(.+)$/)) && /(,| and | & )/.test(m[1]) && !/^\d+\s+(?:different\s+|random\s+)?(?:demo\s+|test\s+|real\s+)?(?:products?|items|things)\b/.test(m[1])){
@@ -151,6 +151,7 @@ function docActionRequest(raw){
     if(!lines.length) return { text:'I could not find those products. Check the names in Stock.', lines:miss };
     var payNow = !!pay || /\b(charge|complete|checkout|check out)\b/.test(m[1]);
     return { text:(payNow ? 'Sell and charge ' : 'Put in the cart ') + lines.map(function(x){ return x.qty + ' x ' + x.p.name; }).join(', ') + ' for ' + money(total) + (payNow ? ' paid by ' + (pay || 'cash') : '') + '?' + (miss.length ? ' I could not find: ' + miss.join(', ') + '.' : ''), confirm:function(){
+      if(typeof agWatchOn === 'function' && agWatchOn()){ setTimeout(function(){ closeModal(); agWatchRun(agSellSteps(lines, payNow ? (pay || 'cash') : null)); }, 100); return 'Watch the screen.'; }
       lines.forEach(function(x){ for(var k = 0; k < x.qty; k++) addToCart(x.p.id); });
       if(payNow) setTimeout(function(){ finalizeSale(pay || 'cash', null); }, 250);
       return payNow ? 'Recording the sale.' : 'Added to the cart. Say complete the sale when ready.';
@@ -224,6 +225,7 @@ function docSellManyRequest(raw){
   var usedDemo = pick.every(function(p){ return p.demo === true; });
   return { text:'Sell ' + pick.length + ' ' + (usedDemo ? 'demo ' : '') + 'products, one of each, for ' + fmtMoney(total) + ' paid by ' + method + '? This records a real sale and takes them off your stock.' + (pick.length < n ? ' Only ' + pick.length + ' are in stock.' : ''), lines:pick.slice(0, 6).map(function(p){ return p.name + ': ' + fmtMoney(p.sellPrice); }).concat(pick.length > 6 ? ['and ' + (pick.length - 6) + ' more'] : []), confirm:function(){
     if(State.cart.length) return 'Your cart already has items. Nothing was sold.';
+    if(typeof agWatchOn === 'function' && agWatchOn()){ setTimeout(function(){ closeModal(); agWatchRun(agSellSteps(pick.map(function(p){ return { p:p, qty:1 }; }), method)); }, 100); return 'Watch the screen.'; }
     pick.forEach(function(p){ addToCart(p.id); });
     var left = State.cart.length; if(!left) return 'Nothing could be added to the cart. Nothing was sold.';
     setTimeout(function(){ finalizeSale(method, null); }, 250);

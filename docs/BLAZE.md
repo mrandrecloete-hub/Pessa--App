@@ -76,3 +76,6 @@ The paperclip in the Pesa AI panel takes CSV, TSV, text (.txt, .md) and Word (.d
 
 ## Actions by talking
 Each asks for a confirm first. Specs: actions_t, sellmany_t, demostock_t. add customer NAME PHONE; NAME paid AMOUNT (or received AMOUNT from NAME); sell 2 bread and 1 milk [cash or card]; complete the sale [by card]; clear the cart; sell 20 products; add 100 demo products and remove the demo stock; increase or lower all prices by N percent (optionally for a category, demo products are skipped, undo the price change works in the same session); write off 2 bread as expired, stolen or damaged. Removals stay behind the manager or owner password and a reason.
+
+## Watch Blaze work
+Switch under the question box (saved per device as watch). When on, selling (sell N products, sell several items, complete the sale) and opening pages run through the real screens: Sell, tick each product, View cart, Charge, payment method, Confirm sale, with a caption bar, a ring and cursor on the control, and a Stop button. Steps jump, there is no moving animation (Pesa has none). If a control is not on screen, Blaze falls back to the app function for that step. Spec: watch_t.

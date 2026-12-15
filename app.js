@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.337';
+var APP_VERSION = '2026.10.338';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,6 +21268,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.338', items:[
+    'Watch Blaze work on the screen: a new switch under the question box. When it is on, Blaze does selling and opening pages on the real screens, with a caption of each step and a ring on what it taps, and a Stop button. It jumps from step to step, with no moving animation'
+  ]},
   { v:'2026.10.337', items:[
     'Blaze does more by talking (each asks you to confirm first): add customer Maria 0812345678, Maria paid 200, sell 2 bread and 1 milk (add cash or card to charge it at once), complete the sale by card, clear the cart, increase all prices by 10% (or for one category, with undo the price change), write off 2 bread as expired'
   ]},
@@ -26498,7 +26501,7 @@ function docActionRequest(raw){
   if((m = q.match(/^(?:please\s+)?(?:complete|finish|finalise|finalize|charge|checkout|check out|pay|take payment|close)(?:\s+(?:the|this|my))?(?:\s+(?:sale|cart|order|bill))?(?:\s+(?:by|with|in|using)?\s*(cash|card))?$/)) && (m[1] || /sale|cart|order|bill|checkout|check out|charge/.test(q))){
     if(!State.cart.length) return { text:'The cart is empty. Tell me what to sell first, for example: sell 2 bread and 1 milk.' };
     var meth = m[1] || (/\bcard\b/.test(q) ? 'card' : 'cash'), tot = cartTotal();
-    return { text:'Complete the sale of ' + cartCount() + ' items for ' + money(tot) + ', paid by ' + meth + '?', lines:State.cart.slice(0, 6).map(function(i){ return i.qty + ' x ' + i.name; }), confirm:function(){ setTimeout(function(){ finalizeSale(meth, null); }, 250); return 'Recording the sale.'; } };
+    return { text:'Complete the sale of ' + cartCount() + ' items for ' + money(tot) + ', paid by ' + meth + '?', lines:State.cart.slice(0, 6).map(function(i){ return i.qty + ' x ' + i.name; }), confirm:function(){ if(typeof agWatchOn === 'function' && agWatchOn()){ setTimeout(function(){ closeModal(); agWatchRun([{ say:'Opening the cart', run:function(){ if(State.tab !== 'sell') setTab('sell'); }, wait:600 }, { say:'Opening the cart', find:function(){ return document.getElementById('openCartBtn'); }, click:true, wait:600 }, { say:'Tapping Charge', find:function(){ return document.getElementById('chargeBtn'); }, click:true, wait:600 }, { say:'Choosing ' + meth, find:function(){ return document.querySelector('[data-pm="' + meth + '"]'); }, click:true, wait:500 }, { say:'Confirming the sale', find:function(){ return document.getElementById('confirmChargeBtn'); }, click:true, wait:900 }]); }, 100); return 'Watch the screen.'; } setTimeout(function(){ finalizeSale(meth, null); }, 250); return 'Recording the sale.'; } };
   }
   // sell several named products: "sell 2 bread and 3 milk by card"
   if((m = q.match(/^(?:please\s+)?(?:sell|ring up|add to (?:the )?cart)\s+(.+)$/)) && /(,| and | & )/.test(m[1]) && !/^\d+\s+(?:different\s+|random\s+)?(?:demo\s+|test\s+|real\s+)?(?:products?|items|things)\b/.test(m[1])){
@@ -26508,6 +26511,7 @@ function docActionRequest(raw){
     if(!lines.length) return { text:'I could not find those products. Check the names in Stock.', lines:miss };
     var payNow = !!pay || /\b(charge|complete|checkout|check out)\b/.test(m[1]);
     return { text:(payNow ? 'Sell and charge ' : 'Put in the cart ') + lines.map(function(x){ return x.qty + ' x ' + x.p.name; }).join(', ') + ' for ' + money(total) + (payNow ? ' paid by ' + (pay || 'cash') : '') + '?' + (miss.length ? ' I could not find: ' + miss.join(', ') + '.' : ''), confirm:function(){
+      if(typeof agWatchOn === 'function' && agWatchOn()){ setTimeout(function(){ closeModal(); agWatchRun(agSellSteps(lines, payNow ? (pay || 'cash') : null)); }, 100); return 'Watch the screen.'; }
       lines.forEach(function(x){ for(var k = 0; k < x.qty; k++) addToCart(x.p.id); });
       if(payNow) setTimeout(function(){ finalizeSale(pay || 'cash', null); }, 250);
       return payNow ? 'Recording the sale.' : 'Added to the cart. Say complete the sale when ready.';
@@ -26581,6 +26585,7 @@ function docSellManyRequest(raw){
   var usedDemo = pick.every(function(p){ return p.demo === true; });
   return { text:'Sell ' + pick.length + ' ' + (usedDemo ? 'demo ' : '') + 'products, one of each, for ' + fmtMoney(total) + ' paid by ' + method + '? This records a real sale and takes them off your stock.' + (pick.length < n ? ' Only ' + pick.length + ' are in stock.' : ''), lines:pick.slice(0, 6).map(function(p){ return p.name + ': ' + fmtMoney(p.sellPrice); }).concat(pick.length > 6 ? ['and ' + (pick.length - 6) + ' more'] : []), confirm:function(){
     if(State.cart.length) return 'Your cart already has items. Nothing was sold.';
+    if(typeof agWatchOn === 'function' && agWatchOn()){ setTimeout(function(){ closeModal(); agWatchRun(agSellSteps(pick.map(function(p){ return { p:p, qty:1 }; }), method)); }, 100); return 'Watch the screen.'; }
     pick.forEach(function(p){ addToCart(p.id); });
     var left = State.cart.length; if(!left) return 'Nothing could be added to the cart. Nothing was sold.';
     setTimeout(function(){ finalizeSale(method, null); }, 250);
@@ -27323,6 +27328,63 @@ function agentLabelCss(){
     '.ag-out .ag-msg.me:before{color:#7CF0C4;content:"' + q(tr('You')) + '";}' +
     '.ag-out .ag-msg.ag-think:before,.ag-out #agWait:before{content:none;display:none;}</style>';
 }
+/* ---- Watch Blaze work: when switched on, Blaze does an action on the real screens, and shows what it is doing (a caption, a ring around what it taps). It jumps from step to step, no moving animation. Stop ends it. ---- */
+var _watch = { stop:false, busy:false };
+function agWatchOn(){ try{ return JSON.parse(localStorage.getItem(AI_KEY) || '{}').watch === true; }catch(e){ return false; } }
+function agWatchEnd(){ var o = document.getElementById('agWatchOv'); if(o) o.remove(); _watch.busy = false; }
+function agWatchRun(steps, done){
+  if(_watch.busy){ toast(tr('Blaze is already working.')); return; }
+  _watch.busy = true; _watch.stop = false;
+  var ov = document.createElement('div'); ov.id = 'agWatchOv';
+  ov.innerHTML = '<div id="agWatchBar" style="position:fixed;left:8px;right:8px;top:8px;z-index:100000;display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:#0B3D2E;color:#fff;border:1px solid #2FD6A0;font-size:13.5px;font-weight:700;box-shadow:0 4px 18px rgba(0,0,0,.4);"><span style="color:#F2B529;">Blaze</span><span id="agWatchSay" style="flex:1;">' + esc(tr('Starting')) + '</span><button type="button" id="agWatchStop" style="all:unset;cursor:pointer;padding:5px 11px;border-radius:999px;background:#d33;color:#fff;font-size:12px;font-weight:800;">' + esc(tr('Stop')) + '</button></div>' +
+    '<div id="agWatchRing" style="position:fixed;z-index:99999;pointer-events:none;display:none;border:3px solid #F2B529;border-radius:10px;box-shadow:0 0 0 3px rgba(0,0,0,.35);"></div>' +
+    '<div id="agWatchCur" style="position:fixed;z-index:100001;pointer-events:none;display:none;width:22px;height:22px;"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 2l16 9-7 2-3 7z" fill="#F2B529" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('#agWatchStop').addEventListener('click', function(){ _watch.stop = true; });
+  var say = ov.querySelector('#agWatchSay'), ring = ov.querySelector('#agWatchRing'), cur = ov.querySelector('#agWatchCur'), i = 0;
+  function pause(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  (async function(){
+    try{
+      for(; i < steps.length && !_watch.stop; i++){
+        var st = steps[i]; say.textContent = tr(st.say || 'Working'); ring.style.display = 'none'; cur.style.display = 'none';
+        var el = null; try{ el = st.find ? st.find() : null; }catch(e){}
+        if(el){
+          try{ el.scrollIntoView({ block:'center' }); }catch(e){}
+          await pause(120);
+          var r = el.getBoundingClientRect();
+          if(r.width > 0 && r.height > 0){ ring.style.cssText += ';display:block;left:' + (r.left - 4) + 'px;top:' + (r.top - 4) + 'px;width:' + (r.width + 8) + 'px;height:' + (r.height + 8) + 'px;'; cur.style.cssText += ';display:block;left:' + (r.left + r.width * 0.6) + 'px;top:' + (r.top + r.height * 0.55) + 'px;'; }
+          await pause(st.look || 650);
+          if(_watch.stop) break;
+          if(st.click){ try{ el.click(); }catch(e){} }
+        }
+        if(st.run){ try{ await st.run(el); }catch(e){} }
+        await pause(st.wait || 450);
+      }
+    } finally {
+      var stopped = _watch.stop; agWatchEnd();
+      toast(tr(stopped ? 'Stopped. What Blaze already did stays done.' : 'Blaze is done.'));
+      if(done) try{ done(stopped); }catch(e){}
+    }
+  })();
+}
+/* the steps to put products in the cart on the Sell screen and, if asked, charge them, the way a person would */
+function agSellSteps(lines, pay){
+  var steps = [{ say:'Opening Sell', run:function(){ closeModal(); if(State.tab !== 'sell') setTab('sell'); }, wait:700 }];
+  lines.forEach(function(x){
+    var id = x.p.id;
+    steps.push({ say:'Picking ' + x.p.name, find:function(){ return document.querySelector('[data-tick="' + id + '"]'); }, click:true, run:function(){
+      if(!State.cart.some(function(i){ return i.productId === id; })) addToCart(id);
+      if(x.qty > 1) setCartQty(id, x.qty);
+    }, wait:350 });
+  });
+  steps.push({ say:'Opening the cart', find:function(){ return document.getElementById('openCartBtn'); }, click:true, wait:600 });
+  if(pay){
+    steps.push({ say:'Tapping Charge', find:function(){ return document.getElementById('chargeBtn'); }, click:true, wait:600 });
+    steps.push({ say:'Choosing ' + pay, find:function(){ return document.querySelector('[data-pm="' + pay + '"]'); }, click:true, wait:500 });
+    steps.push({ say:'Confirming the sale', find:function(){ return document.getElementById('confirmChargeBtn'); }, click:true, wait:900 });
+  }
+  return steps;
+}
 /* ---- voice: speak a command, hear the answer; voice notes are longer talking sent when you stop ---- */
 function agSpeakOn(){ try{ return JSON.parse(localStorage.getItem(AI_KEY) || '{}').speak === true; }catch(e){ return false; } }
 function agSpeakSupported(){ return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
@@ -27359,6 +27421,7 @@ function openAgentSheet(){
     '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('I am') + ' <b>Blaze</b>,<br>' + tr('your Pesa AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div></div></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
+    '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
     ((voiceSupported() || agSpeakSupported()) ? '<div class="ag-vrow">' + (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') + (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') + '</div>' : '') +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
     docChoiceHtml(DOC_QUICK) +
@@ -27378,7 +27441,7 @@ function openAgentSheet(){
   var ov = openSheet(html);
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page'); ov.classList.add('ag-dock');
   var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
-  function go(r){ closeModal(); if(r.run){ setTimeout(r.run, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
+  function go(r){ closeModal(); if(!r.run && r.page && agWatchOn() && !_watch.busy){ agWatchRun([{ say:'Opening ' + (r.label ? String(r.label).replace(/^Open\s+/, '') : 'the page'), run:function(){ handleDrawerAction(r.page); }, wait:700 }]); return; } if(r.run){ setTimeout(r.run, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
   function show(q, r){
     var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
       (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
@@ -27438,6 +27501,7 @@ function openAgentSheet(){
   inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(inp.value); } });
   var mic = ov.querySelector('#agMic'); if(mic) mic.addEventListener('click', function(){ _agent.byVoice = true; startVoiceSearch(mic, ask); });
   var vn = ov.querySelector('#agNote'); if(vn) vn.addEventListener('click', function(){ agVoiceNote(vn, function(t){ _agent.byVoice = true; ask(t); }); });
+  var wt = ov.querySelector('#agWatch'); if(wt) wt.addEventListener('change', function(){ aiSave({ watch:wt.checked }); toast(tr(wt.checked ? 'Blaze will show what it is doing on the screen.' : 'Blaze will work quietly.')); });
   var spk = ov.querySelector('#agSpeak'); if(spk) spk.addEventListener('change', function(){ aiSave({ speak:spk.checked }); if(!spk.checked) agSpeakStop(); else agSpeak(tr('Blaze will read answers aloud.')); });
   ov.querySelector('#agClose').addEventListener('click', agSpeakStop);
   ov.querySelectorAll('[data-ag-t]').forEach(function(b){ b.addEventListener('click', function(){ ask(AGENT_TILES[+b.getAttribute('data-ag-t')][2]); }); });
