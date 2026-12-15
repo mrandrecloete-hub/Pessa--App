@@ -20960,7 +20960,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.344';
+var APP_VERSION = '2026.10.345';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21278,6 +21278,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.345', items:[
+    'Pesa Ad Maker: Blaze makes adverts, posters and social posts for the Pesa app from the app screens on the Pesa website (square post, story, A4 poster, Facebook banner), with a ready caption to copy. Ask: make an advert for Pesa'
+  ]},
   { v:'2026.10.344', items:[
     'Pesa and Blaze double check figures before a preview: lines against totals, tax figures, split payments, and the books and VAT checks, shown above the preview. The owner then confirms (Confirm anyway if a problem was found). Lists Blaze fetches are checked too',
     'Blaze can set your own name and phone number (not your PIN or password)',
@@ -26388,6 +26391,132 @@ function docStudioRequest(t){
   }
   return null;
 }
+
+/* ============================== PESA AD MAKER: adverts, posters and social posts for the Pesa app, built from the website slides ==============================
+ * The phone pictures are the screens already on the Pesa website (site/img). Everything is drawn on this device. The words are plain and
+ * factual: no prices are invented, nothing says Pesa is approved, accredited or fully secure. The owner reads it before posting. */
+var ST_AD_SCREENS = [
+  ['ph-03_dashboard', 'Dashboard', 'Know what your shop earned today.', ['Sales, stock and profit in one app', 'Phone, tablet and computer', 'Made in Namibia'], /dashboard|overview|earned/],
+  ['ph-04_sell', 'Selling', 'Sell in seconds.', ['Tap a product or scan it', 'Cash, card, mobile wallet or credit', 'Receipt by print, email or WhatsApp'], /\b(?:sell|selling|till|sale|sales)\b/],
+  ['ph-06_cart', 'Cart', 'Every sale worked out for you.', ['Change worked out', 'Discounts at the till', 'Split payments'], /\b(?:cart|basket)\b/],
+  ['ph-07_charge', 'Charge', 'Take the payment. Done.', ['Cash, card, wallet or credit', 'Receipt in one tap', 'Works even when the internet drops'], /\b(?:charge|payment|pay)\b/],
+  ['ph-08_stock', 'Stock', 'Stock that counts itself.', ['Every sale lowers stock', 'Low stock warnings', 'A suggested reorder list'], /\b(?:stock|inventory)\b/],
+  ['ph-19_stock_expiry', 'Expiry', 'Keep an eye on expiry dates.', ['Expiry dates in one place', 'A suggested reorder list', 'Wastage records'], /expir/],
+  ['ph-10_credit', 'Credit', 'Know who owes you.', ['A balance for every customer', 'Part payments and credit limits', 'Remind on WhatsApp in one tap'], /\b(?:credit|owe|owing)\b/],
+  ['ph-20_debtors', 'Debtors', 'Chase debts the easy way.', ['Debts grouped by age', 'Reminders in one tap', 'Download the list'], /\bdebt/],
+  ['ph-17_end_of_day', 'End of day', 'Close your day with confidence.', ['Takings and cash at a glance', 'Top sellers', 'A summary you can send'], /end of day|close|takings/],
+  ['ph-33_accountant', 'Books', 'Your books, sorted.', ['Trial balance and profit and loss', 'Download as PDF or CSV', 'Made to hand to your accountant'], /\b(?:books?|accountant|accounts|profit)\b/],
+  ['ph-34_vat', 'VAT', 'VAT working made easier.', ['A VAT working summary for your accountant', 'Rates and history kept', 'Tax wording is to be confirmed with the relevant authorities'], /vat|tax/],
+  ['ph-40_staff_performance', 'Team', 'See who sold what.', ['Own PIN for every person', 'Sales per person', 'Bonus goals'], /\b(?:staff|team|employees?|cashiers?)\b/],
+  ['ph-43_branch_dashboard', 'Branches', 'From one counter to many branches.', ['Branch dashboard', 'Stock transfers between branches', 'One owner view'], /branch/],
+  ['ph-45_channels', 'Online', 'Sell online too.', ['A customer order page', 'Orders read into the cart', 'Your price list, always current'], /online|channel|shop page|order page/]
+];
+var ST_AD_FORMATS = { square:{ w:1080, h:1080, name:'Square post' }, story:{ w:1080, h:1920, name:'Story' }, poster:{ w:1240, h:1754, name:'A4 poster' }, banner:{ w:1200, h:628, name:'Facebook banner' } };
+var _stAdImgs = {};
+function stAdImage(url){
+  return new Promise(function(resolve){
+    if(_stAdImgs[url]) return resolve(_stAdImgs[url] === 'x' ? null : _stAdImgs[url]);
+    var im = new Image(); im.onload = function(){ _stAdImgs[url] = im; resolve(im); }; im.onerror = function(){ _stAdImgs[url] = 'x'; resolve(null); }; im.src = url;
+  });
+}
+function stAdRound(x, a, b, w, h, r){ x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+/* f = { fmt, headline, sub, bullets[], cta, site, contact }, shot / icon / qr are loaded images or null */
+function stAdTemplate(f, shot, icon, qr){
+  var F = ST_AD_FORMATS[f.fmt] || ST_AD_FORMATS.square, W = F.w, H = F.h, c = stNewCanvas(W, H), x = c.getContext('2d'), wide = W >= H;
+  var g = x.createLinearGradient(0, 0, W * 0.3, H); g.addColorStop(0, '#0F8A66'); g.addColorStop(0.55, '#0B5D46'); g.addColorStop(1, '#03281D'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.globalAlpha = 0.16; x.fillStyle = '#F2B529'; x.beginPath(); x.arc(wide ? W * 0.82 : W * 0.85, wide ? H * 0.2 : H * 0.62, Math.min(W, H) * 0.42, 0, 7); x.fill(); x.globalAlpha = 0.08; x.fillStyle = '#fff'; x.beginPath(); x.arc(W * 0.05, H * 0.95, Math.min(W, H) * 0.38, 0, 7); x.fill(); x.globalAlpha = 1;
+  var m = Math.round(Math.min(W, H) * 0.06), tw = wide ? W * 0.5 - m : W - m * 2, tx = m, y = m;
+  var ih = Math.round(Math.min(W, H) * (wide ? 0.11 : 0.07));
+  if(icon){ stAdRound(x, tx, y, ih, ih, ih * 0.22); x.save(); x.clip(); x.drawImage(icon, tx, y, ih, ih); x.restore(); }
+  x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.font = '900 ' + Math.round(ih * 0.62) + 'px system-ui, Arial, sans-serif'; x.fillText('Pesa', tx + (icon ? ih * 1.25 : 0), y + ih * 0.52);
+  y += ih + m * 0.7;
+  var hp = Math.round(Math.min(W, H) * (wide ? 0.085 : 0.078)), lines;
+  for(; hp > 30; hp -= 3){ x.font = '900 ' + hp + 'px system-ui, Arial, sans-serif'; lines = stWrap(x, f.headline, tw); if(lines.length <= (wide ? 4 : 3)) break; }
+  x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; lines.forEach(function(l, i){ x.fillText(l, tx, y + hp * (i + 0.9)); }); y += hp * (lines.length + 0.25);
+  if(f.sub){ var sp = Math.round(hp * 0.42); x.font = '700 ' + sp + 'px system-ui, Arial, sans-serif'; x.fillStyle = '#F2B529'; stWrap(x, f.sub, tw).slice(0, 2).forEach(function(l, i){ x.fillText(l, tx, y + sp * (i + 1)); }); y += sp * 2.1; }
+  // bottom block first (button, website, contact), then the points above it, then the phone in the space that is left
+  var cb = Math.round(Math.min(W, H) * (f.fmt === 'banner' ? 0.085 : 0.062)), cty = H - m * 0.9 - cb * 2.15, cx = tx;
+  var bl = (f.bullets || []).filter(Boolean).slice(0, 3), by = y + hp * 0.2, bs = Math.round(hp * 0.46), wrapped, bulletsH;
+  for(; bs >= 18; bs -= 2){
+    x.font = '600 ' + bs + 'px system-ui, Arial, sans-serif'; bulletsH = 0;
+    wrapped = bl.map(function(b2){ var w = stWrap(x, b2, tw - bs * 1.6); bulletsH += w.length * bs * 1.25 + bs * 0.5; return w; });
+    if(by + bulletsH <= cty - m * 0.35) break;
+  }
+  wrapped.forEach(function(w, i){
+    x.fillStyle = '#F2B529'; x.beginPath(); x.arc(tx + bs * 0.45, by + bs * 0.62, bs * 0.42, 0, 7); x.fill(); x.strokeStyle = '#0B5D46'; x.lineWidth = Math.max(3, bs * 0.12); x.beginPath(); x.moveTo(tx + bs * 0.27, by + bs * 0.62); x.lineTo(tx + bs * 0.4, by + bs * 0.77); x.lineTo(tx + bs * 0.65, by + bs * 0.45); x.stroke();
+    x.fillStyle = '#fff'; x.font = '600 ' + bs + 'px system-ui, Arial, sans-serif'; x.textBaseline = 'alphabetic'; w.forEach(function(l, j){ x.fillText(l, tx + bs * 1.3, by + bs * (j + 1) * 1.15 - bs * 0.1); }); by += w.length * bs * 1.25 + bs * 0.5;
+  });
+  // the phone
+  var qs = (f.fmt === 'banner') ? 0 : Math.round(Math.min(W, H) * 0.13), ph, pw, px, py;
+  if(wide){ py = m * 0.8; ph = (qs ? H - m * 0.9 - qs - 24 : H - m * 1.8) - py; }
+  else { var top2 = by + m * 0.3, bot2 = cty - m * 0.5; ph = Math.min(H * 0.52, bot2 - top2); py = top2 + (bot2 - top2 - ph) / 2; }
+  pw = shot ? ph * shot.width / shot.height : ph * 0.5; px = wide ? W - pw - m * 0.9 : (W - pw) / 2;
+  if(shot){ x.save(); x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = Math.round(ph * 0.05); x.shadowOffsetY = Math.round(ph * 0.02); x.drawImage(shot, px, py, pw, ph); x.restore(); }
+  else { x.save(); x.fillStyle = 'rgba(255,255,255,0.12)'; stAdRound(x, px, py, pw, ph, pw * 0.1); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '700 ' + Math.round(pw * 0.08) + 'px system-ui, Arial, sans-serif'; x.fillText('Pesa', px + pw / 2, py + ph / 2); x.restore(); }
+  // call to action, contact and the QR code
+  x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '900 ' + Math.round(cb * 0.5) + 'px system-ui, Arial, sans-serif';
+  var ctaTxt = f.cta || 'Start with Pesa', cw = x.measureText(ctaTxt).width + cb * 0.9;
+  x.fillStyle = '#F2B529'; stAdRound(x, cx, cty, cw, cb, cb / 2); x.fill(); x.fillStyle = '#10261D'; x.fillText(ctaTxt, cx + cb * 0.45, cty + cb / 2 + 2);
+  var lines2 = [f.site, f.contact].filter(Boolean), ls = Math.round(cb * 0.36); x.fillStyle = '#E6F4EE'; x.font = '600 ' + ls + 'px system-ui, Arial, sans-serif';
+  lines2.forEach(function(l, i){ x.fillText(l, cx, cty + cb + ls * (i + 1.1) + 6); });
+  if(qr && qs){ var qx = W - m - qs, qy = H - m * 0.9 - qs; x.fillStyle = '#fff'; stAdRound(x, qx - 8, qy - 8, qs + 16, qs + 16, 12); x.fill(); x.drawImage(qr, qx, qy, qs, qs); }
+  x.fillStyle = 'rgba(255,255,255,0.7)'; x.textAlign = 'center'; x.font = '600 ' + Math.round(Math.min(W, H) * 0.021) + 'px system-ui, Arial, sans-serif'; x.fillText(tr('Your Mula, Your Pride') + '  ·  Mula Pride Technologies, Namibia', W / 2, H - m * 0.35);
+  return c;
+}
+function stAdCaption(f){
+  var l = [f.headline, ''].concat((f.bullets || []).filter(Boolean).map(function(b){ return '• ' + b; }));
+  l.push('', (f.cta || 'Start with Pesa') + (f.site ? ': ' + f.site : ''), f.contact ? 'WhatsApp: ' + f.contact : '', '', 'Pesa, your Mula, your pride.', '#Pesa #Namibia #SmallBusiness #RetailApp #Windhoek');
+  return l.filter(function(x, i){ return x !== '' || (l[i - 1] !== ''); }).join('\n');
+}
+function openAdSheet(opts){
+  opts = opts || {};
+  var idx = Math.max(0, ST_AD_SCREENS.findIndex(function(s){ return s[0] === opts.screen; })), fmt = ST_AD_FORMATS[opts.fmt] ? opts.fmt : 'square';
+  var site = String(PESA_PUBLIC_URL || '').replace(/^https?:\/\//, '').replace(/\/$/, ''), contact = '+264 83 676 8512';
+  var S = { cv:null };
+  var sel = function(id, list, cur){ return '<select id="' + id + '" class="input" style="flex:1;min-width:0;">' + list.map(function(o){ return '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(tr(o[1])) + '</option>'; }).join('') + '</select>'; };
+  var fld = function(id, label, val){ return '<div class="field"><label>' + tr(label) + '</label><input id="' + id + '" type="text" autocomplete="off" value="' + esc(val || '') + '"></div>'; };
+  var btn = function(id, label, cls){ return '<button class="btn ' + (cls || 'btn-ghost') + '" id="' + id + '" type="button" style="flex:1;min-width:120px;">' + esc(tr(label)) + '</button>'; };
+  var html = '<div class="sheet-head"><h2>' + tr('Pesa Ad Maker') + '</h2></div>' +
+    '<div class="banner" style="display:block;">' + tr('Adverts, posters and social posts for the Pesa app, made from the app screens on the Pesa website. Read the words before you post. Do not add claims you cannot prove.') + '</div>' +
+    '<div style="text-align:center;margin:8px 0;"><canvas id="adCv" style="max-width:100%;max-height:50vh;border-radius:8px;background:#0B5D46;"></canvas></div>' +
+    '<div style="display:flex;gap:6px;margin:6px 0;">' + sel('adScreen', ST_AD_SCREENS.map(function(s, i){ return [i, s[1]]; }), idx) + sel('adFmt', Object.keys(ST_AD_FORMATS).map(function(k){ return [k, ST_AD_FORMATS[k].name]; }), fmt) + '</div>' +
+    fld('adHead', 'Headline', ST_AD_SCREENS[idx][2]) + fld('adSub', 'Line under the headline', 'Your Mula, Your Pride.') +
+    fld('adB1', 'Point one', ST_AD_SCREENS[idx][3][0]) + fld('adB2', 'Point two', ST_AD_SCREENS[idx][3][1]) + fld('adB3', 'Point three', ST_AD_SCREENS[idx][3][2]) +
+    fld('adCta', 'Button words', 'Start with Pesa') + fld('adSite', 'Website', site) + fld('adContact', 'WhatsApp or phone', contact) +
+    '<div class="field"><label>' + tr('Caption for the post') + '</label><textarea id="adCap" rows="7" style="width:100%;"></textarea></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;">' + btn('adPng', 'Download picture', 'btn-primary') + btn('adShare', 'Share') + btn('adCopy', 'Copy caption') + btn('adNext', 'Next screen') + '</div>' +
+    '<div id="adMsg" class="note" style="min-height:20px;"></div><div class="actions"><button class="btn btn-ghost btn-block" id="adX" type="button">' + tr('Close') + '</button></div>';
+  var ov = openSheet(html), $ = function(id){ return ov.querySelector('#' + id); }, tok = 0;
+  function vals(){ return { fmt:$('adFmt').value, headline:$('adHead').value, sub:$('adSub').value, bullets:[$('adB1').value, $('adB2').value, $('adB3').value], cta:$('adCta').value, site:$('adSite').value, contact:$('adContact').value }; }
+  function draw(){
+    var my = ++tok, f = vals(), sc = ST_AD_SCREENS[parseInt($('adScreen').value, 10) || 0];
+    Promise.all([stAdImage(new URL('site/img/' + sc[0] + '.webp', location.href).href), stAdImage(new URL('icon-192.png', location.href).href), stAdImage(new URL('site/img/qr-app.svg', location.href).href)]).then(function(im){
+      if(my !== tok) return; S.cv = stAdTemplate(f, im[0], im[1], im[2]); var cv = $('adCv'); cv.width = S.cv.width; cv.height = S.cv.height; cv.getContext('2d').drawImage(S.cv, 0, 0);
+      $('adCap').value = stAdCaption(f);
+    });
+  }
+  function fill(){ var sc = ST_AD_SCREENS[parseInt($('adScreen').value, 10) || 0]; $('adHead').value = sc[2]; $('adB1').value = sc[3][0]; $('adB2').value = sc[3][1]; $('adB3').value = sc[3][2]; draw(); }
+  $('adScreen').addEventListener('change', fill); $('adFmt').addEventListener('change', draw);
+  ['adHead', 'adSub', 'adB1', 'adB2', 'adB3', 'adCta', 'adSite', 'adContact'].forEach(function(id){ $(id).addEventListener('input', function(){ var my = ++tok; setTimeout(function(){ if(my === tok) draw(); }, 250); }); });
+  $('adNext').addEventListener('click', function(){ $('adScreen').value = String(((parseInt($('adScreen').value, 10) || 0) + 1) % ST_AD_SCREENS.length); fill(); });
+  $('adPng').addEventListener('click', function(){ if(!S.cv) return; S.cv.toBlob(function(b){ if(!b) return; saveBlobFile('pesa-ad-' + $('adFmt').value + '-' + todayKey() + '.png', b).then(function(ok){ if(ok) toast(tr('Saved')); }); }, 'image/png'); });
+  $('adShare').addEventListener('click', function(){ if(!S.cv) return; S.cv.toBlob(function(b){ try{ var file = new File([b], 'pesa-ad.png', { type:'image/png' }); if(navigator.canShare && navigator.canShare({ files:[file] })){ navigator.share({ files:[file], text:$('adCap').value }).catch(function(){}); return; } }catch(e){} $('adMsg').textContent = tr('Sharing is not available here. Use Download picture instead.'); }, 'image/png'); });
+  $('adCopy').addEventListener('click', function(){ copyText($('adCap').value, tr('Caption copied')); });
+  $('adX').addEventListener('click', closeModal);
+  draw();
+}
+/* "make an advert for Pesa", "Pesa poster about the stock screen", "story ad for the Pesa app" */
+function docAdRequest(t){
+  var q = String(t || '').trim().replace(/[?!.]+$/, ''), l = q.toLowerCase();
+  if(/^(how|where|what|why|when|can i|explain|tell me|show me how)\b/.test(l)) return null;
+  var verb = /\b(make|create|design|do|prepare|generate|build|produce|write|i need|i want|give me)\b|^(?:advertise|market|promote|marketing|advert|ad|poster|flyer|banner|promo)\b/.test(l);
+  var kindRe = /\b(adverts?|ads?|advertisement|advertising|poster|flyer|flier|marketing|promo(?:tion|tional)?|banner|social media|facebook|instagram|whatsapp status|tiktok|story|stories|campaign)\b/;
+  var about = /\b(pesa|the app|our app|my app)\b/.test(l) && !/\b(for|of) (?:the |my |a |an )?(?!pesa|app|our)(?:product|item|bread|milk)\b/.test(l);
+  if(!(verb && kindRe.test(l) && about) && !/^(advertise|market|promote)\s+(pesa|the app|our app)\b/.test(l)) return null;
+  var fmt = /\b(story|stories|status|tiktok|reel)\b/.test(l) ? 'story' : /\b(poster|flyer|flier|print|a4)\b/.test(l) ? 'poster' : /\b(banner|facebook ad|cover|landscape|wide)\b/.test(l) ? 'banner' : 'square';
+  var screen = ''; ST_AD_SCREENS.forEach(function(s){ if(!screen && s[4].test(l)) screen = s[0]; });
+  return { text:'Opening the Pesa Ad Maker: ' + ST_AD_FORMATS[fmt].name + (screen ? ' about the ' + ST_AD_SCREENS.filter(function(s){ return s[0] === screen; })[0][1].toLowerCase() + ' screen' : '') + '. Change any word, pick another screen or size, then download or share it. A caption is ready to copy.', open:true, run:function(){ openAdSheet({ fmt:fmt, screen:screen }); } };
+}
 /*STUDIO:END*/
 /*DOCSAI:START (generated by tools/embed_block.py from tools/docs_ai.js, edit that file instead)*/
 /* ============================== DOCUMENTS FROM THE ASSISTANT ==============================
@@ -26970,6 +27099,7 @@ function docsAiParse(raw){
   var ft = docFetchRequest(t); if(ft) return ft;
   var ac = docActionRequest(t); if(ac) return ac;
   var dd = docAttachedRequest(t); if(dd) return dd;
+  var adr = docAdRequest(t); if(adr) return adr;
   var stu = docStudioRequest(t);
   if(stu) return stu;
   var goTo = docGoRequest(t.toLowerCase());
@@ -27097,7 +27227,7 @@ function docStockImportRequest(q){
 /* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
 var DOC_QUICK = [
   ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
-  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Demo stock', 'add 100 demo products'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Demo stock', 'add 100 demo products'], ['Make an advert', 'make an advert for Pesa'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
 ];
 function docChoiceHtml(list){
   return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';

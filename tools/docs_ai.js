@@ -578,6 +578,7 @@ function docsAiParse(raw){
   var ft = docFetchRequest(t); if(ft) return ft;
   var ac = docActionRequest(t); if(ac) return ac;
   var dd = docAttachedRequest(t); if(dd) return dd;
+  var adr = docAdRequest(t); if(adr) return adr;
   var stu = docStudioRequest(t);
   if(stu) return stu;
   var goTo = docGoRequest(t.toLowerCase());
@@ -705,7 +706,7 @@ function docStockImportRequest(q){
 /* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
 var DOC_QUICK = [
   ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
-  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Demo stock', 'add 100 demo products'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Demo stock', 'add 100 demo products'], ['Make an advert', 'make an advert for Pesa'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
 ];
 function docChoiceHtml(list){
   return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';
