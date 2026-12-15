@@ -273,7 +273,7 @@ function docFetchRequest(raw){
 
 /* ---- Blaze learns: facts, product nicknames, corrections and the questions it could not answer. This is memory, not new model weights. ---- */
 var _dlLastQ = '';
-function dlMem(){ var m = (State.settings && State.settings.blazeMem) || {}; return { facts:(m.facts || []).slice(), alias:Object.assign({}, m.alias || {}), unknown:(m.unknown || []).slice(), fixes:(m.fixes || []).slice(), todo:(m.todo || []).slice(), bdays:Object.assign({}, m.bdays || {}) }; }
+function dlMem(){ var m = (State.settings && State.settings.blazeMem) || {}; return { facts:(m.facts || []).slice(), alias:Object.assign({}, m.alias || {}), unknown:(m.unknown || []).slice(), fixes:(m.fixes || []).slice(), todo:(m.todo || []).slice(), bdays:Object.assign({}, m.bdays || {}), macros:Object.assign({}, m.macros || {}) }; }
 function dlSave(m){ m.facts = m.facts.slice(-60); m.unknown = m.unknown.slice(-100); m.fixes = m.fixes.slice(-60); m.todo = (m.todo || []).slice(-80); State.settings = Object.assign({}, State.settings, { blazeMem:m }); try{ refs.settings.set(State.settings); }catch(e){} }
 function dlNorm(q){ return String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 /** "when I say coke I mean Coca Cola 500ml": swap the nickname for the product name before Blaze reads the line */
@@ -391,7 +391,10 @@ function dgTop(list){
 }
 function dgMoney(x){ return fmtMoney(Math.round((Number(x) || 0) * 100) / 100); }
 function dgPct(a, b){ if(!(b > 0)) return a > 0 ? 'up from nothing' : 'no change'; var p = Math.round((a - b) / b * 100); return p === 0 ? 'the same' : (p > 0 ? 'up ' + p + '%' : 'down ' + Math.abs(p) + '%'); }
-function docRemindersDue(){ var t = todayKey(); return (dlMem().todo || []).filter(function(x){ return !x.done && x.due && x.due <= t; }); }
+var DR_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+function docRepeatHits(x){ var wd = new Date().getDay(); return x.repeat === 'daily' || (x.repeat === 'weekdays' && wd >= 1 && wd <= 5) || String(x.repeat) === String(wd); }
+function docRemindersDue(){ var t = todayKey(); return (dlMem().todo || []).filter(function(x){ if(x.done) return false; if(x.repeat !== undefined && x.repeat !== '') return docRepeatHits(x) && x.last !== t; return x.due && x.due <= t; }); }
+function docRepeatLabel(x){ return x.repeat === 'daily' ? 'every day' : x.repeat === 'weekdays' ? 'every weekday' : 'every ' + DR_DAYS[+x.repeat]; }
 function docBriefRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim();
   if(!/^(?:good (?:morning|afternoon|evening)|brief me|give me (?:a |my |the )?(?:brief|briefing|update|summary|rundown)|(?:daily|morning|evening) (?:brief|briefing)|how(?:'s| is) (?:the shop|business|my shop|my business|today|it going)|update me|what(?:'s| is) happening|catch me up|the rundown)(?:\s+blaze)?$/.test(q)) return null;
@@ -455,6 +458,11 @@ function docRemindDate(w){
 }
 function docRemindRequest(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = t.toLowerCase(), m;
+  if((m = t.match(/^(?:please\s+)?remind me every\s+(day|morning|evening|weekday|weekdays|sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?\s+(?:to |about |that )?(.{3,160})$/i)) || (m = t.match(/^(?:please\s+)?(?:every|each)\s+(day|morning|evening|weekday|weekdays|sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?\s*,?\s*remind me (?:to |about |that )?(.{3,160})$/i))){
+    var wk = m[1].toLowerCase(), rep = /^(day|morning|evening)$/.test(wk) ? 'daily' : /^weekdays?$/.test(wk) ? 'weekdays' : String(DR_DAYS.indexOf(wk)), what2 = m[2].trim();
+    var mem2 = dlMem(); mem2.todo.push({ t:what2, due:todayKey(), repeat:rep, last:'', done:false, at:new Date().toISOString() }); dlSave(mem2);
+    return { text:'I will remind you to ' + what2 + ' ' + docRepeatLabel({ repeat:rep }) + '. Say: done with ' + what2.split(' ').slice(0, 3).join(' ') + ' to tick it off for today, or clear reminders to remove it.' };
+  }
   if((m = t.match(/^(?:please\s+)?remind me (?:to |about |that )?(.{3,160})$/i))){
     var body = m[1], when = /\b(today|tomorrow|next week|in \d{1,2} days?|\d{4}-\d{2}-\d{2}|(?:on |next )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))\b/i.exec(body);
     var due = docRemindDate(body.toLowerCase()), what = body.replace(/\s*\b(?:today|tomorrow|next week|in \d{1,2} days?|\d{4}-\d{2}-\d{2}|(?:on |next )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))\b\s*/ig, ' ').replace(/\s+/g, ' ').trim();
@@ -463,13 +471,13 @@ function docRemindRequest(raw){
     return { text:'I will remind you to ' + what + (when ? ' on ' + due + '.' : ' today.') + ' I will bring it up when I speak to you, and in the briefing.' };
   }
   if(/^(?:what(?:'s| is| are) )?(?:my |the )?(?:reminders?|to ?do(?: list)?|tasks?)(?: (?:list|for today))?$|^show (?:my )?(?:reminders?|to ?do(?: list)?)$/.test(q)){
-    var ls = dlMem().todo.filter(function(x){ return !x.done; }).sort(function(a, b){ return String(a.due).localeCompare(String(b.due)); });
-    return { text:ls.length ? 'You have ' + ls.length + ' reminder(s).' : 'You have no reminders. Say: remind me to order bread tomorrow.', lines:ls.slice(0, 8).map(function(x){ return x.due + ': ' + x.t; }) };
+    var ls = dlMem().todo.filter(function(x){ return !x.done; }).sort(function(a, b){ return String(a.due || '').localeCompare(String(b.due || '')); });
+    return { text:ls.length ? 'You have ' + ls.length + ' reminder(s).' : 'You have no reminders. Say: remind me to order bread tomorrow.', lines:ls.slice(0, 8).map(function(x){ return (x.repeat !== undefined && x.repeat !== '' ? docRepeatLabel(x) : x.due) + ': ' + x.t; }) };
   }
   if((m = t.match(/^(?:done with|finished|completed|tick off|clear|remove|delete)\s+(?:the\s+)?(?:reminder\s+)?(?:about\s+|to\s+)?(.{3,100})$/i)) && !/^(?:the |my )?(?:cart|sale|reminders?|all)\b/i.test(m[1])){
     var key = dlNorm(m[1]), mm = dlMem(), hit = mm.todo.filter(function(x){ return !x.done && dlNorm(x.t).indexOf(key) > -1; });
     if(!hit.length) return null;
-    return { text:'Mark ' + hit.length + ' reminder(s) as done: ' + hit.map(function(x){ return x.t; }).join('; ') + '?', confirm:function(){ var z = dlMem(); z.todo.forEach(function(x){ if(!x.done && dlNorm(x.t).indexOf(key) > -1) x.done = true; }); dlSave(z); return 'Marked as done.'; } };
+    return { text:'Mark ' + hit.length + ' reminder(s) as done: ' + hit.map(function(x){ return x.t; }).join('; ') + '?', confirm:function(){ var z = dlMem(); z.todo.forEach(function(x){ if(!x.done && dlNorm(x.t).indexOf(key) > -1) if(x.repeat !== undefined && x.repeat !== '') x.last = todayKey(); else x.done = true; }); dlSave(z); return 'Marked as done.'; } };
   }
   if(/^(?:clear|remove|delete) (?:all )?(?:my )?reminders$/.test(q)){
     var cnt = dlMem().todo.filter(function(x){ return !x.done; }).length; if(!cnt) return { text:'You have no reminders.' };
@@ -900,6 +908,35 @@ function docPlanRequest(raw){
   return { text:'Here is your plan, most important first.', lines:steps.slice(0, 8).map(function(x, i){ return (i + 1) + '. ' + x; }) };
 }
 
+/* ---- Teach Blaze a routine: "when I say close up, do end of day then chase debtors". Read only steps run and show their answers; steps that
+ * change something are listed for the owner to say and confirm one by one, so a routine can never change data by itself. ---- */
+function docMacroRequest(raw, depth){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = dlNorm(t), m;
+  if((m = t.match(/^(?:please\s+)?(?:(?:teach|learn|remember|save)(?: blaze| this| a routine)?[:,]?\s*)?(?:a routine\s*:?\s*)?when i say\s+["“']?(.{2,40}?)["”']?\s*[,:]?\s*(?:you |blaze )?(?:do|run|show|give me|tell me)\s+(.{3,300})$/i)) || (m = t.match(/^(?:please\s+)?(?:make|create|add)(?: a| me a)? routine(?: called| named)?\s+["“']?(.{2,40}?)["”']?\s*(?:that does|to do|:|with)\s+(.{3,300})$/i))){
+    var name = dlNorm(m[1]), steps = m[2].split(/\s*(?:,\s*then|\bthen\b|;|,|\band then\b)\s*/i).map(function(x){ return x.trim().replace(/[.]+$/, ''); }).filter(Boolean).slice(0, 6);
+    if(!name || !steps.length) return null;
+    if(/^(?:yes|no|ok|okay|stop|cancel|undo|done|hello|hi|hey|help)$/.test(name)) return { text:'That word is too common to use as a routine name. Pick something like: close up, monday check.' };
+    var bad = steps.filter(function(x){ return /^(?:log ?out|sign ?out|delete|erase|clear (?:all|sales)|wipe|reset|remove)\b/i.test(x); }); if(bad.length) return { text:'A routine cannot include "' + bad[0] + '". Logging out and deleting always need you to ask for them yourself.' };
+    return { text:'Teach me the routine "' + name + '": ' + steps.join(', then ') + '?', confirmLabel:'Save routine', confirm:function(){ var mm = dlMem(); mm.macros[name] = steps; dlSave(mm); return 'Learned. Say "' + name + '" and I will run it.'; } };
+  }
+  if(/^(?:what|which) routines? (?:do you know|have i taught you|are saved)$|^(?:my )?routines$|^list (?:my )?routines$/.test(q)){ var ks = Object.keys(dlMem().macros || {}); return { text:ks.length ? 'I know ' + ks.length + ' routine(s).' : 'You have not taught me any routines. Say: when I say close up, do end of day then chase debtors.', lines:ks.map(function(k){ return k + ': ' + dlMem().macros[k].join(', then '); }) }; }
+  if((m = t.match(/^(?:forget|delete|remove) (?:the )?routine\s+["“']?(.{2,40}?)["”']?$/i))){ var nm = dlNorm(m[1]); if(!dlMem().macros[nm]) return { text:'I do not know a routine called ' + nm + '.' }; return { text:'Forget the routine "' + nm + '"?', confirm:function(){ var mm = dlMem(); delete mm.macros[nm]; dlSave(mm); return 'Forgotten.'; } }; }
+  var mac = (dlMem().macros || {})[q.replace(/^(?:run |do |start )(?:the )?(?:routine )?/, '')]; if(!mac || (depth || 0) > 0) return null;
+  var lines = [], pend = [], ran = 0;
+  mac.forEach(function(st){ var r; try{ r = docsAiParse(st, 1); }catch(e){ r = null; } if(!r || /^I did not understand/.test(r.text || '')){ lines.push(st + ': I could not do this step.'); return; }
+    var viewOnly = r.confirm && !r.run && !r.page && !r.go && /^Open (?:to download or print|order list|list|the list)$/.test(r.confirmLabel || '');
+    if((r.confirm && !viewOnly) || r.run || r.page || r.go){ pend.push(st); lines.push(st + ': needs you. Say it and confirm.'); return; }
+    ran++; lines.push(st + ': ' + r.text); (r.lines || []).slice(0, 3).forEach(function(l){ lines.push('   ' + l); }); });
+  return { text:'Routine "' + q + '": ' + ran + ' step(s) done' + (pend.length ? ', ' + pend.length + ' for you to confirm.' : '.'), lines:lines.slice(0, 14) };
+}
+
+function docPlanOpenRequest(raw){
+  var q = dmQ(raw);
+  if(/^(?:please\s+)?(?:speak|read|say|tell me|give me)(?: me)? (?:my |the )?(?:plan|plan for the day|day plan)(?: (?:when|as soon as|after) i (?:open|start|sign in|log in|come in)(?: pesa| the app)?)?$/.test(q) && /when|as soon|after/.test(q)) return { text:'Each day, a few seconds after you sign in, I will say your plan out loud. Your phone may block speech until you have tapped the screen once. Turn on?', confirmLabel:'Turn on', confirm:function(){ try{ localStorage.setItem('pesa_plan_open_v1', '1'); localStorage.removeItem('pesa_plan_open_day'); }catch(e){} return 'Done. Say: stop speaking my plan to turn it off.'; } };
+  if(/^(?:please\s+)?(?:stop|do not|don't|dont|no more|turn off) (?:speaking|reading|saying)?\s*(?:my |the )?(?:plan|day plan)(?: (?:when|as soon as) i (?:open|sign in)(?: pesa)?)?$/.test(q) || /^turn off (?:the )?spoken plan$/.test(q)){ try{ localStorage.removeItem('pesa_plan_open_v1'); }catch(e){} return { text:'Okay. I will not speak the plan when you open Pesa. You can still ask: plan my day.' }; }
+  return null;
+}
+
 function docActionRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, c, p;
   if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
@@ -1086,8 +1123,9 @@ function appHelpAnswer(q){
   return { text:sl.title || best.lesson.title, lines:lines };
 }
 /* returns an assistant reply for a document request, or null when the text is something else */
-function docsAiParse(raw){
+function docsAiParse(raw, depth){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m;
+  var mcr = docMacroRequest(t, depth); if(mcr) return mcr;
   if(!/^(?:remember|learn|note|keep in mind|when i say|forget|unlearn)\b/i.test(t)) t = docApplyAlias(t);
   var lead = '^(?:please\\s+|can you\\s+|could you\\s+)?(?:(?:make|create|prepare|write|draft|generate|print|download|do|give)\\s+)?(?:me\\s+)?(?:(?:a|an|the|new)\\s+)?';
   var re = function(s){ return new RegExp(lead + s, 'i'); };
@@ -1122,6 +1160,7 @@ function docsAiParse(raw){
   var sgr = docSuggestRequest(t); if(sgr) return sgr;
   var fl = docFillRequest(t); if(fl) return fl;
   var tl = docTillRequest(t); if(tl) return tl;
+  var pop = docPlanOpenRequest(t); if(pop) return pop;
   var pln = docPlanRequest(t); if(pln) return pln;
   var sto = docSupplierOwedRequest(t); if(sto) return sto;
   var stm = docStatementRequest(t); if(stm) return stm;

@@ -691,6 +691,21 @@ function hotRun(cmd){
   }
   hotBubble(r.text, r.lines); hotSay('On it. ' + r.text + ((r.lines || []).length ? ' ' + r.lines.slice(0, 3).join('. ') : ''));
 }
+
+/* a spoken plan for the day, once a day, when the owner opens Pesa after signing in (off until asked: "speak my plan when I open Pesa") */
+function planOpenOn(){ try{ return localStorage.getItem('pesa_plan_open_v1') === '1'; }catch(e){ return false; } }
+var _planOpen = { due:0 };
+function planOpenTick(){
+  try{
+    if(!planOpenOn() || hotAuto() || !State.session || document.hidden || !agSpeakSupported()){ _planOpen.due = 0; return; }
+    var k = todayKey(); if(localStorage.getItem('pesa_plan_open_day') === k) return;
+    if(!_planOpen.due){ _planOpen.due = Date.now() + 4000; return; } if(Date.now() < _planOpen.due) return;
+    localStorage.setItem('pesa_plan_open_day', k); _planOpen.due = 0;
+    var r = docPlanRequest('plan my day'); if(!r) return; var txt = r.text + ' ' + (r.lines || []).slice(0, 4).join('. ');
+    hotBubble(r.text, r.lines); hotSay(hotName() + '. ' + txt);
+  }catch(e){}
+}
+setInterval(planOpenTick, 3000);
 setInterval(function(){ try{ hotTick(); }catch(e){} }, 2500);
 try{ document.addEventListener('visibilitychange', function(){ setTimeout(hotTick, 200); }); }catch(e){}
 function openAgentSheet(){
