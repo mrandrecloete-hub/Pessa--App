@@ -1,0 +1,43 @@
+// Hey Blaze: always listening on every screen once signed in, answers out loud, logs out by voice, stops at the sign in screen.
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,300):'')); if(!c) fail++; };
+(async()=>{
+ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await ctx.addInitScript(()=>{
+  window.__hotForce=true; window.__said=[]; window.SpeechSynthesisUtterance=function(t){ this.text=t; };
+  Object.defineProperty(window,'speechSynthesis',{value:{ speak:u=>{ window.__said.push(u.text); setTimeout(()=>u.onend&&u.onend(),40); }, cancel(){}, getVoices(){ return []; } },configurable:true});
+  window.__recs=[]; window.SpeechRecognition=function(){ window.__recs.push(this); this.start=()=>{ this.started=true; }; this.abort=()=>{ this.aborted=true; }; this.stop=()=>{ this.aborted=true; }; };
+ });
+ await require('./biz_boot.js')(p,{demo:true});
+ const hear=t=>p.evaluate(t=>{ const r=window.__recs.filter(x=>!x.aborted).pop(); r.onresult({resultIndex:0,results:[Object.assign([{transcript:t}],{isFinal:true})]}); },t);
+ ck('it is off until the owner turns it on', await p.evaluate(()=>window.__recs.length===0));
+ await p.evaluate(()=>window.__t.openAgentSheet()); await p.waitForSelector('#agHot');
+ ck('the switch is offered with the privacy note', /speech service/.test(await p.textContent('.ag-page')));
+ await p.check('#agHot'); await p.waitForTimeout(600);
+ ck('it listens after the switch is turned on, with a visible dot', await p.evaluate(()=>window.__recs.some(r=>r.started&&!r.aborted)) && !!(await p.$('#hotDot')));
+ await p.evaluate(()=>window.__t.closeModal()); await p.waitForTimeout(300);
+ const n0=await p.evaluate(()=>window.__said.length);
+ await hear('how much did I sell today'); await p.waitForTimeout(300);
+ ck('talk that does not start with Hey Blaze is ignored', (await p.evaluate(()=>window.__said.length))===n0);
+ await hear('Hey Blaze how much did I sell today'); await p.waitForTimeout(1500);
+ let said=await p.evaluate(n=>window.__said.slice(n),n0);
+ ck('Hey Blaze plus a question gets a spoken answer and a bubble', said.length>=1&&said[0].length>3&&!!(await p.$('#hotBub')), said);
+ const n1=await p.evaluate(()=>window.__said.length);
+ await p.waitForTimeout(500); await p.evaluate(()=>window.__t.hotTick&&0);
+ await hear('hey blaze'); await p.waitForTimeout(300);
+ ck('Hey Blaze alone answers Yes and waits for the command', (await p.evaluate(()=>window.__said.slice(-1)[0]))==='Yes?');
+ await p.waitForTimeout(400);
+ await p.evaluate(()=>{ const r=window.__recs.filter(x=>!x.aborted).pop()||{}; }); await p.waitForTimeout(400);
+ await hear('how much did I sell today'); await p.waitForTimeout(1500);
+ ck('the next sentence is taken as the command', (await p.evaluate(()=>window.__said.length))>n1+1);
+ await p.waitForTimeout(300);
+ await hear('hey blaze add customer Zed Voicetest 0811110000'); await p.waitForTimeout(800);
+ ck('a change needs a tap: the bubble has Confirm and nothing is saved yet', !!(await p.$('#hotYes'))&&await p.evaluate(()=>!window.__t.State.customers.some(c=>c.name==='Zed Voicetest')));
+ await p.click('#hotYes'); await p.waitForTimeout(600);
+ ck('tapping Confirm saves it', await p.evaluate(()=>window.__t.State.customers.some(c=>c.name==='Zed Voicetest')));
+ await hear('Hey Blaze log out'); await p.waitForTimeout(1200);
+ ck('Hey Blaze log out signs the account out', await p.evaluate(()=>window.__t.State.session===null));
+ await p.waitForTimeout(3200);
+ ck('it stops listening at the sign in screen and the dot goes away', await p.evaluate(()=>window.__recs.every(r=>r.aborted))&&!(await p.$('#hotDot')));
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();

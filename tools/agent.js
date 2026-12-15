@@ -566,6 +566,104 @@ function agVoiceNote(btn, done){
   rec.onend = function(){ btn._rec = null; btn.classList.remove('rec'); btn.textContent = tr('Voice note'); var t = text.replace(/\s+/g, ' ').trim(); if(t) done(t); };
   try{ rec.start(); }catch(e){ btn._rec = null; btn.classList.remove('rec'); btn.textContent = tr('Voice note'); }
 }
+/* ---- Hey Blaze: optional always listening, like a voice assistant. Off until the owner turns it on. It listens only while someone is signed in,
+ * stops at the sign in screen (so signing in stays PIN only) and answers out loud. Changes still need a tap to confirm. The phone's browser
+ * sends the speech to its speech service while this is on, and the switch says so. */
+var _hot = { rec:null, run:false, awake:0, speaking:false, retry:0, last:'', bub:null, dot:null, t:0 };
+function hotSupported(){ return !!(window.SpeechRecognition || window.webkitSpeechRecognition) && agSpeakSupported(); }
+function hotOn(){ try{ return localStorage.getItem('pesa_hot_v1') === '1'; }catch(e){ return false; } }
+function hotSet(on){ try{ if(on) localStorage.setItem('pesa_hot_v1', '1'); else localStorage.removeItem('pesa_hot_v1'); }catch(e){} hotTick(); }
+function hotAuto(){ try{ return !!navigator.webdriver && !window.__hotForce; }catch(e){ return false; } }
+function hotWanted(){ return hotOn() && hotSupported() && !hotAuto() && !!State.session && !document.hidden; }
+function hotDot(state){
+  var d = _hot.dot;
+  if(!hotOn() || !State.session){ if(d && d.parentNode) d.parentNode.removeChild(d); _hot.dot = null; return; }
+  if(!d){ d = document.createElement('button'); d.type = 'button'; d.id = 'hotDot'; d.setAttribute('aria-label', tr('Hey Blaze is listening. Tap to turn it off.'));
+    d.style.cssText = 'position:fixed;left:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9000;width:30px;height:30px;border-radius:15px;border:1px solid rgba(255,255,255,.5);color:#fff;font-size:15px;line-height:28px;text-align:center;padding:0;cursor:pointer;';
+    d.textContent = '\u{1F3A4}'; d.addEventListener('click', function(){ hotSet(false); hotBubble(tr('Hey Blaze is off.'), null, true); agSpeakStop(); }); document.body.appendChild(d); _hot.dot = d; }
+  d.style.background = state === 'awake' ? '#D99A00' : state === 'listening' ? '#1E8449' : '#6b7280';
+}
+function hotBubble(text, lines, quiet, confirm){
+  var b = _hot.bub; if(b && b.parentNode) b.parentNode.removeChild(b);
+  b = document.createElement('div'); b.id = 'hotBub'; b.setAttribute('role', 'status');
+  b.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(116px + env(safe-area-inset-bottom,0px));z-index:9001;max-width:520px;margin:0 auto;background:#0B2E22;color:#fff;border:1px solid #1E8449;border-radius:14px;padding:10px 12px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.4);';
+  b.innerHTML = '<div style="font-weight:700;white-space:pre-wrap;">' + esc(text) + '</div>' + (lines || []).slice(0, 6).map(function(l){ return '<div style="font-size:12.5px;opacity:.9;">' + esc(l) + '</div>'; }).join('') +
+    (confirm ? '<div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn btn-primary" id="hotYes" style="flex:1;">' + esc(tr(confirm.label || 'Confirm')) + '</button><button type="button" class="btn btn-ghost" id="hotNo" style="flex:1;color:#fff;">' + esc(tr('Cancel')) + '</button></div>' : '');
+  document.body.appendChild(b); _hot.bub = b;
+  function gone(){ if(b.parentNode) b.parentNode.removeChild(b); if(_hot.bub === b) _hot.bub = null; }
+  if(confirm){
+    b.querySelector('#hotYes').addEventListener('click', function(){ this.disabled = true; Promise.resolve().then(function(){ return confirm.run(); }).then(function(msg){ b.firstChild.textContent = msg || tr('Done.'); hotSay(msg || 'Done.'); setTimeout(gone, 3500); }, function(){ b.firstChild.textContent = tr('That did not work. Nothing was changed.'); setTimeout(gone, 3500); }); });
+    b.querySelector('#hotNo').addEventListener('click', function(){ gone(); hotSay('Cancelled.'); });
+  } else setTimeout(gone, quiet ? 3000 : 9000);
+}
+/* speaks, and keeps the ears shut while speaking so Blaze does not hear itself */
+function hotSay(text, then){
+  var t = String(text || '').replace(/https?:\/\/\S+/g, '').replace(/[*_#`]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if(!t || !agSpeakSupported()){ if(then) then(); return; }
+  _hot.speaking = true; hotStop();
+  try{
+    window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t.slice(0, 500)); u.lang = 'en-US'; u.rate = 1; u.pitch = 0.85;
+    try{ var vs = window.speechSynthesis.getVoices() || [], pick = vs.filter(function(v){ return /^en[-_]US/i.test(v.lang) && /male|david|mark|guy|alex|daniel|fred|tom/i.test(v.name) && !/female|zira|samantha/i.test(v.name); })[0] || vs.filter(function(v){ return /^en[-_]US/i.test(v.lang); })[0]; if(pick) u.voice = pick; }catch(e){}
+    var fin = function(){ if(!_hot.speaking) return; _hot.speaking = false; if(then) then(); setTimeout(hotTick, 250); };
+    u.onend = fin; u.onerror = fin; window.speechSynthesis.speak(u); setTimeout(fin, 12000);
+  }catch(e){ _hot.speaking = false; if(then) then(); }
+}
+function hotStop(){ var r = _hot.rec; _hot.rec = null; _hot.run = false; if(r){ try{ r.onend = null; r.onresult = null; r.onerror = null; r.abort ? r.abort() : r.stop(); }catch(e){} } }
+function hotStart(){
+  if(_hot.rec || _hot.speaking) return;
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = new SR();
+  r.lang = ({af:'af-ZA', de:'de-DE'})[State.settings.language] || 'en-ZA'; r.continuous = true; r.interimResults = false;
+  _hot.rec = r; _hot.run = true;
+  r.onresult = function(e){ for(var i = e.resultIndex; i < e.results.length; i++){ if(e.results[i].isFinal){ _hot.retry = 0; try{ hotHear(String(e.results[i][0].transcript || '')); }catch(x){} } } };
+  r.onerror = function(e){
+    var er = e && e.error;
+    if(er === 'not-allowed' || er === 'service-not-allowed'){ hotSet(false); toast(tr('Hey Blaze needs the microphone. Allow it in your browser settings, then turn it on again.')); }
+    else if(er !== 'no-speech' && er !== 'aborted') _hot.retry = Math.min(8, _hot.retry + 1);
+  };
+  r.onend = function(){ if(_hot.rec === r){ _hot.rec = null; _hot.run = false; setTimeout(hotTick, 300 + _hot.retry * 700); } };
+  try{ r.start(); hotDot(Date.now() < _hot.awake ? 'awake' : 'listening'); }catch(e){ _hot.rec = null; _hot.run = false; }
+}
+function hotTick(){
+  hotDot(!hotWanted() ? 'off' : Date.now() < _hot.awake ? 'awake' : 'listening');
+  if(hotWanted()){ if(!_hot.rec && !_hot.speaking) hotStart(); } else if(_hot.rec) hotStop();
+  if(!hotOn() || !State.session){ if(_hot.bub && _hot.bub.parentNode && !State.session) _hot.bub.parentNode.removeChild(_hot.bub); }
+}
+var HOT_WAKE = /\b(?:hey|hi|ok|okay|hello|hallo|yo)?[\s,]*(?:blaze|blays|blase|blazes)\b[\s,.!:-]*(.*)$/i;
+function hotHear(raw){
+  var t = String(raw || '').replace(/\s+/g, ' ').trim(); if(!t) return;
+  var m = t.match(HOT_WAKE), now = Date.now(), cmd = '';
+  if(m){ cmd = m[1].trim(); if(!cmd){ _hot.awake = now + 8000; hotDot('awake'); hotSay('Yes?'); return; } }
+  else if(now < _hot.awake){ cmd = t; }
+  else return;                                       // not for Blaze: ignored and never stored
+  _hot.awake = 0; hotRun(cmd.replace(/[.?!]+$/, ''));
+}
+function hotRun(cmd){
+  var q = cmd.toLowerCase().trim();
+  if(/^(?:please\s+)?(?:log|sign)\s*(?:me\s+)?out(?:\s+(?:of\s+)?(?:my\s+|the\s+)?(?:account|app|pesa))?$|^log\s*off$|^logout$/.test(q)){
+    hotSay('Logging you out. Sign in again with your PIN.', function(){ try{ logoutNow(); }catch(e){} });
+    return;
+  }
+  if(/^(?:stop listening|go to sleep|be quiet|mute|turn off(?: hey blaze)?|that is all|that's all|never mind|cancel)$/.test(q)){
+    if(/never mind|cancel|that is all|that's all/.test(q)){ hotSay('Okay.'); return; }
+    hotSet(false); hotBubble(tr('Hey Blaze is off.'), null, true); hotSay('Okay, I stopped listening.'); return;
+  }
+  var r; try{ r = docSmartParse(cmd); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
+  if(!r.confirm && !r.go && !r.page && !r.run && /^I did not understand/.test(r.text)){
+    if(aiReady()){ docLearnSeen(cmd, 'voice'); hotBubble(tr('Thinking') + '...', null, true); aiAsk(docLearnPrefix() + cmd).then(function(a){ var tx = (a && a.text) || 'I could not find an answer.'; hotBubble(tx, a && a.lines); hotSay(tx); }, function(){ hotBubble(tr('I could not reach Blaze just now.')); hotSay('I could not reach Blaze just now.'); }); return; }
+    r = { text:'I am not sure what you mean. Open Blaze and try the buttons, or say it another way.' };
+  }
+  if(r.run || r.page || r.go){
+    hotBubble(r.text, r.lines, true); hotSay(r.text || 'Opening.', function(){
+      if(r.run){ setTimeout(r.run, 200); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; }
+      if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go);
+    });
+    return;
+  }
+  if(r.confirm){ hotBubble(r.text, r.lines, false, { label:r.confirmLabel, run:r.confirm }); hotSay(r.text + ' Tap confirm on the screen.'); return; }
+  hotBubble(r.text, r.lines); hotSay(r.text + ((r.lines || []).length ? ' ' + r.lines.slice(0, 3).join('. ') : ''));
+}
+setInterval(function(){ try{ hotTick(); }catch(e){} }, 2500);
+try{ document.addEventListener('visibilitychange', function(){ setTimeout(hotTick, 200); }); }catch(e){}
 function openAgentSheet(){
   var notes = agentNotesList().slice(0, 30), on = agentOn(), online = agentOnline();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
@@ -577,6 +675,8 @@ function openAgentSheet(){
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agIntro" type="checkbox"' + (introOff() ? '' : ' checked') + '> ' + tr('Play the welcome intro') + '</label></div>' +
+    '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agHot" type="checkbox"' + (hotOn() ? ' checked' : '') + (hotSupported() ? '' : ' disabled') + '> ' + tr('Hey Blaze, listen on every screen') + '</label></div>' +
+    '<div class="ag-vrow" style="font-size:12px;opacity:.85;">' + tr('Say Hey Blaze, then what you want, from any screen while you are signed in. It also logs you out: Hey Blaze, log out. It stops at the sign in screen, so only a PIN or password signs in. While this is on, your phone sends what it hears to its speech service. Changes still need a tap to confirm.') + '</div>' +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
     ((voiceSupported() || agSpeakSupported()) ? '<div class="ag-vrow">' + (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') + (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') + '</div>' : '') +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
@@ -660,6 +760,7 @@ function openAgentSheet(){
   var mic = ov.querySelector('#agMic'); if(mic) mic.addEventListener('click', function(){ _agent.byVoice = true; startVoiceSearch(mic, ask); });
   var vn = ov.querySelector('#agNote'); if(vn) vn.addEventListener('click', function(){ agVoiceNote(vn, function(t){ _agent.byVoice = true; ask(t); }); });
   var ito = ov.querySelector('#agIntro'); if(ito) ito.addEventListener('change', function(){ try{ if(ito.checked) localStorage.removeItem('pesa_intro_off'); else localStorage.setItem('pesa_intro_off', '1'); }catch(e){} toast(tr(ito.checked ? 'The welcome intro will play before sign in.' : 'The welcome intro is off.')); });
+  var hotc = ov.querySelector('#agHot'); if(hotc) hotc.addEventListener('change', function(){ hotSet(hotc.checked); if(hotc.checked){ toast(tr('Hey Blaze is on. Say: Hey Blaze, then what you want.')); hotSay('Hey Blaze is on.'); } else { agSpeakStop(); toast(tr('Hey Blaze is off.')); } });
   var wt = ov.querySelector('#agWatch'); if(wt) wt.addEventListener('change', function(){ aiSave({ watch:wt.checked }); toast(tr(wt.checked ? 'Blaze will show what it is doing on the screen.' : 'Blaze will work quietly.')); });
   var spk = ov.querySelector('#agSpeak'); if(spk) spk.addEventListener('change', function(){ aiSave({ speak:spk.checked }); if(!spk.checked) agSpeakStop(); else agSpeak(tr('Blaze will read answers aloud.')); });
   ov.querySelector('#agClose').addEventListener('click', agSpeakStop);
