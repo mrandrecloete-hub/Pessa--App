@@ -20976,7 +20976,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.311';
+var APP_VERSION = '2026.10.312';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21294,6 +21294,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.312', items:[
+    'Blaze is no longer started on phones that report less than 6 GB of memory, and it reads the question in smaller steps so the phone stays responsive'
+  ]},
   { v:'2026.10.311', items:[
     'Both Blaze model file addresses (phones and computers) are built in, so a new device only needs the Download button'
   ]},
@@ -25573,7 +25576,7 @@ function blazeCapability(){
   try{ simd = wasm && WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); }catch(e){}
   if(!wasm) why.push('This browser cannot run WebAssembly.');
   else if(!simd) why.push('This browser is too old for fast on device AI.');
-  if(mem && mem < 4) why.push('This device reports ' + mem + ' GB of memory. Blaze needs about 4 GB or more.');
+  if(mem && mem < (mobile ? 6 : 4)) why.push('This device reports ' + mem + ' GB of memory. Blaze needs about ' + (mobile ? '6' : '4') + ' GB or more, or the phone can freeze.');
   var threads = typeof SharedArrayBuffer !== 'undefined' && (typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
   return { ok:why.length === 0, reasons:why, memoryGB:mem, mobile:mobile, threads:threads, webgpu:typeof navigator !== 'undefined' && !!navigator.gpu, quant:(mobile || (mem && mem < 8)) ? 'q4' : 'q8' };
 }
@@ -25610,7 +25613,7 @@ function blazeLoad(onProgress){
   var saved = !!blazeDownloaded(); clearTimeout(_bz.barT); blazeBar(tr(saved ? 'Getting Blaze ready' : 'Downloading Blaze. Keep Pesa open.'), 1);
   _bz.loading = blazeLoadLib().then(function(lib){
     var W = lib.Wllama, w = new W({ default:new URL('./vendor/wllama/wllama.wasm', document.baseURI).href }, { logger:lib.LoggerWithoutDebug || undefined });
-    return w.loadModelFromUrl(url, { n_ctx:4096, useCache:true, progressCallback:function(p){ try{ blazeBarProgress(p, saved); if(onProgress) onProgress(p); }catch(e){} } }).then(function(){ _bz.w = w; _bz.loadedUrl = url; blazeMark(url, cap.quant); _bz.loading = null; if(saved) blazeBar(''); else blazeBarEnd(tr('Blaze is downloaded and ready on this device.'), 100); return w; });
+    return w.loadModelFromUrl(url, { n_ctx:4096, n_batch:128, useCache:true, progressCallback:function(p){ try{ blazeBarProgress(p, saved); if(onProgress) onProgress(p); }catch(e){} } }).then(function(){ _bz.w = w; _bz.loadedUrl = url; blazeMark(url, cap.quant); _bz.loading = null; if(saved) blazeBar(''); else blazeBarEnd(tr('Blaze is downloaded and ready on this device.'), 100); return w; });
   }).catch(function(e){ _bz.loading = null; blazeBarEnd(tr(saved ? 'Blaze could not be loaded.' : 'The Blaze download stopped. Open Pesa AI settings and try again.'), 0); throw e; });
   return _bz.loading;
 }
