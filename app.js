@@ -20976,7 +20976,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.310';
+var APP_VERSION = '2026.10.311';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21294,6 +21294,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.311', items:[
+    'Both Blaze model file addresses (phones and computers) are built in, so a new device only needs the Download button'
+  ]},
   { v:'2026.10.310', items:[
     'Blaze can no longer get stuck: Cancel always stops it, even when the model does not answer, and an answer that takes more than 2 and a half minutes is stopped with a clear message.',
     'While Blaze works you now see what it is doing and for how long, for example Blaze is thinking, 12 s, and a note if this device is slow.',
@@ -25047,7 +25050,7 @@ function aiCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
   var url = String(c.url || '').trim(), key = String(c.key || '').trim(), on = c.on !== false;
   return { url:url, key:key, on:on, memory:c.memory !== false, ready:on && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8,
-    device:c.device === true, deviceOnly:c.deviceOnly === true, blazeQ4:String(c.blazeQ4 || '').trim(), blazeQ8:String(c.blazeQ8 || '').trim() };
+    device:c.device === true, deviceOnly:c.deviceOnly === true, blazeQ4:String(c.blazeQ4 || '').trim() || BLAZE_DEFAULT_Q4, blazeQ8:String(c.blazeQ8 || '').trim() || BLAZE_DEFAULT_Q8 };
 }
 function aiSave(patch){ var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){} try{ localStorage.setItem(AI_KEY, JSON.stringify(Object.assign(c, patch))); }catch(e){} }
 function aiReady(){
@@ -25339,6 +25342,7 @@ var BLAZE_SIZES = { q4:'about 1 GB', q8:'about 1.6 GB' };
 var BLAZE_DL_KEY = 'pesa_blaze_dl_v1';
 /* The small model file for phones, hosted by the owner on Hugging Face. It pre fills the address box so a shop only has to tap Download. The owner can still type another address. */
 var BLAZE_DEFAULT_Q4 = 'https://huggingface.co/blaziboy28/Blaze/resolve/main/blaze-v2-q4_k_m.gguf';
+var BLAZE_DEFAULT_Q8 = 'https://huggingface.co/blaziboy28/Blaze/resolve/main/blaze-v2-q8.gguf';
 var _bz = { lib:null, w:null, loading:null, loadedUrl:'', busy:false };
 
 function blazeToolsFor(){ return BLAZE_TOOLS; }
@@ -25556,7 +25560,7 @@ function blazeToolRun(name, input){
 /* ---- Blaze on this device ---- */
 function blazeDevCfg(){
   var c = aiCfg();
-  return { on:!!c.device, only:!!c.deviceOnly, q4:c.blazeQ4 || BLAZE_DEFAULT_Q4, q8:c.blazeQ8 || '' };
+  return { on:!!c.device, only:!!c.deviceOnly, q4:c.blazeQ4 || BLAZE_DEFAULT_Q4, q8:c.blazeQ8 || BLAZE_DEFAULT_Q8 };
 }
 function blazeDownloaded(){ try{ return !!JSON.parse(localStorage.getItem(BLAZE_DL_KEY) || 'null'); }catch(e){ return false; } }
 function blazeMark(url, quant){ try{ localStorage.setItem(BLAZE_DL_KEY, JSON.stringify({ url:url, quant:quant, at:new Date().toISOString() })); }catch(e){} }
