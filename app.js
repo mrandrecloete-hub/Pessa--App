@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.321';
+var APP_VERSION = '2026.10.322';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,16 +21268,19 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
-  { v:'2026.10.321', items:[
+  { v:'2026.10.322', items:[
+    'In the Pesa AI assistant the answer now appears right under the Ask me anything box, with the quick buttons (Today\'s sales and the others) below it'
+  ]},
+  { v:'2026.10.322', items:[
     'The Pesa AI assistant is now a small panel in the bottom right corner (full width at the bottom on a phone), so the dashboard stays visible and usable behind it'
   ]},
-  { v:'2026.10.321', items:[
+  { v:'2026.10.322', items:[
     'Blaze is much faster on computers and phones that run it on the device: hello, thanks and how are you now answer instantly, and every other question sends Blaze only the shop tools it could need instead of all 29, so a simple question no longer takes minutes to start'
   ]},
-  { v:'2026.10.321', items:[
+  { v:'2026.10.322', items:[
     'Stock import records product names and quantities exactly as written in your file: names keep their spacing, capitals and any price written inside, negative and decimal quantities are kept as they are, and quantities that cannot be read are listed by product name so you can fix them. Editing a quantity in the review list now keeps decimals'
   ]},
-  { v:'2026.10.321', items:[
+  { v:'2026.10.322', items:[
     'Blaze and the assistant take over stock migration: say import my stock (or attach a CSV in the assistant) and the file is read and sorted out for you. It finds the separator, the header row and each column (English, Afrikaans, German names), reads numbers like 1 234,50, fixes barcodes that Excel damaged, tidies category spelling, warns about swapped cost and selling prices, and shows how it read the file with a menu to change any column before you add anything',
     'Stock files with semicolons or tabs, and files without a header row, now import correctly'
   ]},
@@ -26646,7 +26649,7 @@ var AGENT_CSS = '<style>' +
   '.ac-dark .ag-ask input#agQ{background:transparent !important;border:0 !important;box-shadow:none !important;}.ag-ask svg.sp{flex:0 0 auto;color:#7CF0C4;}.ag-ask input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#F6FFFA;font:inherit;font-size:15px;padding:9px 2px;}.ag-ask input::placeholder{color:#CDEFE0;opacity:.85;}' +
   '.ag-send{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:0;background:linear-gradient(135deg,#2BD4A0,#14996F);color:#04251C;display:flex;align-items:center;justify-content:center;cursor:pointer;}' +
   '.ag-mic{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:#CFF5E4;cursor:pointer;}' +
-  '.ag-out{margin:12px 0 4px;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.26);color:#F6FFFA;margin-bottom:8px;}' +
+  '.ag-out{margin:12px 0 4px;}.ag-out:empty{margin:0;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.26);color:#F6FFFA;margin-bottom:8px;}' +
   '.ag-msg.me{background:rgba(43,212,160,.16);border-color:rgba(43,212,160,.4);margin-left:28px;font-weight:600;}.ag-msg .ln{font-size:13px;line-height:1.5;margin-top:5px;color:#E8FBF2;}' +
   '@keyframes agin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes agdot{0%,80%,100%{opacity:.25;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}.ag-msg{animation:agin .35s ease both;}' +
   '.ag-think{display:inline-flex;gap:6px;padding:14px 16px;}.ag-think i{width:8px;height:8px;border-radius:50%;background:#7CF0C4;animation:agdot 1s infinite;}.ag-think i:nth-child(2){animation-delay:.15s;}.ag-think i:nth-child(3){animation-delay:.3s;}' +
@@ -26723,9 +26726,9 @@ function openAgentSheet(){
     '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('Hello, I am your') + '<br><b>Pesa</b> ' + tr('AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div></div></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
+    '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
     docChoiceHtml(DOC_QUICK) +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3ddc97' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
-    '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
     '<div class="ag-h">' + tr('Quick actions') + '</div><div class="ag-grid">' + AGENT_TILES.map(function(t, i){
       return '<button type="button" class="ag-tile" style="--c:' + AGENT_GLOW[i] + ';--g:' + AGENT_GLOW[i] + '40;" data-ag-t="' + i + '"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + t[3] + '</svg></span><span class="tt"><span class="nm">' + tr(t[0]) + '</span><span class="ds">' + tr(t[1]) + '</span></span></button>'; }).join('') + '</div>' +
     '<div class="ag-h">' + tr('Try asking me') + '</div><div class="ag-try">' + AGENT_TRY.map(function(x, i){ return '<button type="button" data-ag-e="' + i + '">' + esc(tr(x)) + '</button>'; }).join('') + '</div>' +

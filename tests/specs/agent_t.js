@@ -58,6 +58,8 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  ck('the Smart tools page has its own Pesa AI Assistant row with its icon', await p.evaluate(()=>!!document.querySelector('[data-drawer-row="agent"] img')));
  { await p.evaluate(()=>{ window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForSelector('#agQ'); const dk=await p.evaluate(()=>{ const o=document.querySelector('.overlay.ag-dock'), s=document.querySelector('.sheet.ag-page'); return { dock:!!o, pe:o&&getComputedStyle(o).pointerEvents, sheetPe:getComputedStyle(s).pointerEvents, bg:o&&getComputedStyle(o).backgroundColor }; });
   ck('the assistant is a small corner panel: no dark cover, the dashboard behind stays usable', dk.dock&&dk.pe==='none'&&dk.sheetPe==='auto'&&/rgba\(0, 0, 0, 0\)|transparent/.test(dk.bg), dk); }
+ { const ord=await p.evaluate(()=>{ const q=document.querySelector('#agQ').closest('.ag-ask'), o=document.querySelector('#agOut'), b=document.querySelector('#agBz'), c=document.querySelector('.ag-choice, .doc-choice, [data-dq]'); const y=e=>e.getBoundingClientRect().top; return { outAfterAsk:y(o)>=y(q), outBeforeBlaze:y(o)<y(b), outBeforeButtons:c?y(o)<=y(c):true }; });
+  ck('the answer area sits right under the ask box, above the quick buttons', ord.outAfterAsk&&ord.outBeforeBlaze&&ord.outBeforeButtons, ord); }
  ck('no page errors', errs.length===0); if(errs.length) console.log(errs.slice(0,3));
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
 })();
