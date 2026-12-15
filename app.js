@@ -20961,7 +20961,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.349';
+var APP_VERSION = '2026.10.350';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21279,6 +21279,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.350', items:[
+    'Hey Blaze hears better: tries other spoken guesses, knows more ways the phone may spell Blaze, falls back to US English if the phone has no South African speech, and tells you when the phone cannot hear'
+  ]},
   { v:'2026.10.349', items:[
     'Blaze grows: a daily briefing (good morning, brief me), compare this week with last week, top sellers, what should I order, slow moving stock, and reminders (remind me to order bread tomorrow) that he brings up himself when you talk to him'
   ]},
@@ -28149,7 +28152,7 @@ function agVoiceNote(btn, done){
 /* ---- Hey Blaze: optional always listening, like a voice assistant. Off until the owner turns it on. It listens only while someone is signed in,
  * stops at the sign in screen (so signing in stays PIN only) and answers out loud. Changes still need a tap to confirm. The phone's browser
  * sends the speech to its speech service while this is on, and the switch says so. */
-var _hot = { rec:null, run:false, awake:0, speaking:false, retry:0, last:'', bub:null, dot:null, t:0 };
+var _hot = { lang:'', err:'', heard:'', rec:null, run:false, awake:0, speaking:false, retry:0, last:'', bub:null, dot:null, t:0 };
 function hotSupported(){ return !!(window.SpeechRecognition || window.webkitSpeechRecognition) && agSpeakSupported(); }
 function hotOn(){ try{ return localStorage.getItem('pesa_hot_v1') === '1'; }catch(e){ return false; } }
 function hotSet(on){ try{ if(on) localStorage.setItem('pesa_hot_v1', '1'); else localStorage.removeItem('pesa_hot_v1'); }catch(e){} hotTick(); }
@@ -28192,24 +28195,25 @@ function hotStop(){ var r = _hot.rec; _hot.rec = null; _hot.run = false; if(r){ 
 function hotStart(){
   if(_hot.rec || _hot.speaking) return;
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = new SR();
-  r.lang = ({af:'af-ZA', de:'de-DE'})[State.settings.language] || 'en-ZA'; r.continuous = true; r.interimResults = false;
+  r.lang = _hot.lang || ({af:'af-ZA', de:'de-DE'})[State.settings.language] || 'en-ZA'; r.continuous = true; r.interimResults = false; try{ r.maxAlternatives = 3; }catch(e){}
   _hot.rec = r; _hot.run = true;
-  r.onresult = function(e){ for(var i = e.resultIndex; i < e.results.length; i++){ if(e.results[i].isFinal){ _hot.retry = 0; try{ hotHear(String(e.results[i][0].transcript || '')); }catch(x){} } } };
+  r.onresult = function(e){ for(var i = e.resultIndex; i < e.results.length; i++){ if(e.results[i].isFinal){ _hot.retry = 0; _hot.err = ''; var alts = []; for(var k = 0; k < e.results[i].length; k++) alts.push(String(e.results[i][k].transcript || '')); var pick = alts.filter(function(a){ return HOT_WAKE.test(a); })[0] || alts[0] || ''; _hot.heard = pick; try{ if(_hot.dot) _hot.dot.title = tr('Last heard') + ': ' + pick; }catch(x){} try{ hotHear(pick); }catch(x){} } } };
   r.onerror = function(e){
     var er = e && e.error;
     if(er === 'not-allowed' || er === 'service-not-allowed'){ hotSet(false); toast(tr('Hey Blaze needs the microphone. Allow it in your browser settings, then turn it on again.')); }
-    else if(er !== 'no-speech' && er !== 'aborted') _hot.retry = Math.min(8, _hot.retry + 1);
+    else if(er === 'language-not-supported'){ _hot.lang = 'en-US'; }
+    else if(er !== 'no-speech' && er !== 'aborted'){ _hot.retry = Math.min(8, _hot.retry + 1); _hot.err = er || 'error'; if(_hot.retry === 3) toast(tr('Hey Blaze cannot hear properly') + ' (' + _hot.err + '). ' + (_hot.err === 'network' ? tr('The speech service needs internet.') : tr('Check the microphone and try again.'))); }
   };
   r.onend = function(){ if(_hot.rec === r){ _hot.rec = null; _hot.run = false; setTimeout(hotTick, 300 + _hot.retry * 700); } };
   try{ r.start(); hotDot(Date.now() < _hot.awake ? 'awake' : 'listening'); }catch(e){ _hot.rec = null; _hot.run = false; }
 }
 function hotTick(){
-  try{ if(hotWanted() && !_hot.speaking && !_hot.rec === false){ var dr = docRemindersDue().filter(function(x){ return x.said !== todayKey(); })[0]; if(dr && Date.now() > (_hot.awake || 0)){ var mm = dlMem(); mm.todo.forEach(function(x){ if(x.t === dr.t && x.due === dr.due) x.said = todayKey(); }); dlSave(mm); hotBubble(tr('Reminder') + ': ' + dr.t); hotSay(hotName() + ', a reminder: ' + dr.t); } } }catch(e){}
+  try{ if(hotWanted() && !_hot.speaking && !!_hot.rec){ var dr = docRemindersDue().filter(function(x){ return x.said !== todayKey(); })[0]; if(dr && Date.now() > (_hot.awake || 0)){ var mm = dlMem(); mm.todo.forEach(function(x){ if(x.t === dr.t && x.due === dr.due) x.said = todayKey(); }); dlSave(mm); hotBubble(tr('Reminder') + ': ' + dr.t); hotSay(hotName() + ', a reminder: ' + dr.t); } } }catch(e){}
   hotDot(!hotWanted() ? 'off' : Date.now() < _hot.awake ? 'awake' : 'listening');
   if(hotWanted()){ if(!_hot.rec && !_hot.speaking) hotStart(); } else if(_hot.rec) hotStop();
   if(!hotOn() || !State.session){ if(_hot.bub && _hot.bub.parentNode && !State.session) _hot.bub.parentNode.removeChild(_hot.bub); }
 }
-var HOT_WAKE = /\b(?:hey|hi|ok|okay|hello|hallo|yo)?[\s,]*(?:blaze|blays|blase|blazes)\b[\s,.!:-]*(.*)$/i;
+var HOT_WAKE = /\b(?:hey|hi|ok|okay|hello|hallo|yo)?[\s,]*(?:blaze|blays|blase|blazes|blaise|blaize|blazer|blades|blaz|blaster|blaze's)\b[\s,.!:-]*(.*)$/i;
 function hotName(){ try{ if(secRoleNow() === 'owner') return 'Founder'; }catch(e){} var n = State.session && State.session.name ? String(State.session.name).split(/\s+/)[0] : ''; return n || 'there'; }
 function hotHear(raw){
   var t = String(raw || '').replace(/\s+/g, ' ').trim(); if(!t) return;
