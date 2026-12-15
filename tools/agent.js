@@ -375,6 +375,18 @@ var AGENT_LOOK = '<style>' +
   '.ag-page .ag-tile:after{content:"\\203A";position:absolute;right:12px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:1px solid var(--c);display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;padding-bottom:3px;box-sizing:border-box;}' +
   '@media (max-width:640px){.ag-art{max-width:48%;height:auto;width:48%;bottom:6px;right:-8px;}.ag-page .ag-sub{max-width:62%;}.ag-stage .ag-hero .tx{flex:1 1 100%;}.ag-page .ag-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.ag-page .ag-tile{flex-direction:column;align-items:flex-start;gap:8px;padding:12px;}.ag-page .ag-tile:after{top:28px;}.ag-page .ag-tile .ic{width:44px;height:44px;}.ag-page .ag-tile .ic svg{width:24px;height:24px;}}' +
   '</style>';
+/* the assistant sits in the bottom right corner as a small panel, so the dashboard stays visible and usable behind it (2026-12-15) */
+var AGENT_DOCK = '<style>' +
+  '.overlay.ag-dock{background:transparent !important;pointer-events:none;align-items:flex-end !important;justify-content:flex-end !important;padding:0 14px 14px;}' +
+  '.overlay.ag-dock .sheet.ag-page{pointer-events:auto;width:min(390px,calc(100vw - 20px));max-width:390px;max-height:min(600px,calc(100vh - 90px));border-radius:20px;border:1px solid rgba(124,240,196,.35);box-shadow:0 10px 36px rgba(0,0,0,.55);padding:10px 12px 14px;}' +
+  '.ag-dock .ag-word{font-size:24px;}.ag-dock .ac-top img{height:40px !important;}' +
+  '.ag-dock .ag-hello{font-size:22px !important;}.ag-dock .ag-sub{font-size:12px !important;margin-top:8px !important;padding-left:10px !important;border-left-width:3px !important;max-width:64% !important;}' +
+  '.ag-dock .ag-art{max-width:40%;}.ag-dock .ag-stage .ag-hero .tx{flex:1 1 100%;}.ag-dock .ag-stage .ag-hero{margin-top:8px;padding-bottom:10px;}' +
+  '.ag-dock .ag-ask{padding:6px 6px 6px 14px !important;border-radius:16px !important;}.ag-dock .ag-send{width:42px !important;height:42px !important;}' +
+  '.ag-dock .ag-h{font-size:15px !important;margin:14px 0 8px !important;}' +
+  '.ag-dock .ag-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px !important;}.ag-dock .ag-tile{flex-direction:column !important;align-items:flex-start !important;gap:6px !important;min-height:0 !important;padding:10px !important;}.ag-dock .ag-tile .ic{width:38px !important;height:38px !important;}.ag-dock .ag-tile:after{display:none !important;}' +
+  '@media (max-width:640px){.overlay.ag-dock{padding:0 8px 8px;}.overlay.ag-dock .sheet.ag-page{width:calc(100vw - 16px);max-height:68vh;}}' +
+  '</style>';
 /* Blaze only: the app has no motion elsewhere, the owner asked for this one (2026-12-14). Switched off for people who ask their device to reduce motion. */
 var AGENT_ALIVE = '<style>' +
   '.ag-eyes{opacity:0;}.ag-hand{transform-box:view-box;transform-origin:330px 448px;}' +
@@ -406,7 +418,7 @@ function openAgentSheet(){
   var notes = agentNotesList().slice(0, 30), on = agentOn(), online = agentOnline();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var col = { high:'#FF9B8C', med:'#F2C25A', info:'#CDEFE0' };
-  var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_ALIVE +
+  var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
     '<div class="ag-stage">' + agentArtSvg() + '<div class="ac-top"><img src="' + AGENT_ICON + '" alt="" draggable="false" style="height:54px;width:auto;border-radius:14px;"><span class="ag-word">Pesa<small>' + tr('AI ASSISTANT') + '</small></span><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span></div>' +
     '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('Hello, I am your') + '<br><b>Pesa</b> ' + tr('AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div></div></div>' +
@@ -428,7 +440,7 @@ function openAgentSheet(){
     '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your Mula, Your Pride') + '</span></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="agClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
-  var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page');
+  var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page'); ov.classList.add('ag-dock');
   var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
   function go(r){ closeModal(); if(r.run){ setTimeout(r.run, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
   function show(q, r){

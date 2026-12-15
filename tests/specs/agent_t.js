@@ -56,6 +56,8 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  await p.evaluate(()=>window.__t.closeModal()); await p.evaluate(()=>document.getElementById('menuBtn').click()); await p.waitForTimeout(300);
  await p.evaluate(()=>document.querySelector('.drawer-row[data-drawer-row="hub-tools"]').click()); await p.waitForTimeout(500);
  ck('the Smart tools page has its own Pesa AI Assistant row with its icon', await p.evaluate(()=>!!document.querySelector('[data-drawer-row="agent"] img')));
+ { await p.evaluate(()=>{ window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForSelector('#agQ'); const dk=await p.evaluate(()=>{ const o=document.querySelector('.overlay.ag-dock'), s=document.querySelector('.sheet.ag-page'); return { dock:!!o, pe:o&&getComputedStyle(o).pointerEvents, sheetPe:getComputedStyle(s).pointerEvents, bg:o&&getComputedStyle(o).backgroundColor }; });
+  ck('the assistant is a small corner panel: no dark cover, the dashboard behind stays usable', dk.dock&&dk.pe==='none'&&dk.sheetPe==='auto'&&/rgba\(0, 0, 0, 0\)|transparent/.test(dk.bg), dk); }
  ck('no page errors', errs.length===0); if(errs.length) console.log(errs.slice(0,3));
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
 })();
