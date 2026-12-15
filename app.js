@@ -20976,7 +20976,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.312';
+var APP_VERSION = '2026.10.314';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21294,6 +21294,12 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.314', items:[
+    'Asking the assistant or Blaze to make a quote or an invoice now opens the form straight away, with the customer filled in when you name one, instead of explaining how'
+  ]},
+  { v:'2026.10.313', items:[
+    'Blaze uses the small, faster model file on computers too, so it answers sooner and does not download the larger file'
+  ]},
   { v:'2026.10.312', items:[
     'Blaze is no longer started on phones that report less than 6 GB of memory, and it reads the question in smaller steps so the phone stays responsive'
   ]},
@@ -25578,7 +25584,7 @@ function blazeCapability(){
   else if(!simd) why.push('This browser is too old for fast on device AI.');
   if(mem && mem < (mobile ? 6 : 4)) why.push('This device reports ' + mem + ' GB of memory. Blaze needs about ' + (mobile ? '6' : '4') + ' GB or more, or the phone can freeze.');
   var threads = typeof SharedArrayBuffer !== 'undefined' && (typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
-  return { ok:why.length === 0, reasons:why, memoryGB:mem, mobile:mobile, threads:threads, webgpu:typeof navigator !== 'undefined' && !!navigator.gpu, quant:(mobile || (mem && mem < 8)) ? 'q4' : 'q8' };
+  return { ok:why.length === 0, reasons:why, memoryGB:mem, mobile:mobile, threads:threads, webgpu:typeof navigator !== 'undefined' && !!navigator.gpu, quant:'q4' };   // the small file is faster on every device, so it is the one used unless only the full size address is set
 }
 function blazeUrlFor(cap){ var c = blazeDevCfg(); return (cap.quant === 'q8' ? (c.q8 || c.q4) : (c.q4 || c.q8)); }
 function blazeLoadLib(){
@@ -25844,6 +25850,16 @@ function docsAiParse(raw){
   var re = function(s){ return new RegExp(lead + s, 'i'); };
   if((m = t.match(re('(quote|quotation|invoice)\\s+for\\s+([^:]+?)\\s*(?::|\\bwith\\b)\\s*(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[2].trim(), m[3]);
   if((m = t.match(re('(quote|quotation|invoice)\\s+(?:of\\s+|with\\s+)?(\\d.+?)\\s+(?:for|to)\\s+(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[3].trim(), m[2]);
+  /* "make a quote" with no lines yet: open the form itself instead of explaining how, filled with the customer when one is named */
+  if(!/^(how|where|what|why|when|can i|explain|tell me|show me how)\b/i.test(t) && !/\d/.test(t) && (m = t.match(/\b(make|create|new|start|write|prepare|draft|do|raise|need|want|open)\b.*?\b(quote|quotation|invoice)\b(?:\s+(?:for|to)\s+(.+))?$/i))){
+    var kind = /^i/i.test(m[2]) ? 'invoice' : 'quote', who2 = m[3] ? docCustomer(m[3].trim()) : null, nm = who2 ? (who2.one ? who2.one.name : m[3].trim().replace(/\b\w/g, function(x){ return x.toUpperCase(); })) : '';
+    if(who2 && who2.several && who2.several.length > 1) return { text:'Several customers match ' + m[3] + '. Which one?', lines:who2.several.slice(0, 6).map(function(x){ return x.name; }) };
+    return { text:'Opening a new ' + kind + (nm ? ' for ' + nm : '') + '. Add the items and save it there.', open:true, run:function(){
+      if(kind === 'quote'){ openDocForm('quote'); if(nm) setTimeout(function(){ var sel = document.getElementById('dfCust'), nmI = document.getElementById('dfName'), ct = document.getElementById('dfContact');
+        if(sel && who2.one){ sel.value = who2.one.id; try{ sel.dispatchEvent(new Event('change')); }catch(e){} } if(nmI && !nmI.value) nmI.value = nm; if(ct && !ct.value && who2.one) ct.value = docContact(who2.one); }, 150); }
+      else openInvoiceSheet(nm ? { billToName:nm, billToContact:docContact(who2.one), customerId:who2.one ? who2.one.id : null, items:[] } : undefined);
+    } };
+  }
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|who are you|what is your name|what's your name|who (made|built|created) you)(\s+blaze)?$/i.test(t))
     return { text:'I am Blaze, the assistant in Pesa, built by Björn. I do not have an age like a person does.' };
   var goTo = docGoRequest(t.toLowerCase());
@@ -25926,7 +25942,7 @@ function docGoRequest(q){
 /* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
 var DOC_QUICK = [
   ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
-  ['Make a quote', 'quote 1 ', true], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+  ['Make a quote', 'make a quote'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
 ];
 function docChoiceHtml(list){
   return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';

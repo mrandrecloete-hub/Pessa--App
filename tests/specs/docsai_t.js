@@ -25,6 +25,10 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
    return o; });
  ck('quote: lines and total from the stock list', /135/.test((a.lines||[]).join(' ')));
  ck('quote: asks first, then saves', a.asks && a.saved);
+ const mq = await p.evaluate(async()=>{ const t=window.__t, o={}; const r=t.docSmartParse('make a quote'); o.open=r.open===true&&typeof r.run==='function'&&!r.confirm; r.run(); await new Promise(x=>setTimeout(x,300)); o.form=!!document.getElementById('dfItems')&&/New quote/.test(document.querySelector('.sheet').innerText); t.closeModal();
+   const r2=t.docSmartParse('please create a quote for Maria'); r2.run(); await new Promise(x=>setTimeout(x,600)); o.filled=/Maria/.test((document.getElementById('dfName')||{}).value||''); t.closeModal();
+   o.how=t.docSmartParse('how do I make a quote').open!==true; return o; });
+ ck('"make a quote" opens the quote form itself, with the customer when named, and how do I still explains', mq.open&&mq.form&&mq.filled&&mq.how, mq);
  ck('unknown product is not guessed', !a.unknown.confirm && /not in your stock list/.test(a.unknown.lines.join(' ')));
  ck('invoice, report and letter ask first', !!a.inv.confirm && !!a.rep.confirm && !!a.letter.confirm);
  ck('reminder only for a customer who owes', /250/.test(a.owes.text) && !!a.owes.confirm && !a.none.confirm);

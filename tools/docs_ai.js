@@ -153,6 +153,16 @@ function docsAiParse(raw){
   var re = function(s){ return new RegExp(lead + s, 'i'); };
   if((m = t.match(re('(quote|quotation|invoice)\\s+for\\s+([^:]+?)\\s*(?::|\\bwith\\b)\\s*(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[2].trim(), m[3]);
   if((m = t.match(re('(quote|quotation|invoice)\\s+(?:of\\s+|with\\s+)?(\\d.+?)\\s+(?:for|to)\\s+(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[3].trim(), m[2]);
+  /* "make a quote" with no lines yet: open the form itself instead of explaining how, filled with the customer when one is named */
+  if(!/^(how|where|what|why|when|can i|explain|tell me|show me how)\b/i.test(t) && !/\d/.test(t) && (m = t.match(/\b(make|create|new|start|write|prepare|draft|do|raise|need|want|open)\b.*?\b(quote|quotation|invoice)\b(?:\s+(?:for|to)\s+(.+))?$/i))){
+    var kind = /^i/i.test(m[2]) ? 'invoice' : 'quote', who2 = m[3] ? docCustomer(m[3].trim()) : null, nm = who2 ? (who2.one ? who2.one.name : m[3].trim().replace(/\b\w/g, function(x){ return x.toUpperCase(); })) : '';
+    if(who2 && who2.several && who2.several.length > 1) return { text:'Several customers match ' + m[3] + '. Which one?', lines:who2.several.slice(0, 6).map(function(x){ return x.name; }) };
+    return { text:'Opening a new ' + kind + (nm ? ' for ' + nm : '') + '. Add the items and save it there.', open:true, run:function(){
+      if(kind === 'quote'){ openDocForm('quote'); if(nm) setTimeout(function(){ var sel = document.getElementById('dfCust'), nmI = document.getElementById('dfName'), ct = document.getElementById('dfContact');
+        if(sel && who2.one){ sel.value = who2.one.id; try{ sel.dispatchEvent(new Event('change')); }catch(e){} } if(nmI && !nmI.value) nmI.value = nm; if(ct && !ct.value && who2.one) ct.value = docContact(who2.one); }, 150); }
+      else openInvoiceSheet(nm ? { billToName:nm, billToContact:docContact(who2.one), customerId:who2.one ? who2.one.id : null, items:[] } : undefined);
+    } };
+  }
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|who are you|what is your name|what's your name|who (made|built|created) you)(\s+blaze)?$/i.test(t))
     return { text:'I am Blaze, the assistant in Pesa, built by Björn. I do not have an age like a person does.' };
   var goTo = docGoRequest(t.toLowerCase());
@@ -235,7 +245,7 @@ function docGoRequest(q){
 /* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
 var DOC_QUICK = [
   ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
-  ['Make a quote', 'quote 1 ', true], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+  ['Make a quote', 'make a quote'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
 ];
 function docChoiceHtml(list){
   return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';

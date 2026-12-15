@@ -251,7 +251,7 @@ function blazeCapability(){
   else if(!simd) why.push('This browser is too old for fast on device AI.');
   if(mem && mem < (mobile ? 6 : 4)) why.push('This device reports ' + mem + ' GB of memory. Blaze needs about ' + (mobile ? '6' : '4') + ' GB or more, or the phone can freeze.');
   var threads = typeof SharedArrayBuffer !== 'undefined' && (typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
-  return { ok:why.length === 0, reasons:why, memoryGB:mem, mobile:mobile, threads:threads, webgpu:typeof navigator !== 'undefined' && !!navigator.gpu, quant:(mobile || (mem && mem < 8)) ? 'q4' : 'q8' };
+  return { ok:why.length === 0, reasons:why, memoryGB:mem, mobile:mobile, threads:threads, webgpu:typeof navigator !== 'undefined' && !!navigator.gpu, quant:'q4' };   // the small file is faster on every device, so it is the one used unless only the full size address is set
 }
 function blazeUrlFor(cap){ var c = blazeDevCfg(); return (cap.quant === 'q8' ? (c.q8 || c.q4) : (c.q4 || c.q8)); }
 function blazeLoadLib(){

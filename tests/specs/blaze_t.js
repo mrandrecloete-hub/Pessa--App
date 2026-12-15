@@ -112,7 +112,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('the settings wording is honest about mistakes and advice', /can be wrong/.test(await p.innerText('.sheet'))&&/not tax, legal or accounting advice/.test(await p.innerText('.sheet')));
  await p.evaluate(()=>{ document.getElementById('aiDev').click(); }); await p.waitForTimeout(150);
  ck('turning it on is saved and the status says what is missing', await p.evaluate(()=>window.__t.aiCfg().device===true)&&/not on this device yet|ready/.test(await p.innerText('#aiBzStatus')));
- await p.evaluate(()=>{ window.__t.blazeUnmark(); const i=document.getElementById('aiQ4'); i.value='https://models.example.com/blaze-q4_k_m.gguf'; i.dispatchEvent(new Event('change')); }); await p.waitForTimeout(100);
+ await p.evaluate(()=>{ window.__t.blazeUnload(); window.__t.blazeUnmark(); const i=document.getElementById('aiQ4'); i.value='https://models.example.com/blaze-q4_k_m.gguf'; i.dispatchEvent(new Event('change')); }); await p.waitForTimeout(100);
  await p.evaluate(()=>{ navigator.storage.estimate=()=>Promise.resolve({quota:5e8,usage:1e8}); }); await p.click('#aiBzGo'); await p.waitForTimeout(300); ck('too little free space is reported instead of starting', /enough free space/.test(await p.innerText('#aiBzStatus'))&&!(await p.$('#cfOk')));
  await p.evaluate(()=>{ navigator.storage.estimate=()=>Promise.resolve({quota:8e9,usage:1e6}); }); await p.click('#aiBzGo'); await p.waitForSelector('#cfOk',{timeout:4000});
  ck('the download asks first and shows the size', /about (1|1\.6) GB/.test(await p.innerText('.sheet')));
