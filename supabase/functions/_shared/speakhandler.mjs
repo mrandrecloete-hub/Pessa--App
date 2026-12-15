@@ -20,7 +20,11 @@ export async function handleSpeak(req, deps){
     r = await deps.fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(deps.voiceId) + '?output_format=mp3_44100_64', { method:'POST', headers:{ 'xi-api-key':deps.apiKey, 'content-type':'application/json', accept:'audio/mpeg' },
       body:JSON.stringify({ text, model_id:deps.model || 'eleven_flash_v2_5', voice_settings:{ stability:0.55, similarity_boost:0.8 } }) });
   }catch(e){ return out(502, { error:'voice_unreachable' }); }
-  if(!r.ok) return out(r.status === 401 || r.status === 403 ? 502 : (r.status === 429 ? 429 : 502), { error:r.status === 401 ? 'voice_key_refused' : 'voice_failed' });
+  if(!r.ok){
+    let d = ''; try{ const j = await r.json(); d = String((j && j.detail && (j.detail.status || j.detail.message)) || (j && j.detail) || '').replace(/[^\w .:-]/g, '').slice(0, 60); }catch(e){}
+    const code = r.status === 401 ? 'voice_key_refused' : r.status === 402 ? 'voice_plan_or_credits' : r.status === 404 ? 'voice_id_not_found' : r.status === 429 ? 'voice_busy' : r.status === 400 || r.status === 422 ? 'voice_bad_request' : 'voice_failed';
+    return out(r.status === 429 ? 429 : 502, { error:code, provider_status:r.status, detail:d });
+  }
   hits.push(now); usage.chars += text.length;
   return out(200, null, await r.arrayBuffer());
 }
