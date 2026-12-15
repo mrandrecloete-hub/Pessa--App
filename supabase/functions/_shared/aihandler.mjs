@@ -218,6 +218,19 @@ async function webSearch(query, deps){
   }catch(e){ return { error:'search_failed' }; }
 }
 
+/* picture search (Serper only): small thumbnails kept on Google's own thumbnail hosts, each with the page it came from */
+async function imageSearch(query, deps){
+  if(!deps.searchKey) return { error:'search_not_configured' };
+  if(String(deps.searchProvider || '').toLowerCase() !== 'serper') return { error:'images_not_supported' };
+  try{
+    const r = await deps.fetch((deps.searchUrl ? deps.searchUrl.replace(/\/search$/, '/images') : 'https://google.serper.dev/images'), { method:'POST', headers:{ accept:'application/json', 'content-type':'application/json', 'x-api-key':deps.searchKey }, body:JSON.stringify({ q:clip(query, 160), num:8 }) });
+    if(!r.ok) return { error:'search_failed' };
+    const j = await r.json(), okHost = u => { try{ const h = new URL(u); return h.protocol === 'https:' && /(^|\.)gstatic\.com$/i.test(h.hostname); }catch(e){ return false; } };
+    const rows = (j.images || []).map(x => ({ title:clip(x.title, 120), thumb:clip(x.thumbnailUrl, 400), url:clip(x.link, 300) })).filter(x => okHost(x.thumb) && /^https?:\/\//.test(x.url)).slice(0, 4);
+    return { images:rows };
+  }catch(e){ return { error:'search_failed' }; }
+}
+
 function pickModels(cls, deps){
   const m = deps.models || {}, list = [];
   const mk = s => { if(!s) return null; const i = String(s).indexOf(':'); return i > 0 ? { provider:s.slice(0, i), id:s.slice(i + 1) } : { provider:'anthropic', id:s }; };
@@ -232,7 +245,7 @@ function estCost(model, u, prices){
 export async function handleAssistant(req, deps){
   if(req.method !== 'POST') return out(405, { error:'post_only' });
   // web search only (used by Blaze, which writes the answer itself). It needs the access key and a search key, not a model key.
-  if(req.body && req.body.action === 'websearch'){
+  if(req.body && (req.body.action === 'websearch' || req.body.action === 'imagesearch')){
     if(!deps.key) return out(503, { error:'not_configured' });
     if(!same((req.headers || {})['x-pesa-key'], deps.key)) return out(401, { error:'bad_key' });
     const q = clip(req.body.query, 160).replace(/\s+/g, ' ').trim(); if(q.length < 2) return out(400, { error:'bad_query' });
@@ -240,6 +253,10 @@ export async function handleAssistant(req, deps){
     while(hitsS.length && nowS - hitsS[0] > 3600000) hitsS.shift();
     if(hitsS.length >= (deps.hourlyLimit || 60)) return out(429, { error:'hourly_limit' });
     hitsS.push(nowS);
+    if(req.body.action === 'imagesearch'){
+      const im = await imageSearch(q, deps);
+      return im.error ? out(im.error === 'search_not_configured' ? 503 : im.error === 'images_not_supported' ? 501 : 502, { error:im.error }) : out(200, { images:im.images });
+    }
     const s = await webSearch(q, deps);
     return s.error ? out(s.error === 'search_not_configured' ? 503 : 502, { error:s.error }) : out(200, { results:s.results });
   }

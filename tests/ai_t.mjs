@@ -78,6 +78,12 @@ const serperFetch = async (u, o) => { calls.push({ u, o }); return { ok:true, st
 reset(); r = await post({ action:'websearch', query:'namibia vat rate' }, 'k', deps({ anthropicKey:'', searchKey:'SERPERKEY', searchProvider:'serper', fetch:serperFetch, hits:[] }));
 const sc = calls[calls.length - 1];
 ok(r.status === 200 && r.body.results.length === 1 && r.body.results[0].url === 'https://example.org/vat' && sc.u === 'https://google.serper.dev/search' && sc.o.method === 'POST' && sc.o.headers['x-api-key'] === 'SERPERKEY' && JSON.parse(sc.o.body).q === 'namibia vat rate' && !JSON.stringify(r.body).includes('SERPERKEY'), 'Serper search: POST with the key in the header, results read from organic, unsafe links dropped, key never shown');
+const imgFetch = async (u, o) => { calls.push({ u, o }); return { ok:true, status:200, json: async () => ({ images:[{ title:'Oryx', thumbnailUrl:'https://encrypted-tbn0.gstatic.com/images?q=tbn:abc', link:'https://example.org/oryx' }, { title:'other host', thumbnailUrl:'https://evil.example.com/x.jpg', link:'https://example.org/b' }, { title:'bad page', thumbnailUrl:'https://encrypted-tbn1.gstatic.com/i', link:'javascript:alert(1)' }] }) }; };
+reset(); r = await post({ action:'imagesearch', query:'oryx' }, 'k', deps({ anthropicKey:'', searchKey:'SERPERKEY', searchProvider:'serper', fetch:imgFetch, hits:[] }));
+const ic = calls[calls.length - 1];
+ok(r.status === 200 && r.body.images.length === 1 && r.body.images[0].url === 'https://example.org/oryx' && ic.u === 'https://google.serper.dev/images' && !JSON.stringify(r.body).includes('SERPERKEY'), 'picture search: Serper images, only Google thumbnail hosts, only real page links, key never shown');
+ok((await post({ action:'imagesearch', query:'oryx' }, 'k', deps({ anthropicKey:'', searchKey:'SK', fetch:imgFetch, hits:[] }))).status === 501, 'picture search says so when the provider is not Serper');
+ok((await post({ action:'imagesearch', query:'oryx' }, 'wrong', deps({ anthropicKey:'', searchKey:'SK', searchProvider:'serper', fetch:imgFetch, hits:[] }))).status === 401, 'picture search needs the access key');
 let dwl = deps({ anthropicKey:'', searchKey:'SK', fetch:braveFetch, hits:[] }); dwl.hourlyLimit = 1; await post({ action:'websearch', query:'vat' }, 'k', dwl);
 ok((await post({ action:'websearch', query:'vat' }, 'k', dwl)).status === 429, 'web search has an hourly limit');
 

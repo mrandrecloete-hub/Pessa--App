@@ -347,7 +347,7 @@ var AGENT_CSS = '<style>' +
   '.ac-dark .ag-ask input#agQ{background:transparent !important;border:0 !important;box-shadow:none !important;}.ag-ask svg.sp{flex:0 0 auto;color:#7CF0C4;}.ag-ask input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#F6FFFA;font:inherit;font-size:15px;padding:9px 2px;}.ag-ask input::placeholder{color:#CDEFE0;opacity:.85;}' +
   '.ag-send{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:0;background:linear-gradient(135deg,#2BD4A0,#14996F);color:#04251C;display:flex;align-items:center;justify-content:center;cursor:pointer;}' +
   '.ag-mic{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:#CFF5E4;cursor:pointer;}' +
-  '.ag-out{margin:12px 0 4px;}.ag-out:empty{margin:0;}.ag-out:not(:empty){margin-bottom:24px;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.26);color:#F6FFFA;margin-bottom:8px;}' +
+  '.ag-out{margin:12px 0 4px;}.ag-out:empty{margin:0;} .ag-pics{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;} .ag-pics a{display:block;} .ag-pics img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#fff2;display:block;}.ag-out:not(:empty){margin-bottom:24px;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.26);color:#F6FFFA;margin-bottom:8px;}' +
   '.ag-msg.me{background:rgba(43,212,160,.16);border-color:rgba(43,212,160,.4);margin-left:28px;font-weight:600;}.ag-msg .ln{font-size:13px;line-height:1.5;margin-top:5px;color:#E8FBF2;}' +
   '@keyframes agin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes agdot{0%,80%,100%{opacity:.25;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}.ag-msg{animation:agin .35s ease both;}' +
   '.ag-think{display:inline-flex;gap:6px;padding:14px 16px;}.ag-think i{width:8px;height:8px;border-radius:50%;background:#7CF0C4;animation:agdot 1s infinite;}.ag-think i:nth-child(2){animation-delay:.15s;}.ag-think i:nth-child(3){animation-delay:.3s;}' +
@@ -492,6 +492,12 @@ function openAgentSheet(){
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
       out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
+      if(a.images && a.images.length){      // small pictures from the web, each opens the page it came from
+        var row = document.createElement('div'); row.className = 'ag-pics';
+        a.images.forEach(function(im){ var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = im.title || ''; var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); row.appendChild(l); });
+        var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr('Pictures from the web. Tap one to open its page.');
+        var box = out.querySelector('.ag-msg:last-child'); if(box){ box.appendChild(row); box.appendChild(cap); }
+      }
     }, function(e){ clearInterval(tk); if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
   }
   docWireChoices(ov, inp, ask);

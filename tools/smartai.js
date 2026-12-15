@@ -215,8 +215,12 @@ function aiAsk(question, opts){
 /* ---- web search for Blaze: Pesa searches (through the owner's Pesa AI server, which keeps the search key), Blaze reads the results ---- */
 var AI_WEB_SAY = /\b(search (the )?(web|internet|online)|google (it|this|that|for)|look (it |this |that )?up (online|on the web|on the internet)|on the (web|internet))\b/i;
 var AI_WEB_TOPIC = /\b(latest news|the news|news (about|on)|exchange rate|rand to|dollar to|weather|capital of|population of)\b/i;
+var AI_PIC_RE = /\b(pictures?|photos?|images?|pics?)\b|\blooks? like\b/i;
+function aiImagesWanted(q){ return AI_PIC_RE.test(String(q || '')); }
+var AI_SHOP_RE = /\b(my|our|i sold|did i|we sold|sales?|stock|invoice|quote|customers?|till|expenses?|profit|refund|supplier|shop|product)\b/i;
 function aiWebWanted(q){
   q = String(q || ''); if(AI_WEB_SAY.test(q)) return true;                  // the owner asked for a search outright
+  if(aiImagesWanted(q) && !AI_SHOP_RE.test(q)) return true;                  // pictures of something that is not in the shop
   return AI_WEB_TOPIC.test(q) && !/\b(my|our|i sold|did i|we sold|sales?|stock|invoice|quote|customers?|till|expenses?|profit|refund|supplier|shop)\b/i.test(q);
 }
 /* on when the Pesa AI server address and key are filled in, the owner did not switch it off and did not choose to keep everything on the device */
@@ -227,16 +231,25 @@ function aiWebSearch(query){
   return aiRace(fetch(c.url, { method:'POST', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ action:'websearch', query:String(query).slice(0, 160) }) })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok){ var e = new Error(j.error || 'search_failed'); e.status = r.status; throw e; } return (j.results || []).slice(0, 4); }); }), 20000, ctl, 'search_failed');
 }
+/* pictures: small thumbnails with a link to the page each came from; failures are quiet because the written answer matters more */
+function aiImageSearch(query){
+  var c = aiCfg(); if(!aiWebOn()) return Promise.resolve([]);
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, t = setTimeout(function(){ try{ if(ctl) ctl.abort(); }catch(e){} }, 15000);
+  return fetch(c.url, { method:'POST', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ action:'imagesearch', query:String(query).slice(0, 160) }) })
+    .then(function(r){ return r.ok ? r.json() : {}; }).then(function(j){ clearTimeout(t); return (j.images || []).filter(function(x){ return /^https:\/\/[^\s]+$/i.test(x.thumb || '') && /^https?:\/\/[^\s]+$/i.test(x.url || ''); }).slice(0, 4); }, function(){ clearTimeout(t); return []; });
+}
 /* search, then let Blaze write the answer from the results only; the sources are listed under it */
 function aiWebAsk(question){
   _ai.busy = true; _ai.phase = 'searching'; _ai.t0 = Date.now();
+  var picsP = aiImagesWanted(question) ? aiImageSearch(question) : Promise.resolve([]);
   return aiWebSearch(question).catch(function(e){ _ai.busy = false; _ai.ctl = null; throw e; }).then(function(rows){
     if(!rows.length){ _ai.busy = false; return { text:'I searched the web but found nothing useful for that. Try asking in other words.', lines:[], notes:[], via:'web' }; }
     return aiAsk(question, { web:rows }).then(function(a){
       if(a.via === 'server') return a;                                  // the Pesa AI server did its own search and lists its own sources
       a.lines = (a.lines || []).concat(['Sources:']).concat(rows.map(function(x, i){ return '[' + (i + 1) + '] ' + x.title + ' ' + x.url; }));
       a.notes = (a.notes || []).concat(['Web results can be wrong or out of date. Check the sources before you rely on this.']);
-      a.web = true; return a;
+      a.web = true;
+      return picsP.then(function(pics){ a.images = pics; return a; });
     });
   });
 }

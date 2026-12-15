@@ -64,3 +64,6 @@ Serper instead of Brave: set the secret `SEARCH_PROVIDER` to `serper` and put th
 
 ## Set up another device (2026.10.327)
 Pesa AI settings, "Set up another device": shows a setup link and QR code carrying the Pesa AI server address, its access key, the Blaze computer address and key, and the web switch. The data sits after `#pesaai=` so browsers never send it to a server. Opening the link applies it and clears the address bar; a "Paste a setup link" box does the same where there is no address bar. The link works like a password: send it only to your own devices. The Pesa AI server address is built in (`AI_DEFAULT_URL`); the keys are never built in. To cut off a leaked link, change `PESA_AI_KEY` on the server and the laptop key, then set up devices again.
+
+## Pictures (2026.10.328)
+When a question asks for pictures, photos or images (or what something looks like) and is not about the shop, Pesa also calls the server with `action: 'imagesearch'` (Serper only, `/images`, one extra query). The server keeps only thumbnails hosted on `*.gstatic.com` with an https link to the source page; Pesa shows up to 4 thumbnails under the answer, each opening its page. The page's content security policy allows images from `https://*.gstatic.com` for this. Blaze itself is a text model and does not look at the pictures. Redeploy the `assistant` function after this update.

@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.327';
+var APP_VERSION = '2026.10.328';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,6 +21268,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.328', items:[
+    'Blaze can show pictures: ask for pictures or photos of something (for example show me pictures of an oryx) and small thumbnails from a web picture search appear under the answer, each opening the page it came from. It needs the Serper search key on your Pesa AI server and uses one more search each time'
+  ]},
   { v:'2026.10.327', items:[
     'Pesa AI: set up another device in seconds. Pesa AI settings now has Set up another device, which shows a setup link and a QR code that carry the address and both keys (scan it on a phone, copy the link for a computer, or paste a link into the new box). Keep the link private, it works like a password. The Pesa AI server address is now filled in by default'
   ]},
@@ -25278,8 +25281,12 @@ function aiAsk(question, opts){
 /* ---- web search for Blaze: Pesa searches (through the owner's Pesa AI server, which keeps the search key), Blaze reads the results ---- */
 var AI_WEB_SAY = /\b(search (the )?(web|internet|online)|google (it|this|that|for)|look (it |this |that )?up (online|on the web|on the internet)|on the (web|internet))\b/i;
 var AI_WEB_TOPIC = /\b(latest news|the news|news (about|on)|exchange rate|rand to|dollar to|weather|capital of|population of)\b/i;
+var AI_PIC_RE = /\b(pictures?|photos?|images?|pics?)\b|\blooks? like\b/i;
+function aiImagesWanted(q){ return AI_PIC_RE.test(String(q || '')); }
+var AI_SHOP_RE = /\b(my|our|i sold|did i|we sold|sales?|stock|invoice|quote|customers?|till|expenses?|profit|refund|supplier|shop|product)\b/i;
 function aiWebWanted(q){
   q = String(q || ''); if(AI_WEB_SAY.test(q)) return true;                  // the owner asked for a search outright
+  if(aiImagesWanted(q) && !AI_SHOP_RE.test(q)) return true;                  // pictures of something that is not in the shop
   return AI_WEB_TOPIC.test(q) && !/\b(my|our|i sold|did i|we sold|sales?|stock|invoice|quote|customers?|till|expenses?|profit|refund|supplier|shop)\b/i.test(q);
 }
 /* on when the Pesa AI server address and key are filled in, the owner did not switch it off and did not choose to keep everything on the device */
@@ -25290,16 +25297,25 @@ function aiWebSearch(query){
   return aiRace(fetch(c.url, { method:'POST', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ action:'websearch', query:String(query).slice(0, 160) }) })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok){ var e = new Error(j.error || 'search_failed'); e.status = r.status; throw e; } return (j.results || []).slice(0, 4); }); }), 20000, ctl, 'search_failed');
 }
+/* pictures: small thumbnails with a link to the page each came from; failures are quiet because the written answer matters more */
+function aiImageSearch(query){
+  var c = aiCfg(); if(!aiWebOn()) return Promise.resolve([]);
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, t = setTimeout(function(){ try{ if(ctl) ctl.abort(); }catch(e){} }, 15000);
+  return fetch(c.url, { method:'POST', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ action:'imagesearch', query:String(query).slice(0, 160) }) })
+    .then(function(r){ return r.ok ? r.json() : {}; }).then(function(j){ clearTimeout(t); return (j.images || []).filter(function(x){ return /^https:\/\/[^\s]+$/i.test(x.thumb || '') && /^https?:\/\/[^\s]+$/i.test(x.url || ''); }).slice(0, 4); }, function(){ clearTimeout(t); return []; });
+}
 /* search, then let Blaze write the answer from the results only; the sources are listed under it */
 function aiWebAsk(question){
   _ai.busy = true; _ai.phase = 'searching'; _ai.t0 = Date.now();
+  var picsP = aiImagesWanted(question) ? aiImageSearch(question) : Promise.resolve([]);
   return aiWebSearch(question).catch(function(e){ _ai.busy = false; _ai.ctl = null; throw e; }).then(function(rows){
     if(!rows.length){ _ai.busy = false; return { text:'I searched the web but found nothing useful for that. Try asking in other words.', lines:[], notes:[], via:'web' }; }
     return aiAsk(question, { web:rows }).then(function(a){
       if(a.via === 'server') return a;                                  // the Pesa AI server did its own search and lists its own sources
       a.lines = (a.lines || []).concat(['Sources:']).concat(rows.map(function(x, i){ return '[' + (i + 1) + '] ' + x.title + ' ' + x.url; }));
       a.notes = (a.notes || []).concat(['Web results can be wrong or out of date. Check the sources before you rely on this.']);
-      a.web = true; return a;
+      a.web = true;
+      return picsP.then(function(pics){ a.images = pics; return a; });
     });
   });
 }
@@ -26756,7 +26772,7 @@ var AGENT_CSS = '<style>' +
   '.ac-dark .ag-ask input#agQ{background:transparent !important;border:0 !important;box-shadow:none !important;}.ag-ask svg.sp{flex:0 0 auto;color:#7CF0C4;}.ag-ask input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#F6FFFA;font:inherit;font-size:15px;padding:9px 2px;}.ag-ask input::placeholder{color:#CDEFE0;opacity:.85;}' +
   '.ag-send{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:0;background:linear-gradient(135deg,#2BD4A0,#14996F);color:#04251C;display:flex;align-items:center;justify-content:center;cursor:pointer;}' +
   '.ag-mic{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:#CFF5E4;cursor:pointer;}' +
-  '.ag-out{margin:12px 0 4px;}.ag-out:empty{margin:0;}.ag-out:not(:empty){margin-bottom:24px;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.26);color:#F6FFFA;margin-bottom:8px;}' +
+  '.ag-out{margin:12px 0 4px;}.ag-out:empty{margin:0;} .ag-pics{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;} .ag-pics a{display:block;} .ag-pics img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#fff2;display:block;}.ag-out:not(:empty){margin-bottom:24px;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.26);color:#F6FFFA;margin-bottom:8px;}' +
   '.ag-msg.me{background:rgba(43,212,160,.16);border-color:rgba(43,212,160,.4);margin-left:28px;font-weight:600;}.ag-msg .ln{font-size:13px;line-height:1.5;margin-top:5px;color:#E8FBF2;}' +
   '@keyframes agin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes agdot{0%,80%,100%{opacity:.25;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}.ag-msg{animation:agin .35s ease both;}' +
   '.ag-think{display:inline-flex;gap:6px;padding:14px 16px;}.ag-think i{width:8px;height:8px;border-radius:50%;background:#7CF0C4;animation:agdot 1s infinite;}.ag-think i:nth-child(2){animation-delay:.15s;}.ag-think i:nth-child(3){animation-delay:.3s;}' +
@@ -26901,6 +26917,12 @@ function openAgentSheet(){
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
       out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
+      if(a.images && a.images.length){      // small pictures from the web, each opens the page it came from
+        var row = document.createElement('div'); row.className = 'ag-pics';
+        a.images.forEach(function(im){ var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = im.title || ''; var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); row.appendChild(l); });
+        var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr('Pictures from the web. Tap one to open its page.');
+        var box = out.querySelector('.ag-msg:last-child'); if(box){ box.appendChild(row); box.appendChild(cap); }
+      }
     }, function(e){ clearInterval(tk); if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
   }
   docWireChoices(ov, inp, ask);
