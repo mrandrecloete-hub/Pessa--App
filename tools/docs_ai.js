@@ -474,6 +474,101 @@ function docRemindRequest(raw){
   return null;
 }
 
+/* ---- Blaze writes: messages, posts, emails, thank you notes, product descriptions, speeches and more, on any subject ---- */
+var DW_KINDS = { message:'message', whatsapp:'WhatsApp message', text:'text message', sms:'text message', email:'email', post:'social media post', 'facebook post':'Facebook post', caption:'social media caption', 'thank you':'thank you note', 'thank you note':'thank you note', apology:'apology', speech:'short speech', description:'product description', 'product description':'product description', slogan:'slogan', tagline:'tagline', offer:'special offer message', promotion:'promotion message', reply:'reply', response:'reply', 'job advert':'job advert', 'job ad':'job advert', invitation:'invitation', story:'short story', poem:'poem', paragraph:'paragraph', summary:'summary', report:'short report', review:'review reply', complaint:'complaint reply', welcome:'welcome message', greeting:'greeting' };
+function docWriteTemplate(kind, topic, to){
+  var me = senderIdentity().name, t = topic.replace(/\.$/, ''), cap = t.charAt(0).toUpperCase() + t.slice(1), hi = to ? 'Hi ' + to + ',' : 'Hello,';
+  if(/email|message|reply|offer|promotion|welcome|greeting|invitation|thank you|apology/.test(kind)) return [hi, '', cap + '.', '', 'Thank you,', me].join('\n');
+  if(/post|caption/.test(kind)) return cap + '.\n\nFrom ' + me + '.';
+  return cap + '.';
+}
+function docWriteRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!]+$/, ''), m, re = function(x){ return new RegExp(x, 'i'); };
+  if(/\b(advert|ad|poster|flyer|marketing|letter|notice|memo|policy|invoice|receipt|report on|statement|reminder)\b/i.test(t) && !/^(?:please\s+)?write\s+(?:me\s+)?(?:a|an|the)\s+(?:post|caption|message)\b/i.test(t)) return null;
+  m = t.match(re('^(?:please\\s+|can you\\s+|could you\\s+|i want you to\\s+|blaze\\s+)?(?:write|draft|compose|create|prepare|type)\\s+(?:me\\s+|for me\\s+)?(?:a|an|the|my|some)?\\s*([a-z ]{3,24}?)(?:\\s+(?:to|for)\\s+([^,]{2,50}?))?\\s+(?:about|regarding|on|saying(?:\\s+that)?|that says|to say|telling(?:\\s+\\w+)?)\\s+(.{3,400})$'));
+  if(!m){ var m2 = t.match(re('^(?:please\\s+|can you\\s+|could you\\s+|blaze\\s+)?(?:write|draft|compose|create|prepare)\\s+(?:me\\s+)?(?:a|an|the|my|some)\\s+(product description|description|slogan|tagline|caption|post)\\s+(?:for|of)\\s+(.{3,400})$')); if(m2) m = [m2[0], m2[1], '', m2[2]]; }
+  if(!m) return null;
+  var kw = m[1].toLowerCase().trim().replace(/\s+$/, ''), kind = DW_KINDS[kw];
+  if(!kind){ kind = DW_KINDS[kw.replace(/s$/, '')]; }
+  if(!kind){ var ks = Object.keys(DW_KINDS).sort(function(a, b){ return b.length - a.length; }).filter(function(k){ return new RegExp('\\b' + k + 's?\\b').test(kw); }); if(ks.length) kind = DW_KINDS[ks[0]]; }
+  if(!kind) return null;
+  var to = (m[2] || '').trim(), topic = m[3].trim(), title = kind.charAt(0).toUpperCase() + kind.slice(1);
+  if(to && /^(me|us|you)$/i.test(to)) to = '';
+  var ask = 'Write a ' + kind + (to ? ' for ' + to : '') + ' from ' + senderIdentity().name + ' about: ' + topic.slice(0, 500) + '. Warm, clear, short. Give only the ' + kind + '. Do not use dashes. Do not invent prices, amounts, dates or promises. Do not claim approval, accreditation or that anything is fully secure.';
+  return { text:'Open a ' + kind + (to ? ' for ' + to : '') + ' about ' + topic + '?', confirmLabel:'Write it', confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet(title, docWriteTemplate(kind, topic, to), ask, '', true); }, 250); }, 300);
+    return 'Opening the ' + kind + (aiReady() ? ' and writing it.' : '. Turn on Blaze for him to write it in full.');
+  } };
+}
+
+/* ---- Blaze fills in forms: "fill in name Maria, phone 0811234567" or "put 25 in the price". It types into the open form like a person would and never saves or sends by itself.
+ * Passwords, PINs, codes, card numbers and secrets are never filled: the owner types those in. ---- */
+var DF_BLOCK = /pass(?:word|code|phrase)?|\bpin\b|\bpins\b|\botp\b|one.?time|verification code|\bcvv\b|\bcvc\b|card number|card no|secret|token|api.?key|security (?:code|answer)|2fa|\bmfa\b/i;
+function dfNorm(x){ return String(x || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function dfFields(){
+  var skip = null; try{ var q = document.getElementById('agQ'); if(q){ skip = q; while(skip.parentNode && skip.parentNode !== document.body && !(skip.classList && /sheet|modal|overlay/i.test(skip.className + ' ' + skip.id))) skip = skip.parentNode; } }catch(e){}
+  var all = Array.prototype.slice.call(document.querySelectorAll('input,textarea,select'));
+  return all.filter(function(el){
+    if(skip && skip.contains(el)) return false;
+    if(el.id === 'agQ' || el.closest && el.closest('#hotBub')) return false;
+    var ty = (el.type || '').toLowerCase(); if(/^(hidden|file|button|submit|reset|image|range|color|checkbox|radio)$/.test(ty)) return false;
+    if(el.disabled || el.readOnly) return false;
+    var r = el.getBoundingClientRect(); return !!(el.offsetParent || (r.width && r.height));
+  });
+}
+function dfLabel(el){
+  var bits = [];
+  try{ if(el.id){ var l = document.querySelector('label[for="' + String(el.id).replace(/"/g, '') + '"]'); if(l) bits.push(l.textContent); } }catch(e){}
+  try{ var pl = el.closest('label'); if(pl) bits.push(pl.textContent); var f = el.closest('.field'); if(f){ var fl = f.querySelector('label'); if(fl) bits.push(fl.textContent); } }catch(e){}
+  bits.push(el.getAttribute('placeholder') || '', el.getAttribute('aria-label') || '', el.name || '', String(el.id || '').replace(/([a-z])([A-Z])/g, '$1 $2'));
+  return bits.join(' ');
+}
+function dfBlocked(el){ var ty = (el.type || '').toLowerCase(), ac = el.getAttribute('autocomplete') || ''; return ty === 'password' || /password|one-time-code|cc-/.test(ac) || DF_BLOCK.test(dfLabel(el)); }
+function dfSet(el, val){
+  var tag = el.tagName.toLowerCase();
+  if(tag === 'select'){ var nv = dfNorm(val), op = Array.prototype.filter.call(el.options, function(o){ return dfNorm(o.text) === nv || dfNorm(o.value) === nv; })[0] || Array.prototype.filter.call(el.options, function(o){ return nv && (dfNorm(o.text).indexOf(nv) > -1 || nv.indexOf(dfNorm(o.text)) > -1) && dfNorm(o.text); })[0]; if(!op) return false; el.value = op.value; }
+  else { var proto = tag === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, d = Object.getOwnPropertyDescriptor(proto, 'value'); if(d && d.set) d.set.call(el, val); else el.value = val; }
+  el.dispatchEvent(new Event('input', { bubbles:true })); el.dispatchEvent(new Event('change', { bubbles:true })); return true;
+}
+function dfFind(key, fields){
+  var k = dfNorm(key).replace(/^(?:the|my|a|an)\s+/, '').replace(/\s+(?:field|box|here|please)$/, ''); if(!k) return null;
+  var best = null, bs = 0;
+  fields.forEach(function(el){ var lab = dfNorm(dfLabel(el)); if(!lab) return; var sc = 0;
+    if(lab === k) sc = 100; else if(new RegExp('(^| )' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( |$)').test(lab)) sc = 70 + Math.min(20, k.length); else { var w = k.split(' ').filter(function(x){ return x.length > 2; }); if(w.length && w.every(function(x){ return lab.indexOf(x) > -1; })) sc = 40 + w.length; }
+    if(sc > bs){ bs = sc; best = el; } });
+  return best;
+}
+function docFillRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!]+$/, ''), m, fields0 = dfFields();
+  m = t.match(/^(?:please\s+)?(?:blaze\s+)?(?:fill(?:\s+in)?|type|enter|put|write|key in|input)\s+(.{2,500})$/i); if(!m) return null;
+  var body = m[1], pairs = [], x;
+  // "<value> in the <field>"  /  "<value> into <field>"
+  if((x = body.match(/^(.+?)\s+(?:in|into|on)\s+(?:the\s+|my\s+)?([a-z][a-z .]{1,40}?)(?:\s+(?:field|box))?$/i)) && !/[:=]|\bwith\b|\bas\b/i.test(body)) pairs.push([x[2], x[1]]);
+  else {
+    // "<field> with|as|to|: <value>" possibly several: "name Maria, phone 0811234567"
+    var parts = body.split(/\s*(?:,|;|\band\b(?=\s+(?:the\s+)?[a-z ]{2,24}\s+(?:with|as|to|is|:|=)))\s*/i).filter(Boolean);
+    var parts2 = []; parts.forEach(function(seg){ var bits = seg.split(/\s+and\s+/i), cur = bits[0]; for(var bi = 1; bi < bits.length; bi++){ var nw = bits[bi].split(/\s+/).slice(0, 2); if(dfFind(nw[0], fields0) || dfFind(nw.join(' '), fields0)){ parts2.push(cur); cur = bits[bi]; } else cur += ' and ' + bits[bi]; } parts2.push(cur); }); parts = parts2;
+    parts.forEach(function(seg){ seg = seg.replace(/^(?:the\s+|my\s+)/i, ''); var y = seg.match(/^([a-z][a-z .]{1,30}?)\s*(?:with|as|to|is|[:=])\s*(.+)$/i), w = seg.split(/\s+/);
+      if(!y && w.length > 1){ if(dfFind(w[0], fields0)) y = [seg, w[0], w.slice(1).join(' ')]; else if(w.length > 2 && dfFind(w[0] + ' ' + w[1], fields0)) y = [seg, w[0] + ' ' + w[1], w.slice(2).join(' ')]; else if(w.length > 1) y = [seg, w[0], w.slice(1).join(' ')]; }
+      if(y) pairs.push([y[1], y[2]]); });
+  }
+  if(!pairs.length) return null;
+  var fields = dfFields(); if(!fields.length) return null;
+  var done = [], missed = [], refused = [], allFields = fields;
+  // a blocked field is refused even if it was named only loosely
+  pairs.forEach(function(pr){ var key = pr[0], val = String(pr[1]).trim().replace(/^["'“”]|["'“”]$/g, '');
+    if(DF_BLOCK.test(key)){ refused.push(key); return; }
+    var el = dfFind(key, allFields); if(!el){ missed.push(key); return; }
+    if(dfBlocked(el)){ refused.push(key); return; }
+    if(dfSet(el, val)) done.push(dfNorm(key) + ': ' + val); else missed.push(key); });
+  if(!done.length && !refused.length && !(missed.length && /^(?:please\s+)?(?:blaze\s+)?fill\b/i.test(t))) return null;
+  var out = [];
+  if(done.length) out.push('Filled in ' + done.join(', ') + '. Check it, then tap Save yourself.');
+  if(refused.length) out.push('I never fill in passwords, PINs or codes. Please type ' + refused.join(' and ') + ' yourself.');
+  if(missed.length) out.push('I could not find a field for ' + missed.join(' or ') + ' on this screen.');
+  return { text:out.join(' ') };
+}
+
 function docActionRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, c, p;
   if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
@@ -593,11 +688,12 @@ function docDemoStockRequest(raw){
     return shopDemoAdd(n).then(function(k){ return k ? k + ' demo products added. Open Products to see them. To remove them say: remove the demo stock.' : 'Those demo products are already in your stock.'; });
   } };
 }
-function openLetterSheet(title, text, ask, instr){
+function openLetterSheet(title, text, ask, instr, autorun){
   var ov = openSheet('<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' +
     '<div class="field"><label>' + tr('Letter') + '</label><textarea id="dlText" rows="14" style="width:100%;">' + esc(text) + '</textarea></div>' +
     '<div id="dlNote" style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + esc(tr('Read it before you send it.')) + '</div>' +
     '<div class="actions"><button class="btn btn-primary" id="dlPdf" type="button">' + tr('Download') + '</button><button class="btn btn-ghost" id="dlPr" type="button">' + tr('Print') + '</button></div>' +
+    '<div class="actions"><button class="btn btn-ghost" id="dlCopy" type="button">' + tr('Copy') + '</button><button class="btn btn-ghost" id="dlWa" type="button">' + tr('Send on WhatsApp') + '</button></div>' +
     (aiReady() ? '<div class="field"><label>' + tr('Ask Blaze to change it') + '</label><input id="dlChg" type="text" autocomplete="off" placeholder="' + esc(tr('For example: make it shorter and more polite')) + '"></div>' +
       '<div class="actions"><button class="btn btn-ghost" id="dlChgGo" type="button">' + tr('Change it') + '</button><button class="btn btn-ghost" id="dlChgUndo" type="button" style="display:none;">' + tr('Undo the change') + '</button></div>' : '') +
     '<div class="actions">' + (ask && aiReady() ? '<button class="btn btn-ghost" id="dlAi" type="button">' + tr('Write with AI') + '</button>' : '') + '<button class="btn btn-ghost" id="dlX" type="button">' + tr('Close') + '</button></div>');
@@ -606,6 +702,8 @@ function openLetterSheet(title, text, ask, instr){
   ov.querySelector('#dlPdf').addEventListener('click', async function(){ var d = await make(); if(d){ var ok = await saveGeneratedPdf(d, 'letter-' + todayKey() + '.pdf'); if(ok) toast(tr('Downloaded')); } });
   ov.querySelector('#dlPr').addEventListener('click', async function(){ var d = await make(); if(d) printPdfDoc(d); });
   ov.querySelector('#dlX').addEventListener('click', closeModal);
+  ov.querySelector('#dlCopy').addEventListener('click', function(){ try{ navigator.clipboard.writeText(box.value).then(function(){ toast(tr('Copied')); }, function(){ box.select(); document.execCommand('copy'); toast(tr('Copied')); }); }catch(e){ box.select(); try{ document.execCommand('copy'); toast(tr('Copied')); }catch(x){} } });
+  ov.querySelector('#dlWa').addEventListener('click', function(){ try{ window.open('https://wa.me/?text=' + encodeURIComponent(box.value), '_blank', 'noopener'); }catch(e){} });
   var chg = ov.querySelector('#dlChgGo'), chgIn = ov.querySelector('#dlChg'), chgUndo = ov.querySelector('#dlChgUndo'), prevText = null;
   if(chgIn && instr) chgIn.value = instr;
   if(chg) chg.addEventListener('click', function(){
@@ -627,6 +725,7 @@ function openLetterSheet(title, text, ask, instr){
       box.value = a.text; note.textContent = [tr('Written by AI. Check the names, amounts and dates.')].concat(a.notes || []).join(' ');
     }, function(e){ ai.disabled = false; note.textContent = aiErrorText(e); });
   });
+  if(autorun && ai) setTimeout(function(){ ai.click(); }, 400);
 }
 /* "how do I ..." and "where do I ..." are answered at once from the app's own training lessons, so no AI is needed */
 function appHelpAnswer(q){
@@ -690,11 +789,13 @@ function docsAiParse(raw){
   var ins = docInsightRequest(t); if(ins) return ins;
   var lr = docLearnRequest(t); if(lr) return lr;
   var sgr = docSuggestRequest(t); if(sgr) return sgr;
+  var fl = docFillRequest(t); if(fl) return fl;
   var pf = docProfileRequest(t); if(pf) return pf;
   var ft = docFetchRequest(t); if(ft) return ft;
   var ac = docActionRequest(t); if(ac) return ac;
   var dd = docAttachedRequest(t); if(dd) return dd;
   var adr = docAdRequest(t); if(adr) return adr;
+  var wr = docWriteRequest(t); if(wr) return wr;
   var stu = docStudioRequest(t);
   if(stu) return stu;
   var goTo = docGoRequest(t.toLowerCase());
