@@ -157,6 +157,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  const s4=await p.evaluate(async()=>{ try{ await window.__t.aiAsk('anything'); return 'answered'; }catch(e){ return e.message; } });
  ck('"never send shop data off this device" also blocks the Blaze computer', s4!=='answered'&&srv.n===0, [s4,srv.n]);
  await p.evaluate(()=>window.__t.aiSave({deviceOnly:false,bzSrv:'',bzSrvKey:''}));
+ ck('the Blaze computer address is built in but is not switched on without a key', await p.evaluate(()=>{ const c=window.__t.aiCfg(); return /^https:\/\/.+\.ts\.net$/.test(c.bzSrv)&&!window.__t.aiBlazeSrvOn(); }));
  ck('no page errors', errs.length===0, errs);
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
 })();

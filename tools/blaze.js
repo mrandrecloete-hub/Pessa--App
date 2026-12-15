@@ -18,6 +18,8 @@ var BLAZE_SIZES = { q4:'about 1 GB', q8:'about 1.6 GB' };
 var BLAZE_DL_KEY = 'pesa_blaze_dl_v1';
 /* The small model file for phones, hosted by the owner on Hugging Face. It pre fills the address box so a shop only has to tap Download. The owner can still type another address. */
 var BLAZE_DEFAULT_Q4 = 'https://huggingface.co/blaziboy28/Blaze/resolve/main/blaze-v2-q4_k_m.gguf';
+/* The address of the owner's own Blaze computer is built in, so a new device only needs the key typed. The key is never built in, because anyone can read the app's code. */
+var BLAZE_DEFAULT_SRV = 'https://laptop-rr3qb1vb.taildfcea3.ts.net';
 var BLAZE_DEFAULT_Q8 = 'https://huggingface.co/blaziboy28/Blaze/resolve/main/blaze-v2-q8.gguf';
 var _bz = { lib:null, w:null, loading:null, loadedUrl:'', busy:false };
 
