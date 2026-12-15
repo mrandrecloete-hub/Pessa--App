@@ -21,4 +21,9 @@ status = 401; ok((await post({ text:'hi' })).body.error === 'voice_key_refused',
 status = 402; { const x = await post({ text:'hi' }); ok(x.body.error === 'voice_plan_or_credits' && x.body.provider_status === 402 && x.body.detail === 'paid_plan_required', 'a plan or credit refusal is named'); }
 status = 404; ok((await post({ text:'hi' })).body.error === 'voice_id_not_found', 'a wrong voice id is named');
 status = 500; ok((await post({ text:'hi' })).status === 502, 'a provider failure becomes 502');
+status = 200; calls = []; const dk = deps({ apiKey:'', voiceId:'', kokoroUrl:'https://pc.example.ts.net/', kokoroVoice:'' });
+r = await post({ text:'Hello Founder' }, 'k', dk);
+ok(r.status === 200 && r.audio && calls[0].u === 'https://pc.example.ts.net/v1/audio/speech' && JSON.parse(calls[0].o.body).voice === 'am_michael' && JSON.parse(calls[0].o.body).input === 'Hello Founder', 'Kokoro on the owner PC is used when KOKORO_URL is set, default male voice');
+ok(!JSON.stringify(calls[0].o.headers).includes('xi-api-key'), 'no ElevenLabs key is sent to Kokoro');
+status = 500; ok((await post({ text:'hi' }, 'k', dk)).body.error === 'kokoro_failed', 'a Kokoro failure is named');
 console.log(fails ? 'FAIL' : 'PASS'); process.exit(fails ? 1 : 0);

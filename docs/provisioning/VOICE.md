@@ -15,3 +15,13 @@ Notes
 - If the function cannot be reached or the cap is reached, Blaze falls back to the phone's own voice and says so once.
 - Text sent for speech is cut to 500 characters, web links are removed, and nothing is logged.
 - Test the handler with `node tests/speak_t.mjs`.
+
+## Free option: Kokoro on your own PC (no credits)
+Kokoro is an open source voice that runs on an ordinary PC. The `speak` function uses it when the secret KOKORO_URL is set, and then the ElevenLabs secrets are not needed.
+
+1. On the PC (Docker Desktop running): `docker run -d --restart unless-stopped -p 8880:8880 ghcr.io/remsky/kokoro-fastapi-cpu:latest` (the project advises pinning a release tag instead of latest). Open http://localhost:8880/web to hear voices; `http://localhost:8880/v1/audio/voices` lists their names.
+2. Make it reachable from the internet the same way Blaze's model is, with Tailscale Funnel on port 8880, to get an address like https://your-pc.tailnet.ts.net.
+3. `supabase secrets set KOKORO_URL=https://your-pc.tailnet.ts.net KOKORO_VOICE=am_michael`, then `supabase functions deploy speak --no-verify-jwt` from the PesaRepo folder.
+4. In Pesa, Blaze, switch on "Use the studio voice", press Hear it.
+
+Honest notes: Kokoro has no sign in of its own, so anyone who learns the public address could use it; keep the address private, and stop the Funnel when not needed. The PC must be on and Docker running, otherwise Blaze uses the phone voice. Open source voices sound a little below the best paid ones. Not yet tested by the developer on a real PC.
