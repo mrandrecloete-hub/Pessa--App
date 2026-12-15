@@ -218,6 +218,7 @@ function docFetchRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m;
   if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
   if(!/^(?:please\s+)?(?:get|fetch|bring|pull|find|show|give|export|download|print|list|prepare|make|generate)\b/.test(q)) return null;
+  if(/\b(?:report|summary|invoice|statement|receipt|letter|reminder|vat|profit|analysis|chart|graph)\b/.test(q)) return null;
   var what = null, money = function(x){ return fmtMoney(Number(x) || 0); };
   var days = /\btoday\b/.test(q) ? 0 : /\byesterday\b/.test(q) ? 1 : /\b(?:this|last)\s+week\b|\b7 days\b/.test(q) ? 7 : /\b(?:this|last)\s+month\b|\b30 days\b/.test(q) ? 30 : null;
   if(/\b(?:low stock|running low|out of stock|reorder)\b/.test(q)) what = 'low';
