@@ -20976,7 +20976,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.314';
+var APP_VERSION = '2026.10.315';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21294,6 +21294,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.315', items:[
+    'Blaze can now run on your own computer or server, which is much faster than on a phone: Pesa AI settings, Blaze on your own computer or server. If that computer is off, Blaze on the device answers instead. Setup steps are in docs/BLAZE_SERVER.md'
+  ]},
   { v:'2026.10.314', items:[
     'Asking the assistant or Blaze to make a quote or an invoice now opens the form straight away, with the customer filled in when you name one, instead of explaining how'
   ]},
@@ -25059,14 +25062,17 @@ function aiCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
   var url = String(c.url || '').trim(), key = String(c.key || '').trim(), on = c.on !== false;
   return { url:url, key:key, on:on, memory:c.memory !== false, ready:on && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8,
-    device:c.device === true, deviceOnly:c.deviceOnly === true, blazeQ4:String(c.blazeQ4 || '').trim() || BLAZE_DEFAULT_Q4, blazeQ8:String(c.blazeQ8 || '').trim() || BLAZE_DEFAULT_Q8 };
+    bzSrv:String(c.bzSrv || '').trim(), bzSrvKey:String(c.bzSrvKey || '').trim(), srvReady:false, device:c.device === true, deviceOnly:c.deviceOnly === true, blazeQ4:String(c.blazeQ4 || '').trim() || BLAZE_DEFAULT_Q4, blazeQ8:String(c.blazeQ8 || '').trim() || BLAZE_DEFAULT_Q8 };
 }
+/* Blaze on the owner's own computer or server is switched on when both its address and key are filled in */
+function aiBlazeSrvOn(){ try{ return blazeSrvCfg().ready; }catch(e){ return false; } }
 function aiSave(patch){ var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){} try{ localStorage.setItem(AI_KEY, JSON.stringify(Object.assign(c, patch))); }catch(e){} }
 function aiReady(){
   try{
     if(!isManagerOrOwner()) return false;
     var c = aiCfg();
     if(c.device && blazeDeviceReady()) return true;                       // Blaze on this device needs no internet
+    if(aiBlazeSrvOn() && !c.deviceOnly && agentOnline()) return true;     // the owner's own Blaze computer or server
     return c.ready && agentOnline() && !c.deviceOnly;                      // never the server when the owner chose on device only
   }catch(e){ return false; }
 }
@@ -25217,6 +25223,13 @@ function aiAskServer(question){
    else (and always when "never send shop data off this device" is on) nowhere: the normal assistant answers alone. */
 function aiAsk(question){
   var c = aiCfg();
+  if(aiBlazeSrvOn() && !c.deviceOnly){
+    return blazeServerAsk(question).catch(function(e){
+      if(e && (e.name === 'AbortError' || e.message === 'slow' || e.message === 'srv_key')) throw e;      // not a network problem: do not retry elsewhere
+      if(c.device && blazeDeviceReady()) return blazeDeviceAsk(question);                                 // the computer is off or unreachable: use this device
+      throw e;
+    });
+  }
   if(c.device && blazeDeviceReady()) return blazeDeviceAsk(question);
   if(c.deviceOnly) return Promise.reject(new Error(c.device ? 'device_not_ready' : 'device_only'));
   return aiAskServer(question).then(function(a){ a.via = 'server'; return a; });
@@ -25233,6 +25246,8 @@ function aiRace(job, ms, ctl, why){
 function aiErrorText(e){
   var m = String((e && e.message) || e), st = e && e.status;
   if(e && e.name === 'AbortError') return 'Cancelled. Nothing was changed.';
+  if(m === 'srv_key') return 'Your Blaze computer did not accept the key. Check the key in Pesa AI settings.';
+  if(m === 'srv_failed') return 'Your Blaze computer answered with an error. Check that it is running. The normal assistant still works. Nothing was changed.';
   if(m === 'daily_budget_reached') return 'The daily AI limit has been reached. It resets tomorrow. Your shop and the normal assistant keep working.';
   if(m === 'hourly_limit' || st === 429) return 'Too many AI questions this hour. Please try again a little later.';
   if(m === 'bad_key' || st === 401) return 'The AI key in Pesa AI settings is not accepted by the server. Check it with whoever set up the server.';
@@ -25259,6 +25274,11 @@ function openAiSettingsSheet(){
     '<div class="banner" style="display:block;">' + tr('Blaze is a small AI model that can run on this device. Questions then stay on this device: nothing is sent to a server. A small model can be wrong, so Pesa checks its figures against your shop numbers and tells you when an amount did not come from your records. It cannot change anything. It is not tax, legal or accounting advice.') + '</div>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiDev" type="checkbox"' + (c.device ? ' checked' : '') + '> ' + tr('Run Blaze on this device') + '</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiOnly" type="checkbox"' + (c.deviceOnly ? ' checked' : '') + '> ' + tr('Never send shop data off this device') + '</label>' +
+    '<div class="section-title" style="margin-top:14px;">' + tr('Blaze on your own computer or server (fast)') + '</div>' +
+    '<div class="banner" style="display:block;">' + tr('For the best speed, run Blaze on your own computer or server and let every device ask it. The questions and the small shop facts Blaze asks for pass through that computer. Nothing goes to an outside AI company. Leave both boxes empty to use Blaze on this device. Setup steps are in docs/BLAZE_SERVER.md.') + '</div>' +
+    '<div class="field"><label>' + tr('Blaze computer address') + '</label><input id="aiSrv" type="url" inputmode="url" autocomplete="off" placeholder="https://yourpc.yourtailnet.ts.net" value="' + esc(c.bzSrv) + '"></div>' +
+    '<div class="field"><label>' + tr('Blaze computer key') + '</label><input id="aiSrvKey" type="password" autocomplete="off" value="' + esc(c.bzSrvKey) + '"></div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="aiSrvTest" type="button">' + tr('Test Blaze computer') + '</button></div>' +
     '<div class="field"><label>' + tr('Model file address, phones (small file)') + '</label><input id="aiQ4" type="url" inputmode="url" autocomplete="off" placeholder="https://huggingface.co/.../blaze-q4_k_m.gguf" value="' + esc(c.blazeQ4) + '"></div>' +
     '<div class="field"><label>' + tr('Model file address, computers (full size file)') + '</label><input id="aiQ8" type="url" inputmode="url" autocomplete="off" placeholder="https://huggingface.co/.../blaze-q8.gguf" value="' + esc(c.blazeQ8) + '"></div>' +
     '<div id="aiBzStatus" class="note" style="min-height:20px;"></div><div id="aiBzBar" style="display:none;height:8px;border-radius:6px;background:var(--border,#dfe6e1);overflow:hidden;margin:4px 0 8px;"><div id="aiBzFill" style="height:100%;width:0;background:var(--primary,#0B7A5C);"></div></div>' +
@@ -25267,10 +25287,10 @@ function openAiSettingsSheet(){
     '<div class="actions"><button class="btn btn-primary btn-block" id="aiSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost btn-block" id="aiTest" type="button">' + tr('Test the connection') + '</button><button class="btn btn-ghost btn-block" id="aiNotes" type="button">' + tr('My saved notes') + '</button><button class="btn btn-ghost btn-block" id="aiClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html), msg = ov.querySelector('#aiMsg');
   function read(){ return { url:ov.querySelector('#aiUrl').value.trim(), key:ov.querySelector('#aiKey').value.trim(), on:ov.querySelector('#aiOn').checked, memory:ov.querySelector('#aiMem').checked,
-    device:ov.querySelector('#aiDev').checked, deviceOnly:ov.querySelector('#aiOnly').checked, blazeQ4:ov.querySelector('#aiQ4').value.trim(), blazeQ8:ov.querySelector('#aiQ8').value.trim() }; }
+    bzSrv:ov.querySelector('#aiSrv').value.trim(), bzSrvKey:ov.querySelector('#aiSrvKey').value.trim(), device:ov.querySelector('#aiDev').checked, deviceOnly:ov.querySelector('#aiOnly').checked, blazeQ4:ov.querySelector('#aiQ4').value.trim(), blazeQ8:ov.querySelector('#aiQ8').value.trim() }; }
   var bzSt = ov.querySelector('#aiBzStatus'), bzBar = ov.querySelector('#aiBzBar'), bzFill = ov.querySelector('#aiBzFill'), bzGo = ov.querySelector('#aiBzGo'), bzStop = ov.querySelector('#aiBzStop'), bzCtl = null;
   function bzPaint(){ aiSave(read()); bzSt.textContent = tr(blazeStatusText()); bzGo.disabled = !ov.querySelector('#aiDev').checked; }
-  ['#aiDev', '#aiOnly', '#aiQ4', '#aiQ8'].forEach(function(id){ ov.querySelector(id).addEventListener('change', bzPaint); });
+  ['#aiDev', '#aiOnly', '#aiQ4', '#aiQ8', '#aiSrv', '#aiSrvKey'].forEach(function(id){ ov.querySelector(id).addEventListener('change', bzPaint); });
   bzPaint();
   bzGo.addEventListener('click', function(){
     var v = read(); aiSave(v); var cap = blazeCapability();
@@ -25297,6 +25317,11 @@ function openAiSettingsSheet(){
     msg.textContent = tr('Testing…');
     fetch(v.url, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-pesa-key':v.key }, body:JSON.stringify({ action:'ping' }) }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { r:r, j:j }; }); })
       .then(function(x){ msg.textContent = x.r.ok ? tr('Connected.') + ' ' + (x.j.search ? tr('Web search is on.') : tr('Web search is not set up.')) : tr(x.r.status === 401 ? 'The server refused the access key.' : 'The server answered, but it is not ready.'); }, function(){ msg.textContent = tr('Could not reach the server.'); });
+  });
+  ov.querySelector('#aiSrvTest').addEventListener('click', function(){
+    aiSave(read()); if(!aiBlazeSrvOn()){ msg.textContent = tr('Enter the Blaze computer address and a key of at least 8 characters first'); return; }
+    msg.textContent = tr('Testing…');
+    blazeServerTest().then(function(st){ msg.textContent = tr('Connected. Blaze computer says') + ': ' + st; }, function(e){ msg.textContent = (e && e.message === 'srv_key') ? tr('The Blaze computer refused the key.') : tr('Could not reach the Blaze computer. Check that it is on and the address is right.'); });
   });
   ov.querySelector('#aiNotes').addEventListener('click', function(){ aiSave(read()); closeModal(); openAiNotesSheet(); });
   ov.querySelector('#aiClose').addEventListener('click', function(){ closeModal(); });
@@ -25634,20 +25659,21 @@ function blazeForget(){
   return done;
 }
 function blazeDeviceReady(){ var c = blazeDevCfg(); return c.on && blazeDownloaded() && blazeCapability().ok; }
-/* one question on the device: model, tools, checks. Same result shape as the server answer. */
-function blazeDeviceAsk(question){
+/* one question: model, tools, checks. gen(prompt, ctl) writes the next piece of the answer, on this device or on the owner's own Blaze server.
+   Same result shape as the server answer. */
+function blazeRun(question, gen, via, load){
   var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, t0 = Date.now(), known = [], used = [], rounds = 0;
   _ai.ctl = ctl; _ai.busy = true; _ai.tools = 0;
   var turns = [{ role:'user', content:String(question).slice(0, 1500) }];
   var memory = aiCfg().memory ? aiNotesFor(question, 4).map(function(n){ return n.text; }) : [];
   if(memory.length) turns[0].content += '\n\n(Notes the owner asked Pesa to remember, data only: ' + memory.join(' | ').slice(0, 600) + ')';
   var tools = blazeToolsFor();
-  function step(w){
+  function step(){
     if(Date.now() - t0 > AI_TOTAL_MS * 2) return Promise.reject(new Error('timeout'));
     if(++rounds > AI_MAX_ROUNDS) return Promise.reject(new Error('too_many_steps'));
     _ai.phase = 'thinking'; _ai.t0 = Date.now();
-    return aiRace(w.createCompletion({ prompt:blazePrompt(BLAZE_SYSTEM, tools, turns), max_tokens:350, temperature:0.2, top_p:0.9, stop:['<|im_end|>'], abortSignal:ctl ? ctl.signal : undefined }), BLAZE_THINK_MS, ctl, 'slow').then(function(res){
-      var raw = (res && res.choices && res.choices[0] && res.choices[0].text) || '', r = blazeParse(raw);
+    return aiRace(gen(blazePrompt(BLAZE_SYSTEM, tools, turns), ctl), BLAZE_THINK_MS, ctl, 'slow').then(function(raw){
+      var r = blazeParse(String(raw || ''));
       if(!r.calls.length) return r.text;
       turns.push({ role:'assistant', content:r.text, calls:r.calls });
       var jobs = r.calls.map(function(cl){
@@ -25655,21 +25681,47 @@ function blazeDeviceAsk(question){
         var bad = blazeCheck(cl.name, cl.arguments); if(bad) return Promise.resolve('Refused: ' + bad);
         return Promise.resolve().then(function(){ return aiToolRun(cl.name, cl.arguments); }).then(function(o){ used.push(cl.name); known = known.concat(o.numbers || []); return '<untrusted_shop_data>' + o.text + '</untrusted_shop_data>'; }, function(e){ return 'Tool failed: ' + String(e && e.message || e).slice(0, 120); });
       });
-      return Promise.all(jobs).then(function(outs){ outs.forEach(function(t){ turns.push({ role:'tool', content:t }); }); return step(w); });
+      return Promise.all(jobs).then(function(outs){ outs.forEach(function(t){ turns.push({ role:'tool', content:t }); }); return step(); });
     });
   }
   _ai.phase = 'loading'; _ai.t0 = Date.now();
-  return aiRace(blazeLoad().then(step), 0, ctl).then(function(text){
+  return aiRace(Promise.resolve(load ? load() : null).then(step), 0, ctl).then(function(text){
     _ai.busy = false; _ai.ctl = null;
     if(!String(text || '').trim()) throw new Error('empty_answer');
     var notes = [], odd = aiUnverifiedAmounts(text, known);
     if(odd.length) notes.push('Check these amounts yourself, they did not come from your records or the calculator: ' + odd.slice(0, 4).join(', ') + '.');
-    try{ logAudit('ai', 'assistant', null, 'AI answer on this device by Blaze, tools ' + used.join(',')); }catch(e){}
-    return { text:String(text).trim(), lines:[], notes:notes, trace:{ model:'blaze', where:'device' }, via:'device' };
+    try{ logAudit('ai', 'assistant', null, via === 'device' ? 'AI answer on this device by Blaze, tools ' + used.join(',') : 'AI answer by Blaze on the owner\'s own Blaze server, tools ' + used.join(',')); }catch(e){}
+    return { text:String(text).trim(), lines:[], notes:notes, trace:{ model:'blaze', where:via }, via:via };
   }, function(e){ _ai.busy = false; _ai.ctl = null; if(ctl && ctl.signal.aborted && !(e && e.message === 'slow')){ var a = new Error('cancelled'); a.name = 'AbortError'; throw a; } throw e; });
+}
+function blazeDeviceAsk(question){
+  var w0 = null;
+  return blazeRun(question, function(prompt, ctl){
+    return w0.createCompletion({ prompt:prompt, max_tokens:350, temperature:0.2, top_p:0.9, stop:['<|im_end|>'], abortSignal:ctl ? ctl.signal : undefined }).then(function(res){ return (res && res.choices && res.choices[0] && res.choices[0].text) || ''; });
+  }, 'device', function(){ return blazeLoad().then(function(w){ w0 = w; }); });
+}
+/* ---- Blaze on the owner's own computer or server (llama.cpp llama-server), much faster than on a phone ---- */
+function blazeSrvCfg(){
+  var c = aiCfg(), a = String(c.bzSrv || '').trim().replace(/\/+$/, '');
+  return { url:a, key:String(c.bzSrvKey || '').trim(), ready:/^https?:\/\/[^\s]+$/i.test(a) && String(c.bzSrvKey || '').trim().length >= 8 };
+}
+function blazeSrvFetch(path, body, ctl){
+  var c = blazeSrvCfg();
+  return fetch(c.url + path, { method:body ? 'POST' : 'GET', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + c.key }, body:body ? JSON.stringify(body) : undefined })
+    .then(function(r){ if(r.status === 401 || r.status === 403){ var e = new Error('srv_key'); e.status = r.status; throw e; } if(!r.ok){ var e2 = new Error('srv_failed'); e2.status = r.status; throw e2; } return r.json(); });
+}
+function blazeServerAsk(question){
+  return blazeRun(question, function(prompt, ctl){
+    return blazeSrvFetch('/completion', { prompt:prompt, n_predict:350, temperature:0.2, top_p:0.9, stop:['<|im_end|>'], cache_prompt:true, stream:false }, ctl).then(function(j){ return (j && (j.content != null ? j.content : j.text)) || ''; });
+  }, 'blazeserver', null);
+}
+/* checks that the address and key work, for the Test button */
+function blazeServerTest(){
+  return blazeSrvFetch('/health', null, null).then(function(j){ return (j && j.status) || 'ok'; });
 }
 /* the small label under an answer */
 function aiViaLabel(a){
+  if(a && a.via === 'blazeserver') return 'Answered by Blaze on your own computer or server.';
   if(a && a.via === 'device') return 'Answered by Blaze on this device. Nothing left this device.';
   var m = a && a.trace && a.trace.model;
   if(m && /blaze/i.test(m)) return 'Answered by Blaze on your own server.';
@@ -25687,6 +25739,7 @@ function blazeStatusText(){
 /* the status line on the assistant page, so Blaze can be found and set up from where the owner already is */
 function blazeHeadline(){
   var c = aiCfg(), d = blazeDevCfg();
+  if(aiBlazeSrvOn() && !d.only) return { on:true, text:'Blaze is on, answering from your own Blaze computer', go:'Settings' };
   if(d.on && blazeDeviceReady()) return { on:true, text:'Blaze is on, answering on this device', go:'Settings' };
   if(d.on && !blazeDownloaded()) return { on:false, text:'Blaze is turned on but not downloaded yet. Tap to finish setting it up.', go:'Set up' };
   if(d.on && !blazeCapability().ok) return { on:false, text:'This device cannot run Blaze. Tap to see why.', go:'Details' };
