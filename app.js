@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.336';
+var APP_VERSION = '2026.10.337';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,6 +21268,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.337', items:[
+    'Blaze does more by talking (each asks you to confirm first): add customer Maria 0812345678, Maria paid 200, sell 2 bread and 1 milk (add cash or card to charge it at once), complete the sale by card, clear the cart, increase all prices by 10% (or for one category, with undo the price change), write off 2 bread as expired'
+  ]},
   { v:'2026.10.336', items:[
     'Sell many at once: tell Blaze sell 20 products (or sell 20 products by card). It picks that many products that are in stock (demo products first if you have them), puts one of each in the cart and records the sale after you confirm'
   ]},
@@ -26474,6 +26477,91 @@ function docAttachedRequest(q){
   var name = _ai.docName || 'Document';
   return { text:'I opened ' + name + '. You can edit the words yourself' + (aiReady() ? ' or ask Blaze to change it. Blaze reads the first part of a long document.' : '. Turn on Blaze to have it changed for you.'), open:true, run:function(){ openLetterSheet(name, text, '', instr); } };
 }
+/* ---- actions by talking: customers, payments, a sale of several items, checkout, price changes, write offs ---- */
+var _docPriceUndo = null;
+function docFindCustomer(text){
+  var q = String(text || '').toLowerCase(), best = null;
+  (State.customers || []).forEach(function(c){ var n = String(c.name || '').toLowerCase().trim(); if(n && q.indexOf(n) > -1 && (!best || n.length > String(best.name).length)) best = c; });
+  if(best) return best;
+  var hits = (State.customers || []).filter(function(c){ var f = String(c.name || '').toLowerCase().split(/\s+/)[0]; return f.length > 2 && new RegExp('\\b' + f.replace(/[^a-z0-9]/g, '') + '\\b').test(q); });
+  return hits.length === 1 ? hits[0] : null;
+}
+function docActionRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, c, p;
+  if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
+  var money = function(x){ return fmtMoney(x); }, r2 = function(x){ return Math.round(x * 100) / 100; };
+  // clear the cart, or finish the sale that is in it
+  if(/^(clear|empty|cancel|reset)\s+(the\s+|my\s+)?(cart|sale|basket)$/.test(q)){
+    if(!State.cart.length) return { text:'The cart is already empty.' };
+    return { text:'Clear the cart (' + State.cart.length + ' lines)? Nothing is sold.', confirm:function(){ State.cart = []; renderCartBar(); return 'Cart cleared.'; } };
+  }
+  if((m = q.match(/^(?:please\s+)?(?:complete|finish|finalise|finalize|charge|checkout|check out|pay|take payment|close)(?:\s+(?:the|this|my))?(?:\s+(?:sale|cart|order|bill))?(?:\s+(?:by|with|in|using)?\s*(cash|card))?$/)) && (m[1] || /sale|cart|order|bill|checkout|check out|charge/.test(q))){
+    if(!State.cart.length) return { text:'The cart is empty. Tell me what to sell first, for example: sell 2 bread and 1 milk.' };
+    var meth = m[1] || (/\bcard\b/.test(q) ? 'card' : 'cash'), tot = cartTotal();
+    return { text:'Complete the sale of ' + cartCount() + ' items for ' + money(tot) + ', paid by ' + meth + '?', lines:State.cart.slice(0, 6).map(function(i){ return i.qty + ' x ' + i.name; }), confirm:function(){ setTimeout(function(){ finalizeSale(meth, null); }, 250); return 'Recording the sale.'; } };
+  }
+  // sell several named products: "sell 2 bread and 3 milk by card"
+  if((m = q.match(/^(?:please\s+)?(?:sell|ring up|add to (?:the )?cart)\s+(.+)$/)) && /(,| and | & )/.test(m[1]) && !/^\d+\s+(?:different\s+|random\s+)?(?:demo\s+|test\s+|real\s+)?(?:products?|items|things)\b/.test(m[1])){
+    var pay = (m[1].match(/\b(?:(?:by|with|in|for)\s+)?(cash|card)\s*$/) || m[1].match(/\b(?:by|with|in|for)\s+(cash|card)\b/) || [])[1], body = m[1].replace(/\b(?:(?:by|with|in|for)\s+)?(?:cash|card)\s*$/, '').replace(/\b(?:by|with|in|for)\s+(?:cash|card)\b/, '').replace(/\b(?:and\s+)?(?:then\s+)?(?:charge|complete|checkout|check out)\b.*$/, '').trim();
+    var parts = body.split(/\s*(?:,|\band\b|&)\s*/).filter(Boolean), lines = [], miss = [], total = 0;
+    parts.forEach(function(s){ var mm = s.match(/^(\d+)\s*(?:x|of)?\s*(.+)$/), qty = mm ? +mm[1] : 1, nm = mm ? mm[2] : s, pr = agentFindProduct(nm); if(!pr){ miss.push(nm); return; } lines.push({ p:pr, qty:qty }); total += qty * (Number(pr.sellPrice) || 0); });
+    if(!lines.length) return { text:'I could not find those products. Check the names in Stock.', lines:miss };
+    var payNow = !!pay || /\b(charge|complete|checkout|check out)\b/.test(m[1]);
+    return { text:(payNow ? 'Sell and charge ' : 'Put in the cart ') + lines.map(function(x){ return x.qty + ' x ' + x.p.name; }).join(', ') + ' for ' + money(total) + (payNow ? ' paid by ' + (pay || 'cash') : '') + '?' + (miss.length ? ' I could not find: ' + miss.join(', ') + '.' : ''), confirm:function(){
+      lines.forEach(function(x){ for(var k = 0; k < x.qty; k++) addToCart(x.p.id); });
+      if(payNow) setTimeout(function(){ finalizeSale(pay || 'cash', null); }, 250);
+      return payNow ? 'Recording the sale.' : 'Added to the cart. Say complete the sale when ready.';
+    } };
+  }
+  // add a customer
+  if((m = q.match(/^(?:add|create|new|register)\s+(?:a\s+|new\s+)?customer\s+(.+?)(?:\s+(?:phone|number|cell|tel|on|at)?\s*(\+?[\d][\d ]{6,14}))?$/))){
+    var nm = raw.trim().replace(/^(?:add|create|new|register)\s+(?:a\s+|new\s+)?customer\s+/i, '').replace(/\s*(?:phone|number|cell|tel|on|at)?\s*\+?[\d][\d ]{6,14}\s*$/i, '').trim(), ph = m[2] ? m[2].replace(/\s+/g, '') : '';
+    if(!nm) return { text:'What is the customer called? For example: add customer Maria Shikongo 0812345678.' };
+    if((State.customers || []).some(function(x){ return String(x.name || '').toLowerCase() === nm.toLowerCase(); })) return { text:nm + ' is already a customer.' };
+    return { text:'Add customer ' + nm + (ph ? ' (' + ph + ')' : '') + '?', confirm:function(){ refs.customers.doc().set({ name:nm, phone:ph, email:'', address:'', idNumber:'', notes:'', creditLimit:0, balance:0, createdAt:new Date().toISOString() }); try{ logAudit('create', 'customer', null, 'Pesa AI Assistant added customer ' + nm); }catch(e){} return nm + ' added.'; } };
+  }
+  // a customer paid something off their account
+  if((m = q.match(/^(?:record\s+(?:a\s+)?payment\s+(?:of\s+)?n?\$?\s*(\d+(?:[.,]\d+)?)\s+(?:from|by|for)\s+(.+)|(?:received|got|take|took)\s+n?\$?\s*(\d+(?:[.,]\d+)?)\s+from\s+(.+)|(.+?)\s+(?:paid|pays|settled)\s+(?:me\s+)?n?\$?\s*(\d+(?:[.,]\d+)?)(?:\s+.*)?)$/))){
+    var amt = parseFloat(String(m[1] || m[3] || m[6]).replace(',', '.')), who = m[2] || m[4] || m[5]; c = docFindCustomer(who);
+    if(!c) return /paid|pays|settled/.test(q) && !m[2] && !m[4] ? null : { text:'I could not find a customer called ' + who + '. Add them first: add customer ' + who + '.' };
+    if(!(amt > 0)) return null;
+    return { text:'Record a payment of ' + money(amt) + ' from ' + c.name + '? They owe ' + money(c.balance || 0) + ' now and would owe ' + money(r2((c.balance || 0) - amt)) + '.', confirm:function(){
+      var nb = r2((c.balance || 0) - amt); refs.customers.doc(c.id).update({ balance:nb, lastPaymentAt:new Date().toISOString() });
+      refs.customers.doc(c.id).collection('ledger').add({ type:'payment', amount:amt, note:'Recorded by the assistant', createdAt:new Date().toISOString(), balanceAfter:nb });
+      try{ logAudit('create', 'payment', c.id, 'Pesa AI Assistant recorded ' + money(amt) + ' from ' + c.name); }catch(e){} return 'Payment recorded. ' + c.name + ' now owes ' + money(nb) + '.';
+    } };
+  }
+  // change many prices at once, and undo it
+  if(/^undo\s+(the\s+)?(last\s+)?price\s+(change|increase|update)s?$/.test(q)){
+    if(!_docPriceUndo || !_docPriceUndo.length) return { text:'There is no price change to undo from this session.' };
+    var u = _docPriceUndo; return { text:'Put ' + u.length + ' prices back to what they were?', confirm:function(){ u.forEach(function(x){ refs.products.doc(x.id).update({ sellPrice:x.old }); }); _docPriceUndo = null; return u.length + ' prices put back.'; } };
+  }
+  if((m = q.match(/^(?:please\s+)?(increase|raise|put up|lower|reduce|decrease|drop|cut)\s+(?:all\s+)?(?:the\s+)?(?:prices?|selling prices?)(?:\s+(?:of|for|in)\s+(?:all\s+)?(?:products?\s+)?(?:the\s+)?(.+?))?\s+by\s+(\d+(?:[.,]\d+)?)\s*(%|percent)?$/))){
+    var pct = parseFloat(m[3].replace(',', '.')), up = /increase|raise|put up/.test(m[1]), cat = (m[2] || '').replace(/^(?:the\s+|category\s+|products?\s+)/, '').replace(/\s+(?:category|products?)$/, '').trim();
+    if(!(pct > 0) || pct > 100) return { text:'Give a percentage between 1 and 100, for example: increase all prices by 10%.' };
+    var list = (State.products || []).filter(function(x){ return x.sellPrice > 0 && !x.demo && (!cat || cat === 'all' || cat === 'products' || String(x.category || '').toLowerCase().indexOf(cat) > -1 || String(x.name || '').toLowerCase().indexOf(cat) > -1); });
+    if(!list.length) return { text:'I found no products' + (cat ? ' matching "' + cat + '"' : '') + ' with a selling price.' };
+    var f = 1 + (up ? 1 : -1) * pct / 100, ex = list[0];
+    return { text:(up ? 'Raise' : 'Lower') + ' the selling price of ' + list.length + ' products by ' + pct + '%? For example ' + ex.name + ' goes from ' + money(ex.sellPrice) + ' to ' + money(r2(ex.sellPrice * f)) + '. You can say undo the price change afterwards.', confirm:function(){
+      _docPriceUndo = list.map(function(x){ return { id:x.id, old:x.sellPrice }; });
+      list.forEach(function(x){ refs.products.doc(x.id).update({ sellPrice:r2(x.sellPrice * f), updatedAt:new Date().toISOString() }); });
+      try{ logAudit('update', 'product', 'prices', 'Pesa AI Assistant ' + (up ? 'raised' : 'lowered') + ' ' + list.length + ' prices by ' + pct + '%'); }catch(e){}
+      return list.length + ' prices ' + (up ? 'raised' : 'lowered') + ' by ' + pct + '%. Say undo the price change to put them back.';
+    } };
+  }
+  // write off stock that spoiled, was stolen or broken
+  if((m = q.match(/^(?:write off|write-off|wastage|waste|dump|throw away|log (?:a )?loss of)\s+(\d+)\s+(?:units?\s+of\s+|of\s+)?(.+?)(?:\s+(?:as|because|due to|for)\s+(.+))?$/)) && (p = agentFindProduct(m[2]))){
+    var qty = +m[1], why = m[3] || '', reason = /theft|stol|steal/.test(why) ? 'theft' : /damag|broke|break|spill/.test(why) ? 'damage' : /expire|spoil|rot|off|stale|old|date/.test(why) ? 'spoilage' : 'other';
+    if(!(qty > 0)) return null;
+    if(p.stockQty != null && qty > p.stockQty) return { text:'You only have ' + p.stockQty + ' of ' + p.name + ' in stock, so I cannot write off ' + qty + '.' };
+    return { text:'Write off ' + qty + ' x ' + p.name + ' as ' + reason + '? That takes them off your stock (cost ' + money(r2(qty * (Number(p.costPrice) || 0))) + ').', confirm:function(){
+      var nq = Math.max(0, (p.stockQty || 0) - qty); refs.products.doc(p.id).update({ stockQty:nq }); checkLowStockAlerts([{ product:p, newQty:nq }]);
+      refs.wastage.doc().set({ productId:p.id, productName:p.name, qty:qty, reason:reason, notes:why, unitCost:Number(p.costPrice) || 0, recordedBy:State.session ? State.session.name : '', createdAt:new Date().toISOString() }).then(function(ref){ try{ logAudit('create', 'wastage', ref && ref.id, qty + ' x ' + p.name + ' (' + reason + ')'); }catch(e){} });
+      return 'Written off. ' + p.name + ' now has ' + nq + ' in stock.';
+    } };
+  }
+  return null;
+}
 /* "sell 20 products": picks that many products that are in stock, puts one of each in the cart and records the sale (cash, or card if you say card) */
 function docSellManyRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').trim();
@@ -26606,6 +26694,7 @@ function docsAiParse(raw){
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   var dm = docDemoStockRequest(t); if(dm) return dm;
   var sl = docSellManyRequest(t); if(sl) return sl;
+  var ac = docActionRequest(t); if(ac) return ac;
   var dd = docAttachedRequest(t); if(dd) return dd;
   var stu = docStudioRequest(t);
   if(stu) return stu;

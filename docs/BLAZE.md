@@ -73,3 +73,6 @@ Tap the mic in the Pesa AI panel and speak a command: the answer is read aloud. 
 
 ## Uploading documents
 The paperclip in the Pesa AI panel takes CSV, TSV, text (.txt, .md) and Word (.docx) files. A Word file is read on the device (no upload). Text and Word files open in the letter editor, where the owner edits by hand or asks Blaze to change it (Blaze reads the first 3000 characters). PDF, old .doc and scanned files are not read. The edited text downloads as PDF; saving back to .docx is not built. Spec: upload_t.
+
+## Actions by talking
+Each asks for a confirm first. Specs: actions_t, sellmany_t, demostock_t. add customer NAME PHONE; NAME paid AMOUNT (or received AMOUNT from NAME); sell 2 bread and 1 milk [cash or card]; complete the sale [by card]; clear the cart; sell 20 products; add 100 demo products and remove the demo stock; increase or lower all prices by N percent (optionally for a category, demo products are skipped, undo the price change works in the same session); write off 2 bread as expired, stolen or damaged. Removals stay behind the manager or owner password and a reason.
