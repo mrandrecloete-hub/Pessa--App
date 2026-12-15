@@ -70,3 +70,6 @@ When a question asks for pictures, photos or images (or what something looks lik
 
 ## Voice
 Tap the mic in the Pesa AI panel and speak a command: the answer is read aloud. The Voice note button keeps listening through pauses until you tap Stop, then sends the whole text. The switch Read answers aloud reads every answer, typed ones too. It uses the speech recognition and speech synthesis of the phone browser (Chrome on Android works best), so what is heard and where the audio is processed is decided by that browser. Uploading a recorded audio file to be transcribed is not built. Spec: voice_t.
+
+## Uploading documents
+The paperclip in the Pesa AI panel takes CSV, TSV, text (.txt, .md) and Word (.docx) files. A Word file is read on the device (no upload). Text and Word files open in the letter editor, where the owner edits by hand or asks Blaze to change it (Blaze reads the first 3000 characters). PDF, old .doc and scanned files are not read. The edited text downloads as PDF; saving back to .docx is not built. Spec: upload_t.

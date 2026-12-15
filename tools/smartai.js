@@ -401,12 +401,43 @@ function openAiNotesSheet(){
   ov.querySelector('#aiBack').addEventListener('click', function(){ closeModal(); openAiSettingsSheet(); });
 }
 /* attach a CSV (or any text) file for questions about it. Spreadsheets: save as CSV first. */
+/* read the text of a Word (.docx) file on the device: a .docx is a zip, and the words are in word/document.xml */
+function aiDocxText(buf){
+  var u = new Uint8Array(buf), dv = new DataView(buf), n = u.length, e = -1, k;
+  for(k = n - 22; k >= Math.max(0, n - 65600); k--){ if(dv.getUint32(k, true) === 0x06054b50){ e = k; break; } }
+  if(e < 0) return Promise.reject(new Error('notzip'));
+  var cnt = dv.getUint16(e + 10, true), off = dv.getUint32(e + 16, true), found = null;
+  for(k = 0; k < cnt && off + 46 <= n; k++){
+    var nl = dv.getUint16(off + 28, true), xl = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true);
+    var name = new TextDecoder().decode(u.subarray(off + 46, off + 46 + nl));
+    if(name === 'word/document.xml'){ found = { method:dv.getUint16(off + 10, true), csize:dv.getUint32(off + 20, true), lh:dv.getUint32(off + 42, true) }; break; }
+    off += 46 + nl + xl + cl;
+  }
+  if(!found) return Promise.reject(new Error('nodoc'));
+  var lh = found.lh, data = u.subarray(lh + 30 + dv.getUint16(lh + 26, true) + dv.getUint16(lh + 28, true), lh + 30 + dv.getUint16(lh + 26, true) + dv.getUint16(lh + 28, true) + found.csize);
+  function clean(xml){
+    return xml.replace(/<w:tab\/>/g, '\t').replace(/<w:br[^>]*\/>/g, '\n').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  if(found.method === 0) return Promise.resolve(clean(new TextDecoder().decode(data)));
+  if(found.method !== 8 || typeof DecompressionStream === 'undefined') return Promise.reject(new Error('nosupport'));
+  var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(data); w.close();
+  return new Response(ds.readable).arrayBuffer().then(function(ab){ return clean(new TextDecoder().decode(ab)); });
+}
 function aiAttachPick(done){
-  var f = document.createElement('input'); f.type = 'file'; f.accept = '.csv,.tsv,.txt,text/csv,text/plain'; f.style.display = 'none';
+  var f = document.createElement('input'); f.type = 'file'; f.accept = '.csv,.tsv,.txt,.md,.docx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document'; f.style.display = 'none'; f.id = 'aiAttachFile';
   f.addEventListener('change', function(){
     var file = f.files && f.files[0]; if(!file) return;
-    if(file.size > 400000){ toast(tr('That file is too big. Use a file under 400 KB.')); return; }
-    var r = new FileReader(); r.onload = function(){ var t = String(r.result || ''); if(/\u0000/.test(t.slice(0, 2000))){ toast(tr('That does not look like a CSV or text file.')); return; } _ai.doc = t.replace(/\t/g, ','); _ai.docName = String(file.name).slice(0, 60); done(_ai.docName); }; r.readAsText(file);
+    var isDocx = /\.docx$/i.test(file.name), isTxt = /\.(txt|md)$/i.test(file.name);
+    if(file.size > (isDocx ? 3000000 : 400000)){ toast(tr(isDocx ? 'That file is too big. Use a Word file under 3 MB.' : 'That file is too big. Use a file under 400 KB.')); return; }
+    function take(t, csv){ _ai.doc = t; _ai.docName = String(file.name).slice(0, 60); _ai.docText = !csv; done(_ai.docName); }
+    var r = new FileReader();
+    if(isDocx){
+      r.onload = function(){ aiDocxText(r.result).then(function(t){ if(!t){ toast(tr('That Word file has no text in it.')); return; } take(t.slice(0, 60000), false); }, function(){ toast(tr('I could not read that Word file. Save it as .docx and try again.')); }); };
+      r.readAsArrayBuffer(file); return;
+    }
+    r.onload = function(){ var t = String(r.result || ''); if(/\u0000/.test(t.slice(0, 2000))){ toast(tr('That does not look like a CSV or text file.')); return; } take(isTxt ? t : t.replace(/\t/g, ','), !isTxt); };
+    r.readAsText(file);
   });
   document.body.appendChild(f); f.click(); setTimeout(function(){ try{ f.remove(); }catch(e){} }, 60000);
 }

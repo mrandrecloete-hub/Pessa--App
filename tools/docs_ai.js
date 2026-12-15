@@ -104,7 +104,23 @@ function docPdf(text){
   });
   return doc;
 }
-function openLetterSheet(title, text, ask){
+/* an attached text or Word document: open it to read, edit by hand or ask Blaze to change it */
+function docAttachedRequest(q){
+  q = String(q || '').toLowerCase().replace(/[?!.]+$/, '');
+  var text = (typeof _ai !== 'undefined' && _ai.doc) || ''; if(!text || !_ai.docText) return null;
+  if(!/\b(document|doc|file|attachment|attached|letter|word file)\b/.test(q)) return null;
+  var m = q.match(/\b(open|edit|show|read|change|fix|improve|rewrite|reword|shorten|proofread|correct|summari[sz]e|translate|tidy|polish)\b/); if(!m) return null;
+  if(/^(how|where|what|why|can i|explain)\b/.test(q) && !/\b(my|the|this|attached)\b/.test(q)) return null;
+  var v = m[1], instr = '';
+  if(/summari[sz]e/.test(v)) instr = 'Summarise it in five short bullet points';
+  else if(v === 'shorten') instr = 'Make it shorter';
+  else if(/^(fix|proofread|correct)$/.test(v)) instr = 'Fix spelling and grammar only';
+  else if(/^(improve|polish|tidy|rewrite|reword)$/.test(v)) instr = 'Improve the wording and keep the meaning';
+  else if(v === 'translate'){ var l = (q.match(/\b(?:to|into)\s+(afrikaans|german|english|oshiwambo|portuguese|french)\b/) || [])[1]; instr = l ? 'Translate it to ' + l : ''; }
+  var name = _ai.docName || 'Document';
+  return { text:'I opened ' + name + '. You can edit the words yourself' + (aiReady() ? ' or ask Blaze to change it. Blaze reads the first part of a long document.' : '. Turn on Blaze to have it changed for you.'), open:true, run:function(){ openLetterSheet(name, text, '', instr); } };
+}
+function openLetterSheet(title, text, ask, instr){
   var ov = openSheet('<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' +
     '<div class="field"><label>' + tr('Letter') + '</label><textarea id="dlText" rows="14" style="width:100%;">' + esc(text) + '</textarea></div>' +
     '<div id="dlNote" style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + esc(tr('Read it before you send it.')) + '</div>' +
@@ -118,6 +134,7 @@ function openLetterSheet(title, text, ask){
   ov.querySelector('#dlPr').addEventListener('click', async function(){ var d = await make(); if(d) printPdfDoc(d); });
   ov.querySelector('#dlX').addEventListener('click', closeModal);
   var chg = ov.querySelector('#dlChgGo'), chgIn = ov.querySelector('#dlChg'), chgUndo = ov.querySelector('#dlChgUndo'), prevText = null;
+  if(chgIn && instr) chgIn.value = instr;
   if(chg) chg.addEventListener('click', function(){
     var instr = chgIn.value.trim(); if(!instr){ note.textContent = tr('Tell Blaze what to change first.'); return; }
     var before = box.value; chg.disabled = true; note.textContent = tr('Changing it, this can take a few minutes on a small computer.');
@@ -192,6 +209,7 @@ function docsAiParse(raw){
     return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
+  var dd = docAttachedRequest(t); if(dd) return dd;
   var stu = docStudioRequest(t);
   if(stu) return stu;
   var goTo = docGoRequest(t.toLowerCase());

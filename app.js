@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.332';
+var APP_VERSION = '2026.10.333';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,6 +21268,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.333', items:[
+    'Upload documents: attach a Word (.docx) or text file with the paperclip. It is read on your device, then opens so you can edit it yourself or ask Blaze to summarise, shorten, fix or translate it. Say for example: summarise my document'
+  ]},
   { v:'2026.10.332', items:[
     'Blaze voice: tap the mic and speak a command, and Blaze answers out loud. New Voice note button for longer talking: tap it, speak, tap Stop and Blaze answers. A new switch, Read answers aloud, reads every answer. Uses the voice features of your phone browser, nothing is recorded or uploaded by Pesa'
   ]},
@@ -25481,12 +25484,43 @@ function openAiNotesSheet(){
   ov.querySelector('#aiBack').addEventListener('click', function(){ closeModal(); openAiSettingsSheet(); });
 }
 /* attach a CSV (or any text) file for questions about it. Spreadsheets: save as CSV first. */
+/* read the text of a Word (.docx) file on the device: a .docx is a zip, and the words are in word/document.xml */
+function aiDocxText(buf){
+  var u = new Uint8Array(buf), dv = new DataView(buf), n = u.length, e = -1, k;
+  for(k = n - 22; k >= Math.max(0, n - 65600); k--){ if(dv.getUint32(k, true) === 0x06054b50){ e = k; break; } }
+  if(e < 0) return Promise.reject(new Error('notzip'));
+  var cnt = dv.getUint16(e + 10, true), off = dv.getUint32(e + 16, true), found = null;
+  for(k = 0; k < cnt && off + 46 <= n; k++){
+    var nl = dv.getUint16(off + 28, true), xl = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true);
+    var name = new TextDecoder().decode(u.subarray(off + 46, off + 46 + nl));
+    if(name === 'word/document.xml'){ found = { method:dv.getUint16(off + 10, true), csize:dv.getUint32(off + 20, true), lh:dv.getUint32(off + 42, true) }; break; }
+    off += 46 + nl + xl + cl;
+  }
+  if(!found) return Promise.reject(new Error('nodoc'));
+  var lh = found.lh, data = u.subarray(lh + 30 + dv.getUint16(lh + 26, true) + dv.getUint16(lh + 28, true), lh + 30 + dv.getUint16(lh + 26, true) + dv.getUint16(lh + 28, true) + found.csize);
+  function clean(xml){
+    return xml.replace(/<w:tab\/>/g, '\t').replace(/<w:br[^>]*\/>/g, '\n').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  if(found.method === 0) return Promise.resolve(clean(new TextDecoder().decode(data)));
+  if(found.method !== 8 || typeof DecompressionStream === 'undefined') return Promise.reject(new Error('nosupport'));
+  var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(data); w.close();
+  return new Response(ds.readable).arrayBuffer().then(function(ab){ return clean(new TextDecoder().decode(ab)); });
+}
 function aiAttachPick(done){
-  var f = document.createElement('input'); f.type = 'file'; f.accept = '.csv,.tsv,.txt,text/csv,text/plain'; f.style.display = 'none';
+  var f = document.createElement('input'); f.type = 'file'; f.accept = '.csv,.tsv,.txt,.md,.docx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document'; f.style.display = 'none'; f.id = 'aiAttachFile';
   f.addEventListener('change', function(){
     var file = f.files && f.files[0]; if(!file) return;
-    if(file.size > 400000){ toast(tr('That file is too big. Use a file under 400 KB.')); return; }
-    var r = new FileReader(); r.onload = function(){ var t = String(r.result || ''); if(/\u0000/.test(t.slice(0, 2000))){ toast(tr('That does not look like a CSV or text file.')); return; } _ai.doc = t.replace(/\t/g, ','); _ai.docName = String(file.name).slice(0, 60); done(_ai.docName); }; r.readAsText(file);
+    var isDocx = /\.docx$/i.test(file.name), isTxt = /\.(txt|md)$/i.test(file.name);
+    if(file.size > (isDocx ? 3000000 : 400000)){ toast(tr(isDocx ? 'That file is too big. Use a Word file under 3 MB.' : 'That file is too big. Use a file under 400 KB.')); return; }
+    function take(t, csv){ _ai.doc = t; _ai.docName = String(file.name).slice(0, 60); _ai.docText = !csv; done(_ai.docName); }
+    var r = new FileReader();
+    if(isDocx){
+      r.onload = function(){ aiDocxText(r.result).then(function(t){ if(!t){ toast(tr('That Word file has no text in it.')); return; } take(t.slice(0, 60000), false); }, function(){ toast(tr('I could not read that Word file. Save it as .docx and try again.')); }); };
+      r.readAsArrayBuffer(file); return;
+    }
+    r.onload = function(){ var t = String(r.result || ''); if(/\u0000/.test(t.slice(0, 2000))){ toast(tr('That does not look like a CSV or text file.')); return; } take(isTxt ? t : t.replace(/\t/g, ','), !isTxt); };
+    r.readAsText(file);
   });
   document.body.appendChild(f); f.click(); setTimeout(function(){ try{ f.remove(); }catch(e){} }, 60000);
 }
@@ -26415,7 +26449,23 @@ function docPdf(text){
   });
   return doc;
 }
-function openLetterSheet(title, text, ask){
+/* an attached text or Word document: open it to read, edit by hand or ask Blaze to change it */
+function docAttachedRequest(q){
+  q = String(q || '').toLowerCase().replace(/[?!.]+$/, '');
+  var text = (typeof _ai !== 'undefined' && _ai.doc) || ''; if(!text || !_ai.docText) return null;
+  if(!/\b(document|doc|file|attachment|attached|letter|word file)\b/.test(q)) return null;
+  var m = q.match(/\b(open|edit|show|read|change|fix|improve|rewrite|reword|shorten|proofread|correct|summari[sz]e|translate|tidy|polish)\b/); if(!m) return null;
+  if(/^(how|where|what|why|can i|explain)\b/.test(q) && !/\b(my|the|this|attached)\b/.test(q)) return null;
+  var v = m[1], instr = '';
+  if(/summari[sz]e/.test(v)) instr = 'Summarise it in five short bullet points';
+  else if(v === 'shorten') instr = 'Make it shorter';
+  else if(/^(fix|proofread|correct)$/.test(v)) instr = 'Fix spelling and grammar only';
+  else if(/^(improve|polish|tidy|rewrite|reword)$/.test(v)) instr = 'Improve the wording and keep the meaning';
+  else if(v === 'translate'){ var l = (q.match(/\b(?:to|into)\s+(afrikaans|german|english|oshiwambo|portuguese|french)\b/) || [])[1]; instr = l ? 'Translate it to ' + l : ''; }
+  var name = _ai.docName || 'Document';
+  return { text:'I opened ' + name + '. You can edit the words yourself' + (aiReady() ? ' or ask Blaze to change it. Blaze reads the first part of a long document.' : '. Turn on Blaze to have it changed for you.'), open:true, run:function(){ openLetterSheet(name, text, '', instr); } };
+}
+function openLetterSheet(title, text, ask, instr){
   var ov = openSheet('<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' +
     '<div class="field"><label>' + tr('Letter') + '</label><textarea id="dlText" rows="14" style="width:100%;">' + esc(text) + '</textarea></div>' +
     '<div id="dlNote" style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + esc(tr('Read it before you send it.')) + '</div>' +
@@ -26429,6 +26479,7 @@ function openLetterSheet(title, text, ask){
   ov.querySelector('#dlPr').addEventListener('click', async function(){ var d = await make(); if(d) printPdfDoc(d); });
   ov.querySelector('#dlX').addEventListener('click', closeModal);
   var chg = ov.querySelector('#dlChgGo'), chgIn = ov.querySelector('#dlChg'), chgUndo = ov.querySelector('#dlChgUndo'), prevText = null;
+  if(chgIn && instr) chgIn.value = instr;
   if(chg) chg.addEventListener('click', function(){
     var instr = chgIn.value.trim(); if(!instr){ note.textContent = tr('Tell Blaze what to change first.'); return; }
     var before = box.value; chg.disabled = true; note.textContent = tr('Changing it, this can take a few minutes on a small computer.');
@@ -26503,6 +26554,7 @@ function docsAiParse(raw){
     return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
+  var dd = docAttachedRequest(t); if(dd) return dd;
   var stu = docStudioRequest(t);
   if(stu) return stu;
   var goTo = docGoRequest(t.toLowerCase());
@@ -27251,7 +27303,7 @@ function openAgentSheet(){
   ov.querySelectorAll('[data-ag-e]').forEach(function(b){ b.addEventListener('click', function(){ var t = AGENT_TRY[+b.getAttribute('data-ag-e')]; inp.value = t; inp.focus(); }); });
   ov.querySelector('#agAi').addEventListener('click', function(){ closeModal(); openAiSettingsSheet(); });
   var bzb = ov.querySelector('#agBz'); if(bzb) bzb.addEventListener('click', function(){ closeModal(); setTimeout(openAiSettingsSheet, 350); });
-  ov.querySelector('#agFile').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
+  ov.querySelector('#agFile').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(_ai.docText) ask('open my document'); else if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
   ov.querySelector('#agToggle').addEventListener('click', function(){ btSave({ agentOff: on }); closeModal(); openAgentSheet(); });
   ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); closeModal(); openAgentSheet(); });
   ov.querySelector('#agClose').addEventListener('click', closeModal);
