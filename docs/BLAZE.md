@@ -85,3 +85,9 @@ Before sign in or sign up Blaze appears, says Welcome to Pesa (browser speech, e
 
 ## Profile and fetching lists
 Blaze fills in the company profile after you confirm: "set my business phone to 0811234567, email info@example.com, town Windhoek", "my VAT number is 12345678", "update my slogan to ...". Only the owner or a manager can do this. Emails and phone numbers are checked first. "Show my company details" reads it back. Blaze also fetches lists: "get my stock list", "low stock", "who owes us", "customers list", "sales for this month", each opened with Download (CSV or PDF) and Print. Code: `docProfileRequest`, `docFetchRequest`, `docFetchSheet` in tools/docs_ai.js, spec profile_t. PDF needs the PDF library to load.
+
+## Double checking, suggestions and learning
+Before a receipt, invoice or report preview opens, Pesa and Blaze run checks (`pcDraft`, `pcRows`, `pcBooks` in tools/docs_ai.js): lines against totals, tax figures, split payments, due dates, plus the existing books and VAT integrity checks. The result shows above the preview; if something failed the button reads Confirm anyway. Lists Blaze fetches show their own checks. These checks cover arithmetic and consistency only; tax and legal wording is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.
+Blaze suggests actions when opened (`docSuggestions`) and on "what can you do".
+Blaze learns by memory, not by changing the model: "remember that ...", "when I say X I mean Y", "that is wrong, the answer is ...", "forget ...", "what have you learned", "export what you learned". Facts go to the model with each question. Unanswered questions are counted so they can be exported as training data for a stronger Blaze. Stored in `State.settings.blazeMem` (spec learn_t).
+Own name and phone: "my name is ...", "call me ...", "my phone number is ..." change the signed in person only, never the PIN.

@@ -625,11 +625,12 @@ function openAgentSheet(){
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
     var r; try{ r = docSmartParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
-    if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ askAi(t); return; }
+    if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }
     if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : ['For open questions, turn on Blaze: tap the Blaze line under the question box.'], choices:docClosest(t) };
     show(t, r);
   }
   function askAi(t){
+    _dlLastQ = String(t || '').slice(0, 160);
     var token = ++_agent.say;
     out.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
     var stop = out.querySelector('#agStop'), wait = out.querySelector('#agWait'), tk = null;
@@ -637,7 +638,7 @@ function openAgentSheet(){
       wait.textContent = tr(_ai.phase === 'searching' ? 'Searching the web' : _ai.phase === 'loading' ? 'Getting Blaze ready on this device' : 'Blaze is thinking') + ', ' + sec + ' s' + (sec > 40 ? '. This device is slow, please wait or tap Cancel.' : ''); }
     tk = setInterval(tick, 1000); tick();
     if(stop) stop.addEventListener('click', function(){ stop.disabled = true; aiCancel(); });
-    ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(t)).then(function(a){
+    ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(docLearnPrefix() + t)).then(function(a){
       clearInterval(tk); if(token !== _agent.say) return;
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
       if(!a.picOnly) agSpeakAfter(a.text); else _agent.byVoice = false;
@@ -653,6 +654,7 @@ function openAgentSheet(){
     }, function(e){ clearInterval(tk); if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
   }
   docWireChoices(ov, inp, ask);
+  try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ out.innerHTML = '<div class="ag-msg"><div style="font-weight:700;">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<div class="ln">' + esc(x.text) + '</div>'; }).join('') + docChoiceHtml(_sg.map(function(x){ return x.fill ? [x.label, x.say, true] : [x.label, x.say]; })) + '</div>'; docWireChoices(out, inp, ask); } }catch(e){}
   ov.querySelector('#agGo').addEventListener('click', function(){ ask(inp.value); });
   inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(inp.value); } });
   var mic = ov.querySelector('#agMic'); if(mic) mic.addEventListener('click', function(){ _agent.byVoice = true; startVoiceSearch(mic, ask); });

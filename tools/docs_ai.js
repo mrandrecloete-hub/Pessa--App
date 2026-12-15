@@ -132,6 +132,8 @@ function docFindCustomer(text){
 
 /* ---- Blaze fills in the profile and fetches lists for download or print ---- */
 var DOC_PROFILE_FIELDS = [
+  ['myname', /^(?:own\s+|personal\s+)?name$/, 'me', 'name', 'your own name'],
+  ['myphone', /^(?:own\s+|personal\s+)?(?:phone|cell|mobile)(?:\s*(?:number|no\.?))?$|^(?:own\s+|personal\s+)?number$/, 'me', 'phone', 'your own phone number'],
   ['vat', /\bvat(?:\s*(?:number|no\.?|reg(?:istration)?))?/, 'company', 'vatNumber', 'VAT number'],
   ['reg', /\b(?:bipa|registration|reg)\s*(?:number|no\.?)?/, 'company', 'regNumber', 'registration number'],
   ['email', /\b(?:business\s+|company\s+|shop\s+)?e-?mail(?:\s*address)?/, 'company', 'email', 'business email'],
@@ -145,6 +147,7 @@ var DOC_PROFILE_FIELDS = [
 ];
 function docProfileRequest(raw){
   var t = String(raw || '').trim().replace(/[.!]+$/, '');
+  var cm = t.match(/^(?:please\s+)?call me\s+(.+)$/i); if(cm) t = 'my name is ' + cm[1];
   var q = t.toLowerCase();
   if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q) && !/^what is my\b/.test(q)) return null;
   var co = State.company || {}, st = State.settings || {};
@@ -177,34 +180,41 @@ function docProfileRequest(raw){
   });
   if(!found.length) return null;
   var role = typeof secRoleNow === 'function' ? secRoleNow() : 'owner';
-  if(role !== 'owner' && role !== 'manager') return { text:'Only the owner or a manager can change the company details.' };
+  var hasCo = found.some(function(x){ return x.f[2] !== 'me'; });
+  if(hasCo && role !== 'owner' && role !== 'manager') return { text:'Only the owner or a manager can change the company details.' };
+  if(found.some(function(x){ return x.f[2] === 'me'; }) && !(State.session && State.session.userId)) return { text:'Sign in first, then I can update your own name and phone.' };
   var bad = null;
   found.forEach(function(x){
     if(x.f[0] === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.v)) bad = x.v + ' does not look like an email address.';
-    if(x.f[0] === 'phone' && !/^\+?[\d ()\-]{7,18}$/.test(x.v)) bad = x.v + ' does not look like a phone number.';
+    if((x.f[0] === 'phone' || x.f[0] === 'myphone') && !/^\+?[\d ()\-]{7,18}$/.test(x.v)) bad = x.v + ' does not look like a phone number.';
   });
   if(bad) return { text:bad + ' Tell me again and I will fill it in.' };
   var lines = found.map(function(x){ return 'Set ' + x.f[4] + ': ' + x.v; });
   return { text:'Save this on your profile?', lines:lines, confirm:function(){
-    var cpatch = {}, spatch = {};
+    var cpatch = {}, spatch = {}, mpatch = {};
+    found.forEach(function(x){ if(x.f[2] === 'me') mpatch[x.f[3]] = x.v; });
     found.forEach(function(x){
+      if(x.f[2] === 'me') return;
       if(x.f[2] === 'company' || x.f[2] === 'both') cpatch[x.f[3]] = x.v;
       if(x.f[2] === 'settings') spatch[x.f[3]] = x.v;
       if(x.f[2] === 'both') spatch.shopName = x.v;
     });
+    var meId = State.session && State.session.userId;
+    if(Object.keys(mpatch).length && meId){ refs.users.doc(meId).update(mpatch); if(mpatch.name) State.session = Object.assign({}, State.session, { name:mpatch.name }); }
     if(Object.keys(cpatch).length) refs.company.set(Object.assign({}, State.company, cpatch));
     if(Object.keys(spatch).length){ State.settings = Object.assign({}, State.settings, spatch); try{ refs.settings.set(State.settings); }catch(e){ try{ saveSettings(); }catch(e2){} } }
     try{ logAudit('other', 'company', null, 'Pesa AI Assistant updated: ' + found.map(function(x){ return x.f[4]; }).join(', ')); }catch(e){}
     return 'Saved: ' + found.map(function(x){ return x.f[4]; }).join(', ') + '. Say show my company details to check.';
   } };
 }
-function docFetchSheet(title, head, rows, fname){
+function docFetchSheet(title, head, rows, fname, kind){
   var plain = function(){ return title + '\n' + todayKey() + '\n\n' + [head].concat(rows).map(function(r){ return r.join('   '); }).join('\n'); };
   var ov = openSheet('<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' +
     '<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + rows.length + ' ' + esc(tr('rows')) + '</div>' +
     '<div style="max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:10px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr>' + head.map(function(h){ return '<th style="text-align:left;padding:6px 8px;position:sticky;top:0;background:var(--surface-2);">' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     rows.slice(0, 200).map(function(r){ return '<tr>' + r.map(function(c){ return '<td style="padding:5px 8px;border-top:1px solid var(--border);">' + esc(String(c)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
     (rows.length > 200 ? '<div style="font-size:12px;margin-top:4px;">' + esc(tr('Showing the first 200. Download has all of them.')) + '</div>' : '') +
+    '<div id="dfChecks" class="banner" style="display:block;margin-top:8px;"></div>' +
     '<div class="actions"><button class="btn btn-primary" id="dfCsv" type="button">' + tr('Download (CSV)') + '</button><button class="btn btn-ghost" id="dfPdf" type="button">' + tr('Download (PDF)') + '</button><button class="btn btn-ghost" id="dfPr" type="button">' + tr('Print') + '</button></div>' +
     '<div class="actions"><button class="btn btn-ghost" id="dfX" type="button">' + tr('Close') + '</button></div>');
   async function make(){ var ok = await ensureJsPDF(); if(!ok){ toast(tr('Couldn’t load the PDF engine, check your connection and try again')); return null; } return docPdf(plain()); }
@@ -212,6 +222,7 @@ function docFetchSheet(title, head, rows, fname){
   ov.querySelector('#dfPdf').addEventListener('click', async function(){ var d = await make(); if(d){ var ok = await saveGeneratedPdf(d, fname + '-' + todayKey() + '.pdf'); if(ok) toast(tr('Downloaded')); } });
   ov.querySelector('#dfPr').addEventListener('click', async function(){ var d = await make(); if(d) printPdfDoc(d); });
   ov.querySelector('#dfX').addEventListener('click', closeModal);
+  try{ var _pr = pcRows(kind, rows), _ck = ov.querySelector('#dfChecks'); _ck.innerHTML = pcHtml(_pr, 'Checked by Blaze'); if(_pr.some(function(x){ return x.level === 'fail'; })) ov.querySelector('#dfCsv').textContent = tr('Download anyway (CSV)'); }catch(e){}
   return ov;
 }
 function docFetchRequest(raw){
@@ -231,17 +242,17 @@ function docFetchRequest(raw){
   if(what === 'low'){
     var lp = (State.products || []).filter(function(p){ var qn = Number(p.stockQty) || 0; return p.lowStock != null ? qn <= Number(p.lowStock) : qn <= (Number(State.settings.lowStockDefault) || 5); });
     if(!lp.length) return { text:'Nothing is low on stock right now.' };
-    return { text:'Found ' + lp.length + ' low stock products.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Low stock', ['Product', 'In stock', 'Alert at', 'Cost', 'Price'], lp.map(function(p){ return [p.name, Number(p.stockQty) || 0, p.lowStock != null ? p.lowStock : State.settings.lowStockDefault, Number(p.costPrice) || 0, Number(p.sellPrice) || 0]; }), 'low-stock'); return 'Here is the list. Use Download or Print.'; } };
+    return { text:'Found ' + lp.length + ' low stock products.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Low stock', ['Product', 'In stock', 'Alert at', 'Cost', 'Price'], lp.map(function(p){ return [p.name, Number(p.stockQty) || 0, p.lowStock != null ? p.lowStock : State.settings.lowStockDefault, Number(p.costPrice) || 0, Number(p.sellPrice) || 0]; }), 'low-stock', 'low'); return 'Here is the list. Use Download or Print.'; } };
   }
   if(what === 'stock'){
     var sp = (State.products || []).slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
     if(!sp.length) return { text:'There are no products yet.' };
-    return { text:'Found ' + sp.length + ' products.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Stock list', ['Product', 'Barcode', 'In stock', 'Cost', 'Price'], sp.map(function(p){ return [p.name, p.barcode || '', Number(p.stockQty) || 0, Number(p.costPrice) || 0, Number(p.sellPrice) || 0]; }), 'stock-list'); return 'Here is the list. Use Download or Print.'; } };
+    return { text:'Found ' + sp.length + ' products.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Stock list', ['Product', 'Barcode', 'In stock', 'Cost', 'Price'], sp.map(function(p){ return [p.name, p.barcode || '', Number(p.stockQty) || 0, Number(p.costPrice) || 0, Number(p.sellPrice) || 0]; }), 'stock-list', 'stock'); return 'Here is the list. Use Download or Print.'; } };
   }
   if(what === 'customers' || what === 'debtors'){
     var cs = (State.customers || []).filter(function(c){ return what === 'customers' || (Number(c.balance) || 0) > 0; }).sort(function(a, b){ return (Number(b.balance) || 0) - (Number(a.balance) || 0); });
     if(!cs.length) return { text: what === 'debtors' ? 'Nobody owes you anything right now.' : 'There are no customers yet.' };
-    return { text:'Found ' + cs.length + (what === 'debtors' ? ' customers who owe you ' + money(cs.reduce(function(a, c){ return a + (Number(c.balance) || 0); }, 0)) + '.' : ' customers.'), confirmLabel:'Open list', confirm:function(){ docFetchSheet(what === 'debtors' ? 'Customers who owe' : 'Customers', ['Name', 'Phone', 'Email', 'Owes'], cs.map(function(c){ return [c.name, c.phone || '', c.email || '', Number(c.balance) || 0]; }), what === 'debtors' ? 'debtors' : 'customers'); return 'Here is the list. Use Download or Print.'; } };
+    return { text:'Found ' + cs.length + (what === 'debtors' ? ' customers who owe you ' + money(cs.reduce(function(a, c){ return a + (Number(c.balance) || 0); }, 0)) + '.' : ' customers.'), confirmLabel:'Open list', confirm:function(){ docFetchSheet(what === 'debtors' ? 'Customers who owe' : 'Customers', ['Name', 'Phone', 'Email', 'Owes'], cs.map(function(c){ return [c.name, c.phone || '', c.email || '', Number(c.balance) || 0]; }), what === 'debtors' ? 'debtors' : 'customers', what); return 'Here is the list. Use Download or Print.'; } };
   }
   if(what === 'staff'){
     var us = (State.users || []).filter(function(u){ return u.active !== false; });
@@ -256,7 +267,98 @@ function docFetchRequest(raw){
   var ss = (State.sales || []).filter(function(s){ var d = new Date(s.createdAt).getTime(); return d >= start.getTime() && (!end || d < end.getTime()); }).sort(function(a, b){ return new Date(a.createdAt) - new Date(b.createdAt); });
   if(!ss.length) return { text:'There are no sales for ' + label + '.' };
   var tot = ss.reduce(function(a, s){ return a + (Number(s.total) || 0); }, 0);
-  return { text:'Found ' + ss.length + ' sales for ' + label + ', total ' + money(tot) + '.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Sales for ' + label, ['Date', 'Time', 'Items', 'Paid by', 'Total'], ss.map(function(s){ var d = new Date(s.createdAt); return [d.toISOString().slice(0, 10), d.toTimeString().slice(0, 5), (s.items || []).reduce(function(a, i){ return a + (Number(i.qty) || 0); }, 0), s.paymentMethod || '', Number(s.total) || 0]; }), 'sales'); return 'Here is the list. Use Download or Print.'; } };
+  return { text:'Found ' + ss.length + ' sales for ' + label + ', total ' + money(tot) + '.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Sales for ' + label, ['Date', 'Time', 'Items', 'Paid by', 'Total'], ss.map(function(s){ var d = new Date(s.createdAt); return [d.toISOString().slice(0, 10), d.toTimeString().slice(0, 5), (s.items || []).reduce(function(a, i){ return a + (Number(i.qty) || 0); }, 0), s.paymentMethod || '', Number(s.total) || 0]; }), 'sales', 'sales'); return 'Here is the list. Use Download or Print.'; } };
+}
+
+
+/* ---- Blaze learns: facts, product nicknames, corrections and the questions it could not answer. This is memory, not new model weights. ---- */
+var _dlLastQ = '';
+function dlMem(){ var m = (State.settings && State.settings.blazeMem) || {}; return { facts:(m.facts || []).slice(), alias:Object.assign({}, m.alias || {}), unknown:(m.unknown || []).slice(), fixes:(m.fixes || []).slice() }; }
+function dlSave(m){ m.facts = m.facts.slice(-60); m.unknown = m.unknown.slice(-100); m.fixes = m.fixes.slice(-60); State.settings = Object.assign({}, State.settings, { blazeMem:m }); try{ refs.settings.set(State.settings); }catch(e){} }
+function dlNorm(q){ return String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+/** "when I say coke I mean Coca Cola 500ml": swap the nickname for the product name before Blaze reads the line */
+function docApplyAlias(t){
+  var m = (State.settings && State.settings.blazeMem && State.settings.blazeMem.alias) || null; if(!m) return t;
+  Object.keys(m).forEach(function(k){ if(k) t = t.replace(new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), m[k]); });
+  return t;
+}
+/** a question Blaze could not answer by itself is kept, so the owner can teach it or export it as training data */
+function docLearnSeen(q, how){
+  try{ var k = dlNorm(q); if(!k || k.length < 4) return; var m = dlMem(), e = m.unknown.find(function(x){ return x.k === k; });
+    if(e){ e.n++; e.at = new Date().toISOString(); } else m.unknown.push({ k:k, q:String(q).slice(0, 160), n:1, at:new Date().toISOString(), how:how || '' });
+    dlSave(m); }catch(e){}
+}
+function docLearnRequest(raw){
+  var t = String(raw || '').trim().replace(/[.!]+$/, ''), q = t.toLowerCase(), m;
+  if((m = t.match(/^(?:please\s+)?(?:remember|learn|note|keep in mind)(?:\s+that)?\s+(.{4,240})$/i))){
+    var mem = dlMem(); if(mem.facts.some(function(f){ return dlNorm(f.t) === dlNorm(m[1]); })) return { text:'I already know that.' };
+    mem.facts.push({ t:m[1].trim(), at:new Date().toISOString() }); dlSave(mem);
+    return { text:'Learned: ' + m[1].trim() + '. I will keep it in mind when I answer.' };
+  }
+  if((m = t.match(/^when i say\s+(.{2,40}?),?\s+i mean\s+(.{2,80})$/i))){
+    var key = m[1].trim().toLowerCase(), val = m[2].trim(), mem2 = dlMem(); mem2.alias[key] = val; dlSave(mem2);
+    return { text:'Learned: when you say ' + key + ' I will read it as ' + val + '.' };
+  }
+  if((m = t.match(/^(?:that(?:'s| is)\s+wrong|wrong answer|that was wrong|no that(?:'s| is) wrong)[,:\s-]*(?:the\s+)?(?:right\s+|correct\s+)?(?:answer\s+)?(?:is\s+)?(.{4,240})$/i))){
+    if(!_dlLastQ) return { text:'Ask me the question first, then tell me what the right answer is.' };
+    var mem3 = dlMem(); mem3.fixes.push({ q:_dlLastQ, a:m[1].trim(), at:new Date().toISOString() }); mem3.facts.push({ t:'When asked "' + _dlLastQ + '" the right answer is: ' + m[1].trim(), at:new Date().toISOString() }); dlSave(mem3);
+    return { text:'Thank you. I corrected myself and saved the right answer.' };
+  }
+  if(/^(?:what have you learned|what do you (?:know|remember)(?: about (?:my shop|me))?|show (?:what you have )?learned|what did i teach you)$/.test(q)){
+    var mm = dlMem(), ls = mm.facts.slice(-8).map(function(f){ return '• ' + f.t; }).concat(Object.keys(mm.alias).slice(0, 6).map(function(k){ return '• ' + k + ' means ' + mm.alias[k]; }));
+    if(mm.unknown.length) ls.push('I could not answer ' + mm.unknown.length + ' question(s) yet. Say: export what you learned');
+    return { text: ls.length ? 'This is what I have learned:' : 'I have not learned anything yet. Tell me: remember that we close at 5 on Saturdays.', lines:ls };
+  }
+  if((m = t.match(/^(?:forget|unlearn)\s+(?:that\s+)?(.{3,120})$/i)) && !/\b(?:everything|all)\b/i.test(q)){
+    var mf = dlMem(), w = dlNorm(m[1]), hit = mf.facts.filter(function(f){ return dlNorm(f.t).indexOf(w) > -1; }), ak = Object.keys(mf.alias).filter(function(k){ return k.indexOf(w) > -1; });
+    if(!hit.length && !ak.length) return null;
+    return { text:'Forget ' + (hit.length + ak.length) + ' thing(s) about "' + m[1] + '"?', lines:hit.map(function(f){ return f.t; }).concat(ak), confirm:function(){ var z = dlMem(); z.facts = z.facts.filter(function(f){ return dlNorm(f.t).indexOf(w) < 0; }); ak.forEach(function(k){ delete z.alias[k]; }); dlSave(z); return 'Forgotten.'; } };
+  }
+  if(/^(?:export|download|get)\s+(?:what you (?:have )?learned|your learning|the training data)$/.test(q)){
+    var me = dlMem(), rows = me.fixes.map(function(f){ return ['correction', f.q, f.a]; }).concat(me.facts.map(function(f){ return ['fact', '', f.t]; })).concat(me.unknown.map(function(u){ return ['unanswered', u.q, 'asked ' + u.n + ' time(s)']; }));
+    if(!rows.length) return { text:'I have nothing to export yet.' };
+    return { text:'Found ' + rows.length + ' things I learned. This is a plain list you can also use to train a stronger Blaze later.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('What Blaze learned', ['Kind', 'Question', 'Answer or note'], rows, 'blaze-learned', ''); return 'Here is the list.'; } };
+  }
+  return null;
+}
+/** the facts Blaze has been taught, handed to the model with a question so its answer follows the shop's own rules */
+function docLearnPrefix(){
+  var m = dlMem(); if(!m.facts.length) return '';
+  return 'Facts about this shop, told by the owner: ' + m.facts.slice(-12).map(function(f){ return f.t; }).join('. ') + '. Question: ';
+}
+/* ---- Blaze suggests what is worth doing now ---- */
+function docSuggestions(){
+  var out = [], money = function(x){ return fmtMoney(Number(x) || 0); };
+  try{
+    var low = (State.products || []).filter(function(p){ var q = Number(p.stockQty) || 0; return p.lowStock != null ? q <= Number(p.lowStock) : q <= (Number(State.settings.lowStockDefault) || 5); });
+    if(low.length) out.push({ text:low.length + ' product(s) are low on stock. I can list them for you.', label:'Low stock', say:'get the low stock list' });
+    var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; });
+    if(owe.length) out.push({ text:owe.length + ' customer(s) owe you ' + money(owe.reduce(function(a, c){ return a + Number(c.balance); }, 0)) + '. I can list them or write reminders.', label:'Who owes us', say:'who owes us' });
+    var under = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && Number(p.sellPrice) < Number(p.costPrice); });
+    if(under.length) out.push({ text:under.length + ' product(s) sell below cost. Worth a look.', label:'Check stock list', say:'get my stock list' });
+    var co = State.company || {}, miss = [['phone', 'phone'], ['email', 'email'], ['address', 'address'], ['vatNumber', 'VAT number']].filter(function(f){ return !co[f[0]]; }).map(function(f){ return f[1]; });
+    if(miss.length) out.push({ text:'Your company profile has no ' + miss.slice(0, 3).join(', ') + ' yet. Tell me and I will fill it in.', label:'Fill my profile', say:'set my business phone to ', fill:true });
+    if(!(State.products || []).length) out.push({ text:'You have no products yet. I can add demo products so you can try Pesa.', label:'Demo stock', say:'add 100 demo products' });
+    var td = todayKey(), sold = (State.sales || []).filter(function(s){ return String(s.createdAt || '').slice(0, 10) === td; });
+    if(new Date().getHours() >= 16 && sold.length) out.push({ text:'It is late in the day. I can give you today’s sales to check and print.', label:'Today’s sales', say:'get sales for today' });
+    var un = dlMem().unknown.length; if(un >= 5) out.push({ text:'I could not answer ' + un + ' questions. You can teach me or export them.', label:'What I learned', say:'what have you learned' });
+  }catch(e){}
+  var tips = [
+    { text:'I can sell many products in one go, for example: sell 20 products.', label:'Try it', say:'sell 20 products' },
+    { text:'Turn on Watch Blaze work and I will show every tap on the screen.', label:'How', say:'how do I watch you work' },
+    { text:'Teach me your shop’s own words: when I say coke I mean Coca Cola 500ml.', label:'Teach me', say:'when I say ', fill:true },
+    { text:'I can make price tags, posters and a price list PDF.', label:'Price list', say:'make a price list' },
+    { text:'I can read a Word file and draft a letter from it. Tap the paperclip.', label:'Paperclip', say:'how do I upload a document' },
+    { text:'Ask me to write off expired stock: write off 2 bread as expired.', label:'Write off', say:'write off ', fill:true }
+  ];
+  var day = Math.floor(Date.now() / 864e5); out.push(tips[day % tips.length]); out.push(tips[(day + 3) % tips.length]);
+  return out.map(function(x){ return x; });
+}
+function docSuggestRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').trim();
+  if(!/^(?:suggest|any (?:ideas|suggestions)|what should i do|what can you (?:also )?do|what else can you do|help me with something|give me ideas|what do you suggest|what('s| is) next)(?:\s+blaze)?$/.test(q)) return null;
+  var sg = docSuggestions();
+  return { text:'Here is what I suggest:', lines:sg.slice(0, 5).map(function(x){ return '• ' + x.text; }), choices:sg.slice(0, 4).map(function(x){ return x.fill ? [x.label, x.say, true] : [x.label, x.say]; }) };
 }
 
 function docActionRequest(raw){
@@ -443,6 +545,7 @@ function appHelpAnswer(q){
 /* returns an assistant reply for a document request, or null when the text is something else */
 function docsAiParse(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m;
+  if(!/^(?:remember|learn|note|keep in mind|when i say|forget|unlearn)\b/i.test(t)) t = docApplyAlias(t);
   var lead = '^(?:please\\s+|can you\\s+|could you\\s+)?(?:(?:make|create|prepare|write|draft|generate|print|download|do|give)\\s+)?(?:me\\s+)?(?:(?:a|an|the|new)\\s+)?';
   var re = function(s){ return new RegExp(lead + s, 'i'); };
   if((m = t.match(re('(quote|quotation|invoice)\\s+for\\s+([^:]+?)\\s*(?::|\\bwith\\b)\\s*(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[2].trim(), m[3]);
@@ -469,6 +572,8 @@ function docsAiParse(raw){
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   var dm = docDemoStockRequest(t); if(dm) return dm;
   var sl = docSellManyRequest(t); if(sl) return sl;
+  var lr = docLearnRequest(t); if(lr) return lr;
+  var sgr = docSuggestRequest(t); if(sgr) return sgr;
   var pf = docProfileRequest(t); if(pf) return pf;
   var ft = docFetchRequest(t); if(ft) return ft;
   var ac = docActionRequest(t); if(ac) return ac;
@@ -648,6 +753,80 @@ function docSmartParse(t){
 /* ---- look before you print or download: every document is shown on screen first ----
  * Draws the pages as a picture, so it works on phones too. Resolves true to carry on, false when the person closes it.
  * If a preview cannot be drawn, the job carries on so nothing is ever blocked. */
+
+/* ---- Pesa and Blaze double check the figures before anything is previewed, then the owner confirms ---- */
+var _pcBooks = { at:0, rows:null };
+function pcCents(x){ return Math.round((Number(x) || 0) * 100); }
+function pcDraft(d){
+  var r = [], add = function(level, name, detail){ r.push({ level:level, name:name, detail:detail || '' }); };
+  if(!d) return r;
+  var items = d.items || [];
+  if(!items.length) add('fail', 'The document has no lines');
+  else add('ok', items.length + ' line(s) found');
+  var sub = 0, bad = 0, zero = 0;
+  items.forEach(function(it){ var q = Number(it.qty), u = Number(it.unitPrice); if(!isFinite(q) || !isFinite(u) || q === 0) bad++; else sub += pcCents(q * u); if(u === 0) zero++; });
+  if(bad) add('fail', bad + ' line(s) have a missing quantity or price');
+  else add('ok', 'Every line has a quantity and a price, total ' + fmtMoney(sub / 100));
+  if(zero) add('warn', zero + ' line(s) are priced at zero', 'Check they are free on purpose.');
+  var tx = d.taxSnap;
+  if(tx && tx.total != null){
+    if(Math.abs(pcCents(tx.total) - sub) > 2) add('fail', 'The tax figures total ' + fmtMoney(tx.total) + ' but the lines add up to ' + fmtMoney(sub / 100));
+    else add('ok', 'Tax figures agree with the lines');
+    if(tx.registered && Math.abs(pcCents(tx.stdNet) + pcCents(tx.vat) - pcCents(tx.stdGross)) > 2) add('fail', 'VAT does not split cleanly: net plus VAT is not the gross amount');
+    else if(tx.registered) add('ok', 'VAT split checked: net plus VAT equals gross');
+  }
+  if(Array.isArray(d.payments) && d.payments.length > 1){
+    var ps = d.payments.reduce(function(a, q){ return a + pcCents(q.amount); }, 0), vo = d.voucher ? pcCents(Math.abs(d.voucher.amount)) : 0;
+    if(Math.abs(ps + vo - sub) > 2) add('fail', 'The payments add up to ' + fmtMoney(ps / 100) + ' but the total is ' + fmtMoney(sub / 100));
+    else add('ok', 'Payments add up to the total');
+  }
+  if(d.received != null && d.received !== '' && d.payMethod === 'cash' && pcCents(d.received) < sub - 2) add('warn', 'Cash received is less than the total', 'Check the change and the balance.');
+  if(d.dueDateStr && d.dateStr && String(d.dueDateStr) < String(d.dateStr)) add('warn', 'The due date is before the invoice date');
+  if(!d.number) add('warn', 'There is no document number');
+  try{ if(typeof taxInvoiceProblems === 'function') (taxInvoiceProblems(d) || []).forEach(function(m){ add('warn', String(m)); }); }catch(e){}
+  return r;
+}
+function pcRows(kind, rows){
+  var r = [], add = function(level, name, detail){ r.push({ level:level, name:name, detail:detail || '' }); };
+  if(kind === 'stock' || kind === 'low'){
+    var seen = {}, dup = 0, neg = 0, nop = 0, under = 0;
+    (State.products || []).forEach(function(p){ var k = String(p.name || '').toLowerCase().trim(); if(seen[k]) dup++; seen[k] = 1; if((Number(p.stockQty) || 0) < 0) neg++; if(!(Number(p.sellPrice) > 0)) nop++; if(Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && Number(p.sellPrice) < Number(p.costPrice)) under++; });
+    add(dup ? 'warn' : 'ok', dup ? dup + ' product name(s) appear twice' : 'No duplicate product names');
+    add(neg ? 'fail' : 'ok', neg ? neg + ' product(s) have negative stock' : 'No negative stock');
+    add(nop ? 'warn' : 'ok', nop ? nop + ' product(s) have no selling price' : 'Every product has a selling price');
+    add(under ? 'warn' : 'ok', under ? under + ' product(s) sell below cost' : 'No product sells below cost');
+  } else if(kind === 'customers' || kind === 'debtors'){
+    var ph = {}, dp = 0, ng = 0, over = 0;
+    (State.customers || []).forEach(function(c){ var k = String(c.phone || '').replace(/\D/g, ''); if(k){ if(ph[k]) dp++; ph[k] = 1; } if((Number(c.balance) || 0) < 0) ng++; if(Number(c.creditLimit) > 0 && Number(c.balance) > Number(c.creditLimit)) over++; });
+    add(dp ? 'warn' : 'ok', dp ? dp + ' phone number(s) are used by two customers' : 'No shared phone numbers');
+    add(ng ? 'warn' : 'ok', ng ? ng + ' customer(s) are in credit (negative balance)' : 'No negative balances');
+    add(over ? 'warn' : 'ok', over ? over + ' customer(s) are over their credit limit' : 'Nobody is over their credit limit');
+    if(kind === 'debtors'){ var sh = rows.reduce(function(a, x){ return a + pcCents(x[3]); }, 0), all = (State.customers || []).reduce(function(a, c){ return a + (Number(c.balance) > 0 ? pcCents(c.balance) : 0); }, 0); add(sh === all ? 'ok' : 'fail', sh === all ? 'The list total matches all customer balances: ' + fmtMoney(sh / 100) : 'The list total does not match the customer balances'); }
+  } else if(kind === 'sales'){
+    var off = 0, miss = 0, n = 0;
+    (State.sales || []).forEach(function(s){ if(s.type === 'refund' || s.type === 'void') return; var lt = (s.items || []).reduce(function(a, i){ return a + pcCents(i.lineTotal != null ? i.lineTotal : (Number(i.qty) || 0) * (Number(i.unitPrice) || 0)); }, 0); n++; if(Math.abs(lt - pcCents(s.total)) > 2) off++; if(!(s.items || []).length) miss++; });
+    add(off ? 'fail' : 'ok', off ? off + ' of ' + n + ' recorded sale(s) have lines that do not add up to the total' : 'All ' + n + ' recorded sales add up line by line');
+    add(miss ? 'warn' : 'ok', miss ? miss + ' sale(s) have no lines' : 'Every sale has lines');
+    var lt2 = rows.reduce(function(a, x){ return a + pcCents(x[4]); }, 0); add('ok', 'The list shows ' + rows.length + ' sales totalling ' + fmtMoney(lt2 / 100));
+  }
+  return r;
+}
+async function pcBooks(){
+  if(_pcBooks.rows && Date.now() - _pcBooks.at < 60000) return _pcBooks.rows;
+  var out = [];
+  try{ if(typeof integrityChecks === 'function'){ var rows = await integrityChecks(); var f = rows.filter(function(x){ return x.level === 'fail'; }), w = rows.filter(function(x){ return x.level === 'warn'; }), ok = rows.length - f.length - w.length;
+    out.push({ level:f.length ? 'fail' : 'ok', name:'Books and VAT checks: ' + ok + ' passed, ' + f.length + ' failed, ' + w.length + ' to review' });
+    f.concat(w).slice(0, 4).forEach(function(x){ out.push({ level:x.level, name:x.name, detail:x.detail }); }); } }catch(e){ out.push({ level:'warn', name:'The books check could not run' }); }
+  _pcBooks = { at:Date.now(), rows:out }; return out;
+}
+function pcHtml(rows, who){
+  var bad = rows.filter(function(x){ return x.level === 'fail'; }).length, warn = rows.filter(function(x){ return x.level === 'warn'; }).length;
+  var head = bad ? bad + ' problem(s) found. Please look before you confirm.' : warn ? 'Checked. ' + warn + ' thing(s) to look at.' : 'Checked. Everything adds up.';
+  return '<div style="font-weight:800;margin-bottom:4px;color:' + (bad ? '#E74C3C' : warn ? '#F2B529' : '#6FD3A2') + ';">' + esc(tr(who || 'Checked by Pesa and Blaze')) + ': ' + esc(tr(head)) + '</div>' +
+    rows.map(function(x){ var mk = x.level === 'ok' ? '✔' : x.level === 'warn' ? '!' : '✖', col = x.level === 'ok' ? '#6FD3A2' : x.level === 'warn' ? '#F2B529' : '#E74C3C'; return '<div style="font-size:12.5px;text-align:left;"><span style="color:' + col + ';font-weight:800;">' + mk + '</span> ' + esc(tr(x.name)) + (x.detail ? ' <span style="opacity:.75;">(' + esc(tr(x.detail)) + ')</span>' : '') + '</div>'; }).join('') +
+    '<div style="font-size:11.5px;opacity:.7;text-align:left;margin-top:4px;">' + esc(tr('These checks look at the arithmetic and consistency of your records. Tax and legal wording is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.')) + '</div>';
+}
+
 function docPreview(doc, label){
   try{ if(localStorage.getItem('pesaNoPreview')) return Promise.resolve(true); }catch(e){}
   if(!doc || !doc.__cap) return Promise.resolve(true);
@@ -657,6 +836,7 @@ function docPreview(doc, label){
     back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:#0B1F18;display:flex;flex-direction:column;';
     back.innerHTML = '<div style="padding:10px 14px;color:#fff;font-weight:800;">' + esc(tr('Preview')) + '</div>' +
       '<div id="pvBody" style="flex:1;overflow:auto;padding:0 10px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
+      '<div id="pvChecks" style="padding:8px 14px;color:#CDEFE0;background:#0F2A21;max-height:30vh;overflow:auto;">' + esc(tr('Checking the figures')) + '</div>' +
       '<div style="display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#fff;background:transparent;border:1px solid #6FBFA2;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div>';
     document.body.appendChild(back);
     function finish(v){ if(done) return; done = true; document.removeEventListener('keydown', onKey, true); if(url) URL.revokeObjectURL(url); back.remove(); resolve(v); }
@@ -664,7 +844,14 @@ function docPreview(doc, label){
     document.addEventListener('keydown', onKey, true);
     back.querySelector('#pvNo').addEventListener('click', function(){ finish(false); });
     back.querySelector('#pvGo').addEventListener('click', function(){ finish(true); });
-    var body = back.querySelector('#pvBody');
+    var body = back.querySelector('#pvBody'), cbox = back.querySelector('#pvChecks'), go = back.querySelector('#pvGo');
+    (async function(){
+      var rows = [];
+      try{ rows = doc.__draft ? pcDraft(doc.__draft) : []; rows = rows.concat(await pcBooks()); }catch(e){ rows = [{ level:'warn', name:'The check could not finish' }]; }
+      if(done) return; cbox.innerHTML = pcHtml(rows);
+      if(rows.some(function(x){ return x.level === 'fail'; })){ go.textContent = tr('Confirm anyway'); go.style.background = '#B03A2E'; }
+      try{ logAudit('other', 'check', null, 'Pesa and Blaze checked a document before preview: ' + rows.filter(function(x){ return x.level === 'fail'; }).length + ' problems, ' + rows.filter(function(x){ return x.level === 'warn'; }).length + ' to review'); }catch(e){}
+    })();
     function failed(){ if(!done) body.textContent = tr('The preview could not be drawn. You can still carry on.'); }
     xpPicture(doc, 'png').then(function(blob){
       if(done) return; if(!blob) return failed();

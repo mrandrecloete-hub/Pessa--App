@@ -13,7 +13,10 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
    o.stock=P('get my stock list and print it'); o.low=P('fetch the low stock'); o.deb=P('who owes us'); o.cust=P('download the customers list'); o.sales=P('get sales for this month');
    o.stockText=o.stock&&o.stock.text; await o.stock.confirm(); await z(400);
    o.sheet=!!document.querySelector('#dfCsv')&&!!document.querySelector('#dfPdf')&&!!document.querySelector('#dfPr'); o.rows=document.querySelectorAll('.overlay tbody tr').length;
+   const me=P('my name is Bjorn Test and my phone number is 0812223333'); o.meLines=me&&me.lines; await me.confirm(); await z(400); const u=S.users.find(x=>x.id===S.session.userId); o.me=u&&[u.name,u.phone]; o.call=P('call me Boss')&&P('call me Boss').lines;
+   o.bizPhone=S.company.phone;
    return o; });
+ ck('own name and phone are saved on the signed in user, not the company', r.me&&r.me.join()==='Bjorn Test,0812223333'&&r.bizPhone==='0811234567'&&/call me|Boss/i.test(JSON.stringify(r.call)), r);
  ck('profile fields are asked about, then saved', /^Save this/.test(r.aText)&&r.aLines.length===3&&r.co.join()==='0811234567,info@example.com,Windhoek', r);
  ck('VAT number and slogan are saved', r.vat==='12345678'&&r.slogan==='Quality you can trust', r);
  ck('a bad email is refused', /does not look like an email/.test(r.badMail), r.badMail);
