@@ -74,6 +74,10 @@ ok(r.status === 200 && r.body.results.length === 1 && r.body.results[0].url === 
 ok((await post({ action:'websearch', query:'x y' }, 'wrong', dw)).status === 401, 'web search needs the access key');
 ok((await post({ action:'websearch', query:'a' }, 'k', dw)).body.error === 'bad_query', 'web search refuses an empty query');
 ok((await post({ action:'websearch', query:'vat' }, 'k', deps({ anthropicKey:'', fetch:braveFetch }))).body.error === 'search_not_configured', 'web search says so when no search key is set');
+const serperFetch = async (u, o) => { calls.push({ u, o }); return { ok:true, status:200, json: async () => ({ organic:[{ title:'VAT Namibia', link:'https://example.org/vat', snippet:'15 percent' }, { title:'bad', link:'ftp://x', snippet:'x' }] }) }; };
+reset(); r = await post({ action:'websearch', query:'namibia vat rate' }, 'k', deps({ anthropicKey:'', searchKey:'SERPERKEY', searchProvider:'serper', fetch:serperFetch, hits:[] }));
+const sc = calls[calls.length - 1];
+ok(r.status === 200 && r.body.results.length === 1 && r.body.results[0].url === 'https://example.org/vat' && sc.u === 'https://google.serper.dev/search' && sc.o.method === 'POST' && sc.o.headers['x-api-key'] === 'SERPERKEY' && JSON.parse(sc.o.body).q === 'namibia vat rate' && !JSON.stringify(r.body).includes('SERPERKEY'), 'Serper search: POST with the key in the header, results read from organic, unsafe links dropped, key never shown');
 let dwl = deps({ anthropicKey:'', searchKey:'SK', fetch:braveFetch, hits:[] }); dwl.hourlyLimit = 1; await post({ action:'websearch', query:'vat' }, 'k', dwl);
 ok((await post({ action:'websearch', query:'vat' }, 'k', dwl)).status === 429, 'web search has an hourly limit');
 

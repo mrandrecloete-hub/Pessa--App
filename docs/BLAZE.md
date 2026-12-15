@@ -59,3 +59,5 @@ Setup (the owner does this, it cannot be done from the app):
 3. In Pesa AI settings enter the server address and access key. The box "Let Blaze look things up on the web" is on by default.
 
 Off when "Never send shop data off this device" is on, when the box is cleared, or when no server address and key are set. Tests: `node tests/ai_t.mjs` (server) and `npm test -- blaze` (app).
+
+Serper instead of Brave: set the secret `SEARCH_PROVIDER` to `serper` and put the Serper key in `SEARCH_API_KEY`, then redeploy the function. Serper advertises 2,500 free queries on signup with no card (check their site for current terms).

@@ -205,9 +205,15 @@ function fromOpenai(j){
 async function webSearch(query, deps){
   if(!deps.searchKey) return { error:'search_not_configured' };
   try{
-    const r = await deps.fetch((deps.searchUrl || 'https://api.search.brave.com/res/v1/web/search') + '?count=5&q=' + encodeURIComponent(clip(query, 160)), { headers:{ accept:'application/json', 'x-subscription-token':deps.searchKey } });
+    const q = clip(query, 160), serper = String(deps.searchProvider || '').toLowerCase() === 'serper';
+    // Serper (Google results): POST with the key in X-API-KEY. Brave (default): GET with the key in x-subscription-token.
+    const r = serper
+      ? await deps.fetch(deps.searchUrl || 'https://google.serper.dev/search', { method:'POST', headers:{ accept:'application/json', 'content-type':'application/json', 'x-api-key':deps.searchKey }, body:JSON.stringify({ q, num:5 }) })
+      : await deps.fetch((deps.searchUrl || 'https://api.search.brave.com/res/v1/web/search') + '?count=5&q=' + encodeURIComponent(q), { headers:{ accept:'application/json', 'x-subscription-token':deps.searchKey } });
     if(!r.ok) return { error:'search_failed' };
-    const j = await r.json(), rows = ((j.web && j.web.results) || []).slice(0, 5).map(x => ({ title:clip(x.title, 140), url:clip(x.url, 300), snippet:clip(String(x.description || '').replace(/<[^>]+>/g, ''), 400) })).filter(x => /^https?:\/\//.test(x.url));
+    const j = await r.json();
+    const raw = serper ? (j.organic || []).map(x => ({ title:x.title, url:x.link, snippet:x.snippet })) : ((j.web && j.web.results) || []).map(x => ({ title:x.title, url:x.url, snippet:x.description }));
+    const rows = raw.slice(0, 5).map(x => ({ title:clip(x.title, 140), url:clip(x.url, 300), snippet:clip(String(x.snippet || '').replace(/<[^>]+>/g, ''), 400) })).filter(x => /^https?:\/\//.test(x.url));
     return { results:rows };
   }catch(e){ return { error:'search_failed' }; }
 }
