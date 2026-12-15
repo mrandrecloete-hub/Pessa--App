@@ -20961,7 +20961,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.358';
+var APP_VERSION = '2026.10.359';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21279,7 +21279,12 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
-  { v:'2026.10.358', d:'2026-12-15', t:'Blaze can speak with a studio voice from ElevenLabs (Veyron, deep and clear). It is optional: a new speak function runs on your own server and keeps the ElevenLabs key there, never in the app. Switch it on in the Blaze panel. If it cannot be reached, the phone voice is used.' },
+  { v:'2026.10.359', items:[
+    'Fixed the What is new sheet, which showed an error after the last update'
+  ] },
+  { v:'2026.10.358', items:[
+    'Blaze can speak with a studio voice from ElevenLabs (Veyron, deep and clear). It is optional: a new speak function runs on your own server and keeps the ElevenLabs key there, never in the app. Switch it on in the Blaze panel. If it cannot be reached, the phone voice is used.'
+  ] },
   { v:'2026.10.357', items:[
     'Blaze keeps repeating reminders (every Monday, every day), learns routines you teach him (when I say close up, do end of day then chase debtors), and can say your plan out loud once a day when you open Pesa'
   ]},
