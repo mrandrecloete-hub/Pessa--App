@@ -60,5 +60,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  ck('preview shows before download', !!(await p.$('#pvImg')) && !(await p.$('#xpSel')));
  await p.click('#pvGo'); await p.waitForSelector('#xpSel',{timeout:5000}).catch(()=>{});
  ck('then the format choice', !!(await p.$('#xpSel'))); if(await p.$('#xpNo')) await p.click('#xpNo');
+ const gr=await p.evaluate(()=>['hello','Hi Blaze!','good morning','thanks','how are you'].map(x=>{const r=window.__t.docsAiParse(x);return r&&r.text||null;}));
+ ck('greetings, thanks and how are you answer instantly without the model', gr.every(x=>x&&x.length>5)&&/Hello/.test(gr[0])&&/welcome/.test(gr[3]), gr);
  ck('no page errors', errs.length===0); if(errs.length) console.log(errs.slice(0,3));
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0); })();

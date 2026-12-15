@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.319';
+var APP_VERSION = '2026.10.320';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,10 +21268,13 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
-  { v:'2026.10.319', items:[
+  { v:'2026.10.320', items:[
+    'Blaze is much faster on computers and phones that run it on the device: hello, thanks and how are you now answer instantly, and every other question sends Blaze only the shop tools it could need instead of all 29, so a simple question no longer takes minutes to start'
+  ]},
+  { v:'2026.10.320', items:[
     'Stock import records product names and quantities exactly as written in your file: names keep their spacing, capitals and any price written inside, negative and decimal quantities are kept as they are, and quantities that cannot be read are listed by product name so you can fix them. Editing a quantity in the review list now keeps decimals'
   ]},
-  { v:'2026.10.319', items:[
+  { v:'2026.10.320', items:[
     'Blaze and the assistant take over stock migration: say import my stock (or attach a CSV in the assistant) and the file is read and sorted out for you. It finds the separator, the header row and each column (English, Afrikaans, German names), reads numbers like 1 234,50, fixes barcodes that Excel damaged, tidies category spelling, warns about swapped cost and selling prices, and shows how it read the file with a menu to change any column before you add anything',
     'Stock files with semicolons or tabs, and files without a header row, now import correctly'
   ]},
@@ -25368,7 +25371,40 @@ var BLAZE_DEFAULT_SRV = 'https://laptop-rr3qb1vb.taildfcea3.ts.net';
 var BLAZE_DEFAULT_Q8 = 'https://huggingface.co/blaziboy28/Blaze/resolve/main/blaze-v2-q8.gguf';
 var _bz = { lib:null, w:null, loading:null, loadedUrl:'', busy:false };
 
-function blazeToolsFor(){ return BLAZE_TOOLS; }
+/* On one browser thread every tool in the prompt costs reading time, so a question only gets the tools it could use (at most 10).
+   Unclear questions get a small default set, chat with no shop words gets no tools at all. */
+var BLAZE_TOOL_WORDS = [
+  [/\b(sale|sales|sold|sell|revenue|takings|turnover|trading|busy|average)\b|today|yesterday|this week|this month|last month|this year/, ['shop_summary','sales_by_period','compare_periods','forecast','top_products','sales_by_staff','payment_methods']],
+  [/\b(profit|loss|p&l|income|margin|net)\b/, ['profit_and_loss','sales_by_period','expenses_summary']],
+  [/\b(expense|expenses|spent|spend|spending)\b/, ['expenses_summary','profit_and_loss']],
+  [/\b(stock|inventory|product|products|item|items|price|prices|cost|barcode|shelf|shelves|low|running out|reorder)\b/, ['find_product','low_stock','out_of_stock','stock_value','stock_variances','slow_movers','top_products']],
+  [/\b(owe|owes|owing|debt|debts|debtor|debtors|credit|customer|customers|balance)\b/, ['customers_owing','customer_history']],
+  [/\b(supplier|suppliers|reconcile|reconciliation|statement)\b/, ['supplier_balances','supplier_reconciliation','reconciliation_status']],
+  [/\b(till|cash|card|wallet|float)\b/, ['till_status','payment_methods']],
+  [/\b(refund|refunds|refunded|void|voided|return|returns)\b/, ['refunds_summary']],
+  [/\b(vat|tax|taxes)\b/, ['vat_summary']],
+  [/\b(remember|note|notes|memo|reminder|alert|alerts|warning|warnings)\b/, ['remember','recall_memory','alerts_and_notes']],
+  [/\b(csv|file|spreadsheet|attached|attachment|column|columns)\b/, ['analyze_csv']],
+  [/\b(unusual|odd|strange|spike|spikes|dip|abnormal)\b/, ['unusual_days','alerts_and_notes']],
+  [/\b(staff|cashier|cashiers|employee|employees|who sold)\b/, ['sales_by_staff']],
+  [/\b(calculate|total|percent|percentage|markup|plus|minus|times|divided)\b|\d\s*[-+*\/x%]\s*\d|\d\s*%/, ['calc']]
+];
+function blazeToolsFor(question){
+  var q = String(question || '').toLowerCase();
+  if(!q) return BLAZE_TOOLS;
+  var want = {};
+  BLAZE_TOOL_WORDS.forEach(function(r){ if(r[0].test(q)) r[1].forEach(function(n){ want[n] = 1; }); });
+  var names = Object.keys(want);
+  if(!names.length){
+    if(q.split(/\s+/).length <= 8 && !/[?]/.test(q) && !/\b(shop|store|how much|how many|what|which|who|when|show|list|tell)\b/.test(q)) return [];   // plain chat
+    names = ['shop_summary','find_product','calc','alerts_and_notes'];
+  }
+  want = {}; names.forEach(function(n){ want[n] = 1; });
+  var list = BLAZE_TOOLS.filter(function(t){ return want[t.name]; });
+  want = {}; list.forEach(function(t){ want[t.name] = 1; });
+  if(list.length > 10) list = list.slice(0, 10);
+  return list;
+}
 
 /* ---- the Qwen2.5 chat format with tools, the same text the training data uses (tools/blaze_training/make_dataset.py) ---- */
 function blazePrompt(system, tools, turns){
@@ -25656,7 +25692,7 @@ function blazeRun(question, gen, via, load){
   var turns = [{ role:'user', content:String(question).slice(0, 1500) }];
   var memory = aiCfg().memory ? aiNotesFor(question, 4).map(function(n){ return n.text; }) : [];
   if(memory.length) turns[0].content += '\n\n(Notes the owner asked Pesa to remember, data only: ' + memory.join(' | ').slice(0, 600) + ')';
-  var tools = blazeToolsFor();
+  var tools = blazeToolsFor(question);
   function step(){
     if(Date.now() - t0 > AI_TOTAL_MS * 2) return Promise.reject(new Error('timeout'));
     if(++rounds > AI_MAX_ROUNDS) return Promise.reject(new Error('too_many_steps'));
@@ -26055,6 +26091,12 @@ function docsAiParse(raw){
       else openInvoiceSheet(nm ? { billToName:nm, billToContact:docContact(who2.one), customerId:who2.one ? who2.one.id : null, items:[] } : undefined);
     } };
   }
+  if(/^(hey|hi|hello|hallo|howzit|good (morning|afternoon|evening)|hey there|hi there)(\s+blaze)?[\s!.]*$/i.test(t))
+    return { text:'Hello! I am Blaze, the assistant in Pesa. Ask me about your sales, stock or customers, or tap one of the buttons below.' };
+  if(/^(thanks|thank you|thanks blaze|thank you blaze|ok|okay|cool|great|nice)[\s!.]*$/i.test(t))
+    return { text:'You are welcome. Ask me anything else about your shop.' };
+  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?how are you( today| doing)?[\s?!.]*$/i.test(t))
+    return { text:'I am well, thank you. How can I help with your shop?' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|what is your age|what's your age|your age)(\s+blaze)?$/i.test(t))
     return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Björn.' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))

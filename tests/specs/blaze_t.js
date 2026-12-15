@@ -37,6 +37,8 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
 
  const pr2=await p.evaluate(()=>{ const t=window.__t.blazePrompt(window.__t.BLAZE_SYSTEM,window.__t.blazeToolsFor(),[{role:'user',content:'hi'}]); return { n:t.split('<tools>').pop().split('</tools>')[0].trim().split('\n').length, biz:/"biz"/.test(t) }; });
  ck('the on device prompt lists the 29 shop tools and never prints an internal business field', pr2.n===29&&!pr2.biz, pr2);
+ const tf=await p.evaluate(()=>{ const f=window.__t.blazeToolsFor, n=a=>a.map(x=>x.name); return { chat:f('thanks a lot my friend').length, sales:n(f('how much did I sell today')), owe:n(f('who owes me money')), vague:f('what is going on').length, full:f().length, big:f('sales profit expenses stock customers suppliers till vat refund').length }; });
+ ck('a question only gets the tools it needs (fast on one thread), chat gets none, no question gets all 29', tf.chat===0&&tf.sales.indexOf('sales_by_period')>-1&&tf.sales.length<=10&&tf.owe.indexOf('customers_owing')>-1&&tf.vague>0&&tf.vague<=4&&tf.full===29&&tf.big<=10, tf);
  // the chat format must be identical to the one the training data uses
  const golden=fs.readFileSync(path.join(__dirname,'..','..','tools','blaze_training','golden_prompt.txt'),'utf8');
  const mine=await p.evaluate(t=>window.__t.blazePrompt(window.__t.BLAZE_SYSTEM,t.slice(0,3),[{role:'user',content:'How much did I sell today?'},{role:'assistant',content:'',calls:[{name:'sales_by_period',arguments:{period:'today'}}]},{role:'tool',content:'{"period": "today", "salesAfterRefunds": 1250.5}'},{role:'assistant',content:'You sold N$1,250.50 today.'},{role:'user',content:'thanks'}]),T);
@@ -126,8 +128,8 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  // Blaze can be found from the assistant page itself
  await p.evaluate(()=>{ window.__t.aiSave({device:false,deviceOnly:false,url:'',key:''}); window.__t.blazeUnmark(); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForSelector('#agBz');
  ck('the assistant page shows that Blaze is off and where to turn it on', /Blaze, your own AI, is off/.test(await p.innerText('#agBz'))&&/Set up/.test(await p.innerText('#agBz')));
- await p.fill('#agQ','Hello'); await p.click('#agGo'); await p.waitForFunction(()=>/understand/.test(document.getElementById('agOut').innerText),null,{timeout:4000}).catch(()=>{});
- ck('an open question tells the owner how to turn Blaze on instead of a dead end', /turn on Blaze/.test(await p.innerText('#agOut')));
+ await p.fill('#agQ','Giraffes enjoy jazz music on Fridays'); await p.click('#agGo'); await p.waitForFunction(()=>/understand/.test(document.getElementById('agOut').innerText),null,{timeout:4000}).catch(()=>{});
+ {const oo=await p.innerText('#agOut'); ck('an open question tells the owner how to turn Blaze on instead of a dead end', /turn on Blaze/.test(oo), oo);}
  await p.click('#agBz'); await p.waitForSelector('#aiDev',{timeout:3000}); ck('tapping it opens the Pesa AI settings with the Blaze switch', true);
  await p.evaluate(()=>{ window.__t.aiSave({device:true}); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForSelector('#agBz');
  ck('turned on but not downloaded says so', /not downloaded yet/.test(await p.innerText('#agBz')));

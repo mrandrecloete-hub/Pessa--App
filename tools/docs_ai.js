@@ -163,6 +163,12 @@ function docsAiParse(raw){
       else openInvoiceSheet(nm ? { billToName:nm, billToContact:docContact(who2.one), customerId:who2.one ? who2.one.id : null, items:[] } : undefined);
     } };
   }
+  if(/^(hey|hi|hello|hallo|howzit|good (morning|afternoon|evening)|hey there|hi there)(\s+blaze)?[\s!.]*$/i.test(t))
+    return { text:'Hello! I am Blaze, the assistant in Pesa. Ask me about your sales, stock or customers, or tap one of the buttons below.' };
+  if(/^(thanks|thank you|thanks blaze|thank you blaze|ok|okay|cool|great|nice)[\s!.]*$/i.test(t))
+    return { text:'You are welcome. Ask me anything else about your shop.' };
+  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?how are you( today| doing)?[\s?!.]*$/i.test(t))
+    return { text:'I am well, thank you. How can I help with your shop?' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|what is your age|what's your age|your age)(\s+blaze)?$/i.test(t))
     return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Björn.' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
