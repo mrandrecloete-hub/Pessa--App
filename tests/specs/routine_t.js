@@ -24,7 +24,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('a routine with log out or delete is refused', r.bad&&/cannot include/.test(r.bad.text), r.bad);
  ck('running a routine does the read only steps and says which need you', r.run&&/Routine "close up"/.test(r.run.text)&&r.runLines.some(l=>/^end of day: End of day/.test(l)), r.run);
  ck('a routine of two read only steps runs both', r.run2&&/2 step\(s\) done/.test(r.run2.text), r.run2&&r.run2.text);
- ck('a forgotten routine no longer runs', /Forget the routine/.test(r.fgT)&&(!r.gone||!/^Routine/.test(r.gone.text)), [r.fgT,r.gone]);
+ ck('a forgotten routine falls back to the ready made one, not the taught steps', /Forget the routine/.test(r.fgT)&&r.gone&&/Routine "close up": [0-9]+ step/.test(r.gone.text)&&!(r.gone.lines||[]).some(l=>/chase debtors/.test(l)), [r.fgT,r.gone]);
  ck('spoken plan switch turns on after confirm and off', r.flag==='1'&&r.flag2===null, [r.flag,r.flag2]);
  ck('no page errors', errs.length===0, errs);
  await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();

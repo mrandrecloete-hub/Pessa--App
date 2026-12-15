@@ -893,7 +893,7 @@ function docSupplierOwedRequest(raw){
   return null;
 }
 function docPlanRequest(raw){
-  var q = dmQ(raw); if(!/^(?:please\s+)?(?:what should i do(?: today| now| first)?|plan my day|my plan(?: for today)?|today'?s? plan|what(?:'s| is) (?:on|up) today|what needs (?:my )?attention(?: today)?|to do today|my day|what now|morning plan|where do i start)$/.test(q)) return null;
+  var q = dmQ(raw); if(!/^(?:please\s+)?(?:what should i do(?: today| now| first)?|plan my day|my plan(?: for (?:today|the day))?|today'?s? plan|what(?:'s| is) (?:on|up) today|what needs (?:my )?attention(?: today)?|to do today|my day|what now|morning plan|where do i start)$/.test(q)) return null;
   var steps = [];
   var due = docRemindersDue(); due.slice(0, 3).forEach(function(x){ steps.push('Reminder: ' + x.t); });
   try{ var mm = dbMem(), k = String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0'); Object.keys(mm.bdays).forEach(function(id){ if(mm.bdays[id] === k){ var c = (State.customers || []).filter(function(x){ return x.id === id; })[0]; if(c) steps.push('Birthday today: ' + c.name + '. Say: birthday messages.'); } }); }catch(e){}
@@ -910,6 +910,9 @@ function docPlanRequest(raw){
 
 /* ---- Teach Blaze a routine: "when I say close up, do end of day then chase debtors". Read only steps run and show their answers; steps that
  * change something are listed for the owner to say and confirm one by one, so a routine can never change data by itself. ---- */
+/** ready made routines; a routine you teach with the same name wins */
+var DEFAULT_ROUTINES = { 'close up':['end of day', 'cash up the till', 'show debtors', 'what should i order'], 'close up the shop':['end of day', 'cash up the till', 'show debtors', 'what should i order'], 'closing routine':['end of day', 'cash up the till', 'show debtors', 'what should i order'],
+  'open up':['plan my day', 'show low stock'], 'open up the shop':['plan my day', 'show low stock'], 'opening routine':['plan my day', 'show low stock'] };
 function docMacroRequest(raw, depth){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = dlNorm(t), m;
   if((m = t.match(/^(?:please\s+)?(?:(?:teach|learn|remember|save)(?: blaze| this| a routine)?[:,]?\s*)?(?:a routine\s*:?\s*)?when i say\s+["“']?(.{2,40}?)["”']?\s*[,:]?\s*(?:you |blaze )?(?:do|run|show|give me|tell me)\s+(.{3,300})$/i)) || (m = t.match(/^(?:please\s+)?(?:make|create|add)(?: a| me a)? routine(?: called| named)?\s+["“']?(.{2,40}?)["”']?\s*(?:that does|to do|:|with)\s+(.{3,300})$/i))){
@@ -921,13 +924,55 @@ function docMacroRequest(raw, depth){
   }
   if(/^(?:what|which) routines? (?:do you know|have i taught you|are saved)$|^(?:my )?routines$|^list (?:my )?routines$/.test(q)){ var ks = Object.keys(dlMem().macros || {}); return { text:ks.length ? 'I know ' + ks.length + ' routine(s).' : 'You have not taught me any routines. Say: when I say close up, do end of day then chase debtors.', lines:ks.map(function(k){ return k + ': ' + dlMem().macros[k].join(', then '); }) }; }
   if((m = t.match(/^(?:forget|delete|remove) (?:the )?routine\s+["“']?(.{2,40}?)["”']?$/i))){ var nm = dlNorm(m[1]); if(!dlMem().macros[nm]) return { text:'I do not know a routine called ' + nm + '.' }; return { text:'Forget the routine "' + nm + '"?', confirm:function(){ var mm = dlMem(); delete mm.macros[nm]; dlSave(mm); return 'Forgotten.'; } }; }
-  var mac = (dlMem().macros || {})[q.replace(/^(?:run |do |start )(?:the )?(?:routine )?/, '')]; if(!mac || (depth || 0) > 0) return null;
+  var mkey = q.replace(/^(?:run |do |start )(?:the )?(?:routine )?/, '').replace(/^(?:please )/, ''), mac = (dlMem().macros || {})[mkey] || DEFAULT_ROUTINES[mkey]; if(!mac || (depth || 0) > 0) return null; q = mkey;
   var lines = [], pend = [], ran = 0;
   mac.forEach(function(st){ var r; try{ r = docsAiParse(st, 1); }catch(e){ r = null; } if(!r || /^I did not understand/.test(r.text || '')){ lines.push(st + ': I could not do this step.'); return; }
     var viewOnly = r.confirm && !r.run && !r.page && !r.go && /^Open (?:to download or print|order list|list|the list)$/.test(r.confirmLabel || '');
     if((r.confirm && !viewOnly) || r.run || r.page || r.go){ pend.push(st); lines.push(st + ': needs you. Say it and confirm.'); return; }
     ran++; lines.push(st + ': ' + r.text); (r.lines || []).slice(0, 3).forEach(function(l){ lines.push('   ' + l); }); });
   return { text:'Routine "' + q + '": ' + ran + ' step(s) done' + (pend.length ? ', ' + pend.length + ' for you to confirm.' : '.'), lines:lines.slice(0, 14) };
+}
+
+
+/** "read out my end of day", "say my plan out loud": Blaze answers as usual and also speaks the answer */
+function docReadAloudRequest(raw, depth){
+  if((depth || 0) > 0) return null;
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:read(?: me)? out|read me|read aloud|say out loud|speak|say)\s+(.{3,160}?)(?:\s+(?:out loud|aloud))?$/i) || t.match(/^(?:please\s+)?read\s+(.{3,160}?)\s+(?:out loud|aloud)$/i) || t.match(/^(?:please\s+)?(.{3,160}?)\s+(?:out loud|aloud)$/i);
+  if(!m) return null;
+  var inner = m[1].replace(/^(?:me\s+)?(?:(?:the|my)\s+)?/i, '').trim();
+  if(!inner || /\b(?:when|as soon as|after) i (?:open|start|sign in|log in|come in)\b/i.test(inner)) return null;
+  var r = null; [m[1].replace(/^me\s+/i, '').trim(), inner].forEach(function(c){ if(r && !/^I did not understand/.test(r.text || '')) return; try{ r = docsAiParse(c, 1); }catch(e){ r = null; } });
+  if(!r || /^I did not understand/.test(r.text || '') || r.confirm || r.run || r.page || r.go) return null;
+  var spoken = [r.text].concat((r.lines || []).slice(0, 8)).join('. ').replace(/\s+/g, ' ');
+  var ok = false; try{ ok = typeof agSpeak === 'function' ? agSpeak(spoken) : false; }catch(e){}
+  r.text = r.text + (ok ? '' : ' (I could not speak on this phone, so here it is in writing.)');
+  return r;
+}
+/** one place to see and remove everything Blaze has learned */
+function openMemorySheet(){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('What Blaze has learned') + '</h2></div><div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + esc(tr('Tap the cross to make Blaze forget one thing. Nothing here is shared.')) + '</div><div id="bmBody"></div><div class="actions"><button class="btn btn-ghost" id="bmX" type="button">' + tr('Close') + '</button></div>');
+  function draw(){
+    var mm = dlMem(), rows = [], sec = function(h){ rows.push('<div style="font-weight:700;margin:10px 0 4px;">' + esc(tr(h)) + '</div>'); }, row = function(key, txt){ rows.push('<div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;"><div style="flex:1;font-size:13.5px;">' + esc(txt) + '</div><button class="btn btn-ghost" type="button" data-bmrm="' + esc(key) + '" aria-label="' + esc(tr('Forget this')) + '">&#10005;</button></div>'); };
+    if(mm.facts.length){ sec('Things you told me'); mm.facts.forEach(function(f, i){ row('f:' + i, f.t); }); }
+    var ak = Object.keys(mm.alias); if(ak.length){ sec('Nicknames'); ak.forEach(function(k){ row('a:' + k, k + ' means ' + mm.alias[k]); }); }
+    var mk = Object.keys(mm.macros || {}); if(mk.length){ sec('Routines'); mk.forEach(function(k){ row('m:' + k, k + ': ' + mm.macros[k].join(', then ')); }); }
+    var bk = Object.keys(mm.bdays || {}); if(bk.length){ sec('Birthdays'); bk.forEach(function(id){ var c = (State.customers || []).filter(function(x){ return x.id === id; })[0]; row('b:' + id, (c ? c.name : tr('Customer')) + ' ' + dbNice(mm.bdays[id])); }); }
+    ov.querySelector('#bmBody').innerHTML = rows.length ? rows.join('') : '<div style="font-size:13.5px;">' + esc(tr('I have not learned anything yet. Tell me: remember that we close at 5 on Saturdays.')) + '</div>';
+  }
+  draw();
+  ov.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-bmrm]') : null; if(!b) return;
+    var key = b.getAttribute('data-bmrm'), kind = key.slice(0, 1), id = key.slice(2), mm = dlMem();
+    if(kind === 'f') mm.facts.splice(+id, 1); else if(kind === 'a') delete mm.alias[id]; else if(kind === 'm') delete mm.macros[id]; else if(kind === 'b' && mm.bdays) delete mm.bdays[id];
+    dlSave(mm); draw();
+  });
+  ov.querySelector('#bmX').addEventListener('click', closeModal);
+  return ov;
+}
+function docMemorySheetRequest(raw){
+  var q = dlNorm(raw);
+  if(!/^(?:please )?(?:open|show|manage|edit|view|see|list)(?: me)?(?: all| everything)?(?: that)?(?: (?:of )?blaze s)? (?:memory|what you have learned|what you ve learned|what you have learnt|what you know|what you remember|everything you (?:have )?learned|everything you know|what i have taught you|what i ve taught you)(?: about me| about my shop)?$/.test(q)) return null;
+  return { text:'Here is everything I have learned. You can make me forget any of it.', confirmLabel:'Open it', confirm:function(){ openMemorySheet(); return 'Opened.'; } };
 }
 
 function docPlanOpenRequest(raw){
@@ -1125,7 +1170,9 @@ function appHelpAnswer(q){
 /* returns an assistant reply for a document request, or null when the text is something else */
 function docsAiParse(raw, depth){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m;
+  var msr = docMemorySheetRequest(t); if(msr) return msr;
   var mcr = docMacroRequest(t, depth); if(mcr) return mcr;
+  var rda = docReadAloudRequest(t, depth); if(rda) return rda;
   if(!/^(?:remember|learn|note|keep in mind|when i say|forget|unlearn)\b/i.test(t)) t = docApplyAlias(t);
   var lead = '^(?:please\\s+|can you\\s+|could you\\s+)?(?:(?:make|create|prepare|write|draft|generate|print|download|do|give)\\s+)?(?:me\\s+)?(?:(?:a|an|the|new)\\s+)?';
   var re = function(s){ return new RegExp(lead + s, 'i'); };

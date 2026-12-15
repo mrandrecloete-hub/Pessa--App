@@ -127,3 +127,8 @@ Blaze speaks in a deep male voice: the phone supplies voices, so he picks a male
 
 ## ElevenLabs studio voice (2026.10.358)
 Optional. Blaze can speak with a voice from ElevenLabs (the owner chose Veyron, deep and clear). The app sends each line to the `speak` function on the shop's own Supabase project, which holds the ElevenLabs key and voice id; the app never does. Switch it on in the Blaze panel ("Use the ElevenLabs studio voice"). If the function cannot be reached or a cap is reached, Blaze falls back to the phone voice for 10 minutes and tells the owner once. English only; Afrikaans and German keep the phone voice. Setup: `docs/provisioning/VOICE.md`. Tests: `node tests/speak_t.mjs`, spec `eleven_t`.
+
+## Ready made routines, read aloud, and the memory sheet (2026.10.361)
+- `close up` (also `close up the shop`, `closing routine`) runs end of day, till cash up, show debtors and what should I order. `open up` runs plan my day and show low stock. Steps that need your confirmation are listed for you, never done. A routine you teach with the same name wins; forgetting it brings the ready made one back.
+- `read out my end of day`, `read my plan out loud`, `say <request> out loud`: Blaze answers as usual and speaks the answer. Requests that would change something (they need a confirm) are not read aloud, only answered. Uses the Blaze voice settings (phone voice or the studio voice).
+- `show everything you have learned` (also `open what you know`, `manage your memory`) opens one sheet with the things you told Blaze, nicknames, routines and birthdays, each with a cross to forget it. Spec `blaze2_t`.

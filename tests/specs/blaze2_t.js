@@ -1,0 +1,37 @@
+// Blaze: ready made close up / open up routines, read aloud, and the memory sheet.
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,700):'')); if(!c) fail++; };
+(async()=>{
+ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ const r=await p.evaluate(async()=>{ const t=window.__t, o={}; const P=x=>t.docsAiParse(x);
+  const c=P('close up'); o.closeText=c&&c.text; o.closeLines=(c&&c.lines||[]).join(' | ').slice(0,500);
+  const op=P('open up'); o.openText=op&&op.text;
+  t.dlSave(Object.assign(t.dlMem(),{macros:{'close up':['end of day']}})); const c2=P('close up'); o.own=c2&&c2.text; 
+  const m=t.dlMem(); delete m.macros['close up']; t.dlSave(m);
+  let said=null; const os=window.speechSynthesis.speak, oc=window.speechSynthesis.cancel; window.speechSynthesis.cancel=()=>{}; window.speechSynthesis.speak=u=>{ said=u.text; };
+  const ra=P('read out my end of day'); o.raText=ra&&ra.text; o.said=!!said; said=null;
+  const ra2=P('read my plan for the day out loud'); o.ra2=!!ra2&&!/I did not understand/.test(ra2.text||''); o.said2=!!said;
+  said=null; const rp=P('read my plan when i open pesa'); o.rpNotAloud=!rp||!said;
+  const g=P('read out blah blah qqq'); o.garbage=!g||!/aloud|out loud/.test(g.text||'');
+  window.speechSynthesis.speak=os; window.speechSynthesis.cancel=oc; o.owes=(P('show debtors')||{}).text; o.owesRaw=JSON.stringify(P('show debtors')).slice(0,200); o.plan=(P('plan my day')||{}).text;
+  const mm=t.dlMem(); mm.facts.push({t:'we close at 5 on saturdays'}); mm.alias['coke']='Coca Cola 500ml'; t.dlSave(mm);
+  const ms=P('show everything you have learned'); o.ms=ms&&ms.confirmLabel;
+  ms.confirm(); await new Promise(r=>setTimeout(r,200));
+  o.sheet=document.body.textContent.includes('we close at 5 on saturdays')&&document.body.textContent.includes('coke means Coca Cola 500ml');
+  document.querySelector('[data-bmrm="a:coke"]').click(); await new Promise(r=>setTimeout(r,150));
+  o.removed=!document.body.textContent.includes('coke means Coca Cola 500ml')&&!(t.dlMem().alias||{}).coke;
+  document.querySelector('[data-bmrm="f:0"]').click(); await new Promise(r=>setTimeout(r,150)); o.factGone=!t.dlMem().facts.some(f=>/close at 5/.test(f.t));
+  o.oldLearned=P('what have you learned').text;
+  return o; });
+ ck('close up runs the ready made routine', /Routine "close up"/.test(r.closeText||'') && /end of day|Sales today/i.test(r.closeLines), [r.closeText,r.closeLines]);
+ ck('open up runs too', /Routine "open up"/.test(r.openText||''), r.openText);
+ ck('a routine you teach with the same name wins', /Routine "close up": 1 step/.test(r.own||''), r.own);
+ ck('read out speaks the answer', r.said===true&&!!r.raText, r);
+ ck('say my plan out loud speaks', r.ra2&&r.said2, r);
+ ck('the spoken plan on open setting is left alone and garbage is not read', r.rpNotAloud&&r.garbage, r);
+ ck('memory sheet lists what was learned and offers it', r.ms==='Open it'&&r.sheet, r);
+ ck('tapping the cross forgets one nickname and one fact', r.removed&&r.factGone, r);
+ ck('the old what have you learned still works', /learned/i.test(r.oldLearned||''), r.oldLearned);
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();
