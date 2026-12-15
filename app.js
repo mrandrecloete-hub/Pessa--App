@@ -20961,7 +20961,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.353';
+var APP_VERSION = '2026.10.354';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21279,6 +21279,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.354', items:[
+    'Blaze helps cash up the till (counted 1250 in the drawer, then opens the close screen filled in for you to confirm), keeps customer birthdays and writes birthday wishes, shows loyalty points, and explains your profit and loss in plain words'
+  ]},
   { v:'2026.10.353', items:[
     'Blaze can give a weekly or monthly summary, record an expense by voice, show best and quiet customers, check margins, watch refunds and voids by cashier, answer who changed something, write messages to customers, and give an end of day report'
   ]},
@@ -26883,7 +26886,7 @@ function docFetchRequest(raw){
 
 /* ---- Blaze learns: facts, product nicknames, corrections and the questions it could not answer. This is memory, not new model weights. ---- */
 var _dlLastQ = '';
-function dlMem(){ var m = (State.settings && State.settings.blazeMem) || {}; return { facts:(m.facts || []).slice(), alias:Object.assign({}, m.alias || {}), unknown:(m.unknown || []).slice(), fixes:(m.fixes || []).slice(), todo:(m.todo || []).slice() }; }
+function dlMem(){ var m = (State.settings && State.settings.blazeMem) || {}; return { facts:(m.facts || []).slice(), alias:Object.assign({}, m.alias || {}), unknown:(m.unknown || []).slice(), fixes:(m.fixes || []).slice(), todo:(m.todo || []).slice(), bdays:Object.assign({}, m.bdays || {}) }; }
 function dlSave(m){ m.facts = m.facts.slice(-60); m.unknown = m.unknown.slice(-100); m.fixes = m.fixes.slice(-60); m.todo = (m.todo || []).slice(-80); State.settings = Object.assign({}, State.settings, { blazeMem:m }); try{ refs.settings.set(State.settings); }catch(e){} }
 function dlNorm(q){ return String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 /** "when I say coke I mean Coca Cola 500ml": swap the nickname for the product name before Blaze reads the line */
@@ -27347,6 +27350,74 @@ function docEndDayRequest(raw){
   return { text:'End of day: ' + dgMoney(tot) + ' from ' + td.length + ' sale(s).', lines:lines };
 }
 
+/* ---- Blaze: cash up the till, birthdays and loyalty, and the profit and loss in plain words ---- */
+function dtTill(){ try{ return State.till && State.till.current; }catch(e){ return null; } }
+function dtExpected(session, payout){ var t = tillTotals(session.id); return mRound2((session.openingFloat || 0) + t.totals.cash - (t.cashBack || 0) - (payout || 0)); }
+function docTillRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = t.toLowerCase(), m;
+  var asks = /^(?:please\s+)?(?:close|cash up|count|close up|do)(?: (?:my|the|our))?(?: (?:till|drawer|register|cash up|cash-up|cashup))?$|^(?:cash[- ]?up|closing the till|close the till|how much (?:cash )?should (?:be )?(?:is )?in (?:the |my )?(?:till|drawer))$/.test(q);
+  var cnt = q.match(/^(?:i\s+)?(?:counted|count is|there is|there's|we have|i have|it is|it's)\s+(?:n\$|nad\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:n\$|nad|dollars?)?\s+(?:in )?(?:the |my )?(?:till|drawer|register|cash)(?:\s+and\s+(?:paid out|payout|took out)\s+(?:n\$|nad\s*)?(\d+(?:[.,]\d{1,2})?))?$/) || q.match(/^(?:the )?(?:till|drawer|cash) (?:is|has|count is)\s+(?:n\$|nad\s*)?(\d+(?:[.,]\d{1,2})?)$/);
+  if(!asks && !cnt) return null;
+  var sess = dtTill(); if(!sess) return { text:'No till is open, so there is nothing to cash up. Open one on the Till page first.' };
+  var payout = cnt && cnt[2] ? parseFloat(String(cnt[2]).replace(',', '.')) : 0, exp = dtExpected(sess, payout), tt = tillTotals(sess.id);
+  var base = ['Opening float ' + dgMoney(sess.openingFloat || 0) + ', cash sales ' + dgMoney(tt.totals.cash) + ', card ' + dgMoney(tt.totals.card) + (tt.cashBack ? ', cash back ' + dgMoney(tt.cashBack) : '') + '.'];
+  if(!cnt) return { text:'The drawer should hold ' + dgMoney(exp) + ' if nothing was paid out. Count the cash and tell me: counted 1250 in the drawer.', lines:base, confirmLabel:'Open the close screen', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ openCloseTillSheet(sess); }, 250); }, 300); return 'Opening the close screen. Count, type the cash and confirm there.'; } };
+  var counted = parseFloat(String(cnt[1]).replace(',', '.')), v = mRound2(counted - exp), lim = 0; try{ lim = tillVarianceLimit(); }catch(e){}
+  var word = Math.abs(v) < 0.01 ? 'It balances.' : v < 0 ? 'The cash is short by ' + dgMoney(Math.abs(v)) + '.' : 'The cash is over by ' + dgMoney(v) + '.';
+  return { text:'Expected ' + dgMoney(exp) + ', counted ' + dgMoney(counted) + '. ' + word + (Math.abs(v) >= lim && lim > 0 ? ' A difference this size needs a reason on the close screen. A difference is a warning to look into, not a finding about anyone.' : ''), lines:base, confirmLabel:'Open the close screen', confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ openCloseTillSheet(sess); setTimeout(function(){ try{ var c = document.getElementById('tcCounted'), po = document.getElementById('tcPayout'); if(po && payout){ po.value = payout; po.dispatchEvent(new Event('input', { bubbles:true })); } if(c){ c.value = counted; c.dispatchEvent(new Event('input', { bubbles:true })); } }catch(e){} }, 400); }, 250); }, 300);
+    return 'Opening the close screen with your count filled in. Check it and tap Confirm cash-up yourself.'; } };
+}
+function dbMem(){ var m = dlMem(); if(!m.bdays) m.bdays = {}; return m; }
+function dbParse(txt){
+  var mon = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], x = String(txt || '').toLowerCase(), a = x.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/), b = x.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b/);
+  var mo, d; if(a){ d = +a[1]; mo = mon.indexOf(a[2]) + 1; } else if(b){ d = +b[2]; mo = mon.indexOf(b[1]) + 1; } else return null;
+  if(!(d >= 1 && d <= 31 && mo >= 1)) return null; return String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+function dbNice(k){ var mon = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']; return +k.slice(3) + ' ' + mon[+k.slice(0, 2) - 1]; }
+function docBirthdayRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = t.toLowerCase(), m;
+  if((m = t.match(/^(?:please\s+)?(?:remember |note |save |set |record )?(?:that\s+)?(.{2,50}?)(?:'s|s')?\s+birthday\s+(?:is|on|=|:)\s+(?:on\s+)?(.{3,30})$/i))){
+    var cu = docCustomer(m[1].replace(/^(?:the\s+|my\s+|customer\s+)/i, '')).one, key = dbParse(m[2]); if(!cu) return null; if(!key) return { text:'I did not understand the date. Say it like: Maria birthday is 5 March.' };
+    return { text:'Save ' + cu.name + '\'s birthday as ' + dbNice(key) + '? Birthdays are personal details: only keep them if the customer is happy for you to.', confirmLabel:'Save it', confirm:function(){ var mm = dbMem(); mm.bdays[cu.id] = key; dlSave(mm); return 'Saved. I will remind you before it.'; } };
+  }
+  if(!/^(?:please\s+)?(?:who has|whose|any|show|list|what|which)?\s*(?:customer )?(?:birthdays?|birthday messages?)(?: (?:today|this week|this month|next week|coming up|soon))?$|^(?:write|draft|prepare|send|make)(?: me)? (?:the |my |all )?(?:customer )?birthday (?:messages?|wishes)(?: for (?:today|this week|this month))?$|^(?:who has a birthday|whose birthday is) (?:today|this week|this month|soon)$/.test(q)) return null;
+  var mm2 = dbMem(), today = dgDay(0), span = /month/.test(q) ? 31 : /today/.test(q) ? 1 : 8, hits = [];
+  Object.keys(mm2.bdays).forEach(function(id){ var c = (State.customers || []).filter(function(x){ return x.id === id; })[0]; if(!c) return; var k = mm2.bdays[id]; for(var i = 0; i < span; i++){ var d = dgDay(i), kk = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); if(kk === k){ hits.push({ c:c, days:i, k:k }); break; } } });
+  hits.sort(function(a, b){ return a.days - b.days; });
+  if(!hits.length) return { text:Object.keys(mm2.bdays).length ? 'No customer birthday in that time.' : 'No birthdays are saved yet. Say: Maria birthday is 5 March.' };
+  var shop = btShop(), cards = hits.map(function(h){ var nm = String(h.c.name || 'there').split(/\s+/)[0]; return { head:h.c.name + ': ' + (h.days === 0 ? 'today' : dbNice(h.k)), sub:h.c.phone || 'No phone number on file', text:'Happy birthday ' + nm + '! From all of us at ' + shop + ', we wish you a wonderful day. Thank you for being our customer.', phone:h.c.phone || '', kind:'customer', id:h.c.id, rows:3 }; });
+  return { text:hits.length + ' birthday(s): ' + hits.slice(0, 3).map(function(h){ return h.c.name + ' (' + (h.days === 0 ? 'today' : dbNice(h.k)) + ')'; }).join(', ') + '.', confirmLabel:'Write the wishes', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ dsSheet('Birthday wishes', 'Read each message, then open it in WhatsApp and tap send there.', cards, null); }, 250); }, 300); return 'Opening the messages.'; } };
+}
+function docLoyaltyRequest(raw){
+  var q = dmQ(raw); if(!/^(?:who|show|list|what|which)?\s*(?:are |is |has )?(?:my |our |the )?(?:loyalty|points|rewards?)(?: (?:leaderboard|board|ranking|list|customers|balances?|points))?(?: (?:most|top))?$|^(?:who has|which customers? (?:has|have)) the most (?:loyalty )?points$|^(?:top|best) (?:loyalty )?(?:points|rewards?) customers$|^(?:gold|silver) customers$/.test(q)) return null;
+  var board = (State.customers || []).filter(function(c){ return loyPoints(c) > 0 || (c.pointsEarnedTotal || 0) > 0; }).sort(function(a, b){ return loyPoints(b) - loyPoints(a); });
+  if(/^(gold|silver) customers$/.test(q)){ var tier = q.split(' ')[0].charAt(0).toUpperCase() + q.split(' ')[0].slice(1); board = board.filter(function(c){ return loyTier(c) === tier; }); }
+  if(!board.length) return { text:'No customer has loyalty points yet.' };
+  return { text:board[0].name + ' has the most points: ' + loyPoints(board[0]) + ' (' + loyTier(board[0]) + ').', lines:board.slice(0, 8).map(function(c, i){ return (i + 1) + '. ' + c.name + ': ' + loyPoints(c) + ' points, ' + loyTier(c); }) };
+}
+function docPlainPlRequest(raw){
+  var q = dmQ(raw); if(!/^(?:please\s+)?(?:explain|tell me|show me|give me|read)(?: me)?(?: (?:the|my|our))? (?:profit and loss|profit & loss|p ?& ?l|p and l|income statement)(?: (?:in )?(?:plain|simple)(?: words| english| terms)?)?(?: (?:for )?(?:this month|last month|this year))?$|^(?:did i|did we|have i|have we) (?:make|made) (?:a |any )?(?:profit|money)(?: (?:this month|last month|this year))?$|^(?:am i|are we) (?:making|in) (?:a )?(?:profit|loss)(?: (?:this month|last month))?$|^(?:plain|simple)(?: words)? (?:profit and loss|p ?& ?l)$/.test(q)) return null;
+  var yr = /this year/.test(q), last = /last month/.test(q), now = new Date(), a, b, label;
+  if(yr){ a = new Date(now.getFullYear(), 0, 1); b = new Date(); label = 'this year'; } else if(last){ a = new Date(now.getFullYear(), now.getMonth() - 1, 1); b = new Date(now.getFullYear(), now.getMonth(), 0); label = 'last month'; } else { a = new Date(now.getFullYear(), now.getMonth(), 1); b = new Date(); label = 'this month'; }
+  var pa = new Date(a.getFullYear(), a.getMonth() - 1, 1), pb = new Date(a.getFullYear(), a.getMonth(), 0), cap = yr ? null : { a:pa, b:pb };
+  return { text:'Explain your profit and loss for ' + label + ' in plain words, from your books?', confirmLabel:'Explain it', confirm:function(){
+    return Promise.resolve().then(function(){ return acctGather(); }).then(function(G){
+      var B = acctBuild(G), V = acctView(G, B, todayKey(a), todayKey(b)).pl, P = cap ? acctView(G, B, todayKey(cap.a), todayKey(cap.b)).pl : null, rows = [], M = function(x){ return dgMoney(x); };
+      var gm = V.revenue > 0 ? Math.round(V.grossProfit / V.revenue * 100) : 0, nm = V.revenue > 0 ? Math.round(V.net / V.revenue * 100) : 0;
+      rows.push(['Headline', V.net >= 0 ? 'You made a profit of ' + M(V.net) + ' ' + label + '.' : 'You made a loss of ' + M(Math.abs(V.net)) + ' ' + label + '.']);
+      rows.push(['Sales', 'You sold ' + M(V.revenue) + ' worth of goods.']);
+      rows.push(['Cost of goods', 'What that stock cost you was ' + M(V.cogs) + (V.wastage ? ', and ' + M(V.wastage) + ' was lost to wastage.' : '.')]);
+      rows.push(['Gross profit', 'That leaves ' + M(V.grossProfit) + ', which is ' + gm + ' cents of every N$1 you sold.']);
+      var top = V.expenses.slice().sort(function(x, y){ return y.amount - x.amount; }).slice(0, 3);
+      rows.push(['Running costs', 'Your running costs were ' + M(V.opex) + (top.length ? ', mostly ' + top.map(function(e){ return e.name + ' (' + M(e.amount) + ')'; }).join(', ') + '.' : '.')]);
+      rows.push(['Bottom line', 'After all costs you kept ' + nm + ' cents of every N$1 you sold.']);
+      if(P) rows.push(['Compared with the month before', P.revenue > 0 || P.net !== 0 ? 'Sales were ' + dgPct(V.revenue, P.revenue) + ' and the result was ' + M(V.net) + ' against ' + M(P.net) + '.' : 'There is no book data for the month before.']);
+      rows.push(['Please note', 'These figures come from the books Pesa keeps for you. They are not audited and tax treatment is to be confirmed with the relevant legal bodies, authorities and entities of Namibia and your accountant.']);
+      docFetchSheet('Profit and loss in plain words, ' + label, ['Topic', 'In plain words'], rows, 'profit-loss-plain', ''); return rows[0][1] + ' The full explanation is open.';
+    }, function(){ return 'I could not read the books just now. Open the Accountant page and try again.'; }); } };
+}
+
 function docActionRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, c, p;
   if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
@@ -27568,6 +27639,7 @@ function docsAiParse(raw){
   var lr = docLearnRequest(t); if(lr) return lr;
   var sgr = docSuggestRequest(t); if(sgr) return sgr;
   var fl = docFillRequest(t); if(fl) return fl;
+  var tl = docTillRequest(t); if(tl) return tl;
   var so = docSupplierOrderRequest(t); if(so) return so;
   var dc = docDebtorChaseRequest(t); if(dc) return dc;
   var stk = docStockTakeRequest(t); if(stk) return stk;
@@ -27579,6 +27651,9 @@ function docsAiParse(raw){
   var cl = docChangeLogRequest(t); if(cl) return cl;
   var cm = docCustomerMessageRequest(t); if(cm) return cm;
   var eod = docEndDayRequest(t); if(eod) return eod;
+  var bd = docBirthdayRequest(t); if(bd) return bd;
+  var ly = docLoyaltyRequest(t); if(ly) return ly;
+  var ppl = docPlainPlRequest(t); if(ppl) return ppl;
   var pf = docProfileRequest(t); if(pf) return pf;
   var ft = docFetchRequest(t); if(ft) return ft;
   var ac = docActionRequest(t); if(ac) return ac;
