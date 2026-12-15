@@ -629,10 +629,17 @@ function hotTick(){
   if(!hotOn() || !State.session){ if(_hot.bub && _hot.bub.parentNode && !State.session) _hot.bub.parentNode.removeChild(_hot.bub); }
 }
 var HOT_WAKE = /\b(?:hey|hi|ok|okay|hello|hallo|yo)?[\s,]*(?:blaze|blays|blase|blazes)\b[\s,.!:-]*(.*)$/i;
+function hotName(){ try{ if(secRoleNow() === 'owner') return 'Founder'; }catch(e){} var n = State.session && State.session.name ? String(State.session.name).split(/\s+/)[0] : ''; return n || 'there'; }
 function hotHear(raw){
   var t = String(raw || '').replace(/\s+/g, ' ').trim(); if(!t) return;
   var m = t.match(HOT_WAKE), now = Date.now(), cmd = '';
-  if(m){ cmd = m[1].trim(); if(!cmd){ _hot.awake = now + 8000; hotDot('awake'); hotSay('Yes?'); return; } }
+  var pd = _hot.pending;
+  if(pd && now < pd.until && !m){
+    _hot.pending = null;
+    if(/^(?:yes|yeah|yep|yup|confirm|confirmed|go ahead|do it|okay|ok|sure|please do|correct)\b/i.test(t)){ pd.yes(); return; }
+    if(/^(?:no|nope|cancel|stop|do not|don't|never mind)\b/i.test(t)){ pd.no(); return; }
+  }
+  if(m){ cmd = m[1].trim(); if(!cmd){ _hot.awake = now + 10000; hotDot('awake'); hotSay('Hello ' + hotName() + ', I am here. What can I do for you?'); return; } }
   else if(now < _hot.awake){ cmd = t; }
   else return;                                       // not for Blaze: ignored and never stored
   _hot.awake = 0; hotRun(cmd.replace(/[.?!]+$/, ''));
@@ -649,18 +656,27 @@ function hotRun(cmd){
   }
   var r; try{ r = docSmartParse(cmd); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
   if(!r.confirm && !r.go && !r.page && !r.run && /^I did not understand/.test(r.text)){
-    if(aiReady()){ docLearnSeen(cmd, 'voice'); hotBubble(tr('Thinking') + '...', null, true); aiAsk(docLearnPrefix() + cmd).then(function(a){ var tx = (a && a.text) || 'I could not find an answer.'; hotBubble(tx, a && a.lines); hotSay(tx); }, function(){ hotBubble(tr('I could not reach Blaze just now.')); hotSay('I could not reach Blaze just now.'); }); return; }
-    r = { text:'I am not sure what you mean. Open Blaze and try the buttons, or say it another way.' };
+    if(aiReady()){ docLearnSeen(cmd, 'voice'); hotBubble(tr('On it') + '...', null, true);
+      hotSay('On it.', function(){ aiAsk(docLearnPrefix() + cmd).then(function(a){ var tx = (a && a.text) || 'I could not find an answer.'; hotBubble(tx, a && a.lines); hotSay(tx); }, function(){ hotBubble(tr('I could not reach Blaze just now.')); hotSay('I could not reach Blaze just now.'); }); }); return; }
+    r = { text:'I am not sure what you mean. Say it another way, or open Blaze and try the buttons.' };
+    hotBubble(r.text); hotSay(r.text); return;
   }
   if(r.run || r.page || r.go){
-    hotBubble(r.text, r.lines, true); hotSay(r.text || 'Opening.', function(){
-      if(r.run){ setTimeout(r.run, 200); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; }
-      if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go);
+    hotBubble(r.text, r.lines, true); hotSay('On it.', function(){
+      try{ if(r.run){ setTimeout(r.run, 200); } else if(r.go === 'ainotes'){ openAiNotesSheet(); } else if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }catch(e){ hotSay('Sorry, that did not work. Nothing was changed.'); return; }
+      setTimeout(function(){ hotSay('Done. It is open.'); }, 900);
     });
     return;
   }
-  if(r.confirm){ hotBubble(r.text, r.lines, false, { label:r.confirmLabel, run:r.confirm }); hotSay(r.text + ' Tap confirm on the screen.'); return; }
-  hotBubble(r.text, r.lines); hotSay(r.text + ((r.lines || []).length ? ' ' + r.lines.slice(0, 3).join('. ') : ''));
+  if(r.confirm){
+    var ask = r.text + ' Shall I go ahead? Say yes or no.';
+    var yes = function(){ hotBubble(tr('On it') + '...', null, true); hotSay('On it.', function(){ Promise.resolve().then(function(){ return r.confirm(); }).then(function(msg){ hotBubble(msg || tr('Done.')); hotSay('Done. ' + (msg || '')); }, function(){ hotBubble(tr('That did not work. Nothing was changed.')); hotSay('Sorry, that did not work. Nothing was changed.'); }); }); };
+    var no = function(){ hotBubble(tr('Cancelled. Nothing was changed.'), null, true); hotSay('Okay, I did not change anything.'); };
+    hotBubble(r.text, r.lines, false, { label:r.confirmLabel || 'Confirm', run:function(){ _hot.pending = null; return Promise.resolve(r.confirm()).then(function(m){ return (m || 'Done.'); }); } });
+    hotSay(ask, function(){ _hot.pending = { until:Date.now() + 15000, yes:yes, no:no }; });
+    return;
+  }
+  hotBubble(r.text, r.lines); hotSay('On it. ' + r.text + ((r.lines || []).length ? ' ' + r.lines.slice(0, 3).join('. ') : ''));
 }
 setInterval(function(){ try{ hotTick(); }catch(e){} }, 2500);
 try{ document.addEventListener('visibilitychange', function(){ setTimeout(hotTick, 200); }); }catch(e){}
