@@ -10116,86 +10116,60 @@ function parseCsvLine(line){
   return result.map(function(s){ return s.trim().replace(/^"|"$/g,''); });
 }
 
-// reads a very large file a piece at a time so the screen keeps responding
+// the reader is fast, so a whole file (30,000 rows and more) is read in one go; the async shape is kept for the callers
 async function parseCsvInPieces(text, onProgress){
-  var lines = String(text||'').split(/\r?\n/).filter(function(l){ return l.trim().length>0; });
-  var STEP = 4000;
-  if(lines.length <= STEP + 1) return parseCsvText(text);
-  var head = /name|product|item/i.test(parseCsvLine(lines[0]).join('\n')) ? lines[0] + '\n' : '';
-  var rows = [], skipped = 0;
-  for(var i = head ? 1 : 0; i < lines.length; i += STEP){
-    var res = parseCsvText(head + lines.slice(i, i + STEP).join('\n'));
-    for(var j = 0; j < res.rows.length; j++) rows.push(res.rows[j]);
-    skipped += res.skipped;
-    if(onProgress) onProgress(Math.min(lines.length, i + STEP), lines.length);
-    await new Promise(function(r){ setTimeout(r, 0); });
-  }
-  return { rows:rows, skipped:skipped };
+  var res = parseCsvText(text); if(onProgress) onProgress(1, 1);
+  return res;
 }
 
-function parseCsvText(text){
-  var lines = String(text||'').split(/\r?\n/).filter(function(l){ return l.trim().length>0; });
-  if(lines.length===0) return { rows:[], skipped:0 };
-  var header = parseCsvLine(lines[0]).map(function(h){ return h.toLowerCase(); });
-  var hasHeader = header.some(function(h){ return /name|product|item/.test(h); });
-  var idx = { name:0, cost:1, sell:2, qty:3, category:4, unit:5, low:-1, barcode:-1 };
-  if(hasHeader){
-    idx = { name:-1, cost:-1, sell:-1, qty:-1, category:-1, unit:-1, low:-1, barcode:-1 };
-    header.forEach(function(h,i){
-      if(/barcode|ean|sku|code/.test(h)) idx.barcode=i;
-      else if(/name|product|item|desc/.test(h)) idx.name=i;
-      else if(/categ/.test(h)) idx.category=i;
-      else if(/unit/.test(h)) idx.unit=i;
-      else if(/cost/.test(h)) idx.cost=i;
-      else if(/sell|price/.test(h)) idx.sell=i;
-      else if(/qty|quantity|stock/.test(h)) idx.qty=i;
-      else if(/low/.test(h)) idx.low=i;
-    });
-  }
-  var dataLines = hasHeader ? lines.slice(1) : lines;
-  var rows = [], skipped = 0;
-  dataLines.forEach(function(line){
-    var parts = parseCsvLine(line);
-    var name = idx.name>-1 ? parts[idx.name] : '';
-    if(!name){ skipped++; return; }
-    var sp2 = splitPriceFromName(name), sell2 = idx.sell>-1 ? parseNum(parts[idx.sell]) : 0;
-    if(sp2.price != null){ if(!(sell2 > 0)) sell2 = sp2.price; name = sp2.name; }
-    rows.push({
-      id: uid(), name: name,
-      category: idx.category>-1 ? (parts[idx.category]||'') : '',
-      unit: idx.unit>-1 ? (parts[idx.unit]||'') : '',
-      costPrice: idx.cost>-1 ? parseNum(parts[idx.cost]) : 0,
-      sellPrice: sell2,
-      stockQty: idx.qty>-1 ? (Math.round(parseNum(parts[idx.qty])*1000)/1000) : 0,
-      barcode: idx.barcode>-1 ? (parts[idx.barcode]||'') : '',
-      lowStock: idx.low>-1 && parts[idx.low] ? (parseInt(parts[idx.low],10)||null) : null
-    });
-  });
-  return { rows:rows, skipped:skipped };
+function parseCsvText(text, map){
+  // the stock file reader (tools/stock_import.js, STOCKIMP block) works out the separator, the header and what each column means
+  var r = stkParse(text, map);
+  return { rows:r.rows, skipped:r.skipped, issues:r.issues || [], info:r.info };
 }
 
 function handleCsvImport(file, statusEl){
   statusEl.innerHTML = '<div class="banner">Reading file…</div>';
   var reader = new FileReader();
-  reader.onload = async function(){
-    try{
-      var res = await parseCsvInPieces(String(reader.result||''), function(done, all){ statusEl.innerHTML = '<div class="banner">Reading file… '+Math.round(done/all*100)+'%</div>'; });
-      if(!statusEl.isConnected) return;   // the sheet was closed while the file was being read
-      if(res.rows.length===0){
-        statusEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>No products found in that file.</span></div>';
-        return;
-      }
-      Bulk.rows = Bulk.rows.concat(res.rows);
-      statusEl.innerHTML = '<div class="banner" style="color:var(--success);display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span style="flex:1;min-width:150px;">Found '+res.rows.length.toLocaleString()+' product'+(res.rows.length===1?'':'s')+(res.skipped?' ('+res.skipped.toLocaleString()+' row'+(res.skipped===1?'':'s')+' skipped)':'')+'.</span>' +
-        '<button type="button" class="btn" id="bulkTopBtn" style="background:#0f7a3d;border-color:#0f7a3d;color:#fff;font-weight:800;"></button></div>';
-      statusEl.querySelector('#bulkTopBtn').addEventListener('click', function(){ commitBulkRows(); });
-      renderBulkPreview();
-    }catch(e){
-      statusEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>Couldn’t read that file. Make sure it’s a .csv file.</span></div>';
-    }
+  reader.onload = function(){
+    try{ bulkLoadCsvText(String(reader.result||''), statusEl); }
+    catch(e){ statusEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>Couldn’t read that file. Make sure it’s a .csv file.</span></div>'; }
   };
   reader.onerror = function(){ statusEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>Couldn’t read that file.</span></div>'; };
   reader.readAsText(file);
+}
+/* reads the file text, shows what was understood (the owner can change any column) and fills the preview */
+function bulkLoadCsvText(text, statusEl){
+  var res = stkParse(text), mine = [];
+  function paint(){
+    if(!statusEl.isConnected) return;   // the sheet was closed
+    Bulk.rows = Bulk.rows.filter(function(r){ return mine.indexOf(r.id) < 0; });
+    mine = res.rows.map(function(r){ return r.id; }); Bulk.rows = Bulk.rows.concat(res.rows);
+    if(!res.info || !res.info.columns.length || (res.rows.length === 0 && !res.info.data.length)){
+      statusEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>No products found in that file.</span></div>'; renderBulkPreview(); return;
+    }
+    var map = res.info.columns.map(function(c){ return c.field; });
+    var sel = res.info.columns.map(function(c, i){
+      var cur = res.map && Object.keys(res.map).filter(function(f){ return res.map[f] === i; })[0] || '';
+      return '<div class="field" style="margin:0 0 8px;"><label style="font-size:12px;">'+esc(c.header ? c.header : 'Column '+(i+1))+(c.sample.length ? ' <span style="opacity:.7;">('+esc(c.sample.slice(0,2).join(', ').slice(0,40))+')</span>' : '')+'</label>' +
+        '<select data-stkcol="'+i+'"><option value="">Not used</option>'+STK_FIELDS.map(function(f){ return '<option value="'+f[0]+'"'+(cur===f[0]?' selected':'')+'>'+f[1]+'</option>'; }).join('')+'</select></div>';
+    }).join('');
+    var iss = res.issues.map(function(x){ return '<div style="margin:4px 0;font-size:13px;">'+(x.level==='bad'||x.level==='warn' ? ICONS.warn+' ' : '')+esc(x.text)+'</div>'; }).join('');
+    statusEl.innerHTML = '<div class="banner" style="color:var(--success);display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span style="flex:1;min-width:150px;">Found '+res.rows.length.toLocaleString()+' product'+(res.rows.length===1?'':'s')+(res.skipped?' ('+res.skipped.toLocaleString()+' row'+(res.skipped===1?'':'s')+' skipped)':'')+'.</span>' +
+      '<button type="button" class="btn" id="bulkTopBtn" style="background:#0f7a3d;border-color:#0f7a3d;color:#fff;font-weight:800;"></button></div>' +
+      '<div class="card pad" style="margin:8px 0;"><div style="font-weight:800;margin-bottom:6px;">How I read your file</div>' + stkSummaryLines(res).map(function(l){ return '<div style="font-size:13px;margin:2px 0;">'+esc(l)+'</div>'; }).join('') +
+      (iss ? '<div style="margin-top:8px;">'+iss+'</div>' : '') +
+      '<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:700;">Something wrong? Change what a column means</summary><div style="margin-top:8px;">'+sel+'</div></details></div>';
+    var tb = statusEl.querySelector('#bulkTopBtn'); if(tb) tb.addEventListener('click', function(){ commitBulkRows(); });
+    statusEl.querySelectorAll('[data-stkcol]').forEach(function(s){ s.addEventListener('change', function(){
+      var m = res.info.columns.map(function(c, i){ var cur = Object.keys(res.map).filter(function(f){ return res.map[f] === i; })[0] || ''; return cur; });
+      var i = +s.getAttribute('data-stkcol'); m[i] = s.value;
+      if(s.value) m = m.map(function(f, k){ return (k !== i && f === s.value) ? '' : f; });   // one column per meaning
+      var info = res.info; res = stkBuild(info, m); res.info = info; paint();
+    }); });
+    renderBulkPreview();
+  }
+  paint();
 }
 
 // the green Import button beside "Found N products" does the same as the button at the bottom of the sheet
@@ -20976,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.317';
+var APP_VERSION = '2026.10.318';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21294,6 +21268,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.318', items:[
+    'Blaze and the assistant take over stock migration: say import my stock (or attach a CSV in the assistant) and the file is read and sorted out for you. It finds the separator, the header row and each column (English, Afrikaans, German names), reads numbers like 1 234,50, fixes barcodes that Excel damaged, tidies category spelling, warns about swapped cost and selling prices, and shows how it read the file with a menu to change any column before you add anything',
+    'Stock files with semicolons or tabs, and files without a header row, now import correctly'
+  ]},
   { v:'2026.10.317', items:[
     'When you ask Blaze its name or who made it, it no longer talks about its age. It only mentions age when you ask about age'
   ]},
@@ -25755,6 +25733,156 @@ function blazeHeadline(){
   return { on:false, text:'Blaze, your own AI, is off. Tap to set it up, then ask me anything.', go:'Set up' };
 }
 /*BLAZE:END*/
+/*STOCKIMP:START (generated by tools/embed_block.py from tools/stock_import.js, edit that file instead)*/
+/* STOCKIMP: reads a stock file (CSV from Excel, Google Sheets, another till or an old system) and sorts it out.
+   Rules do the reading, so it is exact and the same every time: separator, header row, column meaning, number formats, damaged barcodes.
+   The assistant (and Blaze) explain what was found and ask the owner when something is unclear. Nothing is added until the owner confirms the preview. */
+var STK_FIELDS = [['name', 'Product name'], ['barcode', 'Barcode'], ['category', 'Category'], ['unit', 'Unit'], ['cost', 'Cost price'], ['sell', 'Selling price'], ['qty', 'Stock quantity'], ['low', 'Low stock level']];
+/* header words in English, Afrikaans and German; a longer exact phrase scores higher than a part of a word */
+var STK_WORDS = {
+  name: ['product name', 'item name', 'item description', 'product description', 'description', 'product', 'item', 'name', 'article', 'artikel', 'bezeichnung', 'produk', 'beskrywing', 'naam', 'desc', 'title'],
+  barcode: ['barcode', 'bar code', 'ean', 'upc', 'gtin', 'sku', 'item code', 'product code', 'plu', 'code', 'artikelnummer', 'strepieskode', 'kode', 'nommer'],
+  category: ['category', 'categories', 'department', 'dept', 'group', 'class', 'kategorie', 'afdeling', 'groep', 'type'],
+  unit: ['unit of measure', 'uom', 'unit', 'measure', 'pack', 'eenheid', 'einheit'],
+  cost: ['cost price', 'purchase price', 'buying price', 'buy price', 'supplier price', 'cost', 'purchase', 'buying', 'buy', 'kosprys', 'koste', 'inkoop', 'einkaufspreis', 'einkauf'],
+  sell: ['selling price', 'sell price', 'sales price', 'retail price', 'unit price', 'price', 'retail', 'rrp', 'sell', 'selling', 'verkoopprys', 'verkoop', 'prys', 'verkaufspreis', 'preis', 'vk'],
+  qty: ['quantity on hand', 'stock on hand', 'on hand', 'onhand', 'qty', 'quantity', 'stock', 'balance', 'count', 'soh', 'hoeveelheid', 'voorraad', 'bestand', 'menge'],
+  low: ['low stock', 'reorder level', 'reorder', 're order', 'minimum', 'min stock', 'min', 'herbestel', 'mindestbestand']
+};
+function stkNorm(h){ return String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9À-ɏ ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function stkScore(header, field){
+  var h = stkNorm(header), w = STK_WORDS[field], best = 0; if(!h) return 0;
+  for(var i = 0; i < w.length; i++){
+    var k = w[i], s = 0;
+    if(h === k) s = 100 + k.length;
+    else if((' ' + h + ' ').indexOf(' ' + k + ' ') > -1) s = 60 + k.length;
+    else if(k.length >= 4 && h.indexOf(k) > -1) s = 30 + k.length;
+    if(s > best) best = s;
+  }
+  if(field === 'sell' && /\b(cost|buy|buying|purchase|supplier|kos|koste|inkoop|einkauf)/.test(h)) return 0;
+  if(field === 'cost' && /\b(sell|selling|retail|verkoop|vk)\b/.test(h)) return 0;
+  if(field === 'name' && /\b(code|number|no|nr|price|qty|stock|barcode|category|unit|group)\b/.test(h)) return 0;
+  if(field === 'barcode' && /\b(group|price|qty|name)\b/.test(h)) return 0;
+  return best;
+}
+/* splits the whole text into rows of cells; quotes can hold separators and line breaks, "" is one quote */
+function stkTokenise(text, d){
+  var rows = [], row = [], cur = '', q = false, t = String(text || '').replace(/^﻿/, '');
+  for(var i = 0; i < t.length; i++){
+    var c = t[i];
+    if(q){ if(c === '"'){ if(t[i + 1] === '"'){ cur += '"'; i++; } else q = false; } else cur += c; }
+    else if(c === '"') q = true;
+    else if(c === d){ row.push(cur); cur = ''; }
+    else if(c === '\n' || c === '\r'){ if(c === '\r' && t[i + 1] === '\n') i++; row.push(cur); cur = ''; if(row.some(function(x){ return String(x).trim() !== ''; })) rows.push(row); row = []; }
+    else cur += c;
+  }
+  row.push(cur); if(row.some(function(x){ return String(x).trim() !== ''; })) rows.push(row);
+  return rows.map(function(r){ return r.map(function(x){ return String(x).trim(); }); });
+}
+function stkDelimiter(text){
+  var lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).filter(function(l){ return l.trim(); }).slice(0, 12), best = ',', bestScore = -1;
+  [',', ';', '\t', '|'].forEach(function(d){
+    var counts = lines.map(function(l){ var n = 0, q = false; for(var i = 0; i < l.length; i++){ if(l[i] === '"') q = !q; else if(!q && l[i] === d) n++; } return n; });
+    if(!counts.length || Math.min.apply(null, counts) < 1) { var some = counts.filter(function(n){ return n > 0; }).length; if(some < counts.length * 0.6) return; }
+    var avg = counts.reduce(function(a, b){ return a + b; }, 0) / (counts.length || 1), same = counts.filter(function(n){ return n === counts[0]; }).length / (counts.length || 1), sc = avg * (0.5 + same);
+    if(sc > bestScore){ bestScore = sc; best = d; }
+  });
+  return best;
+}
+/* numbers as people write them: 1 234,50  1,234.50  N$ 12.5  (45)  12,5 */
+function stkNum(s){
+  var t = String(s == null ? '' : s).trim(); if(!t) return { v:0, empty:true, ok:true };
+  var neg = /^\(.*\)$/.test(t) || /^-/.test(t) || /-$/.test(t); t = t.replace(/[^\d.,]/g, ''); if(!t || !/\d/.test(t)) return { v:0, ok:false };
+  var lc = t.lastIndexOf(','), ld = t.lastIndexOf('.');
+  if(lc > -1 && ld > -1){ var dec = Math.max(lc, ld); t = t.slice(0, dec).replace(/[.,]/g, '') + '.' + t.slice(dec + 1); }
+  else if(lc > -1){ var p = t.split(','); if(p.length === 2 && p[1].length !== 3) t = p[0] + '.' + p[1]; else t = t.replace(/,/g, ''); }
+  else if(ld > -1 && (t.match(/\./g) || []).length > 1) t = t.replace(/\./g, '');
+  var v = parseFloat(t); if(isNaN(v)) return { v:0, ok:false };
+  return { v:neg ? -v : v, ok:true };
+}
+function stkBarcode(s){
+  var t = String(s == null ? '' : s).trim().replace(/^'+/, '').replace(/\s+/g, '');
+  if(!t) return { v:'' };
+  if(/^\d+(\.\d+)?e\+?\d+$/i.test(t)) return { v:'', damaged:true };   // Excel turned 6001234567890 into 6.00123E+12 and the real digits are lost
+  t = t.replace(/\.0+$/, '');
+  return /^[0-9A-Za-z\-_.\/]{3,40}$/.test(t) ? { v:t } : { v:'', damaged:/\d/.test(t) };
+}
+function stkLooksNumber(s){ var t = String(s || '').trim(); return t !== '' && /^[\s(\-]*(?:n\$|nad|\$|r)?\s*[\d][\d\s.,]*\)?\s*$/i.test(t); }
+/* read the file: which separator, which row is the header, which column is what (a guess the owner can change) */
+function stkRead(text){
+  var d = stkDelimiter(text), all = stkTokenise(text, d);
+  if(!all.length) return { empty:true, delimiter:d, columns:[], data:[], header:null };
+  var first = all[0], hdrScore = first.reduce(function(a, h){ var b = 0; for(var f in STK_WORDS) b = Math.max(b, stkScore(h, f)); return a + (b > 0 ? 1 : 0); }, 0);
+  var numCells = first.filter(stkLooksNumber).length, hasHeader = hdrScore >= 1 && numCells < Math.max(1, Math.ceil(first.length / 2));
+  var header = hasHeader ? first : null, data = hasHeader ? all.slice(1) : all, n = Math.max.apply(null, all.slice(0, 50).map(function(r){ return r.length; }));
+  var cols = []; for(var i = 0; i < n; i++) cols.push({ i:i, header:header ? (header[i] || '') : '', field:'', score:0, sample:data.slice(0, 40).map(function(r){ return r[i]; }).filter(function(x){ return x; }).slice(0, 3) });
+  var cand = []; cols.forEach(function(c){ if(!header) return; STK_FIELDS.forEach(function(f){ var s = stkScore(c.header, f[0]); if(s > 0) cand.push({ c:c, f:f[0], s:s }); }); });
+  cand.sort(function(a, b){ return b.s - a.s || a.c.i - b.c.i; });
+  var usedF = {}, usedC = {};
+  cand.forEach(function(x){ if(usedF[x.f] || usedC[x.c.i]) return; usedF[x.f] = 1; usedC[x.c.i] = 1; x.c.field = x.f; x.c.score = x.s; });
+  if(!header || !usedF.name){
+    // no header words: use what the cells look like
+    var textCols = cols.filter(function(c){ return !c.field; }).map(function(c){ var vals = data.slice(0, 60).map(function(r){ return r[c.i] || ''; }).filter(Boolean); return { c:c, textShare:vals.length ? vals.filter(function(v){ return !stkLooksNumber(v); }).length / vals.length : 0, len:vals.reduce(function(a, v){ return a + v.length; }, 0) / (vals.length || 1) }; })
+      .filter(function(x){ return x.textShare > 0.6; }).sort(function(a, b){ return b.len - a.len; });
+    if(!usedF.name && textCols.length){ textCols[0].c.field = 'name'; usedF.name = 1; }
+    if(!header){
+      var order = ['cost', 'sell', 'qty', 'category', 'unit'], numC = cols.filter(function(c){ return !c.field && data.slice(0, 40).filter(function(r){ return stkLooksNumber(r[c.i]); }).length > Math.min(3, data.length) / 2; });
+      var bc = cols.filter(function(c){ return !c.field && data.slice(0, 40).filter(function(r){ return /^\d{8,14}$/.test(String(r[c.i] || '').trim()); }).length > Math.min(3, data.length) / 2; })[0];
+      if(bc){ bc.field = 'barcode'; usedF.barcode = 1; numC = numC.filter(function(c){ return c !== bc; }); }
+      numC.slice(0, 3).forEach(function(c, k){ c.field = order[k]; usedF[order[k]] = 1; });
+      cols.filter(function(c){ return !c.field; }).slice(0, 2).forEach(function(c, k){ var f = k === 0 ? 'category' : 'unit'; if(!usedF[f]){ c.field = f; usedF[f] = 1; } });
+    }
+  }
+  return { delimiter:d, hasHeader:hasHeader, header:header, columns:cols, data:data };
+}
+/* build product rows from the read file and a column map (an array with a field name or '' for each column) */
+function stkBuild(info, map){
+  var cols = info.columns, idx = {}; (map || cols.map(function(c){ return c.field; })).forEach(function(f, i){ if(f && idx[f] == null) idx[f] = i; });
+  var issues = [], rows = [], skipped = 0, cnt = { noName:0, negQty:0, below:0, zeroSell:0, badCode:0, dup:0, badNum:0, priceInName:0 }, seen = {}, catCase = {};
+  var field = function(r, f){ return idx[f] != null ? r[idx[f]] : undefined; };
+  info.data.forEach(function(r){
+    var name = String(field(r, 'name') || '').replace(/\s+/g, ' ').trim();
+    if(!name){ if(r.some(function(x){ return String(x).trim(); })) cnt.noName++; skipped++; return; }
+    var sp = splitPriceFromName(name), cost = stkNum(field(r, 'cost')), sell = stkNum(field(r, 'sell')), qty = stkNum(field(r, 'qty')), low = stkNum(field(r, 'low'));
+    if(sp.price != null){ if(!(sell.v > 0)){ sell = { v:sp.price, ok:true }; cnt.priceInName++; } name = sp.name; }
+    [cost, sell, qty, low].forEach(function(x){ if(x.ok === false) cnt.badNum++; });
+    var q = Math.round(qty.v * 1000) / 1000; if(q < 0){ cnt.negQty++; q = 0; }
+    var bc = idx.barcode != null ? stkBarcode(field(r, 'barcode')) : { v:'' }; if(bc.damaged) cnt.badCode++;
+    var cat = String(field(r, 'category') || '').replace(/\s+/g, ' ').trim(), ck = cat.toLowerCase(); if(cat){ if(catCase[ck]) cat = catCase[ck]; else catCase[ck] = cat; }
+    var key = name.toLowerCase() + '|' + bc.v; if(seen[key]) cnt.dup++; seen[key] = 1;
+    if(sell.v > 0 && cost.v > 0 && sell.v < cost.v) cnt.below++;
+    if(!(sell.v > 0)) cnt.zeroSell++;
+    rows.push({ id:uid(), name:name, category:cat, unit:String(field(r, 'unit') || '').trim(), costPrice:Math.max(0, cost.v), sellPrice:Math.max(0, sell.v), stockQty:q, barcode:bc.v, lowStock:idx.low != null && low.v > 0 ? Math.round(low.v) : null });
+  });
+  if(idx.name == null) issues.push({ level:'bad', text:'I could not find the product name column. Choose it below.' });
+  if(idx.sell == null) issues.push({ level:'warn', text:'No selling price column was found, so every selling price is 0 for now.' });
+  if(idx.qty == null) issues.push({ level:'warn', text:'No stock quantity column was found, so every quantity is 0 for now.' });
+  if(cnt.noName) issues.push({ level:'info', text:cnt.noName + ' line' + (cnt.noName === 1 ? ' has' : 's have') + ' no product name and ' + (cnt.noName === 1 ? 'was' : 'were') + ' left out.' });
+  if(cnt.negQty) issues.push({ level:'warn', text:cnt.negQty + ' negative stock number' + (cnt.negQty === 1 ? ' was' : 's were') + ' set to 0.' });
+  if(cnt.below) issues.push({ level:'warn', text:cnt.below + ' product' + (cnt.below === 1 ? ' sells' : 's sell') + ' for less than ' + (cnt.below === 1 ? 'its' : 'their') + ' cost price. Check the cost and selling columns are not swapped.' });
+  if(rows.length && idx.sell != null && cnt.zeroSell) issues.push({ level:'warn', text:cnt.zeroSell + ' product' + (cnt.zeroSell === 1 ? ' has' : 's have') + ' no selling price.' });
+  if(cnt.badCode) issues.push({ level:'warn', text:cnt.badCode + ' barcode' + (cnt.badCode === 1 ? ' was' : 's were') + ' damaged by Excel (like 6.0012E+12), so the digits are lost and ' + (cnt.badCode === 1 ? 'it was' : 'they were') + ' left empty. Format the barcode column as Text in Excel and save again to keep them.' });
+  if(cnt.dup) issues.push({ level:'info', text:cnt.dup + ' product' + (cnt.dup === 1 ? ' appears' : 's appear') + ' more than once in the file. Only the first is added.' });
+  if(cnt.badNum) issues.push({ level:'warn', text:cnt.badNum + ' amount' + (cnt.badNum === 1 ? ' was' : 's were') + ' not a number and became 0.' });
+  if(cnt.priceInName) issues.push({ level:'info', text:cnt.priceInName + ' price' + (cnt.priceInName === 1 ? ' was' : 's were') + ' found inside the product name and moved to the selling price.' });
+  return { rows:rows, skipped:skipped, issues:issues, map:idx };
+}
+/* the whole job: text in, rows and a plain explanation out */
+function stkParse(text, map){
+  var info = stkRead(text); if(info.empty || !info.columns.length) return { rows:[], skipped:0, issues:[{ level:'bad', text:'The file is empty.' }], info:info };
+  var b = stkBuild(info, map); b.info = info; return b;
+}
+var STK_SEP_NAMES = { ',':'commas', ';':'semicolons', '\t':'tabs', '|':'bars' };
+/* plain sentences about what was understood, for the assistant and the check card */
+function stkSummaryLines(res){
+  var info = res.info, lines = [], names = {}; STK_FIELDS.forEach(function(f){ names[f[0]] = f[1]; });
+  lines.push(res.rows.length.toLocaleString() + ' product' + (res.rows.length === 1 ? '' : 's') + ' found' + (info.hasHeader ? '' : ' (the file has no header row)') + ', separated by ' + (STK_SEP_NAMES[info.delimiter] || 'commas') + '.');
+  info.columns.forEach(function(c){ if(!c.field) return; lines.push((c.header ? '"' + c.header + '"' : 'Column ' + (c.i + 1)) + ' is the ' + names[c.field].toLowerCase() + '.'); });
+  var left = info.columns.filter(function(c){ return !c.field && (c.header || c.sample.length); }).map(function(c){ return c.header ? '"' + c.header + '"' : 'Column ' + (c.i + 1); });
+  if(left.length) lines.push('Not used: ' + left.slice(0, 6).join(', ') + '.');
+  return lines;
+}
+/*STOCKIMP:END*/
 /*DOCSAI:START (generated by tools/embed_block.py from tools/docs_ai.js, edit that file instead)*/
 /* ============================== DOCUMENTS FROM THE ASSISTANT ==============================
  * "quote 5 sugar and 2 bread for Maria", "invoice for Maria: 3 milk", "sales report for last month",
@@ -25927,6 +26055,8 @@ function docsAiParse(raw){
     return { text:'I am Blaze, the assistant in Pesa, built by Björn.' };
   var goTo = docGoRequest(t.toLowerCase());
   if(goTo) return goTo;
+  var stk = docStockImportRequest(t.toLowerCase());
+  if(stk) return stk;
   var help = appHelpAnswer(t.toLowerCase());
   if(help) return help;
   var rep = docReportRequest(t.toLowerCase());
@@ -26001,11 +26131,46 @@ function docGoRequest(q){
   return null;
 }
 
+
+/* ---- stock import: "import my stock", "migrate my stock from this file", "sort out this csv" ---- */
+function stkIsStockFile(text){
+  try{ var r = stkParse(text); var m = r.map || {}; return r.rows.length > 0 && m.name != null && (m.sell != null || m.cost != null || m.qty != null); }catch(e){ return false; }
+}
+/* opens the bulk add sheet on the CSV tab with the file already read, so the owner only checks the preview and taps Add */
+function stkOpenPreview(text){
+  openBulkAddSheet();
+  var tab = document.querySelector('#bulkTabs [data-btab="csv"]'); if(tab) tab.click();
+  var st = document.getElementById('bulkCsvStatus'); if(st) bulkLoadCsvText(String(text || ''), st);
+}
+/* opens the import sheet on the CSV tab and offers the file picker at once; if the phone blocks that, the owner taps Choose a .csv file */
+function stkPickFile(){
+  openBulkAddSheet();
+  var tab = document.querySelector('#bulkTabs [data-btab="csv"]'); if(tab) tab.click();
+  try{ var inp = document.getElementById('bulkCsvInput'); if(inp) inp.click(); }catch(e){}
+}
+function docStockImportRequest(q){
+  if(/^(how|where|what|why|when|can i|explain|tell me|show me how)\b/.test(q)) return null;
+  var verb = /\b(import|migrat\w*|upload|load|sort|sorting|bring|move|transfer|convert|read|put|take over)\b/.test(q), noun = /\b(stock|products?|inventory|items|csv|spreadsheet|excel|price ?list|file)\b/.test(q);
+  if(!(verb && noun)) return null;
+  if(/\b(customers?|suppliers?|staff|sales?|report|expenses?)\b/.test(q) && !/\bstock|products?\b/.test(q)) return null;
+  var text = (typeof _ai !== 'undefined' && _ai.doc) || '';
+  if(text){
+    var r = stkParse(text);
+    if(!r.rows.length) return { text:'I could not find any products in the attached file. Check that it is a CSV file with a column for the product names.', lines:(r.issues || []).map(function(x){ return x.text; }) };
+    var lines = stkSummaryLines(r).concat((r.issues || []).slice(0, 5).map(function(x){ return (x.level === 'info' ? '' : 'Check: ') + x.text; }));
+    return { text:'I read your file and sorted it out. Open the import preview? Nothing is added until you tap Add there.', lines:lines, confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ stkOpenPreview(text); }, 250); }, 300);
+      return 'Opening the preview.';
+    } };
+  }
+  return { text:'Choose your stock file (a CSV from Excel, Google Sheets or your old system). I will read it, sort out the columns and numbers, and show you a preview. Nothing is added until you confirm.', go:'stockfile', label:'Choose CSV file', run:stkPickFile };
+}
+
 /* ---- easier to use: tap buttons, forgiving spelling, and no dead ends ---- */
 /* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
 var DOC_QUICK = [
   ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
-  ['Make a quote', 'make a quote'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
 ];
 function docChoiceHtml(list){
   return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';
@@ -26566,7 +26731,7 @@ function openAgentSheet(){
   ov.querySelectorAll('[data-ag-e]').forEach(function(b){ b.addEventListener('click', function(){ var t = AGENT_TRY[+b.getAttribute('data-ag-e')]; inp.value = t; inp.focus(); }); });
   ov.querySelector('#agAi').addEventListener('click', function(){ closeModal(); openAiSettingsSheet(); });
   var bzb = ov.querySelector('#agBz'); if(bzb) bzb.addEventListener('click', function(){ closeModal(); setTimeout(openAiSettingsSheet, 350); });
-  ov.querySelector('#agFile').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); }); });
+  ov.querySelector('#agFile').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
   ov.querySelector('#agToggle').addEventListener('click', function(){ btSave({ agentOff: on }); closeModal(); openAgentSheet(); });
   ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); closeModal(); openAgentSheet(); });
   ov.querySelector('#agClose').addEventListener('click', closeModal);

@@ -483,7 +483,7 @@ function openAgentSheet(){
   ov.querySelectorAll('[data-ag-e]').forEach(function(b){ b.addEventListener('click', function(){ var t = AGENT_TRY[+b.getAttribute('data-ag-e')]; inp.value = t; inp.focus(); }); });
   ov.querySelector('#agAi').addEventListener('click', function(){ closeModal(); openAiSettingsSheet(); });
   var bzb = ov.querySelector('#agBz'); if(bzb) bzb.addEventListener('click', function(){ closeModal(); setTimeout(openAiSettingsSheet, 350); });
-  ov.querySelector('#agFile').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); }); });
+  ov.querySelector('#agFile').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
   ov.querySelector('#agToggle').addEventListener('click', function(){ btSave({ agentOff: on }); closeModal(); openAgentSheet(); });
   ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); closeModal(); openAgentSheet(); });
   ov.querySelector('#agClose').addEventListener('click', closeModal);

@@ -169,6 +169,8 @@ function docsAiParse(raw){
     return { text:'I am Blaze, the assistant in Pesa, built by Björn.' };
   var goTo = docGoRequest(t.toLowerCase());
   if(goTo) return goTo;
+  var stk = docStockImportRequest(t.toLowerCase());
+  if(stk) return stk;
   var help = appHelpAnswer(t.toLowerCase());
   if(help) return help;
   var rep = docReportRequest(t.toLowerCase());
@@ -243,11 +245,46 @@ function docGoRequest(q){
   return null;
 }
 
+
+/* ---- stock import: "import my stock", "migrate my stock from this file", "sort out this csv" ---- */
+function stkIsStockFile(text){
+  try{ var r = stkParse(text); var m = r.map || {}; return r.rows.length > 0 && m.name != null && (m.sell != null || m.cost != null || m.qty != null); }catch(e){ return false; }
+}
+/* opens the bulk add sheet on the CSV tab with the file already read, so the owner only checks the preview and taps Add */
+function stkOpenPreview(text){
+  openBulkAddSheet();
+  var tab = document.querySelector('#bulkTabs [data-btab="csv"]'); if(tab) tab.click();
+  var st = document.getElementById('bulkCsvStatus'); if(st) bulkLoadCsvText(String(text || ''), st);
+}
+/* opens the import sheet on the CSV tab and offers the file picker at once; if the phone blocks that, the owner taps Choose a .csv file */
+function stkPickFile(){
+  openBulkAddSheet();
+  var tab = document.querySelector('#bulkTabs [data-btab="csv"]'); if(tab) tab.click();
+  try{ var inp = document.getElementById('bulkCsvInput'); if(inp) inp.click(); }catch(e){}
+}
+function docStockImportRequest(q){
+  if(/^(how|where|what|why|when|can i|explain|tell me|show me how)\b/.test(q)) return null;
+  var verb = /\b(import|migrat\w*|upload|load|sort|sorting|bring|move|transfer|convert|read|put|take over)\b/.test(q), noun = /\b(stock|products?|inventory|items|csv|spreadsheet|excel|price ?list|file)\b/.test(q);
+  if(!(verb && noun)) return null;
+  if(/\b(customers?|suppliers?|staff|sales?|report|expenses?)\b/.test(q) && !/\bstock|products?\b/.test(q)) return null;
+  var text = (typeof _ai !== 'undefined' && _ai.doc) || '';
+  if(text){
+    var r = stkParse(text);
+    if(!r.rows.length) return { text:'I could not find any products in the attached file. Check that it is a CSV file with a column for the product names.', lines:(r.issues || []).map(function(x){ return x.text; }) };
+    var lines = stkSummaryLines(r).concat((r.issues || []).slice(0, 5).map(function(x){ return (x.level === 'info' ? '' : 'Check: ') + x.text; }));
+    return { text:'I read your file and sorted it out. Open the import preview? Nothing is added until you tap Add there.', lines:lines, confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ stkOpenPreview(text); }, 250); }, 300);
+      return 'Opening the preview.';
+    } };
+  }
+  return { text:'Choose your stock file (a CSV from Excel, Google Sheets or your old system). I will read it, sort out the columns and numbers, and show you a preview. Nothing is added until you confirm.', go:'stockfile', label:'Choose CSV file', run:stkPickFile };
+}
+
 /* ---- easier to use: tap buttons, forgiving spelling, and no dead ends ---- */
 /* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
 var DOC_QUICK = [
   ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
-  ['Make a quote', 'make a quote'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
 ];
 function docChoiceHtml(list){
   return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';
