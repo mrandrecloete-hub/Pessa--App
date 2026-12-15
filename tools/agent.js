@@ -585,7 +585,8 @@ function hotSupported(){ return !!(window.SpeechRecognition || window.webkitSpee
 function hotOn(){ try{ return localStorage.getItem('pesa_hot_v1') === '1'; }catch(e){ return false; } }
 function hotSet(on){ try{ if(on) localStorage.setItem('pesa_hot_v1', '1'); else localStorage.removeItem('pesa_hot_v1'); }catch(e){} hotTick(); }
 function hotAuto(){ try{ return !!navigator.webdriver && !window.__hotForce; }catch(e){ return false; } }
-function hotWanted(){ return hotOn() && hotSupported() && !hotAuto() && !!State.session && !document.hidden; }
+function hotQuiet(){ try{ var q = JSON.parse(localStorage.getItem('pesa_hot_quiet') || 'null'); if(!q) return false; var h = new Date().getHours(); return q.from < q.to ? (h >= q.from && h < q.to) : (h >= q.from || h < q.to); }catch(e){ return false; } }
+function hotWanted(){ return hotOn() && hotSupported() && !hotAuto() && !!State.session && !document.hidden && !hotQuiet(); }
 function hotDot(state){
   var d = _hot.dot;
   if(!hotOn() || !State.session){ if(d && d.parentNode) d.parentNode.removeChild(d); _hot.dot = null; return; }

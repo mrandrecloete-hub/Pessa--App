@@ -20961,7 +20961,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.354';
+var APP_VERSION = '2026.10.355';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21279,6 +21279,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.355', items:[
+    'Blaze updates cost and price together when a supplier cost changes (keeping your margin), suggests prices for a margin you choose, opens a stock count sheet, and Hey Blaze has quiet hours'
+  ]},
   { v:'2026.10.354', items:[
     'Blaze helps cash up the till (counted 1250 in the drawer, then opens the close screen filled in for you to confirm), keeps customer birthdays and writes birthday wishes, shows loyalty points, and explains your profit and loss in plain words'
   ]},
@@ -27418,6 +27421,62 @@ function docPlainPlRequest(raw){
     }, function(){ return 'I could not read the books just now. Open the Accountant page and try again.'; }); } };
 }
 
+/* ---- Blaze: new prices when a cost changes, a stock count sheet, and quiet hours for Hey Blaze ---- */
+function dpRound(x){ return Math.max(0.05, Math.round(x * 20) / 20); }
+function docCostChangeRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:the\s+)?(?:cost|buying price|cost price|supplier price)(?: of| for)?\s+(.{2,60}?)\s+(?:is now|is|went up to|goes up to|went to|changed to|has changed to|rose to|is up to|=|:)\s+(?:n\$|nad\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s+(?:keep|and keep|keeping)\s+(?:my |the )?margin)?$/i) || t.match(/^(?:please\s+)?(.{2,60}?)\s+(?:now )?costs? (?:me )?(?:n\$|nad\s*)?(\d+(?:[.,]\d{1,2})?)(?: now| from (?:my )?supplier)?$/i);
+  if(!m) return null;
+  var cashier = false; try{ cashier = isCashier(); }catch(e){} var f = docFindProducts(m[1].replace(/^(the|my)\s+/i, '')); if(f.length !== 1) return null;
+  if(cashier) return { text:'Only a manager or the owner can change prices.' };
+  var pr = f[0], nc = parseFloat(String(m[2]).replace(',', '.')), oc = Number(pr.costPrice) || 0, os = Number(pr.sellPrice) || 0;
+  if(!(nc > 0)) return null;
+  if(!(oc > 0) || !(os > oc)) return { text:pr.name + ' has no usable cost and price to keep a margin from. Set the price yourself, or tell me: set the price of ' + pr.name + ' to 20.' };
+  var mg = (os - oc) / os, ns = dpRound(nc / (1 - mg));
+  return { text:pr.name + ': cost from ' + dgMoney(oc) + ' to ' + dgMoney(nc) + '. To keep your ' + Math.round(mg * 100) + '% margin, the price goes from ' + dgMoney(os) + ' to ' + dgMoney(ns) + '. Update both?', confirmLabel:'Update cost and price', confirm:function(){
+    _docPriceUndo = [{ id:pr.id, old:os }]; refs.products.doc(pr.id).update({ costPrice:nc, sellPrice:ns }); try{ logAudit('update', 'product', pr.id, pr.name + ' cost ' + dgMoney(oc) + ' to ' + dgMoney(nc) + ', price ' + dgMoney(os) + ' to ' + dgMoney(ns)); }catch(e){}
+    return pr.name + ' now costs ' + dgMoney(nc) + ' and sells for ' + dgMoney(ns) + '. Say undo prices to put the price back.'; } };
+}
+function docPriceTargetRequest(raw){
+  var q = dmQ(raw), m = q.match(/^(?:please\s+)?(?:suggest|show|give me|work out|calculate|what are)(?: me)?(?: (?:new|the|my))? (?:prices?|selling prices?)(?: (?:at|for|with|to give)(?: a)?)? (\d{1,2})(?:\s*%| percent)? (?:margin|profit|markup on selling price)$/);
+  if(!m) return null; var target = +m[1] / 100; if(!(target > 0 && target < 0.8)) return { text:'Pick a margin between 1 and 79 percent, for example: suggest prices at 25% margin.' };
+  var rows = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && !p.demo; }).map(function(p){ var mg = (p.sellPrice - p.costPrice) / p.sellPrice, np = dpRound(p.costPrice / (1 - target)); return { p:p, mg:mg, np:np }; }).filter(function(r){ return r.mg < target - 0.005; }).sort(function(a, b){ return a.mg - b.mg; });
+  if(!rows.length) return { text:'Every product already earns ' + m[1] + '% or more.' };
+  return { text:rows.length + ' product(s) earn less than ' + m[1] + '%. The most thin is ' + rows[0].p.name + '.', lines:rows.slice(0, 5).map(function(r){ return r.p.name + ': ' + Math.round(r.mg * 100) + '% now, ' + dgMoney(r.p.sellPrice) + ' would become ' + dgMoney(r.np); }), confirmLabel:'Open the list', confirm:function(){ docFetchSheet('Prices at ' + m[1] + '% margin', ['Product', 'Cost', 'Price now', 'Margin now', 'Suggested price'], rows.map(function(r){ return [r.p.name, Number(r.p.costPrice), Number(r.p.sellPrice), Math.round(r.mg * 1000) / 10 + '%', r.np]; }), 'price-suggestions', ''); return 'Here is the list. These are suggestions only. Nothing was changed.'; } };
+}
+function docCountSheetRequest(raw){
+  var q = dmQ(raw); if(!/^(?:please\s+)?(?:open|show|start|give me|make|print)?\s*(?:the |a |my )?(?:stock ?count|stock ?take|count) (?:sheet|list|form|page)$|^(?:count|check) (?:my )?(?:stock|shelves) (?:one by one|item by item|on a sheet)$/.test(q)) return null;
+  var cashier = false; try{ cashier = isCashier(); }catch(e){} if(cashier) return { text:'Only a manager or the owner can change stock counts.' };
+  var list = (State.products || []).filter(function(p){ return p.stockQty != null && !p.demo; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); }).slice(0, 120);
+  if(!list.length) return { text:'You have no products with stock to count yet.' };
+  return { text:'Open the count sheet for ' + list.length + ' product(s)? Type what you count. Nothing changes until you apply it.', confirmLabel:'Open the sheet', confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ openCountSheet(list); }, 250); }, 300); return 'Opening the count sheet.'; } };
+}
+function openCountSheet(list){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Stock count') + '</h2></div><div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + esc(tr('Type the number you count. Leave a row empty to skip it. Differences are shown before anything changes.')) + '</div>' +
+    '<div id="scRows">' + list.map(function(p, i){ return '<div class="field-row" style="align-items:center;margin-bottom:6px;"><div style="flex:1;"><b>' + esc(p.name) + '</b><div style="font-size:11.5px;color:var(--text-muted);">' + esc(tr('System')) + ': ' + (Number(p.stockQty) || 0) + '</div></div><input data-sc="' + i + '" type="number" inputmode="numeric" min="0" step="1" style="width:90px;"><span data-scd="' + i + '" style="width:60px;font-size:12px;"></span></div>'; }).join('') + '</div>' +
+    '<div id="scMsg" style="font-size:12.5px;margin:8px 0;"></div><div class="actions"><button class="btn btn-primary" id="scApply" type="button">' + tr('Apply counts') + '</button><button class="btn btn-ghost" id="scX" type="button">' + tr('Close') + '</button></div>');
+  function diffs(){ var out = []; ov.querySelectorAll('[data-sc]').forEach(function(inp){ var i = +inp.getAttribute('data-sc'), d = ov.querySelector('[data-scd="' + i + '"]'), v = inp.value.trim(); if(v === '' || isNaN(+v) || +v < 0){ d.textContent = ''; return; } var dif = Math.round(+v) - (Number(list[i].stockQty) || 0); d.textContent = dif === 0 ? '=' : (dif > 0 ? '+' : '') + dif; d.style.color = dif === 0 ? 'var(--text-muted)' : dif < 0 ? '#c0392b' : '#1E8449'; if(dif !== 0) out.push({ p:list[i], n:Math.round(+v), old:Number(list[i].stockQty) || 0 }); }); return out; }
+  ov.addEventListener('input', diffs);
+  var armed = false, ap = ov.querySelector('#scApply');
+  ap.addEventListener('click', function(){
+    var ch = diffs(); if(!ch.length){ ov.querySelector('#scMsg').textContent = tr('Nothing to change.'); return; }
+    if(!armed){ armed = true; ap.textContent = tr('Tap again to confirm') + ' (' + ch.length + ')'; ov.querySelector('#scMsg').textContent = ch.slice(0, 5).map(function(c){ return c.p.name + ': ' + c.old + ' to ' + c.n; }).join(', ') + (ch.length > 5 ? ' and ' + (ch.length - 5) + ' more' : '') + '.'; setTimeout(function(){ armed = false; ap.textContent = tr('Apply counts'); }, 6000); return; }
+    ch.forEach(function(c){ refs.products.doc(c.p.id).update({ stockQty:c.n }); try{ logAudit('update', 'stocktake', c.p.id, c.p.name + ' counted ' + c.n + ' (was ' + c.old + ') by ' + (State.session ? State.session.name : '')); }catch(e){} });
+    try{ checkLowStockAlerts(ch.map(function(c){ return { product:c.p, newQty:c.n }; })); }catch(e){}
+    toast(tr('Stock updated') + ': ' + ch.length); closeModal();
+  });
+  ov.querySelector('#scX').addEventListener('click', closeModal);
+}
+function docQuietRequest(raw){
+  var q = dmQ(raw), m = q.match(/^(?:please\s+)?(?:set |turn on |use |start )?(?:the )?quiet hours(?: (?:from|between))?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|until|and|till|-)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/) || q.match(/^(?:please\s+)?(?:do not|don't|dont|stop|no) (?:listen|listening)(?: to me)? (?:at night|overnight)$/);
+  if(m && m.length < 3){ localStorage.setItem('pesa_hot_quiet', JSON.stringify({ from:21, to:6 })); return { text:'Done. Hey Blaze will not listen from 21:00 to 06:00. Say turn off quiet hours to change that.' }; }
+  if(m){ var h = function(n, ap){ n = +n; if(ap === 'pm' && n < 12) n += 12; if(ap === 'am' && n === 12) n = 0; return n; }, f = h(m[1], m[3]), to = h(m[4], m[6]); if(!(f >= 0 && f < 24 && to >= 0 && to < 24) || f === to) return { text:'I did not understand the hours. Say it like: quiet hours from 9pm to 6am.' };
+    return { text:'Hey Blaze will not listen from ' + String(f).padStart(2, '0') + ':00 to ' + String(to).padStart(2, '0') + ':00. Turn on?', confirmLabel:'Set quiet hours', confirm:function(){ try{ localStorage.setItem('pesa_hot_quiet', JSON.stringify({ from:f, to:to })); }catch(e){} try{ hotTick(); }catch(e){} return 'Quiet hours are set.'; } }; }
+  if(/^(?:please\s+)?(?:turn off|stop|remove|cancel|clear|disable) (?:the |my )?quiet hours$/.test(q)){ try{ localStorage.removeItem('pesa_hot_quiet'); }catch(e){} try{ hotTick(); }catch(e){} return { text:'Quiet hours are off. Hey Blaze can listen at any hour while it is switched on.' }; }
+  if(/^(?:what (?:are|is) )?(?:my |the )?quiet hours$/.test(q)){ var qh = null; try{ qh = JSON.parse(localStorage.getItem('pesa_hot_quiet') || 'null'); }catch(e){} return { text:qh ? 'Hey Blaze is quiet from ' + String(qh.from).padStart(2, '0') + ':00 to ' + String(qh.to).padStart(2, '0') + ':00.' : 'No quiet hours are set. Say: quiet hours from 9pm to 6am.' }; }
+  return null;
+}
+
 function docActionRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, c, p;
   if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
@@ -27640,6 +27699,10 @@ function docsAiParse(raw){
   var sgr = docSuggestRequest(t); if(sgr) return sgr;
   var fl = docFillRequest(t); if(fl) return fl;
   var tl = docTillRequest(t); if(tl) return tl;
+  var qt = docQuietRequest(t); if(qt) return qt;
+  var cc = docCostChangeRequest(t); if(cc) return cc;
+  var pt = docPriceTargetRequest(t); if(pt) return pt;
+  var cs = docCountSheetRequest(t); if(cs) return cs;
   var so = docSupplierOrderRequest(t); if(so) return so;
   var dc = docDebtorChaseRequest(t); if(dc) return dc;
   var stk = docStockTakeRequest(t); if(stk) return stk;
@@ -28532,7 +28595,8 @@ function hotSupported(){ return !!(window.SpeechRecognition || window.webkitSpee
 function hotOn(){ try{ return localStorage.getItem('pesa_hot_v1') === '1'; }catch(e){ return false; } }
 function hotSet(on){ try{ if(on) localStorage.setItem('pesa_hot_v1', '1'); else localStorage.removeItem('pesa_hot_v1'); }catch(e){} hotTick(); }
 function hotAuto(){ try{ return !!navigator.webdriver && !window.__hotForce; }catch(e){ return false; } }
-function hotWanted(){ return hotOn() && hotSupported() && !hotAuto() && !!State.session && !document.hidden; }
+function hotQuiet(){ try{ var q = JSON.parse(localStorage.getItem('pesa_hot_quiet') || 'null'); if(!q) return false; var h = new Date().getHours(); return q.from < q.to ? (h >= q.from && h < q.to) : (h >= q.from || h < q.to); }catch(e){ return false; } }
+function hotWanted(){ return hotOn() && hotSupported() && !hotAuto() && !!State.session && !document.hidden && !hotQuiet(); }
 function hotDot(state){
   var d = _hot.dot;
   if(!hotOn() || !State.session){ if(d && d.parentNode) d.parentNode.removeChild(d); _hot.dot = null; return; }
