@@ -163,8 +163,10 @@ function docsAiParse(raw){
       else openInvoiceSheet(nm ? { billToName:nm, billToContact:docContact(who2.one), customerId:who2.one ? who2.one.id : null, items:[] } : undefined);
     } };
   }
-  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|who are you|what is your name|what's your name|who (made|built|created) you)(\s+blaze)?$/i.test(t))
-    return { text:'I am Blaze, the assistant in Pesa, built by Björn. I do not have an age like a person does.' };
+  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|what is your age|what's your age|your age)(\s+blaze)?$/i.test(t))
+    return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Björn.' };
+  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
+    return { text:'I am Blaze, the assistant in Pesa, built by Björn.' };
   var goTo = docGoRequest(t.toLowerCase());
   if(goTo) return goTo;
   var help = appHelpAnswer(t.toLowerCase());

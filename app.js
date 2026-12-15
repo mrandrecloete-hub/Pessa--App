@@ -20976,7 +20976,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.316';
+var APP_VERSION = '2026.10.317';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21294,6 +21294,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.317', items:[
+    'When you ask Blaze its name or who made it, it no longer talks about its age. It only mentions age when you ask about age'
+  ]},
   { v:'2026.10.316', items:[
     'The address of your own Blaze computer is built in, so a new device only needs the key typed in Pesa AI settings'
   ]},
@@ -25918,8 +25921,10 @@ function docsAiParse(raw){
       else openInvoiceSheet(nm ? { billToName:nm, billToContact:docContact(who2.one), customerId:who2.one ? who2.one.id : null, items:[] } : undefined);
     } };
   }
-  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|who are you|what is your name|what's your name|who (made|built|created) you)(\s+blaze)?$/i.test(t))
-    return { text:'I am Blaze, the assistant in Pesa, built by Björn. I do not have an age like a person does.' };
+  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|what is your age|what's your age|your age)(\s+blaze)?$/i.test(t))
+    return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Björn.' };
+  if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
+    return { text:'I am Blaze, the assistant in Pesa, built by Björn.' };
   var goTo = docGoRequest(t.toLowerCase());
   if(goTo) return goTo;
   var help = appHelpAnswer(t.toLowerCase());

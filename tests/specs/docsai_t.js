@@ -20,11 +20,13 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
    o.words=['report of my sales for last month','make me a report of my sales','i need a sales report for november','generate report please','report for the last 3 weeks'].map(x=>{ const r=t.agentParse(x); return (r.confirm?'yes ':'no ')+r.text; });
    o.help=['how do i add a product','how to make a sale','where do i see who owes me','how do i make a backup','how do i add a customer','how do i do a refund','how do i add stock','how do i open the till','how do i add an expense','how do i send a quote'].map(x=>{ const r=t.agentParse(x); return r.text+' | '+(r.lines||[]).join(' ').slice(0,120); });
    o.who=t.agentParse('blaze how old are you').text;
+   o.name=t.agentParse('what is your name').text; o.age=t.agentParse('blaze how old are you').text;
    o.other=t.agentParse('how much did I sell today?');
    for(const k of ['inv','rep','letter','owes','none']) o[k]={ text:o[k].text, confirm:!!o[k].confirm };
    return o; });
  ck('quote: lines and total from the stock list', /135/.test((a.lines||[]).join(' ')));
  ck('quote: asks first, then saves', a.asks && a.saved);
+ ck('asking the name does not mention age, asking the age does', /Blaze/.test(a.name)&&!/age/i.test(a.name)&&/age/i.test(a.age), [a.name,a.age]);
  const mq = await p.evaluate(async()=>{ const t=window.__t, o={}; const r=t.docSmartParse('make a quote'); o.open=r.open===true&&typeof r.run==='function'&&!r.confirm; r.run(); await new Promise(x=>setTimeout(x,300)); o.form=!!document.getElementById('dfItems')&&/New quote/.test(document.querySelector('.sheet').innerText); t.closeModal();
    const r2=t.docSmartParse('please create a quote for Maria'); r2.run(); await new Promise(x=>setTimeout(x,600)); o.filled=/Maria/.test((document.getElementById('dfName')||{}).value||''); t.closeModal();
    o.how=t.docSmartParse('how do I make a quote').open!==true; return o; });
