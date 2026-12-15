@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.330';
+var APP_VERSION = '2026.10.331';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,6 +21268,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.331', items:[
+    'Fixed: questions such as tell me about NamRA are no longer mistaken for a message to a staff member called me'
+  ]},
   { v:'2026.10.330', items:[
     'Pesa Studio: edit a picture on your device (rotate, flip, crop, resize, brightness, contrast, black and white, add words or your logo, undo) and make price tags and posters, then download or share them. Ask Blaze: make a price tag for bread, make a poster, or open the photo editor',
     'Blaze can make a price list PDF of your products, and notices, announcements, memos and policies (a policy says it is to be confirmed with the relevant legal bodies, authorities and entities of Namibia)',
@@ -26950,7 +26953,7 @@ function agentParse(raw){
     } };
   }
   // send a message or an instruction to staff
-  if((m = q.match(/^(?:send (?:a )?message to|message|tell|instruct|notify|ask)\s+(everyone|all(?: employees| staff)?|[a-z]+)\b[\s:,]*(?:to |that )?(.*)$/)) && m[2]){
+  if((m = q.match(/^(?:send (?:a )?message to|message|tell|instruct|notify|ask)\s+(everyone|all(?: employees| staff)?|[a-z]+)\b[\s:,]*(?:to |that )?(.*)$/)) && m[2] && !/^(me|us|you|him|her|them|it|about|what|how|why|who|when|where|if|my|a|the|this|that)$/.test(m[1])){
     var all = /^(everyone|all)/.test(m[1]), who = all ? null : agentFindUser(m[1]);
     if(!all && !who) return { text:'I could not find a staff member called ' + m[1] + '. Check the name under Employee tracking.' };
     var body = text.slice(text.toLowerCase().indexOf(m[2])), instr = /^(tell|instruct|ask)\b/.test(q);

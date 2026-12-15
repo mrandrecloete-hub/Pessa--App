@@ -42,6 +42,8 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.click('#stTag'); await p.fill('#stName','Milk'); await p.fill('#stPrice','N$ 19.99');
  const tg=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height,document.querySelector('#stTools').style.display,document.querySelector('#stTplBox').style.display]; });
  ck('the price tag form redraws the tag and hides the photo tools', tg[0]===1200&&tg[1]===800&&tg[2]==='none'&&tg[3]==='block', tg);
+ const tm=await p.evaluate(()=>{ const t=window.__t; const a=t.agentParse?t.agentParse('tell me about NamRA'):null; return a&&a.text||null; });
+ ck('tell me about NamRA is not taken as a staff message', !tm||!/staff member called/.test(tm), tm);
  ck('no page errors', errs.length===0, errs);
  await b.close(); console.log(fail?fail+' FAILED':'ALL OK'); process.exit(fail?1:0);
 })();

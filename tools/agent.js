@@ -248,7 +248,7 @@ function agentParse(raw){
     } };
   }
   // send a message or an instruction to staff
-  if((m = q.match(/^(?:send (?:a )?message to|message|tell|instruct|notify|ask)\s+(everyone|all(?: employees| staff)?|[a-z]+)\b[\s:,]*(?:to |that )?(.*)$/)) && m[2]){
+  if((m = q.match(/^(?:send (?:a )?message to|message|tell|instruct|notify|ask)\s+(everyone|all(?: employees| staff)?|[a-z]+)\b[\s:,]*(?:to |that )?(.*)$/)) && m[2] && !/^(me|us|you|him|her|them|it|about|what|how|why|who|when|where|if|my|a|the|this|that)$/.test(m[1])){
     var all = /^(everyone|all)/.test(m[1]), who = all ? null : agentFindUser(m[1]);
     if(!all && !who) return { text:'I could not find a staff member called ' + m[1] + '. Check the name under Employee tracking.' };
     var body = text.slice(text.toLowerCase().indexOf(m[2])), instr = /^(tell|instruct|ask)\b/.test(q);
