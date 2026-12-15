@@ -13,7 +13,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('list number removed', sp[4].name==='Bokomo Corn Flakes (1kg)' && sp[4].price===69.9, sp[4]);
  ck('weights are not prices', sp[5].price===null && sp[5].name==='Rice 2kg', sp[5]);
  const imp=await p.evaluate(()=>window.__t.parseCsvText('Name,Qty\n"2. Tastic Rice (2kg): N$ 34.99",50\nSugar,5').rows.map(r=>[r.name,r.sellPrice]));
- ck('csv import moves the price', imp[0][0]==='Tastic Rice (2kg)' && imp[0][1]===34.99 && imp[1][1]===0, imp);
+ ck('csv import keeps the name exactly and fills the empty price', imp[0][0]==='2. Tastic Rice (2kg): N$ 34.99' && imp[0][1]===34.99 && imp[1][1]===0, imp);
  await p.evaluate(async()=>{const T=window.__t; await T.refs.products.doc('a').set({name:'1. Polana Maize Meal (3kg): N$ 79.99',sellPrice:0,costPrice:0,stockQty:50,category:'Food'}); await T.refs.products.doc('b').set({name:'Bread',sellPrice:15,costPrice:5,stockQty:10}); await T.refs.products.doc('c').set({name:'Eggs (18): N$ 61.99',sellPrice:0,stockQty:50}); await T.refs.products.doc('d').set({name:'Milk: N$ 19.95',sellPrice:22,stockQty:50}); T.setTab('sell');});
  await p.waitForTimeout(500);
  ck('banner counts 2 products', /2\s+products have their price written/.test(await p.innerText('#content')), await p.innerText('#content'));

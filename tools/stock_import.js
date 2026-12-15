@@ -102,15 +102,16 @@ function stkRead(text){
 /* build product rows from the read file and a column map (an array with a field name or '' for each column) */
 function stkBuild(info, map){
   var cols = info.columns, idx = {}; (map || cols.map(function(c){ return c.field; })).forEach(function(f, i){ if(f && idx[f] == null) idx[f] = i; });
-  var issues = [], rows = [], skipped = 0, cnt = { noName:0, negQty:0, below:0, zeroSell:0, badCode:0, dup:0, badNum:0, priceInName:0 }, seen = {}, catCase = {};
+  var issues = [], rows = [], skipped = 0, cnt = { noName:0, negQty:0, below:0, zeroSell:0, badCode:0, dup:0, badNum:0, priceInName:0 }, seen = {}, catCase = {}, badQ = [], dotQ = [];
   var field = function(r, f){ return idx[f] != null ? r[idx[f]] : undefined; };
   info.data.forEach(function(r){
-    var name = String(field(r, 'name') || '').replace(/\s+/g, ' ').trim();
+    var name = String(field(r, 'name') == null ? '' : field(r, 'name')).trim();   // the name is kept exactly as written in the file
     if(!name){ if(r.some(function(x){ return String(x).trim(); })) cnt.noName++; skipped++; return; }
     var sp = splitPriceFromName(name), cost = stkNum(field(r, 'cost')), sell = stkNum(field(r, 'sell')), qty = stkNum(field(r, 'qty')), low = stkNum(field(r, 'low'));
-    if(sp.price != null){ if(!(sell.v > 0)){ sell = { v:sp.price, ok:true }; cnt.priceInName++; } name = sp.name; }
+    if(sp.price != null){ cnt.priceInName++; if(!(sell.v > 0)) sell = { v:sp.price, ok:true }; }   // an empty selling price takes the price found in the name, but the name itself is never changed
     [cost, sell, qty, low].forEach(function(x){ if(x.ok === false) cnt.badNum++; });
-    var q = Math.round(qty.v * 1000) / 1000; if(q < 0){ cnt.negQty++; q = 0; }
+    var q = qty.v; if(q < 0) cnt.negQty++;   // the quantity is kept exactly as written, even a negative one
+    var rawQ = String(field(r, 'qty') == null ? '' : field(r, 'qty')).trim(); if(rawQ && qty.ok === false) badQ.push(name); else if(/^\d{1,3}\.\d{3}$/.test(rawQ)) dotQ.push(name + ' (' + rawQ + ')');
     var bc = idx.barcode != null ? stkBarcode(field(r, 'barcode')) : { v:'' }; if(bc.damaged) cnt.badCode++;
     var cat = String(field(r, 'category') || '').replace(/\s+/g, ' ').trim(), ck = cat.toLowerCase(); if(cat){ if(catCase[ck]) cat = catCase[ck]; else catCase[ck] = cat; }
     var key = name.toLowerCase() + '|' + bc.v; if(seen[key]) cnt.dup++; seen[key] = 1;
@@ -122,13 +123,15 @@ function stkBuild(info, map){
   if(idx.sell == null) issues.push({ level:'warn', text:'No selling price column was found, so every selling price is 0 for now.' });
   if(idx.qty == null) issues.push({ level:'warn', text:'No stock quantity column was found, so every quantity is 0 for now.' });
   if(cnt.noName) issues.push({ level:'info', text:cnt.noName + ' line' + (cnt.noName === 1 ? ' has' : 's have') + ' no product name and ' + (cnt.noName === 1 ? 'was' : 'were') + ' left out.' });
-  if(cnt.negQty) issues.push({ level:'warn', text:cnt.negQty + ' negative stock number' + (cnt.negQty === 1 ? ' was' : 's were') + ' set to 0.' });
+  if(cnt.negQty) issues.push({ level:'warn', text:cnt.negQty + ' negative stock number' + (cnt.negQty === 1 ? ' was' : 's were') + ' kept exactly as in your file. Check ' + (cnt.negQty === 1 ? 'it' : 'them') + '.' });
+  if(badQ.length) issues.push({ level:'warn', text:'The stock quantity could not be read for ' + badQ.length + ' product' + (badQ.length === 1 ? '' : 's') + ' and shows 0: ' + badQ.slice(0, 5).join(', ') + (badQ.length > 5 ? ' and ' + (badQ.length - 5) + ' more' : '') + '. Fix ' + (badQ.length === 1 ? 'it' : 'them') + ' in the file or in the list below.' });
+  if(dotQ.length) issues.push({ level:'warn', text:'A dot with three digits was read as a decimal point (1.500 is 1.5, not 1500): ' + dotQ.slice(0, 5).join(', ') + (dotQ.length > 5 ? ' and ' + (dotQ.length - 5) + ' more' : '') + '. If it should be a thousands separator, correct the file.' });
   if(cnt.below) issues.push({ level:'warn', text:cnt.below + ' product' + (cnt.below === 1 ? ' sells' : 's sell') + ' for less than ' + (cnt.below === 1 ? 'its' : 'their') + ' cost price. Check the cost and selling columns are not swapped.' });
   if(rows.length && idx.sell != null && cnt.zeroSell) issues.push({ level:'warn', text:cnt.zeroSell + ' product' + (cnt.zeroSell === 1 ? ' has' : 's have') + ' no selling price.' });
   if(cnt.badCode) issues.push({ level:'warn', text:cnt.badCode + ' barcode' + (cnt.badCode === 1 ? ' was' : 's were') + ' damaged by Excel (like 6.0012E+12), so the digits are lost and ' + (cnt.badCode === 1 ? 'it was' : 'they were') + ' left empty. Format the barcode column as Text in Excel and save again to keep them.' });
   if(cnt.dup) issues.push({ level:'info', text:cnt.dup + ' product' + (cnt.dup === 1 ? ' appears' : 's appear') + ' more than once in the file. Only the first is added.' });
   if(cnt.badNum) issues.push({ level:'warn', text:cnt.badNum + ' amount' + (cnt.badNum === 1 ? ' was' : 's were') + ' not a number and became 0.' });
-  if(cnt.priceInName) issues.push({ level:'info', text:cnt.priceInName + ' price' + (cnt.priceInName === 1 ? ' was' : 's were') + ' found inside the product name and moved to the selling price.' });
+  if(cnt.priceInName) issues.push({ level:'info', text:cnt.priceInName + ' product name' + (cnt.priceInName === 1 ? ' seems' : 's seem') + ' to have a price written inside. The names were kept exactly as in your file; an empty selling price was filled from it.' });
   return { rows:rows, skipped:skipped, issues:issues, map:idx };
 }
 /* the whole job: text in, rows and a plain explanation out */

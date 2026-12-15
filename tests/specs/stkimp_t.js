@@ -13,6 +13,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
    // 3 Excel damaged barcode, negative stock, sell below cost, duplicate, empty line, German headers, quoted comma and quotes
    const c=t.stkParse('Artikel,EAN,Einkaufspreis,Preis,Bestand\n"Salz, fein ""Marke""",6.00123E+12,5,4,-3\nSalz Grob,0123456789012,2,3,10\nSalz Grob,0123456789012,2,3,10\n,,,,\n');
    o.c={rows:c.rows.map(x=>[x.name,x.barcode,x.costPrice,x.sellPrice,x.stockQty]),issues:c.issues.map(x=>x.text)};
+   // 3b names and quantities exactly as written
+   const xq=t.stkParse('Name,Qty\n  Mielie  Meel   10kg ,12.75\nCOLA 330ml (Dozen),-3\nBrood,abc\n');
+   o.xq={rows:xq.rows.map(x=>[x.name,x.stockQty]),issues:xq.issues.map(x=>x.text)};
    // 4 the Pesa template round trip and a price hidden in the name
    const d=t.stkParse('Name,Cost price,Selling price,Stock,Category,Unit,Barcode\nBread loaf,9,13,20,Bakery,loaf,6001234567890\nOmaere 500ml N$ 12.50,8,,24,Drinks,bottle,\n');
    o.d=d.rows.map(x=>[x.name,x.costPrice,x.sellPrice,x.stockQty,x.category,x.unit,x.barcode]);
@@ -31,8 +34,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('German headers, quoted comma and quotes are kept in the name', r.c.rows[0][0]==='Salz, fein "Marke"'&&r.c.rows[0][2]===5&&r.c.rows[0][3]===4, r.c.rows[0]);
  ck('an Excel damaged barcode is left empty and the owner is told', r.c.rows[0][1]===''&&r.c.issues.some(x=>/damaged by Excel/.test(x)), r.c.issues);
  ck('a leading zero barcode stays text', r.c.rows[1][1]==='0123456789012', r.c.rows[1]);
- ck('negative stock becomes 0, a duplicate is reported, a selling price below cost is reported', r.c.rows[0][4]===0&&r.c.issues.some(x=>/negative/.test(x))&&r.c.issues.some(x=>/more than once/.test(x))&&r.c.issues.some(x=>/less than/.test(x)), r.c.issues);
- ck('the Pesa template and a price inside the name are read', r.d[0][0]==='Bread loaf'&&r.d[1][0]==='Omaere 500ml'&&r.d[1][2]===12.5&&r.d[1][5]==='bottle', r.d);
+ ck('negative stock is kept as written and reported, a duplicate is reported, a selling price below cost is reported', r.c.rows[0][4]<0&&r.c.issues.some(x=>/kept exactly/.test(x))&&r.c.issues.some(x=>/more than once/.test(x))&&r.c.issues.some(x=>/less than/.test(x)), r.c.issues);
+ ck('the Pesa template is read and a name with a price inside is kept exactly', r.d[0][0]==='Bread loaf'&&r.d[1][0]==='Omaere 500ml N$ 12.50'&&r.d[1][5]==='bottle', r.d);
+ ck('names keep their spacing and capitals, decimal and negative quantities are exact, an unreadable quantity is named', r.xq.rows[0][0]==='Mielie  Meel   10kg'&&r.xq.rows[0][1]===12.75&&r.xq.rows[1][0]==='COLA 330ml (Dozen)'&&r.xq.rows[1][1]===-3&&r.xq.rows[2][1]===0&&r.xq.issues.some(x=>/could not be read for 1 product.*Brood/.test(x)), r.xq);
  ck('numbers in every common format', JSON.stringify(r.n)===JSON.stringify([1234.5,1234.5,12.5,-45,12.5,1234567,0.5,1500,0,0]), r.n);
  ck('30,000 rows are read quickly', r.e.n===30000&&r.e.ms<3000, r.e);
  ck('cost and selling price that look swapped are flagged', r.f.some(x=>/swapped/.test(x)), r.f);
