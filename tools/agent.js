@@ -479,6 +479,66 @@ function agSellSteps(lines, pay){
   }
   return steps;
 }
+/* ---- the welcome intro: Blaze appears and welcomes you out loud, the Pesa name and logo appear and Blaze points at them, then it fades into sign in. Skippable, once per visit, can be switched off. ---- */
+var _intro = { running:false, seen:false };
+function introOff(){ try{ return localStorage.getItem('pesa_intro_off') === '1'; }catch(e){ return false; } }
+function introVoice(){
+  try{
+    var vs = window.speechSynthesis.getVoices() || [], us = vs.filter(function(v){ return /^en[-_]US$/i.test(v.lang); }), pool = us.length ? us : vs.filter(function(v){ return /^en/i.test(v.lang); });
+    var pref = /(Google US English|Guy|David|Mark|Christopher|Alex|Daniel|Fred|Aaron|Matthew|Male)/i;
+    return pool.filter(function(v){ return pref.test(v.name); })[0] || pool[0] || null;
+  }catch(e){ return null; }
+}
+function introSpeak(chip){
+  if(!agSpeakSupported()) return false;
+  try{
+    var u = new SpeechSynthesisUtterance('Welcome to Pesa! Your Mula, Your Pride.'), v = introVoice();
+    u.lang = 'en-US'; if(v) u.voice = v; u.pitch = 0.72; u.rate = 0.9; u.volume = 1;
+    u.onerror = function(e){ if(chip && e && /not-allowed/.test(e.error || '')) chip.style.display = 'block'; };
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); return true;
+  }catch(e){ return false; }
+}
+function pesaIntroStart(){
+  if(_intro.running || _intro.seen || introOff()) return;
+  if(navigator.webdriver && !window.__pesaIntroForce) return;
+  try{ if(sessionStorage.getItem('pesa_intro_seen') === '1' && !window.__pesaIntroForce) return; sessionStorage.setItem('pesa_intro_seen', '1'); }catch(e){}
+  _intro.running = true; _intro.seen = true;
+  var still = false; try{ still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
+  var st = document.createElement('style'); st.id = 'pesaIntroCss';
+  st.textContent = '#pesaIntro{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff;background:radial-gradient(120% 80% at 50% 0%,#14A37A 0%,#0B7A5C 38%,#043d2f 100%);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;opacity:1;}' +
+    '#pesaIntro.out{opacity:0;pointer-events:none;}' +
+    '@media (prefers-reduced-motion:no-preference){#pesaIntro{transition:opacity .55s ease;}#pesaIntro .pi-bz{transition:transform .9s cubic-bezier(.2,.8,.2,1),opacity .7s ease;}#pesaIntro .pi-bub{transition:transform .5s cubic-bezier(.2,1.4,.4,1),opacity .35s ease;}#pesaIntro .pi-brand{transition:transform .8s cubic-bezier(.2,.9,.2,1),opacity .7s ease;}#pesaIntro .pi-arrow{transition:opacity .4s ease;}#pesaIntro.p3 .pi-arrow svg{animation:piPoint .7s ease-in-out infinite;}#pesaIntro .pi-glow{animation:piGlow 2.4s ease-in-out infinite;}html #pesaIntro .ag-hand{animation:agwave 1.8s ease-in-out infinite !important;}}' +
+    '@keyframes piPoint{0%,100%{transform:rotate(90deg) translateX(0)}50%{transform:rotate(90deg) translateX(12px)}}@keyframes piGlow{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:.95;transform:scale(1.08)}}' +
+    '#pesaIntro .pi-glow{position:absolute;width:min(86vw,520px);height:min(86vw,520px);border-radius:50%;background:radial-gradient(closest-side,rgba(47,214,160,.55),rgba(47,214,160,0));}' +
+    '#pesaIntro .pi-bz{position:relative;width:min(92vw,540px);opacity:0;transform:translateY(40px) scale(.86);}#pesaIntro.p1 .pi-bz{opacity:1;transform:none;}#pesaIntro.p3 .pi-bz{transform:scale(.78);margin-bottom:-40px;}' +
+    '#pesaIntro .pi-bz svg{display:block;width:100%;height:auto;border-radius:22px;}' +
+    '#pesaIntro .pi-bub{position:absolute;top:-4%;left:50%;margin-left:-40%;max-width:80%;padding:12px 18px;border-radius:18px;background:#fff;color:#073b2d;font-weight:900;font-size:clamp(20px,6vw,30px);box-shadow:0 8px 28px rgba(0,0,0,.35);opacity:0;transform:scale(.6);}#pesaIntro.p2 .pi-bub{opacity:1;transform:none;}#pesaIntro.p3 .pi-bub{opacity:0;}' +
+    '#pesaIntro .pi-brand{display:flex;align-items:center;gap:14px;margin-top:6px;opacity:0;transform:translateY(24px);}#pesaIntro.p3 .pi-brand{opacity:1;transform:none;}' +
+    '#pesaIntro .pi-lg{width:88px;height:88px;background:center/contain no-repeat;}' +
+    '#pesaIntro .pi-nm{font-family:"Pesa Playfair",Georgia,serif;font-weight:700;font-size:clamp(40px,12vw,58px);letter-spacing:.07em;line-height:1;}' +
+    '#pesaIntro .pi-tg{font-size:12px;font-weight:700;letter-spacing:.26em;text-transform:uppercase;opacity:.85;margin-top:4px;}' +
+    '#pesaIntro .pi-arrow{height:44px;margin-top:2px;opacity:0;display:flex;align-items:center;}#pesaIntro .pi-arrow svg{transform:rotate(90deg);}#pesaIntro.p3 .pi-arrow{opacity:1;}' +
+    '#pesaIntro .pi-skip{all:unset;box-sizing:border-box;position:absolute;top:14px;right:14px;z-index:2;cursor:pointer;padding:7px 14px;border-radius:999px;background:rgba(0,0,0,.35);color:#fff;font-size:13px;font-weight:800;}' +
+    '#pesaIntro .pi-snd{display:none;position:absolute;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:#F2B529;color:#2b2000;font-weight:800;font-size:13px;cursor:pointer;}';
+  document.head.appendChild(st);
+  var ov = document.createElement('div'); ov.id = 'pesaIntro'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Welcome to Pesa');
+  ov.innerHTML = AGENT_ALIVE + '<button class="pi-skip" type="button">Skip</button><div class="pi-glow"></div><div class="pi-bz ag-page">' + agentArtSvg() + '<div class="pi-bub">Welcome to Pesa!</div></div>' +
+    '<div class="pi-arrow" aria-hidden="true"><svg width="64" height="40" viewBox="0 0 64 40"><path d="M2 20h46M34 4l22 16-22 16" fill="none" stroke="#F2B529" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' +
+    '<div class="pi-brand"><div class="pi-lg" style="background-image:url(' + logo + ')"></div><div><div class="pi-nm">Pesa</div><div class="pi-tg">Your Mula, Your Pride</div></div></div>' +
+    '<div class="pi-snd">Tap for sound</div>';
+  document.body.appendChild(ov);
+  var chip = ov.querySelector('.pi-snd'), timers = [], ended = false;
+  function at(ms, fn){ timers.push(setTimeout(fn, ms)); }
+  function end(){ if(ended) return; ended = true; timers.forEach(clearTimeout); try{ if(agSpeakSupported()) window.speechSynthesis.cancel(); }catch(e){} ov.classList.add('out'); setTimeout(function(){ try{ ov.remove(); st.remove(); }catch(e){} _intro.running = false; }, still ? 0 : 600); }
+  ov.querySelector('.pi-skip').addEventListener('click', end);
+  chip.addEventListener('click', function(e){ e.stopPropagation(); chip.style.display = 'none'; introSpeak(null); });
+  at(60, function(){ ov.classList.add('p1'); });
+  at(700, function(){ ov.classList.add('p2'); introSpeak(chip); });
+  at(3000, function(){ ov.classList.add('p3'); });
+  at(5600, end);
+  try{ if(agSpeakSupported()) window.speechSynthesis.onvoiceschanged = function(){}; }catch(e){}
+}
 /* ---- voice: speak a command, hear the answer; voice notes are longer talking sent when you stop ---- */
 function agSpeakOn(){ try{ return JSON.parse(localStorage.getItem(AI_KEY) || '{}').speak === true; }catch(e){ return false; } }
 function agSpeakSupported(){ return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
@@ -515,6 +575,7 @@ function openAgentSheet(){
     '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('I am') + ' <b>Blaze</b>,<br>' + tr('your Pesa AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div></div></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
+    '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agIntro" type="checkbox"' + (introOff() ? '' : ' checked') + '> ' + tr('Play the welcome intro') + '</label></div>' +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
     ((voiceSupported() || agSpeakSupported()) ? '<div class="ag-vrow">' + (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') + (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') + '</div>' : '') +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
@@ -595,6 +656,7 @@ function openAgentSheet(){
   inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(inp.value); } });
   var mic = ov.querySelector('#agMic'); if(mic) mic.addEventListener('click', function(){ _agent.byVoice = true; startVoiceSearch(mic, ask); });
   var vn = ov.querySelector('#agNote'); if(vn) vn.addEventListener('click', function(){ agVoiceNote(vn, function(t){ _agent.byVoice = true; ask(t); }); });
+  var ito = ov.querySelector('#agIntro'); if(ito) ito.addEventListener('change', function(){ try{ if(ito.checked) localStorage.removeItem('pesa_intro_off'); else localStorage.setItem('pesa_intro_off', '1'); }catch(e){} toast(tr(ito.checked ? 'The welcome intro will play before sign in.' : 'The welcome intro is off.')); });
   var wt = ov.querySelector('#agWatch'); if(wt) wt.addEventListener('change', function(){ aiSave({ watch:wt.checked }); toast(tr(wt.checked ? 'Blaze will show what it is doing on the screen.' : 'Blaze will work quietly.')); });
   var spk = ov.querySelector('#agSpeak'); if(spk) spk.addEventListener('change', function(){ aiSave({ speak:spk.checked }); if(!spk.checked) agSpeakStop(); else agSpeak(tr('Blaze will read answers aloud.')); });
   ov.querySelector('#agClose').addEventListener('click', agSpeakStop);

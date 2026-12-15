@@ -79,3 +79,6 @@ Each asks for a confirm first. Specs: actions_t, sellmany_t, demostock_t. add cu
 
 ## Watch Blaze work
 Switch under the question box (saved per device as watch). When on, selling (sell N products, sell several items, complete the sale) and opening pages run through the real screens: Sell, tick each product, View cart, Charge, payment method, Confirm sale, with a caption bar, a ring and cursor on the control, and a Stop button. Steps jump, there is no moving animation (Pesa has none). If a control is not on screen, Blaze falls back to the app function for that step. Spec: watch_t.
+
+## Welcome intro
+Before sign in or sign up Blaze appears, says Welcome to Pesa (browser speech, en-US, a male voice if the device has one, low pitch), the Pesa name and logo appear, Blaze points at them, then it fades out (about 6 seconds). Uses Blaze's existing art, so it adds almost no size. Once per visit (sessionStorage), Skip button, switch Play the welcome intro in the Pesa AI panel (localStorage pesa_intro_off). Browsers often block speech before the first tap, so a Tap for sound button appears. Reduced motion devices see the same steps without movement. Blaze's arms do not open: the art is one picture with a waving hand. Spec: intro_t.
