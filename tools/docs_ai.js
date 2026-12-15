@@ -170,9 +170,9 @@ function docsAiParse(raw){
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?how are you( today| doing)?[\s?!.]*$/i.test(t))
     return { text:'I am well, thank you. How can I help with your shop?' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|what is your age|what's your age|your age)(\s+blaze)?$/i.test(t))
-    return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Björn.' };
+    return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
-    return { text:'I am Blaze, the assistant in Pesa, built by Björn.' };
+    return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   var goTo = docGoRequest(t.toLowerCase());
   if(goTo) return goTo;
   var stk = docStockImportRequest(t.toLowerCase());

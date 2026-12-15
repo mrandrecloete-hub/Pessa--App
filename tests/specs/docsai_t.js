@@ -26,7 +26,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
    return o; });
  ck('quote: lines and total from the stock list', /135/.test((a.lines||[]).join(' ')));
  ck('quote: asks first, then saves', a.asks && a.saved);
- ck('asking the name does not mention age, asking the age does', /Blaze/.test(a.name)&&!/age/i.test(a.name)&&/age/i.test(a.age), [a.name,a.age]);
+ ck('asking the name does not mention age, asking the age does, both say built by Mula Pride Technologies', /Mula Pride Technologies/.test(a.name)&&/Mula Pride Technologies/.test(a.age)&&/Blaze/.test(a.name)&&!/age/i.test(a.name)&&/age/i.test(a.age), [a.name,a.age]);
  const mq = await p.evaluate(async()=>{ const t=window.__t, o={}; const r=t.docSmartParse('make a quote'); o.open=r.open===true&&typeof r.run==='function'&&!r.confirm; r.run(); await new Promise(x=>setTimeout(x,300)); o.form=!!document.getElementById('dfItems')&&/New quote/.test(document.querySelector('.sheet').innerText); t.closeModal();
    const r2=t.docSmartParse('please create a quote for Maria'); r2.run(); await new Promise(x=>setTimeout(x,600)); o.filled=/Maria/.test((document.getElementById('dfName')||{}).value||''); t.closeModal();
    o.how=t.docSmartParse('how do I make a quote').open!==true; return o; });

@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.323';
+var APP_VERSION = '2026.10.324';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,22 +21268,25 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
-  { v:'2026.10.323', items:[
+  { v:'2026.10.324', items:[
+    'When asked who it is or who made it, Blaze now says it was built by Mula Pride Technologies'
+  ]},
+  { v:'2026.10.324', items:[
     'Pesa AI assistant: what you ask is labelled You and each answer is labelled Blaze, there is more space between the answer and the quick buttons, and the top of the page now says I am Blaze, your Pesa AI Assistant'
   ]},
-  { v:'2026.10.323', items:[
+  { v:'2026.10.324', items:[
     'In the Pesa AI assistant the answer now appears right under the Ask me anything box, with the quick buttons (Today\'s sales and the others) below it'
   ]},
-  { v:'2026.10.323', items:[
+  { v:'2026.10.324', items:[
     'The Pesa AI assistant is now a small panel in the bottom right corner (full width at the bottom on a phone), so the dashboard stays visible and usable behind it'
   ]},
-  { v:'2026.10.323', items:[
+  { v:'2026.10.324', items:[
     'Blaze is much faster on computers and phones that run it on the device: hello, thanks and how are you now answer instantly, and every other question sends Blaze only the shop tools it could need instead of all 29, so a simple question no longer takes minutes to start'
   ]},
-  { v:'2026.10.323', items:[
+  { v:'2026.10.324', items:[
     'Stock import records product names and quantities exactly as written in your file: names keep their spacing, capitals and any price written inside, negative and decimal quantities are kept as they are, and quantities that cannot be read are listed by product name so you can fix them. Editing a quantity in the review list now keeps decimals'
   ]},
-  { v:'2026.10.323', items:[
+  { v:'2026.10.324', items:[
     'Blaze and the assistant take over stock migration: say import my stock (or attach a CSV in the assistant) and the file is read and sorted out for you. It finds the separator, the header row and each column (English, Afrikaans, German names), reads numbers like 1 234,50, fixes barcodes that Excel damaged, tidies category spelling, warns about swapped cost and selling prices, and shows how it read the file with a menu to change any column before you add anything',
     'Stock files with semicolons or tabs, and files without a header row, now import correctly'
   ]},
@@ -26107,9 +26110,9 @@ function docsAiParse(raw){
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?how are you( today| doing)?[\s?!.]*$/i.test(t))
     return { text:'I am well, thank you. How can I help with your shop?' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(how old are you|what is your age|what's your age|your age)(\s+blaze)?$/i.test(t))
-    return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Björn.' };
+    return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
-    return { text:'I am Blaze, the assistant in Pesa, built by Björn.' };
+    return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   var goTo = docGoRequest(t.toLowerCase());
   if(goTo) return goTo;
   var stk = docStockImportRequest(t.toLowerCase());
