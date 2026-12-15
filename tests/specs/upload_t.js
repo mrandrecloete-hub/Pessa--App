@@ -4,9 +4,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
 (async()=>{
  const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await require('./biz_boot.js')(p,{demo:true});
- await p.evaluate(()=>window.__t.openAgentSheet()); await p.waitForSelector('#agFile');
+ await p.evaluate(()=>window.__t.openAgentSheet()); await p.waitForSelector('#agClip');
  const buf=fs.readFileSync('/tmp/test.docx');
- await p.evaluate(()=>window.__t.aiAttachPick(()=>{}));
+ await p.click('#agClip');
  await p.setInputFiles('#aiAttachFile',{name:'letter.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:buf});
  await p.waitForTimeout(800);
  const d=await p.evaluate(()=>({doc:window.__t._ai.doc,kind:window.__t._ai.docText,name:window.__t._ai.docName}));
