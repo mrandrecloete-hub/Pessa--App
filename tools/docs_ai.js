@@ -349,6 +349,8 @@ function docSuggestions(){
     { text:'Turn on Watch Blaze work and I will show every tap on the screen.', label:'How', say:'how do I watch you work' },
     { text:'Teach me your shop’s own words: when I say coke I mean Coca Cola 500ml.', label:'Teach me', say:'when I say ', fill:true },
     { text:'Ask me for a briefing: good morning, or brief me.', label:'Brief me', say:'brief me' },
+    { text:'I can write your supplier orders and your debtor reminders.', label:'Supplier orders', say:'order from my suppliers' },
+    { text:'Count your stock out loud and I will compare it: counted 12 bread, 8 milk.', label:'Stock take', say:'stock take' },
     { text:'I can tell you what to order and what is not selling.', label:'What to order', say:'what should I order' },
     { text:'Ask me to compare this week with last week.', label:'Compare', say:'compare this week with last week' },
     { text:'I can make price tags, posters and a price list PDF.', label:'Price list', say:'make a price list' },
@@ -567,6 +569,71 @@ function docFillRequest(raw){
   if(refused.length) out.push('I never fill in passwords, PINs or codes. Please type ' + refused.join(' and ') + ' yourself.');
   if(missed.length) out.push('I could not find a field for ' + missed.join(' or ') + ' on this screen.');
   return { text:out.join(' ') };
+}
+
+/* ---- Blaze helps with suppliers, debtors and stock counts. Nothing is sent by Blaze: each message opens in WhatsApp or email for the owner to read and send. ---- */
+function dsSheet(title, intro, cards, foot){
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(title) + '</h2></div><div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + esc(intro) + '</div>' +
+    cards.map(function(c, i){ return '<div class="card" style="padding:10px;margin-bottom:10px;"><div style="font-weight:700;">' + esc(c.head) + '</div>' + (c.sub ? '<div style="font-size:12px;color:var(--text-muted);margin:2px 0 6px;">' + esc(c.sub) + '</div>' : '') +
+      '<textarea id="dsT' + i + '" rows="' + (c.rows || 6) + '" style="width:100%;">' + esc(c.text) + '</textarea>' +
+      '<div class="actions"><button class="btn btn-primary" type="button" data-dswa="' + i + '"' + (c.phone ? '' : ' disabled') + '>' + esc(tr(c.phone ? 'Open in WhatsApp' : 'No phone number')) + '</button>' + (c.email !== undefined ? '<button class="btn btn-ghost" type="button" data-dsem="' + i + '"' + (c.email ? '' : ' disabled') + '>' + esc(tr(c.email ? 'Email' : 'No email')) + '</button>' : '') + '<button class="btn btn-ghost" type="button" data-dscp="' + i + '">' + esc(tr('Copy')) + '</button></div></div>'; }).join('') +
+    '<div class="actions">' + (foot ? '<button class="btn btn-ghost" id="dsMore" type="button">' + esc(tr(foot.label)) + '</button>' : '') + '<button class="btn btn-ghost" id="dsX" type="button">' + tr('Close') + '</button></div>');
+  var tx = function(i){ return ov.querySelector('#dsT' + i).value; };
+  ov.querySelectorAll('[data-dswa]').forEach(function(b){ b.addEventListener('click', function(){ var c = cards[+b.getAttribute('data-dswa')]; try{ window.open(buildWhatsAppUrl(c.phone, tx(+b.getAttribute('data-dswa'))), '_blank', 'noopener'); logAudit('message_shared', c.kind || 'message', c.id || '', c.head + ' by WhatsApp'); }catch(e){} b.textContent = tr('Opened. Tap send in WhatsApp.'); }); });
+  ov.querySelectorAll('[data-dsem]').forEach(function(b){ b.addEventListener('click', function(){ var i = +b.getAttribute('data-dsem'), c = cards[i]; try{ window.location.href = buildMailtoUrl(c.email, c.subject || title, tx(i)); logAudit('message_shared', c.kind || 'message', c.id || '', c.head + ' by email'); }catch(e){} }); });
+  ov.querySelectorAll('[data-dscp]').forEach(function(b){ b.addEventListener('click', function(){ var i = +b.getAttribute('data-dscp'), box = ov.querySelector('#dsT' + i); try{ navigator.clipboard.writeText(box.value).then(function(){ toast(tr('Copied')); }, function(){ box.select(); document.execCommand('copy'); toast(tr('Copied')); }); }catch(e){ box.select(); try{ document.execCommand('copy'); toast(tr('Copied')); }catch(x){} } }); });
+  ov.querySelector('#dsX').addEventListener('click', closeModal);
+  var mo = ov.querySelector('#dsMore'); if(mo && foot) mo.addEventListener('click', function(){ closeModal(); setTimeout(foot.run, 250); });
+  return ov;
+}
+function docSupplierOrderRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim();
+  if(!/^(?:please\s+)?(?:(?:order|reorder|restock)(?: stock)? (?:from )?(?:all )?(?:my |the |our )?suppliers?|(?:message|whatsapp|send|draft|write|prepare|make)(?: me)?(?: the| my| all)? (?:supplier orders?|orders? (?:to|for) (?:my |the |our )?suppliers?|(?:my |the |our )?suppliers?(?: orders?)?)|supplier orders?)$/.test(q)) return null;
+  var groups = []; try{ groups = btOrderGroups(); }catch(e){}
+  if(!groups.length) return { text:'Nothing needs ordering right now, so there is nothing to send to suppliers.' };
+  var cards = [], nosup = 0;
+  groups.forEach(function(g){
+    var sup = g.supplierId ? (State.suppliers || []).filter(function(x){ return x.id === g.supplierId; })[0] : null;
+    if(!sup){ nosup += g.rows.length; return; }
+    var items = g.rows.map(function(r){ return { name:r.product.name, qty:r.qty }; });
+    cards.push({ head:sup.name, sub:items.length + ' product(s)' + (sup.phone ? '' : '. No phone number on file.'), text:btOrderText(sup, items), phone:sup.phone || '', email:sup.email || '', subject:'Order from ' + btShop(), kind:'supplier', id:sup.id, rows:8 });
+  });
+  if(!cards.length) return { text:nosup + ' product(s) need ordering, but none has a supplier set. Open the order screen to choose suppliers first.', confirmLabel:'Open order screen', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ openStockxSheet('order'); }, 250); }, 300); return 'Opening the order screen.'; } };
+  return { text:cards.length + ' supplier message(s) are ready' + (nosup ? ', and ' + nosup + ' product(s) have no supplier yet' : '') + '. You read each one and send it yourself.', confirmLabel:'Open the messages', confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ dsSheet('Supplier orders', 'Check the quantities, change anything you like, then open it in WhatsApp or email. Nothing is sent until you tap send there.', cards, { label:'Open the full order screen', run:function(){ openStockxSheet('order'); } }); }, 250); }, 300);
+    return 'Opening the supplier messages.'; } };
+}
+function docDebtorChaseRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim();
+  if(!/^(?:please\s+)?(?:(?:chase|follow up|follow-up|remind|message|whatsapp|nudge)(?: up)?(?: all| all my| my| the| our)? (?:debtors|customers who owe(?: us| me)?(?: money)?|everyone who owes(?: us| me)?|people who owe(?: us| me)?|overdue customers)|(?:write|draft|prepare|make|send)(?: me)?(?: the| my| all)? (?:debtor|payment) reminders?|payment reminders?(?: for all)?|debtor follow[- ]?ups?)$/.test(q)) return null;
+  var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; }).sort(function(a, b){ return Number(b.balance) - Number(a.balance); });
+  if(!owe.length) return { text:'Nobody owes you money right now.' };
+  var shop = btShop(), cards = owe.slice(0, 30).map(function(c){
+    var nm = String(c.name || 'there').split(/\s+/)[0];
+    return { head:c.name + ': ' + dgMoney(c.balance), sub:c.phone ? c.phone : 'No phone number on file', text:'Hello ' + nm + ', this is ' + shop + '. A friendly reminder that your account balance is ' + dgMoney(c.balance) + '. Please settle it when you can. If you have already paid, thank you and please ignore this message.', phone:c.phone || '', kind:'customer', id:c.id, rows:4 }; });
+  return { text:owe.length + ' customer(s) owe you ' + dgMoney(owe.reduce(function(a, c){ return a + Number(c.balance); }, 0)) + '. Reminders are ready for ' + cards.length + '. You send each one yourself.', confirmLabel:'Open the reminders', confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ dsSheet('Payment reminders', 'Polite reminders, largest balance first. Read each one, then open it in WhatsApp and tap send there. Nothing is sent for you.', cards, null); }, 250); }, 300);
+    return 'Opening the reminders.'; } };
+}
+function docStockTakeRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m;
+  if(/^(?:please\s+)?(?:start |do |begin )?(?:a |the |my )?(?:stock ?take|stock count|count(?:ing)? (?:the )?stock)$/i.test(t)) return { text:'Tell me what you counted, for example: counted 12 bread, 8 milk, 30 sugar. I will show the differences from your system stock and change them only after you confirm.' };
+  if(!(m = t.match(/^(?:please\s+)?(?:i\s+|we\s+)?(?:counted|count|stock ?take|stock count)\s*(?:is|are|:|-)?\s+(.{3,600})$/i))) return null;
+  var cashier = false; try{ cashier = isCashier(); }catch(e){} if(cashier) return { text:'Only a manager or the owner can change stock counts.' };
+  var rows = [], bad = [];
+  m[1].split(/\s*(?:,|;|\band\b|\+)\s*/i).filter(Boolean).forEach(function(part){
+    var a = part.match(/^(\d+)\s*(?:x\s+|units? of |of )?(.+)$/i), b = part.match(/^(.+?)\s*(?:is|are|has|have|=|:|-)?\s*(\d+)$/i), name, n;
+    if(a){ n = +a[1]; name = a[2]; } else if(b){ n = +b[2]; name = b[1]; } else { bad.push(part); return; }
+    var f = docFindProducts(name.trim()); if(f.length === 1) rows.push({ p:f[0], n:n }); else bad.push(name.trim() + (f.length > 1 ? ' (which one?)' : ' (not in stock list)'));
+  });
+  if(!rows.length) return { text:'I could not match any product. ' + (bad.length ? 'Problems: ' + bad.join(', ') + '.' : '') };
+  var lines = rows.map(function(r){ var cur = Number(r.p.stockQty) || 0, d = r.n - cur; return r.p.name + ': counted ' + r.n + ', system ' + cur + (d === 0 ? ', matches' : d > 0 ? ', ' + d + ' more' : ', ' + Math.abs(d) + ' fewer'); });
+  var changed = rows.filter(function(r){ return r.n !== (Number(r.p.stockQty) || 0); });
+  if(!changed.length) return { text:'Every count matches your system stock. Nothing to change.', lines:lines };
+  return { text:'Update stock to your count for ' + changed.length + ' product(s)?' + (bad.length ? ' Not matched: ' + bad.join(', ') + '.' : ''), lines:lines, confirmLabel:'Update stock', confirm:function(){
+    changed.forEach(function(r){ var old = Number(r.p.stockQty) || 0; refs.products.doc(r.p.id).update({ stockQty:r.n }); try{ logAudit('update', 'stocktake', r.p.id, r.p.name + ' counted ' + r.n + ' (was ' + old + ') by ' + (State.session ? State.session.name : '')); }catch(e){} });
+    try{ checkLowStockAlerts(changed.map(function(r){ return { product:r.p, newQty:r.n }; })); }catch(e){}
+    return 'Stock updated for ' + changed.length + ' product(s).'; } };
 }
 
 function docActionRequest(raw){
@@ -790,6 +857,9 @@ function docsAiParse(raw){
   var lr = docLearnRequest(t); if(lr) return lr;
   var sgr = docSuggestRequest(t); if(sgr) return sgr;
   var fl = docFillRequest(t); if(fl) return fl;
+  var so = docSupplierOrderRequest(t); if(so) return so;
+  var dc = docDebtorChaseRequest(t); if(dc) return dc;
+  var stk = docStockTakeRequest(t); if(stk) return stk;
   var pf = docProfileRequest(t); if(pf) return pf;
   var ft = docFetchRequest(t); if(ft) return ft;
   var ac = docActionRequest(t); if(ac) return ac;
