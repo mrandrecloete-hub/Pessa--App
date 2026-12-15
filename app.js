@@ -8232,6 +8232,7 @@ function openCloseTillSheet(session){
       if(Math.abs(variance) >= tillVarianceLimit()) logAudit('other','till',session.id,'Cash up needs review: difference of '+fmtMoney(variance)+' (reason given: '+why+')');
       if(State.till.current && State.till.current.id === session.id) State.till.current = null;
       logAudit('update','till',session.id,'Till closed, variance '+fmtMoney(variance));
+      try{ if(typeof blazeTillClosed === 'function') blazeTillClosed(variance); }catch(e){}
       if(notifyActive() || emailAlertsOn()){
         var tillTotal = Object.keys(t.totals||{}).reduce(function(a,k){ return a + (Number(t.totals[k])||0); }, 0);
         var today = todayKey();
@@ -20961,7 +20962,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.361';
+var APP_VERSION = '2026.10.362';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21279,6 +21280,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.362', items:[
+    'Ask Blaze about your own books in plain words: how much did I spend on rent this month, what was my best day, what is my average sale, how much did I sell of bread, how much does Maria owe',
+    'Blaze can say the end of day out loud when you close the till. Say: speak my end of day when I close the till (and stop speaking the end of day to turn it off)'
+  ] },
   { v:'2026.10.361', items:[
     'Blaze has ready made routines: say close up (end of day, till cash up, debtors, what to order) or open up (your plan and low stock). Teach your own with the same name and yours wins',
     'Say read out my end of day, or read my plan out loud, and Blaze speaks the answer',
@@ -27611,6 +27616,81 @@ function docMemorySheetRequest(raw){
   return { text:'Here is everything I have learned. You can make me forget any of it.', confirmLabel:'Open it', confirm:function(){ openMemorySheet(); return 'Opened.'; } };
 }
 
+/* ---- Blaze answers questions about the shop's own books in plain words (read only) ---- */
+function dqExpenses(per){ return (State.expenses || []).filter(function(e){ var d = new Date(e.createdAt).getTime(); return d >= per.a.getTime() && d < per.b.getTime(); }); }
+function dqDayName(k){ try{ return new Date(k + 'T12:00:00').toLocaleDateString(undefined, { weekday:'long', day:'numeric', month:'long' }); }catch(e){ return k; } }
+function docBooksQuestionRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m;
+  if(!q || q.length > 140) return null;
+  var per = dgPeriod(q), stripP = function(x){ return String(x || '').replace(/\b(?:today|yesterday|this week|last week|this month|last month|this year|in the last (?:7|30) days|over the last (?:7|30) days)\b/g, '').replace(/\s+/g, ' ').trim(); };
+  // how much did I spend (on rent) this month
+  if((m = q.match(/^(?:how much|what) (?:did|have|do) (?:i|we) (?:spend|spent|pay|paid|expense)(?: out)?(?: on| for| to)?\s*(.*)$/)) || (m = q.match(/^(?:what (?:are|were|is|was) )?(?:my|our) (?:total )?(?:expenses|costs|spending)(?: on (.*))?$/))){
+    var what = stripP(m[1]), ex = dqExpenses(per), lw = what.toLowerCase();
+    if(lw && !/^(?:expenses|costs|everything|anything|stuff)$/.test(lw)) ex = ex.filter(function(e){ return (String(e.category || '') + ' ' + String(e.note || '')).toLowerCase().indexOf(lw.replace(/s$/, '')) > -1 || (lw === 'power' && /electric/i.test(e.category)) || (lw === 'stock' && /stock/i.test(e.category)); });
+    var tot = ex.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0);
+    if(!ex.length) return { text:'I found no recorded expenses' + (what ? ' for "' + what + '"' : '') + ' in ' + per.label + '.' };
+    var byc = {}; ex.forEach(function(e){ var k = e.category || 'Other'; byc[k] = (byc[k] || 0) + (Number(e.amount) || 0); });
+    return { text:'You spent ' + dgMoney(tot) + (what ? ' on ' + what : '') + ' in ' + per.label + ' (' + ex.length + ' expense' + (ex.length === 1 ? '' : 's') + ').', lines:Object.keys(byc).sort(function(a, b){ return byc[b] - byc[a]; }).slice(0, 6).map(function(k){ return k + ': ' + dgMoney(byc[k]); }) };
+  }
+  // best / worst day
+  if((m = q.match(/^(?:what|which) (?:was|is|were) (?:my|our|the) (best|worst|busiest|slowest|biggest) (?:sales? )?day(?:s)?(?: (?:in|of|for|over))?(?: (?:the )?(?:last (?:7|30) days|this week|last week|this month|last month))?$/))){
+    var sl = dgSales(per.a, per.b).filter(function(s){ return !s.refundOf && s.type !== 'refund'; }), by = {};
+    sl.forEach(function(s){ var k = todayKey(new Date(s.createdAt)); by[k] = (by[k] || 0) + (Number(s.total) || 0); });
+    var ks = Object.keys(by); if(!ks.length) return { text:'There are no sales in ' + per.label + '.' };
+    var low = /worst|slowest/.test(m[1]); ks.sort(function(a, b){ return low ? by[a] - by[b] : by[b] - by[a]; });
+    return { text:'Your ' + (low ? 'slowest' : 'best') + ' day in ' + per.label + ' was ' + dqDayName(ks[0]) + ' with ' + dgMoney(by[ks[0]]) + '.', lines:ks.slice(1, 4).map(function(k){ return dqDayName(k) + ': ' + dgMoney(by[k]); }) };
+  }
+  // average sale, number of sales
+  if(/^(?:what (?:is|was) )?(?:my|our|the) average (?:sale|basket|sale value|sales? amount|customer spend)(?: .*)?$/.test(q) || /^how much does (?:a|the average) customer spend/.test(q)){
+    var sa = dgSales(per.a, per.b).filter(function(s){ return !s.refundOf && s.type !== 'refund'; });
+    if(!sa.length) return { text:'There are no sales in ' + per.label + '.' };
+    return { text:'Your average sale in ' + per.label + ' is ' + dgMoney(dgSum(sa) / sa.length) + ' across ' + sa.length + ' sales.' };
+  }
+  if((m = q.match(/^how many sales (?:did|have) (?:i|we) (?:make|made|do|done|have)(?: .*)?$/))){
+    var sc = dgSales(per.a, per.b).filter(function(s){ return !s.refundOf && s.type !== 'refund'; });
+    return { text:'You made ' + sc.length + ' sale' + (sc.length === 1 ? '' : 's') + ' in ' + per.label + ', worth ' + dgMoney(dgSum(sc)) + '.' };
+  }
+  // how much did I sell / make from a product
+  if((m = q.match(/^how (?:much|many) (?:did|have) (?:i|we) (?:sell|sold|make|made|earn|earned|get|got)(?: from| on| of| in)?\s+(.+)$/))){
+    var pn = stripP(m[1]).replace(/^(?:the|any)\s+/, ''); if(!pn || /^(?:sales|money|profit|revenue|total)$/.test(pn)) return null;
+    var tp = dgTop(dgSales(per.a, per.b)), nm = pn.replace(/s$/, ''), hit = tp.filter(function(r){ return String(r.name).toLowerCase().indexOf(nm) > -1; });
+    if(!hit.length) return { text:'I found no sales of "' + pn + '" in ' + per.label + '. Check the product name in Stock.' };
+    var rev = hit.reduce(function(a, r){ return a + r.rev; }, 0), qt = hit.reduce(function(a, r){ return a + r.qty; }, 0);
+    return { text:'In ' + per.label + ' you sold ' + qt + ' of "' + pn + '" for ' + dgMoney(rev) + '.', lines:hit.length > 1 ? hit.slice(0, 5).map(function(r){ return r.name + ': ' + r.qty + ' for ' + dgMoney(r.rev); }) : undefined };
+  }
+  // how much does a customer owe
+  if((m = q.match(/^how much (?:does|do) (.{2,40}?) owe(?: us| me)?$/)) && !/^(?:customers|people|everyone|everybody|they)$/.test(m[1])){
+    var cn = m[1].replace(/^(?:mr|mrs|ms|miss)\.?\s+/, ''), cs = (State.customers || []).filter(function(c){ return String(c.name || '').toLowerCase().indexOf(cn) > -1; });
+    if(!cs.length) return { text:'I could not find a customer called "' + m[1] + '".' };
+    if(cs.length > 1) return { text:'More than one customer matches "' + m[1] + '":', lines:cs.slice(0, 6).map(function(c){ return c.name + ': ' + dgMoney(c.balance || 0); }) };
+    var b = Number(cs[0].balance) || 0; return { text: b > 0 ? cs[0].name + ' owes you ' + dgMoney(b) + '.' : cs[0].name + ' owes you nothing.' };
+  }
+  return null;
+}
+/* ---- Blaze can say the end of day summary out loud when the till is closed ---- */
+function eodSpeakOn(){ try{ return localStorage.getItem('pesa_eod_speak_v1') === '1'; }catch(e){ return false; } }
+function docEodSpeakRequest(raw){
+  var q = dmQ(raw);
+  if(/^(?:please\s+)?(?:(?:speak|read|say|tell me)(?: out)?(?: me)?(?: my| the)? (?:end of (?:the )?day|closing summary|day summary|takings)(?: out loud| aloud)? (?:when|after|as soon as) i (?:close|cash up)(?: the| my)? till|(?:turn on|switch on|start|enable) (?:the )?(?:spoken|spoken end of day|end of day voice)(?: end of day)?|(?:read|say|speak) the day to me when i close up)$/.test(q)){
+    try{ localStorage.setItem('pesa_eod_speak_v1', '1'); }catch(e){} return { text:'Okay. When you close the till I will say how the day went out loud. Say "stop speaking the end of day" to turn this off.' };
+  }
+  if(/^(?:please\s+)?(?:(?:stop|do not|don't|dont|no more) (?:speaking|reading|saying)(?: out)?(?: the| my)? (?:end of (?:the )?day|closing summary|day summary)(?: out loud)?(?: when i close(?: the| my)? till)?|turn off (?:the )?(?:spoken|spoken end of day|end of day voice)(?: end of day)?)$/.test(q)){
+    try{ localStorage.removeItem('pesa_eod_speak_v1'); }catch(e){} return { text:'Okay. I will not speak the end of day when you close the till.' };
+  }
+  return null;
+}
+/** called when a till has just been closed (see openCloseTillSheet) */
+function blazeTillClosed(variance){
+  if(!eodSpeakOn()) return;
+  setTimeout(function(){
+    var r = null; try{ r = docEndDayRequest('end of day'); }catch(e){}
+    if(!r) return;
+    var v = Number(variance) || 0, vs = Math.abs(v) < 0.01 ? 'The till balanced.' : (v < 0 ? 'The till is short by ' + dgMoney(Math.abs(v)) + '.' : 'The till is over by ' + dgMoney(v) + '.');
+    var spoken = [r.text].concat((r.lines || []).slice(0, 5)).concat([vs]).join('. ').replace(/\s+/g, ' ');
+    try{ if(typeof agSpeak === 'function') agSpeak(spoken); }catch(e){}
+  }, 1500);
+}
+
 function docPlanOpenRequest(raw){
   var q = dmQ(raw);
   if(/^(?:please\s+)?(?:speak|read|say|tell me|give me)(?: me)? (?:my |the )?(?:plan|plan for the day|day plan)(?: (?:when|as soon as|after) i (?:open|start|sign in|log in|come in)(?: pesa| the app)?)?$/.test(q) && /when|as soon|after/.test(q)) return { text:'Each day, a few seconds after you sign in, I will say your plan out loud. Your phone may block speech until you have tapped the screen once. Turn on?', confirmLabel:'Turn on', confirm:function(){ try{ localStorage.setItem('pesa_plan_open_v1', '1'); localStorage.removeItem('pesa_plan_open_day'); }catch(e){} return 'Done. Say: stop speaking my plan to turn it off.'; } };
@@ -27838,6 +27918,8 @@ function docsAiParse(raw, depth){
   var sl = docSellManyRequest(t); if(sl) return sl;
   var br = docBriefRequest(t); if(br) return br;
   var rm = docRemindRequest(t); if(rm) return rm;
+  var eos = docEodSpeakRequest(t); if(eos) return eos;
+  var bq = docBooksQuestionRequest(t); if(bq) return bq;
   var ins = docInsightRequest(t); if(ins) return ins;
   var lr = docLearnRequest(t); if(lr) return lr;
   var sgr = docSuggestRequest(t); if(sgr) return sgr;

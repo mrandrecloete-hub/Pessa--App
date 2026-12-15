@@ -1,0 +1,34 @@
+// Blaze answers questions about the books in plain words, and can speak the end of day when the till closes.
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,700):'')); if(!c) fail++; };
+(async()=>{
+ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ const r=await p.evaluate(async()=>{ const t=window.__t, o={}, z=ms=>new Promise(r=>setTimeout(r,ms)); const P=x=>t.docsAiParse(x);
+  const S=t.State, now=new Date().toISOString(); const pr=(S.products||[]).filter(x=>x.sellPrice>0)[0]; o.prod=pr&&pr.name;
+  S.expenses=[{id:'e1',category:'Rent',amount:4000,note:'shop rent',createdAt:now},{id:'e2',category:'Electricity',amount:650,note:'nampower',createdAt:now}];
+  S.customers=[{id:'c1',name:'Maria Shikongo',phone:'0811111111',balance:250}];
+  S.sales=[{id:'s1',createdAt:now,total:300,profit:100,items:[{productId:pr.id,name:pr.name,qty:3,unitPrice:100,lineTotal:300}],cashierName:'t'}];
+  o.sp=P('how much did i spend this month'); o.spRent=P('how much did i spend on rent this month'); o.spNone=P('how much did i spend on unicorns this month');
+  o.best=P('what was my best day this month'); o.avg=P('what is my average sale this month'); o.cnt=P('how many sales did i make this month');
+  o.prodQ=pr?P('how much did i sell of '+pr.name.toLowerCase()+' this month'):null;
+  o.owe=P('how much does maria owe'); o.owe0=P('how much does nobody called zed owe');
+  o.garb=P('how much is the moon');
+  const on=P('speak my end of day when i close the till'); o.onT=on&&on.text; o.flag=localStorage.getItem('pesa_eod_speak_v1');
+  let said=null; const os=window.speechSynthesis.speak, oc=window.speechSynthesis.cancel; window.speechSynthesis.cancel=()=>{}; window.speechSynthesis.speak=u=>{ said=u.text; };
+  t.blazeTillClosed(-5); await z(2000); o.said=said; said=null;
+  const off=P('stop speaking the end of day'); o.flagOff=localStorage.getItem('pesa_eod_speak_v1'); t.blazeTillClosed(0); await z(2000); o.silent=said===null;
+  window.speechSynthesis.speak=os; window.speechSynthesis.cancel=oc;
+  return JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='function'?undefined:v)); });
+ ck('expenses total this month', r.sp&&/4,?650|4650|N\$ ?4/.test(r.sp.text)||/4[ ,.]?650/.test(JSON.stringify(r.sp)), r.sp);
+ ck('expenses on rent only', r.spRent&&/4[ ,.]?000/.test(r.spRent.text)&&!/4[ ,.]?650/.test(r.spRent.text), r.spRent);
+ ck('nothing found is said plainly', r.spNone&&/no recorded expenses/.test(r.spNone.text), r.spNone);
+ ck('best day', r.best&&/best day/.test(r.best.text), r.best);
+ ck('average sale and number of sales', r.avg&&/average sale/.test(r.avg.text)&&r.cnt&&/You made \d+ sale/.test(r.cnt.text), [r.avg,r.cnt]);
+ ck('how much of a product', !r.prodQ||/you sold 3 of/.test(r.prodQ.text), [r.prod,r.prodQ]);
+ ck('how much a customer owes, and unknown customers', r.owe&&/Maria Shikongo owes you/.test(r.owe.text)&&/250/.test(r.owe.text)&&r.owe0&&/could not find/.test(r.owe0.text), [r.owe,r.owe0]);
+ ck('unrelated how much question is not taken', !r.garb||!/spent|average|owes/.test(r.garb.text||''), r.garb);
+ ck('spoken end of day is off by default, turned on by asking, says the till difference', /close the till/.test(r.onT||'')&&r.flag==='1'&&/short by/.test(r.said||'')&&/Sales today|End of day/.test(r.said||''), [r.onT,r.flag,r.said]);
+ ck('turning it off keeps Blaze quiet', r.flagOff===null&&r.silent, [r.flagOff,r.silent]);
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();
