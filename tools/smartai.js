@@ -4,17 +4,47 @@
  * never does. The model can only ask the phone for read only facts (sales, stock, who owes, notes, a calculator, an attached CSV). It cannot
  * change, send or remove anything. Notes it uses are kept on this device, listed on screen and can be edited or deleted.
  * Wording avoids dashes on purpose. */
+/* the address of the owner's Pesa AI server is not a secret, so it is built in; every device still needs the access key */
+var AI_DEFAULT_URL = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/assistant';
 var AI_KEY = 'pesa_ai_v1', AI_MEMKEY = 'pesa_ai_mem_v1', AI_MAX_NOTES = 60, AI_NOTE_DAYS = 180, AI_MAX_ROUNDS = 4, AI_MAX_TOOLS = 8, AI_TOTAL_MS = 70000;
 var _ai = { doc:null, docName:'', ctl:null, busy:false, tools:0, phase:'', t0:0, rej:null };
 function aiCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
-  var url = String(c.url || '').trim(), key = String(c.key || '').trim(), on = c.on !== false;
+  var url = String(c.url || '').trim() || AI_DEFAULT_URL, key = String(c.key || '').trim(), on = c.on !== false;
   return { url:url, key:key, on:on, memory:c.memory !== false, web:c.web !== false, ready:on && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8,
     bzSrv:String(c.bzSrv || '').trim() || BLAZE_DEFAULT_SRV, bzSrvKey:String(c.bzSrvKey || '').trim(), srvReady:false, device:c.device === true, deviceOnly:c.deviceOnly === true, blazeQ4:String(c.blazeQ4 || '').trim() || BLAZE_DEFAULT_Q4, blazeQ8:String(c.blazeQ8 || '').trim() || BLAZE_DEFAULT_Q8 };
 }
 /* Blaze on the owner's own computer or server is switched on when both its address and key are filled in */
 function aiBlazeSrvOn(){ try{ return blazeSrvCfg().ready; }catch(e){ return false; } }
 function aiSave(patch){ var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){} try{ localStorage.setItem(AI_KEY, JSON.stringify(Object.assign(c, patch))); }catch(e){} }
+/* ---- set up another device: a link (or QR code) that carries the address and both keys after the # sign, which browsers never send to any server ---- */
+function aiB64(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function aiUnB64(t){ t = String(t || '').replace(/-/g, '+').replace(/_/g, '/'); while(t.length % 4) t += '='; return JSON.parse(decodeURIComponent(escape(atob(t)))); }
+function aiSetupLink(){
+  var c = aiCfg(), o = { u:c.url, k:c.key, s:c.bzSrv, sk:c.bzSrvKey, w:c.web ? 1 : 0 };
+  return location.origin + location.pathname + '#pesaai=' + aiB64(o);
+}
+/* accepts the whole link or just the part after pesaai=; returns true when it was valid and was saved */
+function aiApplySetup(text){
+  try{
+    var t = String(text || '').trim(), i = t.indexOf('pesaai='); if(i >= 0) t = t.slice(i + 7);
+    var o = aiUnB64(t.replace(/[^A-Za-z0-9_\-]/g, ''));
+    var okUrl = function(x){ return typeof x === 'string' && /^https:\/\/[^\s]+$/i.test(x) && x.length < 300; }, okKey = function(x){ return typeof x === 'string' && x.length >= 8 && x.length < 200 && !/\s/.test(x); };
+    if(!o || !okUrl(o.u) || !okKey(o.k)) return false;
+    var patch = { url:o.u, key:o.k, on:true, web:o.w !== 0 };
+    if(okUrl(o.s) && okKey(o.sk)){ patch.bzSrv = o.s; patch.bzSrvKey = o.sk; }
+    aiSave(patch); return true;
+  }catch(e){ return false; }
+}
+function aiBootSetup(){
+  try{
+    if(String(location.hash).indexOf('#pesaai=') !== 0) return;
+    var ok = aiApplySetup(location.hash);
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}      // the keys leave the address bar at once
+    setTimeout(function(){ try{ toast(tr(ok ? 'Pesa AI is set up on this device.' : 'That setup link is not valid.')); }catch(e){} }, 1500);
+  }catch(e){}
+}
+aiBootSetup();
 function aiReady(){
   try{
     if(!isManagerOrOwner()) return false;
@@ -263,6 +293,12 @@ function openAiSettingsSheet(){
     '<div class="field"><label>' + tr('Model file address, computers (full size file)') + '</label><input id="aiQ8" type="url" inputmode="url" autocomplete="off" placeholder="https://huggingface.co/.../blaze-q8.gguf" value="' + esc(c.blazeQ8) + '"></div>' +
     '<div id="aiBzStatus" class="note" style="min-height:20px;"></div><div id="aiBzBar" style="display:none;height:8px;border-radius:6px;background:var(--border,#dfe6e1);overflow:hidden;margin:4px 0 8px;"><div id="aiBzFill" style="height:100%;width:0;background:var(--primary,#0B7A5C);"></div></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="aiBzGo" type="button">' + tr('Download Blaze to this device') + '</button><button class="btn btn-ghost btn-block" id="aiBzStop" type="button" style="display:none;">' + tr('Cancel download') + '</button><button class="btn btn-ghost btn-block" id="aiBzDel" type="button">' + tr('Remove Blaze from this device') + '</button></div>' +
+    '<div class="section-title" style="margin-top:14px;">' + tr('Set up another device') + '</div>' +
+    '<div class="banner" style="display:block;">' + tr('The link and the code carry your keys. Treat them like a password: open them only on your own devices and do not post them in chats other people can read. On a phone, scan the code. On a computer, copy the link and open it there, or paste it below.') + '</div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="aiLinkShow" type="button">' + tr('Show setup link and code') + '</button></div>' +
+    '<div id="aiLinkBox" style="display:none;"><div id="aiLinkQr" style="max-width:220px;margin:8px auto;background:#fff;padding:6px;border-radius:8px;"></div><textarea id="aiLinkTxt" readonly rows="3" style="width:100%;font-size:12px;"></textarea><div class="actions"><button class="btn btn-ghost btn-block" id="aiLinkCopy" type="button">' + tr('Copy link') + '</button></div></div>' +
+    '<div class="field"><label>' + tr('Paste a setup link') + '</label><input id="aiLinkIn" type="text" autocomplete="off" placeholder="https://...#pesaai=..."></div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="aiLinkApply" type="button">' + tr('Apply setup link') + '</button></div>' +
     '<div id="aiMsg" class="note" style="min-height:20px;"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="aiSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost btn-block" id="aiTest" type="button">' + tr('Test the connection') + '</button><button class="btn btn-ghost btn-block" id="aiNotes" type="button">' + tr('My saved notes') + '</button><button class="btn btn-ghost btn-block" id="aiClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html), msg = ov.querySelector('#aiMsg');
@@ -292,6 +328,23 @@ function openAiSettingsSheet(){
   bzStop.addEventListener('click', function(){ if(bzCtl) bzCtl.stop(); });
   ov.querySelector('#aiBzDel').addEventListener('click', function(){ blazeForget().then(function(){ bzPaint(); bzSt.textContent = tr('Blaze was removed from this device.'); }); });
   ov.querySelector('#aiSave').addEventListener('click', function(){ var v = read(); if(v.url && !/^https:\/\/[^\s]+$/i.test(v.url)){ msg.textContent = tr('The address must start with https://'); return; } aiSave(v); msg.textContent = tr('Saved'); });
+  ov.querySelector('#aiLinkShow').addEventListener('click', function(){
+    aiSave(read()); var c2 = aiCfg();
+    if(!c2.url || c2.key.length < 8){ msg.textContent = tr('Enter the address and the access key first'); return; }
+    var link = aiSetupLink(); ov.querySelector('#aiLinkTxt').value = link; ov.querySelector('#aiLinkQr').innerHTML = (typeof nbQrSvg === 'function') ? nbQrSvg(link) : ''; ov.querySelector('#aiLinkBox').style.display = 'block';
+  });
+  ov.querySelector('#aiLinkCopy').addEventListener('click', function(){
+    var t = ov.querySelector('#aiLinkTxt'); t.select();
+    try{ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t.value).then(function(){ msg.textContent = tr('Link copied'); }, function(){ msg.textContent = tr('Select the link and copy it'); }); return; } }catch(e){}
+    try{ document.execCommand('copy'); msg.textContent = tr('Link copied'); }catch(e){ msg.textContent = tr('Select the link and copy it'); }
+  });
+  ov.querySelector('#aiLinkApply').addEventListener('click', function(){
+    var inp = ov.querySelector('#aiLinkIn'), ok = aiApplySetup(inp.value);
+    if(!ok){ msg.textContent = tr('That setup link is not valid.'); return; }
+    inp.value = ''; var c3 = aiCfg();
+    ov.querySelector('#aiUrl').value = c3.url; ov.querySelector('#aiKey').value = c3.key; ov.querySelector('#aiSrv').value = c3.bzSrv; ov.querySelector('#aiSrvKey').value = c3.bzSrvKey; ov.querySelector('#aiWeb').checked = c3.web; ov.querySelector('#aiOn').checked = c3.on;
+    msg.textContent = tr('Pesa AI is set up on this device.');
+  });
   ov.querySelector('#aiTest').addEventListener('click', function(){
     var v = read(); if(!/^https:\/\/[^\s]+$/i.test(v.url) || v.key.length < 8){ msg.textContent = tr('Enter the address and the access key first'); return; }
     msg.textContent = tr('Testing…');

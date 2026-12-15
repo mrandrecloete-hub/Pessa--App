@@ -61,3 +61,6 @@ Setup (the owner does this, it cannot be done from the app):
 Off when "Never send shop data off this device" is on, when the box is cleared, or when no server address and key are set. Tests: `node tests/ai_t.mjs` (server) and `npm test -- blaze` (app).
 
 Serper instead of Brave: set the secret `SEARCH_PROVIDER` to `serper` and put the Serper key in `SEARCH_API_KEY`, then redeploy the function. Serper advertises 2,500 free queries on signup with no card (check their site for current terms).
+
+## Set up another device (2026.10.327)
+Pesa AI settings, "Set up another device": shows a setup link and QR code carrying the Pesa AI server address, its access key, the Blaze computer address and key, and the web switch. The data sits after `#pesaai=` so browsers never send it to a server. Opening the link applies it and clears the address bar; a "Paste a setup link" box does the same where there is no address bar. The link works like a password: send it only to your own devices. The Pesa AI server address is built in (`AI_DEFAULT_URL`); the keys are never built in. To cut off a leaked link, change `PESA_AI_KEY` on the server and the laptop key, then set up devices again.

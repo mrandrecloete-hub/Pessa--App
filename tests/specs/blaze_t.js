@@ -179,6 +179,14 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('"never send shop data off this device" and the web switch both turn web search off', w2===false&&w3===false, [w2,w3]);
  web.mode='nokey'; await p.evaluate(()=>window.__t.aiSave({web:true})); const w4=await p.evaluate(async()=>{ try{ await window.__t.aiWebAsk('search the web for x y'); return 'answered'; }catch(e){ return window.__t.aiErrorText(e); } });
  ck('a server without a search key says so plainly', /Web search is not set up/.test(w4), w4);
+ // set up another device: link and QR carry the address and both keys; the boot hash applies them and clears the address bar
+ const su=await p.evaluate(()=>{ const t=window.__t; t.aiSave({url:'https://srv.example.com/functions/v1/assistant',key:'abcDEF123456xyz',bzSrv:'https://pc.example.ts.net',bzSrvKey:'laptop-key-9876',web:true,on:true}); const link=t.aiSetupLink(); localStorage.removeItem('pesa_ai_v1'); const bad=[t.aiApplySetup('https://x/#pesaai=!!!'),t.aiApplySetup(''),t.aiApplySetup('pesaai='+t.aiB64({u:'http://insecure.example.com',k:'abcdefgh12'})),t.aiApplySetup('pesaai='+t.aiB64({u:'https://a.example.com',k:'short'}))]; const okA=t.aiApplySetup(link), c=t.aiCfg(); return { link:link.indexOf('#pesaai=')>0, bad, okA, c:[c.url,c.key,c.bzSrv,c.bzSrvKey,c.web], qr:(typeof window.__t.nbQrSvg==='function'?window.__t.nbQrSvg(link).indexOf('<svg')===0:'noqr'), def:t.AI_DEFAULT_URL }; });
+ ck('a setup link round trips the address and both keys, and refuses bad ones', su.link&&su.bad.every(x=>x===false)&&su.okA&&su.c[0]==='https://srv.example.com/functions/v1/assistant'&&su.c[1]==='abcDEF123456xyz'&&su.c[2]==='https://pc.example.ts.net'&&su.c[3]==='laptop-key-9876'&&su.c[4]===true, su);
+ ck('the setup link can be shown as a QR code, and the server address is built in', su.qr===true&&/^https:\/\/.+\.supabase\.co\/functions\/v1\/assistant$/.test(su.def), su);
+ const hashLink=await p.evaluate(()=>window.__t.aiSetupLink().split('#')[1]); await p.evaluate(()=>localStorage.removeItem('pesa_ai_v1'));
+ await p.evaluate(h=>{ history.replaceState(null,'',location.pathname+'#'+h); }, hashLink);
+ const bh=await p.evaluate(()=>{ window.__t.aiBootSetup(); const c=window.__t.aiCfg(); return { key:c.key, hash:location.hash }; });
+ ck('opening a setup link applies it and clears the keys from the address bar', bh.key==='abcDEF123456xyz'&&bh.hash==='', bh);
  await p.evaluate(()=>window.__t.aiSave({url:'',key:'',bzSrv:'',bzSrvKey:''}));
  ck('no page errors', errs.length===0, errs);
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
