@@ -20961,7 +20961,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.352';
+var APP_VERSION = '2026.10.353';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21279,6 +21279,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.353', items:[
+    'Blaze can give a weekly or monthly summary, record an expense by voice, show best and quiet customers, check margins, watch refunds and voids by cashier, answer who changed something, write messages to customers, and give an end of day report'
+  ]},
   { v:'2026.10.352', items:[
     'Blaze writes supplier orders (order from my suppliers) and debtor reminders (chase debtors) for you to read and send yourself, and does a stock take by voice (counted 12 bread, 8 milk) that changes stock only after you confirm'
   ]},
@@ -26956,6 +26959,7 @@ function docSuggestions(){
     { text:'Turn on Watch Blaze work and I will show every tap on the screen.', label:'How', say:'how do I watch you work' },
     { text:'Teach me your shop’s own words: when I say coke I mean Coca Cola 500ml.', label:'Teach me', say:'when I say ', fill:true },
     { text:'Ask me for a briefing: good morning, or brief me.', label:'Brief me', say:'brief me' },
+    { text:'Ask for a weekly summary, a margin check or your best customers.', label:'Weekly summary', say:'weekly summary' },
     { text:'I can write your supplier orders and your debtor reminders.', label:'Supplier orders', say:'order from my suppliers' },
     { text:'Count your stock out loud and I will compare it: counted 12 bread, 8 milk.', label:'Stock take', say:'stock take' },
     { text:'I can tell you what to order and what is not selling.', label:'What to order', say:'what should I order' },
@@ -27243,6 +27247,106 @@ function docStockTakeRequest(raw){
     return 'Stock updated for ' + changed.length + ' product(s).'; } };
 }
 
+/* ---- Blaze, more: weekly summary, expenses by voice, best and lapsed customers, margin check, cashier watch, change log, messages to customers ---- */
+function dmQ(raw){ return String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(); }
+function dmCustSales(days){
+  var since = dgDay(-days).getTime(), by = {};
+  (State.sales || []).forEach(function(s){ if(s.type === 'void' || s.refundOf || !s.customerId) return; var t = new Date(s.createdAt).getTime(), r = by[s.customerId] || (by[s.customerId] = { id:s.customerId, name:s.customerName || '', total:0, n:0, last:0 });
+    if(t >= since){ r.total += Number(s.total) || 0; r.n++; } if(t > r.last) r.last = t; if(!r.name) r.name = s.customerName || ''; });
+  return by;
+}
+function docSummaryRequest(raw){
+  var q = dmQ(raw), m = q.match(/^(?:please\s+)?(?:give me |show me |send me |make |write |prepare )?(?:a |my |the )?(weekly|monthly|week|month|owner)(?:ly)? (?:summary|report|review|update|rundown)$|^(?:summary|summarise|summarize|review) (?:of )?(?:the |my |this )?(week|month)$/);
+  if(!m) return null;
+  var mon = /month/.test(q), cur = mon ? dgPeriod('this month') : { a:dgDay(-6), b:dgDay(1), label:'the last 7 days' }, prev = mon ? dgPeriod('last month') : { a:dgDay(-13), b:dgDay(-6) };
+  var A = dgSales(cur.a, cur.b), B = dgSales(prev.a, prev.b), ta = dgSum(A), tb = dgSum(B);
+  var gross = A.reduce(function(x, s){ return x + (s.profit != null ? Number(s.profit) : 0); }, 0), exps = (State.expenses || []).filter(function(e){ var t = new Date(e.createdAt).getTime(); return t >= cur.a.getTime() && t < cur.b.getTime(); }), et = exps.reduce(function(x, e){ return x + (Number(e.amount) || 0); }, 0);
+  var tp = dgTop(A).slice(0, 3), lines = ['Sales: ' + dgMoney(ta) + ' from ' + A.length + ' sale(s), ' + dgPct(ta, tb) + ' on the period before (' + dgMoney(tb) + ').', 'Gross profit on those sales: ' + dgMoney(gross) + '. Expenses recorded: ' + dgMoney(et) + '. Left after expenses: ' + dgMoney(gross - et) + '.'];
+  if(tp.length) lines.push('Top sellers: ' + tp.map(function(r){ return r.name; }).join(', ') + '.');
+  var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; }); if(owe.length) lines.push(owe.length + ' customer(s) owe ' + dgMoney(owe.reduce(function(x, c){ return x + Number(c.balance); }, 0)) + '.');
+  try{ var lo = btLowList().length, ou = btOutList().length; if(lo || ou) lines.push('Stock: ' + ou + ' out, ' + lo + ' low.'); }catch(e){}
+  var rf = A.filter(function(s){ return s.refundOf; }).length; if(rf) lines.push(rf + ' refund or void record(s) in this period.');
+  lines.push('Figures come from the records on this device. Profit is before tax and is not an accounting statement.');
+  return { text:(mon ? 'This month' : 'Your week') + ' in short: ' + dgMoney(ta) + ' in sales.', lines:lines, confirmLabel:'Open to download or print', confirm:function(){ docFetchSheet(mon ? 'Monthly summary' : 'Weekly summary', ['Item', 'Figure'], lines.map(function(l, i){ return ['Line ' + (i + 1), l]; }), 'summary', ''); return 'Here it is. Use Download or Print.'; } };
+}
+function docExpenseRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:record|add|log|capture|enter|book)\s+(?:an?\s+)?expense\s+(?:of\s+)?(?:n\$?|nad\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:n\$|nad|dollars?)?\s*(?:for|on|to)\s+(.{2,80}?)(?:\s+(?:paid |from |by |using )?(?:from |with |by )?(cash|bank|card)(?: drawer)?)?$/i) || t.match(/^(?:please\s+)?(?:i\s+)?(?:paid|spent)\s+(?:n\$?|nad\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:n\$|nad|dollars?)?\s+(?:for|on)\s+(.{2,80}?)(?:\s+(?:from |with |by |using )?(cash|bank|card))?$/i);
+  if(!m) return null;
+  var amt = parseFloat(String(m[1]).replace(',', '.')), what = m[2].trim().replace(/^(the|my)\s+/i, ''), via = (m[3] || '').toLowerCase(), paid = via === 'bank' ? 'Bank' : via === 'card' ? 'Card' : 'Cash drawer';
+  if(!(amt > 0)) return null;
+  var cats = (typeof EXPENSE_CATEGORIES !== 'undefined' ? EXPENSE_CATEGORIES : ['Other']), lw = what.toLowerCase(), cat = (/electric|power|nampower/.test(lw) ? 'Electricity' : /water/.test(lw) ? 'Water' : /rent/.test(lw) ? 'Rent' : /transport|fuel|petrol|diesel|taxi|delivery/.test(lw) ? 'Transport' : /wage|salary|salaries/.test(lw) ? 'Wages' : /airtime|data|internet|wifi/.test(lw) ? 'Airtime/Data' : /repair|maintenance|fix|service/.test(lw) ? 'Maintenance' : /stock|supplier|goods|bread|milk/.test(lw) ? 'Stock purchase' : 'Other'); if(cats.indexOf(cat) < 0) cat = cats[cats.length - 1];
+  var cashier = false; try{ cashier = isCashier(); }catch(e){} if(cashier) return { text:'Only a manager or the owner can record expenses.' };
+  return { text:'Record an expense of ' + dgMoney(amt) + ' for ' + what + ' (' + cat + ', paid from ' + paid.toLowerCase() + ')?', confirmLabel:'Record it', confirm:function(){
+    refs.expenses.doc().set({ category:cat, amount:amt, note:what, paidFrom:paid, ref:'', createdAt:new Date().toISOString() }).then(function(ref){ try{ logAudit('create', 'expense', ref && ref.id, 'Expense ' + dgMoney(amt) + ' (' + cat + ') by voice or chat'); }catch(e){} });
+    return 'Expense recorded.'; } };
+}
+function docCustomerInsightRequest(raw){
+  var q = dmQ(raw);
+  if(/^(?:who are |show |list |find )?(?:my |our |the )?(?:best|top|loyal|biggest|most loyal)(?: \w+)? customers$|^(?:who|which customers?) (?:buys?|spends?) (?:the )?most$/.test(q)){
+    var by = dmCustSales(90), top = Object.keys(by).map(function(k){ return by[k]; }).filter(function(r){ return r.n > 0; }).sort(function(a, b){ return b.total - a.total; }).slice(0, 8);
+    if(!top.length) return { text:'No sales are linked to customers in the last 90 days yet.' };
+    return { text:'Your best customer in the last 90 days is ' + top[0].name + ' with ' + dgMoney(top[0].total) + '.', lines:top.map(function(r, i){ return (i + 1) + '. ' + r.name + ': ' + dgMoney(r.total) + ' in ' + r.n + ' sale(s)'; }) };
+  }
+  if(/^(?:lapsed|inactive|lost|quiet) customers$|^(?:who|which customers?|customers|show|list|find)\b.*\b(?:stopped (?:buying|coming|shopping)|not bought|haven't bought|have not bought|gone quiet|not been in|not come back|not shopped)\b/.test(q)){
+    var all = dmCustSales(3650), cut = dgDay(-30).getTime(), lapsed = Object.keys(all).map(function(k){ return all[k]; }).filter(function(r){ return r.last && r.last < cut && r.n + 0 >= 0; }).sort(function(a, b){ return b.last - a.last; }).slice(0, 15);
+    var cs = lapsed.map(function(r){ return { r:r, c:(State.customers || []).filter(function(c){ return c.id === r.id; })[0] }; }).filter(function(x){ return x.c; });
+    if(!cs.length) return { text:'No customer has gone quiet for 30 days or more.' };
+    return { text:cs.length + ' customer(s) have not bought in over 30 days.', lines:cs.slice(0, 6).map(function(x){ return x.c.name + ': last bought ' + new Date(x.r.last).toISOString().slice(0, 10); }), confirmLabel:'Write a friendly message', confirm:function(){
+      var shop = btShop(), cards = cs.map(function(x){ var nm = String(x.c.name || 'there').split(/\s+/)[0]; return { head:x.c.name, sub:x.c.phone || 'No phone number on file', text:'Hello ' + nm + ', this is ' + shop + '. We have not seen you for a while and we miss you. We would love to serve you again. Thank you!', phone:x.c.phone || '', kind:'customer', id:x.c.id, rows:4 }; });
+      setTimeout(function(){ closeModal(); setTimeout(function(){ dsSheet('Win customers back', 'Read each message, then open it in WhatsApp and tap send there. Only message customers who are happy to hear from you.', cards, null); }, 250); }, 300); return 'Opening the messages.'; } };
+  }
+  return null;
+}
+function docMarginRequest(raw){
+  var q = dmQ(raw); if(!/^(?:please\s+)?(?:check|review|audit|show|list|find)(?: me)?(?: all)?(?: my| our| the)? (?:margins?|prices?|pricing|profit margins?|low margins?|products? (?:with|that have) (?:low|thin|no) (?:margin|profit)s?|products? (?:priced )?(?:below|under) cost)$|^(?:price|margin) (?:check|watch|review)$/.test(q)) return null;
+  var ps = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && !p.demo; }), under = ps.filter(function(p){ return p.sellPrice <= p.costPrice; }), thin = ps.filter(function(p){ return p.sellPrice > p.costPrice && (p.sellPrice - p.costPrice) / p.sellPrice < 0.1; });
+  if(!under.length && !thin.length) return { text:'No product sells at or below cost, and none has a margin under 10%.' };
+  var rows = under.concat(thin).map(function(p){ var mg = (p.sellPrice - p.costPrice) / p.sellPrice * 100; return [p.name, Number(p.costPrice), Number(p.sellPrice), Math.round(mg * 10) / 10 + '%', Math.ceil(p.costPrice * 1.2 * 100) / 100]; });
+  return { text:under.length + ' product(s) sell at or below cost and ' + thin.length + ' have a margin under 10%.', lines:rows.slice(0, 5).map(function(r){ return r[0] + ': cost ' + dgMoney(r[1]) + ', price ' + dgMoney(r[2]) + ' (' + r[3] + ')'; }), confirmLabel:'Open the list', confirm:function(){ docFetchSheet('Margin check', ['Product', 'Cost', 'Price', 'Margin', 'Price at 20% on cost'], rows, 'margin-check', ''); return 'Here is the list. The last column is only a suggestion. Nothing was changed.'; } };
+}
+function docCashierWatchRequest(raw){
+  var q = dmQ(raw); if(!/^(?:please\s+)?(?:cashier|staff|till) (?:watch|check|review|report)$|^(?:check|review|show|who)(?: me)?(?: the| my| our)? (?:refunds?(?: and| or|,)? ?(?:voids?)?|voids?|discounts?|cashiers?)(?: by (?:cashier|staff|person))?(?: this month)?$|^who (?:does|did|has) the most (?:refunds|voids|discounts)$/.test(q)) return null;
+  var since = dgDay(-30).getTime(), by = {};
+  (State.sales || []).forEach(function(s){ if(new Date(s.createdAt).getTime() < since) return; var n = s.cashierName || s.createdBy || 'Unknown', r = by[n] || (by[n] = { n:n, sales:0, refunds:0, voids:0, disc:0 });
+    if(s.type === 'void') r.voids++; else if(s.refundOf) r.refunds++; else { r.sales++; if(s.discount && s.discount.amount) r.disc++; } });
+  var rows = Object.keys(by).map(function(k){ return by[k]; }).filter(function(r){ return r.sales + r.refunds + r.voids > 0; }).sort(function(a, b){ return (b.refunds + b.voids + b.disc) - (a.refunds + a.voids + a.disc); });
+  if(!rows.length) return { text:'No sales are recorded in the last 30 days.' };
+  return { text:'Refunds, voids and discounts by cashier, last 30 days. This only shows counts. A high number is a reason to look, not proof of anything.', lines:rows.slice(0, 8).map(function(r){ var tot = r.sales + r.refunds + r.voids; return r.n + ': ' + r.sales + ' sale(s), ' + r.refunds + ' refund(s), ' + r.voids + ' void(s), ' + r.disc + ' discounted sale(s)'; }) };
+}
+function docChangeLogRequest(raw){
+  var q = dmQ(raw), m = q.match(/^(?:who|what) (?:changed|edited|updated|deleted|removed|touched) (?:the )?(?:price (?:of |for )?|stock (?:of |for )?)?(.{2,60})$/) || q.match(/^(?:show|list|get)(?: me)?(?: the| my)? (?:recent |latest )?(?:changes|change log|activity log|audit log)(?: (?:for|of|on) (.{2,60}))?$/) || q.match(/^(?:what )?(?:changed|happened) (today|yesterday|this week)$/);
+  if(!m) return null;
+  var key = (m[1] || '').trim(), log = (State.auditLog || []).slice(); if(/^(today|yesterday|this week)$/.test(key)){ var d0 = key === 'today' ? dgDay(0) : key === 'yesterday' ? dgDay(-1) : dgDay(-6), d1 = key === 'yesterday' ? dgDay(0) : dgDay(1); log = log.filter(function(e){ var t = new Date(e.createdAt).getTime(); return t >= d0.getTime() && t < d1.getTime(); }); key = ''; }
+  else if(key){ var k = key.toLowerCase(); log = log.filter(function(e){ return String(e.summary || '').toLowerCase().indexOf(k) > -1; }); }
+  if(!log.length) return { text:'I found no changes in the log' + (key ? ' for ' + key : '') + '.' };
+  return { text:log.length + ' change(s) found' + (key ? ' for ' + key : '') + '. The newest is by ' + (log[0].userName || 'System') + '.', lines:log.slice(0, 7).map(function(e){ return String(e.createdAt || '').slice(0, 16).replace('T', ' ') + ', ' + (e.userName || 'System') + ': ' + String(e.summary || e.action || '').slice(0, 90); }) };
+}
+function docCustomerMessageRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:message|whatsapp|text|write to|send(?: a message)? to|tell)\s+(?:all |all my |my |our )?(customers|clients|everyone|best customers|loyal customers)\s+(?:about|saying(?: that)?|that|to say|regarding)\s+(.{3,300})$/i);
+  if(!m) return null;
+  var best = /best|loyal/i.test(m[1]), topic = m[2].trim().replace(/^(?:that\s+)/i, ''), pool = (State.customers || []).filter(function(c){ return c.phone; });
+  if(best){ var by = dmCustSales(90), ids = Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return b.total - a.total; }).slice(0, 10).map(function(r){ return r.id; }); pool = pool.filter(function(c){ return ids.indexOf(c.id) > -1; }); }
+  pool = pool.slice(0, 40); if(!pool.length) return { text:'No customer with a phone number was found to message.' };
+  var shop = btShop(), tp = topic.charAt(0).toUpperCase() + topic.slice(1).replace(/\.$/, '');
+  var cards = pool.map(function(c){ var nm = String(c.name || 'there').split(/\s+/)[0]; return { head:c.name, sub:c.phone, text:'Hello ' + nm + ', this is ' + shop + '. ' + tp + '. Thank you for supporting us!', phone:c.phone, kind:'customer', id:c.id, rows:4 }; });
+  return { text:pool.length + ' message(s) are ready about: ' + topic + '. You send each one yourself.', confirmLabel:'Open the messages', confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ dsSheet('Customer messages', 'Read each message, edit it if you like, then open it in WhatsApp and tap send there. Only message customers who are happy to hear from you. Marketing and privacy rules are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.', cards, null); }, 250); }, 300); return 'Opening the messages.'; } };
+}
+
+function docEndDayRequest(raw){
+  var q = dmQ(raw); if(!/^(?:please\s+)?(?:end of (?:the )?day|close (?:the |my )?(?:day|shop|books)|closing (?:report|summary|time)|day end|how did (?:we|i) do today|today'?s? (?:report|summary|takings)|end[- ]of[- ]day (?:report|summary))$/.test(q)) return null;
+  var td = dgSales(dgDay(0), dgDay(1)).filter(function(s){ return !s.refundOf; }), pay = {}, tot = 0, prof = 0;
+  td.forEach(function(s){ tot += Number(s.total) || 0; prof += Number(s.profit) || 0; salePayParts(s).forEach(function(x){ pay[x.method] = (pay[x.method] || 0) + x.amount; }); });
+  var ex = (State.expenses || []).filter(function(e){ return String(e.createdAt || '').slice(0, 10) === todayKey(); }), et = ex.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0);
+  var lines = ['Sales today: ' + td.length + ', ' + dgMoney(tot) + '. Gross profit: ' + dgMoney(prof) + '.'];
+  var pk = Object.keys(pay).filter(function(k){ return pay[k] > 0; }); if(pk.length) lines.push('By payment: ' + pk.map(function(k){ return k + ' ' + dgMoney(pay[k]); }).join(', ') + '.');
+  lines.push('Expenses recorded today: ' + dgMoney(et) + '.');
+  try{ if(State.till && State.till.current) lines.push('Your till is still open. Count the cash and close it on the Till page.'); }catch(e){}
+  try{ var lo = btLowList().length + btOutList().length; if(lo) lines.push(lo + ' product(s) are low or out. Say: what should I order.'); }catch(e){}
+  var due = docRemindersDue(); if(due.length) lines.push('Open reminders: ' + due.slice(0, 3).map(function(x){ return x.t; }).join('; ') + '.');
+  return { text:'End of day: ' + dgMoney(tot) + ' from ' + td.length + ' sale(s).', lines:lines };
+}
+
 function docActionRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, c, p;
   if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
@@ -27467,6 +27571,14 @@ function docsAiParse(raw){
   var so = docSupplierOrderRequest(t); if(so) return so;
   var dc = docDebtorChaseRequest(t); if(dc) return dc;
   var stk = docStockTakeRequest(t); if(stk) return stk;
+  var sm = docSummaryRequest(t); if(sm) return sm;
+  var ex = docExpenseRequest(t); if(ex) return ex;
+  var ci = docCustomerInsightRequest(t); if(ci) return ci;
+  var mg = docMarginRequest(t); if(mg) return mg;
+  var cw = docCashierWatchRequest(t); if(cw) return cw;
+  var cl = docChangeLogRequest(t); if(cl) return cl;
+  var cm = docCustomerMessageRequest(t); if(cm) return cm;
+  var eod = docEndDayRequest(t); if(eod) return eod;
   var pf = docProfileRequest(t); if(pf) return pf;
   var ft = docFetchRequest(t); if(ft) return ft;
   var ac = docActionRequest(t); if(ac) return ac;
