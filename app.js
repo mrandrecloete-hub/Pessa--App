@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.335';
+var APP_VERSION = '2026.10.336';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,6 +21268,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.336', items:[
+    'Sell many at once: tell Blaze sell 20 products (or sell 20 products by card). It picks that many products that are in stock (demo products first if you have them), puts one of each in the cart and records the sale after you confirm'
+  ]},
   { v:'2026.10.335', items:[
     'Demo stock for testing: tell Blaze add 100 demo products (any number up to 500) and it fills your stock with named (demo) products with prices, low and zero stock and barcodes. Say remove the demo stock to take them out again (manager or owner password). New Demo stock quick button'
   ]},
@@ -26471,6 +26474,31 @@ function docAttachedRequest(q){
   var name = _ai.docName || 'Document';
   return { text:'I opened ' + name + '. You can edit the words yourself' + (aiReady() ? ' or ask Blaze to change it. Blaze reads the first part of a long document.' : '. Turn on Blaze to have it changed for you.'), open:true, run:function(){ openLetterSheet(name, text, '', instr); } };
 }
+/* "sell 20 products": picks that many products that are in stock, puts one of each in the cart and records the sale (cash, or card if you say card) */
+function docSellManyRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').trim();
+  var m = q.match(/^(?:please\s+)?(?:sell|ring up|checkout|make a sale of|do a sale of|record a sale of)\s+(\d{1,3})\s+(?:different\s+|random\s+)?(?:demo\s+|test\s+|real\s+)?(?:products?|items|things)\b(.*)$/);
+  if(!m) return null;
+  var n = Math.max(1, +m[1]), rest = m[2] || '', method = /\bcard\b/.test(rest) ? 'card' : 'cash', onlyDemo = /\b(demo|test)\b/.test(q), onlyReal = /\breal\b/.test(q);
+  var cashier = false; try{ cashier = isCashier(); }catch(e){}
+  if(cashier && !State.till.current) return { text:'Your till is closed. Open it on the Till page first, then ask me again.' };
+  if(State.cart.length) return { text:'Your cart already has items in it. Sell or clear the cart first, then ask me again.' };
+  var all = (State.products || []).filter(function(p){ return p && p.sellPrice > 0 && (p.stockQty == null || p.stockQty >= 1); });
+  var demo = all.filter(function(p){ return p.demo === true; }), real = all.filter(function(p){ return p.demo !== true; });
+  var pool = onlyReal ? real : (onlyDemo || demo.length ? demo : real);
+  if(onlyDemo && !demo.length) return { text:'There is no demo stock yet. Say: add 100 demo products, then ask me again.' };
+  if(!pool.length) return { text:'I found no products that are in stock and have a selling price.' };
+  var pick = pool.slice().sort(function(){ return Math.random() - 0.5; }).slice(0, n), total = 0;
+  pick.forEach(function(p){ total += Number(p.sellPrice) || 0; });
+  var usedDemo = pick.every(function(p){ return p.demo === true; });
+  return { text:'Sell ' + pick.length + ' ' + (usedDemo ? 'demo ' : '') + 'products, one of each, for ' + fmtMoney(total) + ' paid by ' + method + '? This records a real sale and takes them off your stock.' + (pick.length < n ? ' Only ' + pick.length + ' are in stock.' : ''), lines:pick.slice(0, 6).map(function(p){ return p.name + ': ' + fmtMoney(p.sellPrice); }).concat(pick.length > 6 ? ['and ' + (pick.length - 6) + ' more'] : []), confirm:function(){
+    if(State.cart.length) return 'Your cart already has items. Nothing was sold.';
+    pick.forEach(function(p){ addToCart(p.id); });
+    var left = State.cart.length; if(!left) return 'Nothing could be added to the cart. Nothing was sold.';
+    setTimeout(function(){ finalizeSale(method, null); }, 250);
+    return 'Selling ' + left + ' products by ' + method + '.';
+  } };
+}
 /* demo stock for testing: "add 100 demo products", "generate test stock", "remove the demo stock" */
 function docDemoStockRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').trim();
@@ -26577,6 +26605,7 @@ function docsAiParse(raw){
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   var dm = docDemoStockRequest(t); if(dm) return dm;
+  var sl = docSellManyRequest(t); if(sl) return sl;
   var dd = docAttachedRequest(t); if(dd) return dd;
   var stu = docStudioRequest(t);
   if(stu) return stu;
