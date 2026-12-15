@@ -25,7 +25,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('Download receipt is offered', labels.some(l => l === 'Download receipt'));
   ck('Not now is offered', labels.some(l => l === 'Not now'));
   ck('SMS is not in this box', !labels.some(l => /SMS/i.test(l)));
-  ck('six buttons only', labels.length === 6, labels);
+  ck('seven buttons: Preview next to the logo, then the six receipt choices', labels.length === 7 && labels[0] === 'Preview', labels);
   // Email: email channels only
   await p.click('#saleSendBtn'); await p.waitForSelector('#sdRecipient');
   let ch = await channels();

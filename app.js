@@ -9181,7 +9181,7 @@ function offerSaleReceipt(sale, customer){
   };
   if(sale.__fiscal) sale.__fiscal.then(function(r){ if(r && r.record) draft.fiscalKey = r.record.id; });
   var sendKind = sale.paymentMethod === 'credit' ? 'invoice' : 'receipt';
-  var html = '<div class="sheet-head"><h2>'+tr('Sale recorded')+'</h2></div>' +
+  var html = '<div class="sheet-head" style="display:flex;align-items:center;gap:10px;"><h2 style="flex:1;margin:0;">'+tr('Sale recorded')+'</h2><button class="btn btn-ghost" id="salePreviewBtn" type="button" style="flex:0 0 auto;padding:6px 14px;min-height:0;font-weight:800;">'+tr('Preview')+'</button></div>' +
     '<div style="font-size:14px;color:var(--text-muted);margin-bottom:16px;">Total '+fmtMoney(sale.total)+'. Print a receipt for the customer?'+(sale.loyaltyCustomerId && (sale.pointsEarned||sale.pointsRedeemed) ? '<br><b style="color:var(--success);">'+esc(loyaltyNote(sale))+'</b>' : '')+'</div>' +
     '<div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
       '<button class="btn btn-accent btn-block" id="salePrintBtn" type="button">'+tr('Print')+'</button>' +
@@ -9214,6 +9214,15 @@ function offerSaleReceipt(sale, customer){
     btn.disabled = false; btn.textContent = oldLabel;
     if(!doc){ toast('Couldn’t load the PDF engine, check your connection and try again'); return; }
     printPdfDoc(doc); closeModal();
+  });
+  ov.querySelector('#salePreviewBtn').addEventListener('click', async function(){
+    var btn = ov.querySelector('#salePreviewBtn');
+    btn.disabled = true; var oldLabel = btn.textContent; btn.textContent = tr('Preparing…');
+    var ready = await ensureJsPDF();
+    var doc = ready ? buildReceiptPdf(draft) : null;
+    btn.disabled = false; btn.textContent = oldLabel;
+    if(!doc){ toast('Couldn’t load the PDF engine, check your connection and try again'); return; }
+    docPreview(doc, 'Print').then(function(go){ if(go){ sendPdfToPrinter(doc); closeModal(); } });
   });
   var btPrintBtn = ov.querySelector('#saleBtPrintBtn');
   if(btPrintBtn && !btPrintBtn.disabled) btPrintBtn.addEventListener('click', function(){ printReceiptViaBluetooth(draft, btPrintBtn); });
@@ -20951,7 +20960,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.340';
+var APP_VERSION = '2026.10.341';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21269,6 +21278,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.341', items:[
+    'Sale recorded: a Preview button next to the Pesa logo opens the receipt preview so you can confirm before printing. When Blaze makes a sale with Watch Blaze work on, it opens the preview for you to confirm'
+  ]},
   { v:'2026.10.340', items:[
     'Welcome intro: no frame around Blaze (his picture fades into the background), the Pesa name and logo are now above him, and his arm and hand rise up to point at them'
   ]},
@@ -27389,6 +27401,7 @@ function agSellSteps(lines, pay){
     steps.push({ say:'Tapping Charge', find:function(){ return document.getElementById('chargeBtn'); }, click:true, wait:600 });
     steps.push({ say:'Choosing ' + pay, find:function(){ return document.querySelector('[data-pm="' + pay + '"]'); }, click:true, wait:500 });
     steps.push({ say:'Confirming the sale', find:function(){ return document.getElementById('confirmChargeBtn'); }, click:true, wait:900 });
+    steps.push({ say:'Opening the receipt preview for you to confirm', find:function(){ return document.getElementById('salePreviewBtn'); }, click:true, wait:300, look:900 });
   }
   return steps;
 }

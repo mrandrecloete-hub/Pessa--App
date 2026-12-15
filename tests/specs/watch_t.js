@@ -16,6 +16,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  const res=await p.evaluate(()=>{ const S=window.__t.State, last=S.sales.slice().sort((a,b)=>a.createdAt<b.createdAt?1:-1)[0]; return { sold:S.sales.length-window.__sb, items:last&&last.items.map(i=>i.qty).join(), method:last&&last.paymentMethod, cart:S.cart.length, tab:S.tab, ov:!!document.getElementById('agWatchOv') }; });
  ck('captions show each step (Sell, picking, cart, charge, confirm)', [...seen].some(x=>/Opening Sell/.test(x))&&[...seen].some(x=>/^Picking /.test(x))&&[...seen].some(x=>/Opening the cart/.test(x))&&[...seen].some(x=>/Confirming the sale/.test(x)), [...seen]);
  ck('a ring is shown around what Blaze taps', ring);
+ ck('Blaze opens the receipt preview step so the owner can confirm', [...seen].some(x=>/receipt preview/.test(x)), [...seen]);
  ck('the sale was recorded through the real screens, 1 and 2 of two products, cash', res.sold===1&&res.items==='1,2'||res.items==='2,1', res);
  ck('the overlay is gone and the cart is empty afterwards', !res.ov&&res.cart===0, res);
  // stop

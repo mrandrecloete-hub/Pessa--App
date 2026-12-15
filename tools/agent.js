@@ -476,6 +476,7 @@ function agSellSteps(lines, pay){
     steps.push({ say:'Tapping Charge', find:function(){ return document.getElementById('chargeBtn'); }, click:true, wait:600 });
     steps.push({ say:'Choosing ' + pay, find:function(){ return document.querySelector('[data-pm="' + pay + '"]'); }, click:true, wait:500 });
     steps.push({ say:'Confirming the sale', find:function(){ return document.getElementById('confirmChargeBtn'); }, click:true, wait:900 });
+    steps.push({ say:'Opening the receipt preview for you to confirm', find:function(){ return document.getElementById('salePreviewBtn'); }, click:true, wait:300, look:900 });
   }
   return steps;
 }
