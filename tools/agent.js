@@ -484,10 +484,10 @@ function openAgentSheet(){
     out.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
     var stop = out.querySelector('#agStop'), wait = out.querySelector('#agWait'), tk = null;
     function tick(){ if(!wait || !wait.isConnected){ clearInterval(tk); return; } var sec = Math.round((Date.now() - (_ai.t0 || Date.now())) / 1000);
-      wait.textContent = tr(_ai.phase === 'loading' ? 'Getting Blaze ready on this device' : 'Blaze is thinking') + ', ' + sec + ' s' + (sec > 40 ? '. This device is slow, please wait or tap Cancel.' : ''); }
+      wait.textContent = tr(_ai.phase === 'searching' ? 'Searching the web' : _ai.phase === 'loading' ? 'Getting Blaze ready on this device' : 'Blaze is thinking') + ', ' + sec + ' s' + (sec > 40 ? '. This device is slow, please wait or tap Cancel.' : ''); }
     tk = setInterval(tick, 1000); tick();
     if(stop) stop.addEventListener('click', function(){ stop.disabled = true; aiCancel(); });
-    aiAsk(t).then(function(a){
+    ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(t)).then(function(a){
       clearInterval(tk); if(token !== _agent.say) return;
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
       out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +

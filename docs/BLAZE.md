@@ -49,3 +49,13 @@ Blaze today only knows three demo tools. It must be retrained before it calls Pe
 
 ## Tests
 `node tests/ai_t.mjs` (server and the Blaze prompt), `npm test -- blaze` (tools, chat format, on device flow with a pretend model, routing, settings), `node tests/check.js` (tool list sync). Real model speed and answer quality still need to be measured on real devices once the model files are hosted.
+
+## Web search (2026.10.325)
+Blaze can look things up when the owner asks it to search the web, or asks about news, exchange rates, weather, capitals or populations (and the question is not about the shop). Pesa sends only the words of the question (up to 160 characters) to the owner's own Pesa AI server (`action: 'websearch'`, header `x-pesa-key`). The server keeps the search key and returns at most 5 results (title, https link, snippet). Blaze gets them as `<untrusted_web_results>`, without shop tools or shop data, and answers only from them. The sources are listed under the answer with a note that web results can be wrong.
+
+Setup (the owner does this, it cannot be done from the app):
+1. Create a Brave Search API account and key (check the current free limits and prices).
+2. In Supabase set the secrets `PESA_AI_KEY` and `SEARCH_API_KEY`, then `supabase functions deploy assistant --no-verify-jwt`.
+3. In Pesa AI settings enter the server address and access key. The box "Let Blaze look things up on the web" is on by default.
+
+Off when "Never send shop data off this device" is on, when the box is cleared, or when no server address and key are set. Tests: `node tests/ai_t.mjs` (server) and `npm test -- blaze` (app).

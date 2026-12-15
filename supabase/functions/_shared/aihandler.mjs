@@ -225,6 +225,18 @@ function estCost(model, u, prices){
 
 export async function handleAssistant(req, deps){
   if(req.method !== 'POST') return out(405, { error:'post_only' });
+  // web search only (used by Blaze, which writes the answer itself). It needs the access key and a search key, not a model key.
+  if(req.body && req.body.action === 'websearch'){
+    if(!deps.key) return out(503, { error:'not_configured' });
+    if(!same((req.headers || {})['x-pesa-key'], deps.key)) return out(401, { error:'bad_key' });
+    const q = clip(req.body.query, 160).replace(/\s+/g, ' ').trim(); if(q.length < 2) return out(400, { error:'bad_query' });
+    const nowS = deps.now ? deps.now() : Date.now(), hitsS = deps.hits || (deps.hits = []);
+    while(hitsS.length && nowS - hitsS[0] > 3600000) hitsS.shift();
+    if(hitsS.length >= (deps.hourlyLimit || 60)) return out(429, { error:'hourly_limit' });
+    hitsS.push(nowS);
+    const s = await webSearch(q, deps);
+    return s.error ? out(s.error === 'search_not_configured' ? 503 : 502, { error:s.error }) : out(200, { results:s.results });
+  }
   if(!deps.key || (!deps.anthropicKey && !deps.openaiKey && !deps.geminiKey && !deps.localBase)) return out(503, { error:'not_configured' });
   const h = req.headers || {};
   if(!same(h['x-pesa-key'], deps.key)) return out(401, { error:'bad_key' });

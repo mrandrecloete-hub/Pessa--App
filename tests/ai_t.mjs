@@ -66,6 +66,17 @@ r = await post(ask('what is the latest news'), 'k', d2); ok(r.body.notes.some(n 
 reset(text('I think so.'));
 r = await post(ask('what is the latest exchange rate'), 'k', deps()); ok(r.body.notes.some(n => /not checked against current information/.test(n)), 'research without sources says so');
 
+// web search for Blaze: needs the access key and a search key only, no model key, returns only real https links, limited per hour
+const braveFetch = async (u, o) => { calls.push({ u, o }); return { ok:true, status:200, json: async () => ({ web:{ results:[{ title:'VAT in Namibia', url:'https://www.namra.org.na/vat', description:'<b>15</b> percent' }, { title:'bad', url:'javascript:alert(1)', description:'x' }] } }) }; };
+let dw = deps({ anthropicKey:'', searchKey:'SK', fetch:braveFetch, hits:[] });
+reset(); r = await post({ action:'websearch', query:'namibia vat rate' }, 'k', dw);
+ok(r.status === 200 && r.body.results.length === 1 && r.body.results[0].url === 'https://www.namra.org.na/vat' && !/<b>/.test(r.body.results[0].snippet) && !JSON.stringify(r.body).includes('SK'), 'web search works without a model key, drops unsafe links, never shows the key');
+ok((await post({ action:'websearch', query:'x y' }, 'wrong', dw)).status === 401, 'web search needs the access key');
+ok((await post({ action:'websearch', query:'a' }, 'k', dw)).body.error === 'bad_query', 'web search refuses an empty query');
+ok((await post({ action:'websearch', query:'vat' }, 'k', deps({ anthropicKey:'', fetch:braveFetch }))).body.error === 'search_not_configured', 'web search says so when no search key is set');
+let dwl = deps({ anthropicKey:'', searchKey:'SK', fetch:braveFetch, hits:[] }); dwl.hourlyLimit = 1; await post({ action:'websearch', query:'vat' }, 'k', dwl);
+ok((await post({ action:'websearch', query:'vat' }, 'k', dwl)).status === 429, 'web search has an hourly limit');
+
 // limits
 let d3 = deps(); d3.hourlyLimit = 2; reset(text('a'), text('b'), text('c'));
 await post(ask('1'), 'k', d3); await post(ask('2'), 'k', d3); ok((await post(ask('3'), 'k', d3)).status === 429, 'hourly request limit');
