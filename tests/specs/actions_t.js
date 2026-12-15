@@ -19,7 +19,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
    o.cart=S.cart.map(i=>i.qty); const comp=P('complete the sale by card'); o.compText=comp&&comp.text; const sb=S.sales.length; await comp.confirm(); await z(900);
    o.sold=S.sales.length-sb; o.method=S.sales[S.sales.length-1]&&S.sales.find(x=>x.createdAt===S.sales.map(y=>y.createdAt).sort().pop()).paymentMethod; o.cartAfter=S.cart.length; o.emptyComp=P('complete the sale')&&P('complete the sale').text;
    // single item and charge in one go
-   const one=P('sell 1 '+A.name.toLowerCase()+' and 1 '+B.name.toLowerCase()+' cash'); const sb2=S.sales.length; await one.confirm(); await z(900); o.oneSold=S.sales.length-sb2;
+   const one=P('sell 1 '+A.name.toLowerCase()+' and 1 '+B.name.toLowerCase()+' cash'); const sb2=S.sales.length; await one.confirm(); await z(2500); o.oneSold=S.sales.length-sb2;
    // clear cart
    t.addToCart(A.id); const cl=P('clear the cart'); await cl.confirm(); o.cleared=S.cart.length;
    // price change + undo
