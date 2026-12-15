@@ -89,6 +89,12 @@ function docLetterTemplate(kind, name, cust, topic){
     'Please settle it at your earliest convenience. If you have already paid, thank you, and please ignore this letter.', '', 'Kind regards,', me].join('\n');
   return [today, '', 'Dear ' + name + ',', '', topic ? 'I am writing to you about ' + topic.replace(/\.$/, '') + '.' : '', '', 'Kind regards,', me].join('\n');
 }
+function docNoticeTemplate(kind, to, topic){
+  var me = senderIdentity().name, today = fmtDateNice(new Date()), head = kind.toUpperCase(), t = topic.replace(/\.$/, '');
+  var lines = [head, today, '', to ? 'To: ' + to : '', 'From: ' + me, '', t.charAt(0).toUpperCase() + t.slice(1) + '.', '', 'Please contact us if you have any questions.', '', me];
+  if(kind === 'policy') lines.push('', 'This policy is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.');
+  return lines.filter(function(x, i, a){ return !(x === '' && a[i - 1] === ''); }).join('\n');
+}
 function docPdf(text){
   var C = getJsPDF(), doc = newPdfDoc(C, { unit:'mm', format:'a4' }), h = drawDocHeader(doc), y = h.y + 6;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
@@ -103,12 +109,25 @@ function openLetterSheet(title, text, ask){
     '<div class="field"><label>' + tr('Letter') + '</label><textarea id="dlText" rows="14" style="width:100%;">' + esc(text) + '</textarea></div>' +
     '<div id="dlNote" style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + esc(tr('Read it before you send it.')) + '</div>' +
     '<div class="actions"><button class="btn btn-primary" id="dlPdf" type="button">' + tr('Download') + '</button><button class="btn btn-ghost" id="dlPr" type="button">' + tr('Print') + '</button></div>' +
+    (aiReady() ? '<div class="field"><label>' + tr('Ask Blaze to change it') + '</label><input id="dlChg" type="text" autocomplete="off" placeholder="' + esc(tr('For example: make it shorter and more polite')) + '"></div>' +
+      '<div class="actions"><button class="btn btn-ghost" id="dlChgGo" type="button">' + tr('Change it') + '</button><button class="btn btn-ghost" id="dlChgUndo" type="button" style="display:none;">' + tr('Undo the change') + '</button></div>' : '') +
     '<div class="actions">' + (ask && aiReady() ? '<button class="btn btn-ghost" id="dlAi" type="button">' + tr('Write with AI') + '</button>' : '') + '<button class="btn btn-ghost" id="dlX" type="button">' + tr('Close') + '</button></div>');
   var box = ov.querySelector('#dlText'), note = ov.querySelector('#dlNote');
   async function make(){ var ok = await ensureJsPDF(); if(!ok){ toast(tr('Couldn’t load the PDF engine, check your connection and try again')); return null; } return docPdf(box.value); }
   ov.querySelector('#dlPdf').addEventListener('click', async function(){ var d = await make(); if(d){ var ok = await saveGeneratedPdf(d, 'letter-' + todayKey() + '.pdf'); if(ok) toast(tr('Downloaded')); } });
   ov.querySelector('#dlPr').addEventListener('click', async function(){ var d = await make(); if(d) printPdfDoc(d); });
   ov.querySelector('#dlX').addEventListener('click', closeModal);
+  var chg = ov.querySelector('#dlChgGo'), chgIn = ov.querySelector('#dlChg'), chgUndo = ov.querySelector('#dlChgUndo'), prevText = null;
+  if(chg) chg.addEventListener('click', function(){
+    var instr = chgIn.value.trim(); if(!instr){ note.textContent = tr('Tell Blaze what to change first.'); return; }
+    var before = box.value; chg.disabled = true; note.textContent = tr('Changing it, this can take a few minutes on a small computer.');
+    aiAsk('Rewrite the document below with this change: ' + instr.slice(0, 300) + '. Keep every name, amount and date exactly as written. Give only the new document.\n\n' + before.slice(0, 3000)).then(function(a){
+      chg.disabled = false;
+      if(box.value !== before){ note.textContent = tr('You changed the text meanwhile, so it was left as you wrote it.'); return; }
+      prevText = before; box.value = a.text; chgUndo.style.display = ''; chgIn.value = ''; note.textContent = [tr('Changed by AI. Read it again and check the names, amounts and dates.')].concat(a.notes || []).join(' ');
+    }, function(e){ chg.disabled = false; note.textContent = aiErrorText(e); });
+  });
+  if(chgUndo) chgUndo.addEventListener('click', function(){ if(prevText !== null){ box.value = prevText; prevText = null; chgUndo.style.display = 'none'; note.textContent = tr('Change undone.'); } });
   var ai = ov.querySelector('#dlAi');
   if(ai) ai.addEventListener('click', function(){
     var before = box.value; ai.disabled = true; note.textContent = tr('Writing, this can take a few minutes on a small computer.');
@@ -173,6 +192,8 @@ function docsAiParse(raw){
     return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
+  var stu = docStudioRequest(t);
+  if(stu) return stu;
   var goTo = docGoRequest(t.toLowerCase());
   if(goTo) return goTo;
   var stk = docStockImportRequest(t.toLowerCase());
@@ -196,6 +217,14 @@ function docsAiParse(raw){
     return { text:'Open a letter to ' + name + (topic ? ' about ' + topic : '') + '?', confirm:function(){
       setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet('Letter to ' + name, docLetterTemplate('letter', name, who, topic), ask); }, 250); }, 300);
       return 'Opening the letter.';
+    } };
+  }
+  if((m = t.match(re('(notice|announcement|memo|policy)\\s+(?:to\\s+(.+?)\\s+)?(?:about|regarding|on|saying(?:\\s+that)?)\\s+(.+)$')))){
+    var kind2 = m[1].toLowerCase(), to2 = (m[2] || '').trim(), topic2 = m[3].trim(), title2 = kind2.charAt(0).toUpperCase() + kind2.slice(1);
+    var ask2 = 'Write a short, clear ' + kind2 + ' from ' + senderIdentity().name + (to2 ? ' to ' + to2 : '') + ' about: ' + topic2.slice(0, 500) + '. Give only the ' + kind2 + '. Do not invent amounts, dates or rules.';
+    return { text:'Open a ' + kind2 + (to2 ? ' to ' + to2 : '') + ' about ' + topic2 + '?', confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet(title2, docNoticeTemplate(kind2, to2, topic2), ask2); }, 250); }, 300);
+      return 'Opening the ' + kind2 + '.';
     } };
   }
   return null;

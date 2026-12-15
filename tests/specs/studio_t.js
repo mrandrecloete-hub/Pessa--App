@@ -1,0 +1,47 @@
+// Pesa Studio: picture editing on a canvas, price tags and posters, the price list rows, and the assistant's instant rules for them.
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,300):'')); if(!c) fail++; };
+(async()=>{
+ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ const ops=await p.evaluate(()=>{ const t=window.__t; const mk=(w,h,col)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.fillStyle=col||'#808080'; x.fillRect(0,0,w,h); return c; };
+   const px=(c,x,y)=>Array.from(c.getContext('2d').getImageData(x,y,1,1).data);
+   const a=mk(400,200), r=t.stRotate(a,1), cr=t.stCrop(a,1), cw=t.stCrop(a,16/9), rs=t.stResize(mk(2000,1000),800), same=t.stResize(a,1000);
+   const br=t.stAdjust(a,50,0), gr=t.stGray(mk(10,10,'#ff0000')), tx=t.stText(a,'SALE TODAY',12,'white','middle');
+   let changed=0; const d0=a.getContext('2d').getImageData(0,0,400,200).data, d1=tx.getContext('2d').getImageData(0,0,400,200).data; for(let i=0;i<d0.length;i+=4) if(d0[i]!==d1[i]) changed++;
+   const tag=t.stTemplate('tag',{name:'Bread',price:'N$ 25.00',line:'Fresh daily',color:'navy',shop:'Test Shop'}), po=t.stTemplate('poster',{name:'Bread',price:'N$ 25.00',color:'red',shop:'Test Shop',photo:mk(300,300,'#00aa00')});
+   return { rot:[r.width,r.height], crop:[cr.width,cr.height], wide:[cw.width,cw.height], rs:[rs.width,rs.height], same:[same.width,same.height], br:px(br,5,5)[0], gray:px(gr,3,3), changed, tag:[tag.width,tag.height], po:[po.width,po.height], poTop:px(po,540,100), tagBg:px(tag,5,5) }; });
+ ck('rotate swaps the sides', ops.rot[0]===200&&ops.rot[1]===400, ops.rot);
+ ck('crop gives a square and a 16 by 9 shape from the middle', ops.crop[0]===200&&ops.crop[1]===200&&ops.wide[0]===356&&ops.wide[1]===200, [ops.crop,ops.wide]);
+ ck('resize only makes a picture smaller, never larger', ops.rs[0]===800&&ops.rs[1]===400&&ops.same[0]===400, [ops.rs,ops.same]);
+ ck('brightness lifts the pixels and black and white removes the colour', ops.br>128&&ops.gray[0]===ops.gray[1]&&ops.gray[1]===ops.gray[2], [ops.br,ops.gray]);
+ ck('words are drawn on the picture', ops.changed>200, ops.changed);
+ ck('a price tag and a poster come out at their sizes with the chosen colour', ops.tag[0]===1200&&ops.tag[1]===800&&ops.po[0]===1080&&ops.po[1]===1350&&ops.poTop[1]>ops.poTop[0]&&ops.tagBg[2]>ops.tagBg[0], ops);
+ const rules=await p.evaluate(()=>{ const t=window.__t, P=t.State.products[0], nm=P.name, parse=q=>{ const r=t.docsAiParse(q); return r?{text:r.text,open:!!r.open,confirm:!!r.confirm}:null; };
+   return { nm, tag:parse('make a price tag for '+nm), poster:parse('make a poster'), edit:parse('edit a photo'), studio:parse('open the photo editor'), draw:parse('draw a picture of a lion'), how:parse('how do I make a price tag'), list:parse('make a price list'), notice:parse('write a notice about closing early on Friday'), pol:parse('policy about returns'), web:parse('show me pictures of an oryx'), rows:t.stPriceRows().length }; });
+ ck('"make a price tag for <product>" opens the studio with the product and its price', rules.tag&&rules.tag.open&&rules.tag.text.indexOf(rules.nm)>0&&/N\$/.test(rules.tag.text), rules.tag);
+ ck('a poster, the photo editor and "edit a photo" open the studio', rules.poster&&rules.poster.open&&rules.edit&&rules.edit.open&&rules.studio&&rules.studio.open, rules);
+ ck('drawing a new picture is declined honestly and a how question is left alone', rules.draw&&/cannot draw new pictures/.test(rules.draw.text)&&!rules.how, [rules.draw,rules.how]);
+ ck('a price list and a notice ask before opening, and a picture search is not taken', rules.list&&rules.list.confirm&&rules.rows>0&&rules.notice&&rules.notice.confirm&&rules.pol&&rules.pol.confirm&&!rules.web, rules);
+ const tpl=await p.evaluate(()=>{ const t=window.__t; return { n:t.docNoticeTemplate('notice','staff','closing early on Friday'), pol:t.docNoticeTemplate('policy','','returns within 7 days') }; });
+ ck('a notice has the date, from line and topic, and a policy says it is to be confirmed', /NOTICE/.test(tpl.n)&&/To: staff/.test(tpl.n)&&/Closing early on Friday\./.test(tpl.n)&&/to be confirmed with the relevant legal bodies, authorities and entities of Namibia/.test(tpl.pol), tpl);
+ // the sheet itself: open a photo, edit, undo, download
+ await p.evaluate(()=>window.__t.openStudioSheet()); await p.waitForSelector('#stOpen');
+ const png=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=300; c.height=150; const x=c.getContext('2d'); x.fillStyle='#3366cc'; x.fillRect(0,0,300,150); return c.toDataURL('image/png').split(',')[1]; });
+ await p.setInputFiles('#stFile',{name:'shop.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await p.waitForFunction(()=>document.querySelector('#stCv')&&document.querySelector('#stCv').style.display!=='none'&&document.querySelector('#stCv').width===300,null,{timeout:5000}).catch(()=>{});
+ const s1=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height,document.querySelector('#stTools').style.display]; });
+ await p.click('#stRotR'); const s2=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height]; });
+ await p.click('#stUndo'); const s3=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height]; });
+ await p.fill('#stTxt','HELLO'); await p.click('#stAddTxt'); const s4=await p.evaluate(()=>document.querySelector('#stMsg').textContent);
+ ck('a photo opens in the studio and shows the editing tools', s1[0]===300&&s1[1]===150&&s1[2]==='block', s1);
+ ck('rotate then undo brings the picture back', s2[0]===150&&s2[1]===300&&s3[0]===300&&s3[1]===150, [s2,s3]);
+ ck('adding words says so', /Words added/.test(s4), s4);
+ const dl=p.waitForEvent('download',{timeout:5000}).catch(()=>null); await p.click('#stPng'); const d=await dl;
+ ck('the picture can be downloaded', !!d&&/\.png$/.test(d.suggestedFilename()), d&&d.suggestedFilename());
+ await p.click('#stTag'); await p.fill('#stName','Milk'); await p.fill('#stPrice','N$ 19.99');
+ const tg=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height,document.querySelector('#stTools').style.display,document.querySelector('#stTplBox').style.display]; });
+ ck('the price tag form redraws the tag and hides the photo tools', tg[0]===1200&&tg[1]===800&&tg[2]==='none'&&tg[3]==='block', tg);
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?fail+' FAILED':'ALL OK'); process.exit(fail?1:0);
+})();
