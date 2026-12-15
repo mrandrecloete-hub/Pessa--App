@@ -346,6 +346,7 @@ var AGENT_CSS = '<style>' +
   '.ag-ask{display:flex;align-items:center;gap:8px;border-radius:999px;padding:6px 6px 6px 14px;background:rgba(255,255,255,.1);border:1px solid rgba(124,240,196,.4);}' +
   '.ac-dark .ag-ask input#agQ{background:transparent !important;border:0 !important;box-shadow:none !important;}.ag-ask svg.sp{flex:0 0 auto;color:#7CF0C4;}.ag-ask input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#F6FFFA;font:inherit;font-size:15px;padding:9px 2px;}.ag-ask input::placeholder{color:#CDEFE0;opacity:.85;}' +
   '.ag-send{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:0;background:linear-gradient(135deg,#2BD4A0,#14996F);color:#04251C;display:flex;align-items:center;justify-content:center;cursor:pointer;}' +
+  '.ag-note{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#CFF5E4;}.ag-note.rec{background:var(--danger,#d33);color:#fff;}.ag-vrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 0;font-size:12.5px;}' +
   '.ag-mic{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:#CFF5E4;cursor:pointer;}' +
   '.ag-out{margin:12px 0 4px;}.ag-out:empty{margin:0;} .ag-pics{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;} .ag-pics a{display:block;} .ag-pics img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#fff2;display:block;}.ag-out:not(:empty){margin-bottom:24px;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.26);color:#F6FFFA;margin-bottom:8px;}' +
   '.ag-msg.me{background:rgba(43,212,160,.16);border-color:rgba(43,212,160,.4);margin-left:28px;font-weight:600;}.ag-msg .ln{font-size:13px;line-height:1.5;margin-top:5px;color:#E8FBF2;}' +
@@ -421,6 +422,32 @@ function agentLabelCss(){
     '.ag-out .ag-msg.me:before{color:#7CF0C4;content:"' + q(tr('You')) + '";}' +
     '.ag-out .ag-msg.ag-think:before,.ag-out #agWait:before{content:none;display:none;}</style>';
 }
+/* ---- voice: speak a command, hear the answer; voice notes are longer talking sent when you stop ---- */
+function agSpeakOn(){ try{ return JSON.parse(localStorage.getItem(AI_KEY) || '{}').speak === true; }catch(e){ return false; } }
+function agSpeakSupported(){ return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
+function agSpeakStop(){ try{ if(agSpeakSupported()) window.speechSynthesis.cancel(); }catch(e){} }
+function agSpeak(text){
+  if(!agSpeakSupported()) return false;
+  var t = String(text || '').replace(/https?:\/\/\S+/g, '').replace(/[*_#`]+/g, ' ').replace(/\s+/g, ' ').trim(); if(!t) return false;
+  try{
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(t.slice(0, 600)); u.lang = ({af:'af-ZA', de:'de-DE'})[State.settings.language] || 'en-ZA'; u.rate = 1;
+    window.speechSynthesis.speak(u); return true;
+  }catch(e){ return false; }
+}
+/* a voice note: keeps listening through pauses until the button is tapped again, then hands the whole text over */
+function agVoiceNote(btn, done){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR){ toast(tr('Voice is not available in this browser')); return; }
+  if(btn._rec){ try{ btn._rec.stop(); }catch(e){} return; }
+  var rec = new SR(), text = '', stopped = false;
+  rec.lang = ({af:'af-ZA', de:'de-DE'})[State.settings.language] || 'en-ZA'; rec.continuous = true; rec.interimResults = false;
+  btn._rec = rec; btn.classList.add('rec'); btn.textContent = tr('Stop');
+  toast(tr('Recording a voice note. Tap Stop when you are done.'));
+  rec.onresult = function(e){ for(var i = e.resultIndex; i < e.results.length; i++){ if(e.results[i].isFinal) text += ' ' + e.results[i][0].transcript; } };
+  rec.onerror = function(e){ if(e && e.error === 'not-allowed') toast(tr('Allow the microphone to use voice.')); else if(e && e.error !== 'no-speech' && e.error !== 'aborted') toast(tr('Could not hear that. Try again.')); };
+  rec.onend = function(){ btn._rec = null; btn.classList.remove('rec'); btn.textContent = tr('Voice note'); var t = text.replace(/\s+/g, ' ').trim(); if(t) done(t); };
+  try{ rec.start(); }catch(e){ btn._rec = null; btn.classList.remove('rec'); btn.textContent = tr('Voice note'); }
+}
 function openAgentSheet(){
   var notes = agentNotesList().slice(0, 30), on = agentOn(), online = agentOnline();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
@@ -431,6 +458,7 @@ function openAgentSheet(){
     '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('I am') + ' <b>Blaze</b>,<br>' + tr('your Pesa AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div></div></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
+    ((voiceSupported() || agSpeakSupported()) ? '<div class="ag-vrow">' + (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') + (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') + '</div>' : '') +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
     docChoiceHtml(DOC_QUICK) +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3ddc97' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
@@ -471,7 +499,9 @@ function openAgentSheet(){
     if(o) o.addEventListener('click', function(){ go(r); });
     if(r.open){ setTimeout(function(){ go(r); }, 350); }
     try{ out.scrollIntoView({ behavior:'smooth', block:'nearest' }); }catch(e){}
+    agSpeakAfter(r.text);
   }
+  function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
     var r; try{ r = docSmartParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
@@ -490,6 +520,7 @@ function openAgentSheet(){
     ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(t)).then(function(a){
       clearInterval(tk); if(token !== _agent.say) return;
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
+      if(!a.picOnly) agSpeakAfter(a.text); else _agent.byVoice = false;
       if(a.picOnly){ out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
       else out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
@@ -504,7 +535,10 @@ function openAgentSheet(){
   docWireChoices(ov, inp, ask);
   ov.querySelector('#agGo').addEventListener('click', function(){ ask(inp.value); });
   inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(inp.value); } });
-  var mic = ov.querySelector('#agMic'); if(mic) mic.addEventListener('click', function(){ startVoiceSearch(mic, ask); });
+  var mic = ov.querySelector('#agMic'); if(mic) mic.addEventListener('click', function(){ _agent.byVoice = true; startVoiceSearch(mic, ask); });
+  var vn = ov.querySelector('#agNote'); if(vn) vn.addEventListener('click', function(){ agVoiceNote(vn, function(t){ _agent.byVoice = true; ask(t); }); });
+  var spk = ov.querySelector('#agSpeak'); if(spk) spk.addEventListener('change', function(){ aiSave({ speak:spk.checked }); if(!spk.checked) agSpeakStop(); else agSpeak(tr('Blaze will read answers aloud.')); });
+  ov.querySelector('#agClose').addEventListener('click', agSpeakStop);
   ov.querySelectorAll('[data-ag-t]').forEach(function(b){ b.addEventListener('click', function(){ ask(AGENT_TILES[+b.getAttribute('data-ag-t')][2]); }); });
   ov.querySelectorAll('[data-ag-e]').forEach(function(b){ b.addEventListener('click', function(){ var t = AGENT_TRY[+b.getAttribute('data-ag-e')]; inp.value = t; inp.focus(); }); });
   ov.querySelector('#agAi').addEventListener('click', function(){ closeModal(); openAiSettingsSheet(); });
