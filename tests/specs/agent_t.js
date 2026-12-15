@@ -60,6 +60,8 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
   ck('the assistant is a small corner panel: no dark cover, the dashboard behind stays usable', dk.dock&&dk.pe==='none'&&dk.sheetPe==='auto'&&/rgba\(0, 0, 0, 0\)|transparent/.test(dk.bg), dk); }
  { const ord=await p.evaluate(()=>{ const q=document.querySelector('#agQ').closest('.ag-ask'), o=document.querySelector('#agOut'), b=document.querySelector('#agBz'), c=document.querySelector('.ag-choice, .doc-choice, [data-dq]'); const y=e=>e.getBoundingClientRect().top; return { outAfterAsk:y(o)>=y(q), outBeforeBlaze:y(o)<y(b), outBeforeButtons:c?y(o)<=y(c):true }; });
   ck('the answer area sits right under the ask box, above the quick buttons', ord.outAfterAsk&&ord.outBeforeBlaze&&ord.outBeforeButtons, ord); }
+ { await p.fill('#agQ','Hello'); await p.click('#agGo'); await p.waitForFunction(()=>/Blaze, the assistant/.test(document.getElementById('agOut').innerText),null,{timeout:5000}).catch(()=>{}); const lb=await p.evaluate(()=>{ const m=document.querySelectorAll('#agOut .ag-msg'); const c=e=>getComputedStyle(e,'::before').content; return { me:m[0]&&c(m[0]), bz:m[1]&&c(m[1]), h:document.querySelector('.ag-hello').innerText.replace(/\s+/g,' ') }; });
+  ck('your question is labelled You, the answer Blaze, and the page says I am Blaze, your Pesa AI Assistant', /You/.test(lb.me)&&/Blaze/.test(lb.bz)&&/I am Blaze, your Pesa AI Assistant/.test(lb.h), lb); }
  ck('no page errors', errs.length===0); if(errs.length) console.log(errs.slice(0,3));
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
 })();
