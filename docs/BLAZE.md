@@ -138,3 +138,6 @@ Optional. Blaze can speak with a voice from ElevenLabs (the owner chose Veyron, 
 - `speak my end of day when I close the till` switches on a spoken summary after the till is closed (sales, profit, expenses and whether the till balanced); `stop speaking the end of day` switches it off. Off by default; it uses the Blaze voice settings. Spec `books_t`.
 
 The studio voice switch is hidden in the Blaze panel by default (2026.10.363). It shows again only if it is already on, or when `localStorage.pesa_eleven_show` is `1`.
+
+## Blaze out loud on or off (2026.10.364)
+Say `turn on Blaze voice` or `turn off Blaze voice` (also `be quiet`, `stop talking`, `turn off reading answers aloud`). It is the same switch as Read answers aloud in the Blaze panel. A bare `stop` is not taken as quiet. Spec `vswitch_t`.

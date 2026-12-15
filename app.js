@@ -20962,7 +20962,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.363';
+var APP_VERSION = '2026.10.364';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21280,6 +21280,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.364', items:[
+    'Blaze talking out loud is optional: say turn on Blaze voice or turn off Blaze voice (or be quiet). It is the same switch as Read answers aloud in the Blaze panel'
+  ] },
   { v:'2026.10.363', items:[
     'The studio voice switch is hidden in the Blaze panel (it stays on the phone deep male voice)'
   ] },
@@ -27694,6 +27697,18 @@ function blazeTillClosed(variance){
   }, 1500);
 }
 
+/** Blaze reading answers out loud is optional: "turn on Blaze voice", "turn off reading answers aloud", "be quiet" (same switch as the Blaze panel) */
+function docVoiceSwitchRequest(raw){
+  var q = dmQ(raw), on = /^(?:please\s+)?(?:turn on|switch on|enable|start|allow)(?: blaze'?s?)?(?: (?:voice|talking|speaking|reading answers aloud|reading aloud|read answers aloud|read aloud|speak answers|spoken answers|speech))$|^(?:please\s+)?(?:speak|talk|read) (?:to me|out loud|aloud) from now on$/.test(q),
+      off = /^(?:please\s+)?(?:turn off|switch off|disable|stop|no more|mute)(?: blaze'?s?)?(?: (?:voice|talking|speaking|reading answers aloud|reading aloud|read answers aloud|read aloud|speak answers|spoken answers|speech))?$|^(?:please\s+)?(?:be quiet|shut up|stop talking|stop speaking|stop reading|quiet please|silence)$/.test(q);
+  if(!on && !off) return null;
+  if(off && /^(?:stop|no more|mute)$/.test(q)) return null;
+  try{ if(typeof aiSave === 'function') aiSave({ speak:!!on }); }catch(e){}
+  if(off){ try{ if(typeof agSpeakStop === 'function') agSpeakStop(); }catch(e){} return { text:'Okay. I will stay quiet and only write my answers. Say "turn on Blaze voice" or use the Read answers aloud switch in the Blaze panel to hear me again.' }; }
+  try{ if(typeof agSpeak === 'function') agSpeak('I will read my answers out loud.'); }catch(e){}
+  return { text:'Okay. I will read my answers out loud. Say "turn off Blaze voice" to switch it off.' };
+}
+
 function docPlanOpenRequest(raw){
   var q = dmQ(raw);
   if(/^(?:please\s+)?(?:speak|read|say|tell me|give me)(?: me)? (?:my |the )?(?:plan|plan for the day|day plan)(?: (?:when|as soon as|after) i (?:open|start|sign in|log in|come in)(?: pesa| the app)?)?$/.test(q) && /when|as soon|after/.test(q)) return { text:'Each day, a few seconds after you sign in, I will say your plan out loud. Your phone may block speech until you have tapped the screen once. Turn on?', confirmLabel:'Turn on', confirm:function(){ try{ localStorage.setItem('pesa_plan_open_v1', '1'); localStorage.removeItem('pesa_plan_open_day'); }catch(e){} return 'Done. Say: stop speaking my plan to turn it off.'; } };
@@ -27889,6 +27904,7 @@ function appHelpAnswer(q){
 /* returns an assistant reply for a document request, or null when the text is something else */
 function docsAiParse(raw, depth){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m;
+  var vsw = docVoiceSwitchRequest(t); if(vsw) return vsw;
   var msr = docMemorySheetRequest(t); if(msr) return msr;
   var mcr = docMacroRequest(t, depth); if(mcr) return mcr;
   var rda = docReadAloudRequest(t, depth); if(rda) return rda;
