@@ -5,7 +5,7 @@
  * change, send or remove anything. Notes it uses are kept on this device, listed on screen and can be edited or deleted.
  * Wording avoids dashes on purpose. */
 var AI_KEY = 'pesa_ai_v1', AI_MEMKEY = 'pesa_ai_mem_v1', AI_MAX_NOTES = 60, AI_NOTE_DAYS = 180, AI_MAX_ROUNDS = 4, AI_MAX_TOOLS = 8, AI_TOTAL_MS = 70000;
-var _ai = { doc:null, docName:'', ctl:null, busy:false, tools:0 };
+var _ai = { doc:null, docName:'', ctl:null, busy:false, tools:0, phase:'', t0:0, rej:null };
 function aiCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
   var url = String(c.url || '').trim(), key = String(c.key || '').trim(), on = c.on !== false;
@@ -172,7 +172,15 @@ function aiAsk(question){
   if(c.deviceOnly) return Promise.reject(new Error(c.device ? 'device_not_ready' : 'device_only'));
   return aiAskServer(question).then(function(a){ a.via = 'server'; return a; });
 }
-function aiCancel(){ try{ if(_ai.ctl) _ai.ctl.abort(); }catch(e){} _ai.busy = false; }
+function aiCancel(){ try{ if(_ai.ctl) _ai.ctl.abort(); }catch(e){} var r = _ai.rej; _ai.rej = null; if(r) try{ r(); }catch(e){} _ai.busy = false; }
+/* wait for a job but never forever: it ends at the time limit (ms, 0 means no limit) or at once when the owner taps Cancel, even if the model ignores the stop signal */
+function aiRace(job, ms, ctl, why){
+  return new Promise(function(resolve, reject){
+    var t = ms ? setTimeout(function(){ _ai.rej = null; try{ if(ctl) ctl.abort(); }catch(e){} reject(new Error(why || 'timeout')); }, ms) : 0;
+    _ai.rej = function(){ clearTimeout(t); var a = new Error('cancelled'); a.name = 'AbortError'; reject(a); };
+    job.then(function(v){ clearTimeout(t); resolve(v); }, function(e){ clearTimeout(t); reject(e); });
+  });
+}
 function aiErrorText(e){
   var m = String((e && e.message) || e), st = e && e.status;
   if(e && e.name === 'AbortError') return 'Cancelled. Nothing was changed.';
@@ -184,6 +192,7 @@ function aiErrorText(e){
   if(m === 'device_weak') return 'This device is too weak to run Blaze. The normal assistant still works.';
   if(m === 'no_model_address') return 'The Blaze model file address is not set. Open Pesa AI settings.';
   if(m === 'empty_answer') return 'Blaze did not give an answer. Try asking in other words. Nothing was changed.';
+  if(m === 'slow') return 'Blaze took too long on this device, so I stopped it. Nothing was changed. Try a shorter question, or use the buttons below.';
   if(m === 'timeout' || m === 'too_many_steps') return 'That question needed too many steps. Try asking something smaller.';
   return 'I could not reach the AI service just now. The normal assistant still works. Nothing was changed.';
 }

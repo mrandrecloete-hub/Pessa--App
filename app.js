@@ -20976,7 +20976,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.309';
+var APP_VERSION = '2026.10.310';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21294,6 +21294,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.310', items:[
+    'Blaze can no longer get stuck: Cancel always stops it, even when the model does not answer, and an answer that takes more than 2 and a half minutes is stopped with a clear message.',
+    'While Blaze works you now see what it is doing and for how long, for example Blaze is thinking, 12 s, and a note if this device is slow.',
+    'Answers are limited to a shorter length so they finish sooner on a phone.'
+  ] },
   { v:'2026.10.309', items:[
     'The Close button on the preview is easier to read'
   ]},
@@ -25037,7 +25042,7 @@ function localAnswer(raw){
  * change, send or remove anything. Notes it uses are kept on this device, listed on screen and can be edited or deleted.
  * Wording avoids dashes on purpose. */
 var AI_KEY = 'pesa_ai_v1', AI_MEMKEY = 'pesa_ai_mem_v1', AI_MAX_NOTES = 60, AI_NOTE_DAYS = 180, AI_MAX_ROUNDS = 4, AI_MAX_TOOLS = 8, AI_TOTAL_MS = 70000;
-var _ai = { doc:null, docName:'', ctl:null, busy:false, tools:0 };
+var _ai = { doc:null, docName:'', ctl:null, busy:false, tools:0, phase:'', t0:0, rej:null };
 function aiCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
   var url = String(c.url || '').trim(), key = String(c.key || '').trim(), on = c.on !== false;
@@ -25204,7 +25209,15 @@ function aiAsk(question){
   if(c.deviceOnly) return Promise.reject(new Error(c.device ? 'device_not_ready' : 'device_only'));
   return aiAskServer(question).then(function(a){ a.via = 'server'; return a; });
 }
-function aiCancel(){ try{ if(_ai.ctl) _ai.ctl.abort(); }catch(e){} _ai.busy = false; }
+function aiCancel(){ try{ if(_ai.ctl) _ai.ctl.abort(); }catch(e){} var r = _ai.rej; _ai.rej = null; if(r) try{ r(); }catch(e){} _ai.busy = false; }
+/* wait for a job but never forever: it ends at the time limit (ms, 0 means no limit) or at once when the owner taps Cancel, even if the model ignores the stop signal */
+function aiRace(job, ms, ctl, why){
+  return new Promise(function(resolve, reject){
+    var t = ms ? setTimeout(function(){ _ai.rej = null; try{ if(ctl) ctl.abort(); }catch(e){} reject(new Error(why || 'timeout')); }, ms) : 0;
+    _ai.rej = function(){ clearTimeout(t); var a = new Error('cancelled'); a.name = 'AbortError'; reject(a); };
+    job.then(function(v){ clearTimeout(t); resolve(v); }, function(e){ clearTimeout(t); reject(e); });
+  });
+}
 function aiErrorText(e){
   var m = String((e && e.message) || e), st = e && e.status;
   if(e && e.name === 'AbortError') return 'Cancelled. Nothing was changed.';
@@ -25216,6 +25229,7 @@ function aiErrorText(e){
   if(m === 'device_weak') return 'This device is too weak to run Blaze. The normal assistant still works.';
   if(m === 'no_model_address') return 'The Blaze model file address is not set. Open Pesa AI settings.';
   if(m === 'empty_answer') return 'Blaze did not give an answer. Try asking in other words. Nothing was changed.';
+  if(m === 'slow') return 'Blaze took too long on this device, so I stopped it. Nothing was changed. Try a shorter question, or use the buttons below.';
   if(m === 'timeout' || m === 'too_many_steps') return 'That question needed too many steps. Try asking something smaller.';
   return 'I could not reach the AI service just now. The normal assistant still works. Nothing was changed.';
 }
@@ -25316,6 +25330,7 @@ function aiAttachPick(done){
  *
  * The tool list below is generated from supabase/functions/_shared/aihandler.mjs (the server's whitelist). Run
  * node tools/blaze_training/sync_tools.mjs after changing a tool, then python3 tools/embed_block.py BLAZE blaze.js 'anchor'. */
+var BLAZE_THINK_MS = 150000;   // one answer may think for at most 2.5 minutes, then it is stopped
 var BLAZE_SYSTEM = 'You are Blaze, a helpful, friendly assistant built by Björn. Use the provided tools when they help.';
 /*TOOLS:START*/
 var BLAZE_TOOLS = [{"name":"calc","description":"Exact arithmetic. Use it for every sum, percentage, margin or total instead of working numbers out yourself.","parameters":{"type":"object","properties":{"expression":{"type":"string","maxLength":200}},"required":["expression"]}},{"name":"shop_summary","description":"Sales, count of sales and expenses for a period of this shop.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","year"]}},"required":["period"]}},{"name":"find_product","description":"Look up products by name: price, cost and stock.","parameters":{"type":"object","properties":{"query":{"type":"string","maxLength":80}},"required":["query"]}},{"name":"low_stock","description":"Products running low or out of stock.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"customers_owing","description":"Customers who owe money, largest first.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"recall_memory","description":"Search the notes this shop owner asked Pesa to remember.","parameters":{"type":"object","properties":{"query":{"type":"string","maxLength":80}},"required":["query"]}},{"name":"remember","description":"Save a short note the owner asked you to remember. Only when the owner clearly asks. The owner can see and delete notes.","parameters":{"type":"object","properties":{"text":{"type":"string","maxLength":300}},"required":["text"]}},{"name":"analyze_csv","description":"Column totals, averages, minimums and maximums for the CSV or spreadsheet text the owner attached.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"sales_by_period","description":"Sales total, number of sales, average sale and profit estimate for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"top_products","description":"Best selling products by quantity for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["week","month","year"]}},"required":["period"]}},{"name":"sales_by_staff","description":"Sales per staff member for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"payment_methods","description":"Sales split by cash, card, wallet and credit for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"stock_value","description":"Value of all stock at cost and at selling price.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"stock_variances","description":"Expected stock against counted stock, in units, cost and cash value.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"out_of_stock","description":"Products that are out of stock.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"slow_movers","description":"Products in stock that did not sell in the last 30 days.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"supplier_balances","description":"What the shop still owes each supplier.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"supplier_reconciliation","description":"Supplier checks: statement difference, goods not invoiced, price differences.","parameters":{"type":"object","properties":{"supplier":{"type":"string","maxLength":80}},"required":[]}},{"name":"reconciliation_status","description":"Overall reconciliation status this month: stock, suppliers, cash and expenses.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"customer_history","description":"One customer: balance owed, number of purchases, total bought, last purchase.","parameters":{"type":"object","properties":{"query":{"type":"string","maxLength":80}},"required":["query"]}},{"name":"expenses_summary","description":"Expenses total and biggest categories for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"till_status","description":"The open till: cash, card, wallet and credit taken so far.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"refunds_summary","description":"Refunds and voided sales for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"vat_summary","description":"VAT collected, VAT paid and net VAT for a period. A record, not tax advice.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["month","last_month","year"]}},"required":["period"]}},{"name":"profit_and_loss","description":"Profit and loss from the books: revenue, cost of sales, expenses, net result.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["month","last_month","year"]}},"required":["period"]}},{"name":"forecast","description":"Estimated sales for the next 7 days.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"compare_periods","description":"Sales this period against the one before.","parameters":{"type":"object","properties":{"kind":{"type":"string","enum":["week","month"]}},"required":["kind"]}},{"name":"unusual_days","description":"Days with unusually high or low sales.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"alerts_and_notes","description":"Recent notes and warnings from the Pesa assistant. They are signs to check, not proof.","parameters":{"type":"object","properties":{},"required":[]}}];
@@ -25617,7 +25632,8 @@ function blazeDeviceAsk(question){
   function step(w){
     if(Date.now() - t0 > AI_TOTAL_MS * 2) return Promise.reject(new Error('timeout'));
     if(++rounds > AI_MAX_ROUNDS) return Promise.reject(new Error('too_many_steps'));
-    return w.createCompletion({ prompt:blazePrompt(BLAZE_SYSTEM, tools, turns), max_tokens:500, temperature:0.2, top_p:0.9, stop:['<|im_end|>'], abortSignal:ctl ? ctl.signal : undefined }).then(function(res){
+    _ai.phase = 'thinking'; _ai.t0 = Date.now();
+    return aiRace(w.createCompletion({ prompt:blazePrompt(BLAZE_SYSTEM, tools, turns), max_tokens:350, temperature:0.2, top_p:0.9, stop:['<|im_end|>'], abortSignal:ctl ? ctl.signal : undefined }), BLAZE_THINK_MS, ctl, 'slow').then(function(res){
       var raw = (res && res.choices && res.choices[0] && res.choices[0].text) || '', r = blazeParse(raw);
       if(!r.calls.length) return r.text;
       turns.push({ role:'assistant', content:r.text, calls:r.calls });
@@ -25629,14 +25645,15 @@ function blazeDeviceAsk(question){
       return Promise.all(jobs).then(function(outs){ outs.forEach(function(t){ turns.push({ role:'tool', content:t }); }); return step(w); });
     });
   }
-  return blazeLoad().then(step).then(function(text){
+  _ai.phase = 'loading'; _ai.t0 = Date.now();
+  return aiRace(blazeLoad().then(step), 0, ctl).then(function(text){
     _ai.busy = false; _ai.ctl = null;
     if(!String(text || '').trim()) throw new Error('empty_answer');
     var notes = [], odd = aiUnverifiedAmounts(text, known);
     if(odd.length) notes.push('Check these amounts yourself, they did not come from your records or the calculator: ' + odd.slice(0, 4).join(', ') + '.');
     try{ logAudit('ai', 'assistant', null, 'AI answer on this device by Blaze, tools ' + used.join(',')); }catch(e){}
     return { text:String(text).trim(), lines:[], notes:notes, trace:{ model:'blaze', where:'device' }, via:'device' };
-  }, function(e){ _ai.busy = false; _ai.ctl = null; if(ctl && ctl.signal.aborted){ var a = new Error('cancelled'); a.name = 'AbortError'; throw a; } throw e; });
+  }, function(e){ _ai.busy = false; _ai.ctl = null; if(ctl && ctl.signal.aborted && !(e && e.message === 'slow')){ var a = new Error('cancelled'); a.name = 'AbortError'; throw a; } throw e; });
 }
 /* the small label under an answer */
 function aiViaLabel(a){
@@ -26442,14 +26459,18 @@ function openAgentSheet(){
   }
   function askAi(t){
     var token = ++_agent.say;
-    out.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
-    var stop = out.querySelector('#agStop'); if(stop) stop.addEventListener('click', function(){ aiCancel(); });
+    out.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
+    var stop = out.querySelector('#agStop'), wait = out.querySelector('#agWait'), tk = null;
+    function tick(){ if(!wait || !wait.isConnected){ clearInterval(tk); return; } var sec = Math.round((Date.now() - (_ai.t0 || Date.now())) / 1000);
+      wait.textContent = tr(_ai.phase === 'loading' ? 'Getting Blaze ready on this device' : 'Blaze is thinking') + ', ' + sec + ' s' + (sec > 40 ? '. This device is slow, please wait or tap Cancel.' : ''); }
+    tk = setInterval(tick, 1000); tick();
+    if(stop) stop.addEventListener('click', function(){ stop.disabled = true; aiCancel(); });
     aiAsk(t).then(function(a){
-      if(token !== _agent.say) return;
+      clearInterval(tk); if(token !== _agent.say) return;
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
       out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
-    }, function(e){ if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
+    }, function(e){ clearInterval(tk); if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
   }
   docWireChoices(ov, inp, ask);
   ov.querySelector('#agGo').addEventListener('click', function(){ ask(inp.value); });

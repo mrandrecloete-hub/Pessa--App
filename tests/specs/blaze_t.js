@@ -92,6 +92,12 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  // cancel
  const a4=await p.evaluate(async()=>{ window.__bzWait=5000; window.__bzScript=['late']; const pr=window.__t.aiAsk('slow question'); setTimeout(()=>window.__t.aiCancel(),150); try{ await pr; return 'finished'; }catch(e){ return e.name; } finally{ window.__bzWait=0; } });
  ck('Cancel stops an answer on the device', a4==='AbortError', a4);
+ // a model that ignores the stop signal must still be stopped by Cancel, and a stuck answer must end at the time limit
+ const a4b=await p.evaluate(async()=>{ const W=window.__blazeLib.Wllama.prototype, old=W.createCompletion; W.createCompletion=function(){ return new Promise(()=>{}); };
+   try{ const t0=Date.now(); const pr=window.__t.aiAsk('stuck question'); setTimeout(()=>window.__t.aiCancel(),200); let n; try{ await pr; n='finished'; }catch(e){ n=e.name; } return {n,ms:Date.now()-t0,phase:window.__t.aiErrorText({name:'AbortError'})}; } finally{ W.createCompletion=old; } });
+ ck('Cancel works even when the model never answers or stops', a4b.n==='AbortError'&&a4b.ms<3000, a4b);
+ const a4c=await p.evaluate(async()=>{ const ctl=new AbortController(); let m; try{ await window.__t.aiRace(new Promise(()=>{}),60,ctl,'slow'); m='finished'; }catch(e){ m=e.message; } return {m,aborted:ctl.signal.aborted,text:window.__t.aiErrorText(new Error('slow'))}; });
+ ck('a stuck answer ends at the time limit with a plain message', a4c.m==='slow'&&a4c.aborted&&/too long on this device/.test(a4c.text), a4c);
  // never send shop data off the device
  await p.evaluate(()=>window.__t.aiSave({device:false,deviceOnly:true,url:'https://example.supabase.co/functions/v1/assistant',key:'12345678901'}));
  const a5=await p.evaluate(async()=>{ window.__fetchCalls=[]; try{ await window.__t.aiAsk('anything'); return 'answered'; }catch(e){ return {m:e.message,t:window.__t.aiErrorText(e),ready:window.__t.aiReady(),f:window.__fetchCalls.length}; } });
