@@ -120,6 +120,22 @@ function docAttachedRequest(q){
   var name = _ai.docName || 'Document';
   return { text:'I opened ' + name + '. You can edit the words yourself' + (aiReady() ? ' or ask Blaze to change it. Blaze reads the first part of a long document.' : '. Turn on Blaze to have it changed for you.'), open:true, run:function(){ openLetterSheet(name, text, '', instr); } };
 }
+/* demo stock for testing: "add 100 demo products", "generate test stock", "remove the demo stock" */
+function docDemoStockRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').trim();
+  if(!/\b(demo|dummy|sample|test|fake)\b/.test(q) || !/\b(stock|products?|items|inventory)\b/.test(q)) return null;
+  if(/^(how|where|what|why|can i|explain|is|are)\b/.test(q)) return null;
+  var have = (typeof shopDemoItems === 'function') ? shopDemoItems().length : 0;
+  if(/\b(remove|delete|clear|clean|wipe|erase|get rid of)\b/.test(q)){
+    if(!have) return { text:'There is no demo stock to remove.' };
+    return { text:'Removing ' + have + ' demo products needs a manager or owner password and a reason. Open the approval?', open:true, run:function(){ shopDemoRemove(); } };
+  }
+  if(!/\b(add|generate|make|create|load|put|import|fill|give me|need|want|build|populate)\b/.test(q)) return null;
+  var m = q.match(/\b(\d{1,3})\b/), n = m ? Math.max(1, Math.min(500, +m[1])) : 100;
+  return { text:'Add ' + n + ' demo products to your stock? They are named (demo), have prices, stock levels (some low, some at zero) and barcodes starting with 999, and you can remove them in one go. Your real stock is not touched.' + (have ? ' ' + have + ' demo products are already there and are kept.' : ''), confirm:function(){
+    return shopDemoAdd(n).then(function(k){ return k ? k + ' demo products added. Open Products to see them. To remove them say: remove the demo stock.' : 'Those demo products are already in your stock.'; });
+  } };
+}
 function openLetterSheet(title, text, ask, instr){
   var ov = openSheet('<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' +
     '<div class="field"><label>' + tr('Letter') + '</label><textarea id="dlText" rows="14" style="width:100%;">' + esc(text) + '</textarea></div>' +
@@ -209,6 +225,7 @@ function docsAiParse(raw){
     return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
+  var dm = docDemoStockRequest(t); if(dm) return dm;
   var dd = docAttachedRequest(t); if(dd) return dd;
   var stu = docStudioRequest(t);
   if(stu) return stu;
@@ -337,7 +354,7 @@ function docStockImportRequest(q){
 /* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
 var DOC_QUICK = [
   ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
-  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Demo stock', 'add 100 demo products'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
 ];
 function docChoiceHtml(list){
   return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';

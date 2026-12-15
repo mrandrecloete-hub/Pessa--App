@@ -20950,7 +20950,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.334';
+var APP_VERSION = '2026.10.335';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21268,6 +21268,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.335', items:[
+    'Demo stock for testing: tell Blaze add 100 demo products (any number up to 500) and it fills your stock with named (demo) products with prices, low and zero stock and barcodes. Say remove the demo stock to take them out again (manager or owner password). New Demo stock quick button'
+  ]},
   { v:'2026.10.334', items:[
     'A paperclip button now sits in the question box to attach a Word, text or CSV file'
   ]},
@@ -26468,6 +26471,22 @@ function docAttachedRequest(q){
   var name = _ai.docName || 'Document';
   return { text:'I opened ' + name + '. You can edit the words yourself' + (aiReady() ? ' or ask Blaze to change it. Blaze reads the first part of a long document.' : '. Turn on Blaze to have it changed for you.'), open:true, run:function(){ openLetterSheet(name, text, '', instr); } };
 }
+/* demo stock for testing: "add 100 demo products", "generate test stock", "remove the demo stock" */
+function docDemoStockRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').trim();
+  if(!/\b(demo|dummy|sample|test|fake)\b/.test(q) || !/\b(stock|products?|items|inventory)\b/.test(q)) return null;
+  if(/^(how|where|what|why|can i|explain|is|are)\b/.test(q)) return null;
+  var have = (typeof shopDemoItems === 'function') ? shopDemoItems().length : 0;
+  if(/\b(remove|delete|clear|clean|wipe|erase|get rid of)\b/.test(q)){
+    if(!have) return { text:'There is no demo stock to remove.' };
+    return { text:'Removing ' + have + ' demo products needs a manager or owner password and a reason. Open the approval?', open:true, run:function(){ shopDemoRemove(); } };
+  }
+  if(!/\b(add|generate|make|create|load|put|import|fill|give me|need|want|build|populate)\b/.test(q)) return null;
+  var m = q.match(/\b(\d{1,3})\b/), n = m ? Math.max(1, Math.min(500, +m[1])) : 100;
+  return { text:'Add ' + n + ' demo products to your stock? They are named (demo), have prices, stock levels (some low, some at zero) and barcodes starting with 999, and you can remove them in one go. Your real stock is not touched.' + (have ? ' ' + have + ' demo products are already there and are kept.' : ''), confirm:function(){
+    return shopDemoAdd(n).then(function(k){ return k ? k + ' demo products added. Open Products to see them. To remove them say: remove the demo stock.' : 'Those demo products are already in your stock.'; });
+  } };
+}
 function openLetterSheet(title, text, ask, instr){
   var ov = openSheet('<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' +
     '<div class="field"><label>' + tr('Letter') + '</label><textarea id="dlText" rows="14" style="width:100%;">' + esc(text) + '</textarea></div>' +
@@ -26557,6 +26576,7 @@ function docsAiParse(raw){
     return { text:'I do not have an age like a person does. I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   if(/^(hey\s+|hi\s+)?(blaze[\s,]+)?(who are you|what is your name|what's your name|who (made|built|created) you|what are you)(\s+blaze)?$/i.test(t))
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
+  var dm = docDemoStockRequest(t); if(dm) return dm;
   var dd = docAttachedRequest(t); if(dd) return dd;
   var stu = docStudioRequest(t);
   if(stu) return stu;
@@ -26685,7 +26705,7 @@ function docStockImportRequest(q){
 /* each choice is [label, what to ask, true when the owner still has to type a name or amount] */
 var DOC_QUICK = [
   ['Today’s sales', 'how much did I sell today?'], ['Who owes me', 'who owes me?'], ['Sales report', 'report for this month'],
-  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
+  ['Make a quote', 'make a quote'], ['Import my stock', 'import my stock'], ['Demo stock', 'add 100 demo products'], ['Add an expense', 'add expense ', true], ['Refund a sale', 'how do i do a refund'], ['Team', 'take me to team']
 ];
 function docChoiceHtml(list){
   return '<div class="ag-btns ag-choices">' + (list || []).map(function(c){ return '<button type="button" class="btn btn-ghost" data-ag-c="' + esc(c[1]) + '" data-ag-fill="' + (c[2] ? 1 : 0) + '">' + esc(tr(c[0])) + '</button>'; }).join('') + '</div>';
@@ -27795,15 +27815,27 @@ var SHOP_DEMO = [
   ['Potato Chips 125g', 'Snacks', 12.99, 8, 45, 'pack'], ['Chocolate Bar 80g', 'Snacks', 14.99, 10, 40, 'bar'], ['Biltong 200g', 'Meat', 89.99, 70, 8, 'pack'], ['Boerewors 1kg', 'Meat', 99.99, 78, 6, 'pack']
 ];
 function shopDemoItems(){ return (State.products || []).filter(function(p){ return p && p.demo === true; }); }
-function shopDemoAdd(){
+/* n demo products: the 24 above first, then the same goods in other brands and sizes with steady, repeatable prices and stock (some low, some at zero) so every screen has something to show */
+var SHOP_DEMO_BRANDS = ['Value', 'Premium', 'Fresh', 'Family', 'Gold', 'Basic', 'Select', 'Farm', 'Daily', 'Royal'];
+function shopDemoList(n){
+  n = Math.max(1, Math.min(500, Math.round(n || SHOP_DEMO.length)));
+  var out = [];
+  for(var i = 0; i < n; i++){
+    var d = SHOP_DEMO[i % SHOP_DEMO.length], round = Math.floor(i / SHOP_DEMO.length), name = d[0], sell = d[2], cost = d[3], qty = d[4];
+    if(round){ var f = 1 + ((i * 7) % 9 - 4) / 40 + round * 0.03; name = SHOP_DEMO_BRANDS[(round - 1) % SHOP_DEMO_BRANDS.length] + ' ' + d[0] + (round > SHOP_DEMO_BRANDS.length ? ' ' + Math.ceil(round / SHOP_DEMO_BRANDS.length) : ''); sell = Math.round(d[2] * f * 100) / 100; cost = Math.round(d[3] * f * 100) / 100; qty = (i * 13) % 11 === 0 ? 0 : (i * 17) % 11 === 0 ? 3 : 8 + (i * 29) % 70; }
+    out.push({ id:'demo-shop-' + (i + 1), d:[name, d[1], sell, cost, qty, d[5]], code:'999' + String(1000000000 + i + 1).slice(-10) });
+  }
+  return out;
+}
+function shopDemoAdd(n){
   var have = {}; shopDemoItems().forEach(function(p){ have[p.id] = 1; });
   var now = new Date().toISOString(), list = [];
-  SHOP_DEMO.forEach(function(d, i){
-    var id = 'demo-shop-' + (i + 1); if(have[id]) return;
-    list.push({ id:id, data:{ name:d[0] + ' (demo)', category:d[1], unit:d[5], sellPrice:d[2], costPrice:d[3], stockQty:d[4], lowStock:5, demo:true, createdAt:now, updatedAt:now } });
+  shopDemoList(n).forEach(function(x){
+    if(have[x.id]) return; var d = x.d;
+    list.push({ id:x.id, data:{ name:d[0] + ' (demo)', category:d[1], unit:d[5], sellPrice:d[2], costPrice:d[3], stockQty:d[4], lowStock:5, barcode:x.code, demo:true, createdAt:now, updatedAt:now } });
   });
   if(!list.length) return Promise.resolve(0);
-  return refs.products.setMany(list).then(function(){ try{ logAudit('create', 'product', 'demo', 'Added ' + list.length + ' demo products for Pesa Shop'); }catch(e){} return list.length; });
+  return refs.products.setMany(list).then(function(){ try{ logAudit('create', 'product', 'demo', 'Added ' + list.length + ' demo products for testing'); }catch(e){} return list.length; });
 }
 function shopDemoRemoveNow(){
   var ids = shopDemoItems().map(function(p){ return p.id; });

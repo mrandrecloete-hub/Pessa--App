@@ -440,15 +440,27 @@ var SHOP_DEMO = [
   ['Potato Chips 125g', 'Snacks', 12.99, 8, 45, 'pack'], ['Chocolate Bar 80g', 'Snacks', 14.99, 10, 40, 'bar'], ['Biltong 200g', 'Meat', 89.99, 70, 8, 'pack'], ['Boerewors 1kg', 'Meat', 99.99, 78, 6, 'pack']
 ];
 function shopDemoItems(){ return (State.products || []).filter(function(p){ return p && p.demo === true; }); }
-function shopDemoAdd(){
+/* n demo products: the 24 above first, then the same goods in other brands and sizes with steady, repeatable prices and stock (some low, some at zero) so every screen has something to show */
+var SHOP_DEMO_BRANDS = ['Value', 'Premium', 'Fresh', 'Family', 'Gold', 'Basic', 'Select', 'Farm', 'Daily', 'Royal'];
+function shopDemoList(n){
+  n = Math.max(1, Math.min(500, Math.round(n || SHOP_DEMO.length)));
+  var out = [];
+  for(var i = 0; i < n; i++){
+    var d = SHOP_DEMO[i % SHOP_DEMO.length], round = Math.floor(i / SHOP_DEMO.length), name = d[0], sell = d[2], cost = d[3], qty = d[4];
+    if(round){ var f = 1 + ((i * 7) % 9 - 4) / 40 + round * 0.03; name = SHOP_DEMO_BRANDS[(round - 1) % SHOP_DEMO_BRANDS.length] + ' ' + d[0] + (round > SHOP_DEMO_BRANDS.length ? ' ' + Math.ceil(round / SHOP_DEMO_BRANDS.length) : ''); sell = Math.round(d[2] * f * 100) / 100; cost = Math.round(d[3] * f * 100) / 100; qty = (i * 13) % 11 === 0 ? 0 : (i * 17) % 11 === 0 ? 3 : 8 + (i * 29) % 70; }
+    out.push({ id:'demo-shop-' + (i + 1), d:[name, d[1], sell, cost, qty, d[5]], code:'999' + String(1000000000 + i + 1).slice(-10) });
+  }
+  return out;
+}
+function shopDemoAdd(n){
   var have = {}; shopDemoItems().forEach(function(p){ have[p.id] = 1; });
   var now = new Date().toISOString(), list = [];
-  SHOP_DEMO.forEach(function(d, i){
-    var id = 'demo-shop-' + (i + 1); if(have[id]) return;
-    list.push({ id:id, data:{ name:d[0] + ' (demo)', category:d[1], unit:d[5], sellPrice:d[2], costPrice:d[3], stockQty:d[4], lowStock:5, demo:true, createdAt:now, updatedAt:now } });
+  shopDemoList(n).forEach(function(x){
+    if(have[x.id]) return; var d = x.d;
+    list.push({ id:x.id, data:{ name:d[0] + ' (demo)', category:d[1], unit:d[5], sellPrice:d[2], costPrice:d[3], stockQty:d[4], lowStock:5, barcode:x.code, demo:true, createdAt:now, updatedAt:now } });
   });
   if(!list.length) return Promise.resolve(0);
-  return refs.products.setMany(list).then(function(){ try{ logAudit('create', 'product', 'demo', 'Added ' + list.length + ' demo products for Pesa Shop'); }catch(e){} return list.length; });
+  return refs.products.setMany(list).then(function(){ try{ logAudit('create', 'product', 'demo', 'Added ' + list.length + ' demo products for testing'); }catch(e){} return list.length; });
 }
 function shopDemoRemoveNow(){
   var ids = shopDemoItems().map(function(p){ return p.id; });
