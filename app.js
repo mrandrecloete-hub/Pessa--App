@@ -20961,7 +20961,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.348';
+var APP_VERSION = '2026.10.349';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21279,6 +21279,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.349', items:[
+    'Blaze grows: a daily briefing (good morning, brief me), compare this week with last week, top sellers, what should I order, slow moving stock, and reminders (remind me to order bread tomorrow) that he brings up himself when you talk to him'
+  ]},
   { v:'2026.10.348', items:[
     'Ad Maker: add your own picture and name to the adverts (kept on this device), ask Blaze to rewrite the caption, and make a silent slideshow video of the app screens (3, 5 or 8 screens)'
   ]},
@@ -26817,7 +26820,7 @@ function docFetchSheet(title, head, rows, fname, kind){
   ov.querySelector('#dfPdf').addEventListener('click', async function(){ var d = await make(); if(d){ var ok = await saveGeneratedPdf(d, fname + '-' + todayKey() + '.pdf'); if(ok) toast(tr('Downloaded')); } });
   ov.querySelector('#dfPr').addEventListener('click', async function(){ var d = await make(); if(d) printPdfDoc(d); });
   ov.querySelector('#dfX').addEventListener('click', closeModal);
-  try{ var _pr = pcRows(kind, rows), _ck = ov.querySelector('#dfChecks'); _ck.innerHTML = pcHtml(_pr, 'Checked by Blaze'); if(_pr.some(function(x){ return x.level === 'fail'; })) ov.querySelector('#dfCsv').textContent = tr('Download anyway (CSV)'); }catch(e){}
+  try{ var _pr = pcRows(kind, rows), _ck = ov.querySelector('#dfChecks'); if(!_pr.length){ _ck.style.display = 'none'; } else _ck.innerHTML = pcHtml(_pr, 'Checked by Blaze'); if(_pr.some(function(x){ return x.level === 'fail'; })) ov.querySelector('#dfCsv').textContent = tr('Download anyway (CSV)'); }catch(e){}
   return ov;
 }
 function docFetchRequest(raw){
@@ -26868,8 +26871,8 @@ function docFetchRequest(raw){
 
 /* ---- Blaze learns: facts, product nicknames, corrections and the questions it could not answer. This is memory, not new model weights. ---- */
 var _dlLastQ = '';
-function dlMem(){ var m = (State.settings && State.settings.blazeMem) || {}; return { facts:(m.facts || []).slice(), alias:Object.assign({}, m.alias || {}), unknown:(m.unknown || []).slice(), fixes:(m.fixes || []).slice() }; }
-function dlSave(m){ m.facts = m.facts.slice(-60); m.unknown = m.unknown.slice(-100); m.fixes = m.fixes.slice(-60); State.settings = Object.assign({}, State.settings, { blazeMem:m }); try{ refs.settings.set(State.settings); }catch(e){} }
+function dlMem(){ var m = (State.settings && State.settings.blazeMem) || {}; return { facts:(m.facts || []).slice(), alias:Object.assign({}, m.alias || {}), unknown:(m.unknown || []).slice(), fixes:(m.fixes || []).slice(), todo:(m.todo || []).slice() }; }
+function dlSave(m){ m.facts = m.facts.slice(-60); m.unknown = m.unknown.slice(-100); m.fixes = m.fixes.slice(-60); m.todo = (m.todo || []).slice(-80); State.settings = Object.assign({}, State.settings, { blazeMem:m }); try{ refs.settings.set(State.settings); }catch(e){} }
 function dlNorm(q){ return String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 /** "when I say coke I mean Coca Cola 500ml": swap the nickname for the product name before Blaze reads the line */
 function docApplyAlias(t){
@@ -26925,6 +26928,7 @@ function docLearnPrefix(){
 function docSuggestions(){
   var out = [], money = function(x){ return fmtMoney(Number(x) || 0); };
   try{
+    var dueR = docRemindersDue(); if(dueR.length) out.push({ text:'Reminder: ' + dueR[0].t + (dueR.length > 1 ? ' and ' + (dueR.length - 1) + ' more' : ''), label:'My reminders', say:'my reminders' });
     var low = (State.products || []).filter(function(p){ var q = Number(p.stockQty) || 0; return p.lowStock != null ? q <= Number(p.lowStock) : q <= (Number(State.settings.lowStockDefault) || 5); });
     if(low.length) out.push({ text:low.length + ' product(s) are low on stock. I can list them for you.', label:'Low stock', say:'get the low stock list' });
     var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; });
@@ -26942,6 +26946,9 @@ function docSuggestions(){
     { text:'I can sell many products in one go, for example: sell 20 products.', label:'Try it', say:'sell 20 products' },
     { text:'Turn on Watch Blaze work and I will show every tap on the screen.', label:'How', say:'how do I watch you work' },
     { text:'Teach me your shop’s own words: when I say coke I mean Coca Cola 500ml.', label:'Teach me', say:'when I say ', fill:true },
+    { text:'Ask me for a briefing: good morning, or brief me.', label:'Brief me', say:'brief me' },
+    { text:'I can tell you what to order and what is not selling.', label:'What to order', say:'what should I order' },
+    { text:'Ask me to compare this week with last week.', label:'Compare', say:'compare this week with last week' },
     { text:'I can make price tags, posters and a price list PDF.', label:'Price list', say:'make a price list' },
     { text:'I can read a Word file and draft a letter from it. Tap the paperclip.', label:'Paperclip', say:'how do I upload a document' },
     { text:'Ask me to write off expired stock: write off 2 bread as expired.', label:'Write off', say:'write off ', fill:true }
@@ -26954,6 +26961,115 @@ function docSuggestRequest(raw){
   if(!/^(?:suggest|any (?:ideas|suggestions)|what should i do|what can you (?:also )?do|what else can you do|help me with something|give me ideas|what do you suggest|what('s| is) next)(?:\s+blaze)?$/.test(q)) return null;
   var sg = docSuggestions();
   return { text:'Here is what I suggest:', lines:sg.slice(0, 5).map(function(x){ return '• ' + x.text; }), choices:sg.slice(0, 4).map(function(x){ return x.fill ? [x.label, x.say, true] : [x.label, x.say]; }) };
+}
+
+/* ---- Blaze grows: daily briefing, insights and comparisons, reorder and slow stock lists, and reminders that he brings up himself ---- */
+function dgKey(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dgDay(n){ var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; }
+/* a period named in words: [start, end) as dates, and a label */
+function dgPeriod(q){
+  var t0 = dgDay(0), mon = new Date(t0.getFullYear(), t0.getMonth(), 1);
+  if(/\blast month\b/.test(q)) return { a:new Date(t0.getFullYear(), t0.getMonth() - 1, 1), b:mon, label:'last month' };
+  if(/\bthis month\b/.test(q)) return { a:mon, b:dgDay(1), label:'this month' };
+  if(/\blast week\b/.test(q)) return { a:dgDay(-13), b:dgDay(-6), label:'last week' };
+  if(/\b(this week|week)\b/.test(q)) return { a:dgDay(-6), b:dgDay(1), label:'the last 7 days' };
+  if(/\byesterday\b/.test(q)) return { a:dgDay(-1), b:dgDay(0), label:'yesterday' };
+  if(/\btoday\b/.test(q)) return { a:dgDay(0), b:dgDay(1), label:'today' };
+  return { a:dgDay(-29), b:dgDay(1), label:'the last 30 days' };
+}
+function dgSales(a, b){ return (State.sales || []).filter(function(s){ if(s.type === 'void') return false; var d = new Date(s.createdAt).getTime(); return d >= a.getTime() && d < b.getTime(); }); }
+function dgSum(list){ return list.reduce(function(x, s){ return x + (Number(s.total) || 0); }, 0); }
+function dgTop(list){
+  var by = {}; list.forEach(function(s){ if(s.type === 'refund') return; (s.items || []).forEach(function(i){ var k = i.productId || i.name; if(!k) return; var r = by[k] || (by[k] = { name:i.name || '', qty:0, rev:0 }); r.qty += Number(i.qty) || 0; r.rev += (i.lineTotal != null ? Number(i.lineTotal) : (Number(i.qty) || 0) * (Number(i.unitPrice) || 0)); }); });
+  return Object.keys(by).map(function(k){ return by[k]; }).filter(function(r){ return r.qty > 0; }).sort(function(x, y){ return y.rev - x.rev; });
+}
+function dgMoney(x){ return fmtMoney(Math.round((Number(x) || 0) * 100) / 100); }
+function dgPct(a, b){ if(!(b > 0)) return a > 0 ? 'up from nothing' : 'no change'; var p = Math.round((a - b) / b * 100); return p === 0 ? 'the same' : (p > 0 ? 'up ' + p + '%' : 'down ' + Math.abs(p) + '%'); }
+function docRemindersDue(){ var t = todayKey(); return (dlMem().todo || []).filter(function(x){ return !x.done && x.due && x.due <= t; }); }
+function docBriefRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim();
+  if(!/^(?:good (?:morning|afternoon|evening)|brief me|give me (?:a |my |the )?(?:brief|briefing|update|summary|rundown)|(?:daily|morning|evening) (?:brief|briefing)|how(?:'s| is) (?:the shop|business|my shop|my business|today|it going)|update me|what(?:'s| is) happening|catch me up|the rundown)(?:\s+blaze)?$/.test(q)) return null;
+  var nm = ''; try{ nm = hotName(); }catch(e){ nm = ''; }
+  var hr = new Date().getHours(), hi = /^good (morning|afternoon|evening)/.test(q) ? q.match(/^good (\w+)/)[0] : (hr < 12 ? 'good morning' : hr < 17 ? 'good afternoon' : 'good evening');
+  hi = hi.charAt(0).toUpperCase() + hi.slice(1) + (nm && nm !== 'there' ? ' ' + nm : '') + '.';
+  var td = dgSales(dgDay(0), dgDay(1)), yd = dgSales(dgDay(-1), dgDay(0)), tt = dgSum(td), yt = dgSum(yd), lines = [];
+  lines.push('Today so far: ' + td.length + ' sale(s), ' + dgMoney(tt) + '. Yesterday: ' + yd.length + ' sale(s), ' + dgMoney(yt) + '.');
+  try{ var lo = btLowList().length, out = btOutList().length, ex = btExpiryList().length; if(lo || out || ex) lines.push('Stock: ' + (out ? out + ' out, ' : '') + (lo ? lo + ' low, ' : '') + (ex ? ex + ' close to expiry' : '').replace(/, $/, '') + '.'); }catch(e){}
+  var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; });
+  if(owe.length) lines.push(owe.length + ' customer(s) owe you ' + dgMoney(owe.reduce(function(a, c){ return a + Number(c.balance); }, 0)) + '.');
+  var due = docRemindersDue(); if(due.length) lines.push('Reminders: ' + due.slice(0, 3).map(function(x){ return x.t; }).join('; ') + '.');
+  try{ var rk = agentRiskFindings().filter(function(f){ return f.level === 'high'; }); if(rk.length) lines.push(rk.length + ' risk warning(s) to look at: ' + rk[0].title + '.'); }catch(e){}
+  var top = dgTop(yd.length ? yd : td)[0]; if(top) lines.push('Best seller ' + (yd.length ? 'yesterday' : 'today') + ': ' + top.name + '.');
+  return { text:hi + ' ' + lines[0], lines:lines.slice(1), choices:[['Low stock', 'get the low stock list'], ['What to order', 'what should I order'], ['Who owes us', 'who owes us']] };
+}
+function docInsightRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m;
+  if(/^(how|why|explain|can i|could)\b/.test(q) && !/^how (?:much|many)\b/.test(q)) return null;
+  // compare two periods
+  if((m = q.match(/^(?:please\s+)?(?:compare|how (?:does|do|is|are) )?\s*(this week|this month|today)(?:'s sales)?\s+(?:with|to|and|against|vs\.?|versus|compared (?:with|to))\s+(last week|last month|yesterday)$/)) || /^compare (?:my )?sales$|^(?:am i|are we) (?:doing )?(?:better|worse) than (?:last|yesterday)/.test(q)){
+    var cur, prev, l1, l2, w = m ? m[1] : 'this week';
+    if(/month/.test(w)){ cur = dgPeriod('this month'); prev = dgPeriod('last month'); l1 = 'This month'; l2 = 'last month'; }
+    else if(/today/.test(w)){ cur = dgPeriod('today'); prev = dgPeriod('yesterday'); l1 = 'Today'; l2 = 'yesterday'; }
+    else { cur = { a:dgDay(-6), b:dgDay(1) }; prev = { a:dgDay(-13), b:dgDay(-6) }; l1 = 'The last 7 days'; l2 = 'the 7 days before'; }
+    var A = dgSales(cur.a, cur.b), B = dgSales(prev.a, prev.b), ta = dgSum(A), tb = dgSum(B), aa = A.length ? ta / A.length : 0, ab = B.length ? tb / B.length : 0;
+    return { text:l1 + ' ' + dgMoney(ta) + ' from ' + A.length + ' sale(s), ' + dgPct(ta, tb) + ' on ' + l2 + ' (' + dgMoney(tb) + ' from ' + B.length + ').', lines:['Average sale: ' + dgMoney(aa) + ' now, ' + dgMoney(ab) + ' before.', A.length < B.length ? 'Fewer sales than before.' : A.length > B.length ? 'More sales than before.' : 'The same number of sales.'] };
+  }
+  // top sellers
+  if((m = q.match(/^(?:what (?:are|is) )?(?:my |the |our )?(?:top|best)(?:\s*|-)(?:selling|sellers?|products?|items?)(?:\s+(?:this week|this month|today|yesterday|last week|last month))?$|^(?:what|which) (?:is|are) (?:my |the |our )?(?:best|top) sell(?:ing|ers?)(?:\s+.*)?$|^(?:what|which)(?: product)? sells (?:the )?(?:most|best)(?:\s+.*)?$/))){
+    var pr = dgPeriod(q), tp = dgTop(dgSales(pr.a, pr.b)).slice(0, 5);
+    if(!tp.length) return { text:'There are no sales for ' + pr.label + ' yet.' };
+    return { text:'Top sellers for ' + pr.label + ': ' + tp[0].name + ' leads with ' + dgMoney(tp[0].rev) + '.', lines:tp.map(function(r, i){ return (i + 1) + '. ' + r.name + ': ' + r.qty + ' sold, ' + dgMoney(r.rev); }) };
+  }
+  // what to order
+  if(/^(?:what|which)(?: products?| stock| items?)? (?:should|must|do) i (?:order|reorder|buy|restock)(?: (?:now|today|this week))?$|^(?:what to|reorder|restock)(?: order| list)?$|^(?:suggest(?:ed)?|make|get|give me) (?:a |my |the )?(?:reorder|order|restock)(?: list| suggestions?)?$/.test(q)){
+    var rs = []; try{ rs = reorderSuggestions(); }catch(e){}
+    if(!rs.length) return { text:'Nothing needs ordering right now. Every product has enough for a week or more.' };
+    rs.sort(function(x, y){ return x.daysLeft - y.daysLeft; });
+    return { text:rs.length + ' product(s) need ordering. ' + rs[0].product.name + ' is the most urgent.', lines:rs.slice(0, 4).map(function(r){ return r.product.name + ': ' + r.stock + ' left, order about ' + r.qty; }), confirmLabel:'Open order list', confirm:function(){
+      docFetchSheet('Suggested reorder', ['Product', 'In stock', 'Sold per day', 'Days left', 'Order about'], rs.map(function(r){ return [r.product.name, r.stock, Math.round(r.perDay * 10) / 10, isFinite(r.daysLeft) ? Math.round(r.daysLeft) : 'no recent sales', r.qty]; }), 'reorder-list', ''); return 'Here is the list. Use Download or Print.'; } };
+  }
+  // slow movers
+  if(/^(?:show |get |find |list )?(?:my )?(?:slow(?:[- ]moving)? (?:stock|products?|items?|movers)|dead stock|products? (?:that )?(?:are )?not selling|what(?:'s| is) not selling|stock (?:that )?(?:is )?not (?:moving|selling))$/.test(q)){
+    var since = dgDay(-60).getTime(), sold = {}; (State.sales || []).forEach(function(s){ if(new Date(s.createdAt).getTime() >= since) (s.items || []).forEach(function(i){ if(i.productId) sold[i.productId] = 1; }); });
+    var sl = (State.products || []).filter(function(p){ return (Number(p.stockQty) || 0) > 0 && !sold[p.id] && !p.demo; }).sort(function(x, y){ return (Number(y.stockQty) * (Number(y.costPrice) || 0)) - (Number(x.stockQty) * (Number(x.costPrice) || 0)); });
+    if(!sl.length) return { text:'Every product with stock has sold in the last 60 days.' };
+    var tie = sl.reduce(function(a, p){ return a + (Number(p.stockQty) || 0) * (Number(p.costPrice) || 0); }, 0);
+    return { text:sl.length + ' product(s) have not sold in 60 days' + (tie > 0 ? ', about ' + dgMoney(tie) + ' of stock at cost' : '') + '.', lines:sl.slice(0, 4).map(function(p){ return p.name + ': ' + p.stockQty + ' in stock'; }), confirmLabel:'Open list', confirm:function(){ docFetchSheet('Slow moving stock', ['Product', 'In stock', 'Cost', 'Price'], sl.map(function(p){ return [p.name, Number(p.stockQty) || 0, Number(p.costPrice) || 0, Number(p.sellPrice) || 0]; }), 'slow-stock', ''); return 'Here is the list. Use Download or Print.'; } };
+  }
+  return null;
+}
+function docRemindDate(w){
+  var d = dgDay(0), x;
+  if(/\btomorrow\b/.test(w)) d = dgDay(1);
+  else if(/\bnext week\b/.test(w)) d = dgDay(7);
+  else if((x = w.match(/\bin (\d{1,2}) days?\b/))) d = dgDay(+x[1]);
+  else if((x = w.match(/\b(\d{4}-\d{2}-\d{2})\b/))) return x[1];
+  else if((x = w.match(/\b(?:on |next )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/))){ var idx = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].indexOf(x[1]), diff = (idx - d.getDay() + 7) % 7; d = dgDay(diff === 0 ? 7 : diff); }
+  return dgKey(d);
+}
+function docRemindRequest(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = t.toLowerCase(), m;
+  if((m = t.match(/^(?:please\s+)?remind me (?:to |about |that )?(.{3,160})$/i))){
+    var body = m[1], when = /\b(today|tomorrow|next week|in \d{1,2} days?|\d{4}-\d{2}-\d{2}|(?:on |next )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))\b/i.exec(body);
+    var due = docRemindDate(body.toLowerCase()), what = body.replace(/\s*\b(?:today|tomorrow|next week|in \d{1,2} days?|\d{4}-\d{2}-\d{2}|(?:on |next )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))\b\s*/ig, ' ').replace(/\s+/g, ' ').trim();
+    if(!what) return { text:'What should I remind you about?' };
+    var mem = dlMem(); mem.todo.push({ t:what, due:due, done:false, at:new Date().toISOString() }); dlSave(mem);
+    return { text:'I will remind you to ' + what + (when ? ' on ' + due + '.' : ' today.') + ' I will bring it up when I speak to you, and in the briefing.' };
+  }
+  if(/^(?:what(?:'s| is| are) )?(?:my |the )?(?:reminders?|to ?do(?: list)?|tasks?)(?: (?:list|for today))?$|^show (?:my )?(?:reminders?|to ?do(?: list)?)$/.test(q)){
+    var ls = dlMem().todo.filter(function(x){ return !x.done; }).sort(function(a, b){ return String(a.due).localeCompare(String(b.due)); });
+    return { text:ls.length ? 'You have ' + ls.length + ' reminder(s).' : 'You have no reminders. Say: remind me to order bread tomorrow.', lines:ls.slice(0, 8).map(function(x){ return x.due + ': ' + x.t; }) };
+  }
+  if((m = t.match(/^(?:done with|finished|completed|tick off|clear|remove|delete)\s+(?:the\s+)?(?:reminder\s+)?(?:about\s+|to\s+)?(.{3,100})$/i)) && !/^(?:the |my )?(?:cart|sale|reminders?|all)\b/i.test(m[1])){
+    var key = dlNorm(m[1]), mm = dlMem(), hit = mm.todo.filter(function(x){ return !x.done && dlNorm(x.t).indexOf(key) > -1; });
+    if(!hit.length) return null;
+    return { text:'Mark ' + hit.length + ' reminder(s) as done: ' + hit.map(function(x){ return x.t; }).join('; ') + '?', confirm:function(){ var z = dlMem(); z.todo.forEach(function(x){ if(!x.done && dlNorm(x.t).indexOf(key) > -1) x.done = true; }); dlSave(z); return 'Marked as done.'; } };
+  }
+  if(/^(?:clear|remove|delete) (?:all )?(?:my )?reminders$/.test(q)){
+    var cnt = dlMem().todo.filter(function(x){ return !x.done; }).length; if(!cnt) return { text:'You have no reminders.' };
+    return { text:'Clear all ' + cnt + ' reminders?', confirm:function(){ var z = dlMem(); z.todo = []; dlSave(z); return 'Cleared.'; } };
+  }
+  return null;
 }
 
 function docActionRequest(raw){
@@ -27155,7 +27271,7 @@ function docsAiParse(raw){
       else openInvoiceSheet(nm ? { billToName:nm, billToContact:docContact(who2.one), customerId:who2.one ? who2.one.id : null, items:[] } : undefined);
     } };
   }
-  if(/^(hey|hi|hello|hallo|howzit|good (morning|afternoon|evening)|hey there|hi there)(\s+blaze)?[\s!.]*$/i.test(t))
+  if(/^(hey|hi|hello|hallo|howzit|hey there|hi there)(\s+blaze)?[\s!.]*$/i.test(t))
     return { text:'Hello! I am Blaze, the assistant in Pesa. Ask me about your sales, stock or customers, or tap one of the buttons below.' };
   if(/^(thanks|thank you|thanks blaze|thank you blaze|ok|okay|cool|great|nice)[\s!.]*$/i.test(t))
     return { text:'You are welcome. Ask me anything else about your shop.' };
@@ -27167,6 +27283,9 @@ function docsAiParse(raw){
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   var dm = docDemoStockRequest(t); if(dm) return dm;
   var sl = docSellManyRequest(t); if(sl) return sl;
+  var br = docBriefRequest(t); if(br) return br;
+  var rm = docRemindRequest(t); if(rm) return rm;
+  var ins = docInsightRequest(t); if(ins) return ins;
   var lr = docLearnRequest(t); if(lr) return lr;
   var sgr = docSuggestRequest(t); if(sgr) return sgr;
   var pf = docProfileRequest(t); if(pf) return pf;
@@ -28085,6 +28204,7 @@ function hotStart(){
   try{ r.start(); hotDot(Date.now() < _hot.awake ? 'awake' : 'listening'); }catch(e){ _hot.rec = null; _hot.run = false; }
 }
 function hotTick(){
+  try{ if(hotWanted() && !_hot.speaking && !_hot.rec === false){ var dr = docRemindersDue().filter(function(x){ return x.said !== todayKey(); })[0]; if(dr && Date.now() > (_hot.awake || 0)){ var mm = dlMem(); mm.todo.forEach(function(x){ if(x.t === dr.t && x.due === dr.due) x.said = todayKey(); }); dlSave(mm); hotBubble(tr('Reminder') + ': ' + dr.t); hotSay(hotName() + ', a reminder: ' + dr.t); } } }catch(e){}
   hotDot(!hotWanted() ? 'off' : Date.now() < _hot.awake ? 'awake' : 'listening');
   if(hotWanted()){ if(!_hot.rec && !_hot.speaking) hotStart(); } else if(_hot.rec) hotStop();
   if(!hotOn() || !State.session){ if(_hot.bub && _hot.bub.parentNode && !State.session) _hot.bub.parentNode.removeChild(_hot.bub); }

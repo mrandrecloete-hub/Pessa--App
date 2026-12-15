@@ -624,6 +624,7 @@ function hotStart(){
   try{ r.start(); hotDot(Date.now() < _hot.awake ? 'awake' : 'listening'); }catch(e){ _hot.rec = null; _hot.run = false; }
 }
 function hotTick(){
+  try{ if(hotWanted() && !_hot.speaking && !_hot.rec === false){ var dr = docRemindersDue().filter(function(x){ return x.said !== todayKey(); })[0]; if(dr && Date.now() > (_hot.awake || 0)){ var mm = dlMem(); mm.todo.forEach(function(x){ if(x.t === dr.t && x.due === dr.due) x.said = todayKey(); }); dlSave(mm); hotBubble(tr('Reminder') + ': ' + dr.t); hotSay(hotName() + ', a reminder: ' + dr.t); } } }catch(e){}
   hotDot(!hotWanted() ? 'off' : Date.now() < _hot.awake ? 'awake' : 'listening');
   if(hotWanted()){ if(!_hot.rec && !_hot.speaking) hotStart(); } else if(_hot.rec) hotStop();
   if(!hotOn() || !State.session){ if(_hot.bub && _hot.bub.parentNode && !State.session) _hot.bub.parentNode.removeChild(_hot.bub); }

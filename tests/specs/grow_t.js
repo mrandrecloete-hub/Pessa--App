@@ -1,0 +1,30 @@
+// Blaze grows: briefing, comparisons, top sellers, reorder and slow stock lists, reminders.
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,500):'')); if(!c) fail++; };
+(async()=>{
+ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ const r=await p.evaluate(async()=>{ const t=window.__t, S=t.State, P=q=>t.docsAiParse(q), z=ms=>new Promise(r=>setTimeout(r,ms)), o={};
+   const day=n=>{ const d=new Date(); d.setHours(11,0,0,0); d.setDate(d.getDate()+n); return d.toISOString(); };
+   const A=S.products.find(x=>x.sellPrice>0), B=S.products.filter(x=>x.sellPrice>0)[1];
+   const mk=(n,p,q,tot)=>({ id:'g'+n+q, createdAt:day(n), total:tot, items:[{productId:p.id,name:p.name,qty:q,unitPrice:tot/q,lineTotal:tot}], paymentMethod:'cash' });
+   S.sales=[mk(0,A,2,100),mk(-1,A,1,40),mk(-1,B,3,90),mk(-8,A,1,50)];
+   o.brief=P('good morning'); o.brief2=P('brief me'); o.how=P('how is the shop');
+   o.cmp=P('compare this week with last week'); o.cmpDay=P('compare today with yesterday');
+   o.top=P('what are my top sellers this week'); o.top2=P('what sells the most');
+   o.order=P('what should I order'); o.slow=P('show slow moving stock');
+   const rem=P('remind me to order bread tomorrow'); o.rem=rem&&rem.text; const rem2=P('remind me to call Maria today'); o.list=P('my reminders');
+   o.due=t.docRemindersDue().map(x=>x.t); o.sg=t.docSuggestions().some(x=>/Reminder: call Maria/.test(x.text)); o.briefR=P('brief me').lines.join(' ');
+   const dn=P('done with call maria'); o.dnText=dn&&dn.text; await dn.confirm(); o.after=t.docRemindersDue().length;
+   o.nope=P('remind me');
+   return o; });
+ ck('good morning and brief me give a briefing with today and yesterday', /^Good morning/.test(r.brief.text)&&/Today so far: 1 sale/.test(r.brief.text)&&/Yesterday: 2 sale/.test(r.brief.text)&&r.brief2&&r.how, [r.brief&&r.brief.text]);
+ ck('compare this week with last week works', /The last 7 days/.test(r.cmp.text)&&/up|down|same/.test(r.cmp.text)&&r.cmp.lines.length===2&&/Today/.test(r.cmpDay.text), r.cmp);
+ ck('top sellers are ranked', r.top&&/Top sellers/.test(r.top.text)&&r.top.lines.length>=1&&r.top2, r.top);
+ ck('what to order and slow stock give a list', r.order&&(/need ordering|Nothing needs/.test(r.order.text))&&r.slow&&/(not sold|Every product)/.test(r.slow.text), [r.order&&r.order.text,r.slow&&r.slow.text]);
+ ck('reminders are saved with a date and listed', /remind you to order bread on/.test(r.rem)&&r.list.lines.length===2, r);
+ ck('a reminder for today is due, suggested and in the briefing; tomorrow is not', r.due.join()==='call Maria'&&r.sg&&/call Maria/.test(r.briefR), r);
+ ck('done asks first, then clears it', /^Mark 1/.test(r.dnText)&&r.after===0, r);
+ ck('a bare remind me does not save an empty reminder', !r.nope||!/I will remind you/.test(r.nope.text), r.nope);
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();
