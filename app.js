@@ -20960,7 +20960,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.342';
+var APP_VERSION = '2026.10.343';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21278,6 +21278,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.343', items:[
+    'Blaze can fill in your company profile when you tell it (phone, email, VAT number, address, town, region, slogan, business name) after you confirm, owner or manager only',
+    'Blaze can fetch stock, low stock, customers, debtors, sales and team lists and open them with Download (CSV or PDF) and Print'
+  ]},
   { v:'2026.10.342', items:[
     'Welcome intro upgraded to the new high quality artwork: the shiny Pesa name and logo above, a glowing Blaze below, no arrows or lines. Blaze floats, sparkles twinkle and a shine sweeps across the Pesa name. About 75 KB of pictures'
   ]},
@@ -26511,6 +26515,135 @@ function docFindCustomer(text){
   var hits = (State.customers || []).filter(function(c){ var f = String(c.name || '').toLowerCase().split(/\s+/)[0]; return f.length > 2 && new RegExp('\\b' + f.replace(/[^a-z0-9]/g, '') + '\\b').test(q); });
   return hits.length === 1 ? hits[0] : null;
 }
+
+/* ---- Blaze fills in the profile and fetches lists for download or print ---- */
+var DOC_PROFILE_FIELDS = [
+  ['vat', /\bvat(?:\s*(?:number|no\.?|reg(?:istration)?))?/, 'company', 'vatNumber', 'VAT number'],
+  ['reg', /\b(?:bipa|registration|reg)\s*(?:number|no\.?)?/, 'company', 'regNumber', 'registration number'],
+  ['email', /\b(?:business\s+|company\s+|shop\s+)?e-?mail(?:\s*address)?/, 'company', 'email', 'business email'],
+  ['phone', /\b(?:business\s+|company\s+|shop\s+)?(?:phone|telephone|cell|mobile|contact)(?:\s*(?:number|no\.?))?/, 'company', 'phone', 'business phone'],
+  ['town', /\btown|city\b/, 'company', 'town', 'town'],
+  ['region', /\bregion\b/, 'company', 'region', 'region'],
+  ['address', /\b(?:physical\s+|business\s+|shop\s+)?address/, 'company', 'address', 'physical address'],
+  ['trading', /\btrading\s+name/, 'company', 'tradingName', 'trading name'],
+  ['slogan', /\b(?:slogan|tagline)/, 'settings', 'businessSlogan', 'slogan'],
+  ['name', /\b(?:shop|business|company)\s+name|\bname of (?:my|the) (?:shop|business|company)/, 'both', 'companyName', 'business name']
+];
+function docProfileRequest(raw){
+  var t = String(raw || '').trim().replace(/[.!]+$/, '');
+  var q = t.toLowerCase();
+  if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q) && !/^what is my\b/.test(q)) return null;
+  var co = State.company || {}, st = State.settings || {};
+  // read back
+  if(/^(?:show|what is|what's|read|tell me)\s+(?:me\s+)?(?:my|the)\s+(?:company|business|shop)\s+(?:details|profile|info|information)$/.test(q) || /^(?:my\s+)?(?:company|business)\s+(?:details|profile)$/.test(q)){
+    var ls = [['Business name', co.companyName || st.shopName], ['Trading name', co.tradingName], ['Registration number', co.regNumber], ['VAT number', co.vatNumber], ['Address', co.address], ['Town', co.town], ['Region', co.region], ['Phone', co.phone], ['Email', co.email], ['Slogan', st.businessSlogan]].filter(function(r){ return r[1]; }).map(function(r){ return r[0] + ': ' + r[1]; });
+    return { text: ls.length ? 'Your company details:' : 'No company details are filled in yet. Tell me, for example: my business phone is 0811234567.', lines: ls };
+  }
+  if(!/^(?:please\s+)?(?:set|update|change|save|fill|fill in|add|put|make)\b|\b(?:is|to|=|:)\s*\S/.test(q)) return null;
+  if(!/\b(my|our|the)\b|\b(?:vat|email|phone|address|slogan|tagline|town|region|name)\b/.test(q)) return null;
+  // find "field (is|to|:) value" pairs, split on commas, semicolons, new lines or " and my "
+  var parts = t.replace(/^(?:please\s+)?(?:set|update|change|save|fill in|fill|add|put)\s+(?:up\s+)?(?:my|our|the)?\s*(?:company|business|shop)?\s*(?:profile|details|information|info)?\s*[:\-]?\s*/i, function(m){ return /(?:profile|details|info)/i.test(m) ? '' : m; }).split(/\s*(?:;|\n|,\s*(?=(?:my|our|the)?\s*(?:vat|reg|e-?mail|phone|cell|mobile|town|city|region|address|slogan|tagline|trading|business|shop|company|bipa)))|\s+and\s+(?=(?:my|our|the)\s)/i).filter(Boolean);
+  var found = [];
+  parts.forEach(function(seg){
+    var mm = seg.match(/^(?:set|update|change|save|fill in|fill|add|put|make)?\s*(?:my|our|the)?\s*(.+?)\s*(?:\bis\b|\bto\b|=|:)\s*(.+)$/i);
+    if(!mm){
+      var seg2 = seg.trim().toLowerCase();
+      for(var j = 0; j < DOC_PROFILE_FIELDS.length; j++){
+        var g = DOC_PROFILE_FIELDS[j], hit = seg2.match(g[1]);
+        if(hit && hit.index === 0){ var rest = seg.trim().slice(hit[0].length).trim(); if(rest){ found.push({ f:g, v:rest }); return; } }
+      }
+      return;
+    }
+    var label = mm[1].toLowerCase(), val = mm[2].trim().replace(/^["'“]|["'”]$/g, '');
+    if(!val) return;
+    for(var i = 0; i < DOC_PROFILE_FIELDS.length; i++){
+      var f = DOC_PROFILE_FIELDS[i];
+      if(f[1].test(label) && label.replace(f[1], '').replace(/\b(my|our|the|new|business|company|shop)\b/g, '').trim() === ''){ found.push({ f:f, v:val }); return; }
+    }
+  });
+  if(!found.length) return null;
+  var role = typeof secRoleNow === 'function' ? secRoleNow() : 'owner';
+  if(role !== 'owner' && role !== 'manager') return { text:'Only the owner or a manager can change the company details.' };
+  var bad = null;
+  found.forEach(function(x){
+    if(x.f[0] === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.v)) bad = x.v + ' does not look like an email address.';
+    if(x.f[0] === 'phone' && !/^\+?[\d ()\-]{7,18}$/.test(x.v)) bad = x.v + ' does not look like a phone number.';
+  });
+  if(bad) return { text:bad + ' Tell me again and I will fill it in.' };
+  var lines = found.map(function(x){ return 'Set ' + x.f[4] + ': ' + x.v; });
+  return { text:'Save this on your profile?', lines:lines, confirm:function(){
+    var cpatch = {}, spatch = {};
+    found.forEach(function(x){
+      if(x.f[2] === 'company' || x.f[2] === 'both') cpatch[x.f[3]] = x.v;
+      if(x.f[2] === 'settings') spatch[x.f[3]] = x.v;
+      if(x.f[2] === 'both') spatch.shopName = x.v;
+    });
+    if(Object.keys(cpatch).length) refs.company.set(Object.assign({}, State.company, cpatch));
+    if(Object.keys(spatch).length){ State.settings = Object.assign({}, State.settings, spatch); try{ refs.settings.set(State.settings); }catch(e){ try{ saveSettings(); }catch(e2){} } }
+    try{ logAudit('other', 'company', null, 'Pesa AI Assistant updated: ' + found.map(function(x){ return x.f[4]; }).join(', ')); }catch(e){}
+    return 'Saved: ' + found.map(function(x){ return x.f[4]; }).join(', ') + '. Say show my company details to check.';
+  } };
+}
+function docFetchSheet(title, head, rows, fname){
+  var plain = function(){ return title + '\n' + todayKey() + '\n\n' + [head].concat(rows).map(function(r){ return r.join('   '); }).join('\n'); };
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' +
+    '<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">' + rows.length + ' ' + esc(tr('rows')) + '</div>' +
+    '<div style="max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:10px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr>' + head.map(function(h){ return '<th style="text-align:left;padding:6px 8px;position:sticky;top:0;background:var(--surface-2);">' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    rows.slice(0, 200).map(function(r){ return '<tr>' + r.map(function(c){ return '<td style="padding:5px 8px;border-top:1px solid var(--border);">' + esc(String(c)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
+    (rows.length > 200 ? '<div style="font-size:12px;margin-top:4px;">' + esc(tr('Showing the first 200. Download has all of them.')) + '</div>' : '') +
+    '<div class="actions"><button class="btn btn-primary" id="dfCsv" type="button">' + tr('Download (CSV)') + '</button><button class="btn btn-ghost" id="dfPdf" type="button">' + tr('Download (PDF)') + '</button><button class="btn btn-ghost" id="dfPr" type="button">' + tr('Print') + '</button></div>' +
+    '<div class="actions"><button class="btn btn-ghost" id="dfX" type="button">' + tr('Close') + '</button></div>');
+  async function make(){ var ok = await ensureJsPDF(); if(!ok){ toast(tr('Couldn’t load the PDF engine, check your connection and try again')); return null; } return docPdf(plain()); }
+  ov.querySelector('#dfCsv').addEventListener('click', function(){ btSaveCsv(fname + '-' + todayKey() + '.csv', [head].concat(rows)); });
+  ov.querySelector('#dfPdf').addEventListener('click', async function(){ var d = await make(); if(d){ var ok = await saveGeneratedPdf(d, fname + '-' + todayKey() + '.pdf'); if(ok) toast(tr('Downloaded')); } });
+  ov.querySelector('#dfPr').addEventListener('click', async function(){ var d = await make(); if(d) printPdfDoc(d); });
+  ov.querySelector('#dfX').addEventListener('click', closeModal);
+  return ov;
+}
+function docFetchRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m;
+  if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
+  if(!/^(?:please\s+)?(?:get|fetch|bring|pull|find|show|give|export|download|print|list|prepare|make|generate)\b/.test(q)) return null;
+  var what = null, money = function(x){ return fmtMoney(Number(x) || 0); };
+  var days = /\btoday\b/.test(q) ? 0 : /\byesterday\b/.test(q) ? 1 : /\b(?:this|last)\s+week\b|\b7 days\b/.test(q) ? 7 : /\b(?:this|last)\s+month\b|\b30 days\b/.test(q) ? 30 : null;
+  if(/\b(?:low stock|running low|out of stock|reorder)\b/.test(q)) what = 'low';
+  else if(/\b(?:debtors?|who owes|owing|owe us|accounts? owing|outstanding)\b/.test(q)) what = 'debtors';
+  else if(/\b(?:customers?|customer list)\b/.test(q)) what = 'customers';
+  else if(/\b(?:stock|inventory|products?)\b/.test(q) && !/\bsell\b/.test(q)) what = 'stock';
+  else if(/\bsales?\b|\btakings\b|\btransactions\b/.test(q)) what = 'sales';
+  else if(/\b(?:staff|team|employees?)\b/.test(q)) what = 'staff';
+  if(!what) return null;
+  if(what === 'low'){
+    var lp = (State.products || []).filter(function(p){ var qn = Number(p.stockQty) || 0; return p.lowStock != null ? qn <= Number(p.lowStock) : qn <= (Number(State.settings.lowStockDefault) || 5); });
+    if(!lp.length) return { text:'Nothing is low on stock right now.' };
+    return { text:'Found ' + lp.length + ' low stock products.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Low stock', ['Product', 'In stock', 'Alert at', 'Cost', 'Price'], lp.map(function(p){ return [p.name, Number(p.stockQty) || 0, p.lowStock != null ? p.lowStock : State.settings.lowStockDefault, Number(p.costPrice) || 0, Number(p.sellPrice) || 0]; }), 'low-stock'); return 'Here is the list. Use Download or Print.'; } };
+  }
+  if(what === 'stock'){
+    var sp = (State.products || []).slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+    if(!sp.length) return { text:'There are no products yet.' };
+    return { text:'Found ' + sp.length + ' products.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Stock list', ['Product', 'Barcode', 'In stock', 'Cost', 'Price'], sp.map(function(p){ return [p.name, p.barcode || '', Number(p.stockQty) || 0, Number(p.costPrice) || 0, Number(p.sellPrice) || 0]; }), 'stock-list'); return 'Here is the list. Use Download or Print.'; } };
+  }
+  if(what === 'customers' || what === 'debtors'){
+    var cs = (State.customers || []).filter(function(c){ return what === 'customers' || (Number(c.balance) || 0) > 0; }).sort(function(a, b){ return (Number(b.balance) || 0) - (Number(a.balance) || 0); });
+    if(!cs.length) return { text: what === 'debtors' ? 'Nobody owes you anything right now.' : 'There are no customers yet.' };
+    return { text:'Found ' + cs.length + (what === 'debtors' ? ' customers who owe you ' + money(cs.reduce(function(a, c){ return a + (Number(c.balance) || 0); }, 0)) + '.' : ' customers.'), confirmLabel:'Open list', confirm:function(){ docFetchSheet(what === 'debtors' ? 'Customers who owe' : 'Customers', ['Name', 'Phone', 'Email', 'Owes'], cs.map(function(c){ return [c.name, c.phone || '', c.email || '', Number(c.balance) || 0]; }), what === 'debtors' ? 'debtors' : 'customers'); return 'Here is the list. Use Download or Print.'; } };
+  }
+  if(what === 'staff'){
+    var us = (State.users || []).filter(function(u){ return u.active !== false; });
+    return { text:'Found ' + us.length + ' team members.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Team', ['Name', 'Role'], us.map(function(u){ return [u.name, u.role || '']; }), 'team'); return 'Here is the list.'; } };
+  }
+  // sales in a period
+  var start = new Date(); start.setHours(0, 0, 0, 0); var end = null, label = 'today';
+  if(days === 1){ start.setDate(start.getDate() - 1); end = new Date(start.getTime() + 864e5); label = 'yesterday'; }
+  else if(days === 7){ start.setDate(start.getDate() - 6); label = 'the last 7 days'; }
+  else if(days === 30){ if(/\bthis month\b/.test(q)){ start.setDate(1); label = 'this month'; } else { start.setDate(start.getDate() - 29); label = 'the last 30 days'; } }
+  else if(days === null){ label = 'today'; }
+  var ss = (State.sales || []).filter(function(s){ var d = new Date(s.createdAt).getTime(); return d >= start.getTime() && (!end || d < end.getTime()); }).sort(function(a, b){ return new Date(a.createdAt) - new Date(b.createdAt); });
+  if(!ss.length) return { text:'There are no sales for ' + label + '.' };
+  var tot = ss.reduce(function(a, s){ return a + (Number(s.total) || 0); }, 0);
+  return { text:'Found ' + ss.length + ' sales for ' + label + ', total ' + money(tot) + '.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Sales for ' + label, ['Date', 'Time', 'Items', 'Paid by', 'Total'], ss.map(function(s){ var d = new Date(s.createdAt); return [d.toISOString().slice(0, 10), d.toTimeString().slice(0, 5), (s.items || []).reduce(function(a, i){ return a + (Number(i.qty) || 0); }, 0), s.paymentMethod || '', Number(s.total) || 0]; }), 'sales'); return 'Here is the list. Use Download or Print.'; } };
+}
+
 function docActionRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, c, p;
   if(!q || /^(how|where|what|why|when|who|can i|could|explain|is|are|do i|does)\b/.test(q)) return null;
@@ -26721,6 +26854,8 @@ function docsAiParse(raw){
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   var dm = docDemoStockRequest(t); if(dm) return dm;
   var sl = docSellManyRequest(t); if(sl) return sl;
+  var pf = docProfileRequest(t); if(pf) return pf;
+  var ft = docFetchRequest(t); if(ft) return ft;
   var ac = docActionRequest(t); if(ac) return ac;
   var dd = docAttachedRequest(t); if(dd) return dd;
   var stu = docStudioRequest(t);
