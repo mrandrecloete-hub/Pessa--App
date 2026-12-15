@@ -195,7 +195,7 @@ function aiWebSearch(query){
   var c = aiCfg(); if(!aiWebOn()) return Promise.reject(new Error('search_off'));
   var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null; _ai.ctl = ctl;
   return aiRace(fetch(c.url, { method:'POST', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ action:'websearch', query:String(query).slice(0, 160) }) })
-    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok){ var e = new Error(j.error || 'search_failed'); e.status = r.status; throw e; } return (j.results || []).slice(0, 5); }); }), 20000, ctl, 'search_failed');
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok){ var e = new Error(j.error || 'search_failed'); e.status = r.status; throw e; } return (j.results || []).slice(0, 4); }); }), 20000, ctl, 'search_failed');
 }
 /* search, then let Blaze write the answer from the results only; the sources are listed under it */
 function aiWebAsk(question){
