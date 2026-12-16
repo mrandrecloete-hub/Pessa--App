@@ -20864,7 +20864,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.378';
+var APP_VERSION = '2026.10.379';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21182,6 +21182,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.379', items:['Blaze answers best sellers (top 5, top N, this week), what is out of stock, and what is expiring soon.','Blaze can open a WhatsApp payment reminder for one customer ("send WhatsApp to Jane Store about payment"). You read it and tap send yourself.'] },
   { v:'2026.10.378', items:['Blaze finds a product from a short name ("bread" finds Brown Bread, and asks which one if several match). New things he does from plain wording: add stock ("add 10 bread to stock", "received 20 milk", "restock bread 12"), change one price ("change price of bread to 25", "set bread price 30"), sell one product ("sell 2 bread", "sell bread x 3 cash"), sell to a customer or on account ("sell 2 bread to Jane Store on account"), and "receive payment 100 from Jane Store". Each asks you to confirm first.'] },
   { v:'2026.10.377', items:['Blaze understands many more ways of asking for documents: "bill Jane for 3 bread", "invoice Jane 2 bread 3 milk", "i want an invoice for Jane with bread x2 and milk x3 due in 7 days", "create an invoice for Jane with all products", "account statement Jane last 30 days". A test now runs 24 such phrasings.'] },
   { v:'2026.10.376', items:['Blaze now reads quantities written after the product name too: "invoice for Jane Store, with bread x 5, milk x 5, eggs x2".'] },
@@ -27828,6 +27829,43 @@ function docActionRequest(raw){
   }
   return null;
 }
+/** more everyday questions and one customer message: best sellers, out of stock, expiring soon, WhatsApp or SMS a customer about what they owe */
+function docMoreRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, money = function(x){ return fmtMoney(x); };
+  if(!q || /^(how do|how to|how can|where)\b/.test(q)) return null;
+  // best sellers
+  if((m = q.match(/^(?:what(?:'s| is| are)?\s+(?:my\s+|the\s+)?)?(?:(?:best|top)[\s-]*sell(?:ing|ers?)(?:\s+(?:products?|items?))?|(?:top|best)\s+(\d+)\s+(?:selling\s+)?(?:products?|items?)|most\s+sold(?:\s+(?:products?|items?))?|what sells (?:the )?(?:best|most))(?:\s+(today|this week|this month|last 30 days|this year))?$/)) || (m = q.match(/^(?:show\s+|list\s+)?(?:my\s+)?(?:best|top)\s+(?:selling\s+)?(?:products?|items?)(?:\s+(today|this week|this month|this year))?$/))){
+    var per = m[2] || m[1] && isNaN(m[1]) ? (m[2] || m[1]) : '', nTop = Math.min(15, +(m[1] && !isNaN(m[1]) ? m[1] : 5) || 5), days = /today/.test(per) ? 1 : /week/.test(per) ? 7 : /year/.test(per) ? 365 : 30, cut = new Date(); cut.setHours(0, 0, 0, 0); cut.setDate(cut.getDate() - (days - 1));
+    var tally = {};
+    (State.sales || []).forEach(function(sl){ var d = sl.createdAt ? new Date(sl.createdAt) : null; if(!d || d < cut || sl.voided || sl.refunded === true) return; (sl.items || []).forEach(function(it){ var k = it.productId || it.name; if(!tally[k]) tally[k] = { name:it.name, qty:0, total:0 }; tally[k].qty += Number(it.qty) || 0; tally[k].total += Number(it.lineTotal) || (Number(it.qty) || 0) * (Number(it.unitPrice) || 0); }); });
+    var rows = Object.keys(tally).map(function(k){ return tally[k]; }).sort(function(a, b){ return b.qty - a.qty; }).slice(0, nTop);
+    var label = days === 1 ? 'today' : days === 7 ? 'in the last 7 days' : days === 365 ? 'this year' : 'in the last 30 days';
+    if(!rows.length) return { text:'I found no sales ' + label + ', so there are no best sellers to show yet.' };
+    return { text:'Your best sellers ' + label + ' by number sold:', lines:rows.map(function(r, i){ return (i + 1) + '. ' + r.name + ': ' + r.qty + ' sold, ' + money(r.total); }) };
+  }
+  // out of stock
+  if(/^(?:(?:which|what)\s+(?:products?|items?)\s+(?:are|is)\s+(?:out of stock|finished|sold out|at zero)|(?:show|list|what(?:'s| is))\s+(?:me\s+)?(?:everything\s+|all\s+|the\s+)?(?:that(?:'s| is)\s+)?out of stock|what(?:'s| is)\s+finished|out of stock(?:\s+(?:products?|items?|list))?)$/.test(q)){
+    var out = (State.products || []).filter(function(p){ return p.stockQty != null && Number(p.stockQty) <= 0 && !p.demo; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+    if(!out.length) return { text:'Nothing is out of stock.' };
+    return { text:out.length + ' product' + (out.length === 1 ? ' is' : 's are') + ' out of stock:', lines:out.slice(0, 15).map(function(p){ return p.name; }).concat(out.length > 15 ? ['and ' + (out.length - 15) + ' more. Open Stock to see them all.'] : []) };
+  }
+  // expiring soon
+  if((m = q.match(/^(?:what(?:'s| is| are)?\s+|which\s+(?:products?|items?)\s+(?:are\s+)?|show\s+(?:me\s+)?|list\s+)?(?:products?\s+|items?\s+|stock\s+)?(?:expiring|expires|about to expire|going off|expired)(?:\s+(?:soon|this week|this month|in (\d+) days?|within (\d+) days?))?$/))){
+    var span = m[1] || m[2] ? +(m[1] || m[2]) : /week/.test(q) ? 7 : /month/.test(q) ? 30 : 30, now = new Date(), lim = new Date(); lim.setDate(lim.getDate() + span);
+    var key = function(d){ return todayKey(d); }, exp = (State.products || []).filter(function(p){ return p.expiryDate && (Number(p.stockQty) || 0) > 0 && String(p.expiryDate) <= key(lim); }).sort(function(a, b){ return String(a.expiryDate).localeCompare(String(b.expiryDate)); });
+    if(!exp.length) return { text:'Nothing in stock expires in the next ' + span + ' days.' };
+    return { text:exp.length + ' product' + (exp.length === 1 ? '' : 's') + ' expire within ' + span + ' days or already have:', lines:exp.slice(0, 15).map(function(p){ return p.name + ': ' + fmtDateNice(p.expiryDate) + (String(p.expiryDate) < key(now) ? ' (expired)' : '') + ', ' + p.stockQty + ' in stock'; }) };
+  }
+  // one customer, about what they owe: opens WhatsApp for the owner to send
+  if((m = q.match(/^(?:please\s+)?(?:send|write|message|whatsapp|text|remind|chase)\s+(?:a\s+)?(?:(?:whatsapp|sms|text|message|reminder)\s+)?(?:to\s+)?(.+?)\s+(?:about|for|regarding|on)\s+(?:the\s+|their\s+|his\s+|her\s+|my\s+)?(?:payment|money|balance|account|what (?:he|she|they) owes?|debt|owing)$/)) || (m = q.match(/^(?:please\s+)?remind\s+(.+?)\s+to\s+pay$/))){
+    var cf = docFindCustomerIn(m[1]); if(!cf) return null;
+    var c = cf.c; if(!(Number(c.balance) > 0)) return { text:c.name + ' does not owe you anything, so I did not write a message.' };
+    if(!c.phone) return { text:c.name + ' has no phone number saved. Add one in Credit, then ask me again.' };
+    var msg = 'Hello ' + String(c.name).split(/\s+/)[0] + ', this is ' + btShop() + '. A friendly reminder that your account has an outstanding balance of ' + money(c.balance) + '. Please settle it when you can. If you have already paid, thank you and please ignore this message.';
+    return { text:'Open a WhatsApp reminder to ' + c.name + ' about ' + money(c.balance) + '? You read it and tap send yourself.', lines:[msg], confirmLabel:'Open WhatsApp', confirm:function(){ try{ window.open(buildWhatsAppUrl(c.phone, msg), '_blank', 'noopener'); }catch(e){} return 'WhatsApp is open. Nothing is sent until you tap send there.'; } };
+  }
+  return null;
+}
 /* "sell 20 products": picks that many products that are in stock, puts one of each in the cart and records the sale (cash, or card if you say card) */
 function docSellManyRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').trim();
@@ -28003,6 +28041,7 @@ function docsAiParse(raw, depth){
   var ppl = docPlainPlRequest(t); if(ppl) return ppl;
   var pf = docProfileRequest(t); if(pf) return pf;
   var ft = docFetchRequest(t); if(ft) return ft;
+  var mo = docMoreRequest(t); if(mo) return mo;
   var ac = docActionRequest(t); if(ac) return ac;
   var dd = docAttachedRequest(t); if(dd) return dd;
   var adr = docAdRequest(t); if(adr) return adr;
