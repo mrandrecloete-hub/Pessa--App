@@ -653,6 +653,25 @@ function planOpenTick(){
   }catch(e){}
 }
 setInterval(planOpenTick, 3000);
+/* What Blaze's action tools left behind. Things that send, record money or change stock show a Confirm button and run only when it is tapped. A draft is opened on its own page, filled in, so the owner sees it done. */
+function agentWireActs(out, a){
+  var box = out.querySelector('.ag-msg:last-child'); if(!box) return;
+  (a.pending || []).forEach(function(pd){
+    var row = document.createElement('div'); row.className = 'ag-btns';
+    var yes = document.createElement('button'); yes.type = 'button'; yes.className = 'btn btn-primary'; yes.textContent = tr(pd.confirmLabel || 'Confirm');
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn-ghost'; no.textContent = tr('Cancel');
+    var say = document.createElement('div'); say.className = 'ln'; say.textContent = pd.label;
+    row.appendChild(yes); row.appendChild(no); box.appendChild(say); box.appendChild(row);
+    yes.addEventListener('click', function(){
+      yes.disabled = no.disabled = true;
+      Promise.resolve().then(function(){ return pd.run(); }).then(function(msg){ row.textContent = ''; say.style.fontWeight = '700'; say.textContent = msg || tr('Done.'); }, function(){ row.textContent = ''; say.textContent = tr('That did not work. Nothing was changed.'); });
+    });
+    no.addEventListener('click', function(){ row.textContent = ''; say.textContent = tr('Cancelled. Nothing was changed.'); });
+  });
+  var dd = a.open && typeof BZ_DR !== 'undefined' ? BZ_DR.list[a.open.id] : null;
+  if(dd && dd.kind === 'message' && dd.channel !== 'staff'){ var ml = document.createElement('div'); ml.className = 'ln'; ml.style.whiteSpace = 'pre-wrap'; ml.textContent = tr('Draft message to') + ' ' + dd.toName + ': ' + dd.text; box.appendChild(ml); }
+  if(a.open){ var o = a.open; setTimeout(function(){ try{ blazeOpenResult(o); }catch(e){} }, 400); }
+}
 function openAgentSheet(){
   var notes = agentNotesList().slice(0, 30), on = agentOn(), online = agentOnline();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
@@ -717,6 +736,7 @@ function openAgentSheet(){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
     var r; try{ r = docSmartParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }
+    if(r.page && !r.confirm && !r.open && /^I cannot do that one by myself yet/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }   // an action the rules cannot do: Blaze does it with its action tools, and the page is no longer the end of it
     if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : ['For open questions, turn on Blaze: tap the Blaze line under the question box.'], choices:docClosest(t) };
     show(t, r);
   }
@@ -736,6 +756,7 @@ function openAgentSheet(){
       if(a.picOnly){ out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
       else out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
+      agentWireActs(out, a);
       if(a.images && a.images.length){      // small pictures from the web, each opens the page it came from
         var row = document.createElement('div'); row.className = 'ag-pics';
         a.images.forEach(function(im){ var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = im.title || ''; var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); row.appendChild(l); });

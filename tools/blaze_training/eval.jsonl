@@ -11,170 +11,211 @@
 {"q": "tell me, give me the totals so far today now", "tool": "shop_summary", "args": {"period": "today"}, "biz": "retail"}
 {"q": "give me the totals the day before today", "tool": "shop_summary", "args": {"period": "yesterday"}, "biz": "retail"}
 {"q": "what does bath cost me", "tool": "find_product", "args": {"query": "bath"}, "biz": "retail"}
-{"q": "price of fanta now", "tool": "find_product", "args": {"query": "fanta"}, "biz": "retail"}
-{"q": "hey, price of cooking please", "tool": "find_product", "args": {"query": "cooking"}, "biz": "retail"}
-{"q": "how much is cooking please", "tool": "find_product", "args": {"query": "cooking"}, "biz": "retail"}
-{"q": "tell me, how many spaza do I have", "tool": "find_product", "args": {"query": "spaza"}, "biz": "retail"}
-{"q": "eish, how many eggs do i have please", "tool": "find_product", "args": {"query": "eggs"}, "biz": "retail"}
-{"q": "what is running low", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "hey, what do I need to buy now", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "quick one: what should I reorder please", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "what should I reorder thanks", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, what is running low", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "what do i need to buy thanks", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "ok so who owes me money", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "who owes me money", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "please debtors list please", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "quick one: who has not paid?", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "who has not paid thanks", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "who has not paid", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "quick one: what notes do I have about rent now", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "ok so what did I tell you about the supplier boss", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "hey, what notes do I have about rent", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "eish, do you remember my note about prices now", "tool": "recall_memory", "args": {"query": "supplier"}, "biz": "retail"}
-{"q": "what notes do I have about rent boss", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "hey, what notes do I have about rent", "tool": "recall_memory", "args": {"query": "supplier"}, "biz": "retail"}
-{"q": "please save a note: the supplier delivers on tuesdays?", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
-{"q": "quick one: please save a note: Mr Haufiku pays at month end", "tool": "remember", "args": {"text": "Mr Haufiku pays at month end"}, "biz": "retail"}
-{"q": "remember that Mr Haufiku pays at month end?", "tool": "remember", "args": {"text": "Mr Haufiku pays at month end"}, "biz": "retail"}
-{"q": "tell me, please save a note: the supplier delivers on Tuesdays", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
-{"q": "please remember that rent is due on the 28th", "tool": "remember", "args": {"text": "rent is due on the 28th"}, "biz": "retail"}
-{"q": "tell me, remember that rent is due on the 28th boss", "tool": "remember", "args": {"text": "rent is due on the 28th"}, "biz": "retail"}
-{"q": "total of the file I attached", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, what is in my csv?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "what is in my csv please", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "quick one: what is in my csv now", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "do we have candles in stock?", "tool": "find_product", "args": {"query": "candles"}, "biz": "retail"}
+{"q": "ok so what does airtime cost me boss", "tool": "find_product", "args": {"query": "airtime"}, "biz": "retail"}
+{"q": "price of mahangu now", "tool": "find_product", "args": {"query": "mahangu"}, "biz": "retail"}
+{"q": "do we have brown in stock", "tool": "find_product", "args": {"query": "brown"}, "biz": "retail"}
+{"q": "hey, how many bath do I have", "tool": "find_product", "args": {"query": "bath"}, "biz": "retail"}
+{"q": "hi Blaze, what do I need to buy boss", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "what should I reorder please", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "what should i reorder?", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "what is running low now", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "what is running low boss", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, what is running low boss", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "please customers owing now", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "quick one: who has not paid boss", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "hey, customers owing now", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "tell me, who has not paid boss", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "ok so customers owing boss", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "who is on credit", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "what did I tell you about the supplier", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "quick one: do you remember my note about prices", "tool": "recall_memory", "args": {"query": "rent"}, "biz": "retail"}
+{"q": "do you remember my note about prices?", "tool": "recall_memory", "args": {"query": "rent"}, "biz": "retail"}
+{"q": "eish, what did I tell you about the supplier", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "please what did I tell you about the supplier", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "tell me, what did I tell you about the supplier boss", "tool": "recall_memory", "args": {"query": "supplier"}, "biz": "retail"}
+{"q": "quick one: remember that the supplier delivers on Tuesdays now", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
+{"q": "note this down, rent is due on the 28th please", "tool": "remember", "args": {"text": "rent is due on the 28th"}, "biz": "retail"}
+{"q": "note this down, bread price must be reviewed on Monday?", "tool": "remember", "args": {"text": "bread price must be reviewed on Monday"}, "biz": "retail"}
+{"q": "quick one: please save a note: bread price must be reviewed on monday thanks", "tool": "remember", "args": {"text": "bread price must be reviewed on Monday"}, "biz": "retail"}
+{"q": "please note this down, the supplier delivers on Tuesdays?", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
+{"q": "remember that rent is due on the 28th now", "tool": "remember", "args": {"text": "rent is due on the 28th"}, "biz": "retail"}
 {"q": "ok so analyze the attached sheet now", "tool": "analyze_csv", "args": {}, "biz": "retail"}
 {"q": "please analyze the attached sheet thanks", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "please total takings for the month", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
-{"q": "please how many sales did we do year to date now", "tool": "sales_by_period", "args": {"period": "year"}, "biz": "retail"}
-{"q": "eish, how many sales did we do this month boss", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hey, what are my sales month to date boss", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hi Blaze, sales yesterday thanks", "tool": "sales_by_period", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "hey, how many sales did we do this month?", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
-{"q": "what should I never run out of this year boss", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
-{"q": "hi blaze, what sells best this year", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
-{"q": "ok so best sellers for the year boss", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
-{"q": "hey, top products this year now", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
-{"q": "quick one: which items sold the most for the month", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hey, which items sold the most month to date", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hi Blaze, sales per cashier for the month?", "tool": "sales_by_staff", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hey, which employee made the most sales for the month", "tool": "sales_by_staff", "args": {"period": "month"}, "biz": "retail"}
-{"q": "eish, how did my staff do the day before today?", "tool": "sales_by_staff", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "please how did my staff do so far today?", "tool": "sales_by_staff", "args": {"period": "today"}, "biz": "retail"}
-{"q": "ok so sales per cashier last month?", "tool": "sales_by_staff", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "hi blaze, which employee made the most sales this year?", "tool": "sales_by_staff", "args": {"period": "year"}, "biz": "retail"}
-{"q": "eish, cash versus card this year now", "tool": "payment_methods", "args": {"period": "year"}, "biz": "retail"}
-{"q": "cash versus card today now", "tool": "payment_methods", "args": {"period": "today"}, "biz": "retail"}
-{"q": "payment methods last month", "tool": "payment_methods", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "eish, how did customers pay today so far", "tool": "payment_methods", "args": {"period": "today"}, "biz": "retail"}
-{"q": "please cash versus card this month thanks", "tool": "payment_methods", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hi Blaze, payment methods yesterday now", "tool": "payment_methods", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "hey, what is on the shelves worth at cost", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "tell me, what is on the shelves worth at cost please", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "how much money is tied up in stock?", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "quick one: what is on the shelves worth at cost", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "quick one: analyze the attached sheet?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "tell me, what is in my csv", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "ok so what is in my csv please", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "quick one: total of the file I attached now", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "how much did i sell yesterday?", "tool": "sales_by_period", "args": {"period": "yesterday"}, "biz": "retail"}
+{"q": "tell me, what are my sales month to date now", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
+{"q": "hi blaze, total takings this week thanks", "tool": "sales_by_period", "args": {"period": "week"}, "biz": "retail"}
+{"q": "what is my average sale in the previous month", "tool": "sales_by_period", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "hey, total takings this week please", "tool": "sales_by_period", "args": {"period": "week"}, "biz": "retail"}
+{"q": "tell me, tell me the sales figure today", "tool": "sales_by_period", "args": {"period": "today"}, "biz": "retail"}
+{"q": "quick one: what should I never run out of this month please", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
+{"q": "hi Blaze, what are my fastest moving products for the year?", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
+{"q": "eish, best sellers this month boss", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
+{"q": "quick one: best sellers in the past week thanks", "tool": "top_products", "args": {"period": "week"}, "biz": "retail"}
+{"q": "hi Blaze, top products for the month?", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
+{"q": "eish, which items sold the most for the week?", "tool": "top_products", "args": {"period": "week"}, "biz": "retail"}
+{"q": "eish, sales per cashier in the past week?", "tool": "sales_by_staff", "args": {"period": "week"}, "biz": "retail"}
+{"q": "ok so staff performance the day before today?", "tool": "sales_by_staff", "args": {"period": "yesterday"}, "biz": "retail"}
+{"q": "hi Blaze, sales per cashier this month", "tool": "sales_by_staff", "args": {"period": "month"}, "biz": "retail"}
+{"q": "hi Blaze, staff performance for the year now", "tool": "sales_by_staff", "args": {"period": "year"}, "biz": "retail"}
+{"q": "staff performance last month?", "tool": "sales_by_staff", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "which employee made the most sales for the month thanks", "tool": "sales_by_staff", "args": {"period": "month"}, "biz": "retail"}
+{"q": "how much was cash and how much card so far today", "tool": "payment_methods", "args": {"period": "today"}, "biz": "retail"}
+{"q": "ok so cash versus card for the week?", "tool": "payment_methods", "args": {"period": "week"}, "biz": "retail"}
+{"q": "tell me, payment methods month to date", "tool": "payment_methods", "args": {"period": "month"}, "biz": "retail"}
+{"q": "ok so how much was cash and how much card so far today?", "tool": "payment_methods", "args": {"period": "today"}, "biz": "retail"}
+{"q": "ok so split of cash, card and wallet yesterday please", "tool": "payment_methods", "args": {"period": "yesterday"}, "biz": "retail"}
+{"q": "hi blaze, payment methods today?", "tool": "payment_methods", "args": {"period": "today"}, "biz": "retail"}
 {"q": "stock value thanks", "tool": "stock_value", "args": {}, "biz": "retail"}
 {"q": "stock value now", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "quick one: does my stock match what it should be thanks", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, expected stock against counted stock?", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "hey, is my stock short now", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "hey, expected stock against counted stock boss", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "quick one: value of my inventory thanks", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, what is on the shelves worth at cost?", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "value of my inventory now", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "please value of my inventory please", "tool": "stock_value", "args": {}, "biz": "retail"}
 {"q": "is my stock short?", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "please stock variance now", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "ok so out of stock list", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, what do I have none of?", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "please out of stock list", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "quick one: am I losing stock?", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "eish, am I losing stock thanks", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "ok so is my stock short please", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "hey, any stock variance now", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "stock variance?", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "quick one: what have we run out of?", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, what do I have none of thanks", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "please what is out of stock", "tool": "out_of_stock", "args": {}, "biz": "retail"}
 {"q": "hey, what is out of stock now", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "tell me, which products are finished thanks", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "ok so what do I have none of?", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "ok so which products are just sitting there", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "ok so dead stock thanks", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "dead stock?", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "what is not selling now", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "what is out of stock?", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "ok so what do I have none of now", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "tell me, what is not selling?", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "hey, what is not selling?", "tool": "slow_movers", "args": {}, "biz": "retail"}
 {"q": "please slow movers", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, slow movers thanks", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "ok so how much do I owe my suppliers", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "tell me, unpaid supplier invoices", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "how much do i owe my suppliers?", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "who must I pay?", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "tell me, which products are just sitting there", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, what is not selling", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "hey, what is not selling please", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, what do I owe suppliers?", "tool": "supplier_balances", "args": {}, "biz": "retail"}
 {"q": "eish, supplier balances thanks", "tool": "supplier_balances", "args": {}, "biz": "retail"}
 {"q": "unpaid supplier invoices", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "ok so do my supplier statements agree thanks", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
-{"q": "how does Okahandja Dairy reconcile thanks", "tool": "supplier_reconciliation", "args": {"supplier": "Okahandja"}, "biz": "retail"}
-{"q": "quick one: supplier reconciliation?", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
-{"q": "tell me, how does Okahandja Dairy reconcile?", "tool": "supplier_reconciliation", "args": {"supplier": "Okahandja"}, "biz": "retail"}
-{"q": "hi Blaze, how does Windhoek Wholesalers reconcile boss", "tool": "supplier_reconciliation", "args": {"supplier": "Windhoek"}, "biz": "retail"}
-{"q": "hey, any supplier problems?", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
-{"q": "is everything reconciled?", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "tell me, are my books checked?", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "tell me, reconciliation status thanks", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "tell me, reconciliation status now", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, what do I owe suppliers please", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "hey, what do I owe suppliers now", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "ok so supplier balances thanks", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "quick one: any supplier problems boss", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
+{"q": "tell me, any supplier problems", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
+{"q": "how does Windhoek Wholesalers reconcile thanks", "tool": "supplier_reconciliation", "args": {"supplier": "Windhoek"}, "biz": "retail"}
+{"q": "hi blaze, how does windhoek wholesalers reconcile", "tool": "supplier_reconciliation", "args": {"supplier": "Windhoek"}, "biz": "retail"}
+{"q": "how does Coastal Traders reconcile?", "tool": "supplier_reconciliation", "args": {"supplier": "Coastal"}, "biz": "retail"}
+{"q": "tell me, supplier reconciliation thanks", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
+{"q": "is everything reconciled now", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
 {"q": "eish, are my books checked", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
 {"q": "hey, is everything reconciled thanks", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "ok so how much has amutenya bought?", "tool": "customer_history", "args": {"query": "amutenya"}, "biz": "retail"}
-{"q": "ok so how much has joseph bought boss", "tool": "customer_history", "args": {"query": "joseph"}, "biz": "retail"}
-{"q": "hi Blaze, how much has joseph bought now", "tool": "customer_history", "args": {"query": "joseph"}, "biz": "retail"}
-{"q": "eish, how much has hendrik bought thanks", "tool": "customer_history", "args": {"query": "hendrik"}, "biz": "retail"}
-{"q": "ok so show me beukes history", "tool": "customer_history", "args": {"query": "beukes"}, "biz": "retail"}
+{"q": "quick one: reconciliation status boss", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "hey, how are my reconciliations looking boss", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, how are my reconciliations looking now", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "when did hendrik last buy boss", "tool": "customer_history", "args": {"query": "hendrik"}, "biz": "retail"}
 {"q": "ok so show me amutenya history?", "tool": "customer_history", "args": {"query": "amutenya"}, "biz": "retail"}
-{"q": "biggest expenses yesterday boss", "tool": "expenses_summary", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "eish, expenses today boss", "tool": "expenses_summary", "args": {"period": "today"}, "biz": "retail"}
-{"q": "hi Blaze, expenses today so far thanks", "tool": "expenses_summary", "args": {"period": "today"}, "biz": "retail"}
-{"q": "how much did I spend for the year", "tool": "expenses_summary", "args": {"period": "year"}, "biz": "retail"}
+{"q": "tell me about customer hendrik", "tool": "customer_history", "args": {"query": "hendrik"}, "biz": "retail"}
+{"q": "quick one: what does anna owe", "tool": "customer_history", "args": {"query": "anna"}, "biz": "retail"}
+{"q": "eish, show me hendrik history boss", "tool": "customer_history", "args": {"query": "hendrik"}, "biz": "retail"}
+{"q": "hey, when did rauna last buy now", "tool": "customer_history", "args": {"query": "rauna"}, "biz": "retail"}
+{"q": "expenses in the past week boss", "tool": "expenses_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "how much did I spend this month please", "tool": "expenses_summary", "args": {"period": "month"}, "biz": "retail"}
 {"q": "what did i spend money on in the previous month please", "tool": "expenses_summary", "args": {"period": "last_month"}, "biz": "retail"}
 {"q": "biggest expenses this week please", "tool": "expenses_summary", "args": {"period": "week"}, "biz": "retail"}
-{"q": "till status now", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "till status", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, how is the till now", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "how much cash in the till so far", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "ok so what is in the till?", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "hey, my costs the last 7 days?", "tool": "expenses_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "what did I spend money on this week", "tool": "expenses_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "how much cash in the till so far now", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "what is in the till", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "what is in the till?", "tool": "till_status", "args": {}, "biz": "retail"}
 {"q": "how much cash in the till so far please", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "quick one: voided sales in the previous month?", "tool": "refunds_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "eish, any refunds yesterday thanks", "tool": "refunds_summary", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "quick one: any refunds this week", "tool": "refunds_summary", "args": {"period": "week"}, "biz": "retail"}
-{"q": "hi blaze, how many refunds this year", "tool": "refunds_summary", "args": {"period": "year"}, "biz": "retail"}
-{"q": "hey, any refunds the month before this one thanks", "tool": "refunds_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "refunds and voids last month?", "tool": "refunds_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "how much VAT did I collect for the month boss", "tool": "vat_summary", "args": {"period": "month"}, "biz": "retail"}
-{"q": "how much VAT did I collect for the year?", "tool": "vat_summary", "args": {"period": "year"}, "biz": "retail"}
-{"q": "ok so VAT last month now", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "hi Blaze, VAT in the previous month?", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "tell me, VAT summary this year?", "tool": "vat_summary", "args": {"period": "year"}, "biz": "retail"}
-{"q": "quick one: VAT for the month thanks", "tool": "vat_summary", "args": {"period": "month"}, "biz": "retail"}
-{"q": "did I make a profit last month", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "profit and loss in the previous month", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "ok so how much profit for the month?", "tool": "profit_and_loss", "args": {"period": "month"}, "biz": "retail"}
-{"q": "eish, net result in the previous month thanks", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "eish, net result the month before this one now", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "quick one: did i make a profit in the previous month thanks", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "hey, forecast", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "tell me, sales forecast for the next 7 days now", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "tell me, sales forecast for the next 7 days?", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "what will I sell next week now", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "tell me, predict my sales", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "hey, forecast?", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "am I doing better than last month", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
-{"q": "please sales up or down this week please", "tool": "compare_periods", "args": {"kind": "week"}, "biz": "retail"}
-{"q": "how is this week against the one before", "tool": "compare_periods", "args": {"kind": "week"}, "biz": "retail"}
-{"q": "ok so sales up or down this month?", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
-{"q": "please sales up or down this week?", "tool": "compare_periods", "args": {"kind": "week"}, "biz": "retail"}
-{"q": "quick one: how is this month against the one before boss", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
-{"q": "quick one: were there any odd sales days boss", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "eish, any strange days lately thanks", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "hey, were there any odd sales days", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "which days were unusually high or low?", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, which days were unusually high or low?", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "ok so which days were unusually high or low please", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "hey, warnings boss", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
-{"q": "any alerts thanks", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
-{"q": "warnings?", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
-{"q": "quick one: any alerts thanks", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
-{"q": "what has the assistant noticed", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "is the till open", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "tell me, what is in the till?", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "quick one: voided sales in the previous month boss", "tool": "refunds_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "refunds and voids the last 7 days?", "tool": "refunds_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "how many refunds so far today boss", "tool": "refunds_summary", "args": {"period": "today"}, "biz": "retail"}
+{"q": "how many refunds month to date?", "tool": "refunds_summary", "args": {"period": "month"}, "biz": "retail"}
+{"q": "ok so any refunds the last 7 days now", "tool": "refunds_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "please voided sales this week", "tool": "refunds_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "how much VAT did I collect for the year now", "tool": "vat_summary", "args": {"period": "year"}, "biz": "retail"}
+{"q": "hey, what is my VAT position last month thanks", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "VAT this month thanks", "tool": "vat_summary", "args": {"period": "month"}, "biz": "retail"}
+{"q": "hey, what is my vat position year to date", "tool": "vat_summary", "args": {"period": "year"}, "biz": "retail"}
+{"q": "hi Blaze, VAT summary in the previous month now", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "what is my VAT position the month before this one", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "quick one: P and L the month before this one now", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "hi Blaze, net result for the month?", "tool": "profit_and_loss", "args": {"period": "month"}, "biz": "retail"}
+{"q": "please profit and loss for the year thanks", "tool": "profit_and_loss", "args": {"period": "year"}, "biz": "retail"}
+{"q": "quick one: p and l this year", "tool": "profit_and_loss", "args": {"period": "year"}, "biz": "retail"}
+{"q": "hi blaze, net result this month", "tool": "profit_and_loss", "args": {"period": "month"}, "biz": "retail"}
+{"q": "please P and L the month before this one boss", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "hey, predict my sales thanks", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "quick one: predict my sales thanks", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "forecast now", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "forecast", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "ok so sales forecast for the next 7 days boss", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "sales forecast for the next 7 days now", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "am I doing better than last month boss", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
+{"q": "hey, how is this month against the one before?", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
+{"q": "eish, am I doing better than last month thanks", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
+{"q": "how is this month against the one before now", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
+{"q": "sales up or down this month?", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
+{"q": "ok so how is this month against the one before now", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
+{"q": "hey, unusual days thanks", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "hey, which days were unusually high or low", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "quick one: were there any odd sales days?", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "hey, which days were unusually high or low", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "which days were unusually high or low", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "please any strange days lately thanks", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "any alerts", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
 {"q": "any notes from the assistant now", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "quick one: warnings?", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "ok so anything i should check", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "quick one: warnings now", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "any notes from the assistant boss", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
 {"q": "who are you", "tool": null, "args": null, "biz": "retail"}
 {"q": "who built you", "tool": null, "args": null, "biz": "retail"}
 {"q": "who made you", "tool": null, "args": null, "biz": "retail"}
 {"q": "what is your name", "tool": null, "args": null, "biz": "retail"}
 {"q": "which company made you", "tool": null, "args": null, "biz": "retail"}
 {"q": "are you chatgpt", "tool": null, "args": null, "biz": "retail"}
+{"q": "add an expense", "kind": "ask", "tool": null, "args": null, "biz": "retail", "steps": [], "final": "How much was it, and what was it for?"}
+{"q": "bill a customer for rice", "kind": "ask", "tool": null, "args": null, "biz": "retail", "steps": [], "final": "Which customer should I bill?"}
+{"q": "whatsapp Petrus that we close early tomorrow", "kind": "message_send", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Petrus"}, "response": [{"id": "c_yl83", "name": "Petrus Beukes", "phone": "08162884715", "owes": 0}]}, {"tool": "draft_message", "args": {"to": "c_yl83", "text": "Hello Petrus, we close early tomorrow. Thank you."}, "response": {"draft_id": "D3", "to": "Petrus Beukes", "channel": "WhatsApp"}}, {"tool": "send_message", "args": {"draft_id": "D3"}, "response": {"status": "waiting for Confirm, not sent yet", "draft_id": "D3", "to": "Petrus Beukes"}}], "final": "I wrote the message for Petrus Beukes. Nothing is sent yet, tap Confirm to send it."}
+{"q": "make an invoice for Kaarina with 4 loaves of bread", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Kaarina"}, "response": [{"id": "c_myeb", "name": "Kaarina Nghidinwa", "phone": "08174834130", "owes": 0}]}, {"tool": "find_product", "args": {"query": "bread"}, "response": [{"id": "p_ffht", "name": "Brown bread", "sellPrice": 18.0, "costPrice": 12.0, "stock": 76}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_myeb", "lines": [{"product_id": "p_ffht", "qty": 4}]}, "response": {"draft_id": "D3", "customer": "Kaarina Nghidinwa", "lines": 1, "total": 72.0}}], "final": "Your invoice draft D3 for Kaarina Nghidinwa is ready: 1 line, total N$72.00. It is open so you can check it."}
+{"q": "remove 50 maize meal from stock", "kind": "stock", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_product", "args": {"query": "maize meal"}, "response": [{"id": "p_phis", "name": "Maize meal 10kg", "sellPrice": 89.9, "costPrice": 70.0, "stock": 50}]}, {"tool": "adjust_stock", "args": {"product_id": "p_phis", "change": -50}, "response": {"status": "waiting for Confirm, not changed yet", "product": "Maize meal 10kg", "change": -50, "stock_now": 50, "stock_after": 0}}], "final": "Ready: Maize meal 10kg goes from 50 to 0. Tap Confirm to change the stock."}
+{"q": "draft an invoice for Joseph Amutenya for 2 bags of maize meal and 10 x tomato sauce", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Joseph Amutenya"}, "response": [{"id": "c_0u1i", "name": "Joseph Amutenya", "phone": "08153748714", "owes": 0}]}, {"tool": "find_product", "args": {"query": "maize meal"}, "response": [{"id": "p_46e5", "name": "Maize meal 10kg", "sellPrice": 89.9, "costPrice": 70.0, "stock": 18}]}, {"tool": "find_product", "args": {"query": "tomato sauce"}, "response": [{"id": "p_tjcw", "name": "Tomato sauce", "sellPrice": 27.0, "costPrice": 20.0, "stock": 71}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_0u1i", "lines": [{"product_id": "p_46e5", "qty": 2}, {"product_id": "p_tjcw", "qty": 10}]}, "response": {"draft_id": "D1", "customer": "Joseph Amutenya", "lines": 2, "total": 449.8}}], "final": "Your invoice draft D1 for Joseph Amutenya is ready: 2 lines, total N$449.80. It is open so you can check it."}
+{"q": "draft an invoice for Selma for 2 x rice", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Selma"}, "response": [{"id": "c_z3sm", "name": "Selma Iipinge", "phone": "08156763545", "owes": 0}]}, {"tool": "find_product", "args": {"query": "rice"}, "response": [{"id": "p_s31j", "name": "Rice 5kg", "sellPrice": 72.5, "costPrice": 58.0, "stock": 10}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_z3sm", "lines": [{"product_id": "p_s31j", "qty": 2}]}, "response": {"draft_id": "D1", "customer": "Selma Iipinge", "lines": 1, "total": 145.0}}], "final": "Your invoice draft D1 for Selma Iipinge is ready: 1 line, total N$145.00. It is open so you can check it."}
+{"q": "Anna paid 115", "kind": "payment", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Anna"}, "response": [{"id": "c_fq64", "name": "Anna Beukes", "phone": "08163171340", "owes": 115.39}]}, {"tool": "record_payment", "args": {"customer_id": "c_fq64", "amount": 115}, "response": {"status": "waiting for Confirm, not recorded yet", "customer": "Anna Beukes", "amount": 115, "owes_now": 115.39, "owes_after": 0.39}}], "final": "Ready: N$115.00 from Anna Beukes, who owes N$115.39 now and N$0.39 after this. Tap Confirm to record it."}
+{"q": "add expense 150 for stock", "kind": "expense", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "draft_expense", "args": {"amount": 150, "category": "Stock purchase", "note": "stock"}, "response": {"draft_id": "D1", "amount": 150, "category": "Stock purchase"}}], "final": "I filled in the Expenses form: N$150.00 under Stock purchase. Check it, then tap Add expense to save it."}
+{"q": "it is for Johannes, not Anna\n\n(Open drafts: D1 invoice for Anna Shilongo)", "kind": "invoice_update", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Johannes"}, "response": [{"id": "c_bjzd", "name": "Johannes Shikongo", "phone": "08195695172", "owes": 0}]}, {"tool": "update_invoice_draft", "args": {"draft_id": "D1", "changes": {"customer_id": "c_bjzd"}}, "response": {"draft_id": "D1", "customer": "Johannes Shikongo", "lines": 1, "total": 95.0, "changed": "customer"}}], "final": "Done. Invoice draft D1 is now for Johannes Shikongo. The total is N$95.00."}
+{"q": "make an invoice for Rauna with 5 x washing powder and 6 fanta", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Rauna"}, "response": [{"id": "c_5mua", "name": "Rauna Nangolo", "phone": "08166716149", "owes": 290.83}]}, {"tool": "find_product", "args": {"query": "washing powder"}, "response": [{"id": "p_6epk", "name": "Washing powder", "sellPrice": 46.0, "costPrice": 35.0, "stock": 29}]}, {"tool": "find_product", "args": {"query": "fanta"}, "response": [{"id": "p_253n", "name": "Fanta 500ml", "sellPrice": 12.0, "costPrice": 8.0, "stock": 61}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_5mua", "lines": [{"product_id": "p_6epk", "qty": 5}, {"product_id": "p_253n", "qty": 6}]}, "response": {"draft_id": "D1", "customer": "Rauna Nangolo", "lines": 2, "total": 302.0}}], "final": "Done. Invoice draft D1 for Rauna Nangolo is open on the screen with 2 lines, total N$302.00. Check it, then download or send it."}
+{"q": "raise an invoice for Tuyeni for 2 bread and 10 x washing powder", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Tuyeni"}, "response": [{"id": "c_y3ak", "name": "Tuyeni Kamati", "phone": "08166981863", "owes": 0}]}, {"tool": "find_product", "args": {"query": "bread"}, "response": [{"id": "p_z8um", "name": "Brown bread", "sellPrice": 18.0, "costPrice": 12.0, "stock": 66}]}, {"tool": "find_product", "args": {"query": "washing powder"}, "response": [{"id": "p_u5qv", "name": "Washing powder", "sellPrice": 46.0, "costPrice": 35.0, "stock": 80}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_y3ak", "lines": [{"product_id": "p_z8um", "qty": 2}, {"product_id": "p_u5qv", "qty": 10}]}, "response": {"draft_id": "D3", "customer": "Tuyeni Kamati", "lines": 2, "total": 496.0}}], "final": "Done. Invoice draft D3 for Tuyeni Kamati is open on the screen with 2 lines, total N$496.00. Check it, then download or send it."}
+{"q": "prepare a whatsapp for Tuyeni about we have new stock this week", "kind": "message", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Tuyeni"}, "response": [{"id": "c_v7zb", "name": "Tuyeni Beukes", "phone": "08164380477", "owes": 824.26}]}, {"tool": "draft_message", "args": {"to": "c_v7zb", "text": "Hello Tuyeni, we have new stock this week. Thank you."}, "response": {"draft_id": "D3", "to": "Tuyeni Beukes", "channel": "WhatsApp"}}], "final": "Message draft D3 to Tuyeni Beukes is ready. It is not sent. Tell me to send it when you are happy with it."}
+{"q": "can you record payments?", "kind": "no_tool", "tool": null, "args": null, "biz": "retail", "steps": [], "final": "I can get a payment ready, for example Maria paid 200. It is only recorded after you tap Confirm."}
+{"q": "prepare an invoice for Immanuel with 6 bags of rice and 5 bottles of tomato sauce", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Immanuel"}, "response": [{"id": "c_cvn6", "name": "Immanuel Haufiku", "phone": "08186035047", "owes": 634.39}]}, {"tool": "find_product", "args": {"query": "rice"}, "response": [{"id": "p_s0dt", "name": "Rice 5kg", "sellPrice": 72.5, "costPrice": 58.0, "stock": 71}]}, {"tool": "find_product", "args": {"query": "tomato sauce"}, "response": [{"id": "p_nuz2", "name": "Tomato sauce", "sellPrice": 27.0, "costPrice": 20.0, "stock": 14}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_cvn6", "lines": [{"product_id": "p_s0dt", "qty": 6}, {"product_id": "p_nuz2", "qty": 5}]}, "response": {"draft_id": "D1", "customer": "Immanuel Haufiku", "lines": 2, "total": 570.0}}], "final": "Done. Invoice draft D1 for Immanuel Haufiku is open on the screen with 2 lines, total N$570.00. Check it, then download or send it."}
+{"q": "write a message to Tuyeni: the delivery arrives on Thursday", "kind": "message", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Tuyeni"}, "response": [{"id": "c_lbw6", "name": "Tuyeni Shikongo", "phone": "08116244758", "owes": 0}]}, {"tool": "draft_message", "args": {"to": "c_lbw6", "text": "Hello Tuyeni, the delivery arrives on Thursday. Thank you."}, "response": {"draft_id": "D2", "to": "Tuyeni Shikongo", "channel": "WhatsApp"}}], "final": "Message draft D2 to Tuyeni Shikongo is ready. It is not sent. Tell me to send it when you are happy with it."}
+{"q": "prepare an invoice for Tuyeni Beukes with 3 bags of maize meal, note deliver on friday", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Tuyeni Beukes"}, "response": [{"id": "c_qhqr", "name": "Tuyeni Beukes", "phone": "08111048676", "owes": 0}]}, {"tool": "find_product", "args": {"query": "maize meal"}, "response": [{"id": "p_i23v", "name": "Maize meal 10kg", "sellPrice": 89.9, "costPrice": 70.0, "stock": 12}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_qhqr", "lines": [{"product_id": "p_i23v", "qty": 3}], "note": "Deliver on Friday"}, "response": {"draft_id": "D1", "customer": "Tuyeni Beukes", "lines": 1, "total": 269.7}}], "final": "Done. Invoice draft D1 for Tuyeni Beukes is open on the screen with 1 line, total N$269.70. Check it, then download or send it."}
+{"q": "make an invoice for Ndapewa with 2 boxes of washing powder and 6 x mahangu flour", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Ndapewa"}, "response": [{"id": "c_peap", "name": "Ndapewa Nghidinwa", "phone": "08168002613", "owes": 0}]}, {"tool": "find_product", "args": {"query": "washing powder"}, "response": [{"id": "p_16iz", "name": "Washing powder", "sellPrice": 46.0, "costPrice": 35.0, "stock": 31}]}, {"tool": "find_product", "args": {"query": "mahangu flour"}, "response": [{"id": "p_9qxl", "name": "Mahangu flour 5kg", "sellPrice": 58.0, "costPrice": 45.0, "stock": 8}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_peap", "lines": [{"product_id": "p_16iz", "qty": 2}, {"product_id": "p_9qxl", "qty": 6}]}, "response": {"draft_id": "D2", "customer": "Ndapewa Nghidinwa", "lines": 2, "total": 440.0}}], "final": "Done. Invoice draft D2 for Ndapewa Nghidinwa is open on the screen with 2 lines, total N$440.00. Check it, then download or send it."}
+{"q": "add 5 milk to my stock", "kind": "stock", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_product", "args": {"query": "milk"}, "response": [{"id": "p_ou3d", "name": "Milk 1L", "sellPrice": 21.0, "costPrice": 16.0, "stock": 3}]}, {"tool": "adjust_stock", "args": {"product_id": "p_ou3d", "change": 5}, "response": {"status": "waiting for Confirm, not changed yet", "product": "Milk 1L", "change": 5, "stock_now": 3, "stock_after": 8}}], "final": "Ready: Milk 1L goes from 3 to 8. Tap Confirm to change the stock."}
+{"q": "make an invoice for Johannes with 10 x tomato sauce", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Johannes"}, "response": [{"id": "c_hh88", "name": "Johannes Nangolo", "phone": "08123953715", "owes": 0}]}, {"tool": "find_product", "args": {"query": "tomato sauce"}, "response": [{"id": "p_a6vj", "name": "Tomato sauce", "sellPrice": 27.0, "costPrice": 20.0, "stock": 30}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_hh88", "lines": [{"product_id": "p_a6vj", "qty": 10}]}, "response": {"draft_id": "D1", "customer": "Johannes Nangolo", "lines": 1, "total": 270.0}}], "final": "Done. Invoice draft D1 for Johannes Nangolo is open on the screen with 1 line, total N$270.00. Check it, then download or send it."}
+{"q": "prepare a whatsapp for Petrus about the delivery arrives on Thursday", "kind": "message", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Petrus"}, "response": [{"id": "c_s30y", "name": "Petrus Shilongo", "phone": "08151248712", "owes": 224.18}]}, {"tool": "draft_message", "args": {"to": "c_s30y", "text": "Hello Petrus, the delivery arrives on Thursday. Thank you."}, "response": {"draft_id": "D3", "to": "Petrus Shilongo", "channel": "WhatsApp"}}], "final": "Message draft D3 to Petrus Shilongo is ready. It is not sent. Tell me to send it when you are happy with it."}
+{"q": "add 10 washing powder to stock", "kind": "stock", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_product", "args": {"query": "washing powder"}, "response": [{"id": "p_lpnu", "name": "Washing powder", "sellPrice": 46.0, "costPrice": 35.0, "stock": 71}]}, {"tool": "adjust_stock", "args": {"product_id": "p_lpnu", "change": 10}, "response": {"status": "waiting for Confirm, not changed yet", "product": "Washing powder", "change": 10, "stock_now": 71, "stock_after": 81}}], "final": "Ready: Washing powder goes from 71 to 81. Tap Confirm to change the stock."}
+{"q": "change the invoice note to: deliver on friday\n\n(Open drafts: D2 invoice for Hendrik Iipinge)", "kind": "invoice_update", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "update_invoice_draft", "args": {"draft_id": "D2", "changes": {"note": "Deliver on Friday"}}, "response": {"draft_id": "D2", "customer": "Hendrik Iipinge", "lines": 1, "total": 81.0, "changed": "note"}}], "final": "Done. Invoice draft D2 now has the note \"Deliver on Friday\". The total is still N$81.00."}
+{"q": "send Maria a message saying thank you for shopping with us", "kind": "message_send", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Maria"}, "response": [{"id": "c_t3sp", "name": "Maria Nangolo", "phone": "08141482948", "owes": 0}]}, {"tool": "draft_message", "args": {"to": "c_t3sp", "text": "Hello Maria, thank you for shopping with us. Thank you."}, "response": {"draft_id": "D1", "to": "Maria Nangolo", "channel": "WhatsApp"}}, {"tool": "send_message", "args": {"draft_id": "D1"}, "response": {"status": "waiting for Confirm, not sent yet", "draft_id": "D1", "to": "Maria Nangolo"}}], "final": "I wrote the message for Maria Nangolo. Nothing is sent yet, tap Confirm to send it."}
+{"q": "bill Anna Nangolo for 3 loaves of bread, 5 cartons of milk and 3 x maize meal", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Anna Nangolo"}, "response": [{"id": "c_7o8e", "name": "Anna Nangolo", "phone": "08189605560", "owes": 0}]}, {"tool": "find_product", "args": {"query": "bread"}, "response": [{"id": "p_o335", "name": "Brown bread", "sellPrice": 18.0, "costPrice": 12.0, "stock": 45}]}, {"tool": "find_product", "args": {"query": "milk"}, "response": [{"id": "p_z89q", "name": "Milk 1L", "sellPrice": 21.0, "costPrice": 16.0, "stock": 37}]}, {"tool": "find_product", "args": {"query": "maize meal"}, "response": [{"id": "p_14hr", "name": "Maize meal 10kg", "sellPrice": 89.9, "costPrice": 70.0, "stock": 19}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_7o8e", "lines": [{"product_id": "p_o335", "qty": 3}, {"product_id": "p_z89q", "qty": 5}, {"product_id": "p_14hr", "qty": 3}]}, "response": {"draft_id": "D3", "customer": "Anna Nangolo", "lines": 3, "total": 428.7}}], "final": "Done. Invoice draft D3 for Anna Nangolo is open on the screen with 3 lines, total N$428.70. Check it, then download or send it."}
+{"q": "record 50 received from Maria", "kind": "payment", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Maria"}, "response": [{"id": "c_d6wt", "name": "Maria Shilongo", "phone": "08145288447", "owes": 232.94}]}, {"tool": "record_payment", "args": {"customer_id": "c_d6wt", "amount": 50}, "response": {"status": "waiting for Confirm, not recorded yet", "customer": "Maria Shilongo", "amount": 50, "owes_now": 232.94, "owes_after": 182.94}}], "final": "Ready: N$50.00 from Maria Shilongo, who owes N$232.94 now and N$182.94 after this. Tap Confirm to record it."}
+{"q": "whatsapp Elina that your order is ready for collection", "kind": "message_send", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Elina"}, "response": [{"id": "c_idhx", "name": "Elina Beukes", "phone": "08119487436", "owes": 0}]}, {"tool": "draft_message", "args": {"to": "c_idhx", "text": "Hello Elina, your order is ready for collection. Thank you."}, "response": {"draft_id": "D1", "to": "Elina Beukes", "channel": "WhatsApp"}}, {"tool": "send_message", "args": {"draft_id": "D1"}, "response": {"status": "waiting for Confirm, not sent yet", "draft_id": "D1", "to": "Elina Beukes"}}], "final": "The message to Elina Beukes is ready. Tap Confirm to send it."}
+{"q": "send it\n\n(Open drafts: D2 message to Anna Amutenya)", "kind": "send_existing", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "send_message", "args": {"draft_id": "D2"}, "response": {"status": "waiting for Confirm, not sent yet", "draft_id": "D2", "to": "Anna Amutenya"}}], "final": "The message to Anna Amutenya is ready. Tap Confirm to send it."}
+{"q": "make an invoice for Anna with 3 hammer", "kind": "not_found", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Anna"}, "response": [{"id": "c_jalg", "name": "Anna Mbako", "phone": "08143887806", "owes": 0}]}, {"tool": "find_product", "args": {"query": "hammer"}, "response": {"result": "no product matched"}}], "final": "I could not find hammer in your stock list. Check the name, or add the product first."}
+{"q": "ok send it\n\n(Open drafts: D1 invoice for Joseph Iipinge, D2 message to Immanuel Haufiku)", "kind": "send_existing", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "send_message", "args": {"draft_id": "D2"}, "response": {"status": "waiting for Confirm, not sent yet", "draft_id": "D2", "to": "Immanuel Haufiku"}}], "final": "The message to Immanuel Haufiku is ready. Tap Confirm to send it."}
+{"q": "change the invoice note to: collect at the shop\n\n(Open drafts: D2 invoice for Elina Nangolo)", "kind": "invoice_update", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "update_invoice_draft", "args": {"draft_id": "D2", "changes": {"note": "Collect at the shop"}}, "response": {"draft_id": "D2", "customer": "Elina Nangolo", "lines": 1, "total": 89.9, "changed": "note"}}], "final": "Done. Invoice draft D2 now has the note \"Collect at the shop\". The total is still N$89.90."}
+{"q": "bill Kaarina for 3 eggs", "kind": "ask_which", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Kaarina"}, "response": [{"id": "c_ztyk", "name": "Kaarina Haufiku", "phone": "0811234567", "owes": 0.0}, {"id": "c_cenc", "name": "Kaarina Iipinge", "phone": "0817654321", "owes": 230.57}]}], "final": "I found two customers: Kaarina Haufiku and Kaarina Iipinge. Which one do you mean?"}
+{"q": "draft an invoice for Petrus for 2 bags of rice and 4 bottles of cooking oil and add a note: thank you for your business", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Petrus"}, "response": [{"id": "c_5t8x", "name": "Petrus Nghidinwa", "phone": "08147847608", "owes": 0}]}, {"tool": "find_product", "args": {"query": "rice"}, "response": [{"id": "p_c6gu", "name": "Rice 5kg", "sellPrice": 72.5, "costPrice": 58.0, "stock": 30}]}, {"tool": "find_product", "args": {"query": "cooking oil"}, "response": [{"id": "p_8ys6", "name": "Cooking oil 2L", "sellPrice": 64.0, "costPrice": 52.0, "stock": 59}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_5t8x", "lines": [{"product_id": "p_c6gu", "qty": 2}, {"product_id": "p_8ys6", "qty": 4}], "note": "Thank you for your business"}, "response": {"draft_id": "D1", "customer": "Petrus Nghidinwa", "lines": 2, "total": 401.0}}], "final": "Done. Invoice draft D1 for Petrus Nghidinwa is open on the screen with 2 lines, total N$401.00. Check it, then download or send it."}
+{"q": "Rauna paid 500", "kind": "payment", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Rauna"}, "response": [{"id": "c_yiv5", "name": "Rauna Amutenya", "phone": "08111361491", "owes": 514.61}]}, {"tool": "record_payment", "args": {"customer_id": "c_yiv5", "amount": 500}, "response": {"status": "waiting for Confirm, not recorded yet", "customer": "Rauna Amutenya", "amount": 500, "owes_now": 514.61, "owes_after": 14.61}}], "final": "Ready: N$500.00 from Rauna Amutenya, who owes N$514.61 now and N$14.61 after this. Tap Confirm to record it."}
+{"q": "write a message to Ndapewa saying check the milk dates today", "kind": "message_staff", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "draft_message", "args": {"to": "Ndapewa", "text": "Check the milk dates today."}, "response": {"draft_id": "D1", "to": "Ndapewa", "channel": "staff"}}], "final": "I wrote the message to Ndapewa in the message form. Read it, then tap Send there."}
+{"q": "draft a message for Joseph", "kind": "ask", "tool": null, "args": null, "biz": "retail", "steps": [], "final": "What should the message to Joseph say?"}
+{"q": "raise an invoice for Immanuel Iipinge for 2 x eggs and 2 x biltong", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Immanuel Iipinge"}, "response": [{"id": "c_5nr1", "name": "Immanuel Iipinge", "phone": "08195318724", "owes": 0}]}, {"tool": "find_product", "args": {"query": "eggs"}, "response": [{"id": "p_awt8", "name": "Eggs tray", "sellPrice": 55.0, "costPrice": 44.0, "stock": 22}]}, {"tool": "find_product", "args": {"query": "biltong"}, "response": [{"id": "p_9w9f", "name": "Biltong 250g", "sellPrice": 95.0, "costPrice": 70.0, "stock": 52}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_5nr1", "lines": [{"product_id": "p_awt8", "qty": 2}, {"product_id": "p_9w9f", "qty": 2}]}, "response": {"draft_id": "D2", "customer": "Immanuel Iipinge", "lines": 2, "total": 300.0}}], "final": "Done. Invoice draft D2 for Immanuel Iipinge is open on the screen with 2 lines, total N$300.00. Check it, then download or send it."}
+{"q": "record an expense for airtime of 80", "kind": "expense", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "draft_expense", "args": {"amount": 80, "category": "Airtime/Data", "note": "airtime"}, "response": {"draft_id": "D1", "amount": 80, "category": "Airtime/Data"}}], "final": "I filled in the Expenses form: N$80.00 under Airtime/Data. Check it, then tap Add expense to save it."}
+{"q": "raise an invoice for Kaarina for 5 x washing powder, 4 bags of mahangu flour and 2 bread", "kind": "invoice", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Kaarina"}, "response": [{"id": "c_txuz", "name": "Kaarina Nangolo", "phone": "08167195584", "owes": 415.22}]}, {"tool": "find_product", "args": {"query": "washing powder"}, "response": [{"id": "p_t7pi", "name": "Washing powder", "sellPrice": 46.0, "costPrice": 35.0, "stock": 9}]}, {"tool": "find_product", "args": {"query": "mahangu flour"}, "response": [{"id": "p_dn6u", "name": "Mahangu flour 5kg", "sellPrice": 58.0, "costPrice": 45.0, "stock": 53}]}, {"tool": "find_product", "args": {"query": "bread"}, "response": [{"id": "p_tkv7", "name": "Brown bread", "sellPrice": 18.0, "costPrice": 12.0, "stock": 6}]}, {"tool": "create_invoice_draft", "args": {"customer_id": "c_txuz", "lines": [{"product_id": "p_t7pi", "qty": 5}, {"product_id": "p_dn6u", "qty": 4}, {"product_id": "p_tkv7", "qty": 2}]}, "response": {"draft_id": "D3", "customer": "Kaarina Nangolo", "lines": 3, "total": 498.0}}], "final": "Done. Invoice draft D3 for Kaarina Nangolo is open on the screen with 3 lines, total N$498.00. Check it, then download or send it."}
+{"q": "draft an invoice", "kind": "ask", "tool": null, "args": null, "biz": "retail", "steps": [], "final": "Who is the invoice for, and what should be on it?"}
+{"q": "log an expense: 149.9 stock", "kind": "expense", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "draft_expense", "args": {"amount": 149.9, "category": "Stock purchase", "note": "stock"}, "response": {"draft_id": "D3", "amount": 149.9, "category": "Stock purchase"}}], "final": "I filled in the Expenses form: N$149.90 under Stock purchase. Check it, then tap Add expense to save it."}

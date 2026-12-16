@@ -43,7 +43,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
   // tool loop is bounded
   script=Array.from({length:6},()=>({ json:{ done:false, assistant:[{type:'tool_use',id:'x',name:'calc',input:{expression:'1+1'}}], serverResults:[], calls:[{id:'x',name:'calc',input:{expression:'1+1'}}], sources:[], trace:{} } }));
   reqs=[]; await p.evaluate(()=>{ window.__t.closeModal(); }); await p.waitForTimeout(500); await p.evaluate(()=>{ window.__t.openAgentSheet(); }); await p.waitForSelector('#agQ'); await p.fill('#agQ','Keep going forever please'); await p.press('#agQ','Enter'); await p.waitForFunction(()=>/too many steps/.test(document.body.innerText),null,{timeout:8000});
-  ck('a runaway tool loop stops after a few rounds', reqs.length<=4);
+  ck('a runaway tool loop stops after at most 6 rounds', reqs.length<=6);
   // notes: remember with confirm, list, edit, delete
   await p.evaluate(()=>{ window.__t.closeModal(); }); await p.waitForTimeout(500); await p.evaluate(()=>{ window.__t.openAgentSheet(); }); await p.waitForSelector('#agQ'); await p.fill('#agQ','remember that we close at 5pm on Fridays'); await p.press('#agQ','Enter'); await p.waitForSelector('#agYes',{timeout:4000});
   ck('nothing is saved before the owner confirms', (await T('aiNotes')).length===0);

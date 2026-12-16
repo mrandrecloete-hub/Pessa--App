@@ -1,5 +1,5 @@
 // Node test of the Pesa AI Assistant server logic. Run: node tests/ai_t.mjs
-import { handleAssistant, classifyTask, checkToolInput, TOOLS, BLAZE_SYSTEM, isBlaze, toolNamesFor } from '../supabase/functions/_shared/aihandler.mjs';
+import { handleAssistant, classifyTask, checkToolInput, TOOLS, BLAZE_SYSTEM, isBlaze, toolNamesFor, isActIntent } from '../supabase/functions/_shared/aihandler.mjs';
 let fails = 0; const ok = (c, m) => { if(!c){ fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 let calls = [], script = [];
 const fetchStub = async (u, o) => { calls.push({ u, o }); const next = script.shift(); if(!next) throw new Error('no script'); if(next.throw) throw Object.assign(new Error('x'), { name:next.throw });
@@ -52,7 +52,9 @@ ok(JSON.parse(calls[1].o.body).messages.slice(-1)[0].content[0].is_error === tru
 reset(tool('remember', { text:'closes at 5' }));
 r = await post(ask('remember we close at 5')); ok(r.body.calls[0].confirm === true, 'saving a note is flagged for the owner to confirm');
 ok(checkToolInput('calc', { expression:'1+1' }) === '' && checkToolInput('calc', {}) !== '' && checkToolInput('calc', { expression:'1', extra:'x' }) !== '' && checkToolInput('nope', {}) === 'unknown_tool', 'tool input validation');
-ok(Object.keys(TOOLS).every(n => !/delete|remove|send|^pay_|_pay$|set_price|stock_set|edit/i.test(n)), 'no tool can change or send anything');
+ok(Object.keys(TOOLS).every(n => !/delete|remove|^pay_|_pay$|set_price|stock_set|edit/i.test(n)), 'no tool can delete or edit anything');
+ok(Object.keys(TOOLS).filter(n => TOOLS[n].grp === 'act' && /send|record|adjust|stock|payment/i.test(n)).every(n => TOOLS[n].confirm === true), 'every tool that sends, records money or changes stock waits for the owner to tap Confirm');
+ok(Object.keys(TOOLS).filter(n => TOOLS[n].grp !== 'act').every(n => !/(add|delete|remove|change|send|set|record|adjust|draft|create|update)_/.test(n) || n === 'remember'), 'the read only tools cannot change anything');
 
 // web search: real results only, cited sources, honest when absent
 const search = (rows) => ({ json:{ web:{ results:rows } } });
@@ -150,18 +152,23 @@ ok(JSON.parse(calls[0].o.body).messages[0].content === BLAZE_SYSTEM && !/Pesa AI
 ok(isBlaze({ provider:'local', id:'blaze' }) && isBlaze({ provider:'local', id:'blaze-q8' }) && !isBlaze({ provider:'local', id:'qwen-small' }) && !isBlaze({ provider:'anthropic', id:'blaze' }), 'only a local model named blaze gets the Blaze prompt');
 reset(oa('x')); await post(ask('hi'), 'k', dl()); ok(/Pesa AI Assistant/.test(JSON.parse(calls[0].o.body).messages[0].content), 'other local models keep the full Pesa prompt');
 { const names = JSON.parse((reset(oa('x')), await post(ask('hi'), 'k', dbz()), calls[0].o.body)).tools.map(t => t.function.name);
-  ok(names.length === toolNamesFor().length - 1 && !names.includes('appointments') && !names.includes('occupancy') && ['sales_by_period', 'top_products', 'stock_value', 'profit_and_loss', 'vat_summary', 'forecast', 'alerts_and_notes', 'customer_history', 'supplier_balances'].every(n => names.includes(n)) && !names.includes('web_search'), 'every read only Blaze tool is offered, search stays hidden without a key'); }
+  ok(names.length === toolNamesFor().filter(n => TOOLS[n].grp !== 'act').length - 1 && !names.includes('appointments') && !names.includes('occupancy') && ['sales_by_period', 'top_products', 'stock_value', 'profit_and_loss', 'vat_summary', 'forecast', 'alerts_and_notes', 'customer_history', 'supplier_balances'].every(n => names.includes(n)) && !names.includes('web_search'), 'every read only Blaze tool is offered, search stays hidden without a key'); }
 reset(oa('', ['sales_by_period', { period:'last_month' }]));
 r = await post(ask('how much did I sell last month'), 'k', dbz()); ok(!r.body.done && r.body.calls[0].name === 'sales_by_period' && r.body.calls[0].input.period === 'last_month', 'a Blaze tool call is handed to the phone');
 reset(oa('', ['sales_by_period', { period:'forever' }]), oa('I could not read that.'));
 r = await post(ask('x'), 'k', dbz()); ok(r.status === 200 && r.body.done && !r.body.calls, 'an invalid tool argument from the model is refused, never handed to the phone');
 ok(checkToolInput('top_products', { period:'today' }) === 'bad_period' && checkToolInput('top_products', { period:'week' }) === '' && checkToolInput('vat_summary', { period:'week' }) === 'bad_period' && checkToolInput('stock_value', {}) === '' && checkToolInput('stock_value', { x:'1' }) === 'unexpected_x' && checkToolInput('supplier_reconciliation', {}) === '' && checkToolInput('customer_history', {}) === 'missing_query', 'the new tools check their input');
 ok(Object.keys(TOOLS).filter(n => TOOLS[n].where === 'phone').every(n => TOOLS[n].d.length <= 120), 'tool descriptions stay short for a small model');
-ok(Object.keys(TOOLS).every(n => !/(add|delete|remove|change|send|set)_/.test(n) || n === 'remember'), 'no tool can change shop data (only the confirmed note tool exists)');
+ok(Object.keys(TOOLS).filter(n => TOOLS[n].grp !== 'act').every(n => !/(add|delete|remove|change|send|set)_/.test(n) || n === 'remember'), 'no read only tool can change shop data (only the confirmed note tool exists)');
 { const pg = (await post({ action:'ping' }, 'k', dbz())).body; ok(pg.providers[0] === 'local' && pg.models.includes('local:blaze') && !JSON.stringify(pg).includes('LK'), 'ping returns the local provider and the Blaze model name, no keys'); }
 
 // one list of shop tools for every business
 { reset(oa('x')); await post({ messages:[{ role:'user', content:'hi' }], meta:{ shopName:'S' } }, 'k', dbz()); const re = JSON.parse(calls[0].o.body).tools.map(t => t.function.name);
-  ok(re.length === 29 && !re.includes('appointments') && !re.includes('occupancy'), 'the tool list stays small and shop only (29 tools)'); }
+  ok(re.length === 29 && !re.includes('appointments') && !re.includes('occupancy'), 'the tool list stays small and shop only (29 tools)');
+  reset(oa('x')); await post({ messages:[{ role:'user', content:'draft an invoice for Maria for 2 maize meal' }], meta:{ shopName:'S' } }, 'k', dbz()); const ac = JSON.parse(calls[0].o.body).tools.map(t => t.function.name);
+  ok(ac.length === 9 && ['find_customer', 'find_product', 'create_invoice_draft', 'update_invoice_draft', 'draft_message', 'send_message', 'draft_expense', 'record_payment', 'adjust_stock'].every(n => ac.includes(n)), 'a request to do something gives Blaze only the 9 action tools (short list for a small context)');
+  ok(isActIntent('draft an invoice for Maria') && isActIntent('Maria paid 200') && !isActIntent('how much did I sell today') && !isActIntent('who owes me money'), 'the action intent rule'); }
 ok(checkToolInput('appointments', { day:'today' }) === 'unknown_tool', 'salon and lodge tools no longer exist');
+ok(checkToolInput('create_invoice_draft', { customer_id:'c1', lines:[{ product_id:'p1', qty:2, price:10 }] }) === '' && checkToolInput('create_invoice_draft', { customer_id:'c1', lines:[] }) !== '' && checkToolInput('create_invoice_draft', { customer_id:'c1', lines:[{ product_id:'p1' }] }) !== '' && checkToolInput('create_invoice_draft', { customer_id:'c1', lines:[{ product_id:'p1', qty:'x' }] }) !== '' && checkToolInput('update_invoice_draft', { draft_id:'D1', changes:{ note:'hi' } }) === '' && checkToolInput('update_invoice_draft', { draft_id:'D1', changes:{ price:1 } }) !== '' && checkToolInput('draft_expense', { amount:150 }) === '' && checkToolInput('draft_expense', { amount:'abc' }) !== '', 'the action tools check lists and numbers');
+{ reset(oa('', ['send_message', { draft_id:'D2' }])); const r2 = await post(ask('send it'), 'k', dbz()); ok(r2.body.calls && r2.body.calls[0].confirm === true && r2.body.cap === 400, 'a send is flagged for Confirm and Blaze tool results are capped at 400 characters'); }
 console.log(fails ? 'FAILED ' + fails : 'ALL OK'); process.exit(fails ? 1 : 0);

@@ -5,7 +5,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await require('./biz_boot.js')(p,{demo:true});
  const T=JSON.parse(fs.readFileSync(path.join(__dirname,'..','..','tools','blaze_training','tools.json'),'utf8'));
- ck('29 read only tools are listed, including the 8 original ones', T.length===29 && T.every(t=>!t.biz) && ['calc','shop_summary','find_product','low_stock','customers_owing','recall_memory','remember','analyze_csv'].every(n=>T.some(t=>t.name===n)));
+ ck('29 read only tools are listed, including the 8 original ones (plus the action tools, see blazeact_t)', T.filter(t=>!t.group).length===29 && T.every(t=>!t.biz) && ['calc','shop_summary','find_product','low_stock','customers_owing','recall_memory','remember','analyze_csv'].every(n=>T.some(t=>t.name===n)));
  ck('the app and the server list the same tools', await p.evaluate(t=>JSON.stringify(window.__t.BLAZE_TOOLS)===JSON.stringify(t),T));
 
  // shop data to ask about
@@ -31,7 +31,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('vat_summary says plainly when there is no VAT registration', /no VAT registration|vatCollected/.test((await p.evaluate(async()=>(await window.__t.aiToolRun('vat_summary',{period:'month'})).text))));
  ck('vat wording leaves the decision to the authorities', /to be confirmed with the relevant legal bodies, authorities and entities of Namibia/.test(await p.evaluate(async()=>(await window.__t.aiToolRun('vat_summary',{period:'month'})).text)));
  ck('an unknown tool is refused', await p.evaluate(()=>{ try{ window.__t.aiToolRun('delete_all_sales',{}); return false; }catch(e){ return /not available/.test(e.message); } }));
- ck('no tool is able to write: tool names are read only', T.every(t=>!/^(add|delete|remove|set|change|send|record|update)_/.test(t.name)));
+ ck('no read only tool is able to write: tool names are read only (the action tools only draft or wait for Confirm, see blazeact_t)', T.filter(t=>!t.group).every(t=>!/^(add|delete|remove|set|change|send|record|update)_/.test(t.name)));
  ck('a cashier cannot use the tools', await p.evaluate(()=>{ const S=window.__t.State; const u=S.users.find(x=>x.id===S.session.userId); const r=u.role, r2=S.session.role; u.role='cashier'; S.session.role='cashier'; let blocked=false; try{ window.__t.aiToolRun('stock_value',{}); }catch(e){ blocked=/owner or a manager/.test(e.message); } u.role=r; S.session.role=r2; return blocked; }));
 
 

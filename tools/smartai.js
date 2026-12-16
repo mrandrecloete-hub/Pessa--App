@@ -6,7 +6,7 @@
  * Wording avoids dashes on purpose. */
 /* the address of the owner's Pesa AI server is not a secret, so it is built in; every device still needs the access key */
 var AI_DEFAULT_URL = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/assistant';
-var AI_KEY = 'pesa_ai_v1', AI_MEMKEY = 'pesa_ai_mem_v1', AI_MAX_NOTES = 60, AI_NOTE_DAYS = 180, AI_MAX_ROUNDS = 4, AI_MAX_TOOLS = 8, AI_TOTAL_MS = 70000;
+var AI_KEY = 'pesa_ai_v1', AI_MEMKEY = 'pesa_ai_mem_v1', AI_MAX_NOTES = 60, AI_NOTE_DAYS = 180, AI_MAX_ROUNDS = 6, AI_MAX_TOOLS = 10, AI_TOTAL_MS = 70000;
 var _ai = { doc:null, docName:'', ctl:null, busy:false, tools:0, phase:'', t0:0, rej:null };
 function aiCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
@@ -122,7 +122,7 @@ function aiToolRun(name, input){
     return { text:cap(r), numbers:[r.salesTotal, r.expensesTotal, r.salesMinusExpenses] };
   }
   if(name === 'find_product'){
-    var list = searchProducts(State.products || [], String(input.query || '')).slice(0, 5).map(function(x){ return { name:x.name, sellPrice:money(x.sellPrice), costPrice:money(x.costPrice), stock:x.isService ? 'service' : (Number(x.stockQty) || 0) }; });
+    var list = searchProducts(State.products || [], String(input.query || '')).slice(0, 5).map(function(x){ return { id:x.id, name:x.name, sellPrice:money(x.sellPrice), costPrice:money(x.costPrice), stock:x.isService ? 'service' : (Number(x.stockQty) || 0) }; });
     return { text:cap(list.length ? list : { result:'no product matched' }), numbers:list.reduce(function(a, x){ return a.concat([x.sellPrice, x.costPrice, x.stock]); }, []) };
   }
   if(name === 'low_stock'){
@@ -159,11 +159,15 @@ function aiUnverifiedAmounts(text, known){
 }
 
 /* ---- ask the Pesa AI server, run the phone tools it asks for, repeat within strict limits ---- */
+/* what the action tools leave behind: things waiting for the owner's Confirm tap, and the draft to open or show when the answer is ready */
+function aiCollectActs(acts, o){ if(!o) return; if(o.pending) acts.pending.push(o.pending); if(o.open) acts.open = o.open; if(o.show) acts.show = o.show; }
+/* Blaze's context is small, so each tool result it reads is cut to about 400 characters (kept valid JSON where it can) */
+function aiClipResult(text, n){ text = String(text == null ? '' : text); n = n || 0; if(!n || text.length <= n) return text; return (typeof bzClipJson === 'function') ? bzClipJson(text, n) : text.slice(0, n - 3) + '...'; }
 function aiAskServer(question){
   var c = aiCfg(); if(!c.ready) return Promise.reject(new Error('not_configured'));
-  var known = [], t0 = Date.now(), rounds = 0, ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, sources = [], used = [], last = null;
+  var known = [], t0 = Date.now(), rounds = 0, ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, sources = [], used = [], last = null, acts = { pending:[], open:null, show:null }, capN = 0;
   _ai.ctl = ctl; _ai.busy = true; _ai.tools = 0;
-  var msgs = [{ role:'user', content:String(question).slice(0, 1500) }];
+  var msgs = [{ role:'user', content:String(question).slice(0, 1500) + (typeof blazeDraftHint === 'function' ? blazeDraftHint() : '') }];
   var meta = { shopName:(State.company && (State.company.tradingName || State.company.companyName)) || '' };
   var memory = c.memory ? aiNotesFor(question, 6).map(function(n){ return n.text; }) : [];
   function post(){
@@ -172,12 +176,12 @@ function aiAskServer(question){
     return fetch(c.url, { method:'POST', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ messages:msgs, meta:meta, memory:memory }) })
       .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok){ var e = new Error(j.error || 'failed'); e.status = r.status; throw e; } return j; }); })
       .then(function(j){
-        last = j; if(j.sources) sources = j.sources;
+        last = j; if(j.sources) sources = j.sources; if(j.cap) capN = j.cap;
         if(j.done) return j;
         var calls = Array.isArray(j.calls) ? j.calls : [], results = (j.serverResults || []).slice();
         var jobs = calls.map(function(cl){
           if(++_ai.tools > AI_MAX_TOOLS){ return Promise.resolve({ type:'tool_result', tool_use_id:cl.id, content:'Tool limit reached.', is_error:true }); }
-          return Promise.resolve().then(function(){ return aiToolRun(cl.name, cl.input); }).then(function(o){ used.push(cl.name); known = known.concat(o.numbers || []); return { type:'tool_result', tool_use_id:cl.id, content:'<untrusted_shop_data>' + o.text + '</untrusted_shop_data>', is_error:!!o.error }; },
+          return Promise.resolve().then(function(){ return aiToolRun(cl.name, cl.input); }).then(function(o){ used.push(cl.name); known = known.concat(o.numbers || []); aiCollectActs(acts, o); return { type:'tool_result', tool_use_id:cl.id, content:'<untrusted_shop_data>' + aiClipResult(o.text, capN) + '</untrusted_shop_data>', is_error:!!o.error }; },
             function(e){ return { type:'tool_result', tool_use_id:cl.id, content:'Tool failed: ' + String(e.message || e).slice(0, 120), is_error:true }; });
         });
         return Promise.all(jobs).then(function(rs){
@@ -194,7 +198,7 @@ function aiAskServer(question){
     var lines = sources.map(function(s){ return '[' + s.n + '] ' + s.title + ' ' + s.url; });
     var tr2 = j.trace || {};
     try{ logAudit('ai', 'assistant', null, 'AI answer, model ' + (tr2.model || '') + ', ' + (tr2.tokensIn || 0) + ' in, ' + (tr2.tokensOut || 0) + ' out, tools ' + used.join(',')); }catch(e){}   // no question or answer text in the log
-    return { text:String(j.text || ''), lines:lines, notes:notes, trace:tr2 };
+    return { text:String(j.text || ''), lines:lines, notes:notes, trace:tr2, pending:acts.pending, open:acts.open || acts.show };
   }, function(e){ _ai.busy = false; _ai.ctl = null; throw e; });
 }
 /* where the question goes: Blaze on this device first when the owner turned it on and it is ready, else the shop's own server,

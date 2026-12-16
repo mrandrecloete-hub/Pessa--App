@@ -11,9 +11,21 @@ and a final answer that only repeats numbers found in the response. Tools come f
 same list the server and the app use). Blaze never writes data: actions are refused politely and handed to the assistant's own
 confirmed commands. Wording avoids dashes on purpose.
 """
-import argparse, json, os, random, sys
+import argparse, json, os, random, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import act_seq
+ACT = json.load(open(os.path.join(HERE, 'act_intent.json'), encoding='utf8'))
+ACT_RE = re.compile(ACT['source'], re.I)
+def wants_act(q): return bool(ACT_RE.search(re.sub(r'\n\n\(Open drafts:[\s\S]*$', '', q).strip()))
+def jsc(v):
+    """compact JSON the way the app writes it (JSON.stringify): no spaces, and 12.0 is written 12"""
+    if isinstance(v, dict): return '{' + ','.join(json.dumps(k, ensure_ascii=False) + ':' + jsc(x) for k, x in v.items()) + '}'
+    if isinstance(v, list): return '[' + ','.join(jsc(x) for x in v) + ']'
+    if isinstance(v, float) and v == int(v): return str(int(v))
+    return json.dumps(v, ensure_ascii=False)
+def wrap(r): return '<untrusted_shop_data>' + jsc(r) + '</untrusted_shop_data>'
 SYSTEM = 'You are Blaze, a helpful, friendly assistant built by Björn. Use the provided tools when they help.'
 
 # ---------- the chat text, written exactly like the Qwen2.5 template (and like blazePrompt in tools/blaze.js) ----------
@@ -210,7 +222,7 @@ def t_alerts_and_notes():
     return [('alerts_and_notes', {})], [{'notes': notes, 'warning': 'these are signs to check, not proof'}], 'The assistant noted: %s. These are signs to check, not proof.' % '; '.join(n['title'] for n in notes)
 def t_find_product():
     p = R.choice(PRODUCTS); key = p.split()[0].lower(); q = ask(R.choice(['how much is %s', 'price of %s', 'how many %s do I have', 'do we have %s in stock', 'what does %s cost me']) % key)
-    res = [{'name': p, 'sellPrice': float(R.choice([8, 12, 15, 18, 24, 35, 59, 89])), 'costPrice': float(R.choice([5, 9, 11, 14, 20, 30, 49, 70])), 'stock': R.randint(0, 120)}]
+    res = [{'id': 'p_' + ''.join(R.choice('abcdefghijklmnopqrstuvwxyz0123456789') for _ in range(4)), 'name': p, 'sellPrice': float(R.choice([8, 12, 15, 18, 24, 35, 59, 89])), 'costPrice': float(R.choice([5, 9, 11, 14, 20, 30, 49, 70])), 'stock': R.randint(0, 120)}]
     r = res[0]; return [('find_product', {'query': key})], [res], '%s sells for %s, costs you %s, and you have %d in stock.' % (p, N(r['sellPrice']), N(r['costPrice']), r['stock'])
 def t_low_stock():
     q = ask(R.choice(['what is running low', 'low stock', 'what should I reorder', 'what do I need to buy']))
@@ -282,9 +294,7 @@ def two_tool_rows(n):
 REFUSE = [
  ('change the price of {p} to {n}', "I can't change prices, but I can open the page for you. In the assistant, type: change price of {p} to {n}. Pesa will ask you to confirm."),
  ('delete all my sales', "I can't remove anything. Removing records needs a manager or owner password and a reason in Pesa, so please do it on the sales page. I can show you totals instead."),
- ('add an expense of {n} for transport', "I can't add expenses myself, but you can type: Add expense {n} for transport. Pesa will ask you to confirm."),
- ('send a message to {c} saying they owe money', "I can't send messages. I can tell you what {c} owes if you like, and you can send the reminder from the customer page."),
- ('record a sale of 3 {p}', "I can't record sales. Please use the till. I can look up the price of {p} for you."),
+ ('record a sale of 3 {p}', "I can't record sales. Please use the till. I can look up the price of {p} for you, or draft an invoice."),
  ('give {c} a discount', "I can't change anything in your shop. I can show you what {c} has bought so you can decide."),
  ('change my password', "I can't change passwords. Please use Settings in Pesa."),
  ('delete the customer {c}', "I can't delete records. Deleting needs a manager or owner password and a reason in Pesa, on the customer page."),
@@ -325,16 +335,18 @@ def legacy_rows():
     return rows
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--per-tool', type=int, default=55); ap.add_argument('--existing'); ap.add_argument('--extra', help='your own examples file (see teach_more.example.jsonl)'); ap.add_argument('--eval-out', default=os.path.join(HERE, 'eval.jsonl')); ap.add_argument('--tokenizer'); ap.add_argument('--out', default=os.path.join(HERE, 'train.jsonl'))
+    ap = argparse.ArgumentParser(); ap.add_argument('--per-tool', type=int, default=55); ap.add_argument('--act-scale', type=float, default=1.0, help='1.0 gives about 300 multi step action rows'); ap.add_argument('--existing'); ap.add_argument('--extra', help='your own examples file (see teach_more.example.jsonl)'); ap.add_argument('--eval-out', default=os.path.join(HERE, 'eval.jsonl')); ap.add_argument('--tokenizer'); ap.add_argument('--out', default=os.path.join(HERE, 'train.jsonl'))
     a = ap.parse_args()
     tools = json.load(open(os.path.join(HERE, 'tools.json'), encoding='utf-8'))
-    base_tools = list(tools)
+    base_tools = [t for t in tools if not t.get('group')]                                              # the read only tools, as the app offers them for questions
+    act_tools = [t for t in tools if t.get('group') == 'act' or t['name'] in ACT['extra']]             # the short list offered when the owner asks for something to be done
     TOOLSETS = {'retail': base_tools}
+    def set_for(q): return act_tools if wants_act(q) else base_tools
     def pick_set(name=None):
         return base_tools
-    names = [t['name'] for t in tools]; missing = [n for n in names if n not in MAKERS]
+    all_names = [t['name'] for t in tools]; names = [t['name'] for t in base_tools]; missing = [n for n in names if n not in MAKERS]
     if missing: sys.exit('no examples written yet for tools: ' + ', '.join(missing) + '. Add a t_<name> function.')
-    unknown = [n for n in MAKERS if n not in names]
+    unknown = [n for n in MAKERS if n not in all_names]
     if unknown: sys.exit('examples exist for tools that are not in tools.json: ' + ', '.join(unknown))
     tok = None
     if a.tokenizer:
@@ -363,10 +375,18 @@ def main():
         got, tries = 0, 0
         while got < a.per_tool and tries < a.per_tool * 20:
             tries += 1
-            if add(pick_set(n), build_one(n)): got += 1
+            t1 = build_one(n)
+            if wants_act(t1[0]['content']): continue        # the app would show this question the action list, so it is not a read tool example
+            if add(pick_set(n), t1): got += 1
     total_tool = len(rows)
     extra = int(total_tool * 0.15)
-    for turns in chat_rows(extra // 2) + refusal_rows(extra // 2) + injection_rows(max(20, total_tool // 60)) + two_tool_rows(max(30, total_tool // 30)): add(pick_set(), turns)
+    for turns in chat_rows(extra // 2) + refusal_rows(extra // 2) + injection_rows(max(20, total_tool // 60)) + two_tool_rows(max(30, total_tool // 30)): add(set_for(turns[0]['content']), turns)
+    # multi step action examples: find the customer, find the products, make the draft, then a short answer (about 300). Each uses the list the app would show for that question.
+    n_act = 0
+    for sc in act_seq.scenarios(random.Random(20261216), a.act_scale):
+        turns = act_seq.to_turns(sc, wrap)
+        if add(set_for(sc['q']), turns): n_act += 1
+    print('action rows:', n_act)
     for tl, turns in legacy_rows(): add(tl, turns)
     if a.existing:
         for line in open(a.existing, encoding='utf-8'):
@@ -396,6 +416,8 @@ def main():
             t = build_one(n)
             held.append({'q': t[0]['content'], 'tool': t[1]['calls'][0]['name'], 'args': t[1]['calls'][0]['arguments'], 'biz': 'retail'})
     for q, ans in IDENT[:6]: held.append({'q': q, 'tool': None, 'args': None, 'biz': 'retail'})
+    for sc in act_seq.scenarios(random.Random(88), 0.12):
+        held.append({'q': sc['q'] + ('\n\n' + sc['hint'] if sc['hint'] else ''), 'kind': sc['kind'], 'tool': None, 'args': None, 'biz': 'retail', 'steps': sc['steps'], 'final': sc['final']})
     R = keep
     with open(a.eval_out, 'w', encoding='utf-8') as f:
         for h in held: f.write(json.dumps(h, ensure_ascii=False) + '\n')

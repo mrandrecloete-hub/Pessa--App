@@ -36,8 +36,26 @@ Keep the key on a server, never in a web page or an app that others can open. Do
 Original tools: calc, shop_summary, find_product, low_stock, customers_owing, recall_memory, remember (only when the owner asks, and Pesa asks to confirm), analyze_csv.
 Added tools for every business: sales_by_period, top_products, sales_by_staff, payment_methods, stock_value, stock_variances, out_of_stock, slow_movers, supplier_balances, supplier_reconciliation, reconciliation_status, customer_history, expenses_summary, till_status, refunds_summary, vat_summary, profit_and_loss, forecast, compare_periods, unusual_days, alerts_and_notes.
 Only the owner and managers can use them. Each returns small JSON (at most 3000 characters), money rounded to two decimals, and a list of numbers for the amount check. vat_summary and profit_and_loss use the books engine (`acctGather`, `acctBuild`, `acctView`) without changing it. VAT wording stays "to be confirmed with the relevant legal bodies, authorities and entities of Namibia".
-Actions (record a sale, add an expense, change a price, remove anything) stay with the assistant's own commands with their Confirm step, passwords and reasons. Blaze may say "type this in the assistant" but never writes data itself.
+The read only tools never write. Actions go through the action tools below (drafts, or a Confirm tap); the assistant's own commands keep their Confirm step, passwords and reasons, and anything that removes a record stays out of Blaze's hands.
 All 29 tools are offered to every business, so the prompt stays short for a small model.
+
+## Action tools: Blaze finishes the job
+When the owner asks for something to be done (draft an invoice, write or send a message, record an expense, a payment or a stock change), Blaze is shown a short list of action tools instead of the read only list (the same rule on the phone, the Blaze computer and the server: `ACT_INTENT_SRC` in `aihandler.mjs`, copied into the app and the training files by `sync_tools.mjs`). The list is short on purpose: Blaze's context is 4096 tokens.
+| Tool | What it does | Needs Confirm? |
+|---|---|---|
+| `find_customer(name)` | id, phone, what they owe (at most 3) | no |
+| `find_product(query)` | id, price, stock (the read tool, also in this list) | no |
+| `create_invoice_draft(customer_id, lines[{product_id, qty, price}], note)` | makes a draft: no invoice number is used and nothing is saved | no |
+| `update_invoice_draft(draft_id, changes{note, customer_id, lines})` | changes that draft | no |
+| `draft_message(to, text)` | a message draft for a customer (id or phone number) or a staff member | no |
+| `draft_expense(amount, category, note)` | fills in the Expenses form, not saved | no |
+| `send_message(draft_id)` | sends a message draft (staff inbox, or WhatsApp) | **yes** |
+| `record_payment(customer_id, amount)` | records money a customer paid | **yes** |
+| `adjust_stock(product_id, change, reason)` | adds or takes off units | **yes** |
+Rules that never change: Blaze never sends, records money or changes stock on its own. A tool that needs Confirm only returns "waiting for Confirm", and the app shows a Confirm button under the answer that runs it when the owner taps it. Nothing can be deleted. Drafts are kept in memory only (they are gone when the page reloads); the next question carries a short note `(Open drafts: D1 invoice for Maria Nangolo)` so "send it" can name the draft.
+After the answer the app opens the page with the draft filled in (the invoice sheet for an invoice, the Expenses form, the message form for a staff message). A customer message is shown in the answer with its Confirm button, because the send itself is the step.
+The loop stops after 6 steps and each tool result Blaze reads is cut to about 400 characters. The amount check on final answers is unchanged: any N$ amount that no tool returned is flagged.
+The code is in `tools/blaze.js` (`bzActRun`, `blazeOpenResult`), the loop in `blazeRun` (phone and Blaze computer) and `aiAskServer` (the Supabase function route), the Confirm and open step in `tools/agent.js` (`agentWireActs`). Spec: `npm test -- blazeact`, server rules: `node tests/ai_t.mjs`.
 
 ## Training Blaze on the Pesa tools
 Blaze today only knows three demo tools. It must be retrained before it calls Pesa's tools reliably. See `tools/blaze_training/README.md`: it makes `train.jsonl` from the same tool list the app uses, then you retrain in Colab, export new GGUF files, and replace the hosted files.

@@ -7,6 +7,7 @@ Blaze is Qwen2.5 1.5B Instruct fine tuned with LoRA. It has only been trained on
 node tools/blaze_training/sync_tools.mjs          # refreshes tools.json from the server's tool list (and the app's copy)
 python3 tools/blaze_training/make_dataset.py      # writes train.jsonl and golden_prompt.txt
 ```
+- Action rows (about 330): multi step examples from `act_seq.py` (find the customer, find the products, make the draft, then a short answer; messages, expenses, payments, stock; a question when a name or amount is missing; no tool when none is needed). They use the short action tool list, exactly as the app shows it for those questions (`act_intent.json`).
 - `train.jsonl`: one JSON object per line, `{"text": "<full Qwen chat template text>"}`. About 2,570 rows: roughly 55 questions for each of the 40 tools (plain and informal English, Namibian dollars, shop words), 15 percent chat, refusals ("I can't change prices, but I can open the page for you"), prompt injection resistance rows, identity rows (built and fine tuned by Björn, never naming another company), two tool questions in one turn, and small calculator, time and file rows so the old skills do not regress.
 - One tool list of 29 shop tools, exactly as the app and server send it.
 - Every answer only repeats numbers that appear in its tool response. The script drops any row that does not.
@@ -27,4 +28,7 @@ llama-quantize blaze-f16.gguf blaze-q4_k_m.gguf Q4_K_M        # phones (about 1 
 Upload both files and `MODEL_LICENSE_NOTICE.txt` to a Hugging Face repo. Paste the two file links into Pesa (Pesa AI settings) or set up the server as in `docs/BLAZE.md`.
 
 ## 4. After changing a tool
-Edit `TOOLS` in `supabase/functions/_shared/aihandler.mjs`, add its phone function in `tools/blaze.js` (`blazeToolRun`) and an example maker `t_<name>` in `make_dataset.py`, then run `node tools/blaze_training/sync_tools.mjs` and `python3 tools/embed_block.py BLAZE blaze.js 'anchor'`. `node tests/check.js` fails if the lists drift apart.
+Edit `TOOLS` in `supabase/functions/_shared/aihandler.mjs` (an action tool has `grp:'act'`, and `confirm:true` if it sends, records money or changes stock), add its phone function in `tools/blaze.js` (`blazeToolRun`, or `bzActRun` for an action tool) and an example maker `t_<name>` in `make_dataset.py` (an action tool gets a scenario in `act_seq.py` instead), then run `node tools/blaze_training/sync_tools.mjs` and `python3 tools/embed_block.py BLAZE blaze.js 'anchor'`. `node tests/check.js` fails if the lists drift apart.
+
+## Scoring (eval.py)
+`eval.py` scores single tool questions on the first reply, and the action items on the WHOLE tool sequence: it plays the shop (feeds back the scripted tool result after each call) and checks every call in order, with no extra calls, at most 6 steps and no N$ amount that a tool did not return. Free text (a note or the wording of a message) is not compared. Run it with `llama-server ... -c 4096 --jinja`.

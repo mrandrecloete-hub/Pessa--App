@@ -1,0 +1,13 @@
+{
+  "source": "^\\W*(?:\\b(?:please|hey|hi|ok|okay|so|eish|now|just|kindly|blaze|quick one|tell me|can you|could you|would you|i want you to|i need you to|go ahead and)\\b[\\s,:]*)*(?:(?:draft|prepare|raise|issue|send|bill|whatsapp|text|message|record|capture)\\b|(?:create|make|write)(?=\\s+(?:me\\s+|us\\s+)?(?:(?:an?|the|new)\\s+)*(?:invoice|bill|message|text|whatsapp|expense|payment|draft)\\b)|invoice(?=\\s+(?:for|to)\\b|\\s+\\w+(?:\\s+\\w+)?\\s+\\d)|(?:log|add)(?=\\s+(?:(?:an?|the)\\s+)?(?:expense|payment|note)\\b)|(?:change|update|put|set)(?=\\s+(?:the\\s+|that\\s+|this\\s+)?(?:invoice|note|draft|message)\\b)|make(?=\\s+(?:it|that)\\b)|it(?:\\s+is|'s)\\s+for\\b|add(?=\\s+\\d[\\d.]*\\s.*\\bstock\\b)|take(?=\\s+off\\s+\\d)|remove(?=\\s+\\d[\\d.]*\\s.*\\bstock\\b)|top(?=\\s+up\\b)|(?:we\\s+)?received(?=\\s+\\d))|\\b(?:paid|pays|gave)\\s+(?:me\\s+)?n?\\$?\\d",
+  "flags": "i",
+  "extra": [
+    "find_product"
+  ],
+  "confirm": [
+    "remember",
+    "send_message",
+    "record_payment",
+    "adjust_stock"
+  ]
+}
