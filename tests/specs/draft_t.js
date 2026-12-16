@@ -1,0 +1,16 @@
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JSON.stringify(x):'')); if(!c) fail++; };
+(async()=>{ const b=await chromium.launch(); const p=await (await b.newContext({viewport:{width:1366,height:800},serviceWorkers:'block'})).newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ const ask=async q=>{ await p.fill('#agQ',q); await p.click('#agGo'); await p.waitForTimeout(1200); };
+ const n0=await p.evaluate(()=>window.__t.State.messages.length);
+ await p.click('#aiDock'); await p.waitForSelector('#agQ');
+ await ask('draftr a message, a greeting message');
+ const v=await p.evaluate(()=>{ const e=document.getElementById('cmBody'); return e&&e.value; });
+ ck('the greeting is written into the message form', /^Good (morning|afternoon|evening) team\./.test(v||''), v);
+ ck('the assistant stays open beside it', await p.$('#agQ')!==null);
+ await ask('write a message saying please count the bread');
+ ck('an open form is filled with the new words', /Please count the bread\./.test(await p.inputValue('#cmBody')));
+ ck('nothing is sent until the owner taps Send', (await p.evaluate(()=>window.__t.State.messages.length))===n0);
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); process.exit(fail?1:0); })();

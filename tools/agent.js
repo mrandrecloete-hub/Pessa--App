@@ -224,6 +224,28 @@ function agentFindUser(text){
 function agentNum(s){ var m = String(s || '').match(/(\d+(?:[.,]\d+)?)/); return m ? parseFloat(m[1].replace(',', '.')) : NaN; }
 function agentMoneyAfter(q, words){ var m = q.match(new RegExp('(?:' + words + ')\\s*(?:of|is|at|to|for|=)?\\s*n?\\$?\\s*(\\d+(?:[.,]\\d+)?)')); return m ? parseFloat(m[1].replace(',', '.')) : NaN; }
 
+/* "Draft a greeting message": Blaze writes it and puts it in the message form. The owner reads it and taps Send. */
+function agentDraftMessage(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = t.toLowerCase();
+  if(!/^(?:(?:please|blaze|can you|could you|i want you to)[\s,]+)*(?:dra[a-z]{0,3}|write|compose|create|prepare|type|make)\b/.test(q)) return null;
+  if(!/\b(message|greeting|instruction)\b/.test(q) || /\b(customers?|clients?|suppliers?|debtors?|owes?|whatsapp|sms|email|post|reminder|birthday)\b/.test(q)) return null;
+  var tm = t.match(/\b(?:saying(?: that)?|that says|to say|about|telling (?:them|him|her)(?: to| that)?)\s+(.+)$/i), topic = tm ? tm[1].trim() : '';
+  var head = (tm ? t.slice(0, tm.index) : t).toLowerCase(), who = null, team = /\b(team|staff|employees|everyone)\b/.test(head);
+  var nm = head.match(/\b(?:to|for)\s+([a-z]+)\b/); if(nm && !/^(the|my|all|team|staff|employees|everyone|me|us|a|an)$/.test(nm[1])){ who = agentFindUser(nm[1]); if(!who) return null; }
+  var open = !!document.getElementById('cmBody'), greet = /\b(greeting|good (morning|afternoon|evening|day)|hello)\b/.test(head);
+  if(!open && !who && !team && topic && !greet) return null;   // general writing keeps its own page
+  if(!greet && !topic) return { text:'What should the message say? For example: write a message to the team saying please count the bread before closing.' };
+  var h = new Date().getHours(), hello = 'Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + ' ' + (who ? String(who.name).split(' ')[0] : 'team') + '.';
+  var cap = topic ? topic.charAt(0).toUpperCase() + topic.slice(1).replace(/\.$/, '') + '.' : 'I hope you are well. Thank you for your good work, and have a great day.';
+  var body = hello + ' ' + cap + '\n\n' + senderIdentity().name;
+  if(!open) openComposeMessageSheet(who ? who.id : 'all');
+  var box = document.getElementById('cmBody'); if(!box) return null;
+  box.value = body; box.dispatchEvent(new Event('input', { bubbles:true }));
+  var sel = document.getElementById('cmTo'); if(sel && (who || team)) sel.value = who ? who.id : 'all';
+  if(/\binstruction\b/.test(head)){ var ib = document.querySelector('[data-cmk="instruction"]'); if(ib) ib.click(); }
+  toast(tr('Blaze wrote your message. Check it, then tap Send.'));
+  return { text:'I wrote the message in the form. Read it, change what you like, then tap Send.', lines:[body] };
+}
 function agentParse(raw){
   var text = String(raw || '').trim(), q = text.toLowerCase().replace(/[?!.]+$/, ''), m, p;
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
@@ -237,6 +259,7 @@ function agentParse(raw){
   if(/^(delete|remove|erase|clear|wipe)\b/.test(q)) return { text:'Removing records needs a manager or owner password and a reason, so I will not do it from here. Open the page and remove it there.', go:'', pages:AGENT_PAGES.filter(function(x){ return x[0].test(q); }).slice(0, 1) };
 
   // quotes, invoices, reports, reminders and letters
+  var dm = agentDraftMessage(text); if(dm) return dm;
   var dq = docsAiParse(text); if(dq) return dq;
   // add an expense
   if((m = q.match(/\b(add|record|log|capture)\b.*\bexpense\b/)) || /^(paid|spent)\b/.test(q)){
@@ -337,7 +360,7 @@ function agentParse(raw){
   var r = brainAnswer(text);
   if(r && !/^I did not understand/.test(r.text)) return r;
   var pg2 = AGENT_PAGES.find(function(x){ return x[0].test(q); });
-  if(pg2) return { text:'I can open ' + pg2[2] + ' for you.', page:pg2[1], label:'Open ' + pg2[2] };
+  if(pg2) return { text:(/^(?:please\s+)?(?:add|send|make|create|record|change|update|write|draft|set|pay|order|print|save|prepare|fill)\b/.test(q) ? 'I cannot do that one by myself yet. I can open ' + pg2[2] + ' for you.' : 'I can open ' + pg2[2] + ' for you.'), page:pg2[1], label:'Open ' + pg2[2] };
   return { text:'I did not understand that yet. I can answer questions about your sales, stock and customers, open any page, add an expense, a product or stock, change a price, message your team, make a backup and file the month. Try one of the examples.' + (aiReady() ? '' : ' For open questions like this one, turn on Blaze: tap the Blaze line under the question box.') };
 }
 
