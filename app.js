@@ -12769,7 +12769,19 @@ function invRenderItems(container){
       invChoose(p.id);
     }
     if(pickBtn && stockSel){
-      pickBtn.addEventListener('click', function(){ var open = panel.style.display === 'none'; panel.style.display = open ? 'block' : 'none'; if(open){ invPaint(); try{ searchEl.focus(); }catch(e){} } });
+      function invClose(){ panel.style.display = 'none'; }
+      function invPlace(){
+        var r = pickBtn.getBoundingClientRect(), H = window.innerHeight, below = H - r.bottom - 12, up = below < 280 && r.top > below;
+        panel.style.position = 'fixed'; panel.style.left = Math.max(4, r.left) + 'px'; panel.style.width = Math.min(r.width, window.innerWidth - 8) + 'px'; panel.style.right = 'auto'; panel.style.zIndex = '99999';
+        if(up){ panel.style.top = 'auto'; panel.style.bottom = (H - r.top + 4) + 'px'; listEl.style.maxHeight = Math.max(120, Math.min(300, r.top - 90)) + 'px'; }
+        else { panel.style.bottom = 'auto'; panel.style.top = (r.bottom + 4) + 'px'; listEl.style.maxHeight = Math.max(120, Math.min(300, below - 70)) + 'px'; }
+      }
+      function invOutside(e){ if(!document.body.contains(pickBtn)){ if(panel.parentNode) panel.parentNode.removeChild(panel); document.removeEventListener('click', invOutside, true); return; } if(panel.style.display !== 'none' && !panel.contains(e.target) && !pickBtn.contains(e.target)) invClose(); }
+      pickBtn.addEventListener('click', function(){
+        var open = panel.style.display === 'none';
+        if(open){ document.body.appendChild(panel); panel.style.display = 'block'; invPlace(); invPaint(); document.addEventListener('click', invOutside, true); try{ searchEl.focus(); }catch(e){} }
+        else invClose();
+      });
       searchEl.addEventListener('input', invPaint);
       searchEl.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); invPickFromSearch(); } });
       okBtn.addEventListener('click', invPickFromSearch);
@@ -20885,7 +20897,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.372';
+var APP_VERSION = '2026.10.373';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21203,6 +21215,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.373', items:['The stock list on an invoice line now opens above everything on the page, so the notes and buttons behind it no longer show through.'] },
   { v:'2026.10.372', items:['The stock list on an invoice line is now a solid panel so the page behind no longer shows through the products.'] },
   { v:'2026.10.371', items:['The stock list on an invoice line now has the search inside it: tap Choose from stock, type a name or barcode at the top of the list, tap a product or the tick (or Enter) to fill the line.'] },
   { v:'2026.10.370', items:['Invoice lines now have a search box and a tick button above the stock list.'] },
