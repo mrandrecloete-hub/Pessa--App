@@ -1,4 +1,4 @@
-// Blaze: cost change prices, price targets, count sheet, quiet hours.
+// Blaze: cost change prices, price targets, count sheet (quiet hours were removed with Hey Blaze).
 const { chromium } = require('playwright');
 let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,600):'')); if(!c) fail++; };
 (async()=>{
@@ -22,6 +22,6 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('a zero cost is not accepted', !r.cc0, r.cc0);
  ck('price targets list thin products without changing anything', /earn less than 25%/.test(r.ptT)&&r.ptBad&&/between 1 and 79/.test(r.ptBad.text), [r.ptT,r.ptBad]);
  ck('count sheet opens, shows the difference, and needs a second tap', r.sheet&&r.diff==='+3'&&/Tap again to confirm/.test(r.armed), [r.sheet,r.diff,r.armed]);
- ck('quiet hours are saved after confirm, shown, removed, and bad hours refused', /21:00 to 06:00/.test(r.qT)&&/"from":21/.test(r.stored)&&/quiet from 21:00 to 06:00/.test(r.qs.text)&&r.stored2===null&&r.qbad&&/did not understand/.test(r.qbad.text), [r.qT,r.stored,r.qs&&r.qs.text,r.stored2,r.qbad]);
+ ck('quiet hours were removed with Hey Blaze, so nothing is saved', !r.stored&&!r.stored2, [r.stored,r.stored2]);
  ck('no page errors', errs.length===0, errs);
  await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();

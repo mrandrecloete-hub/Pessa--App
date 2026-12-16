@@ -8545,7 +8545,6 @@ function renderSell(){
 
   var html = namePriceBannerHtml() + brainCardHtml() + '<div style="display:flex;gap:8px;align-items:center;">' +
     '<div class="searchbar" style="flex:1;">' + ICONS.search + '<input id="sellSearchInput" placeholder="Search products…" value="'+esc(State.sellSearch)+'"></div>' +
-    (voiceSupported() ? '<button class="icon-btn" id="sellVoiceBtn" type="button" title="Voice search" style="flex:0 0 auto;">'+MIC_ICON+'</button>' : '') +
     '<button class="icon-btn" id="sellScanBtn" type="button" title="Scan barcode" style="flex:0 0 auto;">'+ICONS.search+'</button>' +
   '</div>';
 
@@ -19386,11 +19385,7 @@ var LESSONS = [
     { title:'Nearby Wi-Fi sync with no internet', text:'Two devices on the same Wi-Fi can swap their newest changes directly, with no internet. Both need Pesa open.',
       where:'Smart Tools → Nearby Wi-Fi sync',
       steps:['Connect both devices to the same Wi-Fi. A router with no internet is fine, or one phone can share its hotspot.','On the first device tap 1, Start on this device. A code and a QR code appear.','On the second device tap 2, Join, then scan the QR code or paste the code, and tap Continue.','The second device shows a reply code. On the first device, scan it or paste it, then tap Connect.','Wait for Done. Both devices now have the newest changes.'],
-      tip:'A brand new device can join from the register page with Connect with nearby Wi-Fi.' },
-    { title:'Voice search', text:'On the Sell page you can say a product name instead of typing it.',
-      where:'Sell → microphone button',
-      steps:['Open Sell and tap the microphone button next to the search box.','Allow the microphone if your phone asks.','Say the product name clearly.','The results appear. Tap a product to add it to the cart.'],
-      tip:'Voice search needs the microphone, and on most phones it also needs internet. If it is not available, the button is hidden.' }
+      tip:'A brand new device can join from the register page with Connect with nearby Wi-Fi.' }
   ]},
   { id:'printing', title:'Receipt printing', icon:'printer', who:'all', slides:[
     { title:'Printing a receipt', text:'Pesa can print on a receipt printer connected by Bluetooth, USB, serial port or the RawBT app.',
@@ -19960,7 +19955,6 @@ function openBrainSheet(){
   var html = '<div class="sheet-head"><h2>'+tr('Pesa Brain')+'</h2></div>' +
     '<div class="banner" style="display:block;">'+tr('Pesa studies your own records on this device and tells you what needs attention. Nothing is sent to anyone.')+'</div>' +
     '<div class="field" style="margin-top:10px;"><label>'+tr('Ask Pesa')+'</label><div style="display:flex;gap:8px;align-items:center;"><div class="searchbar" style="flex:1;"><input id="brQ" placeholder="'+esc(tr('Ask about your shop…'))+'" autocomplete="off"></div>' +
-      (voiceSupported() ? '<button class="icon-btn" id="brMic" type="button" title="'+esc(tr('Voice search'))+'" style="flex:0 0 auto;">'+MIC_ICON+'</button>' : '') +
       '<button class="btn btn-primary" id="brGo" type="button">'+tr('Ask')+'</button></div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'+ex.map(function(e){ return '<button class="btn btn-ghost" type="button" data-br-ex="'+esc(e)+'" style="padding:5px 9px;font-size:12px;">'+esc(tr(e))+'</button>'; }).join('')+'</div></div>' +
     '<div id="brAns" aria-live="polite"></div>' +
@@ -20962,7 +20956,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.364';
+var APP_VERSION = '2026.10.365';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21280,6 +21274,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.365', items:[
+    'Voice commands removed, as asked: no microphone buttons on the Sell page or the Blaze panel, no Hey Blaze, no quiet hours. Pesa is typing only. The Voice note button in the Blaze panel stays, and reading answers aloud stays optional'
+  ] },
   { v:'2026.10.364', items:[
     'Blaze talking out loud is optional: say turn on Blaze voice or turn off Blaze voice (or be quiet). It is the same switch as Read answers aloud in the Blaze panel'
   ] },
@@ -22451,7 +22448,6 @@ var CHANGELOG = [
     'Pesa Smart Tools: alert centre, reorder list, deeper insights, risk warnings, customer profiles with credit limits, end of day check',
     'Mobile money and bank transfer types on sales',
     'Automatic daily backups with restore, and a data health check',
-    'Voice search on the Sell page',
     'Nearby Wi-Fi sync between two devices with no internet',
     'Advanced Pesa Connection settings, password reset by email, and show or hide password',
     'Confidentiality and privacy agreement'
@@ -22983,7 +22979,6 @@ var ABOUT_INTERNET = [
     'Cloud sync between devices, and connecting a new device to an existing business. Changes made offline wait safely on the device and upload by themselves once internet is back',
     'Sending a password reset code by email. Resetting a password by code cannot be done offline, but changing a password you already know works offline',
     'Sharing an invoice or report through WhatsApp or email, which opens those apps and needs their own connection',
-    'Voice search on most computers and devices, because the device\u2019s speech service works online',
     'Sending tax records to an authority, once the requirements are confirmed and connection details have been entered. Until then the records stay on the device',
     'Seeing the Inter font from the web on a device that has never loaded it online. The PDF engine and the Pesa fonts come with the app, so PDFs and documents work offline'
   ]},
@@ -23088,9 +23083,6 @@ var ABOUT_SMART = [
     'Step 3: On the first device scan or paste the reply code and tap Connect',
     'Step 4: Wait for Done. Both devices now have the newest changes. A brand new device can join from the register page',
     'Both devices must have Pesa open during the sync. It is a button you tap, not a background service, and the pairing is repeated each time. Some guest WiFi networks block devices from seeing each other'
-  ]},
-  { h:'Voice search', items:[
-    'On the Sell page, tap the microphone and say a product name. It needs microphone permission'
   ]},
   { h:'Speed and reliability', items:[
     'Barcodes are found instantly through an index, however many products you have',
@@ -27948,7 +27940,6 @@ function docsAiParse(raw, depth){
   var pln = docPlanRequest(t); if(pln) return pln;
   var sto = docSupplierOwedRequest(t); if(sto) return sto;
   var stm = docStatementRequest(t); if(stm) return stm;
-  var qt = docQuietRequest(t); if(qt) return qt;
   var cc = docCostChangeRequest(t); if(cc) return cc;
   var pt = docPriceTargetRequest(t); if(pt) return pt;
   var cs = docCountSheetRequest(t); if(cs) return cs;
@@ -28865,8 +28856,9 @@ function agVoiceNote(btn, done){
  * stops at the sign in screen (so signing in stays PIN only) and answers out loud. Changes still need a tap to confirm. The phone's browser
  * sends the speech to its speech service while this is on, and the switch says so. */
 var _hot = { lang:'', err:'', heard:'', rec:null, run:false, awake:0, speaking:false, retry:0, last:'', bub:null, dot:null, t:0 };
-function hotSupported(){ return !!(window.SpeechRecognition || window.webkitSpeechRecognition) && agSpeakSupported(); }
-function hotOn(){ try{ return localStorage.getItem('pesa_hot_v1') === '1'; }catch(e){ return false; } }
+/* Voice commands (Hey Blaze, mic buttons) were removed at the owner's request on 2026-12-16; Pesa is typing only, with the voice note kept. Spoken replies stay optional. */
+function hotSupported(){ return false; }
+function hotOn(){ try{ localStorage.removeItem('pesa_hot_v1'); }catch(e){} return false; }
 function hotSet(on){ try{ if(on) localStorage.setItem('pesa_hot_v1', '1'); else localStorage.removeItem('pesa_hot_v1'); }catch(e){} hotTick(); }
 function hotAuto(){ try{ return !!navigator.webdriver && !window.__hotForce; }catch(e){ return false; } }
 function hotQuiet(){ try{ var q = JSON.parse(localStorage.getItem('pesa_hot_quiet') || 'null'); if(!q) return false; var h = new Date().getHours(); return q.from < q.to ? (h >= q.from && h < q.to) : (h >= q.from || h < q.to); }catch(e){ return false; } }
@@ -29005,15 +28997,13 @@ function openAgentSheet(){
     '<div class="ag-stage">' + agentArtSvg() + '<div class="ac-top"><img src="' + AGENT_ICON + '" alt="" draggable="false" style="height:54px;width:auto;border-radius:14px;"><span class="ag-word">Pesa<small>' + tr('AI ASSISTANT') + '</small></span><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span></div>' +
     '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('I am') + ' <b>Blaze</b>,<br>' + tr('your Pesa AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div></div></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
-      '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
+      '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agIntro" type="checkbox"' + (introOff() ? '' : ' checked') + '> ' + tr('Play the welcome intro') + '</label></div>' +
     (bvStudioShown() ? (
 '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agEl" type="checkbox"' + (bvRemoteWanted() ? ' checked' : '') + '> ' + tr('Use the studio voice') + '</label></div>' +
     '<div class="ag-vrow" style="font-size:12px;opacity:.85;">' + tr('Needs the speak function on your own server (see docs/provisioning/VOICE.md). With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') + '</div>'
     ) : '') +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;">' + tr('Blaze voice') + ' <select id="agVoice" style="max-width:55%;"><option value="">' + esc(tr('Deep male (automatic)')) + '</option>' + bvAll().map(function(v){ return '<option value="' + esc(v.name) + '"' + (v.name === (function(){ try{ return localStorage.getItem('pesa_voice_v1'); }catch(e){ return ''; } })() ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') + '</select> <button type="button" class="ag-note" id="agVoiceTry">' + tr('Hear it') + '</button></label></div>' +
-    '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agHot" type="checkbox"' + (hotOn() ? ' checked' : '') + (hotSupported() ? '' : ' disabled') + '> ' + tr('Hey Blaze, listen on every screen') + '</label></div>' +
-    '<div class="ag-vrow" style="font-size:12px;opacity:.85;">' + tr('Say Hey Blaze, then what you want, from any screen while you are signed in. It also logs you out: Hey Blaze, log out. It stops at the sign in screen, so only a PIN or password signs in. While this is on, your phone sends what it hears to its speech service. Changes still need a tap to confirm.') + '</div>' +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
     ((voiceSupported() || agSpeakSupported()) ? '<div class="ag-vrow">' + (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') + (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') + '</div>' : '') +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +

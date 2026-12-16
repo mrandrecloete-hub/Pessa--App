@@ -141,3 +141,6 @@ The studio voice switch is hidden in the Blaze panel by default (2026.10.363). I
 
 ## Blaze out loud on or off (2026.10.364)
 Say `turn on Blaze voice` or `turn off Blaze voice` (also `be quiet`, `stop talking`, `turn off reading answers aloud`). It is the same switch as Read answers aloud in the Blaze panel. A bare `stop` is not taken as quiet. Spec `vswitch_t`.
+
+## Voice commands removed (2026.10.365)
+At the owner's request on 2026-12-16 Pesa is typing only: the microphone buttons (Sell page voice search, Blaze panel, the assistant box), Hey Blaze (always listening) and its quiet hours command are gone from the screens and switched off (`hotSupported` returns false, the old switch is cleared). Kept: the Voice note button in the Blaze panel (record, stop, then the whole sentence is asked), and the optional Read answers aloud switch, the Blaze voice choice, and the spoken end of day and plan on open switches, which are spoken replies and not commands. The old code stays in the files, dormant.

@@ -1301,7 +1301,6 @@ function docsAiParse(raw, depth){
   var pln = docPlanRequest(t); if(pln) return pln;
   var sto = docSupplierOwedRequest(t); if(sto) return sto;
   var stm = docStatementRequest(t); if(stm) return stm;
-  var qt = docQuietRequest(t); if(qt) return qt;
   var cc = docCostChangeRequest(t); if(cc) return cc;
   var pt = docPriceTargetRequest(t); if(pt) return pt;
   var cs = docCountSheetRequest(t); if(cs) return cs;

@@ -1,4 +1,4 @@
-// Blaze voice: spoken commands get spoken answers, voice notes are sent when stopped, and a switch reads every answer aloud.
+// Blaze voice: voice notes are sent when stopped, and a switch reads every answer aloud.
 const { chromium } = require('playwright');
 let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,300):'')); if(!c) fail++; };
 (async()=>{
@@ -9,15 +9,11 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   window.__recs=[]; window.SpeechRecognition=function(){ window.__recs.push(this); this.start=()=>{ this.started=true; }; this.stop=()=>{ this.onend&&this.onend(); }; };
  });
  await require('./biz_boot.js')(p,{demo:true});
- await p.evaluate(()=>window.__t.openAgentSheet()); await p.waitForSelector('#agMic');
- ck('mic, voice note button and read aloud switch are shown', !!(await p.$('#agNote'))&&!!(await p.$('#agSpeak')));
- await p.click('#agMic'); await p.evaluate(()=>{ const r=window.__recs[0]; r.onresult({results:[[{transcript:'how much did I sell today'}]]}); r.onend&&r.onend(); });
- await p.waitForTimeout(1800);
- let said=await p.evaluate(()=>window.__said.slice());
- ck('a spoken command gets a spoken answer', said.length===1&&said[0].length>3, said);
+ await p.evaluate(()=>window.__t.openAgentSheet()); await p.waitForSelector('#agQ');
+ ck('voice note button and read aloud switch are shown, the mic button is gone', !!(await p.$('#agNote'))&&!!(await p.$('#agSpeak'))&&!(await p.$('#agMic')));
  await p.fill('#agQ','how much did I sell today'); await p.click('#agGo'); await p.waitForTimeout(1800);
  said=await p.evaluate(()=>window.__said.slice());
- ck('a typed question is not read aloud by default', said.length===1, said);
+ ck('a typed question is not read aloud by default', said.length===0, said);
  await p.check('#agSpeak'); await p.waitForTimeout(200);
  const before=(await p.evaluate(()=>window.__said.length));
  await p.fill('#agQ','how much did I sell today'); await p.click('#agGo'); await p.waitForTimeout(1800);
