@@ -20864,7 +20864,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.376';
+var APP_VERSION = '2026.10.377';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21182,6 +21182,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.377', items:['Blaze understands many more ways of asking for documents: "bill Jane for 3 bread", "invoice Jane 2 bread 3 milk", "i want an invoice for Jane with bread x2 and milk x3 due in 7 days", "create an invoice for Jane with all products", "account statement Jane last 30 days". A test now runs 24 such phrasings.'] },
   { v:'2026.10.376', items:['Blaze now reads quantities written after the product name too: "invoice for Jane Store, with bread x 5, milk x 5, eggs x2".'] },
   { v:'2026.10.375', items:['Blaze understands "invoice for Maria with 20 products": when no product names are given he takes that many from your stock, 1 of each, tells you so, and you confirm before he saves it.'] },
   { v:'2026.10.374', items:['The duplicate stock list on each invoice line is gone. Use Pick items from stock: search by name, category or barcode, tick the products (or press Enter on a barcode to tick it), then Add selected.'] },
@@ -26576,7 +26577,9 @@ function docFindProducts(name){
 }
 function docItems(list){
   var out = { items:[], problems:[] };
-  String(list || '').split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
+  var raw0 = String(list || '').replace(/((?:\bx|×|\*)\s*\d+)\s+(?=[A-Za-z])/gi, '$1, ');   /* "bread x 5 milk x 2" */
+  if(!/[,;+]|\band\b/i.test(raw0) && /^\d+\s+\S+.*\s\d+\s+\S/.test(raw0)) raw0 = raw0.replace(/\s+(?=\d+\s+[A-Za-z])/g, ', ');   /* "2 bread 3 milk" */
+  raw0.split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
     if(!part) return;
     var m = part.match(/^(\d+)\s*(?:x\s+|×\s*|units? of |of )?(.+)$/i), qty = m ? parseInt(m[1], 10) : 1, name = (m ? m[2] : part).trim();
     if(!m){
@@ -26609,22 +26612,37 @@ function docSaveQuote(name, cust, items){
 }
 /** pulls "due in 14 days", "note: thank you", "paid N$100" off the end of an invoice request */
 function docInvoiceExtras(text){
-  var t = String(text || ''), ex = { due:0, note:'', received:null };
+  var t = String(text || '').replace(/[\s,;]*(?:please|thanks|thank you)\s*$/i, ''), ex = { due:0, note:'', received:null };
   t = t.replace(/[,;]?\s*(?:and\s+)?(?:already\s+)?(?:paid|received|they paid|deposit(?: of)?)\s+(?:n\$|\$|nad\s*)?(\d+(?:\.\d+)?)\b/i, function(_, n){ ex.received = +n; return ''; });
   t = t.replace(/[,;]?\s*(?:and\s+)?(?:due|payable|to be paid|pay)\s+(?:in|within)\s+(\d{1,3})\s+days?\b/i, function(_, n){ ex.due = Math.min(365, +n); return ''; });
   t = t.replace(/[,;]?\s*(?:and\s+)?(?:note|notes)\s*[:=]?\s*(.+)$/i, function(_, n){ ex.note = n.trim().replace(/[.]+$/, ''); return ''; });
   ex.text = t.replace(/\s+/g, ' ').replace(/[,;]\s*$/, '').trim();
   return ex;
 }
+/** finds a customer whose name is written anywhere in the text (longest name first) and returns it with the text before and after it */
+function docFindCustomerIn(text){
+  var low = String(text || '').toLowerCase(), best = null;
+  (State.customers || []).forEach(function(c){ var n = String(c.name || '').toLowerCase().trim(); if(n.length > 1){ var i = low.indexOf(n); if(i > -1 && (!best || n.length > best.n.length)) best = { c:c, n:n, i:i }; } });
+  return best ? { c:best.c, before:String(text).slice(0, best.i), after:String(text).slice(best.i + best.n.length) } : null;
+}
+/** any natural wording of an invoice or quote that names a customer and says what is on it: "bill Jane for 3 bread", "invoice Jane 2 bread 3 milk" */
+function docSaleFallback(t){
+  var kind = /\b(quote|quotation)\b/i.test(t) ? 'quote' : (/\b(invoice|bill)\b/i.test(t) ? 'invoice' : '');
+  if(!kind || /^(how|where|what|why|when|can i|explain|tell me|show me how)\b/i.test(t)) return null;
+  var f = docFindCustomerIn(t); if(!f) return null;
+  var rest = String(f.after).replace(/^[\s,:;\-]*(?:with|for|containing|of|including|and)?\s*/i, '').replace(/[\s,;]*(?:please|thanks|thank you)\s*$/i, '').trim();
+  if(!rest || !/[A-Za-z0-9]/.test(rest)) return null;
+  return docSaleDocument(kind, f.c.name, rest);
+}
 function docSaleDocument(kind, custName, list){
   var e1 = docInvoiceExtras(list), e2 = docInvoiceExtras(custName), ex = { due:e1.due || e2.due, note:e1.note || e2.note, received:e1.received != null ? e1.received : e2.received };
   list = e1.text; custName = e2.text;
-  var mN = String(list).trim().match(/^(?:any\s+)?(\d{1,3})\s+(?:different\s+|random\s+|of my\s+)?(?:products?|items?|stock items?)(?:\s+from\s+(?:my\s+)?stock)?$/i), found, nNote = '';
+  var mN = String(list).trim().match(/^(?:any\s+)?(\d{1,3}|all(?:\s+(?:of\s+)?(?:my|the))?)\s+(?:different\s+|random\s+|of my\s+)?(?:products?|items?|stock items?)(?:\s+from\s+(?:my\s+)?stock)?$/i), found, nNote = '';
   if(mN){
-    var want = Math.min(200, +mN[1]), pool = (State.products || []).filter(function(p){ return Number(p.sellPrice) > 0 && (p.stockQty == null || Number(p.stockQty) > 0); }).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || '')); });
+    var wantAll = /^all/i.test(mN[1]), want = wantAll ? 200 : Math.min(200, +mN[1]), pool = (State.products || []).filter(function(p){ return Number(p.sellPrice) > 0 && (p.stockQty == null || Number(p.stockQty) > 0); }).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || '')); });
     if(!pool.length) return { text:'You have no products in stock with a price yet, so I could not pick any for the ' + kind + '.' };
     found = { problems:[], items:pool.slice(0, want).map(function(p){ return { desc:p.name || '', qty:1, unitPrice:Number(p.sellPrice) || 0, productId:p.id }; }) };
-    nNote = found.items.length < want ? 'You only have ' + found.items.length + ' products in stock, so I used all of them.' : 'You did not name the products, so I took the first ' + found.items.length + ' in stock (A to Z), 1 of each. Check them before you confirm.';
+    nNote = wantAll ? 'You asked for all products, so I took every product in stock that has a price (up to 200), 1 of each. Check them before you confirm.' : found.items.length < want ? 'You only have ' + found.items.length + ' products in stock, so I used all of them.' : 'You did not name the products, so I took the first ' + found.items.length + ' in stock (A to Z), 1 of each. Check them before you confirm.';
   } else found = docItems(list);
   if(found.problems.length) return { text:'I could not make the ' + kind + ' yet. Please check these and ask again.', lines:found.problems };
   if(!found.items.length) return { text:'Tell me what to put on it, for example: ' + kind + ' 2 bread and 1 milk for Maria.' };
@@ -27499,7 +27517,10 @@ function docFinishStatement(c, days){
 }
 function docStatementRequest(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:open |show |get |make |give me |print |send |prepare |write )?(?:me )?(?:a |an |the )?(?:customer )?(?:statement|statement of account|account statement)(?: (?:for|of|to))\s+(.{2,50})$/i) || t.match(/^(?:please\s+)?(?:open |show |get )?(.{2,50}?)(?:'s|s')?\s+(?:statement|account statement|statement of account)$/i);
-  if(!m) return null;
+  if(!m){
+    var fc = /\bstatement\b/i.test(t) ? docFindCustomerIn(t) : null; if(!fc) return null;
+    m = [t, fc.c.name + (String(fc.after).match(/\s+last\s+(?:30\s+days|90\s+days|12\s+months|year)\s*$/i) || [''])[0]];
+  }
   var per = String(m[1]).match(/\s+(?:for\s+)?(?:the\s+)?last\s+(30\s+days|90\s+days|12\s+months|year)\s*$/i), days = per ? (/^30/.test(per[1]) ? 30 : /^90/.test(per[1]) ? 90 : 365) : 90, nm = per ? String(m[1]).slice(0, per.index) : m[1];
   var who = docCustomer(String(nm).replace(/^(?:the|my|customer)\s+/i, '')).one; if(!who) return null;
   return { text:'Make the statement of account for ' + who.name + ' (balance ' + dgMoney(who.balance || 0) + ', last ' + (days === 365 ? '12 months' : days + ' days') + ') and get the PDF ready?', confirmLabel:'Make statement', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishStatement(who, days); }, 250); }, 300); return 'Making the statement now.'; } };
@@ -27893,6 +27914,7 @@ function docsAiParse(raw, depth){
   var re = function(s){ return new RegExp(lead + s, 'i'); };
   if((m = t.match(re('(quote|quotation|invoice)\\s+for\\s+([^:]+?)\\s*(?::|\\bwith\\b)\\s*(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[2].trim(), m[3]);
   if((m = t.match(re('(quote|quotation|invoice)\\s+(?:of\\s+|with\\s+)?(\\d.+?)\\s+(?:for|to)\\s+(.+)$')))) return docSaleDocument(/^i/i.test(m[1]) ? 'invoice' : 'quote', m[3].trim(), m[2]);
+  var sfb = docSaleFallback(t); if(sfb) return sfb;
   /* "make a quote" with no lines yet: open the form itself instead of explaining how, filled with the customer when one is named */
   if(!/^(how|where|what|why|when|can i|explain|tell me|show me how)\b/i.test(t) && !/\d/.test(t) && (m = t.match(/\b(make|create|new|start|write|prepare|draft|do|raise|need|want|open)\b.*?\b(quote|quotation|invoice)\b(?:\s+(?:for|to)\s+(.+))?$/i))){
     var kind = /^i/i.test(m[2]) ? 'invoice' : 'quote', who2 = m[3] ? docCustomer(m[3].trim()) : null, nm = who2 ? (who2.one ? who2.one.name : m[3].trim().replace(/\b\w/g, function(x){ return x.toUpperCase(); })) : '';
