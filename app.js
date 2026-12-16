@@ -3338,7 +3338,6 @@ async function crsSlidesPdf(c, m){
       pdSet(doc, 'f', pal.gold); doc.circle(24, y - 2, 1.6, 'F'); doc.text(ls, 31, y); y += ls.length * 8.6 + 5;
     });
     doc.setFontSize(9); pdSet(doc, 't', pal.muted); doc.text(shop + ' · Training', 14, H - 10); doc.text((i + 1) + ' / ' + slides.length, W - 14, H - 10, { align:'right' });
-    if(!docOwn()) try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', W / 2 - 4, H - 17, 8 / PESA_LOGO_ASPECT, 8); }catch(e){}
   });
   return doc;
 }
@@ -3656,8 +3655,7 @@ function payslipPage(doc, run, l, no){
   }
   // Pesa mark, business name and its details on the left
   var mh = 11, mw = mh / PESA_LOGO_ASPECT, nx = m + mw + 3.5;
-  if(!docOwn()){ try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', m, 12, mw, mh); }catch(e){} }
-  else if(State.settings.logoDataUrl){ var om = State.settings.logoImgMeta || {}, ow = om.w && om.h ? Math.min(30, mh * om.w / om.h) : mh; try{ doc.addImage(State.settings.logoDataUrl, logoImgType(State.settings.logoDataUrl), m, 12, ow, mh); nx = m + ow + 3.5; }catch(e){} }
+  if(State.settings.logoDataUrl){ var om = State.settings.logoImgMeta || {}, ow = om.w && om.h ? Math.min(30, mh * om.w / om.h) : mh; try{ doc.addImage(State.settings.logoDataUrl, logoImgType(State.settings.logoDataUrl), m, 12, ow, mh); nx = m + ow + 3.5; }catch(e){} }
   else nx = m;
   font(15, true); var nm = doc.splitTextToSize(co.tradingName || co.companyName || State.settings.shopName || '', 112 - mw).slice(0, 2);
   doc.text(nm, nx, 19);
@@ -10728,11 +10726,9 @@ function getActiveTemplate(){
    footer with the business contact and page numbers on every page. Colours follow the chosen document template. */
 function pdMix(a, b, k){ return [Math.round(a[0] + (b[0]-a[0])*k), Math.round(a[1] + (b[1]-a[1])*k), Math.round(a[2] + (b[2]-a[2])*k)]; }
 function pdPal(t){
-  if(t.key === 'classic'){
-    return { deep:[8,46,34], mid:[11,74,56], light:[14,106,80], gold:[201,150,42], gold2:[233,199,102], mint:[242,248,245], border:[210,227,218], line:[143,179,162], text:[16,33,26], muted:[78,98,88], teal:[14,124,102] };
-  }
-  var P = t.primary, G = t.accent, W = [255,255,255];
-  return { deep:pdMix(P,[0,0,0],.4), mid:P, light:pdMix(P,W,.16), gold:G, gold2:pdMix(G,W,.4), mint:pdMix(P,W,.955), border:pdMix(P,W,.84), line:pdMix(P,W,.6), text:[20,26,24], muted:[84,96,90], teal:pdMix(P,W,.1) };
+  /* one clean document style for every PDF: charcoal, white and light grey, no Pesa mark */
+  var D = [51,51,51], W = [255,255,255];
+  return { deep:D, mid:D, light:D, gold:[120,120,120], gold2:[200,200,200], mint:[246,246,246], border:[214,214,214], line:[170,170,170], text:[34,34,34], muted:[100,100,100], teal:D };
 }
 function pdSet(doc, kind, c){ if(kind === 'f') doc.setFillColor(c[0], c[1], c[2]); else if(kind === 'd') doc.setDrawColor(c[0], c[1], c[2]); else doc.setTextColor(c[0], c[1], c[2]); }
 function pdGrad(doc, x, y, w, h, c1, c2){
@@ -10773,126 +10769,55 @@ function lhBuild(file){
   });
 }
 function docBrandPatch(patch){ State.settings = Object.assign({}, State.settings, patch); return refs.settings.set(State.settings); }
-function pdOwnBand(doc, st, H, compact){
-  var pal = st.pal, S = State.settings, x = 14, name = S.shopName || '';
-  if(!compact && lhDraw(doc)) return;
-  pdGrad(doc, 0, 0, 210, H, pal.deep, pal.light);
-  pdSet(doc, 'f', pal.gold); doc.rect(0, H - 1, 210, 1, 'F');
-  if(!compact && S.logoDataUrl){
-    var lg = S.logoImgMeta || {}, h = 15, w = 15;
-    if(lg.w && lg.h){ w = h * lg.w / lg.h; if(w > 55){ w = 55; h = w * lg.h / lg.w; } }
-    var url = (lg.clean && lg.tone < 0.45 && S.logoLightDataUrl) ? S.logoLightDataUrl : S.logoDataUrl;
-    if(!lg.clean){ doc.setFillColor(255,255,255); doc.roundedRect(x - 1.5, (H - h) / 2 - 1.5, w + 3, h + 3, 2, 2, 'F'); }
-    try{ doc.addImage(url, logoImgType(url), x, (H - h) / 2, w, h); }catch(e){}
-    x += w + 6;
-  }
-  doc.setFont('helvetica','bold'); doc.setFontSize(compact ? 11 : 16); doc.setTextColor(255,255,255);
-  doc.text(doc.splitTextToSize(name, 196 - x)[0] || '', x, compact ? 12 : H / 2 + 1);
-  if(!compact && S.businessSlogan){ doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.text(doc.splitTextToSize(S.businessSlogan, 196 - x)[0], x, H / 2 + 7); }
-}
-function pdOwnFooter(doc, pal, pg, total){
-  var c = pdContacts(), line = [c.phone, c.email, c.web].filter(Boolean).join('   |   ');
-  pdSet(doc, 'd', pal.gold); doc.setLineWidth(0.6); doc.line(14, 280, 196, 280);
-  doc.setFont('helvetica','bold'); doc.setFontSize(8); pdSet(doc, 't', pal.mid); doc.text(doc.splitTextToSize(State.settings.shopName || '', 140)[0] || '', 14, 285);
-  doc.setFont('helvetica','normal'); doc.setFontSize(7.4); pdSet(doc, 't', pal.muted);
-  if(line) doc.text(doc.splitTextToSize(line, 150)[0], 14, 289.5);
-  doc.text(tr('Page') + ' ' + pg + ' ' + tr('of') + ' ' + total, 196, 285, { align:'right' });
-}
-function pdBand(doc, st, H, compact){ var cp = doc.__cap; if(cp) cp.chrome++; try{ return (!st.pesa && (docOwn() || (!compact && lhImage()))) ? pdOwnBand(doc, st, H, compact) : pdBandRaw(doc, st, H, compact); } finally{ if(cp) cp.chrome--; } }
-function pdBandRaw(doc, st, H, compact){
-  var pal = st.pal, pageW = 210, S = State.settings;
-  pdGrad(doc, 0, 0, pageW, H, pal.deep, pal.light);
-  var bh = compact ? 7.4 : 11.6, y0 = H - bh, k = bh / 11.6;
-  try{ doc.setLineCap('round'); }catch(e){}
-  pdSet(doc, 'd', pal.gold2); doc.setLineWidth(compact ? 0.55 : 0.85);
-  doc.lines([[60.8, -5.2*k, 142.8, -4.1*k, 210, 1.8*k]], 0, y0 + 5.8*k, [1,1], 'S', false);
-  pdSet(doc, 'd', pal.gold); doc.setLineWidth(0.25);
-  doc.lines([[60.8, -5.3*k, 142.8, -4.1*k, 210, 2.0*k]], 0, y0 + 3.8*k, [1,1], 'S', false);
-  doc.setFillColor(255,255,255);
-  doc.lines([[60.8, -5.3*k, 142.8, -4.1*k, 210, 1.7*k], [0, bh + 0.3 - 8.7*k], [-210, 0]], 0, y0 + 7.0*k, [1,1], 'F', true);
-  // lockup
-  var mh = compact ? 10.5 : 11, mw = mh / PESA_LOGO_ASPECT, my = 7;
-  try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', 14, my, mw, mh); }catch(e){}
-  var tx = 14 + mw + 3.6;
-  doc.setFont('helvetica','bold'); doc.setFontSize(compact ? 15 : 17); doc.setTextColor(255,255,255);
-  pdCS(doc, 0.6); doc.text('PESA', tx, my + (compact ? 6 : 6.4)); pdCS(doc, 0);
-  doc.setFont('helvetica','bold'); doc.setFontSize(5); pdSet(doc, 't', pal.gold2);
-  pdCS(doc, compact ? 0.7 : 0.8); doc.text('YOUR MULA, YOUR PRIDE', tx, my + 9.6); pdCS(doc, 0);
-  // right side: the business logo on a white plate, else the business name
-  var name = S.shopName || '';
+function pdOwnBand(doc, st, H, compact){ return pdBandClean(doc, st, H, compact); }
+function pdOwnFooter(doc, pal, pg, total){ return pdFooterRaw(doc, pal, pg, total); }
+function pdBandClean(doc, st, H, compact){
+  var S = State.settings, pal = st.pal, x = 14, name = S.shopName || '';
+  try{ if(!compact && lhImage() && lhDraw(doc)) return; }catch(e){}
   if(compact){
-    doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(255,255,255);
-    doc.text(doc.splitTextToSize(name, 90)[0] || '', pageW - 14, 12, { align:'right' });
-    doc.setFont('helvetica','bold'); doc.setFontSize(6.5); pdSet(doc, 't', pal.gold2);
-    doc.text(tr('CONTINUED'), pageW - 14, 16.6, { align:'right' });
-  } else if(S.logoDataUrl){
-    var lg = S.logoImgMeta || {}, LH = 12, LW = 12, MAXW = 40;   // a little bigger than the Pesa mark (11)
-    if(lg.w && lg.h){ LW = LH*lg.w/lg.h; if(LW > MAXW){ LW = MAXW; LH = MAXW*lg.h/lg.w; } }
-    var px = pageW - 14 - LW - 3, py = my - 1.5 + (mh - LH)/2;
-    // a cleaned (transparent) logo sits straight on the header like the Pesa mark; only a dark one gets a soft round plate so it stays readable
-    // no plate, circle or frame of any kind: a dark logo is drawn as its white twin
-    var plate = !lg.clean, imgUrl = (lg.clean && lg.tone < 0.45 && S.logoLightDataUrl) ? S.logoLightDataUrl : S.logoDataUrl;
-    if(plate){ doc.setFillColor(255,255,255); doc.roundedRect(px, py, LW + 3, LH + 3, 2.2, 2.2, 'F'); }
-    try{ doc.addImage(imgUrl, logoImgType(imgUrl), px + 1.5, py + 1.5, LW, LH); }catch(e){}
-  } else if(name){
-    doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(255,255,255);
-    var nl = doc.splitTextToSize(name, 92).slice(0, 2);
-    doc.text(nl, pageW - 14, 12.4, { align:'right' });
-    if(S.businessSlogan){
-      doc.setFont('helvetica','italic'); doc.setFontSize(6.5); pdSet(doc, 't', pal.gold2);
-      doc.text(doc.splitTextToSize(S.businessSlogan, 92)[0], pageW - 14, 12.4 + nl.length*4.6 + 0.4, { align:'right' });
-    }
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); pdSet(doc, 't', pal.muted);
+    doc.text(doc.splitTextToSize(name, 120)[0] || '', x, 12);
+    pdSet(doc, 'd', pal.border); doc.setLineWidth(0.25); doc.line(x, 16, 196, 16);
+    return;
   }
+  var ty = 12;
+  if(S.logoDataUrl){
+    var lg = S.logoImgMeta || {}, h = 14, w = 14;
+    if(lg.w && lg.h){ w = h * lg.w / lg.h; if(w > 42){ w = 42; h = w * lg.h / lg.w; } }
+    var url = S.logoDataUrl;
+    try{ doc.addImage(url, logoImgType(url), x, 7, w, h); }catch(e){}
+    ty = 7 + h + 5;
+  }
+  doc.setFont('helvetica','bold'); doc.setFontSize(10.5); pdSet(doc, 't', pal.text);
+  doc.text(doc.splitTextToSize(name, 110)[0] || '', x, ty);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.3); pdSet(doc, 't', pal.text);
+  ty += 4.6;
+  pdLines(S.businessContact).forEach(function(l){ if(ty <= 38.5){ doc.text(doc.splitTextToSize(l, 110)[0], x, ty); ty += 4; } });
 }
+function pdBand(doc, st, H, compact){ var cp = doc.__cap; if(cp) cp.chrome++; try{ return pdBandClean(doc, st, H, compact); } finally{ if(cp) cp.chrome--; } }
 function pdFooter(doc, pal, pg, total){ var cp = doc.__cap; if(cp) cp.chrome++; try{ return pdFooterRaw(doc, pal, pg, total); } finally{ if(cp) cp.chrome--; } }
 function pdFooterRaw(doc, pal, pg, total){
-  var y = 275, pageW = 210;
-  pdGrad(doc, 0, y, pageW, 22, pal.light, pal.deep);
-  pdSet(doc, 'd', pal.gold2); doc.setLineWidth(0.7); try{ doc.setLineCap('round'); }catch(e){}
-  doc.lines([[60, 5.8, 150, 5.8, 210, 0.4]], 0, y + 3.0, [1,1], 'S', false);
-  doc.setFillColor(255,255,255);
-  doc.lines([[210, 0], [0, 1.9], [-70, 3.4, -140, 3.4, -210, -0.1]], 0, y - 1, [1,1], 'F', true);
-  // small lockup
-  var mh = 8.5, mw = mh / PESA_LOGO_ASPECT;
-  try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', 14, y + 8.6, mw, mh); }catch(e){}
-  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(255,255,255); pdCS(doc, 0.4); doc.text('PESA', 14 + mw + 2.6, y + 13.6); pdCS(doc, 0);
-  doc.setFont('helvetica','bold'); doc.setFontSize(4.2); pdSet(doc, 't', pal.gold2); pdCS(doc, 0.5); doc.text('YOUR MULA, YOUR PRIDE', 14 + mw + 2.6, y + 16.4); pdCS(doc, 0);
-  // contacts
-  var c = pdContacts(), items = [];
-  if(c.phone) items.push(['phone', c.phone]); if(c.email) items.push(['mail', c.email]); if(c.web) items.push(['web', c.web]);
-  var cx = 70, cyy = y + 13.1, fs = 7.4;
-  doc.setFont('helvetica','normal');
-  function totalW(sz){ doc.setFontSize(sz); var s = 0; items.forEach(function(it){ s += 6.4 + 2 + doc.getTextWidth(it[1]) + 6; }); return s; }
-  while(items.length && fs > 5.6 && totalW(fs) > 104) fs -= 0.4;
-  doc.setFontSize(fs);
-  items.forEach(function(it){
-    pdSet(doc, 'd', pal.gold2); doc.setLineWidth(0.35); doc.circle(cx + 3.2, cyy - 1.2, 3.2, 'S');
-    var gx = cx + 3.2, gy = cyy - 1.2;
-    doc.setLineWidth(0.3);
-    if(it[0] === 'mail'){ doc.rect(gx - 1.6, gy - 1.1, 3.2, 2.2, 'S'); doc.lines([[1.6, 1.2], [1.6, -1.2]], gx - 1.6, gy - 1.1, [1,1], 'S', false); }
-    else if(it[0] === 'web'){ doc.circle(gx, gy, 1.7, 'S'); doc.line(gx - 1.7, gy, gx + 1.7, gy); doc.line(gx, gy - 1.7, gx, gy + 1.7); }
-    else { doc.roundedRect(gx - 0.9, gy - 1.7, 1.8, 3.4, 0.5, 0.5, 'S'); }
-    doc.setTextColor(255,255,255); doc.text(it[1], cx + 8.4, cyy);
-    cx += 6.4 + 2 + doc.getTextWidth(it[1]) + 6;
-  });
-  doc.setFont('helvetica','normal'); doc.setFontSize(7.4); doc.setTextColor(255,255,255);
-  doc.text(tr('Page') + ' ' + pg + ' ' + tr('of') + ' ' + total, pageW - 14, cyy, { align:'right' });
+  var c = pdContacts(), line = [c.phone, c.email, c.web].filter(Boolean).join('   |   ');
+  pdSet(doc, 'd', pal.border); doc.setLineWidth(0.25); doc.line(14, 281, 196, 281);
+  doc.setFont('helvetica','bold'); doc.setFontSize(7.6); pdSet(doc, 't', pal.text);
+  doc.text(doc.splitTextToSize(State.settings.shopName || '', 110)[0] || '', 14, 286);
+  doc.setFont('helvetica','normal'); doc.setFontSize(7.2); pdSet(doc, 't', pal.muted);
+  if(line) doc.text(doc.splitTextToSize(line, 140)[0], 14, 290);
+  doc.text(tr('Page') + ' ' + pg + ' ' + tr('of') + ' ' + total, 196, 286, { align:'right' });
 }
-// Cards, titles and fields shared by the documents
 function pdTitle(doc, pal, x, y, title){
-  doc.setFont('helvetica','bold'); doc.setFontSize(14); pdSet(doc, 't', pal.mid);
-  pdCS(doc, 0.7); doc.text(String(title).toUpperCase(), x, y + 5); pdCS(doc, 0);
-  return y + 11;
+  /* large plain title at the top right, like a finished tax invoice */
+  var first = pdPage(doc) === 1, off = first && lhImage() ? 20 : 0, ty = first ? 22 + off : y + 5;
+  doc.setFont('helvetica','normal'); doc.setFontSize(first ? 24 : 15); pdSet(doc, 't', pal.text);
+  doc.text(String(title), 196, ty, { align:'right' });
+  return first ? Math.max(y, 40) + off : y + 11;
 }
 function pdCard(doc, pal, x, y, w, h, heading){
-  pdSet(doc, 'f', pal.mint); pdSet(doc, 'd', pal.border); doc.setLineWidth(0.25);
-  doc.roundedRect(x, y, w, h, 2.6, 2.6, 'FD');
   if(heading) pdCardHead(doc, pal, x + 4, y + 6, w - 8, heading);
 }
 function pdCardHead(doc, pal, x, y, w, text){
-  pdSet(doc, 'f', pal.teal); doc.roundedRect(x, y - 3.1, 1.3, 3.7, 0.4, 0.4, 'F');
-  doc.setFont('helvetica','bold'); doc.setFontSize(7); pdSet(doc, 't', pal.mid);
-  pdCS(doc, 0.4); var s = String(tr(text)).toUpperCase(); doc.text(s, x + 3.2, y); pdCS(doc, 0);
+  doc.setFont('helvetica','bold'); doc.setFontSize(7.6); pdSet(doc, 't', pal.muted);
+  doc.text(String(tr(text)), x, y);
 }
 function pdInfoH(a){ return 10.4 + (a.name ? 4.8 : 0) + Math.min(6, a.lines.length)*3.7 + 3; }
 function pdInfoCard(doc, pal, x, y, w, h, a){
@@ -10939,24 +10864,20 @@ function pdSection(doc, pal, x, y, w, text){
   var tw = doc.getTextWidth(s) + s.length*0.5 + 3, rest = w - tw;
 }
 function pdTotalRows(doc, pal, x, y, w, rows){
-  var rh = 6.2;
-  pdSet(doc, 'd', pal.border); doc.setLineWidth(0.25);
+  var rh = 7;
   rows.forEach(function(r, i){
-    pdSet(doc, 'f', pal.mint); doc.rect(x, y + i*rh, w*0.52, rh, 'F');
-    doc.setFillColor(255,255,255); doc.rect(x + w*0.52, y + i*rh, w*0.48, rh, 'F');
-    doc.rect(x, y + i*rh, w, rh, 'S');
-    doc.setFont('helvetica','bold'); doc.setFontSize(6.4); pdSet(doc, 't', pal.muted); pdCS(doc, 0.3); doc.text(String(tr(r[0])).toUpperCase(), x + 3, y + i*rh + 4.1); pdCS(doc, 0);
-    doc.setFont('helvetica','bold'); doc.setFontSize(8); pdSet(doc, 't', pal.text); doc.text(String(r[1]), x + w - 3, y + i*rh + 4.3, { align:'right' });
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.3); pdSet(doc, 't', pal.text);
+    doc.text(String(tr(r[0])), x + 2, y + i*rh + 4.6);
+    doc.text(String(r[1]), x + w - 2, y + i*rh + 4.6, { align:'right' });
   });
   return rows.length*rh;
 }
 function pdTotalBar(doc, pal, x, y, w, label, value, h){
   h = h || 10;
-  pdGrad(doc, x, y, w, h, pal.mid, pal.light);
-  pdSet(doc, 'f', pal.gold); doc.rect(x, y, w, 0.8, 'F');
-  doc.setFont('helvetica','bold'); doc.setFontSize(8.2); doc.setTextColor(255,255,255); pdCS(doc, 0.4);
-  doc.text(String(tr(label)).toUpperCase(), x + 4, y + h/2 + 1.9); pdCS(doc, 0);
-  doc.setFontSize(10.5); doc.text(String(value), x + w - 4, y + h/2 + 2.1, { align:'right' });
+  pdSet(doc, 'f', [244,244,244]); doc.rect(x, y, w, h, 'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(8.6); pdSet(doc, 't', pal.text);
+  doc.text(String(tr(label)), x + 4, y + h/2 + 1.4);
+  doc.setFontSize(9.6); doc.text(String(value), x + w - 3, y + h/2 + 1.6, { align:'right' });
   return h;
 }
 function pdNotesCard(doc, pal, x, y, w, heading, text, minH){
@@ -12884,7 +12805,7 @@ function buildInvoicePdf(draft){
   if(!jsPDFCtor) return null;
   var doc = newPdfDoc(jsPDFCtor, { unit:'mm', format:'a4' }); doc.__draft = draft;
   var head = drawDocHeader(doc), pal = head.pal, t = head.t, m = head.margin, W = head.contentW, y = head.y;
-  var S = State.settings, items = draft.items || [];
+  var S = State.settings, items = draft.items || [], sellerTin = String((S.fiscal && S.fiscal.tin) || '').trim();
   var subtotal = items.reduce(function(s, it){ return s + (Number(it.qty)||0)*(Number(it.unitPrice)||0); }, 0);
   var pr = payRows(draft, subtotal);
 
@@ -12896,20 +12817,24 @@ function buildInvoicePdf(draft){
   var docDay = taxDayOf(draft.dateStr || draft.at);
   var taxProblems = taxInvoiceProblems(draft);
   var vend = taxRegisteredOn(docDay) && !taxProblems.some(function(p){ return /VAT registration number|business name/.test(p); }), tb = vend ? invoiceTaxBreakdown(items, docDay) : null;
-  var ty = y; y = pdTitle(doc, pal, m, y, tr(vend ? 'Tax invoice' : 'Invoice'));
-  if(status) pdPill(doc, pal, m + W, ty + 1.5, status);
-
-  // business and bill to cards: the seller's TIN and VAT registration number come first so they are never cut off
-  var sellerTin = String((S.fiscal && S.fiscal.tin) || '').trim(), bizLines = [];
-  if(sellerTin) bizLines.push(tr('TIN') + ': ' + sellerTin);
-  if(State.company && State.company.vatNumber) bizLines.push(tr('VAT registration no.') + ': ' + State.company.vatNumber);
-  bizLines = bizLines.concat(pdLines(S.businessContact));
+  y = pdTitle(doc, pal, m, y, tr(vend ? 'Tax Invoice' : 'Invoice'));
+  var dy = y - 40;
+  var grossNow = vend ? tb.gross : subtotal, recvd = (draft.received != null && draft.received !== '' && !isNaN(Number(draft.received))) ? Number(draft.received) : (draft.payMethod && draft.payMethod !== 'credit' ? grossNow : 0);
+  var balDue = Math.max(0, grossNow - recvd);
+  doc.setFont('helvetica','bold'); doc.setFontSize(9); pdSet(doc, 't', pal.text); doc.text('# ' + String(draft.number || ''), 196, 31 + dy, { align:'right' });
+  doc.setFontSize(7); doc.text(tr('Balance Due'), 196, 38 + dy, { align:'right' });
+  doc.setFontSize(13); doc.text(fmtMoney(balDue), 196, 45 + dy, { align:'right' });
+  if(status){ doc.setFont('helvetica','normal'); doc.setFontSize(7.4); pdSet(doc, 't', pal.muted); doc.text(tr(status), 196, 50 + dy, { align:'right' }); }
+  y = 58 + dy;
   var billLines = pdLines(draft.billToContact);
   if(draft.billToTin) billLines.unshift(tr('TIN') + ': ' + draft.billToTin);
-  y += pdTwoCards(doc, pal, m, y, W,
-    { heading:'Business details', name:S.shopName || 'My Shop', lines:bizLines },
-    { heading:'Bill to', name:draft.billToName || 'Customer', lines:billLines }) + 5;
-  y += pdStrip(doc, pal, m, y, W, 'Invoice details', [['Invoice no.', draft.number], ['Issue date', docStamp(draft)], ['Due date', draft.dueDateStr ? fmtDateNice(draft.dueDateStr) : ''], ['Handled by', servedByName(draft)]]) + 6;
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.3); pdSet(doc, 't', pal.text); doc.text(tr('Bill To'), m, y);
+  doc.setFont('helvetica','bold'); doc.setFontSize(9.2); doc.text(doc.splitTextToSize(draft.billToName || tr('Customer'), 90)[0], m, y + 5.2);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.3);
+  billLines.slice(0, 5).forEach(function(l, i){ doc.text(doc.splitTextToSize(l, 90)[0], m, y + 10 + i*4); });
+  var meta = [[tr('Invoice Date') + ' :', docStamp(draft)], [tr('Due Date') + ' :', draft.dueDateStr ? fmtDateNice(draft.dueDateStr) : ''], [tr('Handled by') + ' :', servedByName(draft)]].filter(function(r){ return r[1]; });
+  meta.forEach(function(r, i){ doc.setFont('helvetica','normal'); doc.setFontSize(8.3); pdSet(doc, 't', pal.text); doc.text(r[0], 150, y + i*6.4, { align:'right' }); doc.text(String(r[1]), 196, y + i*6.4, { align:'right' }); });
+  y += 10 + Math.max(billLines.slice(0, 5).length * 4, meta.length * 6.4) + 8;
 
   // line items
   var rows = items.map(function(it){ var q = Number(it.qty)||0, p = Number(it.unitPrice)||0; return [it.desc || '', String(q), fmtMoney(p), fmtMoney(q*p)]; });
@@ -12922,9 +12847,13 @@ function buildInvoicePdf(draft){
   var rightH = topRows.length*7 + barH + (pr.length ? 3 + pr.length*7 : 0);
   var note = draft.notes || t.defaultNote || '';
   doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
-  var noteH = Math.max(24, 12 + doc.splitTextToSize(String(note), lw - 8).length*4.3 + 4), blockH = Math.max(rightH, noteH);
+  var noteH = Math.max(24, 22 + Math.min(8, doc.splitTextToSize(String(note), lw - 4).length)*4 + 8), blockH = Math.max(rightH, noteH);
   if(y + blockH > head.limit){ doc.addPage(); y = pdTop(doc, 16); }
-  pdNotesCard(doc, pal, m, y, lw, 'Notes', note, blockH);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); pdSet(doc, 't', pal.text); doc.text(tr('Terms & Conditions'), m, y + 4);
+  doc.setFontSize(8); var ny = y + 10;
+  doc.splitTextToSize(String(note), lw - 4).slice(0, 8).forEach(function(l){ doc.text(l, m, ny); ny += 4; });
+  ny += 3;
+  [sellerTin ? tr('TIN') + ': ' + sellerTin : '', (State.company && State.company.vatNumber) ? tr('VAT registration no.') + ': ' + State.company.vatNumber : ''].filter(Boolean).forEach(function(l){ doc.text(l, m, ny); ny += 4; });
   var ry = y;
   ry += pdTotalRows(doc, pal, m + W - tw, ry, tw, topRows);
   ry += pdTotalBar(doc, pal, m + W - tw, ry, tw, vend ? 'Gross total due' : t.totalLabel, fmtMoney(vend ? tb.gross : subtotal), barH);
@@ -12972,17 +12901,11 @@ function buildReceiptPdf(draft){
       logoData = State.settings.logoDataUrl; logoType = logoImgType(logoData);
       var lg = State.settings.logoImgMeta || {};
       if(lg.w && lg.h){ boxH = Math.max(6, Math.min(LOGO, 26*lg.h/lg.w)); boxW = boxH*lg.w/lg.h; }   // same height as the Pesa mark, wide logos kept readable
-    } else if(docOwn()){
-      boxW = 0; boxH = 0;
     } else {
-      logoData = PESA_LOGO_DATA_URL; boxW = LOGO / PESA_LOGO_ASPECT; boxH = LOGO; if(boxW > LOGO){ boxH = LOGO / (boxW/LOGO); boxW = LOGO; }
+      boxW = 0; boxH = 0;
     }
     if(logoData){ try{ doc.addImage(logoData, logoType, margin, y, boxW, boxH); }catch(e){} }
     var pesaW = 0;
-    if(State.settings.logoDataUrl && !docOwn()){   // company logo left, Pesa mark right, same size
-      var ph = Math.min(boxH, 8); pesaW = ph / PESA_LOGO_ASPECT;
-      try{ doc.addImage(PESA_LOGO_DATA_URL, 'PNG', pageW-margin-pesaW, y, pesaW, ph); }catch(e){}
-    }
     var tx = margin + (boxW ? boxW + 3 : 0), leftW = contentW - (boxW ? boxW + 3 : 0) - (pesaW ? pesaW + 3 : 0), ly = y + 2.6;
     doc.setFont('helvetica','bold'); doc.setFontSize(8.2); doc.setTextColor(primary[0],primary[1],primary[2]);
     var nameLines = doc.splitTextToSize(shopName, leftW);
@@ -20932,7 +20855,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.368';
+var APP_VERSION = '2026.10.369';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21250,6 +21173,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.369', items:['Every document now uses one clean tax invoice style with no Pesa logo: your own logo, business name and details top left, a large title and balance due top right, a dark table header, plain totals and terms. Blaze also finishes statements, payment reminders, letters and notices to the PDF step when you give him the details.'] },
   { v:'2026.10.368', items:['Blaze now finishes invoices: tell him the customer, the items and optionally "due in 14 days", "note: ..." and "paid 50", confirm once, and he saves the invoice with its number, then makes the PDF and opens Download and Send. Reports are made to the PDF step straight away.'] },
   { v:'2026.10.367', items:[
     'The Blaze voice picker and the Hear it button are removed from the Blaze panel. Spoken answers stay optional and use the deep male voice'
@@ -27522,11 +27446,35 @@ function openCountSheet(list){
   ov.querySelector('#scX').addEventListener('click', closeModal);
 }
 /* ---- Blaze: customer statements, what you owe suppliers, and a plan for the day ---- */
+/** letters, reminders and notices made to the end: the text is written (by Blaze when the owner gave only a topic), turned into a PDF and the preview and Download as screen opens */
+function docFinishLetter(title, text, ask, filename){
+  function done(t){ docFinishPdf(title, fmtDateNice(todayKey()), function(){ return docPdf(t); }, filename); }
+  if(ask && aiReady()){
+    toast(tr('Blaze is writing it, this can take a few minutes on a small computer.'));
+    aiAsk(ask).then(function(a){ done(a && a.text ? a.text : text); }, function(){ done(text); });
+  } else done(text);
+}
+/** a customer statement made to the end for the last 30, 90 or 365 days (90 when no period was said) */
+function docFinishStatement(c, days){
+  toast(tr('Loading'));
+  customerLedgerOnce(c.id).then(function(led){
+    var d = new Date(); d.setDate(d.getDate() - days);
+    var S = statementBuild(c, led, todayKey(d), todayKey());
+    return Promise.resolve(ensureJsPDF()).then(function(ready){
+      return ready ? statementPdf(c, S) : null;
+    }).then(function(doc){
+      if(!doc){ openStatementSheet(c); toast(tr('Could not make the PDF yet. Tap Download when you are online.')); return; }
+      try{ logAudit('other', 'statement', c.id, 'Statement of account made for ' + c.name + ' by Pesa AI Assistant'); }catch(e){}
+      return saveGeneratedPdf(doc, 'statement-' + c.name.replace(/\s+/g, '-') + '-' + todayKey() + '.pdf').then(function(ok){ if(ok) toast(tr('Statement downloaded')); });
+    });
+  }).catch(function(){ openStatementSheet(c); });
+}
 function docStatementRequest(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:open |show |get |make |give me |print |send |prepare |write )?(?:me )?(?:a |an |the )?(?:customer )?(?:statement|statement of account|account statement)(?: (?:for|of|to))\s+(.{2,50})$/i) || t.match(/^(?:please\s+)?(?:open |show |get )?(.{2,50}?)(?:'s|s')?\s+(?:statement|account statement|statement of account)$/i);
   if(!m) return null;
-  var who = docCustomer(String(m[1]).replace(/^(?:the|my|customer)\s+/i, '')).one; if(!who) return null;
-  return { text:'Open the statement of account for ' + who.name + ' (balance ' + dgMoney(who.balance || 0) + ')? You can then download it, print it, or send a summary on WhatsApp.', confirmLabel:'Open statement', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ openStatementSheet(who); }, 250); }, 300); return 'Opening the statement.'; } };
+  var per = String(m[1]).match(/\s+(?:for\s+)?(?:the\s+)?last\s+(30\s+days|90\s+days|12\s+months|year)\s*$/i), days = per ? (/^30/.test(per[1]) ? 30 : /^90/.test(per[1]) ? 90 : 365) : 90, nm = per ? String(m[1]).slice(0, per.index) : m[1];
+  var who = docCustomer(String(nm).replace(/^(?:the|my|customer)\s+/i, '')).one; if(!who) return null;
+  return { text:'Make the statement of account for ' + who.name + ' (balance ' + dgMoney(who.balance || 0) + ', last ' + (days === 365 ? '12 months' : days + ' days') + ') and get the PDF ready?', confirmLabel:'Make statement', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishStatement(who, days); }, 250); }, 300); return 'Making the statement now.'; } };
 }
 function dsOwed(){
   var out = []; (State.suppliers || []).forEach(function(sp){ var d; try{ d = rcSupplierData(sp.id); }catch(e){ return; } if(d && d.owed > 0.004){ var invs = (State.supplierInvoices || []).filter(function(i){ return i.supplierId === sp.id; }).sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); }); out.push({ sp:sp, owed:d.owed, oldest:invs.length ? invs[0].date : '' }); } });
@@ -27989,25 +27937,29 @@ function docsAiParse(raw, depth){
     var c = docCustomer(m[1]);
     if(!c.one) return { text:c.several && c.several.length ? 'Which customer do you mean?' : 'I could not find a customer called ' + m[1] + '.', lines:(c.several || []).slice(0, 6).map(function(x){ return x.name; }) };
     if(!(Number(c.one.balance) > 0)) return { text:c.one.name + ' does not owe you anything, so I did not write a reminder.' };
-    return { text:'Open a payment reminder for ' + c.one.name + ', who owes ' + fmtMoney(c.one.balance) + '?', confirm:function(){
-      setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet('Payment reminder', docLetterTemplate('reminder', c.one.name, c.one), ''); }, 250); }, 300);
-      return 'Opening the letter.';
+    return { text:'Make a payment reminder for ' + c.one.name + ', who owes ' + fmtMoney(c.one.balance) + ', and get the PDF ready?', confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishLetter('Payment reminder', docLetterTemplate('reminder', c.one.name, c.one), '', 'reminder-' + c.one.name.replace(/\s+/g, '-') + '-' + todayKey() + '.pdf'); }, 250); }, 300);
+      return 'Making the reminder now.';
     } };
   }
   if((m = t.match(re('letter\\s+(?:to|for)\\s+(.+?)(?:\\s+(?:about|regarding|saying(?:\\s+that)?)\\s+(.+))?$')))){
     var who = docCustomer(m[1]).one, name = who ? who.name : m[1].replace(/\b\w/g, function(x){ return x.toUpperCase(); }), topic = (m[2] || '').trim();
     var ask = topic ? 'Write a short, polite business letter to ' + name + ' from ' + senderIdentity().name + ' about: ' + topic.slice(0, 500) + '. Give only the letter. Do not invent amounts or dates.' : '';
-    return { text:'Open a letter to ' + name + (topic ? ' about ' + topic : '') + '?', confirm:function(){
+    if(!topic) return { text:'Open a letter to ' + name + '?', confirm:function(){
       setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet('Letter to ' + name, docLetterTemplate('letter', name, who, topic), ask); }, 250); }, 300);
       return 'Opening the letter.';
+    } };
+    return { text:'Write the letter to ' + name + ' about ' + topic + ' and get the PDF ready?', confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishLetter('Letter to ' + name, docLetterTemplate('letter', name, who, topic), ask, 'letter-' + name.replace(/\s+/g, '-') + '-' + todayKey() + '.pdf'); }, 250); }, 300);
+      return 'Writing the letter now.';
     } };
   }
   if((m = t.match(re('(notice|announcement|memo|policy)\\s+(?:to\\s+(.+?)\\s+)?(?:about|regarding|on|saying(?:\\s+that)?)\\s+(.+)$')))){
     var kind2 = m[1].toLowerCase(), to2 = (m[2] || '').trim(), topic2 = m[3].trim(), title2 = kind2.charAt(0).toUpperCase() + kind2.slice(1);
     var ask2 = 'Write a short, clear ' + kind2 + ' from ' + senderIdentity().name + (to2 ? ' to ' + to2 : '') + ' about: ' + topic2.slice(0, 500) + '. Give only the ' + kind2 + '. Do not invent amounts, dates or rules.';
-    return { text:'Open a ' + kind2 + (to2 ? ' to ' + to2 : '') + ' about ' + topic2 + '?', confirm:function(){
-      setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet(title2, docNoticeTemplate(kind2, to2, topic2), ask2); }, 250); }, 300);
-      return 'Opening the ' + kind2 + '.';
+    return { text:'Write the ' + kind2 + (to2 ? ' to ' + to2 : '') + ' about ' + topic2 + ' and get the PDF ready?', confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishLetter(title2, docNoticeTemplate(kind2, to2, topic2), ask2, kind2 + '-' + todayKey() + '.pdf'); }, 250); }, 300);
+      return 'Writing the ' + kind2 + ' now.';
     } };
   }
   return null;

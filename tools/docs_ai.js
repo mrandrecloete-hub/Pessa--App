@@ -900,11 +900,35 @@ function openCountSheet(list){
   ov.querySelector('#scX').addEventListener('click', closeModal);
 }
 /* ---- Blaze: customer statements, what you owe suppliers, and a plan for the day ---- */
+/** letters, reminders and notices made to the end: the text is written (by Blaze when the owner gave only a topic), turned into a PDF and the preview and Download as screen opens */
+function docFinishLetter(title, text, ask, filename){
+  function done(t){ docFinishPdf(title, fmtDateNice(todayKey()), function(){ return docPdf(t); }, filename); }
+  if(ask && aiReady()){
+    toast(tr('Blaze is writing it, this can take a few minutes on a small computer.'));
+    aiAsk(ask).then(function(a){ done(a && a.text ? a.text : text); }, function(){ done(text); });
+  } else done(text);
+}
+/** a customer statement made to the end for the last 30, 90 or 365 days (90 when no period was said) */
+function docFinishStatement(c, days){
+  toast(tr('Loading'));
+  customerLedgerOnce(c.id).then(function(led){
+    var d = new Date(); d.setDate(d.getDate() - days);
+    var S = statementBuild(c, led, todayKey(d), todayKey());
+    return Promise.resolve(ensureJsPDF()).then(function(ready){
+      return ready ? statementPdf(c, S) : null;
+    }).then(function(doc){
+      if(!doc){ openStatementSheet(c); toast(tr('Could not make the PDF yet. Tap Download when you are online.')); return; }
+      try{ logAudit('other', 'statement', c.id, 'Statement of account made for ' + c.name + ' by Pesa AI Assistant'); }catch(e){}
+      return saveGeneratedPdf(doc, 'statement-' + c.name.replace(/\s+/g, '-') + '-' + todayKey() + '.pdf').then(function(ok){ if(ok) toast(tr('Statement downloaded')); });
+    });
+  }).catch(function(){ openStatementSheet(c); });
+}
 function docStatementRequest(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:open |show |get |make |give me |print |send |prepare |write )?(?:me )?(?:a |an |the )?(?:customer )?(?:statement|statement of account|account statement)(?: (?:for|of|to))\s+(.{2,50})$/i) || t.match(/^(?:please\s+)?(?:open |show |get )?(.{2,50}?)(?:'s|s')?\s+(?:statement|account statement|statement of account)$/i);
   if(!m) return null;
-  var who = docCustomer(String(m[1]).replace(/^(?:the|my|customer)\s+/i, '')).one; if(!who) return null;
-  return { text:'Open the statement of account for ' + who.name + ' (balance ' + dgMoney(who.balance || 0) + ')? You can then download it, print it, or send a summary on WhatsApp.', confirmLabel:'Open statement', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ openStatementSheet(who); }, 250); }, 300); return 'Opening the statement.'; } };
+  var per = String(m[1]).match(/\s+(?:for\s+)?(?:the\s+)?last\s+(30\s+days|90\s+days|12\s+months|year)\s*$/i), days = per ? (/^30/.test(per[1]) ? 30 : /^90/.test(per[1]) ? 90 : 365) : 90, nm = per ? String(m[1]).slice(0, per.index) : m[1];
+  var who = docCustomer(String(nm).replace(/^(?:the|my|customer)\s+/i, '')).one; if(!who) return null;
+  return { text:'Make the statement of account for ' + who.name + ' (balance ' + dgMoney(who.balance || 0) + ', last ' + (days === 365 ? '12 months' : days + ' days') + ') and get the PDF ready?', confirmLabel:'Make statement', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishStatement(who, days); }, 250); }, 300); return 'Making the statement now.'; } };
 }
 function dsOwed(){
   var out = []; (State.suppliers || []).forEach(function(sp){ var d; try{ d = rcSupplierData(sp.id); }catch(e){ return; } if(d && d.owed > 0.004){ var invs = (State.supplierInvoices || []).filter(function(i){ return i.supplierId === sp.id; }).sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); }); out.push({ sp:sp, owed:d.owed, oldest:invs.length ? invs[0].date : '' }); } });
@@ -1367,25 +1391,29 @@ function docsAiParse(raw, depth){
     var c = docCustomer(m[1]);
     if(!c.one) return { text:c.several && c.several.length ? 'Which customer do you mean?' : 'I could not find a customer called ' + m[1] + '.', lines:(c.several || []).slice(0, 6).map(function(x){ return x.name; }) };
     if(!(Number(c.one.balance) > 0)) return { text:c.one.name + ' does not owe you anything, so I did not write a reminder.' };
-    return { text:'Open a payment reminder for ' + c.one.name + ', who owes ' + fmtMoney(c.one.balance) + '?', confirm:function(){
-      setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet('Payment reminder', docLetterTemplate('reminder', c.one.name, c.one), ''); }, 250); }, 300);
-      return 'Opening the letter.';
+    return { text:'Make a payment reminder for ' + c.one.name + ', who owes ' + fmtMoney(c.one.balance) + ', and get the PDF ready?', confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishLetter('Payment reminder', docLetterTemplate('reminder', c.one.name, c.one), '', 'reminder-' + c.one.name.replace(/\s+/g, '-') + '-' + todayKey() + '.pdf'); }, 250); }, 300);
+      return 'Making the reminder now.';
     } };
   }
   if((m = t.match(re('letter\\s+(?:to|for)\\s+(.+?)(?:\\s+(?:about|regarding|saying(?:\\s+that)?)\\s+(.+))?$')))){
     var who = docCustomer(m[1]).one, name = who ? who.name : m[1].replace(/\b\w/g, function(x){ return x.toUpperCase(); }), topic = (m[2] || '').trim();
     var ask = topic ? 'Write a short, polite business letter to ' + name + ' from ' + senderIdentity().name + ' about: ' + topic.slice(0, 500) + '. Give only the letter. Do not invent amounts or dates.' : '';
-    return { text:'Open a letter to ' + name + (topic ? ' about ' + topic : '') + '?', confirm:function(){
+    if(!topic) return { text:'Open a letter to ' + name + '?', confirm:function(){
       setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet('Letter to ' + name, docLetterTemplate('letter', name, who, topic), ask); }, 250); }, 300);
       return 'Opening the letter.';
+    } };
+    return { text:'Write the letter to ' + name + ' about ' + topic + ' and get the PDF ready?', confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishLetter('Letter to ' + name, docLetterTemplate('letter', name, who, topic), ask, 'letter-' + name.replace(/\s+/g, '-') + '-' + todayKey() + '.pdf'); }, 250); }, 300);
+      return 'Writing the letter now.';
     } };
   }
   if((m = t.match(re('(notice|announcement|memo|policy)\\s+(?:to\\s+(.+?)\\s+)?(?:about|regarding|on|saying(?:\\s+that)?)\\s+(.+)$')))){
     var kind2 = m[1].toLowerCase(), to2 = (m[2] || '').trim(), topic2 = m[3].trim(), title2 = kind2.charAt(0).toUpperCase() + kind2.slice(1);
     var ask2 = 'Write a short, clear ' + kind2 + ' from ' + senderIdentity().name + (to2 ? ' to ' + to2 : '') + ' about: ' + topic2.slice(0, 500) + '. Give only the ' + kind2 + '. Do not invent amounts, dates or rules.';
-    return { text:'Open a ' + kind2 + (to2 ? ' to ' + to2 : '') + ' about ' + topic2 + '?', confirm:function(){
-      setTimeout(function(){ closeModal(); setTimeout(function(){ openLetterSheet(title2, docNoticeTemplate(kind2, to2, topic2), ask2); }, 250); }, 300);
-      return 'Opening the ' + kind2 + '.';
+    return { text:'Write the ' + kind2 + (to2 ? ' to ' + to2 : '') + ' about ' + topic2 + ' and get the PDF ready?', confirm:function(){
+      setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishLetter(title2, docNoticeTemplate(kind2, to2, topic2), ask2, kind2 + '-' + todayKey() + '.pdf'); }, 250); }, 300);
+      return 'Writing the ' + kind2 + ' now.';
     } };
   }
   return null;

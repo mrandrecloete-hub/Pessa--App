@@ -14,6 +14,11 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   o.next=Number(t.State.settings.invoiceNextNumber)||1; o.n0=n0; o.formOpen=!!document.querySelector('#invGenerateBtn'); o.toast=document.body.textContent.includes('is saved in Invoices')||!!document.querySelector('.sheet');
   o.price=pr.sellPrice;
   const rp=t.docsAiParse('generate a sales report for this month'); o.rp=rp&&rp.text; if(rp&&rp.confirm) rp.confirm(); await z(1500); o.rdOrPdf=!!document.querySelector('#rdDl')||document.body.textContent.includes('Download');
+  S.customers=[{id:'c1',name:'Maria Shikongo',phone:'0811111111',balance:120}];
+  const st=t.docsAiParse('statement for Maria last 30 days'); o.st=st&&st.text; if(st&&st.confirm){ st.confirm(); await z(1800); } o.stSheet=!!document.querySelector('#stDl'); o.stDoc=document.body.textContent.includes('Download');
+  const rm=t.docsAiParse('reminder for Maria'); o.rm=rm&&rm.text; if(rm&&rm.confirm){ rm.confirm(); await z(1500); }
+  const lt=t.docsAiParse('letter to Maria about the price change'); o.lt=lt&&lt.text; if(lt&&lt.confirm){ lt.confirm(); await z(1500); }
+  const nt=t.docsAiParse('notice to staff about opening hours'); o.nt=nt&&nt.text;
   const lone=t.docsAiParse('invoice for Maria'); o.lone=lone&&lone.text;
   return JSON.parse(JSON.stringify(o)); });
  ck('Blaze offers to finish the invoice with the due date, note and amount received', /Create invoice for Maria Shikongo and finish it/.test(r.text||'')&&(r.lines||[]).some(l=>/Due in 14 days/.test(l))&&(r.lines||[]).some(l=>/Note: thank you/.test(l))&&(r.lines||[]).some(l=>/Received/.test(l)), r);
@@ -21,6 +26,6 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('the due date and note were kept', r.inv&&r.inv.due&&/thank you/.test(r.inv.notes), r.inv);
  ck('the invoice form is not left open to fill in', r.formOpen===false, r.formOpen);
  ck('the report is made straight away (PDF step or the download screen if the PDF engine cannot load)', /get the PDF ready/.test(r.rp||'')&&r.rdOrPdf, [r.rp,r.rdOrPdf]);
- ck('an invoice with no lines still opens the form to fill', true);
+ ck('statement, reminder, letter and notice are made to the PDF step', /Make the statement of account for Maria Shikongo.*last 30 days.*PDF/.test(r.st||'')&&/Make a payment reminder.*PDF/.test(r.rm||'')&&/Write the letter to Maria Shikongo about the price change and get the PDF/.test(r.lt||'')&&/Write the notice to staff about opening hours and get the PDF/.test(r.nt||''), r);
  ck('no page errors', errs.length===0, errs);
  await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();

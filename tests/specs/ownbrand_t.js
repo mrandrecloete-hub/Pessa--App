@@ -28,8 +28,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   fs.writeFileSync('/tmp/own-invoice.pdf', Buffer.from(own.inv.out, 'base64')); fs.writeFileSync('/tmp/own-receipt.pdf', Buffer.from(own.rec.out, 'base64'));
   ck('own invoice and receipt do not say Pesa', !/pesa|your mula/i.test(own.inv.text + own.rec.text), own.inv.text.slice(0, 300));
   await p.evaluate(() => { const S = window.__t.State.settings; S.docOwnBrand = false; S.letterheadDataUrl = null; });
-  const std = await make();
-  ck('with the switch off the Pesa header stays', /PESA/.test(std.inv.text), std.inv.text.slice(0, 300));
+  const std = await make(); fs.writeFileSync('/tmp/std-invoice.pdf', Buffer.from(std.inv.out, 'base64')); fs.writeFileSync('/tmp/std-receipt.pdf', Buffer.from(std.rec.out, 'base64'));
+  ck('every document is Pesa free now, with the business name and a plain title', !/pesa|your mula/i.test(std.inv.text + std.rec.text) && /Nandi Traders/.test(std.inv.text) && /Invoice/.test(std.inv.text), std.inv.text.slice(0, 300));
   await p.evaluate(() => window.__t.openSettingsSheet()); await p.waitForTimeout(1200);
   ck('Settings has the letterhead and the switch', !!(await p.$('#stLhInput')) && !!(await p.$('#stOwnBrand')));
   ck('no page errors', errs.length === 0, errs);
