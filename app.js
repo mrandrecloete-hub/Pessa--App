@@ -20932,7 +20932,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.366';
+var APP_VERSION = '2026.10.367';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21250,6 +21250,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.367', items:[
+    'The Blaze voice picker and the Hear it button are removed from the Blaze panel. Spoken answers stay optional and use the deep male voice'
+  ] },
   { v:'2026.10.366', items:[
     'The old voice command code (Hey Blaze, microphone search, quiet hours) is now deleted completely, not just switched off. The Voice note stays'
   ] },
@@ -28861,7 +28864,6 @@ function openAgentSheet(){
 '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agEl" type="checkbox"' + (bvRemoteWanted() ? ' checked' : '') + '> ' + tr('Use the studio voice') + '</label></div>' +
     '<div class="ag-vrow" style="font-size:12px;opacity:.85;">' + tr('Needs the speak function on your own server (see docs/provisioning/VOICE.md). With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') + '</div>'
     ) : '') +
-    '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;">' + tr('Blaze voice') + ' <select id="agVoice" style="max-width:55%;"><option value="">' + esc(tr('Deep male (automatic)')) + '</option>' + bvAll().map(function(v){ return '<option value="' + esc(v.name) + '"' + (v.name === (function(){ try{ return localStorage.getItem('pesa_voice_v1'); }catch(e){ return ''; } })() ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') + '</select> <button type="button" class="ag-note" id="agVoiceTry">' + tr('Hear it') + '</button></label></div>' +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
     ((voiceSupported() || agSpeakSupported()) ? '<div class="ag-vrow">' + (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') + (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') + '</div>' : '') +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
@@ -28945,9 +28947,6 @@ function openAgentSheet(){
   var vn = ov.querySelector('#agNote'); if(vn) vn.addEventListener('click', function(){ agVoiceNote(vn, function(t){ _agent.byVoice = true; ask(t); }); });
   var ito = ov.querySelector('#agIntro'); if(ito) ito.addEventListener('change', function(){ try{ if(ito.checked) localStorage.removeItem('pesa_intro_off'); else localStorage.setItem('pesa_intro_off', '1'); }catch(e){} toast(tr(ito.checked ? 'The welcome intro will play before sign in.' : 'The welcome intro is off.')); });
   var elc = ov.querySelector('#agEl'); if(elc) elc.addEventListener('change', function(){ try{ if(elc.checked) localStorage.setItem('pesa_eleven_v1', '1'); else localStorage.removeItem('pesa_eleven_v1'); }catch(e){} _bv.down = 0; _bv.told = false; });
-  var vsel = ov.querySelector('#agVoice'), vtry = ov.querySelector('#agVoiceTry');
-  if(vsel) vsel.addEventListener('change', function(){ try{ if(vsel.value) localStorage.setItem('pesa_voice_v1', vsel.value); else localStorage.removeItem('pesa_voice_v1'); }catch(e){} });
-  if(vtry) vtry.addEventListener('click', function(){ if(!agSpeakSupported()) return; _bv.down = 0; if(bvRemoteOn()){ bvRemote('Hello Founder, this is my voice. How can I help you?', null, function(){ try{ window.speechSynthesis.cancel(); var ub = new SpeechSynthesisUtterance('Hello Founder, this is my voice. How can I help you?'); bvApply(ub); window.speechSynthesis.speak(ub); }catch(e){} }); return; } try{ window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance('Hello Founder, this is my voice. How can I help you?'); bvApply(u); window.speechSynthesis.speak(u); }catch(e){} });
   var wt = ov.querySelector('#agWatch'); if(wt) wt.addEventListener('change', function(){ aiSave({ watch:wt.checked }); toast(tr(wt.checked ? 'Blaze will show what it is doing on the screen.' : 'Blaze will work quietly.')); });
   var spk = ov.querySelector('#agSpeak'); if(spk) spk.addEventListener('change', function(){ aiSave({ speak:spk.checked }); if(!spk.checked) agSpeakStop(); else agSpeak(tr('Blaze will read answers aloud.')); });
   ov.querySelector('#agClose').addEventListener('click', agSpeakStop);

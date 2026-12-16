@@ -147,3 +147,6 @@ At the owner's request on 2026-12-16 Pesa is typing only: the microphone buttons
 
 ## Voice command code deleted (2026.10.366)
 The dormant Hey Blaze engine, the microphone search (`startVoiceSearch`), the quiet hours command and their buttons are deleted from the source, not only switched off. What remains: the Voice note (`agVoiceNote`), optional spoken answers (`agSpeak`), and the spoken plan on open, which uses `planBubble` and `agSpeak`.
+
+## Voice picker removed (2026.10.367)
+The Blaze voice picker and the Hear it button are gone from the Blaze panel. Spoken answers (optional) use the automatic deep male voice.
