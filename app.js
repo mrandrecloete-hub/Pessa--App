@@ -8671,7 +8671,7 @@ function mountStockPicker(box, opts){
   var sel = {}, q = '', grp = deptGroupsFor(State.products);
   function regroup(){
     var qq = q.trim().toLowerCase();
-    grp = !qq ? deptGroupsFor(State.products) : deptGroups(State.products.filter(function(p){ return (p.name||'').toLowerCase().indexOf(qq) > -1 || (p.category||'').toLowerCase().indexOf(qq) > -1 || deptInfo(p).label.toLowerCase().indexOf(qq) > -1 || (p.barcode && String(p.barcode) === qq); }));
+    grp = !qq ? deptGroupsFor(State.products) : deptGroups(State.products.filter(function(p){ return (p.name||'').toLowerCase().indexOf(qq) > -1 || (p.category||'').toLowerCase().indexOf(qq) > -1 || deptInfo(p).label.toLowerCase().indexOf(qq) > -1 || (p.barcode && String(p.barcode).toLowerCase().indexOf(qq) > -1); }));
   }
   function matches(){ var out = []; grp.forEach(function(g){ out = out.concat(g.items); }); return out; }
   function count(){ return Object.keys(sel).length; }
@@ -8703,6 +8703,7 @@ function mountStockPicker(box, opts){
     '<div class="tickbar"><span class="tc"><b data-spkn>0</b> '+tr('selected')+'</span><button class="btn btn-ghost" type="button" data-spkall>'+tr('Select all')+'</button><button class="btn btn-ghost" type="button" data-spkclr>'+tr('Deselect all')+'</button></div>' +
     '<div class="spk-list"></div><div class="actions"><button class="btn btn-ghost btn-block" type="button" data-spkcancel>'+tr('Cancel')+'</button><button class="btn btn-primary btn-block" type="button" data-spkadd disabled>'+tr('Add selected')+'</button></div></div>';
   box.querySelector('[data-spks]').addEventListener('input', debounce(function(e){ q = e.target.value; regroup(); paintList(); }, 150));
+  box.querySelector('[data-spks]').addEventListener('keydown', function(e){ if(e.key !== 'Enter') return; e.preventDefault(); q = e.target.value; regroup(); var m0 = matches(); var hit = m0.filter(function(p){ return String(p.barcode||'').toLowerCase() === q.trim().toLowerCase(); })[0] || (m0.length === 1 ? m0[0] : null); if(hit){ sel[hit.id] = sel[hit.id] || 1; e.target.value = ''; q = ''; regroup(); } paintList(); });
   box.querySelector('[data-spkall]').addEventListener('click', function(){ matches().slice(0, 500).forEach(function(p){ sel[p.id] = sel[p.id] || 1; }); paintList(); });
   box.querySelector('[data-spkclr]').addEventListener('click', function(){ sel = {}; paintList(); });
   box.querySelector('[data-spkcancel]').addEventListener('click', function(){ box.innerHTML = ''; });
@@ -12735,9 +12736,7 @@ function invRenderItems(container){
   container.innerHTML = InvoiceDraft.items.map(function(it){
     var amt = (Number(it.qty)||0) * (Number(it.unitPrice)||0);
     return '<div class="card pad" style="margin-bottom:8px;" data-invrow="'+it.id+'">' +
-      (State.products.length ? '<div class="ifpick" style="position:relative;margin-bottom:8px;"><button type="button" data-ifpick style="width:100%;text-align:left;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--text);display:flex;justify-content:space-between;align-items:center;"><span data-ifpicklbl>'+esc(invPickLabel(it.productId))+'</span><span>▾</span></button>' +
-        '<div data-ifpanel style="display:none;position:absolute;left:0;right:0;top:100%;z-index:60;margin-top:4px;background:#10241d;color:#eafbf3;border:1px solid #2c5a49;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.4);padding:8px;"><div style="display:flex;gap:6px;margin-bottom:6px;"><input data-ifsearch type="search" autocomplete="off" placeholder="'+esc(tr('Search by name or barcode'))+'" style="flex:1;min-width:0;border:1px solid #2c5a49;background:#1b3a30;border-radius:8px;padding:8px 10px;font-size:13px;color:#eafbf3;"><button class="btn btn-primary" data-ifok type="button" aria-label="'+esc(tr('Use this product'))+'" style="padding:0 14px;font-size:16px;">✓</button></div><div data-iflist style="max-height:260px;overflow:auto;"></div></div></div>' +
-        '<select data-ifstock style="display:none;">'+invStockOptions(it.productId)+'</select>' : '') +
+
       '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">' +
         '<input data-if="desc" placeholder="Item or service" value="'+esc(it.desc)+'" style="flex:1;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13.5px;font-weight:600;color:var(--text);">' +
         '<button class="bulk-del" data-ivdel type="button">×</button>' +
@@ -12754,38 +12753,6 @@ function invRenderItems(container){
     var item = InvoiceDraft.items.find(function(r){ return r.id===id; });
     if(!item) return;
     var stockSel = rowEl.querySelector('[data-ifstock]');
-    var searchEl = rowEl.querySelector('[data-ifsearch]'), okBtn = rowEl.querySelector('[data-ifok]'), pickBtn = rowEl.querySelector('[data-ifpick]'), panel = rowEl.querySelector('[data-ifpanel]'), listEl = rowEl.querySelector('[data-iflist]');
-    function invChoose(id){
-      stockSel.innerHTML = invStockOptions(id); stockSel.value = id; stockSel.dispatchEvent(new Event('change'));
-      var lbl = rowEl.querySelector('[data-ifpicklbl]'); if(lbl) lbl.textContent = invPickLabel(id);
-      panel.style.display = 'none'; searchEl.value = '';
-    }
-    function invPaint(){ listEl.innerHTML = invPickItems(searchEl.value); listEl.querySelectorAll('[data-ifitem]').forEach(function(b){ b.addEventListener('click', function(){ invChoose(b.getAttribute('data-ifitem')); }); }); }
-    function invPickFromSearch(){
-      var q = searchEl.value.trim().toLowerCase();
-      if(!q){ toast(tr('Type a name or barcode first')); return; }
-      var p = State.products.find(function(x){ return String(x.barcode||'').toLowerCase() === q; }) || invStockMatches(q)[0];
-      if(!p){ toast(tr('No product found')); return; }
-      invChoose(p.id);
-    }
-    if(pickBtn && stockSel){
-      function invClose(){ panel.style.display = 'none'; }
-      function invPlace(){
-        var r = pickBtn.getBoundingClientRect(), H = window.innerHeight, below = H - r.bottom - 12, up = below < 280 && r.top > below;
-        panel.style.position = 'fixed'; panel.style.left = Math.max(4, r.left) + 'px'; panel.style.width = Math.min(r.width, window.innerWidth - 8) + 'px'; panel.style.right = 'auto'; panel.style.zIndex = '99999';
-        if(up){ panel.style.top = 'auto'; panel.style.bottom = (H - r.top + 4) + 'px'; listEl.style.maxHeight = Math.max(120, Math.min(300, r.top - 90)) + 'px'; }
-        else { panel.style.bottom = 'auto'; panel.style.top = (r.bottom + 4) + 'px'; listEl.style.maxHeight = Math.max(120, Math.min(300, below - 70)) + 'px'; }
-      }
-      function invOutside(e){ if(!document.body.contains(pickBtn)){ if(panel.parentNode) panel.parentNode.removeChild(panel); document.removeEventListener('click', invOutside, true); return; } if(panel.style.display !== 'none' && !panel.contains(e.target) && !pickBtn.contains(e.target)) invClose(); }
-      pickBtn.addEventListener('click', function(){
-        var open = panel.style.display === 'none';
-        if(open){ document.body.appendChild(panel); panel.style.display = 'block'; invPlace(); invPaint(); document.addEventListener('click', invOutside, true); try{ searchEl.focus(); }catch(e){} }
-        else invClose();
-      });
-      searchEl.addEventListener('input', invPaint);
-      searchEl.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); invPickFromSearch(); } });
-      okBtn.addEventListener('click', invPickFromSearch);
-    }
     if(stockSel) stockSel.addEventListener('change', function(){
       var p = State.products.find(function(x){ return x.id===stockSel.value; });
       if(!p){ item.productId = null; return; }
@@ -20897,7 +20864,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.373';
+var APP_VERSION = '2026.10.374';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21215,6 +21182,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.374', items:['The duplicate stock list on each invoice line is gone. Use Pick items from stock: search by name, category or barcode, tick the products (or press Enter on a barcode to tick it), then Add selected.'] },
   { v:'2026.10.373', items:['The stock list on an invoice line now opens above everything on the page, so the notes and buttons behind it no longer show through.'] },
   { v:'2026.10.372', items:['The stock list on an invoice line is now a solid panel so the page behind no longer shows through the products.'] },
   { v:'2026.10.371', items:['The stock list on an invoice line now has the search inside it: tap Choose from stock, type a name or barcode at the top of the list, tap a product or the tick (or Enter) to fill the line.'] },
