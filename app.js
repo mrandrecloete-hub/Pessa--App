@@ -12723,7 +12723,7 @@ function invStockMatches(q){
   return list.filter(function(p){ return String(p.name||'').toLowerCase().indexOf(q) > -1 || String(p.barcode||'').toLowerCase().indexOf(q) > -1 || String(p.sku||'').toLowerCase().indexOf(q) > -1; });
 }
 function invPickLabel(id){ var p = id ? State.products.find(function(x){ return x.id === id; }) : null; return p ? p.name + ', ' + fmtMoney(p.sellPrice||0) : tr('Choose from stock…'); }
-function invPickItems(q){ return invStockMatches(q).map(function(p){ var st = p.stockQty!=null ? ' · '+p.stockQty+' '+tr('in stock') : ''; return '<button type="button" data-ifitem="'+esc(p.id)+'" style="display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:9px 6px;font-size:13px;color:var(--text);">'+esc(p.name)+', '+fmtMoney(p.sellPrice||0)+st+'</button>'; }).join('') || '<div style="padding:10px 6px;font-size:13px;color:var(--text-muted);">'+esc(tr('No product found'))+'</div>'; }
+function invPickItems(q){ return invStockMatches(q).map(function(p){ var st = p.stockQty!=null ? ' · '+p.stockQty+' '+tr('in stock') : ''; return '<button type="button" data-ifitem="'+esc(p.id)+'" style="display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #2c5a49;padding:9px 6px;font-size:13px;color:#eafbf3;">'+esc(p.name)+', '+fmtMoney(p.sellPrice||0)+st+'</button>'; }).join('') || '<div style="padding:10px 6px;font-size:13px;color:#b9d8cb;">'+esc(tr('No product found'))+'</div>'; }
 function invStockOptions(selId, q){
   var list = invStockMatches(q).concat(selId && q ? State.products.filter(function(p){ return p.id === selId; }) : []).filter(function(p, i, a){ return a.indexOf(p) === i; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); });
   return '<option value="">'+tr('Choose from stock…')+'</option>' + list.map(function(p){
@@ -12736,7 +12736,7 @@ function invRenderItems(container){
     var amt = (Number(it.qty)||0) * (Number(it.unitPrice)||0);
     return '<div class="card pad" style="margin-bottom:8px;" data-invrow="'+it.id+'">' +
       (State.products.length ? '<div class="ifpick" style="position:relative;margin-bottom:8px;"><button type="button" data-ifpick style="width:100%;text-align:left;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--text);display:flex;justify-content:space-between;align-items:center;"><span data-ifpicklbl>'+esc(invPickLabel(it.productId))+'</span><span>▾</span></button>' +
-        '<div data-ifpanel style="display:none;position:absolute;left:0;right:0;top:100%;z-index:30;margin-top:4px;background:var(--surface,#0b2a22);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.4);padding:8px;"><div style="display:flex;gap:6px;margin-bottom:6px;"><input data-ifsearch type="search" autocomplete="off" placeholder="'+esc(tr('Search by name or barcode'))+'" style="flex:1;min-width:0;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--text);"><button class="btn btn-primary" data-ifok type="button" aria-label="'+esc(tr('Use this product'))+'" style="padding:0 14px;font-size:16px;">✓</button></div><div data-iflist style="max-height:260px;overflow:auto;"></div></div></div>' +
+        '<div data-ifpanel style="display:none;position:absolute;left:0;right:0;top:100%;z-index:60;margin-top:4px;background:#10241d;color:#eafbf3;border:1px solid #2c5a49;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.4);padding:8px;"><div style="display:flex;gap:6px;margin-bottom:6px;"><input data-ifsearch type="search" autocomplete="off" placeholder="'+esc(tr('Search by name or barcode'))+'" style="flex:1;min-width:0;border:1px solid #2c5a49;background:#1b3a30;border-radius:8px;padding:8px 10px;font-size:13px;color:#eafbf3;"><button class="btn btn-primary" data-ifok type="button" aria-label="'+esc(tr('Use this product'))+'" style="padding:0 14px;font-size:16px;">✓</button></div><div data-iflist style="max-height:260px;overflow:auto;"></div></div></div>' +
         '<select data-ifstock style="display:none;">'+invStockOptions(it.productId)+'</select>' : '') +
       '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">' +
         '<input data-if="desc" placeholder="Item or service" value="'+esc(it.desc)+'" style="flex:1;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13.5px;font-weight:600;color:var(--text);">' +
@@ -20885,7 +20885,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.371';
+var APP_VERSION = '2026.10.372';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21203,6 +21203,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.372', items:['The stock list on an invoice line is now a solid panel so the page behind no longer shows through the products.'] },
   { v:'2026.10.371', items:['The stock list on an invoice line now has the search inside it: tap Choose from stock, type a name or barcode at the top of the list, tap a product or the tick (or Enter) to fill the line.'] },
   { v:'2026.10.370', items:['Invoice lines now have a search box and a tick button above the stock list.'] },
   { v:'2026.10.369', items:['Every document now uses one clean tax invoice style with no Pesa logo: your own logo, business name and details top left, a large title and balance due top right, a dark table header, plain totals and terms. Blaze also finishes statements, payment reminders, letters and notices to the PDF step when you give him the details.'] },
