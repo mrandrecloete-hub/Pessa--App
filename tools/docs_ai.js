@@ -17,6 +17,11 @@ function docItems(list){
   String(list || '').split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
     if(!part) return;
     var m = part.match(/^(\d+)\s*(?:x\s+|×\s*|units? of |of )?(.+)$/i), qty = m ? parseInt(m[1], 10) : 1, name = (m ? m[2] : part).trim();
+    if(!m){
+      /* the quantity after the name: "bread x 5", "milk x5", "eggs * 2", "bread: 5", or "bread 5" when the whole text is not a product */
+      var t1 = part.match(/^(.*?[A-Za-z].*?)\s*(?:x|×|\*|:)\s*(\d+)$/i) || (docFindProducts(part.trim()).length ? null : part.match(/^(.*?[A-Za-z].*?)\s+(\d+)$/));
+      if(t1){ name = t1[1].trim(); qty = parseInt(t1[2], 10); }
+    }
     var f = docFindProducts(name);
     if(f.length === 1 && qty > 0) out.items.push({ productId:f[0].id, desc:f[0].name, qty:qty, unitPrice:Number(f[0].sellPrice) || 0 });
     else if(f.length > 1) out.problems.push(name + ': which one? ' + f.slice(0, 5).map(function(p){ return p.name; }).join(', '));

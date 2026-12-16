@@ -20864,7 +20864,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.375';
+var APP_VERSION = '2026.10.376';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21182,6 +21182,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.376', items:['Blaze now reads quantities written after the product name too: "invoice for Jane Store, with bread x 5, milk x 5, eggs x2".'] },
   { v:'2026.10.375', items:['Blaze understands "invoice for Maria with 20 products": when no product names are given he takes that many from your stock, 1 of each, tells you so, and you confirm before he saves it.'] },
   { v:'2026.10.374', items:['The duplicate stock list on each invoice line is gone. Use Pick items from stock: search by name, category or barcode, tick the products (or press Enter on a barcode to tick it), then Add selected.'] },
   { v:'2026.10.373', items:['The stock list on an invoice line now opens above everything on the page, so the notes and buttons behind it no longer show through.'] },
@@ -26578,6 +26579,11 @@ function docItems(list){
   String(list || '').split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
     if(!part) return;
     var m = part.match(/^(\d+)\s*(?:x\s+|×\s*|units? of |of )?(.+)$/i), qty = m ? parseInt(m[1], 10) : 1, name = (m ? m[2] : part).trim();
+    if(!m){
+      /* the quantity after the name: "bread x 5", "milk x5", "eggs * 2", "bread: 5", or "bread 5" when the whole text is not a product */
+      var t1 = part.match(/^(.*?[A-Za-z].*?)\s*(?:x|×|\*|:)\s*(\d+)$/i) || (docFindProducts(part.trim()).length ? null : part.match(/^(.*?[A-Za-z].*?)\s+(\d+)$/));
+      if(t1){ name = t1[1].trim(); qty = parseInt(t1[2], 10); }
+    }
     var f = docFindProducts(name);
     if(f.length === 1 && qty > 0) out.items.push({ productId:f[0].id, desc:f[0].name, qty:qty, unitPrice:Number(f[0].sellPrice) || 0 });
     else if(f.length > 1) out.problems.push(name + ': which one? ' + f.slice(0, 5).map(function(p){ return p.name; }).join(', '));
