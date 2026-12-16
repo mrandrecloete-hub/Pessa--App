@@ -20864,7 +20864,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.377';
+var APP_VERSION = '2026.10.378';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21182,6 +21182,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.378', items:['Blaze finds a product from a short name ("bread" finds Brown Bread, and asks which one if several match). New things he does from plain wording: add stock ("add 10 bread to stock", "received 20 milk", "restock bread 12"), change one price ("change price of bread to 25", "set bread price 30"), sell one product ("sell 2 bread", "sell bread x 3 cash"), sell to a customer or on account ("sell 2 bread to Jane Store on account"), and "receive payment 100 from Jane Store". Each asks you to confirm first.'] },
   { v:'2026.10.377', items:['Blaze understands many more ways of asking for documents: "bill Jane for 3 bread", "invoice Jane 2 bread 3 milk", "i want an invoice for Jane with bread x2 and milk x3 due in 7 days", "create an invoice for Jane with all products", "account statement Jane last 30 days". A test now runs 24 such phrasings.'] },
   { v:'2026.10.376', items:['Blaze now reads quantities written after the product name too: "invoice for Jane Store, with bread x 5, milk x 5, eggs x2".'] },
   { v:'2026.10.375', items:['Blaze understands "invoice for Maria with 20 products": when no product names are given he takes that many from your stock, 1 of each, tells you so, and you confirm before he saves it.'] },
@@ -26566,6 +26567,15 @@ function docAdRequest(t){
  * "payment reminder for John", "write a letter to John about the late delivery".
  * Prices and balances always come from the shop records, never from the AI. Nothing is saved before the owner confirms.
  * Blaze only drafts the wording of a letter, which the owner reads and edits. Wording avoids dashes on purpose. */
+/** one product from a short name: the whole name inside the text, else every word of the text found in one product's name. Several matches set docPick.many so the caller can ask which one. */
+function docPick(text){
+  docPick.many = null;
+  var t = String(text || '').trim(), hit = agentFindProduct(t); if(hit) return hit;
+  var f = docFindProducts(t);
+  if(f.length === 1) return f[0];
+  if(f.length > 1){ docPick.many = f.slice(0, 5).map(function(x){ return x.name; }); }
+  return null;
+}
 function docFindProducts(name){
   var q = String(name || '').toLowerCase().trim(), all = State.products || [];
   if(!q) return [];
@@ -27732,16 +27742,20 @@ function docActionRequest(raw){
     return { text:'Complete the sale of ' + cartCount() + ' items for ' + money(tot) + ', paid by ' + meth + '?', lines:State.cart.slice(0, 6).map(function(i){ return i.qty + ' x ' + i.name; }), confirm:function(){ if(typeof agWatchOn === 'function' && agWatchOn()){ setTimeout(function(){ closeModal(); agWatchRun([{ say:'Opening the cart', run:function(){ if(State.tab !== 'sell') setTab('sell'); }, wait:600 }, { say:'Opening the cart', find:function(){ return document.getElementById('openCartBtn'); }, click:true, wait:600 }, { say:'Tapping Charge', find:function(){ return document.getElementById('chargeBtn'); }, click:true, wait:600 }, { say:'Choosing ' + meth, find:function(){ return document.querySelector('[data-pm="' + meth + '"]'); }, click:true, wait:500 }, { say:'Confirming the sale', find:function(){ return document.getElementById('confirmChargeBtn'); }, click:true, wait:900 }]); }, 100); return 'Watch the screen.'; } setTimeout(function(){ finalizeSale(meth, null); }, 250); return 'Recording the sale.'; } };
   }
   // sell several named products: "sell 2 bread and 3 milk by card"
-  if((m = q.match(/^(?:please\s+)?(?:sell|ring up|add to (?:the )?cart)\s+(.+)$/)) && /(,| and | & )/.test(m[1]) && !/^\d+\s+(?:different\s+|random\s+)?(?:demo\s+|test\s+|real\s+)?(?:products?|items|things)\b/.test(m[1])){
-    var pay = (m[1].match(/\b(?:(?:by|with|in|for)\s+)?(cash|card)\s*$/) || m[1].match(/\b(?:by|with|in|for)\s+(cash|card)\b/) || [])[1], body = m[1].replace(/\b(?:(?:by|with|in|for)\s+)?(?:cash|card)\s*$/, '').replace(/\b(?:by|with|in|for)\s+(?:cash|card)\b/, '').replace(/\b(?:and\s+)?(?:then\s+)?(?:charge|complete|checkout|check out)\b.*$/, '').trim();
+  if((m = q.match(/^(?:please\s+)?(?:sell|ring up|add to (?:the )?cart)\s+(.+)$/)) && !/^(?:all|every)\b/.test(m[1]) && !/^\d+\s+(?:different\s+|random\s+)?(?:demo\s+|test\s+|real\s+)?(?:products?|items|things)\b/.test(m[1])){
+    var sellCust = null, m1 = m[1], fcu = docFindCustomerIn(m1);
+    if(fcu){ sellCust = fcu.c; m1 = (fcu.before.replace(/\b(?:on account|on credit|to|for|customer)\s*$/i, '') + ' ' + fcu.after).replace(/\s+/g, ' ').trim(); }
+    m1 = m1.replace(/\b(?:on account|on credit|to account)\b/g, 'credit').replace(/((?:\bx|×|\*)\s*\d+)\s+(?=[a-z])/gi, '$1, ');
+    var pay = (m1.match(/\b(?:(?:by|with|in|for)\s+)?(cash|card|credit)\s*$/) || m1.match(/\b(?:by|with|in|for)\s+(cash|card|credit)\b/) || [])[1], body = m1.replace(/\b(?:(?:by|with|in|for)\s+)?(?:cash|card|credit)\s*$/, '').replace(/\b(?:by|with|in|for)\s+(?:cash|card|credit)\b/, '').replace(/\b(?:and\s+)?(?:then\s+)?(?:charge|complete|checkout|check out)\b.*$/, '').trim();
     var parts = body.split(/\s*(?:,|\band\b|&)\s*/).filter(Boolean), lines = [], miss = [], total = 0;
-    parts.forEach(function(s){ var mm = s.match(/^(\d+)\s*(?:x|of)?\s*(.+)$/), qty = mm ? +mm[1] : 1, nm = mm ? mm[2] : s, pr = agentFindProduct(nm); if(!pr){ miss.push(nm); return; } lines.push({ p:pr, qty:qty }); total += qty * (Number(pr.sellPrice) || 0); });
+    parts.forEach(function(s){ var mm = s.match(/^(\d+)\s*(?:x|of)?\s*(.+)$/), qty = mm ? +mm[1] : 1, nm = mm ? mm[2] : s; if(!mm){ var mt = s.match(/^(.*?[a-z].*?)\s*(?:x|×|\*|:)\s*(\d+)$/); if(mt){ nm = mt[1].trim(); qty = +mt[2]; } } var pr = docPick(nm); if(!pr){ miss.push(docPick.many ? nm + ': which one? ' + docPick.many.join(', ') : nm); return; } lines.push({ p:pr, qty:qty }); total += qty * (Number(pr.sellPrice) || 0); });
     if(!lines.length) return { text:'I could not find those products. Check the names in Stock.', lines:miss };
-    var payNow = !!pay || /\b(charge|complete|checkout|check out)\b/.test(m[1]);
-    return { text:(payNow ? 'Sell and charge ' : 'Put in the cart ') + lines.map(function(x){ return x.qty + ' x ' + x.p.name; }).join(', ') + ' for ' + money(total) + (payNow ? ' paid by ' + (pay || 'cash') : '') + '?' + (miss.length ? ' I could not find: ' + miss.join(', ') + '.' : ''), confirm:function(){
-      if(typeof agWatchOn === 'function' && agWatchOn()){ setTimeout(function(){ closeModal(); agWatchRun(agSellSteps(lines, payNow ? (pay || 'cash') : null)); }, 100); return 'Watch the screen.'; }
+    var payNow = !!pay || /\b(charge|complete|checkout|check out)\b/.test(m[1]) || !!sellCust;
+    if(pay === 'credit' && !sellCust) return { text:'Which customer is this sale on account for? For example: sell 2 bread to Maria on account.' };
+    return { text:(payNow ? 'Sell and charge ' : 'Put in the cart ') + lines.map(function(x){ return x.qty + ' x ' + x.p.name; }).join(', ') + ' for ' + money(total) + (payNow ? ' paid by ' + (pay || 'cash') + (sellCust ? ', sale to ' + sellCust.name : '') : '') + '?' + (miss.length ? ' I could not find: ' + miss.join(', ') + '.' : ''), confirm:function(){
+      if(!sellCust && typeof agWatchOn === 'function' && agWatchOn()){ setTimeout(function(){ closeModal(); agWatchRun(agSellSteps(lines, payNow ? (pay || 'cash') : null)); }, 100); return 'Watch the screen.'; }
       lines.forEach(function(x){ for(var k = 0; k < x.qty; k++) addToCart(x.p.id); });
-      if(payNow) setTimeout(function(){ finalizeSale(pay || 'cash', null); }, 250);
+      if(payNow) setTimeout(function(){ finalizeSale(pay || 'cash', sellCust || null); }, 250);
       return payNow ? 'Recording the sale.' : 'Added to the cart. Say complete the sale when ready.';
     } };
   }
@@ -27753,7 +27767,7 @@ function docActionRequest(raw){
     return { text:'Add customer ' + nm + (ph ? ' (' + ph + ')' : '') + '?', confirm:function(){ refs.customers.doc().set({ name:nm, phone:ph, email:'', address:'', idNumber:'', notes:'', creditLimit:0, balance:0, createdAt:new Date().toISOString() }); try{ logAudit('create', 'customer', null, 'Pesa AI Assistant added customer ' + nm); }catch(e){} return nm + ' added.'; } };
   }
   // a customer paid something off their account
-  if((m = q.match(/^(?:record\s+(?:a\s+)?payment\s+(?:of\s+)?n?\$?\s*(\d+(?:[.,]\d+)?)\s+(?:from|by|for)\s+(.+)|(?:received|got|take|took)\s+n?\$?\s*(\d+(?:[.,]\d+)?)\s+from\s+(.+)|(.+?)\s+(?:paid|pays|settled)\s+(?:me\s+)?n?\$?\s*(\d+(?:[.,]\d+)?)(?:\s+.*)?)$/))){
+  if((m = q.match(/^(?:(?:record|receive|add|log)\s+(?:a\s+)?payment\s+(?:of\s+)?n?\$?\s*(\d+(?:[.,]\d+)?)\s+(?:from|by|for)\s+(.+)|(?:received|got|take|took)\s+n?\$?\s*(\d+(?:[.,]\d+)?)\s+from\s+(.+)|(.+?)\s+(?:paid|pays|settled)\s+(?:me\s+)?n?\$?\s*(\d+(?:[.,]\d+)?)(?:\s+.*)?)$/))){
     var amt = parseFloat(String(m[1] || m[3] || m[6]).replace(',', '.')), who = m[2] || m[4] || m[5]; c = docFindCustomer(who);
     if(!c) return /paid|pays|settled/.test(q) && !m[2] && !m[4] ? null : { text:'I could not find a customer called ' + who + '. Add them first: add customer ' + who + '.' };
     if(!(amt > 0)) return null;
@@ -27779,6 +27793,26 @@ function docActionRequest(raw){
       list.forEach(function(x){ refs.products.doc(x.id).update({ sellPrice:r2(x.sellPrice * f), updatedAt:new Date().toISOString() }); });
       try{ logAudit('update', 'product', 'prices', 'Pesa AI Assistant ' + (up ? 'raised' : 'lowered') + ' ' + list.length + ' prices by ' + pct + '%'); }catch(e){}
       return list.length + ' prices ' + (up ? 'raised' : 'lowered') + ' by ' + pct + '%. Say undo the price change to put them back.';
+    } };
+  }
+  // stock came in: "add 10 bread to stock", "received 20 milk", "restock bread 12"
+  if((m = q.match(/^(?:please\s+)?(?:add|received|receive|got|restock|stock up|bought|delivery of|increase stock of)\s+(\d+)\s+(?:units?\s+of\s+|x\s*|of\s+)?(.+?)(?:\s+(?:to|in|into|on)\s+(?:my\s+|the\s+)?stock)?$/) || (m = q.match(/^(?:please\s+)?(?:restock|stock up)\s+(.+?)\s+(?:with\s+|by\s+|x\s*)?(\d+)$/)) && (m = [m[0], m[2], m[1]])) && (p = docPick(m[2]))){
+    var addN = +m[1]; if(!(addN > 0)) return null;
+    var before = Number(p.stockQty) || 0;
+    return { text:'Add ' + addN + ' x ' + p.name + ' to your stock? It goes from ' + before + ' to ' + (before + addN) + '.', confirm:function(){
+      refs.products.doc(p.id).update({ stockQty:before + addN, updatedAt:new Date().toISOString() });
+      try{ logAudit('update', 'product', p.id, 'Pesa AI Assistant added ' + addN + ' to stock of ' + p.name + ' (' + before + ' to ' + (before + addN) + ') at the owner request'); }catch(e){}
+      return p.name + ' now has ' + (before + addN) + ' in stock.';
+    } };
+  }
+  // one price: "change price of bread to 25", "set bread price 30"
+  if((m = q.match(/^(?:please\s+)?(?:change|set|update|make|put)\s+(?:the\s+)?(?:selling\s+)?price\s+(?:of|for)\s+(.+?)\s+(?:to|at|=|as)\s*n?\$?\s*(\d+(?:[.,]\d+)?)$/) || q.match(/^(?:please\s+)?(?:set|change|update)\s+(.+?)\s+(?:selling\s+)?price\s+(?:to\s+|at\s+)?n?\$?\s*(\d+(?:[.,]\d+)?)$/)) && (p = docPick(m[1]))){
+    var newP = parseFloat(m[2].replace(',', '.')); if(!(newP >= 0)) return null;
+    return { text:'Change the selling price of ' + p.name + ' from ' + money(p.sellPrice || 0) + ' to ' + money(newP) + '?', confirm:function(){
+      _docPriceUndo = [{ id:p.id, old:p.sellPrice }];
+      refs.products.doc(p.id).update({ sellPrice:newP, updatedAt:new Date().toISOString() });
+      try{ logAudit('update', 'product', p.id, 'Pesa AI Assistant changed the price of ' + p.name + ' from ' + money(p.sellPrice || 0) + ' to ' + money(newP) + ' at the owner request'); }catch(e){}
+      return p.name + ' now sells for ' + money(newP) + '. Say undo the price change to put it back.';
     } };
   }
   // write off stock that spoiled, was stolen or broken
