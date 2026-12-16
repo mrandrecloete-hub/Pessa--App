@@ -27,6 +27,11 @@ function docItems(list){
   if(!/[,;+]|\band\b/i.test(raw0) && /^\d+\s+\S+.*\s\d+\s+\S/.test(raw0)) raw0 = raw0.replace(/\s+(?=\d+\s+[A-Za-z])/g, ', ');   /* "2 bread 3 milk" */
   raw0.split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
     if(!part) return;
+    var pr = part.match(/^(?:(\d+)\s*(?:x\s+|×\s*)?)?(.+?)\s+(?:at|@)\s*(?:n\$|nad\s*|\$)?\s*(\d+(?:\.\d{1,2})?)(?:\s*(?:each|per \w+|an hour))?$/i), lump = pr ? null : part.match(/^(?:for\s+)?(?:n\$|nad\s*|\$)\s*(\d+(?:\.\d{1,2})?)\s+(?:for\s+)?(.+)$/i);
+    if(pr || lump){
+      var pq = pr && pr[1] ? parseInt(pr[1], 10) : 1, pn = (pr ? pr[2] : lump[2]).trim(), price = Number(pr ? pr[3] : lump[1]), known = docFindProducts(pn);
+      if(pq > 0 && pn){ out.items.push({ productId:known.length === 1 ? known[0].id : null, desc:known.length === 1 ? known[0].name : pn.charAt(0).toUpperCase() + pn.slice(1), qty:pq, unitPrice:price }); return; }
+    }
     var m = part.match(/^(\d+)\s*(?:x\s+|×\s*|units? of |of )?(.+)$/i), qty = m ? parseInt(m[1], 10) : 1, name = (m ? m[2] : part).trim();
     if(!m){
       /* the quantity after the name: "bread x 5", "milk x5", "eggs * 2", "bread: 5", or "bread 5" when the whole text is not a product */

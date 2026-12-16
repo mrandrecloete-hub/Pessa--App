@@ -20882,7 +20882,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.382';
+var APP_VERSION = '2026.10.383';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21200,6 +21200,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.383', items:['Blaze makes invoices and quotes from plain wording, including services with your own price, for example invoice John for 3 hours consulting at 500. He also writes delivery notes and letters.'] },
   { v:'2026.10.382', items:['Ask Blaze to draft a greeting or a message to your team and he writes it into the message form. You check it and tap Send.'] },
   { v:'2026.10.381', items:['The Pesa AI Assistant can now be open at the same time as an invoice or any other form, and its button stays on every page, including the Point of sale and while the cart is showing. Blaze can also open more pages when you ask, such as HR, Finance and Accounting and the Point of sale.'] },
   { v:'2026.10.380', items:['Blaze switches dark or light mode and the app language (English, Afrikaans, German) on request. It asks you to confirm first, and dark or light is kept on this device.'] },
@@ -26613,6 +26614,11 @@ function docItems(list){
   if(!/[,;+]|\band\b/i.test(raw0) && /^\d+\s+\S+.*\s\d+\s+\S/.test(raw0)) raw0 = raw0.replace(/\s+(?=\d+\s+[A-Za-z])/g, ', ');   /* "2 bread 3 milk" */
   raw0.split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
     if(!part) return;
+    var pr = part.match(/^(?:(\d+)\s*(?:x\s+|×\s*)?)?(.+?)\s+(?:at|@)\s*(?:n\$|nad\s*|\$)?\s*(\d+(?:\.\d{1,2})?)(?:\s*(?:each|per \w+|an hour))?$/i), lump = pr ? null : part.match(/^(?:for\s+)?(?:n\$|nad\s*|\$)\s*(\d+(?:\.\d{1,2})?)\s+(?:for\s+)?(.+)$/i);
+    if(pr || lump){
+      var pq = pr && pr[1] ? parseInt(pr[1], 10) : 1, pn = (pr ? pr[2] : lump[2]).trim(), price = Number(pr ? pr[3] : lump[1]), known = docFindProducts(pn);
+      if(pq > 0 && pn){ out.items.push({ productId:known.length === 1 ? known[0].id : null, desc:known.length === 1 ? known[0].name : pn.charAt(0).toUpperCase() + pn.slice(1), qty:pq, unitPrice:price }); return; }
+    }
     var m = part.match(/^(\d+)\s*(?:x\s+|×\s*|units? of |of )?(.+)$/i), qty = m ? parseInt(m[1], 10) : 1, name = (m ? m[2] : part).trim();
     if(!m){
       /* the quantity after the name: "bread x 5", "milk x5", "eggs * 2", "bread: 5", or "bread 5" when the whole text is not a product */
@@ -28620,6 +28626,49 @@ function agentDraftMessage(raw){
   toast(tr('Blaze wrote your message. Check it, then tap Send.'));
   return { text:'I wrote the message in the form. Read it, change what you like, then tap Send.', lines:[body] };
 }
+/* invoices, quotes, statements, delivery notes and letters written from plain wording, with small spelling slips in the verb (2026-12-16) */
+var DOC_VERB = '(?:make|create|prepare|write|dra[a-z]{0,3}|generate|do|issue|raise|send|type)';
+function agentDraftDocument(raw){
+  var t = String(raw || '').trim().replace(/[?!.]+$/, '').replace(/(\d),(\d{3})\b/g, '$1$2'), m;
+  if(/^(how|where|what|why|when|can i|explain|tell me|show)\b/i.test(t)) return null;
+  var lead = '^(?:(?:please|blaze|can you|could you|i want you to)[\\s,]+)*';
+  var art = '(?:me\\s+)?(?:(?:a|an|the|new)\\s+)?';
+  if((m = t.match(new RegExp(lead + '(?:' + DOC_VERB + '\\s+)?' + art + '(proforma invoice|pro forma invoice|proforma|tax invoice|invoice|quotation|quote|bill)\\s+(?:(?:for|to)\\s+)?(.+)$', 'i')))){
+    var kind = /quot|forma/i.test(m[1]) ? 'quote' : 'invoice', rest = m[2].trim(), who = '', list = '', s;
+    if(/\b(recurring|list|report|reminder|reminders|history|number)\b/i.test(rest) || /^(this|last|today|yesterday)\b/i.test(rest)) return null;
+    var fc = docFindCustomerIn(rest);
+    if((s = rest.match(/^([^:]+?)\s*(?::|\bwith\b)\s*(.+)$/i))){ who = s[1]; list = s[2]; }
+    else if(fc && !fc.before.trim()){ who = fc.c.name; list = fc.after; }
+    else if((s = rest.match(/^(\D+?)\s+(?:for\s+)?((?:n\$\s*|\$\s*)?\d.*)$/i))){ who = s[1]; list = s[2]; }
+    else who = rest;
+    who = who.replace(/\s+for$/i, '').trim(); list = list.replace(/^[\s,:;\-]*(?:for\s+|of\s+|and\s+)?/i, '').trim();
+    if(!who || /^(the|my|a|an)$/i.test(who)) return null;
+    if(!list){   // a name only: open the form filled with the customer, whatever way the verb was spelt
+      if(who.split(/\s+/).length > 4) return null;
+      return docsAiParse('make ' + (kind === 'quote' ? 'a quote' : 'an invoice') + ' for ' + who);
+    }
+    var d = docSaleDocument(kind, who, list);
+    if(d && /forma/i.test(m[1])) d.lines = ['I make a proforma as a quote.'].concat(d.lines || []);
+    return d;
+  }
+  if((m = t.match(new RegExp(lead + DOC_VERB + '\\s+' + art + '(?:customer )?(statement(?: of account)?)\\s+(?:for|of|to)\\s+(.+)$', 'i')))) return docStatementRequest('make a statement for ' + m[2]) || { text:'I could not find a customer called ' + m[2] + '. Check the name under Credit.' };
+  if((m = t.match(new RegExp(lead + DOC_VERB + '\\s+' + art + 'delivery note\\s+(?:for|to)\\s+(\\D+?)\\s+(?:for\\s+|with\\s+|:\\s*)?(\\d.*)$', 'i')))){
+    var found = docItems(m[2]), name = m[1].trim().replace(/\b\w/g, function(x){ return x.toUpperCase(); });
+    var rows = found.items.length && !found.problems.length ? found.items.map(function(i){ return i.qty + ' x ' + i.desc; }) : m[2].split(/\s*(?:,|;|\band\b)\s*/i);
+    var note = ['DELIVERY NOTE', fmtDateNice(new Date()), '', 'To: ' + name, 'From: ' + senderIdentity().name, ''].concat(rows).concat(['', 'Received by: ____________________', 'Signature: ____________________', 'Date: ____________________']).join('\n');
+    return { text:'I wrote the delivery note for ' + name + '. Check it, then download or print it.', lines:rows, open:true, run:function(){ openLetterSheet('Delivery note', note, '', ''); } };
+  }
+  if(/\b(credit note|debit note|payslip|pay slip|receipt)\b/i.test(t) && new RegExp(lead + DOC_VERB + '\\b', 'i').test(t)) return { text:'I cannot make that document from here yet. Nothing was changed.' };
+  if((m = t.match(new RegExp(lead + DOC_VERB + '\\s+' + art + '((?:[a-z]+\\s+){0,3}?letter)(?:\\s+(?:to|for)\\s+(.+?))?(?:\\s+(?:about|regarding|saying(?: that)?)\\s+(.+))?$', 'i')))){
+    var known = docsAiParse(t); if(known) return known;   // letters Blaze already handles keep their confirm step
+    var lk = m[1].toLowerCase(), to = (m[2] || '').trim().replace(/^the\s+/i, '').replace(/\b\w/g, function(x){ return x.toUpperCase(); }), topic = (m[3] || '').trim();
+    if(/reminder|demand/.test(lk) || (!to && !topic)) return null;
+    var title = lk.charAt(0).toUpperCase() + lk.slice(1), body = docLetterTemplate('letter', to || 'Sir or Madam', null, topic || (lk === 'letter' ? '' : 'the ' + lk.replace(/\s*letter$/, '')));
+    var ask = 'Write a ' + lk + (to ? ' to ' + to : '') + ' from ' + senderIdentity().name + (topic ? ' about: ' + topic.slice(0, 500) : '') + '. Clear and short. Give only the letter. Do not use dashes. Do not invent amounts, dates or promises.';
+    return { text:'I drafted the ' + lk + (to ? ' to ' + to : '') + '. Read it, change what you like, then download it.', open:true, run:function(){ openLetterSheet(title, body, ask, '', true); } };
+  }
+  return null;
+}
 function agentParse(raw){
   var text = String(raw || '').trim(), q = text.toLowerCase().replace(/[?!.]+$/, ''), m, p;
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
@@ -28634,6 +28683,7 @@ function agentParse(raw){
 
   // quotes, invoices, reports, reminders and letters
   var dm = agentDraftMessage(text); if(dm) return dm;
+  var dd = agentDraftDocument(text); if(dd) return dd;
   var dq = docsAiParse(text); if(dq) return dq;
   // add an expense
   if((m = q.match(/\b(add|record|log|capture)\b.*\bexpense\b/)) || /^(paid|spent)\b/.test(q)){
