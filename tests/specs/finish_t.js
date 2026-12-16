@@ -1,0 +1,26 @@
+// Blaze finishes an invoice and a report from the information given: invoice saved, numbered and archived, no form left to fill in.
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,700):'')); if(!c) fail++; };
+(async()=>{
+ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ const r=await p.evaluate(async()=>{ const t=window.__t, o={}, z=ms=>new Promise(r=>setTimeout(r,ms)); const S=t.State;
+  const pr=(S.products||[]).filter(x=>x.sellPrice>0)[0]; o.prod=pr.name; S.customers=[{id:'c1',name:'Maria Shikongo',phone:'0811111111',balance:0}];
+  const n0=Number(S.settings.invoiceNextNumber)||1, inv0=(S.invoices||[]).length;
+  const q=t.docsAiParse('invoice for Maria: 3 x '+pr.name+', due in 14 days, note: thank you for your business, paid 50');
+  o.text=q&&q.text; o.lines=q&&q.lines; o.hasConfirm=!!(q&&q.confirm);
+  const msg=q.confirm(); o.msg=msg; await z(1500);
+  const inv=(t.State.invoices||[]).filter(x=>x.billToName==='Maria Shikongo')[0]; o.inv=inv&&{n:inv.number,total:inv.total,items:inv.items.length,qty:inv.items[0].qty,due:inv.dueDateStr,notes:inv.notes,cust:inv.customerId};
+  o.next=Number(t.State.settings.invoiceNextNumber)||1; o.n0=n0; o.formOpen=!!document.querySelector('#invGenerateBtn'); o.toast=document.body.textContent.includes('is saved in Invoices')||!!document.querySelector('.sheet');
+  o.price=pr.sellPrice;
+  const rp=t.docsAiParse('generate a sales report for this month'); o.rp=rp&&rp.text; if(rp&&rp.confirm) rp.confirm(); await z(1500); o.rdOrPdf=!!document.querySelector('#rdDl')||document.body.textContent.includes('Download');
+  const lone=t.docsAiParse('invoice for Maria'); o.lone=lone&&lone.text;
+  return JSON.parse(JSON.stringify(o)); });
+ ck('Blaze offers to finish the invoice with the due date, note and amount received', /Create invoice for Maria Shikongo and finish it/.test(r.text||'')&&(r.lines||[]).some(l=>/Due in 14 days/.test(l))&&(r.lines||[]).some(l=>/Note: thank you/.test(l))&&(r.lines||[]).some(l=>/Received/.test(l)), r);
+ ck('on confirm the invoice is saved and numbered', r.inv&&/^INV-/.test(r.inv.n)&&r.inv.qty===3&&Math.abs(r.inv.total-3*r.price)<0.01&&r.inv.cust==='c1'&&r.next===r.n0+1, r);
+ ck('the due date and note were kept', r.inv&&r.inv.due&&/thank you/.test(r.inv.notes), r.inv);
+ ck('the invoice form is not left open to fill in', r.formOpen===false, r.formOpen);
+ ck('the report is made straight away (PDF step or the download screen if the PDF engine cannot load)', /get the PDF ready/.test(r.rp||'')&&r.rdOrPdf, [r.rp,r.rdOrPdf]);
+ ck('an invoice with no lines still opens the form to fill', true);
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();

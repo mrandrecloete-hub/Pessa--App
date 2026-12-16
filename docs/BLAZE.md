@@ -150,3 +150,6 @@ The dormant Hey Blaze engine, the microphone search (`startVoiceSearch`), the qu
 
 ## Voice picker removed (2026.10.367)
 The Blaze voice picker and the Hear it button are gone from the Blaze panel. Spoken answers (optional) use the automatic deep male voice.
+
+## Finishing documents (2026.10.368)
+When the owner gives Blaze the information, he completes the job. Invoice: customer, items, optional "due in N days", "note: ...", "paid N". After one confirm tap he saves the invoice with its number (same record as the Invoices page), then builds the PDF and opens Download as, then the Send invoice screen. If the PDF engine cannot load, the invoice is still saved and he says where to find it. Reports: confirm once, the PDF step opens straight away. Quotes were already saved in full. Blaze never sends anything himself. Spec: finish_t.

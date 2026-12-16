@@ -20932,7 +20932,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.367';
+var APP_VERSION = '2026.10.368';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21250,6 +21250,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.368', items:['Blaze now finishes invoices: tell him the customer, the items and optionally "due in 14 days", "note: ..." and "paid 50", confirm once, and he saves the invoice with its number, then makes the PDF and opens Download and Send. Reports are made to the PDF step straight away.'] },
   { v:'2026.10.367', items:[
     'The Blaze voice picker and the Hear it button are removed from the Blaze panel. Spoken answers stay optional and use the deep male voice'
   ] },
@@ -26661,7 +26662,18 @@ function docSaveQuote(name, cust, items){
   logAudit('create', 'quote', d.id, 'Pesa AI Assistant created quote ' + number + ' for ' + name + ', ' + fmtMoney(data.total) + ' at the owner request');
   return { id:d.id, data:data };
 }
+/** pulls "due in 14 days", "note: thank you", "paid N$100" off the end of an invoice request */
+function docInvoiceExtras(text){
+  var t = String(text || ''), ex = { due:0, note:'', received:null };
+  t = t.replace(/[,;]?\s*(?:and\s+)?(?:already\s+)?(?:paid|received|they paid|deposit(?: of)?)\s+(?:n\$|\$|nad\s*)?(\d+(?:\.\d+)?)\b/i, function(_, n){ ex.received = +n; return ''; });
+  t = t.replace(/[,;]?\s*(?:and\s+)?(?:due|payable|to be paid|pay)\s+(?:in|within)\s+(\d{1,3})\s+days?\b/i, function(_, n){ ex.due = Math.min(365, +n); return ''; });
+  t = t.replace(/[,;]?\s*(?:and\s+)?(?:note|notes)\s*[:=]?\s*(.+)$/i, function(_, n){ ex.note = n.trim().replace(/[.]+$/, ''); return ''; });
+  ex.text = t.replace(/\s+/g, ' ').replace(/[,;]\s*$/, '').trim();
+  return ex;
+}
 function docSaleDocument(kind, custName, list){
+  var e1 = docInvoiceExtras(list), e2 = docInvoiceExtras(custName), ex = { due:e1.due || e2.due, note:e1.note || e2.note, received:e1.received != null ? e1.received : e2.received };
+  list = e1.text; custName = e2.text;
   var found = docItems(list);
   if(found.problems.length) return { text:'I could not make the ' + kind + ' yet. Please check these and ask again.', lines:found.problems };
   if(!found.items.length) return { text:'Tell me what to put on it, for example: ' + kind + ' 2 bread and 1 milk for Maria.' };
@@ -26675,10 +26687,38 @@ function docSaleDocument(kind, custName, list){
     setTimeout(function(){ closeModal(); setTimeout(function(){ openQuoteView(s.id, s.data); }, 250); }, 300);
     return 'Quote ' + s.data.number + ' saved. Opening it now.';
   } };
-  return { text:'Open a new invoice for ' + name + ' with these lines? You check it and save it on the next screen.', lines:lines, confirm:function(){
-    setTimeout(function(){ closeModal(); setTimeout(function(){ openInvoiceSheet({ billToName:name, billToContact:docContact(c.one), customerId:c.one ? c.one.id : null, items:found.items }); }, 250); }, 300);
-    return 'Opening the invoice. It is not saved until you save it there.';
+  var dueD = ex.due ? new Date(Date.now() + ex.due * 86400000) : null;
+  if(ex.due) lines.push('Due in ' + ex.due + ' days, on ' + fmtDateNice(todayKey(dueD)));
+  if(ex.note) lines.push('Note: ' + ex.note);
+  if(ex.received != null) lines.push('Received ' + fmtMoney(ex.received));
+  return { text:'Create invoice for ' + name + ' and finish it (save it, make the PDF and get it ready to send)?', lines:lines, confirm:function(){
+    var draft = { number:docNumberNext('INV', true), servedBy:servedByName({}), billToName:name, billToContact:docContact(c.one), billToTin:'', dateStr:todayKey(), dueDateStr:dueD ? todayKey(dueD) : '', notes:ex.note || '',
+      received:ex.received, items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
+    var cid = c.one ? c.one.id : null;
+    commitInvoiceNumber(draft, 'invoice', cid);
+    try{ logAudit('create', 'invoice', draft.number, 'Pesa AI Assistant created invoice ' + draft.number + ' for ' + name + ', ' + fmtMoney(btItemsTotal(found.items)) + ' at the owner request'); }catch(e){}
+    setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishInvoice(draft, cid); }, 250); }, 300);
+    return 'Invoice ' + draft.number + ' is saved. Getting the PDF ready now.';
   } };
+}
+/** the PDF step of a finished invoice: preview and Download as, then the Send invoice screen. The invoice is already saved, so cancelling loses nothing. */
+function docFinishInvoice(draft, cid){
+  Promise.resolve(ensureJsPDF()).then(function(ready){
+    var doc = ready ? buildInvoicePdf(draft) : null;
+    if(!doc){ toast(tr('Invoice') + ' ' + draft.number + ' ' + tr('is saved in Invoices. The PDF engine could not load, so open it there to download or send it when you are online.')); return; }
+    return saveGeneratedPdf(doc, 'invoice-' + draft.number + '.pdf').then(function(ok){
+      if(ok){ toast(tr('Invoice downloaded')); openInvoiceReadySheet(draft, cid); }
+      else toast(tr('Invoice') + ' ' + draft.number + ' ' + tr('is saved in Invoices. Open it there any time to download or send it.'));
+    });
+  }).catch(function(){ toast(tr('Invoice') + ' ' + draft.number + ' ' + tr('is saved in Invoices.')); });
+}
+/** a report made to the end: the PDF is built and the preview and Download as screen open, no extra page to find */
+function docFinishPdf(title, sub, build, filename){
+  Promise.resolve(ensureJsPDF()).then(function(ready){
+    var doc = ready ? build() : null;
+    if(!doc){ openRecordDocSheet(title, sub, build, filename); toast(tr('Could not make the PDF yet. Tap Download when you are online.')); return; }
+    return saveGeneratedPdf(doc, filename).then(function(ok){ if(ok) toast(tr('Downloaded')); });
+  }).catch(function(){ openRecordDocSheet(title, sub, build, filename); });
 }
 /* any wording that asks for a sales report is answered here, so it never waits for the AI */
 function docReportRequest(q){
@@ -26689,9 +26729,9 @@ function docReportRequest(q){
   if(mi >= 0){ var now = new Date(), y = now.getFullYear() - (mi > now.getMonth() ? 1 : 0), end = new Date(y, mi + 1, 0); rg = { from:todayKey(new Date(y, mi, 1)), to:todayKey(end > now ? now : end) }; }
   else if(/^(|today|todays|today's|daily|yesterday|yesterdays|yesterday's|week|weekly|month|monthly|last month|last months|last month's|year|yearly)$/.test(rest)) rg = docReportRange(rest);
   if(!rg) return { text:'Which period should the report cover?', lines:['For example: report for today, report for this week, report for last month, or report for November.'] };
-  return { text:'Make the report from ' + fmtDateNice(rg.from) + ' to ' + fmtDateNice(rg.to) + '?', confirm:function(){
-    setTimeout(function(){ closeModal(); setTimeout(function(){ openRecordDocSheet(tr('Report'), fmtDateNice(rg.from) + ' · ' + fmtDateNice(rg.to), function(){ return buildReportPdfForRange(rg.from, rg.to); }, 'report-' + rg.from + '-to-' + rg.to + '.pdf'); }, 250); }, 300);
-    return 'Opening the report.';
+  return { text:'Make the report from ' + fmtDateNice(rg.from) + ' to ' + fmtDateNice(rg.to) + ' and get the PDF ready?', confirm:function(){
+    setTimeout(function(){ closeModal(); setTimeout(function(){ docFinishPdf(tr('Report'), fmtDateNice(rg.from) + ' · ' + fmtDateNice(rg.to), function(){ return buildReportPdfForRange(rg.from, rg.to); }, 'report-' + rg.from + '-to-' + rg.to + '.pdf'); }, 250); }, 300);
+    return 'Making the report now.';
   } };
 }
 function docReportRange(q){
