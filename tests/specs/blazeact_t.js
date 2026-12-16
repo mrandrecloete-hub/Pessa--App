@@ -98,8 +98,8 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('the app and the training data use the same action rule', (()=>{ const a=JSON.parse(fs.readFileSync(path.join(__dirname,'..','..','tools','blaze_training','act_intent.json'),'utf8')); return !!a.source&&['send_message','record_payment','adjust_stock'].every(n=>a.confirm.indexOf(n)>-1)&&a.confirm.indexOf('draft_message')<0&&a.confirm.indexOf('create_invoice_draft')<0; })());
 
  // the assistant page: a request the rules cannot do goes to Blaze, and Confirm buttons run only on a tap
- const ui=await p.evaluate(async()=>{ const r=window.__t.docSmartParse('draft an invoice for Maria for 2 bags of maize meal'); return { text:r.text, page:!!r.page, confirm:!!r.confirm }; });
- ck('"draft an invoice for Maria for 2 bags" is no longer answered with only a page link when Blaze is on', /I cannot do that one by myself yet/.test(ui.text)&&ui.page&&!ui.confirm, ui);
+ const ui=await p.evaluate(async()=>{ const r=window.__t.docSmartParse('write a message to Maria'); return { text:r.text, page:!!r.page, confirm:!!r.confirm }; });
+ ck('"write a message to Maria" is no longer answered with only a page link when Blaze is on', /I cannot do that one by myself yet/.test(ui.text)&&ui.page&&!ui.confirm, ui);
  const wired=await p.evaluate(async()=>{
    const out=document.createElement('div'); out.innerHTML='<div class="ag-msg">answer</div>'; document.body.appendChild(out); let ran=0;
    window.__t.agentWireActs(out,{pending:[{label:'Send to Maria',confirmLabel:'Send',run:()=>{ ran++; return 'Sent to Maria.'; }}],open:null});
