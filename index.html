@@ -1997,10 +1997,17 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .app:has(#modalRoot .overlay) .ai-dock{ z-index:45; }
   @media (max-width:1023px){ .app:has(#modalRoot .overlay) .ai-dock{ top:10px; bottom:auto; right:10px; padding:11px; gap:0; font-size:0 !important; } }
   #agentRoot .overlay{ z-index:46; }
+  /* on a wide screen the form moves left, so the assistant does not cover it */
+  @media (min-width:1024px){ .app:has(#agentRoot .overlay) #modalRoot .overlay{ padding-right:418px; } }
   .app:has(#agentRoot .overlay) .ai-dock{ display:none; }
   .app:has(#cartbarSlot:not(:empty)) .ai-dock{ bottom:calc(var(--ft-h,52px) + 92px); }
   @media (min-width:1024px){ .app:has(#cartbarSlot:not(:empty)) .ai-dock{ bottom:104px; } }
   .app:has(.ai-dock:not([hidden])) .content{ padding-bottom:84px; }
+  /* pages with the gold plus button (Stock, Credit, Expenses): the assistant sits down in the footer, clear of the figures */
+  .app:has(#fabBtn) .ai-dock{ bottom:calc(14px + env(safe-area-inset-bottom,0px)); right:104px; }
+  .app:has(#fabBtn) .content{ padding-bottom:12px; }
+  @media (min-width:1024px){ .app:has(#fabBtn) > .fab{ bottom:12px; } }
+  @media (max-width:1023px){ .app:has(#fabBtn) .ai-dock{ right:8px; bottom:calc(8px + env(safe-area-inset-bottom,0px)); padding:11px; gap:0; font-size:0 !important; } }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div></div>
 <div class="app" id="app">
@@ -2073,4 +2080,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.384"></script>
+<script src="app.js?v=2026.10.386"></script>

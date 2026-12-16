@@ -8,6 +8,10 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  ck('assistant opens beside the open form', await p.$('#dkName')!==null && await p.inputValue('#dkName')==='Jane');
  await p.fill('#dkName','Jane Doe'); ck('form stays usable while the assistant is open', await p.inputValue('#dkName')==='Jane Doe');
  await p.screenshot({path:'/tmp/dock.png'});
+ for(const w of [1024,1471,1893]){ await p.setViewportSize({width:w,height:800}); await p.waitForTimeout(300);
+   const g=await p.evaluate(()=>{ const a=document.querySelector('#modalRoot .sheet').getBoundingClientRect(), c=document.querySelector('#agentRoot .sheet').getBoundingClientRect(); return [Math.round(a.right),Math.round(c.left),Math.round(a.width)]; });
+   console.log(w, g.join(' ')); ck('the form and the assistant do not overlap at '+w+' wide', g[0]<=g[1] && g[2]>=300); }
+ await p.setViewportSize({width:1366,height:800});
  await p.click('#agClose'); await p.waitForTimeout(400);
  ck('closing the assistant keeps the form', await p.$('#agQ')===null && await p.inputValue('#dkName')==='Jane Doe');
  await p.click('#aiDock'); await p.waitForSelector('#agQ'); await p.evaluate(()=>window.__t.closeModal()); await p.waitForTimeout(400);
