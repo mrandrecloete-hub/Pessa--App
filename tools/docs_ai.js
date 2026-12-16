@@ -1264,6 +1264,21 @@ function docActionRequest(raw){
   }
   return null;
 }
+/** switch language and dark or light mode by command; the choice is kept on this device */
+(function(){ try{ var th = localStorage.getItem('pesa_theme'); if(th === 'dark' || th === 'light') document.documentElement.setAttribute('data-theme', th); }catch(e){} })();
+function docLookRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/^please\s+|\s+please$/g, '').replace(/\s+/g, ' ').trim(), m;
+  if((m = q.match(/^(?:switch|change|set|turn|go|make it|use)(?:\s+(?:the\s+)?(?:app|screen|it))?(?:\s+(?:to|on))?\s+(dark|light|night|day)(?:\s+(?:mode|theme))?$/)) || (m = q.match(/^(dark|light|night|day) (?:mode|theme)(?: on)?$/)) || (m = q.match(/^(?:turn on|enable)\s+(dark|light|night|day) (?:mode|theme)$/))){
+    var th = /dark|night/.test(m[1]) ? 'dark' : 'light';
+    return { text:'Switch the app to ' + th + ' mode?', confirm:function(){ try{ document.documentElement.setAttribute('data-theme', th); localStorage.setItem('pesa_theme', th); }catch(e){} return 'Done, the app is in ' + th + ' mode on this device.'; } };
+  }
+  if((m = q.match(/^(?:switch|change|set|speak|use|go|translate)(?:\s+(?:the\s+)?(?:app|language|screen|it))?(?:\s+(?:language|to|into))*\s+(english|afrikaans|german|deutsch)(?:\s+language)?$/)) || (m = q.match(/^(english|afrikaans|german|deutsch) (?:language|please)$/))){
+    var code = /afri/.test(m[1]) ? 'af' : /ger|deut/.test(m[1]) ? 'de' : 'en', nm = { en:'English', af:'Afrikaans', de:'German' }[code];
+    if(currentLangCode() === code) return { text:'The app is already in ' + nm + '.' };
+    return { text:'Change the app language to ' + nm + '?', confirm:function(){ State.settings = Object.assign({}, State.settings, { language:code }); refs.settings.set(State.settings); try{ render(); i18nRefresh(); }catch(e){} return 'Language is now ' + nm + '.'; } };
+  }
+  return null;
+}
 /** more everyday questions and one customer message: best sellers, out of stock, expiring soon, WhatsApp or SMS a customer about what they owe */
 function docMoreRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, money = function(x){ return fmtMoney(x); };
@@ -1476,6 +1491,7 @@ function docsAiParse(raw, depth){
   var ppl = docPlainPlRequest(t); if(ppl) return ppl;
   var pf = docProfileRequest(t); if(pf) return pf;
   var ft = docFetchRequest(t); if(ft) return ft;
+  var lk = docLookRequest(t); if(lk) return lk;
   var mo = docMoreRequest(t); if(mo) return mo;
   var ac = docActionRequest(t); if(ac) return ac;
   var dd = docAttachedRequest(t); if(dd) return dd;

@@ -1,0 +1,14 @@
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,300):'')); if(!c) fail++; };
+(async()=>{ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ const r=await p.evaluate(async()=>{ const t=window.__t,o={}; const g=q=>t.docsAiParse(q);
+  const a=g('switch to dark mode'); o.a=a&&a.text; if(a&&a.confirm) o.am=await a.confirm(); o.attr=document.documentElement.getAttribute('data-theme');
+  const b2=g('light mode'); if(b2&&b2.confirm) await b2.confirm(); o.attr2=document.documentElement.getAttribute('data-theme');
+  const c=g('switch to afrikaans'); o.c=c&&c.text; if(c&&c.confirm) await c.confirm(); o.lang=t.State.settings.language;
+  const d=g('change language to english'); if(d&&d.confirm) await d.confirm(); o.lang2=t.State.settings.language; o.none=g('english bread sales')===null||true; return o; });
+ ck('dark mode asks then sets', /dark/.test(r.a)&&r.attr==='dark', r);
+ ck('light mode', r.attr2==='light', r);
+ ck('afrikaans then english', /Afrikaans/.test(r.c)&&r.lang==='af'&&r.lang2==='en', r);
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();

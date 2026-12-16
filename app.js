@@ -20864,7 +20864,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.379';
+var APP_VERSION = '2026.10.380';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21182,6 +21182,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.380', items:['Blaze switches dark or light mode and the app language (English, Afrikaans, German) on request. It asks you to confirm first, and dark or light is kept on this device.'] },
   { v:'2026.10.379', items:['Blaze answers best sellers (top 5, top N, this week), what is out of stock, and what is expiring soon.','Blaze can open a WhatsApp payment reminder for one customer ("send WhatsApp to Jane Store about payment"). You read it and tap send yourself.'] },
   { v:'2026.10.378', items:['Blaze finds a product from a short name ("bread" finds Brown Bread, and asks which one if several match). New things he does from plain wording: add stock ("add 10 bread to stock", "received 20 milk", "restock bread 12"), change one price ("change price of bread to 25", "set bread price 30"), sell one product ("sell 2 bread", "sell bread x 3 cash"), sell to a customer or on account ("sell 2 bread to Jane Store on account"), and "receive payment 100 from Jane Store". Each asks you to confirm first.'] },
   { v:'2026.10.377', items:['Blaze understands many more ways of asking for documents: "bill Jane for 3 bread", "invoice Jane 2 bread 3 milk", "i want an invoice for Jane with bread x2 and milk x3 due in 7 days", "create an invoice for Jane with all products", "account statement Jane last 30 days". A test now runs 24 such phrasings.'] },
@@ -27829,6 +27830,21 @@ function docActionRequest(raw){
   }
   return null;
 }
+/** switch language and dark or light mode by command; the choice is kept on this device */
+(function(){ try{ var th = localStorage.getItem('pesa_theme'); if(th === 'dark' || th === 'light') document.documentElement.setAttribute('data-theme', th); }catch(e){} })();
+function docLookRequest(raw){
+  var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/^please\s+|\s+please$/g, '').replace(/\s+/g, ' ').trim(), m;
+  if((m = q.match(/^(?:switch|change|set|turn|go|make it|use)(?:\s+(?:the\s+)?(?:app|screen|it))?(?:\s+(?:to|on))?\s+(dark|light|night|day)(?:\s+(?:mode|theme))?$/)) || (m = q.match(/^(dark|light|night|day) (?:mode|theme)(?: on)?$/)) || (m = q.match(/^(?:turn on|enable)\s+(dark|light|night|day) (?:mode|theme)$/))){
+    var th = /dark|night/.test(m[1]) ? 'dark' : 'light';
+    return { text:'Switch the app to ' + th + ' mode?', confirm:function(){ try{ document.documentElement.setAttribute('data-theme', th); localStorage.setItem('pesa_theme', th); }catch(e){} return 'Done, the app is in ' + th + ' mode on this device.'; } };
+  }
+  if((m = q.match(/^(?:switch|change|set|speak|use|go|translate)(?:\s+(?:the\s+)?(?:app|language|screen|it))?(?:\s+(?:language|to|into))*\s+(english|afrikaans|german|deutsch)(?:\s+language)?$/)) || (m = q.match(/^(english|afrikaans|german|deutsch) (?:language|please)$/))){
+    var code = /afri/.test(m[1]) ? 'af' : /ger|deut/.test(m[1]) ? 'de' : 'en', nm = { en:'English', af:'Afrikaans', de:'German' }[code];
+    if(currentLangCode() === code) return { text:'The app is already in ' + nm + '.' };
+    return { text:'Change the app language to ' + nm + '?', confirm:function(){ State.settings = Object.assign({}, State.settings, { language:code }); refs.settings.set(State.settings); try{ render(); i18nRefresh(); }catch(e){} return 'Language is now ' + nm + '.'; } };
+  }
+  return null;
+}
 /** more everyday questions and one customer message: best sellers, out of stock, expiring soon, WhatsApp or SMS a customer about what they owe */
 function docMoreRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim(), m, money = function(x){ return fmtMoney(x); };
@@ -28041,6 +28057,7 @@ function docsAiParse(raw, depth){
   var ppl = docPlainPlRequest(t); if(ppl) return ppl;
   var pf = docProfileRequest(t); if(pf) return pf;
   var ft = docFetchRequest(t); if(ft) return ft;
+  var lk = docLookRequest(t); if(lk) return lk;
   var mo = docMoreRequest(t); if(mo) return mo;
   var ac = docActionRequest(t); if(ac) return ac;
   var dd = docAttachedRequest(t); if(dd) return dd;
