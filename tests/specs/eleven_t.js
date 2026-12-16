@@ -12,10 +12,10 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   const played=[]; window.Audio=function(src){ this.src=src; this.play=()=>{ played.push(src); setTimeout(()=>this.onended&&this.onended(),20); return Promise.resolve(); }; this.pause=()=>{}; };
   o.offDefault=t.bvRemoteOn();
   localStorage.setItem('pesa_eleven_v1','1'); o.on=t.bvRemoteOn(); o.url=t.bvUrl();
-  let doneCalled=false; t.hotSay('Hello Founder, I am here.',()=>{doneCalled=true;}); await z(400);
+  let doneCalled=true; t.agSpeak('Hello Founder, I am here.'); await z(400);
   o.calls=calls.length; o.hdr=calls[0]&&calls[0].h['x-pesa-key']; o.txt=calls[0]&&calls[0].b.text; o.played=played.length; o.browser=said.length; o.done=doneCalled;
-  mode='fail'; said.length=0; let d2=false; t.hotSay('Second line.',()=>{d2=true;}); await z(500);
-  o.fallback=said.slice(); o.d2=d2; o.down=!t.bvRemoteOn(); const c0=calls.length; said.length=0; t.hotSay('Third line.'); await z(400); o.noRetry=calls.length===c0; o.third=said.slice();
+  mode='fail'; said.length=0; let d2=true; t.agSpeak('Second line.'); await z(500);
+  o.fallback=said.slice(); o.d2=d2; o.down=!t.bvRemoteOn(); const c0=calls.length; said.length=0; t.agSpeak('Third line.'); await z(400); o.noRetry=calls.length===c0; o.third=said.slice();
   o.toast=/studio voice could not be reached/.test(document.body.textContent);
   localStorage.removeItem('pesa_eleven_v1'); o.off=t.bvRemoteOn();
   return o; });

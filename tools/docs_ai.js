@@ -398,7 +398,7 @@ function docRepeatLabel(x){ return x.repeat === 'daily' ? 'every day' : x.repeat
 function docBriefRequest(raw){
   var q = String(raw || '').toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim();
   if(!/^(?:good (?:morning|afternoon|evening)|brief me|give me (?:a |my |the )?(?:brief|briefing|update|summary|rundown)|(?:daily|morning|evening) (?:brief|briefing)|how(?:'s| is) (?:the shop|business|my shop|my business|today|it going)|update me|what(?:'s| is) happening|catch me up|the rundown)(?:\s+blaze)?$/.test(q)) return null;
-  var nm = ''; try{ nm = hotName(); }catch(e){ nm = ''; }
+  var nm = ''; try{ nm = agName(); }catch(e){ nm = ''; }
   var hr = new Date().getHours(), hi = /^good (morning|afternoon|evening)/.test(q) ? q.match(/^good (\w+)/)[0] : (hr < 12 ? 'good morning' : hr < 17 ? 'good afternoon' : 'good evening');
   hi = hi.charAt(0).toUpperCase() + hi.slice(1) + (nm && nm !== 'there' ? ' ' + nm : '') + '.';
   var td = dgSales(dgDay(0), dgDay(1)), yd = dgSales(dgDay(-1), dgDay(0)), tt = dgSum(td), yt = dgSum(yd), lines = [];
@@ -522,7 +522,7 @@ function dfFields(){
   var all = Array.prototype.slice.call(document.querySelectorAll('input,textarea,select'));
   return all.filter(function(el){
     if(skip && skip.contains(el)) return false;
-    if(el.id === 'agQ' || el.closest && el.closest('#hotBub')) return false;
+    if(el.id === 'agQ' || el.closest && el.closest('#planBub')) return false;
     var ty = (el.type || '').toLowerCase(); if(/^(hidden|file|button|submit|reset|image|range|color|checkbox|radio)$/.test(ty)) return false;
     if(el.disabled || el.readOnly) return false;
     var r = el.getBoundingClientRect(); return !!(el.offsetParent || (r.width && r.height));
@@ -814,7 +814,7 @@ function docPlainPlRequest(raw){
     }, function(){ return 'I could not read the books just now. Open the Accountant page and try again.'; }); } };
 }
 
-/* ---- Blaze: new prices when a cost changes, a stock count sheet, and quiet hours for Hey Blaze ---- */
+/* ---- Blaze: new prices when a cost changes, a stock count sheet,  ---- */
 function dpRound(x){ return Math.max(0.05, Math.round(x * 20) / 20); }
 function docCostChangeRequest(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:the\s+)?(?:cost|buying price|cost price|supplier price)(?: of| for)?\s+(.{2,60}?)\s+(?:is now|is|went up to|goes up to|went to|changed to|has changed to|rose to|is up to|=|:)\s+(?:n\$|nad\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s+(?:keep|and keep|keeping)\s+(?:my |the )?margin)?$/i) || t.match(/^(?:please\s+)?(.{2,60}?)\s+(?:now )?costs? (?:me )?(?:n\$|nad\s*)?(\d+(?:[.,]\d{1,2})?)(?: now| from (?:my )?supplier)?$/i);
@@ -860,16 +860,6 @@ function openCountSheet(list){
   });
   ov.querySelector('#scX').addEventListener('click', closeModal);
 }
-function docQuietRequest(raw){
-  var q = dmQ(raw), m = q.match(/^(?:please\s+)?(?:set |turn on |use |start )?(?:the )?quiet hours(?: (?:from|between))?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|until|and|till|-)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/) || q.match(/^(?:please\s+)?(?:do not|don't|dont|stop|no) (?:listen|listening)(?: to me)? (?:at night|overnight)$/);
-  if(m && m.length < 3){ localStorage.setItem('pesa_hot_quiet', JSON.stringify({ from:21, to:6 })); return { text:'Done. Hey Blaze will not listen from 21:00 to 06:00. Say turn off quiet hours to change that.' }; }
-  if(m){ var h = function(n, ap){ n = +n; if(ap === 'pm' && n < 12) n += 12; if(ap === 'am' && n === 12) n = 0; return n; }, f = h(m[1], m[3]), to = h(m[4], m[6]); if(!(f >= 0 && f < 24 && to >= 0 && to < 24) || f === to) return { text:'I did not understand the hours. Say it like: quiet hours from 9pm to 6am.' };
-    return { text:'Hey Blaze will not listen from ' + String(f).padStart(2, '0') + ':00 to ' + String(to).padStart(2, '0') + ':00. Turn on?', confirmLabel:'Set quiet hours', confirm:function(){ try{ localStorage.setItem('pesa_hot_quiet', JSON.stringify({ from:f, to:to })); }catch(e){} try{ hotTick(); }catch(e){} return 'Quiet hours are set.'; } }; }
-  if(/^(?:please\s+)?(?:turn off|stop|remove|cancel|clear|disable) (?:the |my )?quiet hours$/.test(q)){ try{ localStorage.removeItem('pesa_hot_quiet'); }catch(e){} try{ hotTick(); }catch(e){} return { text:'Quiet hours are off. Hey Blaze can listen at any hour while it is switched on.' }; }
-  if(/^(?:what (?:are|is) )?(?:my |the )?quiet hours$/.test(q)){ var qh = null; try{ qh = JSON.parse(localStorage.getItem('pesa_hot_quiet') || 'null'); }catch(e){} return { text:qh ? 'Hey Blaze is quiet from ' + String(qh.from).padStart(2, '0') + ':00 to ' + String(qh.to).padStart(2, '0') + ':00.' : 'No quiet hours are set. Say: quiet hours from 9pm to 6am.' }; }
-  return null;
-}
-
 /* ---- Blaze: customer statements, what you owe suppliers, and a plan for the day ---- */
 function docStatementRequest(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), m = t.match(/^(?:please\s+)?(?:open |show |get |make |give me |print |send |prepare |write )?(?:me )?(?:a |an |the )?(?:customer )?(?:statement|statement of account|account statement)(?: (?:for|of|to))\s+(.{2,50})$/i) || t.match(/^(?:please\s+)?(?:open |show |get )?(.{2,50}?)(?:'s|s')?\s+(?:statement|account statement|statement of account)$/i);

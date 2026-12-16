@@ -144,3 +144,6 @@ Say `turn on Blaze voice` or `turn off Blaze voice` (also `be quiet`, `stop talk
 
 ## Voice commands removed (2026.10.365)
 At the owner's request on 2026-12-16 Pesa is typing only: the microphone buttons (Sell page voice search, Blaze panel, the assistant box), Hey Blaze (always listening) and its quiet hours command are gone from the screens and switched off (`hotSupported` returns false, the old switch is cleared). Kept: the Voice note button in the Blaze panel (record, stop, then the whole sentence is asked), and the optional Read answers aloud switch, the Blaze voice choice, and the spoken end of day and plan on open switches, which are spoken replies and not commands. The old code stays in the files, dormant.
+
+## Voice command code deleted (2026.10.366)
+The dormant Hey Blaze engine, the microphone search (`startVoiceSearch`), the quiet hours command and their buttons are deleted from the source, not only switched off. What remains: the Voice note (`agVoiceNote`), optional spoken answers (`agSpeak`), and the spoken plan on open, which uses `planBubble` and `agSpeak`.
