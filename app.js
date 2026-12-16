@@ -8298,7 +8298,7 @@ function warmHello(){ var nm = warmName(); return tr(warmGreeting()) + (nm ? ', 
    one base entry, one per page you moved away from, and one while a sheet is open. */
 var NavBack = (function(){
   var tabStack = [], sheetPushed = false, ignore = 0, ready = false;
-  function sheetOpen(){ var r = document.getElementById('modalRoot'), a = document.getElementById('authModalRoot'); return !!((r && r.firstChild) || (a && a.firstChild)); }
+  function sheetOpen(){ var r = document.getElementById('modalRoot'), a = document.getElementById('authModalRoot'); var g = document.getElementById('agentRoot'); return !!((r && r.firstChild) || (a && a.firstChild) || (g && g.firstChild)); }
   function homeTab(){ try{ return State.session ? roleTabs(State.session.role)[0] : 'dashboard'; }catch(e){ return 'dashboard'; } }
   function init(){
     if(ready) return; ready = true;
@@ -8341,6 +8341,8 @@ var NavBack = (function(){
 })();
 
 function closeModal(){
+  var mr = document.getElementById('modalRoot'), au = document.getElementById('authModalRoot');
+  if(!(mr && mr.firstChild) && !(au && au.firstChild)) closeAgentPanel();   // with a form open, only the form closes and the assistant stays
   try{ msgCleanup(); }catch(e){}
   try{ if(typeof stopNarration === 'function' && _trainState && (_trainState.playing || _trainState.autoTimer)) stopNarration(); }catch(e){}
   document.getElementById('modalRoot').innerHTML = '';
@@ -8358,10 +8360,25 @@ function sheetRoot(){
   }
   return document.getElementById('modalRoot');
 }
+/* The assistant panel has its own holder, so it can stay open beside a form (2026-12-16). */
+function agentRoot(){
+  var r = document.getElementById('agentRoot');
+  if(!r){ r = document.createElement('div'); r.id = 'agentRoot'; var m = document.getElementById('modalRoot'); (m && m.parentNode || document.body).appendChild(r); }
+  return r;
+}
+function closeAgentPanel(){
+  var r = document.getElementById('agentRoot'); if(!r || !r.firstChild) return;
+  r.innerHTML = '';
+  try{ agSpeakStop(); }catch(e){}
+  try{ NavBack.sheetClosed(); }catch(e){}
+}
 function openSheet(innerHtml, opts){
   opts = opts || {};
-  try{ msgCleanup(); }catch(e){}
-  var root = sheetRoot();
+  if(!opts.root){
+    try{ msgCleanup(); }catch(e){}
+    if(window.innerWidth < 1024) closeAgentPanel();   // on a phone a new form needs the whole screen
+  }
+  var root = opts.root || sheetRoot();
   var overlay = document.createElement('div');
   overlay.className = 'overlay' + (opts.center ? ' center' : '');
   overlay.innerHTML = '<div class="sheet">' + (opts.center ? '' : '<div class="sheet-handle"></div>') + innerHtml + '</div>';
@@ -8373,7 +8390,7 @@ function openSheet(innerHtml, opts){
     var sh = overlay.firstChild;
     if(!opts.center && !opts.noBack && !overlay.querySelector('.drawer-close, #vsBack, #vlBack, .mv-full, #cnAgree, #licGate, [data-noback]')){
       var bb = document.createElement('button'); bb.type = 'button'; bb.className = 'sheet-backrow'; bb.innerHTML = ICONS.back + '<span>' + esc(tr('Back')) + '</span>';
-      bb.addEventListener('click', function(){ NavBack.back(); });
+      bb.addEventListener('click', function(){ if(opts.root) closeAgentPanel(); else NavBack.back(); });
       sh.insertBefore(bb, sh.firstChild && sh.firstChild.classList && sh.firstChild.classList.contains('sheet-handle') ? sh.firstChild.nextSibling : sh.firstChild);
     }
     if(!opts.center){
@@ -15766,6 +15783,7 @@ function updateAiDock(){
   var show = false;
   try{ show = !!(State.session && isManagerOrOwner() && !isRestricted()); }catch(e){}
   b.hidden = !show;
+  if(!show) closeAgentPanel();
   if(show) dashGlassSize();
 }
 
@@ -20864,7 +20882,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.380';
+var APP_VERSION = '2026.10.381';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21182,6 +21200,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.381', items:['The Pesa AI Assistant can now be open at the same time as an invoice or any other form, and its button stays on every page, including the Point of sale and while the cart is showing. Blaze can also open more pages when you ask, such as HR, Finance and Accounting and the Point of sale.'] },
   { v:'2026.10.380', items:['Blaze switches dark or light mode and the app language (English, Afrikaans, German) on request. It asks you to confirm first, and dark or light is kept on this device.'] },
   { v:'2026.10.379', items:['Blaze answers best sellers (top 5, top N, this week), what is out of stock, and what is expiring soon.','Blaze can open a WhatsApp payment reminder for one customer ("send WhatsApp to Jane Store about payment"). You read it and tap send yourself.'] },
   { v:'2026.10.378', items:['Blaze finds a product from a short name ("bread" finds Brown Bread, and asks which one if several match). New things he does from plain wording: add stock ("add 10 bread to stock", "received 20 milk", "restock bread 12"), change one price ("change price of bread to 25", "set bread price 30"), sell one product ("sell 2 bread", "sell bread x 3 cash"), sell to a customer or on account ("sell 2 bread to Jane Store on account"), and "receive payment 100 from Jane Store". Each asks you to confirm first.'] },
@@ -28545,6 +28564,9 @@ ICON3D.agent = AGENT_ICON; ICON3D_KEY.agent = 'agent';
  * product, stock, a price, a message, a month end) are shown first and only done after the owner taps Confirm.
  * Removing records is never done here: it needs a manager or owner password and a reason on the page itself. */
 var AGENT_PAGES = [
+  [/point of sale|\bpos\b/, 'terminal', 'Point of sale'], [/\bhr\b|human resource|leave and attendance/, 'dept-hr', 'HR department'], [/finance/, 'dept-fin', 'Finance and Accounting'],
+  [/pay for pesa/, 'pay', 'Pay for Pesa'], [/pesa ad\b/, 'pesaad', 'Pesa Ad'], [/set ?up guide/, 'setup', 'Setup guide'],
+  [/security/, 'security', 'Security'], [/activity log|audit/, 'audit', 'Activity log'], [/licen[cs]e/, 'licence', 'Licence'], [/voucher/, 'vouchers', 'Vouchers'], [/text size|display/, 'display', 'Text size'], [/search help/, 'helpsearch', 'Search help'],
   [/stock take|stocktake|count stock/, 'stocktake', 'Stock take'], [/purchase order/, 'pos', 'Purchase orders'], [/supplier/, 'suppliers', 'Suppliers'],
   [/trial balance|accountant|accounting|bookkeeping|books\b|ledger/, 'accountant', 'Accountant'], [/\bvat\b/, 'vat', 'VAT'],
   [/branch/, 'branches', 'Branches'], [/wastage|shrinkage/, 'wastage', 'Wastage'], [/reconcil/, 'tab-reconcile', 'Reconciliation'],
@@ -28553,7 +28575,7 @@ var AGENT_PAGES = [
   [/insight/, 'insights', 'Sales insights'], [/business tools|import|labels/, 'bizhub', 'Business tools'], [/smart tools/, 'smart', 'Pesa Smart Tools'],
   [/message|inbox|chat/, 'inbox', 'Messages'], [/setting/, 'settings', 'Settings'], [/training/, 'training', 'Training'],
   [/privacy|legal/, 'legal', 'Legal and privacy'], [/\babout\b/, 'about', 'About Pesa'], [/dashboard|home/, 'tab-dashboard', 'Dashboard'],
-  [/\bstock\b|inventory|product/, 'tab-stock', 'Stock'], [/\bsell\b|checkout|new sale|point of sale|\bpos\b/, 'tab-sell', 'Sell']
+  [/\bstock\b|inventory|product/, 'tab-stock', 'Stock'], [/\bsell\b|checkout|new sale/, 'tab-sell', 'Sell']
 ];
 function agentFindProduct(text){
   var q = String(text || '').toLowerCase(), best = null;
@@ -29013,10 +29035,10 @@ function openAgentSheet(){
     '<div class="rep-note" style="margin-top:12px;">' + tr('The assistant works from your own records on this device and only does what you confirm. These are signs worth checking, not proof that anyone did anything wrong. It will not remove records: that needs a manager or owner password and a reason on the page itself. Anything it does while offline sends when the connection returns.') + '</div>' +
     '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your Mula, Your Pride') + '</span></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="agClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html);
+  var ov = openSheet(html, { root:agentRoot() });
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page'); ov.classList.add('ag-dock');
   var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
-  function go(r){ closeModal(); if(!r.run && r.page && agWatchOn() && !_watch.busy){ agWatchRun([{ say:'Opening ' + (r.label ? String(r.label).replace(/^Open\s+/, '') : 'the page'), run:function(){ handleDrawerAction(r.page); }, wait:700 }]); return; } if(r.run){ setTimeout(r.run, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
+  function go(r){ closeAgentPanel(); closeModal(); if(!r.run && r.page && agWatchOn() && !_watch.busy){ agWatchRun([{ say:'Opening ' + (r.label ? String(r.label).replace(/^Open\s+/, '') : 'the page'), run:function(){ handleDrawerAction(r.page); }, wait:700 }]); return; } if(r.run){ setTimeout(r.run, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
   function show(q, r){
     var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
       (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
@@ -29084,17 +29106,17 @@ function openAgentSheet(){
   ov.querySelector('#agClose').addEventListener('click', agSpeakStop);
   ov.querySelectorAll('[data-ag-t]').forEach(function(b){ b.addEventListener('click', function(){ ask(AGENT_TILES[+b.getAttribute('data-ag-t')][2]); }); });
   ov.querySelectorAll('[data-ag-e]').forEach(function(b){ b.addEventListener('click', function(){ var t = AGENT_TRY[+b.getAttribute('data-ag-e')]; inp.value = t; inp.focus(); }); });
-  ov.querySelector('#agAi').addEventListener('click', function(){ closeModal(); openAiSettingsSheet(); });
-  var bzb = ov.querySelector('#agBz'); if(bzb) bzb.addEventListener('click', function(){ closeModal(); setTimeout(openAiSettingsSheet, 350); });
+  ov.querySelector('#agAi').addEventListener('click', function(){ closeAgentPanel(); openAiSettingsSheet(); });
+  var bzb = ov.querySelector('#agBz'); if(bzb) bzb.addEventListener('click', function(){ closeAgentPanel(); setTimeout(openAiSettingsSheet, 350); });
   ov.querySelector('#agFile').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(_ai.docText) ask('open my document'); else if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
   ov.querySelector('#agClip').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(_ai.docText) ask('open my document'); else if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
-  ov.querySelector('#agToggle').addEventListener('click', function(){ btSave({ agentOff: on }); closeModal(); openAgentSheet(); });
-  ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); closeModal(); openAgentSheet(); });
-  ov.querySelector('#agClose').addEventListener('click', closeModal);
+  ov.querySelector('#agToggle').addEventListener('click', function(){ btSave({ agentOff: on }); openAgentSheet(); });
+  ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); openAgentSheet(); });
+  ov.querySelector('#agClose').addEventListener('click', closeAgentPanel);
   ov.querySelectorAll('[data-ag-x]').forEach(function(b){ b.addEventListener('click', function(){
     var n = notes[+b.getAttribute('data-ag-x')]; if(!n) return;
     try{ n.status = 'dismissed'; refs.agentNotes.doc(n.id).update({ status:'dismissed' }); }catch(e){}
-    closeModal(); openAgentSheet();
+    openAgentSheet();
   }); });
 }
 /*AGENT:END*/

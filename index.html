@@ -1992,7 +1992,14 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html.own-brand .app-emblem{ display:none !important; }
   .ai-dock{ position:absolute; right:14px; bottom:calc(var(--ft-h,52px) + 8px); z-index:30; display:flex; align-items:center; gap:8px; padding:11px 16px; border-radius:999px; border:1px solid #F2C25A; background:#0B5A45; color:#fff; font:700 13px/1 inherit; font-family:inherit; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.35); }
   .ai-dock[hidden]{ display:none; }
-  .app:has(#cartbarSlot:not(:empty)) .ai-dock{ display:none; }
+  .app .ai-dock{ z-index:35; }   /* above the Point of sale screen */
+  /* the assistant can be opened while a form is open, and sits above it */
+  .app:has(#modalRoot .overlay) .ai-dock{ z-index:45; }
+  @media (max-width:1023px){ .app:has(#modalRoot .overlay) .ai-dock{ top:10px; bottom:auto; right:10px; padding:11px; gap:0; font-size:0 !important; } }
+  #agentRoot .overlay{ z-index:46; }
+  .app:has(#agentRoot .overlay) .ai-dock{ display:none; }
+  .app:has(#cartbarSlot:not(:empty)) .ai-dock{ bottom:calc(var(--ft-h,52px) + 92px); }
+  @media (min-width:1024px){ .app:has(#cartbarSlot:not(:empty)) .ai-dock{ bottom:104px; } }
   .app:has(.ai-dock:not([hidden])) .content{ padding-bottom:84px; }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div></div>
@@ -2066,4 +2073,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.380"></script>
+<script src="app.js?v=2026.10.381"></script>

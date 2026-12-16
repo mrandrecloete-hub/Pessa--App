@@ -1,0 +1,18 @@
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fail++;} };
+(async()=>{ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:1366,height:800},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ await p.evaluate(()=>window.__t.openSheet('<div class="sheet-head"><h2>New invoice</h2></div><input id="dkName">'));
+ await p.fill('#dkName','Jane');
+ await p.click('#aiDock'); await p.waitForSelector('#agQ');
+ ck('assistant opens beside the open form', await p.$('#dkName')!==null && await p.inputValue('#dkName')==='Jane');
+ await p.fill('#dkName','Jane Doe'); ck('form stays usable while the assistant is open', await p.inputValue('#dkName')==='Jane Doe');
+ await p.screenshot({path:'/tmp/dock.png'});
+ await p.click('#agClose'); await p.waitForTimeout(400);
+ ck('closing the assistant keeps the form', await p.$('#agQ')===null && await p.inputValue('#dkName')==='Jane Doe');
+ await p.click('#aiDock'); await p.waitForSelector('#agQ'); await p.evaluate(()=>window.__t.closeModal()); await p.waitForTimeout(400);
+ ck('closing the form keeps the assistant', await p.$('#dkName')===null && await p.$('#agQ')!==null);
+ await p.evaluate(()=>window.__t.closeModal()); await p.waitForTimeout(400);
+ ck('closing again closes the assistant', await p.$('#agQ')===null);
+ ck('no page errors', errs.length===0); if(errs.length) console.log(errs);
+ await b.close(); process.exit(fail?1:0); })();
