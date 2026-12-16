@@ -52,7 +52,13 @@ function docInvoiceExtras(text){
 function docSaleDocument(kind, custName, list){
   var e1 = docInvoiceExtras(list), e2 = docInvoiceExtras(custName), ex = { due:e1.due || e2.due, note:e1.note || e2.note, received:e1.received != null ? e1.received : e2.received };
   list = e1.text; custName = e2.text;
-  var found = docItems(list);
+  var mN = String(list).trim().match(/^(?:any\s+)?(\d{1,3})\s+(?:different\s+|random\s+|of my\s+)?(?:products?|items?|stock items?)(?:\s+from\s+(?:my\s+)?stock)?$/i), found, nNote = '';
+  if(mN){
+    var want = Math.min(200, +mN[1]), pool = (State.products || []).filter(function(p){ return Number(p.sellPrice) > 0 && (p.stockQty == null || Number(p.stockQty) > 0); }).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || '')); });
+    if(!pool.length) return { text:'You have no products in stock with a price yet, so I could not pick any for the ' + kind + '.' };
+    found = { problems:[], items:pool.slice(0, want).map(function(p){ return { desc:p.name || '', qty:1, unitPrice:Number(p.sellPrice) || 0, productId:p.id }; }) };
+    nNote = found.items.length < want ? 'You only have ' + found.items.length + ' products in stock, so I used all of them.' : 'You did not name the products, so I took the first ' + found.items.length + ' in stock (A to Z), 1 of each. Check them before you confirm.';
+  } else found = docItems(list);
   if(found.problems.length) return { text:'I could not make the ' + kind + ' yet. Please check these and ask again.', lines:found.problems };
   if(!found.items.length) return { text:'Tell me what to put on it, for example: ' + kind + ' 2 bread and 1 milk for Maria.' };
   var c = docCustomer(custName);
@@ -60,6 +66,7 @@ function docSaleDocument(kind, custName, list){
   var name = c.one ? c.one.name : custName.replace(/\b\w/g, function(x){ return x.toUpperCase(); });
   var lines = found.items.map(function(i){ return i.qty + ' x ' + i.desc + ' at ' + fmtMoney(i.unitPrice) + ' = ' + fmtMoney(i.qty * i.unitPrice); });
   lines.push('Total ' + fmtMoney(btItemsTotal(found.items)));
+  if(nNote) lines.unshift(nNote);
   if(kind === 'quote') return { text:'Save this quote for ' + name + '?', lines:lines, confirm:function(){
     var s = docSaveQuote(name, c.one, found.items);
     setTimeout(function(){ closeModal(); setTimeout(function(){ openQuoteView(s.id, s.data); }, 250); }, 300);

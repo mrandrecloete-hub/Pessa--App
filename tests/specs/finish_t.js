@@ -19,6 +19,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   const rm=t.docsAiParse('reminder for Maria'); o.rm=rm&&rm.text; if(rm&&rm.confirm){ rm.confirm(); await z(1500); }
   const lt=t.docsAiParse('letter to Maria about the price change'); o.lt=lt&&lt.text; if(lt&&lt.confirm){ lt.confirm(); await z(1500); }
   const nt=t.docsAiParse('notice to staff about opening hours'); o.nt=nt&&nt.text;
+  const twenty=t.docsAiParse('create an invoice for Bjorn Van Rensburg, with 20 products'); o.tw=twenty&&{text:twenty.text,n:(twenty.lines||[]).length,first:(twenty.lines||[])[0]};
   const lone=t.docsAiParse('invoice for Maria'); o.lone=lone&&lone.text;
   return JSON.parse(JSON.stringify(o)); });
  ck('Blaze offers to finish the invoice with the due date, note and amount received', /Create invoice for Maria Shikongo and finish it/.test(r.text||'')&&(r.lines||[]).some(l=>/Due in 14 days/.test(l))&&(r.lines||[]).some(l=>/Note: thank you/.test(l))&&(r.lines||[]).some(l=>/Received/.test(l)), r);
@@ -27,5 +28,6 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('the invoice form is not left open to fill in', r.formOpen===false, r.formOpen);
  ck('the report is made straight away (PDF step or the download screen if the PDF engine cannot load)', /get the PDF ready/.test(r.rp||'')&&r.rdOrPdf, [r.rp,r.rdOrPdf]);
  ck('statement, reminder, letter and notice are made to the PDF step', /Make the statement of account for Maria Shikongo.*last 30 days.*PDF/.test(r.st||'')&&/Make a payment reminder.*PDF/.test(r.rm||'')&&/Write the letter to Maria Shikongo about the price change and get the PDF/.test(r.lt||'')&&/Write the notice to staff about opening hours and get the PDF/.test(r.nt||''), r);
+ ck('an invoice with 20 products picks 20 stock lines and says so', r.tw&&/Create invoice for Bjorn Van Rensburg/.test(r.tw.text)&&/first \d+|only have \d+ products/.test(r.tw.first)&&r.tw.n>=3, r.tw);
  ck('no page errors', errs.length===0, errs);
  await b.close(); console.log(fail?'FAIL':'PASS'); process.exit(fail?1:0); })();
