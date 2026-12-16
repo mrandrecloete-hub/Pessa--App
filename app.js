@@ -12716,8 +12716,14 @@ function invAddItem(desc, qty, unitPrice, productId){
   InvoiceDraft.items.push({ id:uid(), desc: desc||'', qty: qty!=null?qty:1, unitPrice: unitPrice!=null?unitPrice:0, productId: productId||undefined });
 }
 
-function invStockOptions(selId){
+function invStockMatches(q){
+  q = String(q || '').trim().toLowerCase();
   var list = State.products.slice().sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); });
+  if(!q) return list;
+  return list.filter(function(p){ return String(p.name||'').toLowerCase().indexOf(q) > -1 || String(p.barcode||'').toLowerCase().indexOf(q) > -1 || String(p.sku||'').toLowerCase().indexOf(q) > -1; });
+}
+function invStockOptions(selId, q){
+  var list = invStockMatches(q).concat(selId && q ? State.products.filter(function(p){ return p.id === selId; }) : []).filter(function(p, i, a){ return a.indexOf(p) === i; }).sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); });
   return '<option value="">'+tr('Choose from stock…')+'</option>' + list.map(function(p){
     var st = p.stockQty!=null ? ' · '+p.stockQty+' '+tr('in stock') : '';
     return '<option value="'+esc(p.id)+'"'+(selId===p.id?' selected':'')+'>'+esc(p.name)+', '+fmtMoney(p.sellPrice||0)+st+'</option>';
@@ -12727,7 +12733,7 @@ function invRenderItems(container){
   container.innerHTML = InvoiceDraft.items.map(function(it){
     var amt = (Number(it.qty)||0) * (Number(it.unitPrice)||0);
     return '<div class="card pad" style="margin-bottom:8px;" data-invrow="'+it.id+'">' +
-      (State.products.length ? '<select data-ifstock style="width:100%;margin-bottom:8px;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--text);">'+invStockOptions(it.productId)+'</select>' : '') +
+      (State.products.length ? '<div style="display:flex;gap:6px;margin-bottom:6px;"><input data-ifsearch type="search" autocomplete="off" placeholder="'+esc(tr('Search by name or barcode'))+'" style="flex:1;min-width:0;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--text);"><button class="btn btn-primary" data-ifok type="button" aria-label="'+esc(tr('Use this product'))+'" style="padding:0 14px;font-size:16px;">✓</button></div><select data-ifstock style="width:100%;margin-bottom:8px;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--text);">'+invStockOptions(it.productId)+'</select>' : '') +
       '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">' +
         '<input data-if="desc" placeholder="Item or service" value="'+esc(it.desc)+'" style="flex:1;border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:13.5px;font-weight:600;color:var(--text);">' +
         '<button class="bulk-del" data-ivdel type="button">×</button>' +
@@ -12744,6 +12750,21 @@ function invRenderItems(container){
     var item = InvoiceDraft.items.find(function(r){ return r.id===id; });
     if(!item) return;
     var stockSel = rowEl.querySelector('[data-ifstock]');
+    var searchEl = rowEl.querySelector('[data-ifsearch]'), okBtn = rowEl.querySelector('[data-ifok]');
+    function invPickFromSearch(){
+      var q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+      if(!q){ toast(tr('Type a name or barcode first')); return; }
+      var all = State.products, p = all.find(function(x){ return String(x.barcode||'').toLowerCase() === q; }) || invStockMatches(q)[0];
+      if(!p){ toast(tr('No product found')); return; }
+      stockSel.innerHTML = invStockOptions(p.id, q); stockSel.value = p.id;
+      stockSel.dispatchEvent(new Event('change'));
+      searchEl.value = '';
+    }
+    if(searchEl && stockSel){
+      searchEl.addEventListener('input', function(){ var cur = stockSel.value; stockSel.innerHTML = invStockOptions(cur, searchEl.value); stockSel.value = cur; });
+      searchEl.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); invPickFromSearch(); } });
+    }
+    if(okBtn) okBtn.addEventListener('click', invPickFromSearch);
     if(stockSel) stockSel.addEventListener('change', function(){
       var p = State.products.find(function(x){ return x.id===stockSel.value; });
       if(!p){ item.productId = null; return; }
@@ -20855,7 +20876,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.369';
+var APP_VERSION = '2026.10.370';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21173,6 +21194,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.370', items:['Invoice lines now have a search box and a tick button above the stock list: type a name or barcode, the list narrows, and the tick (or Enter) fills the line with the matching product.'] },
   { v:'2026.10.369', items:['Every document now uses one clean tax invoice style with no Pesa logo: your own logo, business name and details top left, a large title and balance due top right, a dark table header, plain totals and terms. Blaze also finishes statements, payment reminders, letters and notices to the PDF step when you give him the details.'] },
   { v:'2026.10.368', items:['Blaze now finishes invoices: tell him the customer, the items and optionally "due in 14 days", "note: ..." and "paid 50", confirm once, and he saves the invoice with its number, then makes the PDF and opens Download and Send. Reports are made to the PDF step straight away.'] },
   { v:'2026.10.367', items:[
