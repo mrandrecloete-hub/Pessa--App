@@ -4,7 +4,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JS
  await require('./biz_boot.js')(p,{demo:true});
  const q=s=>p.evaluate(s=>{ const x=window.__t.docSmartParse(s); return { text:x.text, lines:x.lines||[], confirm:!!x.confirm }; }, s);
  let r=await q('invoice John for 3 hours consulting at 500'); ck('a priced service becomes an invoice', r.confirm && /1[ ,]?500\.00/.test(r.lines.join(' ')), r);
- r=await q('draftr an invoice for Mary for N$1,500 for website design'); ck('a lump sum with a spelling slip', r.confirm && /Website design/.test(r.lines.join(' ')) && /1[ ,]?500\.00/.test(r.lines.join(' ')), r);
+ r=await q('draftr an invoice for Mary for N$1,500 for website design'); ck('a lump sum with a spelling slip', !r.confirm && /Website design/.test(r.lines.join(' ')) && /1[ ,]?500\.00/.test(r.lines.join(' ')), r);
  r=await q('create a quote for Mary: 5 chairs at N$200 each'); ck('a priced quote', r.confirm && /1[ ,]?000\.00/.test(r.lines.join(' ')), r);
  r=await q('make an invoice for John 2 brown bread and 1 milk'); ck('stock items keep their shop price', r.confirm && /Brown Bread/.test(r.lines.join(' ')), r);
  r=await q('create a delivery note for John 2 bread'); ck('a delivery note is written', /delivery note/.test(r.text), r);

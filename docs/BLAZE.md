@@ -45,16 +45,18 @@ When the owner asks for something to be done (draft an invoice, write or send a 
 |---|---|---|
 | `find_customer(name)` | id, phone, what they owe (at most 3) | no |
 | `find_product(query)` | id, price, stock (the read tool, also in this list) | no |
-| `create_invoice_draft(customer_id, lines[{product_id, qty, price}], note)` | makes a draft: no invoice number is used and nothing is saved | no |
+| `create_invoice_draft(type, customer_id, lines[{product_id, qty, price}], note)` (invoice, quote or delivery note) | makes a draft: no invoice number is used and nothing is saved | no |
 | `update_invoice_draft(draft_id, changes{note, customer_id, lines})` | changes that draft | no |
 | `draft_message(to, text)` | a message draft for a customer (id or phone number) or a staff member | no |
 | `draft_expense(amount, category, note)` | fills in the Expenses form, not saved | no |
+| `draft_form(form, name, phone, price, text, lines)` | fills in a new customer, supplier, product, letter or purchase order form, not saved | no |
 | `send_message(draft_id)` | sends a message draft (staff inbox, or WhatsApp) | **yes** |
 | `record_payment(customer_id, amount)` | records money a customer paid | **yes** |
 | `adjust_stock(product_id, change, reason)` | adds or takes off units | **yes** |
 Rules that never change: Blaze never sends, records money or changes stock on its own. A tool that needs Confirm only returns "waiting for Confirm", and the app shows a Confirm button under the answer that runs it when the owner taps it. Nothing can be deleted. Drafts are kept in memory only (they are gone when the page reloads); the next question carries a short note `(Open drafts: D1 invoice for Maria Nangolo)` so "send it" can name the draft.
 After the answer the app opens the page with the draft filled in (the invoice sheet for an invoice, the Expenses form, the message form for a staff message). A customer message is shown in the answer with its Confirm button, because the send itself is the step.
 The loop stops after 6 steps and each tool result Blaze reads is cut to about 400 characters. The amount check on final answers is unchanged: any N$ amount that no tool returned is flagged.
+The switch "Let Blaze do the drafting first" (Pesa AI settings, off by default) sends drafting requests to Blaze before the built in rules; if Blaze cannot be reached the rules answer. Turn it on only after Blaze is retrained on these tools. Spec: `npm test -- blazefirst`.
 The code is in `tools/blaze.js` (`bzActRun`, `blazeOpenResult`), the loop in `blazeRun` (phone and Blaze computer) and `aiAskServer` (the Supabase function route), the Confirm and open step in `tools/agent.js` (`agentWireActs`). Spec: `npm test -- blazeact`, server rules: `node tests/ai_t.mjs`.
 
 ## Training Blaze on the Pesa tools

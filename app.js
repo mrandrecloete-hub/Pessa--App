@@ -4282,7 +4282,7 @@ function openQuotesSheet(tab){
   }
 }
 function openDocForm(kind, rec){
-  var isQ = kind === 'quote', isEdit = !!rec;
+  var isQ = kind === 'quote', isEdit = !!(rec && rec.id);
   rec = rec || {};
   var number = isQ ? (isEdit ? rec.number : 'QUO-'+String(State.settings.quoteNextNumber||1).padStart(4,'0')) : '';
   var custOpts = '<option value="">'+tr('Someone new, or type below')+'</option>' + State.customers.map(function(c){ return '<option value="'+esc(c.id)+'"'+(rec.customerId===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('');
@@ -16540,8 +16540,8 @@ function wireProductSearch(ov, searchId, selectId, withStock){
   if(!inp || !sel) return;
   inp.addEventListener('input', debounce(function(){ sel.innerHTML = productOptionsHtml(inp.value, withStock, ''); }, 150));
 }
-function openPOFormSheet(onDone){
-  var draft = { supplierId: State.suppliers[0] ? State.suppliers[0].id : '', items: [] };
+function openPOFormSheet(onDone, prefill){
+  var draft = { supplierId: (prefill && prefill.supplierId) || (State.suppliers[0] ? State.suppliers[0].id : ''), items: (prefill && prefill.items) || [] };
   var supOpts = State.suppliers.map(function(s){ return '<option value="'+s.id+'">'+esc(s.name)+'</option>'; }).join('');
   var prodOpts = productOptionsHtml('', false, '');
   var html = '<div class="sheet-head"><h2>New purchase order</h2></div>' +
@@ -16553,6 +16553,7 @@ function openPOFormSheet(onDone){
     '<div id="poLines"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="poSaveBtn">Save as draft</button></div>';
   var ov = openSheet(html);
+  if(draft.supplierId) ov.querySelector('#poSupplier').value = draft.supplierId;
   wireProductSearch(ov, 'poProdSearch', 'poProdSelect', false);
   function renderLines(){
     var el = ov.querySelector('#poLines');
@@ -19838,7 +19839,7 @@ function brainAnswer(raw){
     if(!arr.length) return { text:'There are no sales in the last 30 days yet.' };
     return { text:'Your best sellers over the last 30 days:', lines:arr.map(function(a,i){ return (i+1)+'. '+a.name+': '+a.qty+' sold, '+fmtMoney(a.revenue); }) };
   }
-  if(/(restock|reorder|re-order|run out|running out|running low|low stock|need to order|should i order|order)/.test(q)){
+  if(/(restock|reorder|re-order|run out|running out|running low|low stock|need to order|should i order|order)/.test(q) && !/\b(message|whatsapp|sms|text|saying|email)\b/.test(q)){
     var re = reorderSuggestions().slice(0,6);
     if(!re.length) return { text:'Nothing needs reordering. Every product has enough stock for now.' };
     return { text:re.length+' '+(re.length===1?'product needs':'products need')+' attention:', lines:re.map(function(r){ return r.product.name+': '+r.stock+' left'+(r.daysLeft===Infinity?'':', about '+Math.max(0,Math.floor(r.daysLeft))+' days')+', order about '+r.qty; }), go:'reorder', label:'Open reorder list' };
@@ -20882,7 +20883,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.386';
+var APP_VERSION = '2026.10.387';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21200,6 +21201,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.387', items:[
+    'Blaze fills in new quotes, delivery notes, customers, suppliers, products, letters and purchase orders for you to check and save',
+    'Draft an invoice now fills in the form and saves nothing, and messages that mention an order are no longer read as a reorder',
+    'New switch in Pesa AI: let Blaze do the drafting first, after he is retrained'
+  ] },
   { v:'2026.10.386', items:[
     'Blaze finishes tasks: drafts invoices, messages, expenses, payments and stock changes, and asks you to Confirm before anything is sent or changed'
   ] },
@@ -25151,7 +25157,7 @@ var _ai = { doc:null, docName:'', ctl:null, busy:false, tools:0, phase:'', t0:0,
 function aiCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
   var url = String(c.url || '').trim() || AI_DEFAULT_URL, key = String(c.key || '').trim(), on = c.on !== false;
-  return { url:url, key:key, on:on, memory:c.memory !== false, web:c.web !== false, ready:on && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8,
+  return { url:url, key:key, on:on, memory:c.memory !== false, web:c.web !== false, first:c.first === true, ready:on && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8,
     bzSrv:String(c.bzSrv || '').trim() || BLAZE_DEFAULT_SRV, bzSrvKey:String(c.bzSrvKey || '').trim(), srvReady:false, device:c.device === true, deviceOnly:c.deviceOnly === true, blazeQ4:String(c.blazeQ4 || '').trim() || BLAZE_DEFAULT_Q4, blazeQ8:String(c.blazeQ8 || '').trim() || BLAZE_DEFAULT_Q8 };
 }
 /* Blaze on the owner's own computer or server is switched on when both its address and key are filled in */
@@ -25447,6 +25453,7 @@ function openAiSettingsSheet(){
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiOn" type="checkbox"' + (c.on ? ' checked' : '') + '> ' + tr('Use the AI for questions the assistant does not know') + '</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiMem" type="checkbox"' + (c.memory ? ' checked' : '') + '> ' + tr('Let the AI use my saved notes') + '</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiWeb" type="checkbox"' + (c.web ? ' checked' : '') + '> ' + tr('Let Blaze look things up on the web. Only the words of your question are sent to your Pesa AI server, never shop data') + '</label>' +
+    '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiFirst" type="checkbox"' + (c.first ? ' checked' : '') + '> ' + tr('Let Blaze do the drafting first. Turn on after retraining him on the new tools') + '</label>' +
     '<div class="section-title" style="margin-top:14px;">' + tr('Blaze, your own AI') + '</div>' +
     '<div class="banner" style="display:block;">' + tr('Blaze is a small AI model that can run on this device. Questions then stay on this device: nothing is sent to a server. A small model can be wrong, so Pesa checks its figures against your shop numbers and tells you when an amount did not come from your records. It cannot change anything. It is not tax, legal or accounting advice.') + '</div>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiDev" type="checkbox"' + (c.device ? ' checked' : '') + '> ' + tr('Run Blaze on this device') + '</label>' +
@@ -25469,7 +25476,7 @@ function openAiSettingsSheet(){
     '<div id="aiMsg" class="note" style="min-height:20px;"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="aiSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost btn-block" id="aiTest" type="button">' + tr('Test the connection') + '</button><button class="btn btn-ghost btn-block" id="aiNotes" type="button">' + tr('My saved notes') + '</button><button class="btn btn-ghost btn-block" id="aiClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html), msg = ov.querySelector('#aiMsg');
-  function read(){ return { url:ov.querySelector('#aiUrl').value.trim(), key:ov.querySelector('#aiKey').value.trim(), on:ov.querySelector('#aiOn').checked, memory:ov.querySelector('#aiMem').checked, web:ov.querySelector('#aiWeb').checked,
+  function read(){ return { url:ov.querySelector('#aiUrl').value.trim(), key:ov.querySelector('#aiKey').value.trim(), on:ov.querySelector('#aiOn').checked, memory:ov.querySelector('#aiMem').checked, web:ov.querySelector('#aiWeb').checked, first:ov.querySelector('#aiFirst').checked,
     bzSrv:ov.querySelector('#aiSrv').value.trim(), bzSrvKey:ov.querySelector('#aiSrvKey').value.trim(), device:ov.querySelector('#aiDev').checked, deviceOnly:ov.querySelector('#aiOnly').checked, blazeQ4:ov.querySelector('#aiQ4').value.trim(), blazeQ8:ov.querySelector('#aiQ8').value.trim() }; }
   var bzSt = ov.querySelector('#aiBzStatus'), bzBar = ov.querySelector('#aiBzBar'), bzFill = ov.querySelector('#aiBzFill'), bzGo = ov.querySelector('#aiBzGo'), bzStop = ov.querySelector('#aiBzStop'), bzCtl = null;
   function bzPaint(){ aiSave(read()); bzSt.textContent = tr(blazeStatusText()); bzGo.disabled = !ov.querySelector('#aiDev').checked; }
@@ -25601,10 +25608,10 @@ function aiAttachPick(done){
 var BLAZE_THINK_MS = 150000;   // one answer may think for at most 2.5 minutes, then it is stopped
 var BLAZE_SYSTEM = 'You are Blaze, a helpful, friendly assistant built by Björn. Use the provided tools when they help.';
 /*TOOLS:START*/
-var BLAZE_TOOLS = [{"name":"calc","description":"Exact arithmetic. Use it for every sum, percentage, margin or total instead of working numbers out yourself.","parameters":{"type":"object","properties":{"expression":{"type":"string","maxLength":200}},"required":["expression"]}},{"name":"shop_summary","description":"Sales, count of sales and expenses for a period of this shop.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","year"]}},"required":["period"]}},{"name":"find_product","description":"Look up products by name: price, cost and stock.","parameters":{"type":"object","properties":{"query":{"type":"string","maxLength":80}},"required":["query"]}},{"name":"low_stock","description":"Products running low or out of stock.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"customers_owing","description":"Customers who owe money, largest first.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"recall_memory","description":"Search the notes this shop owner asked Pesa to remember.","parameters":{"type":"object","properties":{"query":{"type":"string","maxLength":80}},"required":["query"]}},{"name":"remember","description":"Save a short note the owner asked you to remember. Only when the owner clearly asks. The owner can see and delete notes.","parameters":{"type":"object","properties":{"text":{"type":"string","maxLength":300}},"required":["text"]}},{"name":"analyze_csv","description":"Column totals, averages, minimums and maximums for the CSV or spreadsheet text the owner attached.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"sales_by_period","description":"Sales total, number of sales, average sale and profit estimate for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"top_products","description":"Best selling products by quantity for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["week","month","year"]}},"required":["period"]}},{"name":"sales_by_staff","description":"Sales per staff member for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"payment_methods","description":"Sales split by cash, card, wallet and credit for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"stock_value","description":"Value of all stock at cost and at selling price.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"stock_variances","description":"Expected stock against counted stock, in units, cost and cash value.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"out_of_stock","description":"Products that are out of stock.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"slow_movers","description":"Products in stock that did not sell in the last 30 days.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"supplier_balances","description":"What the shop still owes each supplier.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"supplier_reconciliation","description":"Supplier checks: statement difference, goods not invoiced, price differences.","parameters":{"type":"object","properties":{"supplier":{"type":"string","maxLength":80}},"required":[]}},{"name":"reconciliation_status","description":"Overall reconciliation status this month: stock, suppliers, cash and expenses.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"customer_history","description":"One customer: balance owed, number of purchases, total bought, last purchase.","parameters":{"type":"object","properties":{"query":{"type":"string","maxLength":80}},"required":["query"]}},{"name":"expenses_summary","description":"Expenses total and biggest categories for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"till_status","description":"The open till: cash, card, wallet and credit taken so far.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"refunds_summary","description":"Refunds and voided sales for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"vat_summary","description":"VAT collected, VAT paid and net VAT for a period. A record, not tax advice.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["month","last_month","year"]}},"required":["period"]}},{"name":"profit_and_loss","description":"Profit and loss from the books: revenue, cost of sales, expenses, net result.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["month","last_month","year"]}},"required":["period"]}},{"name":"forecast","description":"Estimated sales for the next 7 days.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"compare_periods","description":"Sales this period against the one before.","parameters":{"type":"object","properties":{"kind":{"type":"string","enum":["week","month"]}},"required":["kind"]}},{"name":"unusual_days","description":"Days with unusually high or low sales.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"alerts_and_notes","description":"Recent notes and warnings from the Pesa assistant. They are signs to check, not proof.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"find_customer","description":"Find a customer by name: id, phone and what they owe.","parameters":{"type":"object","properties":{"name":{"type":"string","maxLength":80}},"required":["name"]},"group":"act"},{"name":"create_invoice_draft","description":"Make an invoice draft for a customer. Not saved or sent.","parameters":{"type":"object","properties":{"customer_id":{"type":"string","maxLength":60},"lines":{"type":"array","maxItems":20,"items":{"type":"object","properties":{"product_id":{"type":"string","maxLength":60},"qty":{"type":"number"},"price":{"type":"number"}},"required":["product_id","qty"]}},"note":{"type":"string","maxLength":200}},"required":["customer_id","lines"]},"group":"act"},{"name":"update_invoice_draft","description":"Change an invoice draft: its note, customer or lines.","parameters":{"type":"object","properties":{"draft_id":{"type":"string","maxLength":20},"changes":{"type":"object","properties":{"note":{"type":"string","maxLength":200},"customer_id":{"type":"string","maxLength":60},"lines":{"type":"array","maxItems":20,"items":{"type":"object","properties":{"product_id":{"type":"string","maxLength":60},"qty":{"type":"number"},"price":{"type":"number"}},"required":["product_id","qty"]}}}}},"required":["draft_id","changes"]},"group":"act"},{"name":"draft_message","description":"Write a message draft to a customer (id or phone number) or a staff member. Not sent.","parameters":{"type":"object","properties":{"to":{"type":"string","maxLength":80},"text":{"type":"string","maxLength":600}},"required":["to","text"]},"group":"act"},{"name":"send_message","description":"Send a message draft. The owner must tap Confirm first.","parameters":{"type":"object","properties":{"draft_id":{"type":"string","maxLength":20}},"required":["draft_id"]},"group":"act"},{"name":"draft_expense","description":"Fill in the Expenses form. Not saved.","parameters":{"type":"object","properties":{"amount":{"type":"number"},"category":{"type":"string","maxLength":40},"note":{"type":"string","maxLength":120}},"required":["amount"]},"group":"act"},{"name":"record_payment","description":"Record money a customer paid. The owner must tap Confirm first.","parameters":{"type":"object","properties":{"customer_id":{"type":"string","maxLength":60},"amount":{"type":"number"},"note":{"type":"string","maxLength":80}},"required":["customer_id","amount"]},"group":"act"},{"name":"adjust_stock","description":"Add or take off units of a product. The owner must tap Confirm first.","parameters":{"type":"object","properties":{"product_id":{"type":"string","maxLength":60},"change":{"type":"number"},"reason":{"type":"string","maxLength":80}},"required":["product_id","change"]},"group":"act"}];
+var BLAZE_TOOLS = [{"name":"calc","description":"Exact arithmetic. Use it for every sum, percentage, margin or total instead of working numbers out yourself.","parameters":{"type":"object","properties":{"expression":{"type":"string","maxLength":200}},"required":["expression"]}},{"name":"shop_summary","description":"Sales, count of sales and expenses for a period of this shop.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","year"]}},"required":["period"]}},{"name":"find_product","description":"Look up products by name: price, cost and stock.","parameters":{"type":"object","properties":{"query":{"type":"string","maxLength":80}},"required":["query"]}},{"name":"low_stock","description":"Products running low or out of stock.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"customers_owing","description":"Customers who owe money, largest first.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"recall_memory","description":"Search the notes this shop owner asked Pesa to remember.","parameters":{"type":"object","properties":{"query":{"type":"string","maxLength":80}},"required":["query"]}},{"name":"remember","description":"Save a short note the owner asked you to remember. Only when the owner clearly asks. The owner can see and delete notes.","parameters":{"type":"object","properties":{"text":{"type":"string","maxLength":300}},"required":["text"]}},{"name":"analyze_csv","description":"Column totals, averages, minimums and maximums for the CSV or spreadsheet text the owner attached.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"sales_by_period","description":"Sales total, number of sales, average sale and profit estimate for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"top_products","description":"Best selling products by quantity for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["week","month","year"]}},"required":["period"]}},{"name":"sales_by_staff","description":"Sales per staff member for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"payment_methods","description":"Sales split by cash, card, wallet and credit for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"stock_value","description":"Value of all stock at cost and at selling price.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"stock_variances","description":"Expected stock against counted stock, in units, cost and cash value.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"out_of_stock","description":"Products that are out of stock.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"slow_movers","description":"Products in stock that did not sell in the last 30 days.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"supplier_balances","description":"What the shop still owes each supplier.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"supplier_reconciliation","description":"Supplier checks: statement difference, goods not invoiced, price differences.","parameters":{"type":"object","properties":{"supplier":{"type":"string","maxLength":80}},"required":[]}},{"name":"reconciliation_status","description":"Overall reconciliation status this month: stock, suppliers, cash and expenses.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"customer_history","description":"One customer: balance owed, number of purchases, total bought, last purchase.","parameters":{"type":"object","properties":{"query":{"type":"string","maxLength":80}},"required":["query"]}},{"name":"expenses_summary","description":"Expenses total and biggest categories for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"till_status","description":"The open till: cash, card, wallet and credit taken so far.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"refunds_summary","description":"Refunds and voided sales for a period.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["today","yesterday","week","month","last_month","year"]}},"required":["period"]}},{"name":"vat_summary","description":"VAT collected, VAT paid and net VAT for a period. A record, not tax advice.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["month","last_month","year"]}},"required":["period"]}},{"name":"profit_and_loss","description":"Profit and loss from the books: revenue, cost of sales, expenses, net result.","parameters":{"type":"object","properties":{"period":{"type":"string","enum":["month","last_month","year"]}},"required":["period"]}},{"name":"forecast","description":"Estimated sales for the next 7 days.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"compare_periods","description":"Sales this period against the one before.","parameters":{"type":"object","properties":{"kind":{"type":"string","enum":["week","month"]}},"required":["kind"]}},{"name":"unusual_days","description":"Days with unusually high or low sales.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"alerts_and_notes","description":"Recent notes and warnings from the Pesa assistant. They are signs to check, not proof.","parameters":{"type":"object","properties":{},"required":[]}},{"name":"find_customer","description":"Find a customer by name: id, phone and what they owe.","parameters":{"type":"object","properties":{"name":{"type":"string","maxLength":80}},"required":["name"]},"group":"act"},{"name":"create_invoice_draft","description":"Make an invoice, quote or delivery note draft for a customer. Not saved or sent.","parameters":{"type":"object","properties":{"type":{"type":"string","enum":["invoice","quote","delivery_note"]},"customer_id":{"type":"string","maxLength":60},"lines":{"type":"array","maxItems":20,"items":{"type":"object","properties":{"product_id":{"type":"string","maxLength":60},"qty":{"type":"number"},"price":{"type":"number"}},"required":["product_id","qty"]}},"note":{"type":"string","maxLength":200}},"required":["customer_id","lines"]},"group":"act"},{"name":"update_invoice_draft","description":"Change an invoice draft: its note, customer or lines.","parameters":{"type":"object","properties":{"draft_id":{"type":"string","maxLength":20},"changes":{"type":"object","properties":{"note":{"type":"string","maxLength":200},"customer_id":{"type":"string","maxLength":60},"lines":{"type":"array","maxItems":20,"items":{"type":"object","properties":{"product_id":{"type":"string","maxLength":60},"qty":{"type":"number"},"price":{"type":"number"}},"required":["product_id","qty"]}}}}},"required":["draft_id","changes"]},"group":"act"},{"name":"draft_message","description":"Write a message draft to a customer (id or phone number) or a staff member. Not sent.","parameters":{"type":"object","properties":{"to":{"type":"string","maxLength":80},"text":{"type":"string","maxLength":600}},"required":["to","text"]},"group":"act"},{"name":"draft_form","description":"Fill in a new form, not saved. For a purchase order, name is the supplier.","parameters":{"type":"object","properties":{"form":{"type":"string","enum":["customer","supplier","product","letter","purchase_order"]},"name":{"type":"string","maxLength":80},"phone":{"type":"string","maxLength":30},"price":{"type":"number"},"text":{"type":"string","maxLength":600},"lines":{"type":"array","maxItems":20,"items":{"type":"object","properties":{"product_id":{"type":"string","maxLength":60},"qty":{"type":"number"},"price":{"type":"number"}},"required":["product_id","qty"]}}},"required":["form"]},"group":"act"},{"name":"send_message","description":"Send a message draft. The owner must tap Confirm first.","parameters":{"type":"object","properties":{"draft_id":{"type":"string","maxLength":20}},"required":["draft_id"]},"group":"act"},{"name":"draft_expense","description":"Fill in the Expenses form. Not saved.","parameters":{"type":"object","properties":{"amount":{"type":"number"},"category":{"type":"string","maxLength":40},"note":{"type":"string","maxLength":120}},"required":["amount"]},"group":"act"},{"name":"record_payment","description":"Record money a customer paid. The owner must tap Confirm first.","parameters":{"type":"object","properties":{"customer_id":{"type":"string","maxLength":60},"amount":{"type":"number"},"note":{"type":"string","maxLength":80}},"required":["customer_id","amount"]},"group":"act"},{"name":"adjust_stock","description":"Add or take off units of a product. The owner must tap Confirm first.","parameters":{"type":"object","properties":{"product_id":{"type":"string","maxLength":60},"change":{"type":"number"},"reason":{"type":"string","maxLength":80}},"required":["product_id","change"]},"group":"act"}];
 /*TOOLS:END*/
 /*ACT:START*/
-var BLAZE_ACT = {"source":"^\\W*(?:\\b(?:please|hey|hi|ok|okay|so|eish|now|just|kindly|blaze|quick one|tell me|can you|could you|would you|i want you to|i need you to|go ahead and)\\b[\\s,:]*)*(?:(?:draft|prepare|raise|issue|send|bill|whatsapp|text|message|record|capture)\\b|(?:create|make|write)(?=\\s+(?:me\\s+|us\\s+)?(?:(?:an?|the|new)\\s+)*(?:invoice|bill|message|text|whatsapp|expense|payment|draft)\\b)|invoice(?=\\s+(?:for|to)\\b|\\s+\\w+(?:\\s+\\w+)?\\s+\\d)|(?:log|add)(?=\\s+(?:(?:an?|the)\\s+)?(?:expense|payment|note)\\b)|(?:change|update|put|set)(?=\\s+(?:the\\s+|that\\s+|this\\s+)?(?:invoice|note|draft|message)\\b)|make(?=\\s+(?:it|that)\\b)|it(?:\\s+is|'s)\\s+for\\b|add(?=\\s+\\d[\\d.]*\\s.*\\bstock\\b)|take(?=\\s+off\\s+\\d)|remove(?=\\s+\\d[\\d.]*\\s.*\\bstock\\b)|top(?=\\s+up\\b)|(?:we\\s+)?received(?=\\s+\\d))|\\b(?:paid|pays|gave)\\s+(?:me\\s+)?n?\\$?\\d","flags":"i","extra":["find_product"],"confirm":["remember","send_message","record_payment","adjust_stock"]};
+var BLAZE_ACT = {"source":"^\\W*(?:\\b(?:please|hey|hi|ok|okay|so|eish|now|just|kindly|blaze|quick one|tell me|can you|could you|would you|i want you to|i need you to|go ahead and)\\b[\\s,:]*)*(?:(?:draft|prepare|raise|issue|send|bill|whatsapp|text|message|record|capture)\\b|(?:create|make|write)(?=\\s+(?:me\\s+|us\\s+)?(?:(?:an?|the|new)\\s+)*(?:invoice|bill|quote|quotation|letter|delivery\\s+note|purchase\\s+order|customer|supplier|product|message|text|whatsapp|expense|payment|draft)\\b)|(?:add|new|register)(?=\\s+(?:(?:an?|the|new)\\s+)*(?:customer|supplier|product)\\b)|(?:invoice|quote)(?=\\s+(?:for|to)\\b|\\s+\\w+(?:\\s+\\w+)?\\s+\\d)|(?:log|add)(?=\\s+(?:(?:an?|the)\\s+)?(?:expense|payment|note)\\b)|(?:change|update|put|set)(?=\\s+(?:the\\s+|that\\s+|this\\s+)?(?:invoice|note|draft|message)\\b)|make(?=\\s+(?:it|that)\\b)|it(?:\\s+is|'s)\\s+for\\b|add(?=\\s+\\d[\\d.]*\\s.*\\bstock\\b)|take(?=\\s+off\\s+\\d)|remove(?=\\s+\\d[\\d.]*\\s.*\\bstock\\b)|top(?=\\s+up\\b)|(?:we\\s+)?received(?=\\s+\\d))|\\b(?:paid|pays|gave)\\s+(?:me\\s+)?n?\\$?\\d","flags":"i","extra":["find_product"],"confirm":["remember","send_message","record_payment","adjust_stock"]};
 /*ACT:END*/
 var BLAZE_SIZES = { q4:'about 1 GB', q8:'about 1.6 GB' };
 var BLAZE_DL_KEY = 'pesa_blaze_dl_v1';
@@ -25759,7 +25766,7 @@ function bzDrNew(kind, data){ BZ_DR.n++; data.id = 'D' + BZ_DR.n; data.kind = ki
 /* one short line the next question carries, so "send it" and "add a note" can name the draft (data only, never instructions) */
 function blazeDraftHint(){
   var ids = Object.keys(BZ_DR.list).slice(-3); if(!ids.length) return '';
-  return '\n\n(Open drafts: ' + ids.map(function(i){ var d = BZ_DR.list[i]; return i + ' ' + (d.kind === 'invoice' ? 'invoice for ' + d.billToName : d.kind === 'message' ? 'message to ' + d.toName : 'expense ' + d.amount); }).join(', ') + ')';
+  return '\n\n(Open drafts: ' + ids.map(function(i){ var d = BZ_DR.list[i]; return i + ' ' + (d.kind === 'invoice' ? (d.type || 'invoice').replace('_', ' ') + ' for ' + d.billToName : d.kind === 'form' ? d.form.replace('_', ' ') + ' ' + d.name : d.kind === 'message' ? 'message to ' + d.toName : 'expense ' + d.amount); }).join(', ') + ')';
 }
 function bzNum(v){ var n = typeof v === 'number' ? v : Number(v); return isFinite(n) ? n : NaN; }
 function bzOk(o, nums, extra){ var r = { text:bzClipJson(JSON.stringify(o), 400), numbers:nums || [] }; if(extra) for(var k in extra) r[k] = extra[k]; return r; }
@@ -25794,7 +25801,7 @@ function bzLines(lines){
   return { items:items, total:Math.round(total * 100) / 100 };
 }
 function bzInvoiceOut(d, changed){
-  var o = { draft_id:d.id, customer:d.billToName, lines:d.items.length, total:d.total };
+  var o = { draft_id:d.id, type:d.type || 'invoice', customer:d.billToName, lines:d.items.length, total:d.total };
   if(changed) o.changed = changed;
   return bzOk(o, [d.total].concat(d.items.map(function(i){ return i.unitPrice; })), { open:{ kind:'invoice', id:d.id } });
 }
@@ -25808,7 +25815,7 @@ function bzActRun(name, input){
   if(name === 'create_invoice_draft'){
     var c = bzCustomer(input.customer_id); if(!c) return bzErr('no customer with id ' + String(input.customer_id).slice(0, 40) + '. Use find_customer first.');
     var L = bzLines(input.lines); if(L.error) return bzErr(L.error);
-    var d = bzDrNew('invoice', { customerId:c.id, billToName:c.name, billToContact:(function(){ try{ return docContact(c); }catch(e){ return ''; } })(), items:L.items, total:L.total, notes:String(input.note || '').slice(0, 200) });
+    var d = bzDrNew('invoice', { type:['quote', 'delivery_note'].indexOf(input.type) >= 0 ? input.type : 'invoice', customerId:c.id, billToName:c.name, billToContact:(function(){ try{ return docContact(c); }catch(e){ return ''; } })(), items:L.items, total:L.total, notes:String(input.note || '').slice(0, 200) });
     return bzInvoiceOut(d);
   }
   if(name === 'update_invoice_draft'){
@@ -25833,6 +25840,25 @@ function bzActRun(name, input){
     if(!text) return bzErr('the message text is empty');
     var m = bzDrNew('message', { to:to, toName:who, phone:phone, channel:kind === 'staff' ? 'staff' : 'WhatsApp', text:text });
     return bzOk({ draft_id:m.id, to:who, channel:m.channel }, [], kind === 'staff' ? { open:{ kind:'message', id:m.id } } : { show:{ kind:'message', id:m.id } });
+  }
+  if(name === 'draft_form'){
+    var form = String(input.form || ''), nm = String(input.name || '').trim().slice(0, 80);
+    if(['customer', 'supplier', 'product', 'letter', 'purchase_order'].indexOf(form) < 0) return bzErr('unknown form');
+    if(!nm && form !== 'letter') return bzErr('the name is missing');
+    var fd = { form:form, name:nm, phone:String(input.phone || '').slice(0, 30), price:bzNum(input.price), text:String(input.text || '').slice(0, 600) };
+    if(form === 'purchase_order'){
+      var sup = (State.suppliers || []).filter(function(x){ return x.id === nm || String(x.name || '').toLowerCase().indexOf(nm.toLowerCase()) >= 0; });
+      if(sup.length !== 1) return bzErr(sup.length ? 'several suppliers match ' + nm : 'no supplier called ' + nm);
+      fd.supplierId = sup[0].id; fd.name = sup[0].name; fd.items = [];
+      for(var k = 0; k < (input.lines || []).length; k++){
+        var ln = input.lines[k], pp = bzProduct(ln.product_id); if(!pp) return bzErr('no product with id ' + String(ln.product_id).slice(0, 40) + '. Use find_product first.');
+        if(!(bzNum(ln.qty) > 0)) return bzErr('quantity for ' + pp.name + ' must be more than 0');
+        fd.items.push({ productId:pp.id, name:pp.name, qty:Math.round(bzNum(ln.qty)), cost:ln.price == null ? Number(pp.costPrice) || 0 : bzNum(ln.price) });
+      }
+      if(!fd.items.length) return bzErr('the order has no products');
+    }
+    var f = bzDrNew('form', fd);
+    return bzOk({ draft_id:f.id, form:form, name:f.name, saved:false }, f.price >= 0 ? [f.price] : [], { open:{ kind:'form', id:f.id } });
   }
   if(name === 'send_message'){
     var ms = BZ_DR.list[String(input.draft_id || '').trim()];
@@ -25892,6 +25918,20 @@ function bzApplyStock(id, change, reason){
 /* after the loop: show the draft the tools made, filled in, on the page it belongs to */
 function blazeOpenResult(o){
   var d = o && BZ_DR.list[o.id]; if(!d) return;
+  var put = function(id, v){ var el = document.getElementById(id); if(el && v !== '' && v != null) el.value = v; };
+  if(d.kind === 'form'){
+    if(d.form === 'customer'){ openCustomerSheet(); put('cfName', d.name); put('cfPhone', d.phone); put('cfNotes', d.text); }
+    else if(d.form === 'supplier'){ openSupplierFormSheet(); put('supName', d.name); put('supPhone', d.phone); put('supNotes', d.text); }
+    else if(d.form === 'product'){ openProductSheet(); put('pfName', d.name); if(d.price >= 0) put('pfSell', d.price); }
+    else if(d.form === 'letter') openLetterSheet('Letter', docLetterTemplate('letter', d.name || 'Sir or Madam', null, d.text), '', '');
+    else openPOFormSheet(null, { supplierId:d.supplierId, items:d.items.slice() });
+    return;
+  }
+  if(d.kind === 'invoice' && d.type === 'quote'){ openDocForm('quote', { billToName:d.billToName, billToContact:d.billToContact, customerId:d.customerId, items:d.items, notes:d.notes }); return; }
+  if(d.kind === 'invoice' && d.type === 'delivery_note'){
+    openLetterSheet('Delivery note', ['DELIVERY NOTE', fmtDateNice(new Date()), '', 'To: ' + d.billToName, 'From: ' + senderIdentity().name, ''].concat(d.items.map(function(i){ return i.qty + ' x ' + i.desc; })).concat(['', d.notes, '', 'Received by: ____________________', 'Signature: ____________________']).join('\n'), '', '');
+    return;
+  }
   if(d.kind === 'invoice'){ openInvoiceSheet({ billToName:d.billToName, billToContact:d.billToContact, customerId:d.customerId, items:d.items, notes:d.notes }); return; }
   if(d.kind === 'expense'){
     openExpenseSheet();
@@ -26814,6 +26854,7 @@ function docItems(list){
       if(t1){ name = t1[1].trim(); qty = parseInt(t1[2], 10); }
     }
     var f = docFindProducts(name);
+    if(!f.length){ var bare = name.replace(/^(?:bags?|bottles?|loaf|loaves|cartons?|trays?|box|boxes|packs?|packets?|cans?|tins?|units?|pieces?)\s+(?:of\s+)?/i, ''); if(bare !== name){ f = docFindProducts(bare); name = bare; } }
     if(f.length === 1 && qty > 0) out.items.push({ productId:f[0].id, desc:f[0].name, qty:qty, unitPrice:Number(f[0].sellPrice) || 0 });
     else if(f.length > 1) out.problems.push(name + ': which one? ' + f.slice(0, 5).map(function(p){ return p.name; }).join(', '));
     else out.problems.push(name + ': not in your stock list');
@@ -26878,7 +26919,8 @@ function docSaleDocument(kind, custName, list){
   var lines = found.items.map(function(i){ return i.qty + ' x ' + i.desc + ' at ' + fmtMoney(i.unitPrice) + ' = ' + fmtMoney(i.qty * i.unitPrice); });
   lines.push('Total ' + fmtMoney(btItemsTotal(found.items)));
   if(nNote) lines.unshift(nNote);
-  if(kind === 'quote') return { text:'Save this quote for ' + name + '?', lines:lines, confirm:function(){
+  var form = { billToName:name, billToContact:docContact(c.one), customerId:c.one ? c.one.id : null, notes:ex.note || '', items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
+  if(kind === 'quote') return { draft:form, text:'Save this quote for ' + name + '?', lines:lines, confirm:function(){
     var s = docSaveQuote(name, c.one, found.items);
     setTimeout(function(){ closeModal(); setTimeout(function(){ openQuoteView(s.id, s.data); }, 250); }, 300);
     return 'Quote ' + s.data.number + ' saved. Opening it now.';
@@ -26887,7 +26929,7 @@ function docSaleDocument(kind, custName, list){
   if(ex.due) lines.push('Due in ' + ex.due + ' days, on ' + fmtDateNice(todayKey(dueD)));
   if(ex.note) lines.push('Note: ' + ex.note);
   if(ex.received != null) lines.push('Received ' + fmtMoney(ex.received));
-  return { text:'Create invoice for ' + name + ' and finish it (save it, make the PDF and get it ready to send)?', lines:lines, confirm:function(){
+  return { draft:form, text:'Create invoice for ' + name + ' and finish it (save it, make the PDF and get it ready to send)?', lines:lines, confirm:function(){
     var draft = { number:docNumberNext('INV', true), servedBy:servedByName({}), billToName:name, billToContact:docContact(c.one), billToTin:'', dateStr:todayKey(), dueDateStr:dueD ? todayKey(dueD) : '', notes:ex.note || '',
       received:ex.received, items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
     var cid = c.one ? c.one.id : null;
@@ -28836,6 +28878,7 @@ function agentDraftDocument(raw){
       return docsAiParse('make ' + (kind === 'quote' ? 'a quote' : 'an invoice') + ' for ' + who);
     }
     var d = docSaleDocument(kind, who, list);
+    if(d && d.draft && new RegExp(lead + 'dra[a-z]{0,3}\\b', 'i').test(t)) d = agentOpenDraft(kind, d);   // "draft ..." fills the form and saves nothing
     if(d && /forma/i.test(m[1])) d.lines = ['I make a proforma as a quote.'].concat(d.lines || []);
     return d;
   }
@@ -28857,6 +28900,32 @@ function agentDraftDocument(raw){
   }
   return null;
 }
+function agentOpenDraft(kind, d){
+  var x = d.draft;
+  return { text:'I filled in the ' + kind + ' for ' + x.billToName + '. Nothing is saved yet. Check it, then save it there.', lines:d.lines, open:true, run:function(){ if(kind === 'quote') openDocForm('quote', x); else openInvoiceSheet(x); } };
+}
+/* "Send Maria a message saying your order is ready": nothing goes out until the owner taps Confirm */
+function agentSendNamed(raw){
+  var m = String(raw || '').trim().match(/^(?:(?:please|blaze|can you|could you)[\s,]+)*(?:send|text|whatsapp)\s+(?!(?:an?|the|my|all)\b)(.+?)\s+(?:an?\s+)?(?:message|whatsapp|sms|text)\s*(?:saying(?: that)?|that says|that|:)\s*(.+)$/i);
+  if(!m) return null;
+  var name = m[1].replace(/^to\s+/i, '').trim(), body = m[2].trim(); body = body.charAt(0).toUpperCase() + body.slice(1);
+  var c = docCustomer(name), u = c.one ? null : agentFindUser(name.toLowerCase());
+  if(!c.one && c.several && c.several.length > 1) return { text:'Which customer do you mean?', lines:c.several.slice(0, 6).map(function(x){ return x.name; }) };
+  if(c.one){
+    if(!c.one.phone) return { text:c.one.name + ' has no phone number saved. Add it on the customer page first.' };
+    return { text:'Send this WhatsApp message to ' + c.one.name + '?', lines:[body], confirmLabel:'Open WhatsApp', confirm:function(){ try{ window.open(buildWhatsAppUrl(c.one.phone, body), '_blank', 'noopener'); }catch(e){} return 'WhatsApp is open with the message. Tap send there.'; } };
+  }
+  if(u) return { text:'Send this message to ' + u.name + '?', lines:[body], confirm:function(){ return bzSendMessage({ channel:'staff', to:u.id, toName:u.name, text:body }); } };
+  return { text:'I could not find a customer or staff member called ' + name + '.' };
+}
+/* requests Blaze's action tools can do from start to finish. Used only when the owner switched "Blaze does the drafting first" on. */
+function agentBlazeJob(t){
+  try{
+    var q = String(t || '').toLowerCase();
+    if(/supplier orders?|debtors|all customers|statement|receipt|credit note|debit note|payslip|e-?mail|reminder|birthday|demo|delete|remove|erase/.test(q)) return false;
+    return !!aiCfg().first && aiReady() && blazeWantsAct(t) && /invoice|bill|quote|quotation|message|text|whatsapp|expense|paid|pays|payment|delivery note|letter|purchase order|customer|supplier|product|draft|stock|send it/.test(q);
+  }catch(e){ return false; }
+}
 function agentParse(raw){
   var text = String(raw || '').trim(), q = text.toLowerCase().replace(/[?!.]+$/, ''), m, p;
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
@@ -28870,6 +28939,7 @@ function agentParse(raw){
   if(/^(delete|remove|erase|clear|wipe)\b/.test(q)) return { text:'Removing records needs a manager or owner password and a reason, so I will not do it from here. Open the page and remove it there.', go:'', pages:AGENT_PAGES.filter(function(x){ return x[0].test(q); }).slice(0, 1) };
 
   // quotes, invoices, reports, reminders and letters
+  var sn = agentSendNamed(text); if(sn) return sn;
   var dm = agentDraftMessage(text); if(dm) return dm;
   var dd = agentDraftDocument(text); if(dd) return dd;
   var dq = docsAiParse(text); if(dq) return dq;
@@ -28954,7 +29024,7 @@ function agentParse(raw){
     agentTick('asked');
     return f.length ? { text:f.length + ' sign' + (f.length === 1 ? '' : 's') + ' worth checking.', lines:f.map(function(x){ return x.title + '. ' + x.body; }), go:'risk', label:'Open risk warnings' } : { text:'I checked your tills, removals and prices. Nothing unusual found.' };
   }
-  if(/reorder|restock|running low|low stock|what should i (order|buy)/.test(q) && !/^add\b/.test(q)){
+  if(/reorder|restock|running low|low stock|what should i (order|buy)/.test(q) && !/^add\b/.test(q) && !/\b(message|whatsapp|sms|text|saying|email)\b/.test(q)){
     var ro = reorderSuggestions().slice(0, 8);
     if(!ro.length) return { text:'Nothing needs reordering right now.' };
     return { text:ro.length + ' product' + (ro.length === 1 ? '' : 's') + ' need restocking, most urgent first.', lines:ro.map(function(r){ return r.product.name + ': ' + r.stock + ' left, suggest ' + r.qty; }), go:'reorder', label:'Open reorder list' };
@@ -29346,13 +29416,17 @@ function openAgentSheet(){
   function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
+    if(agentBlazeJob(t)){ docLearnSeen(t, 'ai'); askAi(t, true); return; }
+    rules(t);
+  }
+  function rules(t){
     var r; try{ r = docSmartParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }
     if(r.page && !r.confirm && !r.open && /^I cannot do that one by myself yet/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }   // an action the rules cannot do: Blaze does it with its action tools, and the page is no longer the end of it
     if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : ['For open questions, turn on Blaze: tap the Blaze line under the question box.'], choices:docClosest(t) };
     show(t, r);
   }
-  function askAi(t){
+  function askAi(t, orRules){
     _dlLastQ = String(t || '').slice(0, 160);
     var token = ++_agent.say;
     out.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
@@ -29375,7 +29449,7 @@ function openAgentSheet(){
         var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr(a.picOnly ? 'Tap a picture to open it on its page.' : 'Pictures from the web. Tap one to open its page.');
         var box = out.querySelector('.ag-msg:last-child'); if(box){ box.appendChild(row); box.appendChild(cap); }
       }
-    }, function(e){ clearInterval(tk); if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
+    }, function(e){ clearInterval(tk); if(token !== _agent.say) return; if(orRules && !(e && e.name === 'AbortError')){ rules(t); return; } show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
   }
   docWireChoices(ov, inp, ask);
   try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ out.innerHTML = '<div class="ag-msg"><div style="font-weight:700;">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<div class="ln">' + esc(x.text) + '</div>'; }).join('') + docChoiceHtml(_sg.map(function(x){ return x.fill ? [x.label, x.say, true] : [x.label, x.say]; })) + '</div>'; docWireChoices(out, inp, ask); } }catch(e){}

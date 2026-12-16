@@ -177,9 +177,41 @@ def no_tool(R):
             ('raise your voice a bit', 'I only write text, so I have no voice to raise. I can help with invoices, messages and your shop figures.')]
     q, a = R.choice(opts); return {'kind': 'no_tool', 'q': q, 'steps': [], 'final': a, 'hint': ''}
 
-# how many of each kind per 300 rows
+def other_doc(R, kind):
+    w = World(R); c = w.cust(R.randint(0, 3)); first = c['name'].split()[0]; s = R.choice(list(w.products)); n = R.choice([1, 2, 3, 5, 10]); total = round(n * w.products[s]['sellPrice'], 2); d = R.choice([1, 2])
+    word = {'quote': R.choice(['quote', 'quotation']), 'delivery_note': 'delivery note'}[kind]
+    q = R.choice(['draft a %s for %s for %s', 'make a %s for %s with %s', 'prepare a %s for %s: %s', 'create a %s for %s for %s']) % (word, first, qty_phrase(R, s, n))
+    steps = [find_cust_step(w, c, first), {'tool': 'find_product', 'args': {'query': s}, 'response': [w.prod_row(s)]},
+             {'tool': 'create_invoice_draft', 'args': {'type': kind, 'customer_id': c['id'], 'lines': [{'product_id': w.products[s]['id'], 'qty': n}]}, 'response': {'draft_id': 'D%d' % d, 'type': kind, 'customer': c['name'], 'lines': 1, 'total': total}}]
+    label = kind.replace('_', ' ')
+    final = 'The %s for %s is open on the screen%s. Nothing is saved or sent yet.' % (label, c['name'], ', total %s' % N(total) if kind == 'quote' else '')
+    return {'kind': kind, 'q': q, 'steps': steps, 'final': final, 'hint': ''}
+
+def form(R, kind):
+    d = R.choice([1, 2, 3]); person = R.choice(FIRST) + ' ' + R.choice(LAST); phone = '081' + str(R.randint(1000000, 9999999)); price = None; text = ''
+    if kind in ('customer', 'supplier'):
+        name = person if kind == 'customer' else R.choice(LAST) + ' Wholesalers'
+        q = R.choice(['add a new %s %s, phone %s', 'new %s %s %s', 'register a %s called %s, number %s']) % (kind, name, phone); args = {'form': kind, 'name': name, 'phone': phone}
+    elif kind == 'product':
+        name = R.choice(['Dried mango', 'Hammer', 'Batteries', 'Soap bar', 'Matches']); price = R.choice([5, 12, 18, 25, 60])
+        q = R.choice(['add a new product %s at N$%d', 'new product %s selling for %d', 'create a product %s price %d']) % (name, price); args = {'form': kind, 'name': name, 'price': price}
+    else:
+        name = R.choice([person, 'the landlord', 'the bank']); topic = R.choice(['the late delivery', 'our new opening hours', 'the broken fridge', 'a rent query'])
+        text = topic; q = R.choice(['write a letter to %s about %s', 'draft a letter to %s about %s']) % (name, topic); args = {'form': kind, 'name': name, 'text': text}
+    resp = {'draft_id': 'D%d' % d, 'form': kind, 'name': name, 'saved': False}
+    return {'kind': 'form_' + kind, 'q': q, 'steps': [{'tool': 'draft_form', 'args': args, 'response': resp}], 'final': 'I filled in the %s form for %s. Check it, then save it there.' % (kind, name), 'hint': ''}
+
+def purchase_order(R):
+    w = World(R); s = R.choice(list(w.products)); p = w.products[s]; n = R.choice([10, 12, 20, 24, 50]); sup = R.choice(LAST) + ' Wholesalers'; d = R.choice([1, 2])
+    q = R.choice(['draft a purchase order to %s for %d %s', 'make a purchase order for %s: %d %s', 'prepare a purchase order to %s for %d %s']) % (sup, n, s)
+    steps = [{'tool': 'find_product', 'args': {'query': s}, 'response': [w.prod_row(s)]},
+             {'tool': 'draft_form', 'args': {'form': 'purchase_order', 'name': sup, 'lines': [{'product_id': p['id'], 'qty': n}]}, 'response': {'draft_id': 'D%d' % d, 'form': 'purchase_order', 'name': sup, 'saved': False}}]
+    return {'kind': 'form_purchase_order', 'q': q, 'steps': steps, 'final': 'The purchase order to %s is open with %d of %s. Check it, then save it there.' % (sup, n, p['name']), 'hint': ''}
+
+# how many of each kind per 390 rows
 MIX = [(invoice, {}, 55), (invoice, {'n_lines': 1}, 25), (invoice, {'price_override': True}, 12), (invoice, {'with_note': True}, 18), (invoice_update, {}, 28), (message_customer, {'send': True}, 28), (message_customer, {'send': False}, 22),
-       (message_staff, {}, 10), (send_existing, {}, 16), (expense, {}, 22), (payment, {}, 22), (stock_change, {}, 22), (ask_missing, {}, 30), (ask_which, {}, 12), (not_found, {}, 12), (no_tool, {}, 8)]
+       (message_staff, {}, 10), (send_existing, {}, 16), (expense, {}, 22), (payment, {}, 22), (stock_change, {}, 22), (ask_missing, {}, 30), (ask_which, {}, 12), (not_found, {}, 12), (no_tool, {}, 8),
+       (other_doc, {'kind': 'quote'}, 16), (other_doc, {'kind': 'delivery_note'}, 12), (form, {'kind': 'customer'}, 12), (form, {'kind': 'supplier'}, 10), (form, {'kind': 'product'}, 12), (form, {'kind': 'letter'}, 10), (purchase_order, {}, 12)]
 
 def scenarios(R, scale=1.0):
     out = []

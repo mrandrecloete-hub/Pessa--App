@@ -11,7 +11,7 @@ var _ai = { doc:null, docName:'', ctl:null, busy:false, tools:0, phase:'', t0:0,
 function aiCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
   var url = String(c.url || '').trim() || AI_DEFAULT_URL, key = String(c.key || '').trim(), on = c.on !== false;
-  return { url:url, key:key, on:on, memory:c.memory !== false, web:c.web !== false, ready:on && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8,
+  return { url:url, key:key, on:on, memory:c.memory !== false, web:c.web !== false, first:c.first === true, ready:on && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8,
     bzSrv:String(c.bzSrv || '').trim() || BLAZE_DEFAULT_SRV, bzSrvKey:String(c.bzSrvKey || '').trim(), srvReady:false, device:c.device === true, deviceOnly:c.deviceOnly === true, blazeQ4:String(c.blazeQ4 || '').trim() || BLAZE_DEFAULT_Q4, blazeQ8:String(c.blazeQ8 || '').trim() || BLAZE_DEFAULT_Q8 };
 }
 /* Blaze on the owner's own computer or server is switched on when both its address and key are filled in */
@@ -307,6 +307,7 @@ function openAiSettingsSheet(){
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiOn" type="checkbox"' + (c.on ? ' checked' : '') + '> ' + tr('Use the AI for questions the assistant does not know') + '</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiMem" type="checkbox"' + (c.memory ? ' checked' : '') + '> ' + tr('Let the AI use my saved notes') + '</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiWeb" type="checkbox"' + (c.web ? ' checked' : '') + '> ' + tr('Let Blaze look things up on the web. Only the words of your question are sent to your Pesa AI server, never shop data') + '</label>' +
+    '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiFirst" type="checkbox"' + (c.first ? ' checked' : '') + '> ' + tr('Let Blaze do the drafting first. Turn on after retraining him on the new tools') + '</label>' +
     '<div class="section-title" style="margin-top:14px;">' + tr('Blaze, your own AI') + '</div>' +
     '<div class="banner" style="display:block;">' + tr('Blaze is a small AI model that can run on this device. Questions then stay on this device: nothing is sent to a server. A small model can be wrong, so Pesa checks its figures against your shop numbers and tells you when an amount did not come from your records. It cannot change anything. It is not tax, legal or accounting advice.') + '</div>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiDev" type="checkbox"' + (c.device ? ' checked' : '') + '> ' + tr('Run Blaze on this device') + '</label>' +
@@ -329,7 +330,7 @@ function openAiSettingsSheet(){
     '<div id="aiMsg" class="note" style="min-height:20px;"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="aiSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost btn-block" id="aiTest" type="button">' + tr('Test the connection') + '</button><button class="btn btn-ghost btn-block" id="aiNotes" type="button">' + tr('My saved notes') + '</button><button class="btn btn-ghost btn-block" id="aiClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html), msg = ov.querySelector('#aiMsg');
-  function read(){ return { url:ov.querySelector('#aiUrl').value.trim(), key:ov.querySelector('#aiKey').value.trim(), on:ov.querySelector('#aiOn').checked, memory:ov.querySelector('#aiMem').checked, web:ov.querySelector('#aiWeb').checked,
+  function read(){ return { url:ov.querySelector('#aiUrl').value.trim(), key:ov.querySelector('#aiKey').value.trim(), on:ov.querySelector('#aiOn').checked, memory:ov.querySelector('#aiMem').checked, web:ov.querySelector('#aiWeb').checked, first:ov.querySelector('#aiFirst').checked,
     bzSrv:ov.querySelector('#aiSrv').value.trim(), bzSrvKey:ov.querySelector('#aiSrvKey').value.trim(), device:ov.querySelector('#aiDev').checked, deviceOnly:ov.querySelector('#aiOnly').checked, blazeQ4:ov.querySelector('#aiQ4').value.trim(), blazeQ8:ov.querySelector('#aiQ8').value.trim() }; }
   var bzSt = ov.querySelector('#aiBzStatus'), bzBar = ov.querySelector('#aiBzBar'), bzFill = ov.querySelector('#aiBzFill'), bzGo = ov.querySelector('#aiBzGo'), bzStop = ov.querySelector('#aiBzStop'), bzCtl = null;
   function bzPaint(){ aiSave(read()); bzSt.textContent = tr(blazeStatusText()); bzGo.disabled = !ov.querySelector('#aiDev').checked; }

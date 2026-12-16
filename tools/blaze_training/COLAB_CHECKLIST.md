@@ -1,6 +1,6 @@
 # Blaze in Colab: everything still to do
 
-**Retraining for the action tools (draft invoices and messages)?** Do Part A again with the new `train.jsonl` (it now holds about 330 multi step action rows), then see "Swap the model on the Blaze computer" at the end of Part A. Rows with the action tool list are short (about 1,800 tokens at most); rows with the full read only list are about 2,500.
+**Retraining for the action tools (draft invoices and messages)?** Do Part A again with the new `train.jsonl` (it now holds about 414 multi step action rows), then see "Swap the model on the Blaze computer" at the end of Part A. Rows with the action tool list are short (about 1,800 tokens at most); rows with the full read only list are about 2,500.
 
 Tick these off in order. Part A gets Blaze working with Pesa's tools. Part B is how you keep teaching it new things.
 
@@ -65,6 +65,7 @@ Tick these off in order. Part A gets Blaze working with Pesa's tools. Part B is 
 - [ ] If the firewall is in Strict mode, switch it to Standard for the download.
 
 ### Swap the model on the Blaze computer (after step 8)
+- [ ] Afterwards, in Pesa, Pesa AI settings, turn on "Let Blaze do the drafting first".
 - [ ] Download the new `blaze-q8.gguf` (or the q4 file) from your Hugging Face repo to the laptop. Give it a new name with a version, for example `blaze-v3-q8.gguf`.
 - [ ] Close the black `start-blaze.bat` window (this stops llama-server). Put ONLY the new `.gguf` in the folder next to `llama-server.exe` and `start-blaze.bat`: the script uses the last `.gguf` it finds. Move the old file to another folder as your rollback copy.
 - [ ] Double click `start-blaze.bat` again. It must show `Model:` with the new file name. Keep the window open (it starts with `-c 4096`, which is what Blaze was trained for; do not lower it).

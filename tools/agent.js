@@ -268,6 +268,7 @@ function agentDraftDocument(raw){
       return docsAiParse('make ' + (kind === 'quote' ? 'a quote' : 'an invoice') + ' for ' + who);
     }
     var d = docSaleDocument(kind, who, list);
+    if(d && d.draft && new RegExp(lead + 'dra[a-z]{0,3}\\b', 'i').test(t)) d = agentOpenDraft(kind, d);   // "draft ..." fills the form and saves nothing
     if(d && /forma/i.test(m[1])) d.lines = ['I make a proforma as a quote.'].concat(d.lines || []);
     return d;
   }
@@ -289,6 +290,32 @@ function agentDraftDocument(raw){
   }
   return null;
 }
+function agentOpenDraft(kind, d){
+  var x = d.draft;
+  return { text:'I filled in the ' + kind + ' for ' + x.billToName + '. Nothing is saved yet. Check it, then save it there.', lines:d.lines, open:true, run:function(){ if(kind === 'quote') openDocForm('quote', x); else openInvoiceSheet(x); } };
+}
+/* "Send Maria a message saying your order is ready": nothing goes out until the owner taps Confirm */
+function agentSendNamed(raw){
+  var m = String(raw || '').trim().match(/^(?:(?:please|blaze|can you|could you)[\s,]+)*(?:send|text|whatsapp)\s+(?!(?:an?|the|my|all)\b)(.+?)\s+(?:an?\s+)?(?:message|whatsapp|sms|text)\s*(?:saying(?: that)?|that says|that|:)\s*(.+)$/i);
+  if(!m) return null;
+  var name = m[1].replace(/^to\s+/i, '').trim(), body = m[2].trim(); body = body.charAt(0).toUpperCase() + body.slice(1);
+  var c = docCustomer(name), u = c.one ? null : agentFindUser(name.toLowerCase());
+  if(!c.one && c.several && c.several.length > 1) return { text:'Which customer do you mean?', lines:c.several.slice(0, 6).map(function(x){ return x.name; }) };
+  if(c.one){
+    if(!c.one.phone) return { text:c.one.name + ' has no phone number saved. Add it on the customer page first.' };
+    return { text:'Send this WhatsApp message to ' + c.one.name + '?', lines:[body], confirmLabel:'Open WhatsApp', confirm:function(){ try{ window.open(buildWhatsAppUrl(c.one.phone, body), '_blank', 'noopener'); }catch(e){} return 'WhatsApp is open with the message. Tap send there.'; } };
+  }
+  if(u) return { text:'Send this message to ' + u.name + '?', lines:[body], confirm:function(){ return bzSendMessage({ channel:'staff', to:u.id, toName:u.name, text:body }); } };
+  return { text:'I could not find a customer or staff member called ' + name + '.' };
+}
+/* requests Blaze's action tools can do from start to finish. Used only when the owner switched "Blaze does the drafting first" on. */
+function agentBlazeJob(t){
+  try{
+    var q = String(t || '').toLowerCase();
+    if(/supplier orders?|debtors|all customers|statement|receipt|credit note|debit note|payslip|e-?mail|reminder|birthday|demo|delete|remove|erase/.test(q)) return false;
+    return !!aiCfg().first && aiReady() && blazeWantsAct(t) && /invoice|bill|quote|quotation|message|text|whatsapp|expense|paid|pays|payment|delivery note|letter|purchase order|customer|supplier|product|draft|stock|send it/.test(q);
+  }catch(e){ return false; }
+}
 function agentParse(raw){
   var text = String(raw || '').trim(), q = text.toLowerCase().replace(/[?!.]+$/, ''), m, p;
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
@@ -302,6 +329,7 @@ function agentParse(raw){
   if(/^(delete|remove|erase|clear|wipe)\b/.test(q)) return { text:'Removing records needs a manager or owner password and a reason, so I will not do it from here. Open the page and remove it there.', go:'', pages:AGENT_PAGES.filter(function(x){ return x[0].test(q); }).slice(0, 1) };
 
   // quotes, invoices, reports, reminders and letters
+  var sn = agentSendNamed(text); if(sn) return sn;
   var dm = agentDraftMessage(text); if(dm) return dm;
   var dd = agentDraftDocument(text); if(dd) return dd;
   var dq = docsAiParse(text); if(dq) return dq;
@@ -386,7 +414,7 @@ function agentParse(raw){
     agentTick('asked');
     return f.length ? { text:f.length + ' sign' + (f.length === 1 ? '' : 's') + ' worth checking.', lines:f.map(function(x){ return x.title + '. ' + x.body; }), go:'risk', label:'Open risk warnings' } : { text:'I checked your tills, removals and prices. Nothing unusual found.' };
   }
-  if(/reorder|restock|running low|low stock|what should i (order|buy)/.test(q) && !/^add\b/.test(q)){
+  if(/reorder|restock|running low|low stock|what should i (order|buy)/.test(q) && !/^add\b/.test(q) && !/\b(message|whatsapp|sms|text|saying|email)\b/.test(q)){
     var ro = reorderSuggestions().slice(0, 8);
     if(!ro.length) return { text:'Nothing needs reordering right now.' };
     return { text:ro.length + ' product' + (ro.length === 1 ? '' : 's') + ' need restocking, most urgent first.', lines:ro.map(function(r){ return r.product.name + ': ' + r.stock + ' left, suggest ' + r.qty; }), go:'reorder', label:'Open reorder list' };
@@ -778,13 +806,17 @@ function openAgentSheet(){
   function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
+    if(agentBlazeJob(t)){ docLearnSeen(t, 'ai'); askAi(t, true); return; }
+    rules(t);
+  }
+  function rules(t){
     var r; try{ r = docSmartParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }
     if(r.page && !r.confirm && !r.open && /^I cannot do that one by myself yet/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }   // an action the rules cannot do: Blaze does it with its action tools, and the page is no longer the end of it
     if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : ['For open questions, turn on Blaze: tap the Blaze line under the question box.'], choices:docClosest(t) };
     show(t, r);
   }
-  function askAi(t){
+  function askAi(t, orRules){
     _dlLastQ = String(t || '').slice(0, 160);
     var token = ++_agent.say;
     out.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
@@ -807,7 +839,7 @@ function openAgentSheet(){
         var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr(a.picOnly ? 'Tap a picture to open it on its page.' : 'Pictures from the web. Tap one to open its page.');
         var box = out.querySelector('.ag-msg:last-child'); if(box){ box.appendChild(row); box.appendChild(cap); }
       }
-    }, function(e){ clearInterval(tk); if(token !== _agent.say) return; show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
+    }, function(e){ clearInterval(tk); if(token !== _agent.say) return; if(orRules && !(e && e.name === 'AbortError')){ rules(t); return; } show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
   }
   docWireChoices(ov, inp, ask);
   try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ out.innerHTML = '<div class="ag-msg"><div style="font-weight:700;">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<div class="ln">' + esc(x.text) + '</div>'; }).join('') + docChoiceHtml(_sg.map(function(x){ return x.fill ? [x.label, x.say, true] : [x.label, x.say]; })) + '</div>'; docWireChoices(out, inp, ask); } }catch(e){}

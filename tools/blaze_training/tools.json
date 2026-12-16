@@ -445,10 +445,18 @@
   },
   {
     "name": "create_invoice_draft",
-    "description": "Make an invoice draft for a customer. Not saved or sent.",
+    "description": "Make an invoice, quote or delivery note draft for a customer. Not saved or sent.",
     "parameters": {
       "type": "object",
       "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "invoice",
+            "quote",
+            "delivery_note"
+          ]
+        },
         "customer_id": {
           "type": "string",
           "maxLength": 60
@@ -560,6 +568,67 @@
       "required": [
         "to",
         "text"
+      ]
+    },
+    "group": "act"
+  },
+  {
+    "name": "draft_form",
+    "description": "Fill in a new form, not saved. For a purchase order, name is the supplier.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "form": {
+          "type": "string",
+          "enum": [
+            "customer",
+            "supplier",
+            "product",
+            "letter",
+            "purchase_order"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "price": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "product_id": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "qty": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "product_id",
+              "qty"
+            ]
+          }
+        }
+      },
+      "required": [
+        "form"
       ]
     },
     "group": "act"

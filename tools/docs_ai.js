@@ -39,6 +39,7 @@ function docItems(list){
       if(t1){ name = t1[1].trim(); qty = parseInt(t1[2], 10); }
     }
     var f = docFindProducts(name);
+    if(!f.length){ var bare = name.replace(/^(?:bags?|bottles?|loaf|loaves|cartons?|trays?|box|boxes|packs?|packets?|cans?|tins?|units?|pieces?)\s+(?:of\s+)?/i, ''); if(bare !== name){ f = docFindProducts(bare); name = bare; } }
     if(f.length === 1 && qty > 0) out.items.push({ productId:f[0].id, desc:f[0].name, qty:qty, unitPrice:Number(f[0].sellPrice) || 0 });
     else if(f.length > 1) out.problems.push(name + ': which one? ' + f.slice(0, 5).map(function(p){ return p.name; }).join(', '));
     else out.problems.push(name + ': not in your stock list');
@@ -103,7 +104,8 @@ function docSaleDocument(kind, custName, list){
   var lines = found.items.map(function(i){ return i.qty + ' x ' + i.desc + ' at ' + fmtMoney(i.unitPrice) + ' = ' + fmtMoney(i.qty * i.unitPrice); });
   lines.push('Total ' + fmtMoney(btItemsTotal(found.items)));
   if(nNote) lines.unshift(nNote);
-  if(kind === 'quote') return { text:'Save this quote for ' + name + '?', lines:lines, confirm:function(){
+  var form = { billToName:name, billToContact:docContact(c.one), customerId:c.one ? c.one.id : null, notes:ex.note || '', items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
+  if(kind === 'quote') return { draft:form, text:'Save this quote for ' + name + '?', lines:lines, confirm:function(){
     var s = docSaveQuote(name, c.one, found.items);
     setTimeout(function(){ closeModal(); setTimeout(function(){ openQuoteView(s.id, s.data); }, 250); }, 300);
     return 'Quote ' + s.data.number + ' saved. Opening it now.';
@@ -112,7 +114,7 @@ function docSaleDocument(kind, custName, list){
   if(ex.due) lines.push('Due in ' + ex.due + ' days, on ' + fmtDateNice(todayKey(dueD)));
   if(ex.note) lines.push('Note: ' + ex.note);
   if(ex.received != null) lines.push('Received ' + fmtMoney(ex.received));
-  return { text:'Create invoice for ' + name + ' and finish it (save it, make the PDF and get it ready to send)?', lines:lines, confirm:function(){
+  return { draft:form, text:'Create invoice for ' + name + ' and finish it (save it, make the PDF and get it ready to send)?', lines:lines, confirm:function(){
     var draft = { number:docNumberNext('INV', true), servedBy:servedByName({}), billToName:name, billToContact:docContact(c.one), billToTin:'', dateStr:todayKey(), dueDateStr:dueD ? todayKey(dueD) : '', notes:ex.note || '',
       received:ex.received, items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
     var cid = c.one ? c.one.id : null;
