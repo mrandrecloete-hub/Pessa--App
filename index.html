@@ -1997,6 +1997,8 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .app:has(#modalRoot .overlay) .ai-dock{ z-index:45; }
   @media (max-width:1023px){ .app:has(#modalRoot .overlay) .ai-dock{ top:10px; bottom:auto; right:10px; padding:11px; gap:0; font-size:0 !important; } }
   #agentRoot .overlay{ z-index:46; }
+  /* on a wide screen the form moves left, so the assistant does not cover it */
+  @media (min-width:1024px){ .app:has(#agentRoot .overlay) #modalRoot .overlay{ padding-right:418px; } }
   .app:has(#agentRoot .overlay) .ai-dock{ display:none; }
   .app:has(#cartbarSlot:not(:empty)) .ai-dock{ bottom:calc(var(--ft-h,52px) + 92px); }
   @media (min-width:1024px){ .app:has(#cartbarSlot:not(:empty)) .ai-dock{ bottom:104px; } }
@@ -2073,4 +2075,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.383"></script>
+<script src="app.js?v=2026.10.384"></script>

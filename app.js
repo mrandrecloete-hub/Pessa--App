@@ -20882,7 +20882,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.383';
+var APP_VERSION = '2026.10.384';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21200,6 +21200,7 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.384', items:['On a wide screen an open form moves to the left while the Pesa AI Assistant is open, so both show in full.'] },
   { v:'2026.10.383', items:['Blaze makes invoices and quotes from plain wording, including services with your own price, for example invoice John for 3 hours consulting at 500. He also writes delivery notes and letters.'] },
   { v:'2026.10.382', items:['Ask Blaze to draft a greeting or a message to your team and he writes it into the message form. You check it and tap Send.'] },
   { v:'2026.10.381', items:['The Pesa AI Assistant can now be open at the same time as an invoice or any other form, and its button stays on every page, including the Point of sale and while the cart is showing. Blaze can also open more pages when you ask, such as HR, Finance and Accounting and the Point of sale.'] },
