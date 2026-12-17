@@ -489,6 +489,12 @@ function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
   agDock('Working on it');
   if(BZ_NEWS_RE.test(text)){ _bzJob = null; closeModal(); agNewsShow(agNewsList()); return; }
+  var em = agMailMatch(text);
+  if(em){ agMailStart(em); return; }
+  if(_bzJob && _bzJob.mail){
+    if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; agDock('Cancelled. No email was sent.'); return; }
+    agMailAnswer(text); return;
+  }
   var fm = agFormMatch(text);
   if(fm){ agFormStart(fm); return; }
   if(_bzJob && _bzJob.rep){
@@ -741,6 +747,65 @@ function agFormAnswer(text){
     var n = t.replace(/n\$|nad|\$|,|\s/gi, ''); if(!/^\d+(\.\d+)?$/.test(n) || (el.id === j.form.need && !(Number(n) > 0))){ agFormNext('Please give an amount in figures.'); return; } agJobPut(el.id, n);
   } else agJobPut(el.id, t);
   j.done[el.id] = 1; j.field = null; agFormNext();
+}
+/* ---- email on request (2026-12-17): "send an email", "email Maria", "email the last invoice to Maria". Blaze asks for whatever is
+   missing (who, address, what to say) and then hands the job to the Email agent, which sends only after the Send tap. ---- */
+var BZ_MAIL_RE = /^(?:(?:please|blaze|can you|could you|i want you to|i need you to|i want to|i need to)[\s,]+)*(?:(?:send|write|dra[a-z]{0,3}|compose|create|prepare)\s+(?:an?\s+|the\s+)?(?:e-?mail|mail)\b|e-?mail\b(?!\s+(?:settings|setup|alerts?|notifications?))|(?:send|forward)\b(?=.*\bby\s+e-?mail\b))(.*)$/i;
+function agMailMatch(t){
+  if(typeof paEmailAct !== 'function') return null;
+  var s = String(t || '').trim(), m = s.match(BZ_MAIL_RE); if(!m) return null;
+  var rest = m[1].replace(/\bby\s+e-?mail\b/i, ' '), body = '';
+  var b = rest.match(/\b(?:saying(?: that)?|that says|to say|and say|telling (?:them|him|her)(?: that| to)?)\s*:?\s+([\s\S]+)$/i);
+  if(b){ body = b[1].trim(); rest = rest.slice(0, b.index); }
+  var to = paEmailIn(rest); if(to) rest = rest.replace(to, ' ');
+  var kind = (rest.match(/\b(invoice|receipt|quotation|quote|statement)s?\b/i) || [])[1] || '';
+  var num = (rest.match(/\b[A-Z]{2,4}-\d+\b/i) || [])[0] || '';
+  var who = rest.replace(/\b(?:the|my|a|an|last|latest|invoice|receipt|quotation|quote|statement)s?\b/gi, ' ').replace(/\b[A-Z]{2,4}-\d+\b/i, ' ').replace(/^\s*(?:to|for)\b/i, ' ').replace(/\b(?:to|for)\s*$/i, ' ').replace(/\b(?:to|for)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  return { to:to, who:who, kind:kind.toLowerCase(), num:num, body:body };
+}
+function agMailStart(m){
+  _bzJob = { mail:m }; closeModal(); closeAgentPanel();
+  if(!(State.session && isManagerOrOwner())){ _bzJob = null; agDock('Only the owner or a manager can send email.'); return; }
+  if(!m.to && m.who) agMailWho(m.who);
+  else agMailNext();
+}
+function agMailWho(name){
+  var j = _bzJob, m = j.mail, q = String(name).toLowerCase().replace(/^(?:to|for)\s+/, ''), all = (State.customers || []).concat(State.suppliers || []);
+  var hit = all.filter(function(c){ return String(c.name).toLowerCase() === q; });
+  if(!hit.length) hit = all.filter(function(c){ return (' ' + String(c.name).toLowerCase()).indexOf(' ' + q) > -1; });
+  if(hit.length > 1){ j.field = 'who'; agDock('Which one do you mean?', [], null, null, hit.slice(0, 6).map(function(c){ return c.name; }), agMailAnswer); return; }
+  if(hit.length === 1){
+    m.who = hit[0].name;
+    if(hit[0].email){ m.to = hit[0].email; agMailNext(); return; }
+    j.field = 'to'; agDock(hit[0].name + ' has no email address saved. What is the address?'); return;
+  }
+  m.who = ''; agMailNext('I could not find ' + name + '.');
+}
+function agMailNext(problem){
+  var j = _bzJob, m = j.mail;
+  if(!m.to){
+    j.field = 'who';
+    var known = (State.customers || []).filter(function(c){ return c.email; }).slice(0, 6).map(function(c){ return c.name; });
+    agDock((problem ? problem + ' ' : '') + 'Who must the email go to? Type the address or a customer name.', [], null, null, known, agMailAnswer); return;
+  }
+  if(!m.kind && !m.body){ j.field = 'body'; agDock('What must the email to ' + m.to + ' say?'); return; }
+  var t = m.kind ? 'email ' + (m.kind === 'statement' ? 'statement for ' + m.who : 'the ' + m.kind + ' ' + (m.num || m.who || 'last ' + m.kind)) + ' to ' + m.to : 'email ' + m.to + ' saying ' + m.body;
+  if(m.kind === 'statement' && !m.who){ j.field = 'cust'; agDock('Whose statement?', [], null, null, (State.customers || []).slice(0, 6).map(function(c){ return c.name; }), agMailAnswer); return; }
+  _bzJob = null;
+  var r = paEmailAct(t, paLow(t));
+  if(!r){ agDock('I could not prepare that email. Try: email name@mail.com saying the order is ready.'); return; }
+  if(typeof _paMail !== 'undefined' && _paMail){ _paMail = null; _bzJob = j; j.field = 'doc'; agDock(r.text.replace(/^[^:]+: /, '')); return; }
+  if(r.confirm) agDock(r.text, r.lines, r.confirmLabel, function(){ Promise.resolve().then(r.confirm).then(function(x){ agDock((x || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was sent.'); }); });
+  else agDock(r.text, r.lines);
+}
+function agMailAnswer(text){
+  var j = _bzJob; if(!j || !j.mail) return;
+  var m = j.mail, t = String(text || '').trim(), addr = paEmailIn(t);
+  if(j.field === 'who'){ if(addr){ m.to = addr; agMailNext(); } else agMailWho(t); return; }
+  if(j.field === 'to'){ if(!addr){ agDock('That is not an email address. Type it like name@mail.com.'); return; } m.to = addr; agMailNext(); return; }
+  if(j.field === 'body'){ m.body = t; agMailNext(); return; }
+  if(j.field === 'cust'){ m.who = t; agMailNext(); return; }
+  if(j.field === 'doc'){ var n = (t.match(/\b[A-Z]{2,4}-\d+\b/i) || [])[0]; if(n) m.num = n; else m.who = /\b(last|latest)\b/i.test(t) ? '' : t; if(/\b(last|latest)\b/i.test(t)) m.num = ''; agMailNext(); }
 }
 function agentParse(raw){
   var text = String(raw || '').trim(), q = text.toLowerCase().replace(/[?!.]+$/, ''), m, p;
@@ -1379,6 +1444,7 @@ function openAgentSheet(){
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
     if(BZ_NEWS_RE.test(t)){ closeAgentPanel(); closeModal(); agNewsShow(agNewsList()); return; }
+    if(agMailMatch(t)){ agDockSay(t); return; }
     var fm = agFormMatch(t); if(fm){ agDockSay(t); return; }
     var nj = agJobMatch(t); if(nj && (!nj.rest || agWatchOn())){ inp.value = ''; agDockSay(t); return; }
     if(agentBlazeJob(t)){ docLearnSeen(t, 'ai'); askAi(t, true); return; }
