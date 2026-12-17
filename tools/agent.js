@@ -357,7 +357,7 @@ function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
 }
 /* if the owner saves, sends or downloads from the form himself, the job is finished: Confirm must not make a second one */
 document.addEventListener('click', function(e){
-  var b = _bzJob && _bzJob.pending && e.target && e.target.closest ? e.target.closest('#modalRoot button') : null;
+  var b = _bzJob && (_bzJob.pending || (_bzJob.form && e.isTrusted)) && e.target && e.target.closest ? e.target.closest('#modalRoot button') : null;
   if(b && /save|download|send|receipt|print/i.test(b.textContent)){ _bzJob = null; agDock('You saved it from the form. What next?'); }
 }, true);
 function agJobAsk(){
@@ -489,6 +489,14 @@ function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
   agDock('Working on it');
   if(BZ_NEWS_RE.test(text)){ _bzJob = null; closeModal(); agNewsShow(agNewsList()); return; }
+  var fm = agFormMatch(text);
+  if(fm){ agFormStart(fm); return; }
+  if(_bzJob && _bzJob.form){
+    if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
+    if(_bzJob.field){ agFormAnswer(text); return; }
+    if(/^(yes|confirm|save( it)?|ok(ay)?)[.!]?$/i.test(text)){ agFormSave(); return; }
+    _bzJob = null;
+  }
   var nj = agJobMatch(text);
   if(nj){
     _bzJob = { kind:nj.kind, who:'', list:[], pending:null, more:{}, field:null };
@@ -567,6 +575,124 @@ function agPesaCheck(force){
   agNewsShow(fresh, 'Pesa just told me about this. Tap one and I will help.');
 }
 setInterval(function(){ try{ agPesaCheck(); }catch(e){} }, 45000);
+/* ---- the other accounting documents (2026-12-17): Blaze asks for each box on the real form, fills it, and presses its Save
+   button only after Confirm. Reports are opened for the owner to pick the period. ---- */
+var BZ_FORM_PRE = '^(?:(?:please|blaze|can you|could you|i want you to|i need you to)[\\s,]+)*(?:make|create|prepare|write|dra[a-z]{0,3}|generate|gene?rate|do|raise|start|new|add|record|capture|open|show|print|get)\\s+(?:me\\s+)?(?:(?:a|an|the|new)\\s+)*';
+function agForms(){
+  return [
+    { k:'sinv', re:'supplier\\s+(?:invoice|bill)', name:'supplier invoice', who:'supplier', open:function(x){ openSupplierInvoiceSheet(x.id); }, save:'siSave' },
+    { k:'spay', re:'(?:supplier\\s+payment|payment\\s+to\\s+(?:a\\s+)?supplier)', name:'supplier payment', who:'supplier', open:function(x){ openSupplierPaymentSheet(x.id); }, save:'spSave', need:'spAmt' },
+    { k:'cpay', re:'(?:(?:customer\\s+)?payment(?:\\s+from\\s+(?:a\\s+)?customer)?|customer\\s+payment)', name:'customer payment', who:'customer', open:function(x){ openPaymentSheet(x); }, save:'paySave', need:'payAmt' },
+    { k:'po', re:'(?:purchase\\s+order|order\\s+to\\s+(?:a\\s+)?supplier)', name:'purchase order', who:'supplier', items:true, open:function(x, items){ openPOFormSheet(null, { supplierId:x.id, items:items }); }, save:'poSaveBtn' },
+    { k:'exp', re:'expense(?:\\s+(?:voucher|record|claim))?', name:'expense', open:function(){ openExpenseSheet(); }, save:'efSave', need:'efAmt' },
+    { k:'stmt', re:'(?:customer\\s+)?statement(?:\\s+of\\s+account)?', name:'statement', who:'customer', view:true, open:function(x){ openStatementSheet(x); } }
+  ];
+}
+var BZ_REPORTS = [['vat', /\bvat\b/, 'VAT return figures'], ['journal', /\bjournal\b/, 'Journal'], ['tb', /trial balance/, 'Trial balance'],
+  ['pack', /(accounting pack|income statement|balance sheet|profit (?:and|&) loss|financial statements?|cash ?flow|management accounts)/, 'Monthly accounting pack']];
+/* only a bare request starts the questions; a command that already carries the details goes to the page agents */
+function agFormMatch(t){
+  var s = String(t || '').trim().replace(/[?!.]+$/, ''), pre = new RegExp(BZ_FORM_PRE, 'i');
+  if(!pre.test(s)) return null;
+  var rest = s.replace(pre, '');
+  var rep = BZ_REPORTS.filter(function(r){ return r[1].test(rest.toLowerCase()); })[0];
+  if(rep && !/\b(e-?mail|send)\b/i.test(rest)) return { report:rep };
+  var list = agForms();
+  for(var i = 0; i < list.length; i++){
+    var m = rest.match(new RegExp('^' + list[i].re + '(?:\\s+(?:for|to|from)\\s+(.+))?$', 'i'));
+    if(m) return { def:list[i], who:(m[1] || '').trim() };
+  }
+  return null;
+}
+function agFormStart(fm){
+  _bzJob = null; closeModal(); closeAgentPanel();
+  if(!(State.session && isManagerOrOwner())){ agDock('Only the owner or a manager can do that.'); return; }
+  if(fm.report){ agWatchShow(function(){ openAcctDocSheet(fm.report[0]); }, 'Opening ' + fm.report[2]); agDock(fm.report[2] + ' is open. Tap the month or the dates you want.'); return; }
+  _bzJob = { form:fm.def, x:null, list:[], done:{}, field:null, shown:false };
+  if(fm.def.who){ if(fm.who){ _bzJob.field = 'who'; agFormAnswer(fm.who); } else agFormAskWho(); } else agFormNext();
+}
+function agFormAskWho(){
+  var j = _bzJob, all = (j.form.who === 'supplier' ? State.suppliers : State.customers) || [];
+  j.field = 'who';
+  if(!all.length){ _bzJob = null; agDock('There is no ' + j.form.who + ' saved yet. Add one first, then ask me again.'); return; }
+  agDock('Which ' + j.form.who + ' is the ' + j.form.name + ' for?', [], null, null, all.slice(0, 8).map(function(c){ return c.name; }), agFormAnswer);
+}
+/* the next box on the open form that has not been asked */
+function agFormBoxes(){
+  var ov = document.querySelector('#modalRoot .overlay'); if(!ov) return [];
+  return Array.prototype.filter.call(ov.querySelectorAll('.field input, .field select, .field textarea'), function(el){
+    return el.id && !el.disabled && el.offsetParent !== null && !/^(checkbox|radio|file|search|hidden|button)$/.test(el.type) && !/Search$|^poProdSelect$|^poQty$|^poCost$/.test(el.id);
+  });
+}
+function agFormLabel(el){ var f = el.closest('.field'), l = f && f.querySelector('label'); return (l ? l.textContent : el.placeholder || el.id).replace(/\s*\((?:N\$, )?optional\)/i, '').trim(); }
+function agFormNext(problem){
+  var j = _bzJob; if(!j || !j.form) return;
+  if(!j.shown){
+    j.shown = true;
+    agWatchShow(function(){ j.form.open(j.x, j.list); }, 'Opening the ' + j.form.name);
+  }
+  if(j.form.view){ _bzJob = null; agDock('This is the ' + j.form.name + ' for ' + j.x.name + '. Choose the period, then download, print or send it.'); return; }
+  var el = agFormBoxes().filter(function(e){ return !j.done[e.id]; })[0];
+  if(el){
+    j.field = el.id;
+    var isSel = el.tagName === 'SELECT', now = isSel ? (el.options[el.selectedIndex] || {}).text : el.value, opts = ['Skip', 'Skip the rest'], hint = now ? ['On the form now: ' + now] : [];
+    if(isSel && el.options.length <= 8) opts = Array.prototype.map.call(el.options, function(o){ return o.text; }).concat(opts);
+    if(el.type === 'date') opts = ['Today'].concat(opts);
+    agDock((problem ? problem + ' ' : '') + agFormLabel(el) + '?', hint, null, null, opts, agFormAnswer);
+    return;
+  }
+  j.field = null;
+  var lines = agFormBoxes().map(function(e){ var v = e.tagName === 'SELECT' ? (e.options[e.selectedIndex] || {}).text : e.value; return v ? agFormLabel(e) + ': ' + v : ''; }).filter(Boolean);
+  if(j.form.items) lines = j.list.map(function(i){ return i.qty + ' x ' + i.name; }).concat(lines);
+  agDock('Check the ' + j.form.name + ', then tap Confirm to save it.', lines, 'Confirm, save the ' + j.form.name, agFormSave);
+}
+function agFormSave(){
+  var j = _bzJob; if(!j || !j.form) return;
+  var b = document.getElementById(j.form.save), name = j.form.name;
+  if(!b){ _bzJob = null; agDock('The form was closed, so nothing was saved. Ask me again.'); return; }
+  _bzJob = null; b.click();
+  setTimeout(function(){
+    if(!b.isConnected || b.offsetParent === null) agDock('The ' + name + ' is saved. What next?');
+    else { _bzJob = j; agDock('The form did not save. Check the message on it, then tap Confirm again.', [], 'Confirm, save the ' + name, agFormSave); }
+  }, 900);
+}
+function agFormAnswer(text){
+  var j = _bzJob; if(!j || !j.form) return;
+  var t = String(text || '').trim();
+  if(j.field === 'who'){
+    var all = (j.form.who === 'supplier' ? State.suppliers : State.customers) || [], q = t.toLowerCase();
+    var hit = all.filter(function(c){ return String(c.name).toLowerCase() === q; });
+    if(!hit.length) hit = all.filter(function(c){ return String(c.name).toLowerCase().indexOf(q) > -1; });
+    if(hit.length !== 1){ agFormAskWho(); return; }
+    j.x = hit[0]; j.field = null;
+    if(j.form.items){ j.field = 'items'; agDock('What must be on the order for ' + j.x.name + '?', ['For example: 10 bread and 5 milk']); return; }
+    agFormNext(); return;
+  }
+  if(j.field === 'items'){
+    var d = docItems(t);
+    if(d.problems.length || !d.items.length){ agDock('Please check these and type the order again.', d.problems.length ? d.problems : ['For example: 10 bread and 5 milk']); return; }
+    j.list = d.items.map(function(i){ var p = State.products.filter(function(x){ return x.id === i.productId; })[0]; return { productId:i.productId, name:i.desc, qty:i.qty, cost:p ? Number(p.costPrice) || 0 : i.unitPrice }; });
+    j.field = null; agFormNext(); return;
+  }
+  var el = document.getElementById(j.field);
+  if(!el){ _bzJob = null; agDock('The form was closed, so nothing was saved. Ask me again.'); return; }
+  if(/^skip (the )?(rest|all)[.!]?$/i.test(t)){
+    if(j.form.need && !(Number((document.getElementById(j.form.need) || {}).value) > 0)){ j.field = j.form.need; agDock('I still need the amount. How much?'); return; }
+    agFormBoxes().forEach(function(e){ j.done[e.id] = 1; }); agFormNext(); return;
+  }
+  if(/^(skip|no|none|next|keep( it)?|ok(ay)?|yes)[.!]?$/i.test(t)){
+    if(el.id === j.form.need && !(Number(el.value) > 0)){ agFormNext('I need this one.'); return; }
+  } else if(el.tagName === 'SELECT'){
+    var o = Array.prototype.filter.call(el.options, function(x){ return x.text.toLowerCase() === t.toLowerCase(); })[0] || Array.prototype.filter.call(el.options, function(x){ return x.text.toLowerCase().indexOf(t.toLowerCase()) > -1; })[0];
+    if(!o){ agFormNext('That is not on the list.'); return; }
+    agJobPut(el.id, o.value); el.dispatchEvent(new Event('change', { bubbles:true }));
+  } else if(el.type === 'date'){
+    var dk = agDate(t); if(!dk){ agFormNext('I did not understand that date.'); return; } agJobPut(el.id, dk);
+  } else if(el.type === 'number'){
+    var n = t.replace(/n\$|nad|\$|,|\s/gi, ''); if(!/^\d+(\.\d+)?$/.test(n) || (el.id === j.form.need && !(Number(n) > 0))){ agFormNext('Please give an amount in figures.'); return; } agJobPut(el.id, n);
+  } else agJobPut(el.id, t);
+  j.done[el.id] = 1; j.field = null; agFormNext();
+}
 function agentParse(raw){
   var text = String(raw || '').trim(), q = text.toLowerCase().replace(/[?!.]+$/, ''), m, p;
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
@@ -1204,6 +1330,7 @@ function openAgentSheet(){
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
     if(BZ_NEWS_RE.test(t)){ closeAgentPanel(); closeModal(); agNewsShow(agNewsList()); return; }
+    var fm = agFormMatch(t); if(fm){ agDockSay(t); return; }
     var nj = agJobMatch(t); if(nj && (!nj.rest || agWatchOn())){ inp.value = ''; agDockSay(t); return; }
     if(agentBlazeJob(t)){ docLearnSeen(t, 'ai'); askAi(t, true); return; }
     rules(t);
