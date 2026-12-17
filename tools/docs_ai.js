@@ -22,7 +22,7 @@ function docFindProducts(name){
   return all.filter(function(p){ return forms.some(function(f){ return f.split(/\s+/).every(function(w){ return (' ' + low(p)).indexOf(' ' + w) >= 0; }); }); });
 }
 function docItems(list){
-  var out = { items:[], problems:[] };
+  var out = { items:[], problems:[], ask:[] };
   var raw0 = String(list || '').replace(/((?:\bx|×|\*)\s*\d+)\s+(?=[A-Za-z])/gi, '$1, ');   /* "bread x 5 milk x 2" */
   if(!/[,;+]|\band\b/i.test(raw0) && /^\d+\s+\S+.*\s\d+\s+\S/.test(raw0)) raw0 = raw0.replace(/\s+(?=\d+\s+[A-Za-z])/g, ', ');   /* "2 bread 3 milk" */
   raw0.split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
@@ -41,7 +41,7 @@ function docItems(list){
     var f = docFindProducts(name);
     if(!f.length){ var bare = name.replace(/^(?:bags?|bottles?|loaf|loaves|cartons?|trays?|box|boxes|packs?|packets?|cans?|tins?|units?|pieces?)\s+(?:of\s+)?/i, ''); if(bare !== name){ f = docFindProducts(bare); name = bare; } }
     if(f.length === 1 && qty > 0) out.items.push({ productId:f[0].id, desc:f[0].name, qty:qty, unitPrice:Number(f[0].sellPrice) || 0 });
-    else if(f.length > 1) out.problems.push(name + ': which one? ' + f.slice(0, 5).map(function(p){ return p.name; }).join(', '));
+    else if(f.length > 1) out.ask.push({ name:name, options:f.slice(0, 6).map(function(p){ return p.name; }) }), out.problems.push(name + ': which one? ' + f.slice(0, 5).map(function(p){ return p.name; }).join(', '));
     else out.problems.push(name + ': not in your stock list');
   });
   return out;
@@ -96,7 +96,7 @@ function docSaleDocument(kind, custName, list){
     found = { problems:[], items:pool.slice(0, want).map(function(p){ return { desc:p.name || '', qty:1, unitPrice:Number(p.sellPrice) || 0, productId:p.id }; }) };
     nNote = wantAll ? 'You asked for all products, so I took every product in stock that has a price (up to 200), 1 of each. Check them before you confirm.' : found.items.length < want ? 'You only have ' + found.items.length + ' products in stock, so I used all of them.' : 'You did not name the products, so I took the first ' + found.items.length + ' in stock (A to Z), 1 of each. Check them before you confirm.';
   } else found = docItems(list);
-  if(found.problems.length) return { text:'I could not make the ' + kind + ' yet. Please check these and ask again.', lines:found.problems };
+  if(found.problems.length) return { text:'I could not make the ' + kind + ' yet. Please check these and ask again.', lines:found.problems, ask:found.ask };
   if(!found.items.length) return { text:'Tell me what to put on it, for example: ' + kind + ' 2 bread and 1 milk for Maria.' };
   var c = docCustomer(custName);
   if(c.several && c.several.length > 1) return { text:'Several customers match ' + custName + '. Which one?', lines:c.several.slice(0, 6).map(function(x){ return x.name; }) };

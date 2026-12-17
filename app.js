@@ -20884,7 +20884,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.389';
+var APP_VERSION = '2026.10.390';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21202,6 +21202,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.390', items:[
+    'When several products match a word like bread, Blaze shows them as buttons and carries on once you tap one'
+  ] },
   { v:'2026.10.389', items:[
     'Blaze now stays at the bottom of the screen and waits for your next instruction until you close him',
     'Say generate invoice and he goes to Invoices, asks who and what, fills it in, and creates it when you tap Confirm'
@@ -26846,7 +26849,7 @@ function docFindProducts(name){
   return all.filter(function(p){ return forms.some(function(f){ return f.split(/\s+/).every(function(w){ return (' ' + low(p)).indexOf(' ' + w) >= 0; }); }); });
 }
 function docItems(list){
-  var out = { items:[], problems:[] };
+  var out = { items:[], problems:[], ask:[] };
   var raw0 = String(list || '').replace(/((?:\bx|×|\*)\s*\d+)\s+(?=[A-Za-z])/gi, '$1, ');   /* "bread x 5 milk x 2" */
   if(!/[,;+]|\band\b/i.test(raw0) && /^\d+\s+\S+.*\s\d+\s+\S/.test(raw0)) raw0 = raw0.replace(/\s+(?=\d+\s+[A-Za-z])/g, ', ');   /* "2 bread 3 milk" */
   raw0.split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
@@ -26865,7 +26868,7 @@ function docItems(list){
     var f = docFindProducts(name);
     if(!f.length){ var bare = name.replace(/^(?:bags?|bottles?|loaf|loaves|cartons?|trays?|box|boxes|packs?|packets?|cans?|tins?|units?|pieces?)\s+(?:of\s+)?/i, ''); if(bare !== name){ f = docFindProducts(bare); name = bare; } }
     if(f.length === 1 && qty > 0) out.items.push({ productId:f[0].id, desc:f[0].name, qty:qty, unitPrice:Number(f[0].sellPrice) || 0 });
-    else if(f.length > 1) out.problems.push(name + ': which one? ' + f.slice(0, 5).map(function(p){ return p.name; }).join(', '));
+    else if(f.length > 1) out.ask.push({ name:name, options:f.slice(0, 6).map(function(p){ return p.name; }) }), out.problems.push(name + ': which one? ' + f.slice(0, 5).map(function(p){ return p.name; }).join(', '));
     else out.problems.push(name + ': not in your stock list');
   });
   return out;
@@ -26920,7 +26923,7 @@ function docSaleDocument(kind, custName, list){
     found = { problems:[], items:pool.slice(0, want).map(function(p){ return { desc:p.name || '', qty:1, unitPrice:Number(p.sellPrice) || 0, productId:p.id }; }) };
     nNote = wantAll ? 'You asked for all products, so I took every product in stock that has a price (up to 200), 1 of each. Check them before you confirm.' : found.items.length < want ? 'You only have ' + found.items.length + ' products in stock, so I used all of them.' : 'You did not name the products, so I took the first ' + found.items.length + ' in stock (A to Z), 1 of each. Check them before you confirm.';
   } else found = docItems(list);
-  if(found.problems.length) return { text:'I could not make the ' + kind + ' yet. Please check these and ask again.', lines:found.problems };
+  if(found.problems.length) return { text:'I could not make the ' + kind + ' yet. Please check these and ask again.', lines:found.problems, ask:found.ask };
   if(!found.items.length) return { text:'Tell me what to put on it, for example: ' + kind + ' 2 bread and 1 milk for Maria.' };
   var c = docCustomer(custName);
   if(c.several && c.several.length > 1) return { text:'Several customers match ' + custName + '. Which one?', lines:c.several.slice(0, 6).map(function(x){ return x.name; }) };
@@ -28946,7 +28949,7 @@ function agJobMatch(t){
   return { kind:/^q/i.test(m[1]) ? 'quote' : 'invoice', rest:m[2].replace(/^(?:for|to)\s+/i, '').trim() };
 }
 function agDockClose(){ var d = document.getElementById('bzDock'), s = document.getElementById('bzDockCss'); if(d) d.remove(); if(s) s.remove(); _bzJob = null; }
-function agDock(text, lines, confirmLabel, onConfirm){
+function agDock(text, lines, confirmLabel, onConfirm, options){
   var d = document.getElementById('bzDock');
   if(!d){
     var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}'; document.head.appendChild(st);
@@ -28967,6 +28970,11 @@ function agDock(text, lines, confirmLabel, onConfirm){
     var y = document.createElement('button'); y.type = 'button'; y.id = 'bzYes'; y.className = 'btn btn-primary'; y.style.marginBottom = '6px'; y.textContent = tr(confirmLabel || 'Confirm');
     y.addEventListener('click', function(){ y.disabled = true; onConfirm(); }); b.appendChild(y);
   }
+  (options || []).forEach(function(o){
+    var c = document.createElement('button'); c.type = 'button'; c.className = 'bz-opt'; c.textContent = o;
+    c.style.cssText = 'all:unset;cursor:pointer;display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:999px;background:#fff;color:#0B3D2E;font-weight:700;font-size:13px;';
+    c.addEventListener('click', function(){ agJobPick(o); }); b.appendChild(c);
+  });
   document.documentElement.style.setProperty('--bzh', (d.offsetHeight + 16) + 'px');
 }
 /* if the owner saves, sends or downloads from the form himself, the job is finished: Confirm must not make a second one */
@@ -28979,7 +28987,13 @@ function agJobAsk(){
   return !j.who ? ['Who is the ' + j.kind + ' for, and what must be on it?', 'For example: Maria, 2 bread and 1 milk'] : ['What must go on the ' + j.kind + ' for ' + j.who + '?', 'For example: 2 bread and 1 milk'];
 }
 function agJobAdd(text){
-  var j = _bzJob, t = text.replace(/^(?:and|also|add|plus|put)\s+/i, '').trim(), m;
+  var j = _bzJob;
+  if(j.choose){
+    var said = agPlain(text), hits = j.choose.options.filter(function(o){ return agPlain(o) === said; });
+    if(!hits.length) hits = j.choose.options.filter(function(o){ return said.split(' ').every(function(w){ return (' ' + agPlain(o)).indexOf(' ' + w) >= 0; }); });
+    if(said && hits.length === 1) return agJobPick(hits[0]);
+  }
+  var t = text.replace(/^(?:and|also|add|plus|put)\s+/i, '').trim(), m;
   if((m = t.match(/^(?:remove|take off|delete)\s+(.+)$/i))){ var w = m[1].toLowerCase().replace(/^the\s+/, ''); j.list = j.list.filter(function(x){ return x.toLowerCase().indexOf(w) < 0; }); return agJobBuild(); }
   if(!j.who){
     var fc = docFindCustomerIn(t);
@@ -28989,14 +29003,38 @@ function agJobAdd(text){
     else { j.who = t.replace(/^(?:for|to)\s+/i, ''); t = ''; }
   }
   t = t.replace(/^[\s,:;\-]*(?:for\s+|of\s+|and\s+)?/i, '').trim();
-  if(t) j.list.push(t);
+  if(t) j.list = j.list.concat(t.split(/\s*(?:,|;|\+|\band\b)\s*/i).filter(Boolean));
   agJobBuild();
+}
+function agPlain(s){ return String(s || '').toLowerCase().replace(/\(demo\)/g, '').replace(/\s+/g, ' ').trim(); }
+/* swaps the short name ("bread") for the product the owner picked, then carries on */
+function agJobPick(product){
+  var j = _bzJob; if(!j || !j.choose) return;
+  var name = j.choose.name, low = name.toLowerCase();
+  for(var i = 0; i < j.list.length; i++){
+    var at = j.list[i].toLowerCase().indexOf(low);
+    if(at > -1){ j.list[i] = j.list[i].slice(0, at) + product + j.list[i].slice(at + name.length); break; }
+  }
+  j.choose = null; agJobBuild();
 }
 function agJobBuild(){
   var j = _bzJob;
   if(!j.list.length){ j.pending = null; var q = agJobAsk(); agDock(q[0], [q[1]]); return; }
   var d = docSaleDocument(j.kind, j.who, j.list.join(', '));
-  if(!d.draft){ if(/which one/i.test(d.text)) j.who = ''; else j.list.pop(); j.pending = null; agDock(d.text, d.lines); return; }
+  j.choose = null;
+  if(!d.draft){
+    j.pending = null;
+    if(d.ask && d.ask.length){
+      j.choose = d.ask[0];
+      agDock('Which ' + j.choose.name + ' do you mean? Tap one.', null, null, null, j.choose.options);
+      return;
+    }
+    if(/customers match/i.test(d.text)){ j.who = ''; agDock(d.text, d.lines); return; }
+    /* drop only what was not found, keep the rest of the list */
+    var gone = (d.lines || []).map(function(l){ return l.split(':')[0].toLowerCase(); });
+    j.list = j.list.filter(function(x){ return !gone.some(function(g){ return g && x.toLowerCase().indexOf(g) > -1; }); });
+    agDock(d.text, d.lines); return;
+  }
   j.pending = d;
   closeModal();
   agWatchShow(function(){ if(j.kind === 'quote') openDocForm('quote', d.draft); else openInvoiceSheet(d.draft); }, 'Filling in the ' + j.kind);

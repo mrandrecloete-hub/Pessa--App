@@ -16,6 +16,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JS
  ck('nothing is saved before Confirm', await count()===before);
  await p.click('#bzYes'); await p.waitForTimeout(1500);
  ck('Confirm creates one invoice and Blaze stays', await count()===before+1 && await p.isVisible('#bzDock'), [before, await count(), await msg()]);
+ await p.evaluate(async()=>{ await window.__t.refs.products.doc('wb').set({name:'White Bread (demo)',sellPrice:14,stockQty:9}); await window.__t.refs.products.doc('fm').set({name:'Fresh Milk 1L (demo)',sellPrice:23,stockQty:9}); }); await say('generate invoice for Maria, 2 bread and 1 milk'); ck('several matches are offered as buttons', await p.locator('.bz-opt').count()>1, await msg());
+ for(let i=0;i<2 && await p.locator('.bz-opt').count();i++){ await p.locator('.bz-opt').first().click(); await p.waitForTimeout(900); }
+ ck('after picking, the invoice is ready', !!(await p.$('#bzYes')) && /2 x .*Bread/i.test(await msg()) && /1 x .*Milk/i.test(await msg()), await msg());
  await p.click('#bzX'); ck('the close button ends him', !(await p.$('#bzDock')));
  ck('no page errors', errs.length===0, errs); await b.close(); }
  process.exit(fail?1:0); })();
