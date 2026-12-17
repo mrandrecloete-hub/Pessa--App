@@ -472,6 +472,7 @@ function openAccountantSheet(){
     '<div class="ac-gold ac-hubonly"></div><h2 class="ac-h ac-hubonly">' + tr('Accounting') + '</h2><div class="ac-tag ac-hubonly">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div>' +
     '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
       '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' +
+    '<div id="acNeeds" class="ac-hubonly"></div>' +
     '<div id="acHub">' + acctTilesHtml() +
     '<div id="acSmart"></div>' +
     secTitle('More documents') +
@@ -627,7 +628,9 @@ function openAccountantSheet(){
     var lvl = (bad || fails || !chain.ok) ? 'bad' : (chg || warns.length) ? 'warn' : 'ok';
     $('#acDot').className = 'ac-dot ' + lvl; $('#acDot').textContent = lvl === 'ok' ? '✓' : lvl === 'warn' ? '!' : '✗';
     $('#acStatus').textContent = bad ? bad + ' ' + tr('hash mismatch') : !chain.ok ? tr('Chain between months is broken') : fails ? tr('Failed') : chg ? chg + ' ' + tr('month(s) changed since filing') : warns.length ? warns.length + ' ' + tr('to review') : tr('All passed');
-    var Sm = acctSmart(r.G, r.B, v); $('#acSmart').innerHTML = acctSmartHtml(Sm);
+    var Sm = acctSmart(r.G, r.B, v);
+    if(typeof sdAcctTopHtml === 'function' && $('#acNeeds')){ $('#acNeeds').innerHTML = sdAcctTopHtml(Sm); $('#acSmart').innerHTML = acctSmartHtml(Sm, true) + sdAcctAfterHtml(r.G, r.B); }   // every "to review" item explained at the top, each with its fix
+    else $('#acSmart').innerHTML = acctSmartHtml(Sm);
     if(!acctCanWrite()) ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.remove(); });
     ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.addEventListener('click', function(){
       var x = Sm.todo[+b.getAttribute('data-acsa')];

@@ -27,6 +27,8 @@ function paAgents(){
     { id:'credit', name:'Customers agent', page:'Customers and credit', tab:'credit', key:'tab-credit', words:/\b(customers?|credit|debtors?)\b/, sheet:/customer|record payment|statement/i, acts:[paAddCustomer, paCustomerPayment, paStatement], tips:['add customer Maria 0812345678', 'record payment 200 from Maria', 'statement for Maria'] },
     { id:'expenses', name:'Expenses agent', page:'Expenses', tab:'expenses', key:'tab-expenses', words:/\bexpenses?\b/, sheet:/expense/i, tips:['add expense 150 for transport'] },
     { id:'till', name:'Till agent', page:'Till', tab:'till', key:'tab-till', words:/\b(till|cash up|float)\b/, sheet:/till/i, acts:[paOpenTill, paCloseTill], tips:['open the till with 500 float', 'close the till counted 2300'] },
+    { id:'hr', name:'HR agent', page:'HR dashboard', key:'dept-hr', words:/\b(hr|human resources)\b/, sheet:/^(hr dashboard|hr settings|leave|employees|attendance|staff records|payroll)/i, acts:[paHrAct, paAddStaff], tips:['who is late today?', 'approve John\u2019s leave', 'what needs attention in HR?', 'when is pay day?', 'add employee Maria cashier'] },
+    { id:'finance', name:'Finance agent', page:'Finance and Accounting', key:'dept-fin', words:/\b(finance|accounting|bookkeeping)\b/, sheet:/^(finance dashboard|accounting|budgets|cash flow|expenses by category|suppliers and ageing|customers who owe you)$/i, acts:[paFinAct], tips:['show my profit this month', 'who owes me?', 'record an expense of N$200 for fuel', 'what needs attention in my books?', 'close the month'] },
     { id:'team', name:'Team agent', page:'Employee tracking', tab:'team', key:'tab-team', words:/\b(team|staff|employees?|cashiers?)\b/, sheet:/staff|employee|team|leave/i, acts:[paAddStaff], tips:['add staff member Anna cashier', 'message Anna the delivery comes at 10'] },
     { id:'records', name:'Records agent', page:'Records', tab:'records', key:'tab-records', words:/\b(records|history)\b/, tips:['search Bread', 'press the first button you see'] },
     { id:'me', name:'My page agent', page:'My page', tab:'me', key:'tab-me', words:/\bmy (page|shifts?|payslips?)\b/, tips:['what can you do here'] },
@@ -234,6 +236,9 @@ function paCloseTill(text){
   return paFormJob(a, { say:tr('opening Close till') + (isFinite(amt) ? ' ' + tr('with') + ' ' + fmtMoney(amt) + ' ' + tr('counted') : '') + '.', open:function(){ handleDrawerAction('tab-till'); openCloseTillSheet(cur); },
     fields:[['tcCounted', isFinite(amt) ? amt : '', 'Cash counted']], noPress:true, fillOnly:tr('check the count and the difference, then tap Close till yourself. Closing the till stays your step.') });
 }
+/* HR and Finance agents: the work is in the smart dashboards block (sdHrAgentAct, sdFinAgentAct) */
+function paHrAct(text, q){ return typeof sdHrAgentAct === 'function' ? sdHrAgentAct(text, q) : null; }
+function paFinAct(text, q){ return typeof sdFinAgentAct === 'function' ? sdFinAgentAct(text, q) : null; }
 function paAddStaff(text){
   var m = text.replace(/[?!.]+$/, '').match(/^(?:please\s+)?(?:add|create|new|register)\s+(?:a\s+)?(?:new\s+)?(?:staff(?: member)?|employee|worker|team member|cashier|stock clerk)\b\s*(.*)$/i); if(!m) return null;
   var a = paAgent('team'), rest = m[1], low = paLow(text), name = paNameFrom(rest.replace(/\b(cashier|stock clerk|manager|hr|finance|accountant)\b/ig, ' ')), email = paEmailIn(rest);
