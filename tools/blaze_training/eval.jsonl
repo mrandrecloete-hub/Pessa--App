@@ -1,183 +1,197 @@
-{"q": "please what is 830 + 18 please", "tool": "calc", "args": {"expression": "830 + 18"}, "biz": "retail"}
-{"q": "tell me, work out 129 + 20 please", "tool": "calc", "args": {"expression": "129 + 20"}, "biz": "retail"}
-{"q": "hey, what is 657 - 44", "tool": "calc", "args": {"expression": "657 - 44"}, "biz": "retail"}
-{"q": "ok so work out 521 x 13?", "tool": "calc", "args": {"expression": "521 * 13"}, "biz": "retail"}
-{"q": "hi Blaze, calculate 132 - 7 now", "tool": "calc", "args": {"expression": "132 - 7"}, "biz": "retail"}
-{"q": "hi Blaze, what is 208 x 6 now", "tool": "calc", "args": {"expression": "208 * 6"}, "biz": "retail"}
-{"q": "please shop summary this year?", "tool": "shop_summary", "args": {"period": "year"}, "biz": "retail"}
-{"q": "eish, sales and expenses this year", "tool": "shop_summary", "args": {"period": "year"}, "biz": "retail"}
-{"q": "hi Blaze, give me the totals month to date please", "tool": "shop_summary", "args": {"period": "month"}, "biz": "retail"}
-{"q": "shop summary this month now", "tool": "shop_summary", "args": {"period": "month"}, "biz": "retail"}
-{"q": "tell me, give me the totals so far today now", "tool": "shop_summary", "args": {"period": "today"}, "biz": "retail"}
-{"q": "give me the totals the day before today", "tool": "shop_summary", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "what does bath cost me", "tool": "find_product", "args": {"query": "bath"}, "biz": "retail"}
-{"q": "do we have candles in stock?", "tool": "find_product", "args": {"query": "candles"}, "biz": "retail"}
-{"q": "ok so what does airtime cost me boss", "tool": "find_product", "args": {"query": "airtime"}, "biz": "retail"}
-{"q": "price of mahangu now", "tool": "find_product", "args": {"query": "mahangu"}, "biz": "retail"}
-{"q": "do we have brown in stock", "tool": "find_product", "args": {"query": "brown"}, "biz": "retail"}
-{"q": "hey, how many bath do I have", "tool": "find_product", "args": {"query": "bath"}, "biz": "retail"}
-{"q": "hi Blaze, what do I need to buy boss", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "what should I reorder please", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "what should i reorder?", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "what is running low now", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "what is running low boss", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, what is running low boss", "tool": "low_stock", "args": {}, "biz": "retail"}
-{"q": "please customers owing now", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "quick one: who has not paid boss", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "hey, customers owing now", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "tell me, who has not paid boss", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "ok so customers owing boss", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "who is on credit", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "what did I tell you about the supplier", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "quick one: do you remember my note about prices", "tool": "recall_memory", "args": {"query": "rent"}, "biz": "retail"}
-{"q": "do you remember my note about prices?", "tool": "recall_memory", "args": {"query": "rent"}, "biz": "retail"}
-{"q": "eish, what did I tell you about the supplier", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "please what did I tell you about the supplier", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "tell me, what did I tell you about the supplier boss", "tool": "recall_memory", "args": {"query": "supplier"}, "biz": "retail"}
-{"q": "quick one: remember that the supplier delivers on Tuesdays now", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
-{"q": "note this down, rent is due on the 28th please", "tool": "remember", "args": {"text": "rent is due on the 28th"}, "biz": "retail"}
-{"q": "note this down, bread price must be reviewed on Monday?", "tool": "remember", "args": {"text": "bread price must be reviewed on Monday"}, "biz": "retail"}
-{"q": "quick one: please save a note: bread price must be reviewed on monday thanks", "tool": "remember", "args": {"text": "bread price must be reviewed on Monday"}, "biz": "retail"}
-{"q": "please note this down, the supplier delivers on Tuesdays?", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
-{"q": "remember that rent is due on the 28th now", "tool": "remember", "args": {"text": "rent is due on the 28th"}, "biz": "retail"}
-{"q": "ok so analyze the attached sheet now", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "please analyze the attached sheet thanks", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "quick one: analyze the attached sheet?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "tell me, what is in my csv", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "ok so what is in my csv please", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "quick one: total of the file I attached now", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "how much did i sell yesterday?", "tool": "sales_by_period", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "tell me, what are my sales month to date now", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hi blaze, total takings this week thanks", "tool": "sales_by_period", "args": {"period": "week"}, "biz": "retail"}
-{"q": "what is my average sale in the previous month", "tool": "sales_by_period", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "hey, total takings this week please", "tool": "sales_by_period", "args": {"period": "week"}, "biz": "retail"}
-{"q": "tell me, tell me the sales figure today", "tool": "sales_by_period", "args": {"period": "today"}, "biz": "retail"}
-{"q": "quick one: what should I never run out of this month please", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hi Blaze, what are my fastest moving products for the year?", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
-{"q": "eish, best sellers this month boss", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
-{"q": "quick one: best sellers in the past week thanks", "tool": "top_products", "args": {"period": "week"}, "biz": "retail"}
-{"q": "hi Blaze, top products for the month?", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
-{"q": "eish, which items sold the most for the week?", "tool": "top_products", "args": {"period": "week"}, "biz": "retail"}
-{"q": "eish, sales per cashier in the past week?", "tool": "sales_by_staff", "args": {"period": "week"}, "biz": "retail"}
-{"q": "ok so staff performance the day before today?", "tool": "sales_by_staff", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "hi Blaze, sales per cashier this month", "tool": "sales_by_staff", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hi Blaze, staff performance for the year now", "tool": "sales_by_staff", "args": {"period": "year"}, "biz": "retail"}
-{"q": "staff performance last month?", "tool": "sales_by_staff", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "which employee made the most sales for the month thanks", "tool": "sales_by_staff", "args": {"period": "month"}, "biz": "retail"}
-{"q": "how much was cash and how much card so far today", "tool": "payment_methods", "args": {"period": "today"}, "biz": "retail"}
-{"q": "ok so cash versus card for the week?", "tool": "payment_methods", "args": {"period": "week"}, "biz": "retail"}
-{"q": "tell me, payment methods month to date", "tool": "payment_methods", "args": {"period": "month"}, "biz": "retail"}
-{"q": "ok so how much was cash and how much card so far today?", "tool": "payment_methods", "args": {"period": "today"}, "biz": "retail"}
-{"q": "ok so split of cash, card and wallet yesterday please", "tool": "payment_methods", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "hi blaze, payment methods today?", "tool": "payment_methods", "args": {"period": "today"}, "biz": "retail"}
-{"q": "stock value thanks", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "stock value now", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "quick one: value of my inventory thanks", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, what is on the shelves worth at cost?", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "value of my inventory now", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "please value of my inventory please", "tool": "stock_value", "args": {}, "biz": "retail"}
-{"q": "is my stock short?", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "quick one: am I losing stock?", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "eish, am I losing stock thanks", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "ok so is my stock short please", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "hey, any stock variance now", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "stock variance?", "tool": "stock_variances", "args": {}, "biz": "retail"}
-{"q": "quick one: what have we run out of?", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, what do I have none of thanks", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "please what is out of stock", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "hey, what is out of stock now", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "what is out of stock?", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "ok so what do I have none of now", "tool": "out_of_stock", "args": {}, "biz": "retail"}
-{"q": "tell me, what is not selling?", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "hey, what is not selling?", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "please slow movers", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "tell me, which products are just sitting there", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, what is not selling", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "hey, what is not selling please", "tool": "slow_movers", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, what do I owe suppliers?", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "eish, supplier balances thanks", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "unpaid supplier invoices", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, what do I owe suppliers please", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "hey, what do I owe suppliers now", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "ok so supplier balances thanks", "tool": "supplier_balances", "args": {}, "biz": "retail"}
-{"q": "quick one: any supplier problems boss", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
-{"q": "tell me, any supplier problems", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
-{"q": "how does Windhoek Wholesalers reconcile thanks", "tool": "supplier_reconciliation", "args": {"supplier": "Windhoek"}, "biz": "retail"}
-{"q": "hi blaze, how does windhoek wholesalers reconcile", "tool": "supplier_reconciliation", "args": {"supplier": "Windhoek"}, "biz": "retail"}
-{"q": "how does Coastal Traders reconcile?", "tool": "supplier_reconciliation", "args": {"supplier": "Coastal"}, "biz": "retail"}
-{"q": "tell me, supplier reconciliation thanks", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
-{"q": "is everything reconciled now", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "eish, are my books checked", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "hey, is everything reconciled thanks", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "quick one: reconciliation status boss", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "hey, how are my reconciliations looking boss", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "hi Blaze, how are my reconciliations looking now", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
-{"q": "when did hendrik last buy boss", "tool": "customer_history", "args": {"query": "hendrik"}, "biz": "retail"}
-{"q": "ok so show me amutenya history?", "tool": "customer_history", "args": {"query": "amutenya"}, "biz": "retail"}
-{"q": "tell me about customer hendrik", "tool": "customer_history", "args": {"query": "hendrik"}, "biz": "retail"}
-{"q": "quick one: what does anna owe", "tool": "customer_history", "args": {"query": "anna"}, "biz": "retail"}
-{"q": "eish, show me hendrik history boss", "tool": "customer_history", "args": {"query": "hendrik"}, "biz": "retail"}
-{"q": "hey, when did rauna last buy now", "tool": "customer_history", "args": {"query": "rauna"}, "biz": "retail"}
-{"q": "expenses in the past week boss", "tool": "expenses_summary", "args": {"period": "week"}, "biz": "retail"}
-{"q": "how much did I spend this month please", "tool": "expenses_summary", "args": {"period": "month"}, "biz": "retail"}
-{"q": "what did i spend money on in the previous month please", "tool": "expenses_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "biggest expenses this week please", "tool": "expenses_summary", "args": {"period": "week"}, "biz": "retail"}
-{"q": "hey, my costs the last 7 days?", "tool": "expenses_summary", "args": {"period": "week"}, "biz": "retail"}
-{"q": "what did I spend money on this week", "tool": "expenses_summary", "args": {"period": "week"}, "biz": "retail"}
-{"q": "how much cash in the till so far now", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "what is in the till", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "what is in the till?", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "how much cash in the till so far please", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "is the till open", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "tell me, what is in the till?", "tool": "till_status", "args": {}, "biz": "retail"}
-{"q": "quick one: voided sales in the previous month boss", "tool": "refunds_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "refunds and voids the last 7 days?", "tool": "refunds_summary", "args": {"period": "week"}, "biz": "retail"}
-{"q": "how many refunds so far today boss", "tool": "refunds_summary", "args": {"period": "today"}, "biz": "retail"}
-{"q": "how many refunds month to date?", "tool": "refunds_summary", "args": {"period": "month"}, "biz": "retail"}
-{"q": "ok so any refunds the last 7 days now", "tool": "refunds_summary", "args": {"period": "week"}, "biz": "retail"}
-{"q": "please voided sales this week", "tool": "refunds_summary", "args": {"period": "week"}, "biz": "retail"}
-{"q": "how much VAT did I collect for the year now", "tool": "vat_summary", "args": {"period": "year"}, "biz": "retail"}
-{"q": "hey, what is my VAT position last month thanks", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "VAT this month thanks", "tool": "vat_summary", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hey, what is my vat position year to date", "tool": "vat_summary", "args": {"period": "year"}, "biz": "retail"}
-{"q": "hi Blaze, VAT summary in the previous month now", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "what is my VAT position the month before this one", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "quick one: P and L the month before this one now", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "hi Blaze, net result for the month?", "tool": "profit_and_loss", "args": {"period": "month"}, "biz": "retail"}
-{"q": "please profit and loss for the year thanks", "tool": "profit_and_loss", "args": {"period": "year"}, "biz": "retail"}
-{"q": "quick one: p and l this year", "tool": "profit_and_loss", "args": {"period": "year"}, "biz": "retail"}
-{"q": "hi blaze, net result this month", "tool": "profit_and_loss", "args": {"period": "month"}, "biz": "retail"}
-{"q": "please P and L the month before this one boss", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "hey, predict my sales thanks", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "quick one: predict my sales thanks", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "forecast now", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "forecast", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "ok so sales forecast for the next 7 days boss", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "sales forecast for the next 7 days now", "tool": "forecast", "args": {}, "biz": "retail"}
-{"q": "am I doing better than last month boss", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
-{"q": "hey, how is this month against the one before?", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
-{"q": "eish, am I doing better than last month thanks", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
-{"q": "how is this month against the one before now", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
-{"q": "sales up or down this month?", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
-{"q": "ok so how is this month against the one before now", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
-{"q": "hey, unusual days thanks", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "hey, which days were unusually high or low", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "quick one: were there any odd sales days?", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "hey, which days were unusually high or low", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "which days were unusually high or low", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "please any strange days lately thanks", "tool": "unusual_days", "args": {}, "biz": "retail"}
-{"q": "any alerts", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
-{"q": "any notes from the assistant now", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
-{"q": "quick one: warnings?", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
-{"q": "ok so anything i should check", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
-{"q": "quick one: warnings now", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
-{"q": "any notes from the assistant boss", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "eish, what is 830 + 18 please", "tool": "calc", "args": {"expression": "830 + 18"}, "biz": "retail"}
+{"q": "eish, work out 129 + 20?", "tool": "calc", "args": {"expression": "129 + 20"}, "biz": "retail"}
+{"q": "calculate 688 x 34 now", "tool": "calc", "args": {"expression": "688 * 34"}, "biz": "retail"}
+{"q": "quick one: calculate 844 - 14?", "tool": "calc", "args": {"expression": "844 - 14"}, "biz": "retail"}
+{"q": "ja Blaze, work out 101 + 37 please", "tool": "calc", "args": {"expression": "101 + 37"}, "biz": "retail"}
+{"q": "asseblief, work out 85 x 7 asb", "tool": "calc", "args": {"expression": "85 * 7"}, "biz": "retail"}
+{"q": "ok so opsomming today?", "tool": "shop_summary", "args": {"period": "today"}, "biz": "retail"}
+{"q": "asseblief, give me the totals this year dankie", "tool": "shop_summary", "args": {"period": "year"}, "biz": "retail"}
+{"q": "eish, summary vandag pls please", "tool": "shop_summary", "args": {"period": "today"}, "biz": "retail"}
+{"q": "ja blaze, shop summary today dankie", "tool": "shop_summary", "args": {"period": "today"}, "biz": "retail"}
+{"q": "ja Blaze, summary hierdie week pls", "tool": "shop_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "shop summary hierdie week now", "tool": "shop_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "ja Blaze, how much is fanta?", "tool": "find_product", "args": {"query": "fanta"}, "biz": "retail"}
+{"q": "please is there candles in stock?", "tool": "find_product", "args": {"query": "candles"}, "biz": "retail"}
+{"q": "yoh, how many airtime are left asb", "tool": "find_product", "args": {"query": "airtime"}, "biz": "retail"}
+{"q": "hi Blaze, what does bath cost me thanks", "tool": "find_product", "args": {"query": "bath"}, "biz": "retail"}
+{"q": "how much is cooking dankie", "tool": "find_product", "args": {"query": "cooking"}, "biz": "retail"}
+{"q": "asseblief, what does candles cost me now", "tool": "find_product", "args": {"query": "candles"}, "biz": "retail"}
+{"q": "pls wat moet ek bestel?", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, what must i order boss", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "what do i need to buy pls", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "yoh, what is running out", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "ja Blaze, what should I reorder boss", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, what is running low asb", "tool": "low_stock", "args": {}, "biz": "retail"}
+{"q": "ja Blaze, who has not paid please", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "ok so wie skuld my geld boss", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "ok so wie skuld my geld pls", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "hey, who still owes me thanks", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "quick one: who is on credit", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "sorry, who owes me pls now", "tool": "customers_owing", "args": {}, "biz": "retail"}
+{"q": "tell me, do you remember my note about prices now", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "what notes do i have about rent asb", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "hi Blaze, do you remember my note about prices asb", "tool": "recall_memory", "args": {"query": "supplier"}, "biz": "retail"}
+{"q": "sorry, do you remember my note about prices?", "tool": "recall_memory", "args": {"query": "rent"}, "biz": "retail"}
+{"q": "quick one: what did I tell you about the supplier", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "sorry, do you remember my note about prices", "tool": "recall_memory", "args": {"query": "rent"}, "biz": "retail"}
+{"q": "quick one: remember that Mr Haufiku pays at month end?", "tool": "remember", "args": {"text": "Mr Haufiku pays at month end"}, "biz": "retail"}
+{"q": "please please save a note: the supplier delivers on Tuesdays pls", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
+{"q": "remember that bread price must be reviewed on monday now", "tool": "remember", "args": {"text": "bread price must be reviewed on Monday"}, "biz": "retail"}
+{"q": "remember that rent is due on the 28th", "tool": "remember", "args": {"text": "rent is due on the 28th"}, "biz": "retail"}
+{"q": "asseblief, please save a note: Mr Haufiku pays at month end thanks", "tool": "remember", "args": {"text": "Mr Haufiku pays at month end"}, "biz": "retail"}
+{"q": "sorry, remember that the supplier delivers on Tuesdays pls", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
+{"q": "quick one: total of the file I attached?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "ok so total of the file I attached?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "asseblief, analyze the attached sheet?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "eish, analyze the attached sheet thanks", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "sorry, analyze the attached sheet?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "what is in my csv boss", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "tell me, what is my average sale yday?", "tool": "sales_by_period", "args": {"period": "yesterday"}, "biz": "retail"}
+{"q": "hey, how much money came in hierdie maand?", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
+{"q": "blaze, tell me the sales figure this month pls", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
+{"q": "please how far with sales gister?", "tool": "sales_by_period", "args": {"period": "yesterday"}, "biz": "retail"}
+{"q": "total takings year to date pls", "tool": "sales_by_period", "args": {"period": "year"}, "biz": "retail"}
+{"q": "ok so sales figure vandag pls boss", "tool": "sales_by_period", "args": {"period": "today"}, "biz": "retail"}
+{"q": "hi Blaze, my top sellers for the month dankie", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
+{"q": "eish, what should I never run out of this month?", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
+{"q": "tell me, which items sold the most for the year now", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
+{"q": "sorry, what are my fastest moving products hierdie maand?", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
+{"q": "pls wat sells the most in the past week dankie", "tool": "top_products", "args": {"period": "week"}, "biz": "retail"}
+{"q": "eish, what are my fastest moving products hierdie jaar dankie", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
+{"q": "yoh, staff performance this week?", "tool": "sales_by_staff", "args": {"period": "week"}, "biz": "retail"}
+{"q": "ok so which employee made the most sales vandag?", "tool": "sales_by_staff", "args": {"period": "today"}, "biz": "retail"}
+{"q": "Blaze, how did my staff do last month?", "tool": "sales_by_staff", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "quick one: how much did each worker sell for the year?", "tool": "sales_by_staff", "args": {"period": "year"}, "biz": "retail"}
+{"q": "ja Blaze, watter werker het die meeste verkoop this year pls", "tool": "sales_by_staff", "args": {"period": "year"}, "biz": "retail"}
+{"q": "sorry, sales per cashier yday thanks", "tool": "sales_by_staff", "args": {"period": "yesterday"}, "biz": "retail"}
+{"q": "please cash versus card month to date dankie", "tool": "payment_methods", "args": {"period": "month"}, "biz": "retail"}
+{"q": "how much was cash and how much card this week?", "tool": "payment_methods", "args": {"period": "week"}, "biz": "retail"}
+{"q": "please how much cash came in laas maand pls", "tool": "payment_methods", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "how did people pay for the year?", "tool": "payment_methods", "args": {"period": "year"}, "biz": "retail"}
+{"q": "please split of cash, card and wallet in the past week dankie", "tool": "payment_methods", "args": {"period": "week"}, "biz": "retail"}
+{"q": "ok so card or cash year to date?", "tool": "payment_methods", "args": {"period": "year"}, "biz": "retail"}
+{"q": "what is my stock worth?", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "tell me, wat is my voorraad werd dankie", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "ja Blaze, what is on the shelves worth at cost dankie", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "ok so stock value now", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "hey, how much is my stock worth asb", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "quick one: total value of the stock boss", "tool": "stock_value", "args": {}, "biz": "retail"}
+{"q": "quick one: is anything stolen from the stock now", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "eish, is stock missing asb", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "quick one: any stock variance?", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "eish, expected stock against counted stock now", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "asseblief, did the stock count match boss", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, am I losing stock pls", "tool": "stock_variances", "args": {}, "biz": "retail"}
+{"q": "ok so what is sold out?", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "quick one: what is uit voorraad", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "quick one: what is out of stock dankie", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "hey, what is sold out asb", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "Blaze, what have we run out of", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "please wat is finished please", "tool": "out_of_stock", "args": {}, "biz": "retail"}
+{"q": "ja Blaze, what is not selling boss", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "hey, which products are just sitting there asb", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "tell me, what is not selling", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, what is not moving please", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "which products are just sitting there thanks", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "tell me, slow movers now", "tool": "slow_movers", "args": {}, "biz": "retail"}
+{"q": "which suppliers must i still pay?", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "what do I owe suppliers", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "suplier balances?", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "how much do i owe the wholesalers pls", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "quick one: what do I owe suppliers now", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "yoh, how much do I owe my suppliers?", "tool": "supplier_balances", "args": {}, "biz": "retail"}
+{"q": "asseblief, any supplier problems", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
+{"q": "pls any supplier problems boss", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
+{"q": "any supplier problems boss", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
+{"q": "please how does Windhoek Wholesalers reconcile thanks", "tool": "supplier_reconciliation", "args": {"supplier": "Windhoek"}, "biz": "retail"}
+{"q": "please how does Windhoek Wholesalers reconcile", "tool": "supplier_reconciliation", "args": {"supplier": "Windhoek"}, "biz": "retail"}
+{"q": "tell me, do my supplier statements agree?", "tool": "supplier_reconciliation", "args": {}, "biz": "retail"}
+{"q": "how are my reconciliations looking asb", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "asseblief, is everything reconciled?", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "reconcilation status pls", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "tell me, how are my reconciliations looking thanks", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "pls is everything reconciled boss", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, are my books checked boss", "tool": "reconciliation_status", "args": {}, "biz": "retail"}
+{"q": "ja blaze, show joseph account?", "tool": "customer_history", "args": {"query": "joseph"}, "biz": "retail"}
+{"q": "quick one: what did amutenya buy boss", "tool": "customer_history", "args": {"query": "amutenya"}, "biz": "retail"}
+{"q": "how much has nangolo bought?", "tool": "customer_history", "args": {"query": "nangolo"}, "biz": "retail"}
+{"q": "sorry, show hendrik account boss", "tool": "customer_history", "args": {"query": "hendrik"}, "biz": "retail"}
+{"q": "wat skuld haufiku thanks", "tool": "customer_history", "args": {"query": "haufiku"}, "biz": "retail"}
+{"q": "asseblief, when did hendrik last buy boss", "tool": "customer_history", "args": {"query": "hendrik"}, "biz": "retail"}
+{"q": "asseblief, biggest expenses for the week", "tool": "expenses_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "sorry, my costs yday", "tool": "expenses_summary", "args": {"period": "yesterday"}, "biz": "retail"}
+{"q": "ok so my costs today", "tool": "expenses_summary", "args": {"period": "today"}, "biz": "retail"}
+{"q": "ok so what did I spend money on in the previous month", "tool": "expenses_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "quick one: where did my money go laas maand?", "tool": "expenses_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "sorry, expenses laas maand thanks", "tool": "expenses_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "ja Blaze, what is in the till boss", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "how much cash is in the drawer", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "yoh, till status asb", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "Blaze, is the till open?", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "sorry, how much is in the kasregister?", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "asseblief, what is in the till thanks", "tool": "till_status", "args": {}, "biz": "retail"}
+{"q": "any refunds hierdie week?", "tool": "refunds_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "any refunds hierdie maand dankie", "tool": "refunds_summary", "args": {"period": "month"}, "biz": "retail"}
+{"q": "sorry, terugbetalings in the previous month boss", "tool": "refunds_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "Blaze, how many refunds hierdie week", "tool": "refunds_summary", "args": {"period": "week"}, "biz": "retail"}
+{"q": "how many refunds today so far pls", "tool": "refunds_summary", "args": {"period": "today"}, "biz": "retail"}
+{"q": "quick one: any refunds for the month thanks", "tool": "refunds_summary", "args": {"period": "month"}, "biz": "retail"}
+{"q": "yoh, VAT the month before this one now", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "sorry, wat is my BTW last month please", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "asseblief, how much vat did i collect for the year thanks", "tool": "vat_summary", "args": {"period": "year"}, "biz": "retail"}
+{"q": "tell me, what is my VAT position last month thanks", "tool": "vat_summary", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "wat is my btw for the month?", "tool": "vat_summary", "args": {"period": "month"}, "biz": "retail"}
+{"q": "sorry, how much VAT do i owe hierdie jaar thanks", "tool": "vat_summary", "args": {"period": "year"}, "biz": "retail"}
+{"q": "please how much profit for the year please", "tool": "profit_and_loss", "args": {"period": "year"}, "biz": "retail"}
+{"q": "tell me, what is my profit laas maand?", "tool": "profit_and_loss", "args": {"period": "last_month"}, "biz": "retail"}
+{"q": "tell me, P and L hierdie jaar thanks", "tool": "profit_and_loss", "args": {"period": "year"}, "biz": "retail"}
+{"q": "pls profit and loss for the month dankie", "tool": "profit_and_loss", "args": {"period": "month"}, "biz": "retail"}
+{"q": "hey, did I make a profit for the year thanks", "tool": "profit_and_loss", "args": {"period": "year"}, "biz": "retail"}
+{"q": "hey, what is my profit this month?", "tool": "profit_and_loss", "args": {"period": "month"}, "biz": "retail"}
+{"q": "asseblief, how much will I make this coming week please", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "asseblief, how much will I make this coming week now", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "sorry, how much will I make this coming week?", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "please how much will I make this coming week", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "how much will I make this coming week pls", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "ok so what can i expect to sell next week dankie", "tool": "forecast", "args": {}, "biz": "retail"}
+{"q": "hey, compare this week with last week?", "tool": "compare_periods", "args": {"kind": "week"}, "biz": "retail"}
+{"q": "please sales up or down this week now", "tool": "compare_periods", "args": {"kind": "week"}, "biz": "retail"}
+{"q": "yoh, am I doing better than last week thanks", "tool": "compare_periods", "args": {"kind": "week"}, "biz": "retail"}
+{"q": "pls how is this month against the one before boss", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
+{"q": "asseblief, am I doing better than last month pls", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
+{"q": "please how is this month against the one before now", "tool": "compare_periods", "args": {"kind": "month"}, "biz": "retail"}
+{"q": "yoh, which days were unusually high or low?", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "please any weird days?", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "hi Blaze, were there any odd sales days now", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "asseblief, enige vreemde dae please", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "asseblief, any weird days", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "ok so which days were unusually high or low pls", "tool": "unusual_days", "args": {}, "biz": "retail"}
+{"q": "quick one: wat moet ek nagaan please", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "ok so what has the assistant noticed thanks", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "quick one: any alerts?", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "any alerts now", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "ja Blaze, warnings please", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
+{"q": "any problems i must look at now", "tool": "alerts_and_notes", "args": {}, "biz": "retail"}
 {"q": "who are you", "tool": null, "args": null, "biz": "retail"}
 {"q": "who built you", "tool": null, "args": null, "biz": "retail"}
 {"q": "who made you", "tool": null, "args": null, "biz": "retail"}
 {"q": "what is your name", "tool": null, "args": null, "biz": "retail"}
 {"q": "which company made you", "tool": null, "args": null, "biz": "retail"}
 {"q": "are you chatgpt", "tool": null, "args": null, "biz": "retail"}
+{"q": "can you email Mr Haufiku for me?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "hey, how do I close the till?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "yoh, how do I record an expense thanks?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "waar is my verslae?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "can you email Ms Beukes for me?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "how do I fix a mistake asb?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "please how to do an invoice for Mr Haufiku?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "ok so hoe skryf ek vermorsing af?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "sorry, change Mr Shikongo's phone number to 0811234567?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "Blaze, change the date of invoice INV-0012 pls", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "hey, change the date of invoice INV-0012", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "change yesterday's fuel expense to N$250", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "ok so change yesterday's transport expense to n$450?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "quick one: fix the rent expense, it should be N$250", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
 {"q": "write a message to Ndapewa saying check the milk dates today", "kind": "message_staff", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "draft_message", "args": {"to": "Ndapewa", "text": "Check the milk dates today."}, "response": {"draft_id": "D1", "to": "Ndapewa", "channel": "staff"}}], "final": "I wrote the message to Ndapewa in the message form. Read it, then tap Send there."}
 {"q": "Anna paid 115", "kind": "payment", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "find_customer", "args": {"name": "Anna"}, "response": [{"id": "c_fq64", "name": "Anna Beukes", "phone": "08163171340", "owes": 115.39}]}, {"tool": "record_payment", "args": {"customer_id": "c_fq64", "amount": 115}, "response": {"status": "waiting for Confirm, not recorded yet", "customer": "Anna Beukes", "amount": 115, "owes_now": 115.39, "owes_after": 0.39}}], "final": "Ready: N$115.00 from Anna Beukes, who owes N$115.39 now and N$0.39 after this. Tap Confirm to record it."}
 {"q": "log an expense: 149.9 stock", "kind": "expense", "tool": null, "args": null, "biz": "retail", "steps": [{"tool": "draft_expense", "args": {"amount": 149.9, "category": "Stock purchase", "note": "stock"}, "response": {"draft_id": "D3", "amount": 149.9, "category": "Stock purchase"}}], "final": "I filled in the Expenses form: N$149.90 under Stock purchase. Check it, then tap Add expense to save it."}

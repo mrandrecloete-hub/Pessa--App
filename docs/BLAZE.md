@@ -205,3 +205,13 @@ Blaze can change what it just filled in, or a record that is already saved. Code
 - Saved records, found by what the owner says: expenses ("change yesterday's fuel expense to N$250", "move the rent expense to 3 November"), customers ("change Maria's phone to 081..."), suppliers, products, quotes ("change quote QUO-0003 valid date to 20 December"), staff (job title, name, contact; never role or password), supplier invoices and payments. "it", "that one" and "go back" mean the record Blaze last changed, or the newest one saved in the last half hour.
 - Blaze opens the record's own edit form, fills the new value, shows old -> new and presses Save only after Confirm. Moving an expense's date is a direct change after Confirm, with an audit line.
 - Kept as they are, with the reason: issued invoices and receipts (Blaze offers to draft a corrected one), completed sales (refund), wastage (remove it in Wastage with a manager password, then record again), saved leave, closed tills, quotes already turned into invoices. An edit in a month filed in Accountant says the filed pack keeps its figures; moving a date into or out of a filed month is refused.
+
+## Blaze understands more ways of asking (2026.10.402)
+When Blaze does not understand the words as typed, it reads them again through a word list in `tools/blaze_words.js` and says how it read them ("I read that as: add expense 150 for transport"). Everything that saves still waits for Confirm.
+- Typos and short forms: pls, wat, yday, invioce, custmer, expence, suplier, wastge, emial.
+- Namibian English: "eish how far with sales today", "cash up 2300", "i spent 80 on airtime", "bill Tomas for 2 bread", "what is finished".
+- Afrikaans: "hoeveel het ek vandag verkoop", "wie skuld my geld", "voeg klient Maria by", "maak n faktuur vir Maria", "uitgawe 150 vir vervoer", "maak die kasregister oop met 400", "Maria het 200 betaal", "stuur n epos na x@y.com wat se ...", "gaan terug en verander die datum na 15 Desember".
+- How to questions ("how do I add a product?", "hoe maak ek n faktuur") open the right help topic and give the command that does it.
+- Email addresses and the words of an email are never changed.
+
+The Blaze model (Qwen 1.5B) learns the new phrasings only after the Colab notebook is run again: it clones this repository and runs `make_dataset.py`, which now adds about 105 new question phrasings, Afrikaans period words, how to rows, edit rows and Afrikaans greetings.
