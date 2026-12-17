@@ -417,7 +417,8 @@ function paEmailAct(text, q){
     if(!body){ var mt = rest.match(/\b(?:that|about)\s+([\s\S]{3,})$/i); if(mt) body = mt[1]; }
     if(!body){ var lo = rest.replace(/^\s*(?:please\s+)?(?:send\s+(?:an?\s+)?e-?mail|e-?mail|mail|send)\s+(?:to\s+)?/i, '').replace(/\s+(?:to|at)\s*$/i, '').trim(); if(lo.split(/\s+/).length >= 3) body = lo; }
     body = String(body || '').replace(/^["\u201c]|["\u201d]$/g, '').trim();
-    if(!body){ _paMail = { to:to, kind:'body', at:Date.now() }; return { agent:a, text:a.name + ': ' + tr('what should the email to') + ' ' + to + ' ' + tr('say? For example: email') + ' ' + to + ' ' + tr('saying the order is ready.') }; }
+    if(/^(?:(?:please|sent|send|e-?mail|mail|an?|the|to)\b\s*)+$/i.test(body)) body = '';
+    if(!body){ _paMail = { to:to, kind:'body', at:Date.now() }; return { agent:a, text:a.name + ': ' + tr('what should the email to') + ' ' + to + ' ' + tr('say? Type the message and tap Send, for example: The order is ready.') }; }
     body = body.charAt(0).toUpperCase() + body.slice(1);
     if(!/[.!?]$/.test(body)) body += '.';
     var subject = sub ? paNice(sub) : 'Message from ' + me.name;

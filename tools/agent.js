@@ -1409,7 +1409,7 @@ function openAgentSheet(){
   function loadChat(id){
     ++_agent.say; out.innerHTML = ''; out.classList.remove('ag-long');
     var c = id ? bzcGet(id) : null;
-    if(c && c.items.length){ c.items.forEach(function(it){ out.appendChild(staticTurn(it)); }); out.classList.add('ag-long'); setTimeout(function(){ try{ out.scrollTop = out.scrollHeight; }catch(e){} }, 30); }
+    if(c && c.items.length){ c.items.forEach(function(it){ out.appendChild(staticTurn(it)); }); replyUnder(out.lastChild, c.items[c.items.length - 1].a, true); out.classList.add('ag-long'); setTimeout(function(){ try{ out.scrollTop = out.scrollHeight; }catch(e){} }, 30); }
     else suggest();
     chatTitle();
   }
@@ -1424,10 +1424,23 @@ function openAgentSheet(){
     seeTurn(box);
     setTimeout(function(){ if(!box.isConnected) return; paint(box, h, r, q); }, 750);
   }
+  /* a question from Blaze gets its own reply box right under it: the main ask box can be far up the screen */
+  function replyUnder(box, text, still){
+    out.querySelectorAll('.ag-reply').forEach(function(el){ el.remove(); });
+    if(!/\?/.test(text || '')) return;
+    var row = document.createElement('div'); row.className = 'ag-reply'; row.style.cssText = 'display:flex;gap:6px;margin:8px 0 0;';
+    row.innerHTML = '<input type="text" autocomplete="off" aria-label="' + esc(tr('Your answer')) + '" placeholder="' + esc(tr('Type your answer here')) + '" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:0;font-size:16px;color:#111;background:#fff;"><button type="button" class="btn btn-primary">' + esc(tr('Send')) + '</button>';
+    var ri = row.querySelector('input'), send = function(){ var v = ri.value.trim(); if(!v) return; row.remove(); ask(v); };
+    row.querySelector('button').addEventListener('click', send);
+    ri.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key === 'Enter') send(); });
+    (box.querySelector('.ag-msg:last-child') || box).appendChild(row);
+    if(!still) setTimeout(function(){ try{ ri.focus({ preventScroll:true }); row.scrollIntoView({ block:'nearest' }); }catch(e){} }, 60);
+  }
   function paint(box, h, r, q){
     box.innerHTML = h;
     var at = bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle();
     docWireChoices(box, inp, ask);
+    if(!r.confirm && !r.open) replyUnder(box, r.text);
     var y = box.querySelector('#agYes'), n = box.querySelector('#agNo'), o = box.querySelector('#agOpen'), btns = box.querySelector('.ag-btns');
     function after(txt, bold){ if(btns) btns.innerHTML = ''; var d = document.createElement('div'); d.className = 'ln'; if(bold) d.style.fontWeight = '700'; d.textContent = txt; var m = box.querySelector('.ag-msg:last-child'); if(m) m.appendChild(d); bzcAddLine(at, txt); }
     if(y) y.addEventListener('click', function(){

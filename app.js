@@ -20892,7 +20892,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.402';
+var APP_VERSION = '2026.10.403';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21210,6 +21210,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.403', items:[
+    'When Blaze asks a question in the chat, a reply box now sits right under it, so you can type the answer and tap Send'
+  ] },
   { v:'2026.10.402', items:[
     'Blaze understands more ways of asking: typos, short forms, Namibian English and Afrikaans, and says how it read your words',
     'Ask Blaze how to do something, for example how do I add a product, and it opens the right help page and gives the command',
@@ -30108,7 +30111,7 @@ function openAgentSheet(){
   function loadChat(id){
     ++_agent.say; out.innerHTML = ''; out.classList.remove('ag-long');
     var c = id ? bzcGet(id) : null;
-    if(c && c.items.length){ c.items.forEach(function(it){ out.appendChild(staticTurn(it)); }); out.classList.add('ag-long'); setTimeout(function(){ try{ out.scrollTop = out.scrollHeight; }catch(e){} }, 30); }
+    if(c && c.items.length){ c.items.forEach(function(it){ out.appendChild(staticTurn(it)); }); replyUnder(out.lastChild, c.items[c.items.length - 1].a, true); out.classList.add('ag-long'); setTimeout(function(){ try{ out.scrollTop = out.scrollHeight; }catch(e){} }, 30); }
     else suggest();
     chatTitle();
   }
@@ -30123,10 +30126,23 @@ function openAgentSheet(){
     seeTurn(box);
     setTimeout(function(){ if(!box.isConnected) return; paint(box, h, r, q); }, 750);
   }
+  /* a question from Blaze gets its own reply box right under it: the main ask box can be far up the screen */
+  function replyUnder(box, text, still){
+    out.querySelectorAll('.ag-reply').forEach(function(el){ el.remove(); });
+    if(!/\?/.test(text || '')) return;
+    var row = document.createElement('div'); row.className = 'ag-reply'; row.style.cssText = 'display:flex;gap:6px;margin:8px 0 0;';
+    row.innerHTML = '<input type="text" autocomplete="off" aria-label="' + esc(tr('Your answer')) + '" placeholder="' + esc(tr('Type your answer here')) + '" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:0;font-size:16px;color:#111;background:#fff;"><button type="button" class="btn btn-primary">' + esc(tr('Send')) + '</button>';
+    var ri = row.querySelector('input'), send = function(){ var v = ri.value.trim(); if(!v) return; row.remove(); ask(v); };
+    row.querySelector('button').addEventListener('click', send);
+    ri.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key === 'Enter') send(); });
+    (box.querySelector('.ag-msg:last-child') || box).appendChild(row);
+    if(!still) setTimeout(function(){ try{ ri.focus({ preventScroll:true }); row.scrollIntoView({ block:'nearest' }); }catch(e){} }, 60);
+  }
   function paint(box, h, r, q){
     box.innerHTML = h;
     var at = bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle();
     docWireChoices(box, inp, ask);
+    if(!r.confirm && !r.open) replyUnder(box, r.text);
     var y = box.querySelector('#agYes'), n = box.querySelector('#agNo'), o = box.querySelector('#agOpen'), btns = box.querySelector('.ag-btns');
     function after(txt, bold){ if(btns) btns.innerHTML = ''; var d = document.createElement('div'); d.className = 'ln'; if(bold) d.style.fontWeight = '700'; d.textContent = txt; var m = box.querySelector('.ag-msg:last-child'); if(m) m.appendChild(d); bzcAddLine(at, txt); }
     if(y) y.addEventListener('click', function(){
@@ -32266,7 +32282,8 @@ function paEmailAct(text, q){
     if(!body){ var mt = rest.match(/\b(?:that|about)\s+([\s\S]{3,})$/i); if(mt) body = mt[1]; }
     if(!body){ var lo = rest.replace(/^\s*(?:please\s+)?(?:send\s+(?:an?\s+)?e-?mail|e-?mail|mail|send)\s+(?:to\s+)?/i, '').replace(/\s+(?:to|at)\s*$/i, '').trim(); if(lo.split(/\s+/).length >= 3) body = lo; }
     body = String(body || '').replace(/^["\u201c]|["\u201d]$/g, '').trim();
-    if(!body){ _paMail = { to:to, kind:'body', at:Date.now() }; return { agent:a, text:a.name + ': ' + tr('what should the email to') + ' ' + to + ' ' + tr('say? For example: email') + ' ' + to + ' ' + tr('saying the order is ready.') }; }
+    if(/^(?:(?:please|sent|send|e-?mail|mail|an?|the|to)\b\s*)+$/i.test(body)) body = '';
+    if(!body){ _paMail = { to:to, kind:'body', at:Date.now() }; return { agent:a, text:a.name + ': ' + tr('what should the email to') + ' ' + to + ' ' + tr('say? Type the message and tap Send, for example: The order is ready.') }; }
     body = body.charAt(0).toUpperCase() + body.slice(1);
     if(!/[.!?]$/.test(body)) body += '.';
     var subject = sub ? paNice(sub) : 'Message from ' + me.name;
