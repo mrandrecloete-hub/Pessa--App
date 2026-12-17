@@ -102,7 +102,7 @@ function acctDrawPlPdf(v, meta){
   function two(rows, bold){ tbl([{ label:tr('Item'), width:W - 50 }, { label:tr('Amount'), width:50, align:'right' }], rows, bold); }
   var P = v.pl, ty = y;
   y = pdTitle(doc, pal, m, y, tr('Profit and Loss report'));
-  pdPill(doc, pal, m + W, ty + 1.5, meta.filedMatch ? tr('Matches filed month') : tr('Prepared from records'));
+  pdPill(doc, pal, m + W, doc.__titleY + 4, meta.filedMatch ? tr('Matches filed month') : tr('Prepared from records'));
   var gen = new Date(meta.generatedAt);
   y += pdStrip(doc, pal, m, y, W, tr('Report details'), [
     [tr('Business'), meta.shopName], [tr('Period'), acctRangeText(v.from, v.to)], [tr('Report no'), meta.no],

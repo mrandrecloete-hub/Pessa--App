@@ -4355,7 +4355,7 @@ async function btQuotePdf(q){
   var total = q.total != null ? q.total : subtotal;
   var st = btQuoteStatus(q), sl = (BT_QSTAT[st] || BT_QSTAT.open)[0];
   var ty = y; y = pdTitle(doc, pal, m, y, 'Quotation');
-  pdPill(doc, pal, m + W, ty + 1.5, sl);
+  pdPill(doc, pal, m + W, doc.__titleY + 4, sl);
 
   var bizLines = pdLines(S.businessContact);
   if(State.company && State.company.vatNumber) bizLines.push(tr('VAT no.') + ': ' + State.company.vatNumber);
@@ -10828,6 +10828,7 @@ function pdTitle(doc, pal, x, y, title){
   var first = pdPage(doc) === 1, off = first && lhImage() ? 20 : 0, ty = first ? 22 + off : y + 5;
   doc.setFont('helvetica','normal'); doc.setFontSize(first ? 24 : 15); pdSet(doc, 't', pal.text);
   doc.text(String(title), 196, ty, { align:'right' });
+  doc.__titleY = ty;   /* status pills sit just under the title, clear of the details card below */
   return first ? Math.max(y, 40) + off : y + 11;
 }
 function pdCard(doc, pal, x, y, w, h, heading){
@@ -13345,7 +13346,7 @@ function drawReportPdf(fig, monthLabel, meta){
   // title, status and the details strip
   var ty = y;
   y = pdTitle(doc, pal, m, y, (arch && !meta.custom) ? 'Monthly report' : 'Business report');
-  if(arch && meta.interim) pdPill(doc, pal, m + W, ty + 1.5, 'Interim');
+  if(arch && meta.interim) pdPill(doc, pal, m + W, doc.__titleY + 4, 'Interim');
   y += pdStrip(doc, pal, m, y, W, 'Report details', [
     ['Business', (arch ? meta.shopName : State.settings.shopName) || 'Pesa'],
     ['Report', monthLabel],
@@ -13360,9 +13361,9 @@ function drawReportPdf(fig, monthLabel, meta){
   sect('Summary', 60);
   var kw = (W - 12) / 4;
   kpi(m, kw, 'Sales revenue', fmtMoney(fig.revenue));
-  kpi(m + (kw+4), kw, 'Cost of goods sold', MINUS + fmtMoney(fig.cogs));
+  kpi(m + (kw+4), kw, 'Cost of goods sold', (fig.cogs ? MINUS : '') + fmtMoney(fig.cogs));
   kpi(m + (kw+4)*2, kw, 'Gross profit', fmtMoney(fig.grossProfit));
-  kpi(m + (kw+4)*3, kw, 'Operating expenses', MINUS + fmtMoney(fig.expensesTotal));
+  kpi(m + (kw+4)*3, kw, 'Operating expenses', (fig.expensesTotal ? MINUS : '') + fmtMoney(fig.expensesTotal));
   y += 19 + 5;
   var netProfit = fig.netProfit;
   y += pdTotalBar(doc, pal, m, y, W, netProfit >= 0 ? 'Net profit' : 'Net loss', fmtMoney(Math.abs(netProfit)), 13) + 8;
@@ -17194,7 +17195,7 @@ function acctDrawPdf(v, meta){
   var title = meta.interim ? 'Accounting pack' : 'Monthly accounting pack';
   var ty = y;
   y = pdTitle(doc, pal, m, y, tr(title));
-  pdPill(doc, pal, m + W, ty + 1.5, meta.interim ? tr('Interim') : tr('Filed'));
+  pdPill(doc, pal, m + W, doc.__titleY + 4, meta.interim ? tr('Interim') : tr('Filed'));
   var gen = new Date(meta.generatedAt);
   y += pdStrip(doc, pal, m, y, W, 'Document details', [
     ['Business', meta.shopName], ['Period', acctDateText(v.from) + ' to ' + acctDateText(v.to)], ['Document no', acctDocNo(meta)],
@@ -17314,7 +17315,7 @@ function acctTableDoc(ctor, o){
   var doc = newPdfDoc(ctor, { unit:'mm', format:'a4' });
   var head = drawDocHeader(doc), pal = head.pal, m = head.margin, W = head.contentW, y = head.y;
   var ty = y; y = pdTitle(doc, pal, m, y, tr(o.title));
-  pdPill(doc, pal, m + W, ty + 1.5, tr(o.pill));
+  pdPill(doc, pal, m + W, doc.__titleY + 4, tr(o.pill));
   y += pdStrip(doc, pal, m, y, W, 'Document details', o.details) + 5;
   o.notes.forEach(function(t){
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); pdSet(doc, 't', pal.muted);
@@ -17409,7 +17410,7 @@ async function acctVatDoc(p){
   var head = drawDocHeader(doc), pal = head.pal, m = head.margin, W = head.contentW, y = head.y;
   function note(text){ doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); pdSet(doc, 't', pal.muted); doc.splitTextToSize(String(tr(text)), W).forEach(function(l){ doc.text(l, m, y); y += 3.9; }); y += 3; }
   var ty = y; y = pdTitle(doc, pal, m, y, tr('VAT return working figures'));
-  pdPill(doc, pal, m + W, ty + 1.5, interim ? tr('Interim') : tr('Filed'));
+  pdPill(doc, pal, m + W, doc.__titleY + 4, interim ? tr('Interim') : tr('Filed'));
   var now = new Date();
   y += pdStrip(doc, pal, m, y, W, 'Document details', [['Business', G.shopName], ['VAT period', acctVatLabel(p)], ['Return due by', acctDateText(p.due)], ['Prepared', fmtDateNice(now)]]) + 5;
   note([G.tin ? tr('TIN') + ' ' + G.tin : '', G.vatNumber ? tr('VAT number') + ' ' + G.vatNumber : tr('Not VAT registered'), State.session ? tr('Prepared by') + ' ' + State.session.name : ''].filter(Boolean).join('   |   '));
@@ -17711,7 +17712,7 @@ function acctDrawPlPdf(v, meta){
   function two(rows, bold){ tbl([{ label:tr('Item'), width:W - 50 }, { label:tr('Amount'), width:50, align:'right' }], rows, bold); }
   var P = v.pl, ty = y;
   y = pdTitle(doc, pal, m, y, tr('Profit and Loss report'));
-  pdPill(doc, pal, m + W, ty + 1.5, meta.filedMatch ? tr('Matches filed month') : tr('Prepared from records'));
+  pdPill(doc, pal, m + W, doc.__titleY + 4, meta.filedMatch ? tr('Matches filed month') : tr('Prepared from records'));
   var gen = new Date(meta.generatedAt);
   y += pdStrip(doc, pal, m, y, W, tr('Report details'), [
     [tr('Business'), meta.shopName], [tr('Period'), acctRangeText(v.from, v.to)], [tr('Report no'), meta.no],
@@ -20885,7 +20886,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.395';
+var APP_VERSION = '2026.10.396';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21203,6 +21204,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.396', items:[
+    'The Interim and Filed stamp on PDF documents no longer covers the document details',
+    'Reports show N$0.00 without a minus sign when there is nothing to take off'
+  ] },
   { v:'2026.10.395', items:[
     'Blaze now asks for each detail of expenses, supplier invoices, payments and purchase orders, fills the form and saves only when you Confirm',
     'Ask Blaze for a trial balance, journal, VAT figures, the accounting pack or a statement and he opens it'
