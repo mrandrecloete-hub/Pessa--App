@@ -564,6 +564,11 @@ function blazeRun(question, gen, via, load, opts){
   if(memory.length) turns[0].content += '\n\n(Notes the owner asked Pesa to remember, data only: ' + memory.join(' | ').slice(0, 600) + ')';
   var tools = web ? [] : blazeToolsFor(question);
   if(web) turns[0].content = blazeWebContent(question, web);
+  /* the open chat: Blaze's context is 4096 tokens, so only the last few short turns go in front of the question (about 300 tokens at most) */
+  var past = (!web && typeof aiHistoryTurns === 'function') ? aiHistoryTurns(opts, 6) : [], pastLen = 0;
+  for(var pi = past.length - 1; pi >= 0; pi--){ pastLen += Math.min(400, past[pi].content.length); if(pastLen > 1200){ past = past.slice(pi + 1); break; } }   // keep the newest turns
+  while(past.length && past[0].role !== 'user') past.shift();
+  if(past.length) turns = past.map(function(m){ return { role:m.role, content:m.content.slice(0, 400) }; }).concat(turns);
   function step(){
     if(Date.now() - t0 > AI_TOTAL_MS * 2) return Promise.reject(new Error('timeout'));
     if(++rounds > AI_MAX_ROUNDS) return Promise.reject(new Error('too_many_steps'));

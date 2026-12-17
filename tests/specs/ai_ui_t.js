@@ -24,6 +24,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
   await p.fill('#agQ','open settings'); await p.press('#agQ','Enter'); await p.waitForTimeout(900);
   ck('a question the rules understand never reaches the server', reqs.length===0);
   await p.evaluate(()=>{ window.__t.closeModal(); }); await p.waitForTimeout(500); await p.evaluate(()=>{ window.__t.openAgentSheet(); }); await p.waitForSelector('#agQ');
+  await p.click('#agNewChat');   // a fresh chat, so no earlier turns are sent along
   // unknown question: server asks for a phone tool, the phone runs it, the server answers
   script=[ { json:{ done:false, assistant:[{type:'tool_use',id:'t1',name:'shop_summary',input:{period:'today'}}], serverResults:[], calls:[{id:'t1',name:'shop_summary',input:{period:'today'}}], sources:[], trace:{} } },
            { json:{ done:true, text:'You sold N$120.00 today. You also made N$999.00 on a bonus.', sources:[{n:1,title:'Example',url:'https://example.com/a'}], notes:[], trace:{ model:'fast-m', tokensIn:50, tokensOut:20 } } } ];

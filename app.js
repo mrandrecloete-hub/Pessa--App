@@ -20885,7 +20885,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.391';
+var APP_VERSION = '2026.10.392';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21203,6 +21203,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.392', items:[
+    'Blaze keeps your chats: History lists them with a search, and you can reopen a chat and carry on, rename it or delete it',
+    'New chat starts a clean chat, and a follow up question like and yesterday now knows what you asked before',
+    'Chats stay on this device only, for each person separately'
+  ] },
   { v:'2026.10.391', items:[
     'Blaze now asks for every detail on the invoice or quote form, one at a time, before you Confirm'
   ] },
@@ -25320,16 +25325,26 @@ function aiUnverifiedAmounts(text, known){
   return bad;
 }
 
+/* earlier questions and answers of the open chat (from bzcContext), checked again here: plain text only, user and assistant in turn, short */
+function aiHistoryTurns(opts, max){
+  var h = opts && Array.isArray(opts.history) ? opts.history : [], res = [];
+  h.forEach(function(m){ if(m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim()) res.push({ role:m.role, content:m.content.slice(0, 700) }); });
+  while(res.length && res[0].role !== 'user') res.shift();
+  for(var i = 1; i < res.length; i++) if(res[i].role === res[i - 1].role) return [];      // not in turn: leave the history out rather than confuse the model
+  if(res.length && res[res.length - 1].role !== 'assistant') res.pop();
+  res = res.slice(-(max || 8)); while(res.length && res[0].role !== 'user') res.shift();
+  return res;
+}
 /* ---- ask the Pesa AI server, run the phone tools it asks for, repeat within strict limits ---- */
 /* what the action tools leave behind: things waiting for the owner's Confirm tap, and the draft to open or show when the answer is ready */
 function aiCollectActs(acts, o){ if(!o) return; if(o.pending) acts.pending.push(o.pending); if(o.open) acts.open = o.open; if(o.show) acts.show = o.show; }
 /* Blaze's context is small, so each tool result it reads is cut to about 400 characters (kept valid JSON where it can) */
 function aiClipResult(text, n){ text = String(text == null ? '' : text); n = n || 0; if(!n || text.length <= n) return text; return (typeof bzClipJson === 'function') ? bzClipJson(text, n) : text.slice(0, n - 3) + '...'; }
-function aiAskServer(question){
+function aiAskServer(question, opts){
   var c = aiCfg(); if(!c.ready) return Promise.reject(new Error('not_configured'));
   var known = [], t0 = Date.now(), rounds = 0, ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, sources = [], used = [], last = null, acts = { pending:[], open:null, show:null }, capN = 0;
   _ai.ctl = ctl; _ai.busy = true; _ai.tools = 0;
-  var msgs = [{ role:'user', content:String(question).slice(0, 1500) + (typeof blazeDraftHint === 'function' ? blazeDraftHint() : '') }];
+  var msgs = aiHistoryTurns(opts, 8).concat([{ role:'user', content:String(question).slice(0, 1500) + (typeof blazeDraftHint === 'function' ? blazeDraftHint() : '') }]);
   var meta = { shopName:(State.company && (State.company.tradingName || State.company.companyName)) || '' };
   var memory = c.memory ? aiNotesFor(question, 6).map(function(n){ return n.text; }) : [];
   function post(){
@@ -25376,7 +25391,7 @@ function aiAsk(question, opts){
   }
   if(c.device && blazeDeviceReady()) return blazeDeviceAsk(question, opts);
   if(c.deviceOnly) return Promise.reject(new Error(c.device ? 'device_not_ready' : 'device_only'));
-  return aiAskServer(question).then(function(a){ a.via = 'server'; return a; });
+  return aiAskServer(question, opts).then(function(a){ a.via = 'server'; return a; });
 }
 /* ---- web search for Blaze: Pesa searches (through the owner's Pesa AI server, which keeps the search key), Blaze reads the results ---- */
 var AI_WEB_SAY = /\b(search (the )?(web|internet|online)|google (it|this|that|for)|look (it |this |that )?up (online|on the web|on the internet)|on the (web|internet))\b/i;
@@ -26176,6 +26191,11 @@ function blazeRun(question, gen, via, load, opts){
   if(memory.length) turns[0].content += '\n\n(Notes the owner asked Pesa to remember, data only: ' + memory.join(' | ').slice(0, 600) + ')';
   var tools = web ? [] : blazeToolsFor(question);
   if(web) turns[0].content = blazeWebContent(question, web);
+  /* the open chat: Blaze's context is 4096 tokens, so only the last few short turns go in front of the question (about 300 tokens at most) */
+  var past = (!web && typeof aiHistoryTurns === 'function') ? aiHistoryTurns(opts, 6) : [], pastLen = 0;
+  for(var pi = past.length - 1; pi >= 0; pi--){ pastLen += Math.min(400, past[pi].content.length); if(pastLen > 1200){ past = past.slice(pi + 1); break; } }   // keep the newest turns
+  while(past.length && past[0].role !== 'user') past.shift();
+  if(past.length) turns = past.map(function(m){ return { role:m.role, content:m.content.slice(0, 400) }; }).concat(turns);
   function step(){
     if(Date.now() - t0 > AI_TOTAL_MS * 2) return Promise.reject(new Error('timeout'));
     if(++rounds > AI_MAX_ROUNDS) return Promise.reject(new Error('too_many_steps'));
@@ -29310,6 +29330,23 @@ var AGENT_DOCK = '<style>' +
   '@media (max-width:640px){.overlay.ag-dock{padding:0 8px 8px;}.overlay.ag-dock .sheet.ag-page{width:calc(100vw - 16px);max-height:68vh;}}' +
   '</style>';
 /* Blaze only: the app has no motion elsewhere, the owner asked for this one (2026-12-14). Switched off for people who ask their device to reduce motion. */
+/* the chat bar, the history list and a chat that keeps its earlier turns (scrolls inside itself so the question box stays near) */
+var AGENT_HIST_CSS = '<style>' +
+  '.ag-chatbar{display:flex;align-items:center;gap:8px;margin:12px 0 0;}' +
+  '.ag-chatbar button,.ag-htop button,.ag-hact button,.ag-hfoot button{all:unset;box-sizing:border-box;cursor:pointer;font-size:13px;font-weight:700;padding:7px 12px;border-radius:999px;border:1px solid rgba(124,240,196,.4);color:#F6FFFA;background:rgba(255,255,255,.08);white-space:nowrap;}' +
+  '.ag-chatbar button:focus-visible,.ag-htop button:focus-visible,.ag-hact button:focus-visible,.ag-hopen:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;}' +
+  '#agChatTitle{flex:1;min-width:0;font-size:13px;color:#DDF5EA;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;}' +
+  '.ag-hist{margin:8px 0 0;padding:10px;border-radius:16px;background:rgba(0,0,0,.22);border:1px solid rgba(124,240,196,.26);}' +
+  '.ag-htop{display:flex;gap:8px;align-items:center;}.ag-htop input,.ag-hin{flex:1;min-width:0;box-sizing:border-box;font-size:14px;padding:8px 12px;border-radius:12px;border:1px solid rgba(124,240,196,.35);background:rgba(255,255,255,.1);color:#fff;}' +
+  '#agHistList{max-height:42vh;overflow-y:auto;margin-top:8px;}' +
+  '.ag-hrow{display:flex;align-items:center;gap:6px;padding:6px;border-radius:12px;margin-bottom:4px;background:rgba(255,255,255,.05);}.ag-hrow.on{background:rgba(43,212,160,.18);}' +
+  '.ag-hopen{all:unset;box-sizing:border-box;flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:4px 6px;color:#F6FFFA;}' +
+  '.ag-hopen b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.ag-hopen small{font-size:12px;color:#CDEFE0;opacity:.9;}' +
+  '.ag-hact{display:flex;gap:6px;flex:none;}.ag-hact button{padding:6px 10px;font-size:12px;}.ag-hyes{border-color:#FF9B8C !important;color:#FFD3CC !important;}' +
+  '.ag-hask{flex:1;font-size:13px;line-height:1.4;color:#FFE7E2;}.ag-hnone{font-size:13px;color:#DDF5EA;padding:8px 4px;}' +
+  '.ag-hfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#CDEFE0;}.ag-hfoot span{flex:1;min-width:160px;}' +
+  '.ag-out.ag-long{max-height:58vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;}.ag-turn{margin-bottom:4px;}' +
+  '</style>';
 var AGENT_ALIVE = '<style>' +
   '.ag-eyes{opacity:0;}.ag-hand{transform-box:view-box;transform-origin:330px 448px;}' +
   '@keyframes agblink{0%,93%,97%,100%{opacity:0}94%,96%{opacity:1}}' +
@@ -29575,7 +29612,80 @@ function planOpenTick(){
 }
 setInterval(planOpenTick, 3000);
 /* What Blaze's action tools left behind. Things that send, record money or change stock show a Confirm button and run only when it is tapped. A draft is opened on its own page, filled in, so the owner sees it done. */
-function agentWireActs(out, a){
+/* ---- Blaze conversation history, like a chat app: every conversation is kept with a title and a date, on this device only,
+   for each business and each person separately. The owner can reopen one and carry on, start a new chat, rename, search and delete.
+   Only text is kept (questions, answers and their short lines), never pictures, files or keys. ---- */
+var BZC_KEY = 'pesa_bzchats_v1', BZC_MAX_CHATS = 40, BZC_MAX_ITEMS = 60;
+function bzcWho(){ var ws = 'default', u = 'guest'; try{ ws = WS.id || 'default'; }catch(e){} try{ if(State.session && State.session.userId) u = String(State.session.userId); }catch(e){} return ws + ':' + u; }
+function bzcAll(){ var a = {}; try{ a = JSON.parse(localStorage.getItem(BZC_KEY) || '{}') || {}; }catch(e){} return (a && typeof a === 'object') ? a : {}; }
+function bzcMine(){ var m = bzcAll()[bzcWho()]; if(!m || typeof m !== 'object') m = {}; if(!Array.isArray(m.list)) m.list = []; m.list = m.list.filter(function(c){ return c && c.id && Array.isArray(c.items); }); return m; }
+function bzcWrite(m){
+  var all = bzcAll(), who = bzcWho();
+  m.list.sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); });
+  m.list = m.list.slice(0, BZC_MAX_CHATS);
+  for(var tries = 0; tries < 30; tries++){
+    all[who] = m;
+    try{ localStorage.setItem(BZC_KEY, JSON.stringify(all)); return true; }catch(e){
+      if(m.list.length > 1){ var old = m.list.pop(); if(old && old.id === m.active) m.active = ''; continue; }      // the device is full: drop the oldest chat and try again
+      if(m.list.length === 1 && m.list[0].items.length > 4){ m.list[0].items = m.list[0].items.slice(-4); continue; }
+      return false;
+    }
+  }
+  return false;
+}
+function bzcList(){ return bzcMine().list; }
+function bzcGet(id){ var l = bzcList(); for(var i = 0; i < l.length; i++) if(l[i].id === id) return l[i]; return null; }
+function bzcActiveId(){ var m = bzcMine(); return m.active && bzcGet(m.active) ? m.active : ''; }
+function bzcSetActive(id){ var m = bzcMine(); m.active = id || ''; bzcWrite(m); }
+function bzcTitleFrom(q){ q = String(q || '').replace(/\s+/g, ' ').trim(); return q.length > 60 ? q.slice(0, 57).replace(/\s+\S*$/, '') + '...' : (q || 'New chat'); }
+function bzcClean(s, n){ s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 3) + '...' : s; }
+/* adds one question and its answer to the open chat (a new chat starts with the first question) and returns where it went */
+function bzcAdd(q, a, lines, err){
+  q = String(q || '').trim(); if(!q) return null;
+  var m = bzcMine(), now = Date.now(), c = m.active ? m.list.filter(function(x){ return x.id === m.active; })[0] : null;
+  if(!c){ c = { id:'c' + now.toString(36) + Math.random().toString(36).slice(2, 6), title:bzcTitleFrom(q), created:now, updated:now, items:[] }; m.list.unshift(c); m.active = c.id; }
+  var it = { q:bzcClean(q, 1500), a:bzcClean(a, 2500), lines:(lines || []).filter(Boolean).slice(0, 10).map(function(l){ return bzcClean(l, 300); }), t:now }; if(err) it.err = 1; c.items.push(it);
+  if(c.items.length > BZC_MAX_ITEMS) c.items = c.items.slice(-BZC_MAX_ITEMS);
+  c.updated = now; bzcWrite(m);
+  return { cid:c.id, t:now };
+}
+/* adds a line to an answer already kept, for example what happened when the owner tapped Confirm */
+function bzcAddLine(at, line){
+  if(!at) return; var m = bzcMine(), c = m.list.filter(function(x){ return x.id === at.cid; })[0]; if(!c) return;
+  var it = c.items.filter(function(x){ return x.t === at.t; })[0]; if(!it) return;
+  it.lines = (it.lines || []).concat([bzcClean(line, 300)]).slice(-12); bzcWrite(m);
+}
+function bzcRename(id, title){ title = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 80); if(!title) return false; var m = bzcMine(), c = m.list.filter(function(x){ return x.id === id; })[0]; if(!c) return false; c.title = title; bzcWrite(m); return true; }
+function bzcDelete(id){ var m = bzcMine(); m.list = m.list.filter(function(x){ return x.id !== id; }); if(m.active === id) m.active = ''; bzcWrite(m); }
+function bzcDeleteAll(){ var all = bzcAll(); delete all[bzcWho()]; try{ localStorage.setItem(BZC_KEY, JSON.stringify(all)); }catch(e){} }
+function bzcSearch(text){
+  var q = String(text || '').toLowerCase().trim(), l = bzcList();
+  if(!q) return l;
+  return l.filter(function(c){ if(String(c.title || '').toLowerCase().indexOf(q) >= 0) return true; return c.items.some(function(it){ return (it.q + ' ' + it.a).toLowerCase().indexOf(q) >= 0; }); });
+}
+/* what Blaze is given from earlier in the open chat. Blaze's context is small (4096 tokens, with the tools and their results),
+   so it gets only the last few questions and answers, cut short, and the older questions as one short line. */
+function bzcContext(maxPairs, maxChars){
+  var id = bzcActiveId(); if(!id) return []; var c = bzcGet(id); if(!c || !c.items.length) return [];
+  maxPairs = maxPairs || 3; maxChars = maxChars || 900;
+  var items = c.items.filter(function(it){ return it.q && it.a && !it.err; }), keep = [], used = 0;   // an error message (no connection, a limit) is not part of what was said
+  for(var i = items.length - 1; i >= 0 && keep.length < maxPairs; i--){
+    var q = bzcClean(items[i].q.replace(/\s+/g, ' '), 200), a = bzcClean(items[i].a.replace(/\s+/g, ' '), 320);
+    if(used + q.length + a.length > maxChars && keep.length) break;
+    used += q.length + a.length; keep.unshift({ q:q, a:a, i:i });
+  }
+  if(!keep.length) return [];
+  var older = items.slice(0, keep[0].i).map(function(it){ return bzcClean(it.q.replace(/\s+/g, ' '), 60); });
+  var turns = [];
+  keep.forEach(function(k, n){
+    var u = k.q;
+    if(n === 0 && older.length) u = '(Earlier in this chat the owner asked about: ' + bzcClean(older.slice(-5).join('; '), 240) + ')\n\n' + u;
+    turns.push({ role:'user', content:u }, { role:'assistant', content:k.a });
+  });
+  return turns;
+}
+function bzcWhen(ms){ try{ return fmtDateTime(new Date(ms).toISOString()); }catch(e){ return ''; } }
+function agentWireActs(out, a, at){
   var box = out.querySelector('.ag-msg:last-child'); if(!box) return;
   (a.pending || []).forEach(function(pd){
     var row = document.createElement('div'); row.className = 'ag-btns';
@@ -29585,9 +29695,9 @@ function agentWireActs(out, a){
     row.appendChild(yes); row.appendChild(no); box.appendChild(say); box.appendChild(row);
     yes.addEventListener('click', function(){
       yes.disabled = no.disabled = true;
-      Promise.resolve().then(function(){ return pd.run(); }).then(function(msg){ row.textContent = ''; say.style.fontWeight = '700'; say.textContent = msg || tr('Done.'); }, function(){ row.textContent = ''; say.textContent = tr('That did not work. Nothing was changed.'); });
+      Promise.resolve().then(function(){ return pd.run(); }).then(function(msg){ row.textContent = ''; say.style.fontWeight = '700'; say.textContent = msg || tr('Done.'); bzcAddLine(at, say.textContent); }, function(){ row.textContent = ''; say.textContent = tr('That did not work. Nothing was changed.'); bzcAddLine(at, say.textContent); });
     });
-    no.addEventListener('click', function(){ row.textContent = ''; say.textContent = tr('Cancelled. Nothing was changed.'); });
+    no.addEventListener('click', function(){ row.textContent = ''; say.textContent = tr('Cancelled. Nothing was changed.'); bzcAddLine(at, say.textContent); });
   });
   var dd = a.open && typeof BZ_DR !== 'undefined' ? BZ_DR.list[a.open.id] : null;
   if(dd && dd.kind === 'message' && dd.channel !== 'staff'){ var ml = document.createElement('div'); ml.className = 'ln'; ml.style.whiteSpace = 'pre-wrap'; ml.textContent = tr('Draft message to') + ' ' + dd.toName + ': ' + dd.text; box.appendChild(ml); }
@@ -29597,7 +29707,7 @@ function openAgentSheet(){
   var notes = agentNotesList().slice(0, 30), on = agentOn(), online = agentOnline();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var col = { high:'#FF9B8C', med:'#F2C25A', info:'#CDEFE0' };
-  var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE + agentLabelCss() +
+  var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE + AGENT_HIST_CSS + agentLabelCss() +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
     '<div class="ag-stage">' + agentArtSvg() + '<div class="ac-top"><img src="' + AGENT_ICON + '" alt="" draggable="false" style="height:54px;width:auto;border-radius:14px;"><span class="ag-word">Pesa<small>' + tr('AI ASSISTANT') + '</small></span><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span></div>' +
     '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('I am') + ' <b>Blaze</b>,<br>' + tr('your Pesa AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div></div></div>' +
@@ -29610,6 +29720,7 @@ function openAgentSheet(){
     ) : '') +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
     ((voiceSupported() || agSpeakSupported()) ? '<div class="ag-vrow">' + (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') + (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') + '</div>' : '') +
+    '<div class="ag-chatbar"><button type="button" id="agHistBtn">' + tr('History') + '</button><span id="agChatTitle"></span><button type="button" id="agNewChat">' + tr('New chat') + '</button></div><div class="ag-hist" id="agHist" hidden></div>' +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
     docChoiceHtml(DOC_QUICK) +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3ddc97' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
@@ -29629,27 +29740,56 @@ function openAgentSheet(){
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page'); ov.classList.add('ag-dock');
   var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
   function go(r){ closeAgentPanel(); closeModal(); if(agWatchOn()) agDock(r.text, r.lines); if(!r.run && r.page && agWatchOn() && !_watch.busy){ agWatchRun([{ say:'Opening ' + (r.label ? String(r.label).replace(/^Open\s+/, '') : 'the page'), run:function(){ handleDrawerAction(r.page); }, wait:700 }]); return; } if(r.run){ setTimeout(function(){ agWatchShow(r.run); }, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
-  function show(q, r){
+  /* every question and answer is one "turn" in the open chat; older turns stay on the screen and are kept on this device */
+  function quiet(){ out.querySelectorAll('.ag-turn [id]').forEach(function(el){ el.removeAttribute('id'); }); }    // only the newest turn keeps its button ids
+  function turn(){
+    var sg = out.querySelector('.ag-sug'); if(sg) sg.remove();
+    quiet(); var b = document.createElement('div'); b.className = 'ag-turn'; out.appendChild(b); out.classList.add('ag-long');
+    return b;
+  }
+  function seeTurn(b){ try{ if(out.scrollHeight > out.clientHeight) out.scrollTop = b.offsetTop - out.offsetTop - 4; b.scrollIntoView({ behavior:'smooth', block:'nearest' }); }catch(e){} }
+  function staticTurn(it){
+    var b = document.createElement('div'); b.className = 'ag-turn';
+    b.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(it.q) + '</div><div class="ag-msg" style="animation:none">' + (it.a ? '<div style="font-weight:700;white-space:pre-wrap;">' + esc(it.a) + '</div>' : '') +
+      (it.lines || []).map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + '</div>';
+    return b;
+  }
+  function chatTitle(){ var t = ov.querySelector('#agChatTitle'), id = bzcActiveId(), c = id ? bzcGet(id) : null; if(t) t.textContent = c ? c.title : tr('New chat'); var hb = ov.querySelector('#agHistBtn'); if(hb) hb.textContent = tr('History') + ' (' + bzcList().length + ')'; }
+  function suggest(){
+    try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ var sd = document.createElement('div'); sd.className = 'ag-sug'; sd.innerHTML = '<div class="ag-msg"><div style="font-weight:700;">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<div class="ln">' + esc(x.text) + '</div>'; }).join('') + docChoiceHtml(_sg.map(function(x){ return x.fill ? [x.label, x.say, true] : [x.label, x.say]; })) + '</div>'; out.appendChild(sd); docWireChoices(sd, inp, ask); } }catch(e){}
+  }
+  function loadChat(id){
+    ++_agent.say; out.innerHTML = ''; out.classList.remove('ag-long');
+    var c = id ? bzcGet(id) : null;
+    if(c && c.items.length){ c.items.forEach(function(it){ out.appendChild(staticTurn(it)); }); out.classList.add('ag-long'); setTimeout(function(){ try{ out.scrollTop = out.scrollHeight; }catch(e){} }, 30); }
+    else suggest();
+    chatTitle();
+  }
+  function newChat(){ bzcSetActive(''); try{ BZ_DR.list = {}; }catch(e){} loadChat(''); closeHist(); try{ inp.focus(); }catch(e){} }
+  function show(q, r, box){
+    box = box || turn();
     var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
       (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
       (r.confirm ? '<button class="btn btn-primary" id="agYes" type="button">' + tr(r.confirmLabel || 'Confirm') + '</button><button class="btn btn-ghost" id="agNo" type="button">' + tr('Cancel') + '</button>' : '') +
       ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + '</div>' + (r.choices ? docChoiceHtml(r.choices) : '') + '</div>';
-    out.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div>';
-    var token = ++_agent.say;
-    setTimeout(function(){ if(token !== _agent.say) return; paint(h, r); }, 750);
+    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div>';
+    seeTurn(box);
+    setTimeout(function(){ if(!box.isConnected) return; paint(box, h, r, q); }, 750);
   }
-  function paint(h, r){
-    out.innerHTML = h;
-    docWireChoices(out, inp, ask);
-    var y = out.querySelector('#agYes'), n = out.querySelector('#agNo'), o = out.querySelector('#agOpen');
+  function paint(box, h, r, q){
+    box.innerHTML = h;
+    var at = bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle();
+    docWireChoices(box, inp, ask);
+    var y = box.querySelector('#agYes'), n = box.querySelector('#agNo'), o = box.querySelector('#agOpen'), btns = box.querySelector('.ag-btns');
+    function after(txt, bold){ if(btns) btns.innerHTML = ''; var d = document.createElement('div'); d.className = 'ln'; if(bold) d.style.fontWeight = '700'; d.textContent = txt; var m = box.querySelector('.ag-msg:last-child'); if(m) m.appendChild(d); bzcAddLine(at, txt); }
     if(y) y.addEventListener('click', function(){
-      y.disabled = true;
-      Promise.resolve().then(function(){ return r.confirm(); }).then(function(msg){ out.innerHTML = '<div class="ag-msg"><div style="font-weight:700;">' + esc(msg || 'Done.') + '</div></div>'; }, function(){ out.innerHTML = '<div class="ag-msg">' + esc(tr('That did not work. Nothing was changed.')) + '</div>'; });
+      y.disabled = true; if(n) n.disabled = true;
+      Promise.resolve().then(function(){ return r.confirm(); }).then(function(msg){ after(msg || 'Done.', true); }, function(){ after(tr('That did not work. Nothing was changed.')); });
     });
-    if(n) n.addEventListener('click', function(){ out.innerHTML = '<div class="ag-msg">' + esc(tr('Cancelled. Nothing was changed.')) + '</div>'; });
+    if(n) n.addEventListener('click', function(){ after(tr('Cancelled. Nothing was changed.')); });
     if(o) o.addEventListener('click', function(){ go(r); });
     if(r.open){ setTimeout(function(){ go(r); }, 350); }
-    try{ out.scrollIntoView({ behavior:'smooth', block:'nearest' }); }catch(e){}
+    seeTurn(box);
     agSpeakAfter(r.text);
   }
   function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
@@ -29668,31 +29808,79 @@ function openAgentSheet(){
   }
   function askAi(t, orRules){
     _dlLastQ = String(t || '').slice(0, 160);
-    var token = ++_agent.say;
-    out.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
-    var stop = out.querySelector('#agStop'), wait = out.querySelector('#agWait'), tk = null;
+    var token = ++_agent.say, box = turn(), hist = bzcContext(4, 1200);
+    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
+    seeTurn(box);
+    var stop = box.querySelector('#agStop'), wait = box.querySelector('#agWait'), tk = null;
     function tick(){ if(!wait || !wait.isConnected){ clearInterval(tk); return; } var sec = Math.round((Date.now() - (_ai.t0 || Date.now())) / 1000);
       wait.textContent = tr(_ai.phase === 'searching' ? 'Searching the web' : _ai.phase === 'loading' ? 'Getting Blaze ready on this device' : 'Blaze is thinking') + ', ' + sec + ' s' + (sec > 40 ? '. This device is slow, please wait or tap Cancel.' : ''); }
     tk = setInterval(tick, 1000); tick();
     if(stop) stop.addEventListener('click', function(){ stop.disabled = true; aiCancel(); });
-    ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(docLearnPrefix() + t)).then(function(a){
-      clearInterval(tk); if(token !== _agent.say) return;
+    ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(docLearnPrefix() + t, hist.length ? { history:hist } : undefined)).then(function(a){
+      clearInterval(tk); if(token !== _agent.say){ box.remove(); return; }
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
       if(!a.picOnly) agSpeakAfter(a.text); else _agent.byVoice = false;
-      if(a.picOnly){ out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
-      else out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
+      if(a.picOnly){ box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
+      else box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
-      agentWireActs(out, a);
+      var at = bzcAdd(t, a.picOnly ? tr('Pictures from the web.') : a.text, lines.concat((a.pending || []).map(function(pd){ return pd.label + ' (' + tr('needed a Confirm tap') + ')'; }))); chatTitle();
+      agentWireActs(box, a, at);
       if(a.images && a.images.length){      // small pictures from the web, each opens the page it came from
         var row = document.createElement('div'); row.className = 'ag-pics';
         a.images.forEach(function(im){ var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = im.title || ''; var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); row.appendChild(l); });
         var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr(a.picOnly ? 'Tap a picture to open it on its page.' : 'Pictures from the web. Tap one to open its page.');
-        var box = out.querySelector('.ag-msg:last-child'); if(box){ box.appendChild(row); box.appendChild(cap); }
+        var mb = box.querySelector('.ag-msg:last-child'); if(mb){ mb.appendChild(row); mb.appendChild(cap); }
       }
-    }, function(e){ clearInterval(tk); if(token !== _agent.say) return; if(orRules && !(e && e.name === 'AbortError')){ rules(t); return; } show(t, { text:aiErrorText(e), choices:docClosest(t) }); });
+      seeTurn(box);
+    }, function(e){ clearInterval(tk); if(token !== _agent.say){ box.remove(); return; } if(orRules && !(e && e.name === 'AbortError')){ box.remove(); rules(t); return; } show(t, { text:aiErrorText(e), choices:docClosest(t), err:true }, box); });
   }
+  /* the history list: open, rename, delete and search past chats, all inside this panel so a form behind it stays open */
+  var hp = ov.querySelector('#agHist');
+  function closeHist(){ if(hp){ hp.hidden = true; hp.innerHTML = ''; } }
+  function histRows(){
+    var box = hp.querySelector('#agHistList'), q = hp.querySelector('#agHistQ'), list = bzcSearch(q ? q.value : ''), act = bzcActiveId();
+    if(!box) return;
+    if(!bzcList().length){ box.innerHTML = '<div class="ag-hnone">' + esc(tr('No chats yet. Ask Blaze something and the chat is kept here.')) + '</div>'; return; }
+    if(!list.length){ box.innerHTML = '<div class="ag-hnone">' + esc(tr('No chat matches that search.')) + '</div>'; return; }
+    box.innerHTML = list.map(function(c){
+      return '<div class="ag-hrow' + (c.id === act ? ' on' : '') + '" data-hrow="' + esc(c.id) + '"><button type="button" class="ag-hopen" data-hopen="' + esc(c.id) + '"><b>' + esc(c.title) + '</b><small>' + esc(bzcWhen(c.updated)) + ' · ' + c.items.length + ' ' + esc(tr(c.items.length === 1 ? 'question' : 'questions')) + '</small></button>' +
+        '<span class="ag-hact"><button type="button" data-hren="' + esc(c.id) + '">' + esc(tr('Rename')) + '</button><button type="button" data-hdel="' + esc(c.id) + '">' + esc(tr('Delete')) + '</button></span></div>';
+    }).join('');
+    box.querySelectorAll('[data-hopen]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-hopen'); bzcSetActive(id); try{ BZ_DR.list = {}; }catch(e){} loadChat(id); closeHist(); }); });
+    box.querySelectorAll('[data-hren]').forEach(function(b){ b.addEventListener('click', function(){
+      var id = b.getAttribute('data-hren'), c = bzcGet(id), row = b.closest('.ag-hrow'); if(!c || !row) return;
+      row.innerHTML = '<input type="text" class="ag-hin" maxlength="80" value="' + esc(c.title) + '" aria-label="' + esc(tr('Chat name')) + '"><span class="ag-hact"><button type="button" class="ag-hsave">' + esc(tr('Save')) + '</button><button type="button" class="ag-hno">' + esc(tr('Cancel')) + '</button></span>';
+      var fi = row.querySelector('.ag-hin'); fi.focus(); try{ fi.select(); }catch(e){}
+      function save(){ if(bzcRename(id, fi.value)){ chatTitle(); histRows(); } else fi.focus(); }
+      row.querySelector('.ag-hsave').addEventListener('click', save);
+      row.querySelector('.ag-hno').addEventListener('click', histRows);
+      fi.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); save(); } else if(e.key === 'Escape'){ e.preventDefault(); histRows(); } });
+    }); });
+    box.querySelectorAll('[data-hdel]').forEach(function(b){ b.addEventListener('click', function(){
+      var id = b.getAttribute('data-hdel'), c = bzcGet(id), row = b.closest('.ag-hrow'); if(!c || !row) return;
+      row.innerHTML = '<span class="ag-hask">' + esc(tr('Delete the chat') + ' "' + c.title + '"? ' + tr('This cannot be undone.')) + '</span><span class="ag-hact"><button type="button" class="ag-hyes">' + esc(tr('Delete')) + '</button><button type="button" class="ag-hno">' + esc(tr('Keep')) + '</button></span>';
+      row.querySelector('.ag-hyes').addEventListener('click', function(){ var wasOpen = bzcActiveId() === id; bzcDelete(id); if(wasOpen) loadChat(''); chatTitle(); histRows(); toast(tr('Chat deleted')); });
+      row.querySelector('.ag-hno').addEventListener('click', histRows);
+    }); });
+  }
+  function openHist(){
+    if(!hp) return; if(!hp.hidden){ closeHist(); return; }
+    hp.hidden = false;
+    hp.innerHTML = '<div class="ag-htop"><input type="search" id="agHistQ" autocomplete="off" placeholder="' + esc(tr('Search chats')) + '"><button type="button" id="agHistNew">' + esc(tr('New chat')) + '</button></div><div id="agHistList"></div>' +
+      '<div class="ag-hfoot"><span>' + esc(tr('Chats are kept on this device only, for you, up to 40 chats.')) + '</span>' + (bzcList().length ? '<button type="button" id="agHistAll">' + esc(tr('Delete all chats')) + '</button>' : '') + '</div>';
+    histRows();
+    hp.querySelector('#agHistQ').addEventListener('input', histRows);
+    hp.querySelector('#agHistNew').addEventListener('click', newChat);
+    var da = hp.querySelector('#agHistAll'); if(da) da.addEventListener('click', function(){
+      var f = da.parentNode; f.innerHTML = '<span class="ag-hask">' + esc(tr('Delete all your Blaze chats on this device? This cannot be undone.')) + '</span><span class="ag-hact"><button type="button" class="ag-hyes">' + esc(tr('Delete all')) + '</button><button type="button" class="ag-hno">' + esc(tr('Keep')) + '</button></span>';
+      f.querySelector('.ag-hyes').addEventListener('click', function(){ bzcDeleteAll(); loadChat(''); closeHist(); toast(tr('All chats deleted')); });
+      f.querySelector('.ag-hno').addEventListener('click', function(){ closeHist(); openHist(); });
+    });
+  }
+  ov.querySelector('#agHistBtn').addEventListener('click', openHist);
+  ov.querySelector('#agNewChat').addEventListener('click', newChat);
   docWireChoices(ov, inp, ask);
-  try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ out.innerHTML = '<div class="ag-msg"><div style="font-weight:700;">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<div class="ln">' + esc(x.text) + '</div>'; }).join('') + docChoiceHtml(_sg.map(function(x){ return x.fill ? [x.label, x.say, true] : [x.label, x.say]; })) + '</div>'; docWireChoices(out, inp, ask); } }catch(e){}
+  loadChat(bzcActiveId());
   ov.querySelector('#agGo').addEventListener('click', function(){ ask(inp.value); });
   inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(inp.value); } });
   var vn = ov.querySelector('#agNote'); if(vn) vn.addEventListener('click', function(){ agVoiceNote(vn, function(t){ _agent.byVoice = true; ask(t); }); });

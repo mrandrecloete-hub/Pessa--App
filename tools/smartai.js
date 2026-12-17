@@ -158,16 +158,26 @@ function aiUnverifiedAmounts(text, known){
   return bad;
 }
 
+/* earlier questions and answers of the open chat (from bzcContext), checked again here: plain text only, user and assistant in turn, short */
+function aiHistoryTurns(opts, max){
+  var h = opts && Array.isArray(opts.history) ? opts.history : [], res = [];
+  h.forEach(function(m){ if(m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim()) res.push({ role:m.role, content:m.content.slice(0, 700) }); });
+  while(res.length && res[0].role !== 'user') res.shift();
+  for(var i = 1; i < res.length; i++) if(res[i].role === res[i - 1].role) return [];      // not in turn: leave the history out rather than confuse the model
+  if(res.length && res[res.length - 1].role !== 'assistant') res.pop();
+  res = res.slice(-(max || 8)); while(res.length && res[0].role !== 'user') res.shift();
+  return res;
+}
 /* ---- ask the Pesa AI server, run the phone tools it asks for, repeat within strict limits ---- */
 /* what the action tools leave behind: things waiting for the owner's Confirm tap, and the draft to open or show when the answer is ready */
 function aiCollectActs(acts, o){ if(!o) return; if(o.pending) acts.pending.push(o.pending); if(o.open) acts.open = o.open; if(o.show) acts.show = o.show; }
 /* Blaze's context is small, so each tool result it reads is cut to about 400 characters (kept valid JSON where it can) */
 function aiClipResult(text, n){ text = String(text == null ? '' : text); n = n || 0; if(!n || text.length <= n) return text; return (typeof bzClipJson === 'function') ? bzClipJson(text, n) : text.slice(0, n - 3) + '...'; }
-function aiAskServer(question){
+function aiAskServer(question, opts){
   var c = aiCfg(); if(!c.ready) return Promise.reject(new Error('not_configured'));
   var known = [], t0 = Date.now(), rounds = 0, ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, sources = [], used = [], last = null, acts = { pending:[], open:null, show:null }, capN = 0;
   _ai.ctl = ctl; _ai.busy = true; _ai.tools = 0;
-  var msgs = [{ role:'user', content:String(question).slice(0, 1500) + (typeof blazeDraftHint === 'function' ? blazeDraftHint() : '') }];
+  var msgs = aiHistoryTurns(opts, 8).concat([{ role:'user', content:String(question).slice(0, 1500) + (typeof blazeDraftHint === 'function' ? blazeDraftHint() : '') }]);
   var meta = { shopName:(State.company && (State.company.tradingName || State.company.companyName)) || '' };
   var memory = c.memory ? aiNotesFor(question, 6).map(function(n){ return n.text; }) : [];
   function post(){
@@ -214,7 +224,7 @@ function aiAsk(question, opts){
   }
   if(c.device && blazeDeviceReady()) return blazeDeviceAsk(question, opts);
   if(c.deviceOnly) return Promise.reject(new Error(c.device ? 'device_not_ready' : 'device_only'));
-  return aiAskServer(question).then(function(a){ a.via = 'server'; return a; });
+  return aiAskServer(question, opts).then(function(a){ a.via = 'server'; return a; });
 }
 /* ---- web search for Blaze: Pesa searches (through the owner's Pesa AI server, which keeps the search key), Blaze reads the results ---- */
 var AI_WEB_SAY = /\b(search (the )?(web|internet|online)|google (it|this|that|for)|look (it |this |that )?up (online|on the web|on the internet)|on the (web|internet))\b/i;
