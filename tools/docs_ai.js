@@ -54,10 +54,11 @@ function docCustomer(name){
   return some.length === 1 ? { one:some[0] } : { several:some };
 }
 function docContact(c){ return c ? [c.phone, c.email].filter(Boolean).join(', ') : ''; }
-function docSaveQuote(name, cust, items){
+function docSaveQuote(name, cust, items, more){
   var n = State.settings.quoteNextNumber || 1, number = 'QUO-' + String(n).padStart(4, '0');
   var data = { billToName:name, billToContact:docContact(cust), customerId:cust ? cust.id : null, items:items, total:btItemsTotal(items), notes:'', validUntil:'',
     number:number, status:'open', dateStr:todayKey(), createdAt:new Date().toISOString(), createdBy:State.session ? State.session.name : '' };
+  Object.assign(data, more || {});
   var d = refs.quotes.doc(); d.set(data); btSave({ quoteNextNumber:n + 1 });
   logAudit('create', 'quote', d.id, 'Pesa AI Assistant created quote ' + number + ' for ' + name + ', ' + fmtMoney(data.total) + ' at the owner request');
   return { id:d.id, data:data };
@@ -86,7 +87,8 @@ function docSaleFallback(t){
   if(!rest || !/[A-Za-z0-9]/.test(rest)) return null;
   return docSaleDocument(kind, f.c.name, rest);
 }
-function docSaleDocument(kind, custName, list){
+function docSaleDocument(kind, custName, list, more){
+  more = more || {};   /* details the owner gave one by one: contact, tin, date, due, notes, received, valid */
   var e1 = docInvoiceExtras(list), e2 = docInvoiceExtras(custName), ex = { due:e1.due || e2.due, note:e1.note || e2.note, received:e1.received != null ? e1.received : e2.received };
   list = e1.text; custName = e2.text;
   var mN = String(list).trim().match(/^(?:any\s+)?(\d{1,3}|all(?:\s+(?:of\s+)?(?:my|the))?)\s+(?:different\s+|random\s+|of my\s+)?(?:products?|items?|stock items?)(?:\s+from\s+(?:my\s+)?stock)?$/i), found, nNote = '';
@@ -104,19 +106,20 @@ function docSaleDocument(kind, custName, list){
   var lines = found.items.map(function(i){ return i.qty + ' x ' + i.desc + ' at ' + fmtMoney(i.unitPrice) + ' = ' + fmtMoney(i.qty * i.unitPrice); });
   lines.push('Total ' + fmtMoney(btItemsTotal(found.items)));
   if(nNote) lines.unshift(nNote);
-  var form = { billToName:name, billToContact:docContact(c.one), customerId:c.one ? c.one.id : null, notes:ex.note || '', items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
+  var contact = more.contact != null ? more.contact : docContact(c.one), notes = more.notes != null ? more.notes : (ex.note || ''), received = more.received != null ? more.received : ex.received, dateKey = more.date || todayKey();
+  var form = { billToName:name, billToContact:contact, billToTin:more.tin || '', validUntil:more.valid || '', customerId:c.one ? c.one.id : null, notes:notes, items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
   if(kind === 'quote') return { draft:form, text:'Save this quote for ' + name + '?', lines:lines, confirm:function(){
-    var s = docSaveQuote(name, c.one, found.items);
+    var s = docSaveQuote(name, c.one, found.items, { billToContact:contact, notes:notes, validUntil:more.valid || '' });
     setTimeout(function(){ closeModal(); setTimeout(function(){ openQuoteView(s.id, s.data); }, 250); }, 300);
     return 'Quote ' + s.data.number + ' saved. Opening it now.';
   } };
-  var dueD = ex.due ? new Date(Date.now() + ex.due * 86400000) : null;
-  if(ex.due) lines.push('Due in ' + ex.due + ' days, on ' + fmtDateNice(todayKey(dueD)));
-  if(ex.note) lines.push('Note: ' + ex.note);
-  if(ex.received != null) lines.push('Received ' + fmtMoney(ex.received));
+  var dueD = ex.due ? new Date(Date.now() + ex.due * 86400000) : null, dueKey = more.due || (dueD ? todayKey(dueD) : '');
+  if(ex.due && !more.due) lines.push('Due in ' + ex.due + ' days, on ' + fmtDateNice(dueKey)); else if(dueKey) lines.push('Due on ' + fmtDateNice(dueKey));
+  if(notes) lines.push('Note: ' + notes);
+  if(received != null) lines.push('Received ' + fmtMoney(received));
   return { draft:form, text:'Create invoice for ' + name + ' and finish it (save it, make the PDF and get it ready to send)?', lines:lines, confirm:function(){
-    var draft = { number:docNumberNext('INV', true), servedBy:servedByName({}), billToName:name, billToContact:docContact(c.one), billToTin:'', dateStr:todayKey(), dueDateStr:dueD ? todayKey(dueD) : '', notes:ex.note || '',
-      received:ex.received, items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
+    var draft = { number:docNumberNext('INV', true), servedBy:servedByName({}), billToName:name, billToContact:contact, billToTin:more.tin || '', dateStr:dateKey, dueDateStr:dueKey, notes:notes,
+      received:received, items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
     var cid = c.one ? c.one.id : null;
     commitInvoiceNumber(draft, 'invoice', cid);
     try{ logAudit('create', 'invoice', draft.number, 'Pesa AI Assistant created invoice ' + draft.number + ' for ' + name + ', ' + fmtMoney(btItemsTotal(found.items)) + ' at the owner request'); }catch(e){}

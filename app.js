@@ -12171,6 +12171,7 @@ function saveInvoiceRecord(draft, kind, customerId){
       servedBy: servedByName(draft),
       billToName: draft.billToName || 'Customer',
       billToContact: draft.billToContact || '',
+      billToTin: draft.billToTin || '',
       billToEmail: contact.email,
       billToPhone: contact.phone,
       dateStr: draft.dateStr || todayKey(),
@@ -20884,7 +20885,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.390';
+var APP_VERSION = '2026.10.391';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21202,6 +21203,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.391', items:[
+    'Blaze now asks for every detail on the invoice or quote form, one at a time, before you Confirm'
+  ] },
   { v:'2026.10.390', items:[
     'When several products match a word like bread, Blaze shows them as buttons and carries on once you tap one'
   ] },
@@ -26881,10 +26885,11 @@ function docCustomer(name){
   return some.length === 1 ? { one:some[0] } : { several:some };
 }
 function docContact(c){ return c ? [c.phone, c.email].filter(Boolean).join(', ') : ''; }
-function docSaveQuote(name, cust, items){
+function docSaveQuote(name, cust, items, more){
   var n = State.settings.quoteNextNumber || 1, number = 'QUO-' + String(n).padStart(4, '0');
   var data = { billToName:name, billToContact:docContact(cust), customerId:cust ? cust.id : null, items:items, total:btItemsTotal(items), notes:'', validUntil:'',
     number:number, status:'open', dateStr:todayKey(), createdAt:new Date().toISOString(), createdBy:State.session ? State.session.name : '' };
+  Object.assign(data, more || {});
   var d = refs.quotes.doc(); d.set(data); btSave({ quoteNextNumber:n + 1 });
   logAudit('create', 'quote', d.id, 'Pesa AI Assistant created quote ' + number + ' for ' + name + ', ' + fmtMoney(data.total) + ' at the owner request');
   return { id:d.id, data:data };
@@ -26913,7 +26918,8 @@ function docSaleFallback(t){
   if(!rest || !/[A-Za-z0-9]/.test(rest)) return null;
   return docSaleDocument(kind, f.c.name, rest);
 }
-function docSaleDocument(kind, custName, list){
+function docSaleDocument(kind, custName, list, more){
+  more = more || {};   /* details the owner gave one by one: contact, tin, date, due, notes, received, valid */
   var e1 = docInvoiceExtras(list), e2 = docInvoiceExtras(custName), ex = { due:e1.due || e2.due, note:e1.note || e2.note, received:e1.received != null ? e1.received : e2.received };
   list = e1.text; custName = e2.text;
   var mN = String(list).trim().match(/^(?:any\s+)?(\d{1,3}|all(?:\s+(?:of\s+)?(?:my|the))?)\s+(?:different\s+|random\s+|of my\s+)?(?:products?|items?|stock items?)(?:\s+from\s+(?:my\s+)?stock)?$/i), found, nNote = '';
@@ -26931,19 +26937,20 @@ function docSaleDocument(kind, custName, list){
   var lines = found.items.map(function(i){ return i.qty + ' x ' + i.desc + ' at ' + fmtMoney(i.unitPrice) + ' = ' + fmtMoney(i.qty * i.unitPrice); });
   lines.push('Total ' + fmtMoney(btItemsTotal(found.items)));
   if(nNote) lines.unshift(nNote);
-  var form = { billToName:name, billToContact:docContact(c.one), customerId:c.one ? c.one.id : null, notes:ex.note || '', items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
+  var contact = more.contact != null ? more.contact : docContact(c.one), notes = more.notes != null ? more.notes : (ex.note || ''), received = more.received != null ? more.received : ex.received, dateKey = more.date || todayKey();
+  var form = { billToName:name, billToContact:contact, billToTin:more.tin || '', validUntil:more.valid || '', customerId:c.one ? c.one.id : null, notes:notes, items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
   if(kind === 'quote') return { draft:form, text:'Save this quote for ' + name + '?', lines:lines, confirm:function(){
-    var s = docSaveQuote(name, c.one, found.items);
+    var s = docSaveQuote(name, c.one, found.items, { billToContact:contact, notes:notes, validUntil:more.valid || '' });
     setTimeout(function(){ closeModal(); setTimeout(function(){ openQuoteView(s.id, s.data); }, 250); }, 300);
     return 'Quote ' + s.data.number + ' saved. Opening it now.';
   } };
-  var dueD = ex.due ? new Date(Date.now() + ex.due * 86400000) : null;
-  if(ex.due) lines.push('Due in ' + ex.due + ' days, on ' + fmtDateNice(todayKey(dueD)));
-  if(ex.note) lines.push('Note: ' + ex.note);
-  if(ex.received != null) lines.push('Received ' + fmtMoney(ex.received));
+  var dueD = ex.due ? new Date(Date.now() + ex.due * 86400000) : null, dueKey = more.due || (dueD ? todayKey(dueD) : '');
+  if(ex.due && !more.due) lines.push('Due in ' + ex.due + ' days, on ' + fmtDateNice(dueKey)); else if(dueKey) lines.push('Due on ' + fmtDateNice(dueKey));
+  if(notes) lines.push('Note: ' + notes);
+  if(received != null) lines.push('Received ' + fmtMoney(received));
   return { draft:form, text:'Create invoice for ' + name + ' and finish it (save it, make the PDF and get it ready to send)?', lines:lines, confirm:function(){
-    var draft = { number:docNumberNext('INV', true), servedBy:servedByName({}), billToName:name, billToContact:docContact(c.one), billToTin:'', dateStr:todayKey(), dueDateStr:dueD ? todayKey(dueD) : '', notes:ex.note || '',
-      received:ex.received, items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
+    var draft = { number:docNumberNext('INV', true), servedBy:servedByName({}), billToName:name, billToContact:contact, billToTin:more.tin || '', dateStr:dateKey, dueDateStr:dueKey, notes:notes,
+      received:received, items:found.items.map(function(i){ return { id:uid(), desc:i.desc, qty:i.qty, unitPrice:i.unitPrice, productId:i.productId || null }; }) };
     var cid = c.one ? c.one.id : null;
     commitInvoiceNumber(draft, 'invoice', cid);
     try{ logAudit('create', 'invoice', draft.number, 'Pesa AI Assistant created invoice ' + draft.number + ' for ' + name + ', ' + fmtMoney(btItemsTotal(found.items)) + ' at the owner request'); }catch(e){}
@@ -28949,7 +28956,7 @@ function agJobMatch(t){
   return { kind:/^q/i.test(m[1]) ? 'quote' : 'invoice', rest:m[2].replace(/^(?:for|to)\s+/i, '').trim() };
 }
 function agDockClose(){ var d = document.getElementById('bzDock'), s = document.getElementById('bzDockCss'); if(d) d.remove(); if(s) s.remove(); _bzJob = null; }
-function agDock(text, lines, confirmLabel, onConfirm, options){
+function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
   var d = document.getElementById('bzDock');
   if(!d){
     var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}'; document.head.appendChild(st);
@@ -28973,7 +28980,7 @@ function agDock(text, lines, confirmLabel, onConfirm, options){
   (options || []).forEach(function(o){
     var c = document.createElement('button'); c.type = 'button'; c.className = 'bz-opt'; c.textContent = o;
     c.style.cssText = 'all:unset;cursor:pointer;display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:999px;background:#fff;color:#0B3D2E;font-weight:700;font-size:13px;';
-    c.addEventListener('click', function(){ agJobPick(o); }); b.appendChild(c);
+    c.addEventListener('click', function(){ (onPick || agJobPick)(o); }); b.appendChild(c);
   });
   document.documentElement.style.setProperty('--bzh', (d.offsetHeight + 16) + 'px');
 }
@@ -28993,6 +29000,7 @@ function agJobAdd(text){
     if(!hits.length) hits = j.choose.options.filter(function(o){ return said.split(' ').every(function(w){ return (' ' + agPlain(o)).indexOf(' ' + w) >= 0; }); });
     if(said && hits.length === 1) return agJobPick(hits[0]);
   }
+  if(j.field && !/^(?:and|also|add|plus|put|remove|take off|delete)\b/i.test(text)) return agJobAnswer(text);
   var t = text.replace(/^(?:and|also|add|plus|put)\s+/i, '').trim(), m;
   if((m = t.match(/^(?:remove|take off|delete)\s+(.+)$/i))){ var w = m[1].toLowerCase().replace(/^the\s+/, ''); j.list = j.list.filter(function(x){ return x.toLowerCase().indexOf(w) < 0; }); return agJobBuild(); }
   if(!j.who){
@@ -29017,10 +29025,76 @@ function agJobPick(product){
   }
   j.choose = null; agJobBuild();
 }
-function agJobBuild(){
-  var j = _bzJob;
+/* the other boxes on the form, asked one at a time: [key, question, form box] */
+function agJobFields(kind){
+  return kind === 'quote'
+    ? [['contact', 'Customer phone, email or address?', 'dfContact'], ['valid', 'Valid until which date?', 'dfValid'], ['notes', 'Any notes for the quote?', 'dfNotes']]
+    : [['contact', 'Customer contact, phone or address?', 'invBillContact'], ['tin', 'Customer TIN? Only needed for business customers.', 'invBillTin'], ['date', 'Invoice date?', 'invDate'],
+       ['due', 'Due date?', 'invDue'], ['notes', 'Any notes on the invoice?', 'invNotes'], ['received', 'Amount received already?', 'invReceived']];
+}
+/* "today", "tomorrow", "in 14 days", "31/12/2026", "31 December": returns yyyy-mm-dd or '' */
+function agDate(s){
+  var t = String(s || '').toLowerCase().trim(), now = new Date(), m, d = null;
+  var on = function(y, mo, day){ var x = new Date(y, mo, day); return x.getFullYear() === y && x.getMonth() === mo && x.getDate() === day ? x : null; };
+  if(/^today$/.test(t)) d = now;
+  else if(/^tomorrow$/.test(t)) d = new Date(Date.now() + 86400000);
+  else if((m = t.match(/^(?:in\s+)?(\d{1,3})\s*days?$/))) d = new Date(Date.now() + Number(m[1]) * 86400000);
+  else if((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) d = on(+m[1], m[2] - 1, +m[3]);
+  else if((m = t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) d = on(+m[3], m[2] - 1, +m[1]);
+  else if((m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,})(?:\s+(\d{4}))?$/))){
+    var mo = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0, 3));
+    if(mo > -1) d = on(m[3] ? +m[3] : now.getFullYear(), mo, +m[1]);
+  }
+  return d ? todayKey(d) : '';
+}
+function agJobPut(id, v){ var el = document.getElementById(id); if(el && v != null){ el.value = v; el.dispatchEvent(new Event('input', { bubbles:true })); } }
+function agJobFill(){ var j = _bzJob; agJobFields(j.kind).forEach(function(f){ if(j.more[f[0]] != null) agJobPut(f[2], j.more[f[0]]); }); }
+function agJobDoc(){ var j = _bzJob; return docSaleDocument(j.kind, j.who, j.list.join(', '), j.more); }
+function agJobNext(problem){
+  var j = _bzJob, f = agJobFields(j.kind).filter(function(x){ return j.more[x[0]] === undefined; })[0];
+  if(f){
+    j.field = f[0];
+    var el = document.getElementById(f[2]), now = el ? el.value : '', hint = [], opts = ['Skip', 'Skip the rest'];
+    if(now && f[0] !== 'date') hint.push('On the form now: ' + now);
+    if(f[0] === 'date'){ hint.push('Today, or for example 31/12/2026'); opts = ['Today', 'Skip the rest']; }
+    if(f[0] === 'due' || f[0] === 'valid'){ hint.push('For example: in 14 days, or 31/12/2026'); opts = ['In 7 days', 'In 14 days', 'In 30 days'].concat(opts); }
+    if(f[0] === 'notes') opts = ['No note'].concat(opts);
+    if(f[0] === 'received') opts = ['Paid in full'].concat(opts);
+    if(j.pending && j.shown !== j.list.join('|')){ j.shown = j.list.join('|'); hint = j.pending.lines.slice().concat(hint); }
+    agDock((problem ? problem + ' ' : '') + f[1], hint, null, null, opts, agJobAnswer);
+    return;
+  }
+  j.field = null;
+  var d = agJobDoc(); if(!d.draft){ agDock(d.text, d.lines); return; }
+  j.pending = d;
+  agDock('All details are in. Check the ' + j.kind + ' for ' + d.draft.billToName + ', then tap Confirm to create it.', d.lines, 'Confirm, create the ' + j.kind, function(){
+    var p = _bzJob && _bzJob.pending; if(!p) return; _bzJob = null;
+    var msg = p.confirm(); agDock(msg + ' What next?');
+  });
+}
+function agJobAnswer(text){
+  var j = _bzJob; if(!j || !j.field) return;
+  var key = j.field, t = String(text || '').trim(), skip = /^(skip|no|none|nothing|next|yes|ok(ay)?|keep( it)?)[.!]?$/i.test(t), v = t;
+  if(/^skip (the )?(rest|all)[.!]?$/i.test(t)){ agJobFields(j.kind).forEach(function(f){ if(j.more[f[0]] === undefined) j.more[f[0]] = null; }); agJobNext(); return; }
+  if(key === 'notes' && /^no( note)?s?[.!]?$/i.test(t)){ v = ''; skip = false; }
+  if(skip){
+    /* skipping the note keeps the standard note the form already shows */
+    var el = key === 'notes' ? document.getElementById(agJobFields(j.kind).filter(function(f){ return f[0] === 'notes'; })[0][2]) : null;
+    j.more[key] = el ? el.value : null;
+  } else if(key === 'date' || key === 'due' || key === 'valid'){
+    v = agDate(t); if(!v){ agJobNext('I did not understand that date.'); return; }
+    j.more[key] = v;
+  } else if(key === 'received'){
+    var full = /full|all|everything/i.test(t), n = Number(t.replace(/n\$|nad|\$|,|\s/gi, ''));
+    if(!full && !(t && n >= 0)){ agJobNext('Please give an amount.'); return; }
+    var d = agJobDoc(); j.more[key] = full && d.draft ? btItemsTotal(d.draft.items) : n;
+  } else j.more[key] = v;
+  agJobFill(); agJobNext();
+}
+function agJobBuild(){ /* items first, then the other boxes */
+  var j = _bzJob; j.field = null;
   if(!j.list.length){ j.pending = null; var q = agJobAsk(); agDock(q[0], [q[1]]); return; }
-  var d = docSaleDocument(j.kind, j.who, j.list.join(', '));
+  var d = agJobDoc();
   j.choose = null;
   if(!d.draft){
     j.pending = null;
@@ -29035,20 +29109,17 @@ function agJobBuild(){
     j.list = j.list.filter(function(x){ return !gone.some(function(g){ return g && x.toLowerCase().indexOf(g) > -1; }); });
     agDock(d.text, d.lines); return;
   }
-  j.pending = d;
+  j.pending = d; j.shown = '';
   closeModal();
-  agWatchShow(function(){ if(j.kind === 'quote') openDocForm('quote', d.draft); else openInvoiceSheet(d.draft); }, 'Filling in the ' + j.kind);
-  agDock('The ' + j.kind + ' for ' + d.draft.billToName + ' is ready. Tap Confirm to create it, or tell me what to add or remove.', d.lines, 'Confirm, create the ' + j.kind, function(){
-    var p = _bzJob && _bzJob.pending; if(!p) return; _bzJob = null;
-    var msg = p.confirm(); agDock(msg + ' What next?');
-  });
+  agWatchShow(function(){ if(j.kind === 'quote') openDocForm('quote', d.draft); else openInvoiceSheet(d.draft); agJobFill(); }, 'Filling in the ' + j.kind);
+  agJobNext();
 }
 function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
   agDock('Working on it');
   var nj = agJobMatch(text);
   if(nj){
-    _bzJob = { kind:nj.kind, who:'', list:[], pending:null };
+    _bzJob = { kind:nj.kind, who:'', list:[], pending:null, more:{}, field:null };
     closeModal(); closeAgentPanel();
     try{ handleDrawerAction('tab-invoices'); }catch(e){}
     if(nj.rest) agJobAdd(nj.rest); else { var q = agJobAsk(); agWatchShow(function(){ openInvoiceOrQuote(nj.kind); }, 'Opening a new ' + nj.kind); agDock(q[0], [q[1]]); }
@@ -29056,7 +29127,7 @@ function agDockSay(text){
   }
   if(_bzJob){
     if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
-    if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?)[.!]?$/i.test(text) && _bzJob.pending){ var y = document.getElementById('bzYes'); if(y){ y.click(); return; } agJobBuild(); return; }
+    if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?)[.!]?$/i.test(text) && _bzJob.pending && !_bzJob.field){ var y = document.getElementById('bzYes'); if(y){ y.click(); return; } agJobBuild(); return; }
     if(!/^(open|go to|show|send|record|how|what|why|where)\b/i.test(text)){ agJobAdd(text); return; }
   }
   var r; try{ r = docSmartParse(text); }catch(e){ r = null; }

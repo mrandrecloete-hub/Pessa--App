@@ -327,7 +327,7 @@ function agJobMatch(t){
   return { kind:/^q/i.test(m[1]) ? 'quote' : 'invoice', rest:m[2].replace(/^(?:for|to)\s+/i, '').trim() };
 }
 function agDockClose(){ var d = document.getElementById('bzDock'), s = document.getElementById('bzDockCss'); if(d) d.remove(); if(s) s.remove(); _bzJob = null; }
-function agDock(text, lines, confirmLabel, onConfirm, options){
+function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
   var d = document.getElementById('bzDock');
   if(!d){
     var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}'; document.head.appendChild(st);
@@ -351,7 +351,7 @@ function agDock(text, lines, confirmLabel, onConfirm, options){
   (options || []).forEach(function(o){
     var c = document.createElement('button'); c.type = 'button'; c.className = 'bz-opt'; c.textContent = o;
     c.style.cssText = 'all:unset;cursor:pointer;display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:999px;background:#fff;color:#0B3D2E;font-weight:700;font-size:13px;';
-    c.addEventListener('click', function(){ agJobPick(o); }); b.appendChild(c);
+    c.addEventListener('click', function(){ (onPick || agJobPick)(o); }); b.appendChild(c);
   });
   document.documentElement.style.setProperty('--bzh', (d.offsetHeight + 16) + 'px');
 }
@@ -371,6 +371,7 @@ function agJobAdd(text){
     if(!hits.length) hits = j.choose.options.filter(function(o){ return said.split(' ').every(function(w){ return (' ' + agPlain(o)).indexOf(' ' + w) >= 0; }); });
     if(said && hits.length === 1) return agJobPick(hits[0]);
   }
+  if(j.field && !/^(?:and|also|add|plus|put|remove|take off|delete)\b/i.test(text)) return agJobAnswer(text);
   var t = text.replace(/^(?:and|also|add|plus|put)\s+/i, '').trim(), m;
   if((m = t.match(/^(?:remove|take off|delete)\s+(.+)$/i))){ var w = m[1].toLowerCase().replace(/^the\s+/, ''); j.list = j.list.filter(function(x){ return x.toLowerCase().indexOf(w) < 0; }); return agJobBuild(); }
   if(!j.who){
@@ -395,10 +396,76 @@ function agJobPick(product){
   }
   j.choose = null; agJobBuild();
 }
-function agJobBuild(){
-  var j = _bzJob;
+/* the other boxes on the form, asked one at a time: [key, question, form box] */
+function agJobFields(kind){
+  return kind === 'quote'
+    ? [['contact', 'Customer phone, email or address?', 'dfContact'], ['valid', 'Valid until which date?', 'dfValid'], ['notes', 'Any notes for the quote?', 'dfNotes']]
+    : [['contact', 'Customer contact, phone or address?', 'invBillContact'], ['tin', 'Customer TIN? Only needed for business customers.', 'invBillTin'], ['date', 'Invoice date?', 'invDate'],
+       ['due', 'Due date?', 'invDue'], ['notes', 'Any notes on the invoice?', 'invNotes'], ['received', 'Amount received already?', 'invReceived']];
+}
+/* "today", "tomorrow", "in 14 days", "31/12/2026", "31 December": returns yyyy-mm-dd or '' */
+function agDate(s){
+  var t = String(s || '').toLowerCase().trim(), now = new Date(), m, d = null;
+  var on = function(y, mo, day){ var x = new Date(y, mo, day); return x.getFullYear() === y && x.getMonth() === mo && x.getDate() === day ? x : null; };
+  if(/^today$/.test(t)) d = now;
+  else if(/^tomorrow$/.test(t)) d = new Date(Date.now() + 86400000);
+  else if((m = t.match(/^(?:in\s+)?(\d{1,3})\s*days?$/))) d = new Date(Date.now() + Number(m[1]) * 86400000);
+  else if((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) d = on(+m[1], m[2] - 1, +m[3]);
+  else if((m = t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) d = on(+m[3], m[2] - 1, +m[1]);
+  else if((m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,})(?:\s+(\d{4}))?$/))){
+    var mo = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0, 3));
+    if(mo > -1) d = on(m[3] ? +m[3] : now.getFullYear(), mo, +m[1]);
+  }
+  return d ? todayKey(d) : '';
+}
+function agJobPut(id, v){ var el = document.getElementById(id); if(el && v != null){ el.value = v; el.dispatchEvent(new Event('input', { bubbles:true })); } }
+function agJobFill(){ var j = _bzJob; agJobFields(j.kind).forEach(function(f){ if(j.more[f[0]] != null) agJobPut(f[2], j.more[f[0]]); }); }
+function agJobDoc(){ var j = _bzJob; return docSaleDocument(j.kind, j.who, j.list.join(', '), j.more); }
+function agJobNext(problem){
+  var j = _bzJob, f = agJobFields(j.kind).filter(function(x){ return j.more[x[0]] === undefined; })[0];
+  if(f){
+    j.field = f[0];
+    var el = document.getElementById(f[2]), now = el ? el.value : '', hint = [], opts = ['Skip', 'Skip the rest'];
+    if(now && f[0] !== 'date') hint.push('On the form now: ' + now);
+    if(f[0] === 'date'){ hint.push('Today, or for example 31/12/2026'); opts = ['Today', 'Skip the rest']; }
+    if(f[0] === 'due' || f[0] === 'valid'){ hint.push('For example: in 14 days, or 31/12/2026'); opts = ['In 7 days', 'In 14 days', 'In 30 days'].concat(opts); }
+    if(f[0] === 'notes') opts = ['No note'].concat(opts);
+    if(f[0] === 'received') opts = ['Paid in full'].concat(opts);
+    if(j.pending && j.shown !== j.list.join('|')){ j.shown = j.list.join('|'); hint = j.pending.lines.slice().concat(hint); }
+    agDock((problem ? problem + ' ' : '') + f[1], hint, null, null, opts, agJobAnswer);
+    return;
+  }
+  j.field = null;
+  var d = agJobDoc(); if(!d.draft){ agDock(d.text, d.lines); return; }
+  j.pending = d;
+  agDock('All details are in. Check the ' + j.kind + ' for ' + d.draft.billToName + ', then tap Confirm to create it.', d.lines, 'Confirm, create the ' + j.kind, function(){
+    var p = _bzJob && _bzJob.pending; if(!p) return; _bzJob = null;
+    var msg = p.confirm(); agDock(msg + ' What next?');
+  });
+}
+function agJobAnswer(text){
+  var j = _bzJob; if(!j || !j.field) return;
+  var key = j.field, t = String(text || '').trim(), skip = /^(skip|no|none|nothing|next|yes|ok(ay)?|keep( it)?)[.!]?$/i.test(t), v = t;
+  if(/^skip (the )?(rest|all)[.!]?$/i.test(t)){ agJobFields(j.kind).forEach(function(f){ if(j.more[f[0]] === undefined) j.more[f[0]] = null; }); agJobNext(); return; }
+  if(key === 'notes' && /^no( note)?s?[.!]?$/i.test(t)){ v = ''; skip = false; }
+  if(skip){
+    /* skipping the note keeps the standard note the form already shows */
+    var el = key === 'notes' ? document.getElementById(agJobFields(j.kind).filter(function(f){ return f[0] === 'notes'; })[0][2]) : null;
+    j.more[key] = el ? el.value : null;
+  } else if(key === 'date' || key === 'due' || key === 'valid'){
+    v = agDate(t); if(!v){ agJobNext('I did not understand that date.'); return; }
+    j.more[key] = v;
+  } else if(key === 'received'){
+    var full = /full|all|everything/i.test(t), n = Number(t.replace(/n\$|nad|\$|,|\s/gi, ''));
+    if(!full && !(t && n >= 0)){ agJobNext('Please give an amount.'); return; }
+    var d = agJobDoc(); j.more[key] = full && d.draft ? btItemsTotal(d.draft.items) : n;
+  } else j.more[key] = v;
+  agJobFill(); agJobNext();
+}
+function agJobBuild(){ /* items first, then the other boxes */
+  var j = _bzJob; j.field = null;
   if(!j.list.length){ j.pending = null; var q = agJobAsk(); agDock(q[0], [q[1]]); return; }
-  var d = docSaleDocument(j.kind, j.who, j.list.join(', '));
+  var d = agJobDoc();
   j.choose = null;
   if(!d.draft){
     j.pending = null;
@@ -413,20 +480,17 @@ function agJobBuild(){
     j.list = j.list.filter(function(x){ return !gone.some(function(g){ return g && x.toLowerCase().indexOf(g) > -1; }); });
     agDock(d.text, d.lines); return;
   }
-  j.pending = d;
+  j.pending = d; j.shown = '';
   closeModal();
-  agWatchShow(function(){ if(j.kind === 'quote') openDocForm('quote', d.draft); else openInvoiceSheet(d.draft); }, 'Filling in the ' + j.kind);
-  agDock('The ' + j.kind + ' for ' + d.draft.billToName + ' is ready. Tap Confirm to create it, or tell me what to add or remove.', d.lines, 'Confirm, create the ' + j.kind, function(){
-    var p = _bzJob && _bzJob.pending; if(!p) return; _bzJob = null;
-    var msg = p.confirm(); agDock(msg + ' What next?');
-  });
+  agWatchShow(function(){ if(j.kind === 'quote') openDocForm('quote', d.draft); else openInvoiceSheet(d.draft); agJobFill(); }, 'Filling in the ' + j.kind);
+  agJobNext();
 }
 function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
   agDock('Working on it');
   var nj = agJobMatch(text);
   if(nj){
-    _bzJob = { kind:nj.kind, who:'', list:[], pending:null };
+    _bzJob = { kind:nj.kind, who:'', list:[], pending:null, more:{}, field:null };
     closeModal(); closeAgentPanel();
     try{ handleDrawerAction('tab-invoices'); }catch(e){}
     if(nj.rest) agJobAdd(nj.rest); else { var q = agJobAsk(); agWatchShow(function(){ openInvoiceOrQuote(nj.kind); }, 'Opening a new ' + nj.kind); agDock(q[0], [q[1]]); }
@@ -434,7 +498,7 @@ function agDockSay(text){
   }
   if(_bzJob){
     if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
-    if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?)[.!]?$/i.test(text) && _bzJob.pending){ var y = document.getElementById('bzYes'); if(y){ y.click(); return; } agJobBuild(); return; }
+    if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?)[.!]?$/i.test(text) && _bzJob.pending && !_bzJob.field){ var y = document.getElementById('bzYes'); if(y){ y.click(); return; } agJobBuild(); return; }
     if(!/^(open|go to|show|send|record|how|what|why|where)\b/i.test(text)){ agJobAdd(text); return; }
   }
   var r; try{ r = docSmartParse(text); }catch(e){ r = null; }
