@@ -17,6 +17,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JS
  await run('generate purchase order',['Namib Mills','10 maize meal'],[],'purchaseOrders','purchase order');
  await say('record a payment'); await say('Petrus'); await walk([[/Amount/,'200']]); await p.click('#bzYes'); await p.waitForTimeout(1500);
  ck('customer payment saved', await p.evaluate(()=>window.__t.State.customers.find(c=>c.id==='o1').balance)===300, await msg());
- await say('generate trial balance'); ck('report opens', !!(await p.$('#adMonth')), await msg());
+ await say('generate trial balance'); ck('asks which month', /Which month/.test(await msg()), await msg());
+ await say('december 2026'); await p.waitForTimeout(1500); ck('report for that month', /Trial balance for .*2026 is on the screen/.test(await msg()), await msg());
+ await say('generate a trail balance for december 2026'); await p.waitForTimeout(1500); ck('typo and month in one go', /Trial balance for .*2026 is on the screen/.test(await msg()), await msg());
+ await say('generate a report'); ck('asks which document', /Which document/.test(await msg()) && await p.locator('.bz-opt').count()>8, await msg());
  await say('generate statement for Petrus'); ck('statement opens', !!(await p.$('#stRange')), await msg());
  ck('no page errors', errs.length===0, errs); await b.close(); process.exit(fail?1:0); })();

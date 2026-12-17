@@ -491,6 +491,11 @@ function agDockSay(text){
   if(BZ_NEWS_RE.test(text)){ _bzJob = null; closeModal(); agNewsShow(agNewsList()); return; }
   var fm = agFormMatch(text);
   if(fm){ agFormStart(fm); return; }
+  if(_bzJob && _bzJob.rep){
+    if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; agDock('Cancelled.'); return; }
+    if(agPeriod(text)){ agReportAnswer(text); return; }
+    _bzJob = null;
+  }
   if(_bzJob && _bzJob.form){
     if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
     if(_bzJob.field){ agFormAnswer(text); return; }
@@ -577,7 +582,7 @@ function agPesaCheck(force){
 setInterval(function(){ try{ agPesaCheck(); }catch(e){} }, 45000);
 /* ---- the other accounting documents (2026-12-17): Blaze asks for each box on the real form, fills it, and presses its Save
    button only after Confirm. Reports are opened for the owner to pick the period. ---- */
-var BZ_FORM_PRE = '^(?:(?:please|blaze|can you|could you|i want you to|i need you to)[\\s,]+)*(?:make|create|prepare|write|dra[a-z]{0,3}|generate|gene?rate|do|raise|start|new|add|record|capture|open|show|print|get)\\s+(?:me\\s+)?(?:(?:a|an|the|new)\\s+)*';
+var BZ_FORM_PRE = '^(?:(?:please|blaze|can you|could you|i want you to|i need you to)[\\s,]+)*(?:i\\s+(?:need|want)|give|draw\\s+up|make|create|prepare|write|dra[a-z]{0,3}|generate|gene?rate|do|raise|start|new|add|record|capture|open|show|print|get)\\s+(?:me\\s+)?(?:(?:a|an|the|new)\\s+)*';
 function agForms(){
   return [
     { k:'sinv', re:'supplier\\s+(?:invoice|bill)', name:'supplier invoice', who:'supplier', open:function(x){ openSupplierInvoiceSheet(x.id); }, save:'siSave' },
@@ -590,13 +595,56 @@ function agForms(){
 }
 var BZ_REPORTS = [['vat', /\bvat\b/, 'VAT return figures'], ['journal', /\bjournal\b/, 'Journal'], ['tb', /trial balance/, 'Trial balance'],
   ['pack', /(accounting pack|income statement|balance sheet|profit (?:and|&) loss|financial statements?|cash ?flow|management accounts)/, 'Monthly accounting pack']];
+/* common spelling slips in document names */
+function agTypos(t){
+  return String(t || '').replace(/\btr(?:ail|ial|iel|aial|il)\b(?=\s+bal)/gi, 'trial').replace(/\bbal(?:ence|ane|nce)\b/gi, 'balance').replace(/\b(?:jornal|journel|jounal)\b/gi, 'journal')
+    .replace(/\b(?:statment|statemnt|stament)(s?)\b/gi, 'statement$1').replace(/\b(?:expence|expens)\b/gi, 'expense').replace(/\b(?:recipt|reciept)\b/gi, 'receipt').replace(/\b(?:quatation|qoutation)\b/gi, 'quotation').replace(/\b(?:suplier|supllier)\b/gi, 'supplier');
+}
+/* "december 2026", "dec", "last month", "this month", "2026-12", "12/2026": returns yyyy-mm or '' */
+function agPeriod(s){
+  var t = String(s || '').toLowerCase(), now = new Date(), key = function(y, m){ return y + '-' + String(m + 1).padStart(2, '0'); }, m;
+  if(/\b(this|current)\s+month\b|\bso far\b/.test(t)) return key(now.getFullYear(), now.getMonth());
+  if(/\b(last|previous)\s+month\b/.test(t)){ var p = new Date(now.getFullYear(), now.getMonth() - 1, 1); return key(p.getFullYear(), p.getMonth()); }
+  if((m = t.match(/\b(20\d\d)-(0?[1-9]|1[0-2])\b/))) return key(+m[1], m[2] - 1);
+  if((m = t.match(/\b(0?[1-9]|1[0-2])\/(20\d\d)\b/))) return key(+m[2], m[1] - 1);
+  if((m = t.match(/\b(jan(?:uary)?|feb(?:ruary|uary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember|emeber)?)\b(?:\s+(20\d\d))?/))){
+    var mo = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].slice(0, 3));
+    return key(m[2] ? +m[2] : (mo > now.getMonth() ? now.getFullYear() - 1 : now.getFullYear()), mo);
+  }
+  return '';
+}
+function agReportOpen(rep, period){
+  var nowKey = agPeriod('this month');
+  if(period && period > nowKey){ _bzJob = { rep:rep }; agDock('That month has not happened yet. Which month do you want?', [], null, null, ['This month', 'Last month'], agReportAnswer); return; }
+  if(!period){ _bzJob = { rep:rep }; agDock('Which month must the ' + rep[2] + ' be for?', ['For example: December 2026'], null, null, ['This month', 'Last month'], agReportAnswer); return; }
+  _bzJob = null; closeModal();
+  agWatchShow(function(){
+    openAcctDocSheet(rep[0]);
+    var pick = document.getElementById('adPick'), go = document.getElementById('adPickGo');
+    if(pick && go){ pick.value = period; go.click(); }
+  }, 'Preparing the ' + rep[2]);
+  agDock(rep[2] + ' for ' + acctLabelOf(period) + ' is on the screen. What next?');
+}
+function agReportAnswer(text){
+  var j = _bzJob; if(!j || !j.rep) return;
+  var p = agPeriod(text);
+  if(!p){ agDock('I need a month. For example: December 2026, or tap one.', [], null, null, ['This month', 'Last month'], agReportAnswer); return; }
+  agReportOpen(j.rep, p);
+}
+/* "generate a report / document / financial statements" without saying which one: ask */
+var BZ_DOCS = ['Invoice', 'Quote', 'Expense', 'Supplier invoice', 'Purchase order', 'Customer payment', 'Supplier payment', 'Statement', 'Trial balance', 'Journal', 'VAT figures', 'Accounting pack'];
+function agAskWhich(){
+  _bzJob = null; closeModal(); closeAgentPanel();
+  agDock('Which document must I generate? Tap one.', [], null, null, BZ_DOCS, function(o){ agDockSay('generate ' + o.toLowerCase()); });
+}
 /* only a bare request starts the questions; a command that already carries the details goes to the page agents */
 function agFormMatch(t){
-  var s = String(t || '').trim().replace(/[?!.]+$/, ''), pre = new RegExp(BZ_FORM_PRE, 'i');
+  var s = agTypos(t).trim().replace(/[?!.]+$/, ''), pre = new RegExp(BZ_FORM_PRE, 'i');
   if(!pre.test(s)) return null;
   var rest = s.replace(pre, '');
   var rep = BZ_REPORTS.filter(function(r){ return r[1].test(rest.toLowerCase()); })[0];
-  if(rep && !/\b(e-?mail|send)\b/i.test(rest)) return { report:rep };
+  if(rep && !/\b(e-?mail|send)\b/i.test(rest)) return { report:rep, period:agPeriod(rest) };
+  if(/^(?:(?:financial|accounting|business)\s+)?(?:report|document|doc|statements|books|accounts)s?(?:\s+for\s+.*)?$/i.test(rest) && !/\b(?:statements?\s+for\s+(?!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|this|last|20)))/i.test(rest)) return { which:true };
   var list = agForms();
   for(var i = 0; i < list.length; i++){
     var m = rest.match(new RegExp('^' + list[i].re + '(?:\\s+(?:for|to|from)\\s+(.+))?$', 'i'));
@@ -605,9 +653,10 @@ function agFormMatch(t){
   return null;
 }
 function agFormStart(fm){
+  if(fm.which){ agAskWhich(); return; }
   _bzJob = null; closeModal(); closeAgentPanel();
   if(!(State.session && isManagerOrOwner())){ agDock('Only the owner or a manager can do that.'); return; }
-  if(fm.report){ agWatchShow(function(){ openAcctDocSheet(fm.report[0]); }, 'Opening ' + fm.report[2]); agDock(fm.report[2] + ' is open. Tap the month or the dates you want.'); return; }
+  if(fm.report){ agReportOpen(fm.report, fm.period); return; }
   _bzJob = { form:fm.def, x:null, list:[], done:{}, field:null, shown:false };
   if(fm.def.who){ if(fm.who){ _bzJob.field = 'who'; agFormAnswer(fm.who); } else agFormAskWho(); } else agFormNext();
 }
