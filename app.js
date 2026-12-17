@@ -12480,13 +12480,15 @@ async function emailSendNow(to, subject, message, attach){
     var pr = Object.assign({}, params); if(withPdf){ pr.document = uri; pr.document_name = attach.file.name; }
     var r = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method:'POST', headers:{ 'Content-Type':'application/json' },
       body: JSON.stringify({ service_id:c.service, template_id:c.template, user_id:c.key, template_params:pr }) });
+    if(!r.ok){ var et = ''; try{ et = await r.text(); }catch(e){} lastErr = (r.status ? r.status + ' ' : '') + String(et || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200); }
     return r.ok;
   }
+  var lastErr = '';
   try{
     var attached = false, ok = false;
     if(uri){ try{ ok = await post(true); attached = ok; }catch(e){ ok = false; } }
     if(!ok){ ok = await post(false); attached = false; }
-    if(!ok) return { ok:false, reason:'failed' };
+    if(!ok) return { ok:false, reason:'failed', detail:lastErr };
     try{ localStorage.setItem(k, JSON.stringify({ day:day, n:n + 1 })); }catch(e){}
     return { ok:true, attached:attached, wanted:!!uri };
   }catch(e){ return { ok:false, reason:'network' }; }
@@ -20890,7 +20892,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.398';
+var APP_VERSION = '2026.10.399';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21208,6 +21210,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.399', items:[
+    'Blaze email never fails silently: without EmailJS the email opens ready on screen with Open in email app, Open in Gmail and Copy',
+    'When EmailJS refuses an email, Blaze shows the reason it gave and how to fix it',
+    'Blaze remembers the address when it asks what the email should say, so the next message becomes the email'
+  ] },
   { v:'2026.10.398', items:[
     'The HR dashboard starts with Needs attention: leave to decide, who is late or not in yet, contracts and probation reviews due, documents not on file and low leave, each with a button that opens the right page.',
     'HR also shows a payroll countdown to pay day with what is still missing, staff hours and wage cost against sales for the last 7 days, and what is coming up in the next 14 days.',
@@ -31770,7 +31777,7 @@ function sdFinAgentAct(text, q){
  * This block only wraps agentParse, agentBlazeJob, agDock and agWatchShow, so the Blaze code in tools/agent.js is unchanged. */
 var PA_STOP = /\b(delete|remove|erase|wipe|void|reset|log ?out|sign ?out|deactivate|revoke|disable|clear all|factory)\b/i;
 var PA_RISKY = /\b(save|send|pay|record|confirm|close|charge|submit|adjust|apply|approve|transfer|post|sell|buy|order|issue|file|open till|refund|share|upload|import|restore|accept|sign|finish|complete|email|whatsapp)\b/i;
-var _paActive = null, _paList = null;
+var _paActive = null, _paList = null, _paMail = null;
 
 function paLow(s){ return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 function paNum(s){ var m = String(s || '').replace(/(\d),(?=\d{3}\b)/g, '$1').match(/(\d+(?:[.,]\d+)?)/); return m ? parseFloat(m[1].replace(',', '.')) : NaN; }
@@ -32149,12 +32156,12 @@ function paEmailAct(text, q){
   var lq = paLow(rest);
   if(/\b(invoice|receipt)s?\b/.test(lq)){
     var rec = paFindInvoice(rest, lq);
-    if(!rec) return { agent:a, text:a.name + ': ' + tr('which invoice? Say its number, the customer\u2019s name or "the last invoice".') };
+    if(!rec){ _paMail = { to:to, kind:'invoice', at:Date.now() }; return { agent:a, text:a.name + ': ' + tr('which invoice? Say its number, the customer\u2019s name or "the last invoice".') }; }
     var ictx = documentSendCtx(rec, rec.type === 'receipt' ? 'receipt' : 'invoice', { customerId:rec.customerId || null });
     job = { what:(rec.type === 'receipt' ? 'Receipt ' : 'Invoice ') + rec.number, ctx:ictx, name:rec.billToName && rec.billToName !== 'Customer' ? rec.billToName : '' };
   } else if(/\b(quote|quotation)s?\b/.test(lq)){
     var qu = paFindQuote(rest, lq);
-    if(!qu) return { agent:a, text:a.name + ': ' + tr('which quote? Say its number, the customer\u2019s name or "the last quote".') };
+    if(!qu){ _paMail = { to:to, kind:'quote', at:Date.now() }; return { agent:a, text:a.name + ': ' + tr('which quote? Say its number, the customer\u2019s name or "the last quote".') }; }
     var qt = fmtMoney(draftTotal(qu));
     job = { what:'Quote ' + qu.number, name:qu.billToName || '', ctx:{
       title:tr('Send quote'), summaryHtml:esc('Quote ' + qu.number) + ' \u00b7 <strong class="num">' + esc(qt) + '</strong>', subject:'Quote ' + qu.number + ' from ' + me.name, defaultRecipient:'manual',
@@ -32165,7 +32172,7 @@ function paEmailAct(text, q){
     } };
   } else if(/\bstatement\b/.test(lq)){
     var c = paCustomerIn(rest);
-    if(!c) return { agent:a, text:a.name + ': ' + tr('whose statement? For example: email statement for Maria to name@mail.com.') };
+    if(!c){ _paMail = { to:to, kind:'statement', at:Date.now() }; return { agent:a, text:a.name + ': ' + tr('whose statement? For example: email statement for Maria to name@mail.com.') }; }
     var S = null;
     job = { what:'Statement of account for ' + c.name, name:c.name, prepare:async function(){ var led = await customerLedgerOnce(c.id); var d = new Date(); d.setDate(d.getDate() - 90); S = statementBuild(c, led, todayKey(d), todayKey()); }, ctx:{
       title:tr('Send statement'), summaryHtml:esc('Statement for ' + c.name), subject:'Statement of account from ' + me.name, defaultRecipient:'manual',
@@ -32180,7 +32187,7 @@ function paEmailAct(text, q){
     if(!body){ var mt = rest.match(/\b(?:that|about)\s+([\s\S]{3,})$/i); if(mt) body = mt[1]; }
     if(!body){ var lo = rest.replace(/^\s*(?:please\s+)?(?:send\s+(?:an?\s+)?e-?mail|e-?mail|mail|send)\s+(?:to\s+)?/i, '').replace(/\s+(?:to|at)\s*$/i, '').trim(); if(lo.split(/\s+/).length >= 3) body = lo; }
     body = String(body || '').replace(/^["\u201c]|["\u201d]$/g, '').trim();
-    if(!body) return { agent:a, text:a.name + ': ' + tr('what should the email to') + ' ' + to + ' ' + tr('say? For example: email') + ' ' + to + ' ' + tr('saying the order is ready.') };
+    if(!body){ _paMail = { to:to, kind:'body', at:Date.now() }; return { agent:a, text:a.name + ': ' + tr('what should the email to') + ' ' + to + ' ' + tr('say? For example: email') + ' ' + to + ' ' + tr('saying the order is ready.') }; }
     body = body.charAt(0).toUpperCase() + body.slice(1);
     if(!/[.!?]$/.test(body)) body += '.';
     var subject = sub ? paNice(sub) : 'Message from ' + me.name;
@@ -32191,29 +32198,77 @@ function paEmailAct(text, q){
   var lines = [tr('To:') + ' ' + to, tr('Subject:') + ' ' + job.ctx.subject];
   if(job.ctx.buildFile) lines.push(withPdf ? tr('The PDF goes with it.') : ready ? tr('The details go in the email. Attaching the PDF needs the attachment option under Notifications in Settings.') : tr('The PDF can be added in the next step.'));
   if(job.plain) lines.push(job.ctx.emailBody('', false).split('\n')[2]);
+  _paMail = null;
   function audit(how){ try{ var u = job.ctx.audit || {}; logAudit(u.action || 'other', u.entityType || 'email', u.entityId || null, (u.label || job.what) + ' ' + how + ' to ' + to + ' by the Email agent at the owner request'); }catch(e){} }
-  if(ready) return { agent:a, text:a.name + ': ' + tr('send') + ' ' + (job.plain ? tr('this email') : job.what) + ' ' + tr('to') + ' ' + to + '? ' + tr('It goes only when you tap Send email.'), lines:lines, confirmLabel:'Send email', confirm:async function(){
-    paMark(a);
-    if(job.prepare) await job.prepare();
-    var file = null; if(withPdf){ try{ file = await job.ctx.buildFile(); }catch(e){ file = null; } }
-    var res = await emailSendNow(to, job.ctx.subject, job.ctx.emailBody(job.name, !!file), file ? { file:file } : null);
-    if(!res.ok) return res.reason === 'daily_limit' ? tr('Today\u2019s limit of 30 emails from this phone is used up. Nothing was sent.') : tr('The email could not be sent. Check the internet and the email settings under Notifications. Nothing was sent.');
-    audit('emailed');
-    try{ syncNowSafe(); }catch(e){}
-    return tr('Sent to') + ' ' + to + '.' + (file ? (res.attached ? ' ' + tr('The PDF was attached.') : ' ' + tr('The email service did not take the PDF, so the details went without it.')) : '');
-  } };
-  return { agent:a, text:a.name + ': ' + tr('sending straight from Pesa is not set up yet, so I will open') + ' ' + (job.plain ? tr('your email app') : tr('the send page')) + ' ' + tr('with the email ready to') + ' ' + to + '. ' + tr('You tap Send there.'), lines:lines, confirmLabel:'Open the email', confirm:async function(){
-    paMark(a);
-    if(job.prepare) await job.prepare();
-    if(job.plain){
-      openExternalUrl('mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(job.ctx.subject) + '&body=' + encodeURIComponent(job.ctx.emailBody('', false)));
-      audit('opened in the email app');
-      return tr('Your email app is open with the message to') + ' ' + to + '. ' + tr('Tap Send there.');
-    }
+  /* without direct sending (or when it fails) the email is shown ready on screen, with buttons the owner taps: never a silent nothing */
+  async function showReady(why){
+    if(job.prepare){ try{ await job.prepare(); }catch(e){} }
+    if(job.plain){ paMailSheet(to, job.ctx.subject, job.ctx.emailBody('', false), why); audit('prepared'); return why + ' ' + tr('The email is ready on the screen: tap Open in email app or Open in Gmail, then Send.'); }
     var ctx = Object.assign({}, job.ctx, { defaultRecipient:'manual', manualEmail:to, manualName:job.name || '' });
-    closeModal(); openSendSheet(ctx);
-    return tr('The send page is open with') + ' ' + to + ' ' + tr('filled in. Tap Email or Gmail there to send it with the PDF.');
+    try{ closeModal(); }catch(e){}
+    try{ closeAgentPanel(); }catch(e){}
+    openSendSheet(ctx);
+    return why + ' ' + tr('The send page is open with') + ' ' + to + ' ' + tr('filled in. Tap Email or Gmail there to send it.');
+  }
+  if(ready) return { agent:a, text:a.name + ': ' + tr('send') + ' ' + (job.plain ? tr('this email') : job.what) + ' ' + tr('to') + ' ' + to + '? ' + tr('It goes only when you tap Send email.'), lines:lines, confirmLabel:'Send email', confirm:async function(){
+    try{
+      paMark(a);
+      if(job.prepare) await job.prepare();
+      var file = null; if(withPdf){ try{ file = await job.ctx.buildFile(); }catch(e){ file = null; } }
+      var res = await emailSendNow(to, job.ctx.subject, job.ctx.emailBody(job.name, !!file), file ? { file:file } : null);
+      if(!res.ok) return await showReady(paMailWhy(res));
+      audit('emailed');
+      try{ syncNowSafe(); }catch(e){}
+      return tr('Sent to') + ' ' + to + '.' + (file ? (res.attached ? ' ' + tr('The PDF was attached.') : ' ' + tr('The email service did not take the PDF, so the details went without it.')) : '') + ' ' + tr('If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
+    }catch(e){ return tr('The email could not be sent because of an error in Pesa:') + ' ' + String(e && e.message || e).slice(0, 120) + '. ' + tr('Nothing was sent.'); }
   } };
+  return { agent:a, text:a.name + ': ' + tr('Pesa cannot send emails by itself yet, so I will get this one ready for you to send to') + ' ' + to + '. ' + tr('To let me send straight away, add your EmailJS details in Settings, Notifications and email.'), lines:lines, confirmLabel:'Get it ready', confirm:async function(){
+    paMark(a);
+    try{ return await showReady(tr('Email sending is not set up yet.')); }
+    catch(e){ return tr('I could not open the email because of an error in Pesa:') + ' ' + String(e && e.message || e).slice(0, 120) + '.'; }
+  } };
+}
+/* why a direct send did not go, in plain words */
+function paMailPending(){ return _paMail && Date.now() - _paMail.at < 5 * 60000 ? _paMail : null; }
+function paMailWhy(res){
+  if(!res || res.reason === 'not_configured') return tr('Email sending is not set up yet: add your EmailJS service ID, public key and message template in Settings, Notifications and email.');
+  if(res.reason === 'daily_limit') return tr('Today\u2019s limit of 30 emails from this phone is used up, so it was not sent.');
+  if(res.reason === 'network') return tr('There is no internet connection, so it was not sent.');
+  var d = String(res.detail || ''), hint = '';
+  if(/public key|user id|user_id/i.test(d)) hint = tr('Check the public key in Settings, Notifications and email.');
+  else if(/template/i.test(d)) hint = tr('Check the message template ID in Settings, Notifications and email.');
+  else if(/service/i.test(d)) hint = tr('Check the service ID in Settings, Notifications and email.');
+  else if(/non-browser|disabled|blocked|origin|domain/i.test(d)) hint = tr('In your EmailJS account, under Account, Security, allow this website.');
+  else if(/limit|quota|429/i.test(d)) hint = tr('Your EmailJS account has used up its emails for now.');
+  else hint = tr('Check the EmailJS details in Settings, Notifications and email.');
+  return tr('EmailJS did not send it') + (d ? ' (' + d + ')' : '') + '. ' + hint;
+}
+/* the email on screen: To, Subject, the message, and buttons that open the phone's own email app or Gmail */
+function paMailSheet(to, subject, body, why){
+  try{ closeModal(); }catch(e){}
+  try{ closeAgentPanel(); }catch(e){}
+  var mailto = 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  var gm = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Email ready to send') + '</h2></div>' +
+    (why ? '<div class="banner">' + esc(why) + '</div>' : '') +
+    '<div class="field"><label>' + tr('To') + '</label><input id="pmTo" type="email" value="' + esc(to) + '"></div>' +
+    '<div class="field"><label>' + tr('Subject') + '</label><input id="pmSub" value="' + esc(subject) + '"></div>' +
+    '<div class="field"><label>' + tr('Message') + '</label><textarea id="pmBody" rows="7">' + esc(body) + '</textarea></div>' +
+    '<div class="actions" style="flex-wrap:wrap;gap:8px;">' +
+      '<a class="btn btn-primary btn-block" id="pmApp" href="' + esc(mailto) + '" style="text-decoration:none;justify-content:center;">' + tr('Open in email app') + '</a>' +
+      '<a class="btn btn-ghost btn-block" id="pmGmail" href="' + esc(gm) + '" target="_blank" rel="noopener" style="text-decoration:none;justify-content:center;">' + tr('Open in Gmail') + '</a>' +
+      '<button class="btn btn-ghost btn-block" id="pmCopy" type="button">' + tr('Copy the message') + '</button>' +
+    '</div>' +
+    '<div style="font-size:12px;color:var(--text-muted);margin-top:8px;">' + tr('Nothing is sent until you tap Send in your email app or Gmail.') + '</div>', { center:true });
+  function cur(){ return { to:ov.querySelector('#pmTo').value.trim(), su:ov.querySelector('#pmSub').value, bo:ov.querySelector('#pmBody').value }; }
+  function relink(){
+    var c = cur();
+    ov.querySelector('#pmApp').href = 'mailto:' + encodeURIComponent(c.to).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(c.su) + '&body=' + encodeURIComponent(c.bo);
+    ov.querySelector('#pmGmail').href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(c.to) + '&su=' + encodeURIComponent(c.su) + '&body=' + encodeURIComponent(c.bo);
+  }
+  ['#pmTo', '#pmSub', '#pmBody'].forEach(function(id){ ov.querySelector(id).addEventListener('input', relink); });
+  ov.querySelector('#pmCopy').addEventListener('click', function(){ var c = cur(); try{ copyText('To: ' + c.to + '\nSubject: ' + c.su + '\n\n' + c.bo, tr('Email copied')); }catch(e){} });
+  return ov;
 }
 
 /* ---- Blaze hands each command to the agents ---- */
@@ -32259,7 +32314,14 @@ function paTag(r, text){
     var text = String(raw || '').trim(), q = paLow(text).replace(/[?!.]+$/, ''), staff = false;
     try{ staff = isManagerOrOwner(); }catch(e){}
     if(!q || !staff) return base(raw);
-    var r = null, b;
+    var r = null, b, pm = paMailPending();
+    _paMail = null;
+    if(pm && !paEmailIn(text) && !/^(open|go to|go back|show|add|record|sell|close|press|tap|fill|create|make|new|on the|change|edit|search|find|delete|remove|what|how|who|why|where|when)\b/.test(q)){
+      if(/^(cancel|stop|never ?mind|forget it|no|leave it)\b/.test(q)) return { text:tr('Cancelled. No email was sent.') };
+      var t2 = pm.kind === 'body' ? 'email ' + pm.to + ' saying ' + text : 'email ' + (pm.kind === 'statement' ? 'statement for ' : pm.kind + ' ') + text + ' to ' + pm.to;
+      try{ r = paEmailAct(t2, paLow(t2)); }catch(e){ r = null; }
+      if(r) return paFinish(r);
+    }
     try{ r = paPre(text, q); }catch(e){ r = null; }
     if(r) return paFinish(r);
     b = base(raw);
@@ -32270,8 +32332,20 @@ function paTag(r, text){
   if(typeof agentBlazeJob === 'function'){
     var bj = agentBlazeJob;
     agentBlazeJob = function(t){
-      try{ var s = String(t || '').trim(), q = paLow(s).replace(/[?!.]+$/, ''); if(isManagerOrOwner() && paFirst(s, q)) return false; }catch(e){}
+      try{ var s = String(t || '').trim(), q = paLow(s).replace(/[?!.]+$/, ''); if(isManagerOrOwner() && (paMailPending() || paFirst(s, q))) return false; }catch(e){}
       return bj(t);
+    };
+  }
+  /* while Blaze waits for what an email should say (or which invoice), the next words belong to that email */
+  if(typeof agFormMatch === 'function'){ var fmx = agFormMatch; agFormMatch = function(t){ return paMailPending() ? null : fmx(t); }; }
+  if(typeof agJobMatch === 'function'){ var jmx = agJobMatch; agJobMatch = function(t){ return paMailPending() ? null : jmx(t); }; }
+  if(typeof agDockSay === 'function'){
+    var dsx = agDockSay;
+    agDockSay = function(text){
+      var t = String(text || ''), mail = (paEmailIn(t) && /^\W*(?:please\s+)?(?:blaze[\s,]+)?(?:e-?mail|mail|send|forward)\b/i.test(t)) || !!paMailPending();
+      if(!mail || typeof _bzJob === 'undefined' || !_bzJob || (_bzJob.field && !paMailPending())) return dsx.apply(this, arguments);
+      var keep = _bzJob; _bzJob = null;
+      try{ return dsx.apply(this, arguments); } finally { if(!_bzJob) _bzJob = keep; }
     };
   }
   if(typeof agWatchShow === 'function'){

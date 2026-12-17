@@ -29,7 +29,11 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('on an open form any agent fills a field by its name', live.phone==='0819999999', live);
  ck('removals are refused and save waits for Confirm', /never done by Blaze|cannot see a button/.test(live.del||'')&&/after you tap Confirm/.test(live.save||''), live);
  const em=await p.evaluate(async()=>{ const t=window.__t; const r=t.agentParse('email joe@example.com saying your order is ready'); return { text:r.text, label:r.confirmLabel, lines:r.lines }; });
- ck('the Email agent drafts to the typed address and only goes on Confirm', /^Email agent/.test(em.text||'')&&/Send email|Open the email/.test(em.label||'')&&(em.lines||[]).some(l=>/joe@example.com/.test(l)), em);
+ ck('the Email agent drafts to the typed address and only goes on Confirm', /^Email agent/.test(em.text||'')&&/Send email|Get it ready/.test(em.label||'')&&(em.lines||[]).some(l=>/joe@example.com/.test(l)), em);
+ const er=await p.evaluate(async()=>{ const t=window.__t, z=ms=>new Promise(r=>setTimeout(r,ms)); const r=t.agentParse('email joe@example.com saying your order is ready'); if(r.confirmLabel!=='Get it ready') return { skip:true };
+   const m=await r.confirm(); await z(200); const a=document.getElementById('pmApp'), o={ msg:m, href:a?a.getAttribute('href'):'' }; t.closeModal();
+   const s1=t.agentParse('send an email to ann@example.com'), s2=t.agentParse('the stock arrives on friday'); o.ask=s1.text; o.two=(s2.lines||[]).join(' | '); return o; });
+ ck('without email set up the email opens ready with a reason, and the next message becomes the email', er.skip||(/^mailto:joe@example.com/.test(er.href)&&/not set up/.test(er.msg)&&/what should/.test(er.ask)&&/stock arrives on friday/i.test(er.two)), er);
  const ag=await p.evaluate(async()=>{ const t=window.__t, z=ms=>new Promise(r=>setTimeout(r,ms)); const r=t.agentParse('show agents'); r.run(); await z(200); const n=document.querySelectorAll('[data-pa]').length; t.closeModal(); return n; });
  ck('"show agents" lists every page agent', ag>=25, ag);
  ck('no page errors', errs.length===0, errs);
