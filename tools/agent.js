@@ -488,6 +488,7 @@ function agJobBuild(){ /* items first, then the other boxes */
 function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
   agDock('Working on it');
+  if(BZ_NEWS_RE.test(text)){ _bzJob = null; closeModal(); agNewsShow(agNewsList()); return; }
   var nj = agJobMatch(text);
   if(nj){
     _bzJob = { kind:nj.kind, who:'', list:[], pending:null, more:{}, field:null };
@@ -510,6 +511,62 @@ function agDockSay(text){
   if(r.run) agWatchShow(r.run); else if(r.page && r.open !== false) handleDrawerAction(r.page); else if(r.go) openSmartSection(r.go);
 }
 function openInvoiceOrQuote(kind){ if(kind === 'quote') openDocForm('quote'); else openInvoiceSheet(); }
+/* Pesa tells Blaze (2026-12-17): the app's own checks (smartAlerts) are handed to Blaze, who shows them and helps. Opening and drafting only:
+   nothing is sent, saved or ordered without the owner's own tap. */
+var BZ_NEWS_RE = /^(?:(?:blaze|pesa|please)[\s,]+)*(?:what(?:'s| is| does)?\s+(?:pesa\s+(?:say|saying)|(?:needs?|wants?)\s+(?:my\s+)?attention)|what\s+should\s+i\s+do(?:\s+(?:now|today|next))?|anything\s+(?:new|i should know)|(?:check|ask)\s+(?:with\s+)?pesa|news)[?!.]*$/i;
+var _bzSeen = null;
+function agNewsList(){
+  try{
+    if(!(State.session && isManagerOrOwner() && !isRestricted())) return [];
+    var rank = { high:0, med:1, info:2 };
+    return smartAlerts().filter(function(a){ return String(a.id).indexOf('agent-') !== 0; }).sort(function(a, b){ return (rank[a.level] == null ? 2 : rank[a.level]) - (rank[b.level] == null ? 2 : rank[b.level]); });
+  }catch(e){ return []; }
+}
+function agNewsShow(list, head){
+  var top = list.slice(0, 3);
+  if(!top.length){ agDock('Pesa has nothing that needs your attention right now.'); return; }
+  agDock(head || 'Pesa says these need your attention. Tap one and I will help.', top.map(function(a){ return a.title + (a.body ? ': ' + a.body : ''); }), null, null,
+    top.map(function(a){ return a.title; }), function(t){ var a = top.filter(function(x){ return x.title === t; })[0]; if(a) agNewsHelp(a); });
+}
+function agNewsHelp(a){
+  _bzJob = null; closeModal(); closeAgentPanel();
+  if(a.id === 'reorder' && State.suppliers.length){
+    var re = reorderSuggestions(), sid = (re.filter(function(r){ return r.product.supplierId; })[0] || { product:{} }).product.supplierId || State.suppliers[0].id;
+    var items = re.filter(function(r){ return !r.product.supplierId || r.product.supplierId === sid; }).slice(0, 30).map(function(r){ return { productId:r.product.id, name:r.product.name, qty:r.qty, cost:Number(r.product.costPrice) || 0 }; });
+    agWatchShow(function(){ openPOFormSheet(null, { supplierId:sid, items:items }); }, 'Drafting the order');
+    agDock('I drafted a purchase order from what is running low. Check it, then save it yourself.'); return;
+  }
+  if(a.id === 'late' || a.id === 'overlimit'){
+    var c = (a.id === 'late' ? lateCustomers() : overLimitCustomers())[0];
+    if(c){
+      agWatchShow(function(){
+        openSendSheet(paymentReminderSendCtx(c));
+        var sel = document.querySelector('#modalRoot select'); if(sel){ sel.value = 'c:' + c.id; sel.dispatchEvent(new Event('change', { bubbles:true })); }
+      }, 'Preparing a reminder');
+      agDock('A reminder for ' + c.name + ' is ready. Nothing is sent until you choose how to send it.'); return;
+    }
+  }
+  if(a.id === 'reorder'){ agWatchShow(function(){ openReorderSheet(); }); agDock('Here is the reorder list. Add a supplier and I can draft the order for you.'); return; }
+  if(a.go) openSmartSection(a.go); else if(a.page) handleDrawerAction(a.page);
+  agDock(a.title + (a.body ? ': ' + a.body : ''));
+}
+/* Pesa speaks up on its own only when something NEW needs attention, and never in the middle of a job or while a form is open */
+function agPesaCheck(force){
+  if(!force && navigator.webdriver) return;
+  var st = State.settings || {};
+  if(st.agentOff === true || !State.session || _bzJob) return;
+  var list = agNewsList().filter(function(a){ return a.level !== 'info'; });
+  var key = 'pesaBzSeen', seen = _bzSeen;
+  if(!seen){ try{ seen = JSON.parse(sessionStorage.getItem(key) || '{}'); }catch(e){ seen = {}; } }
+  var fresh = list.filter(function(a){ return seen[a.id] !== a.title; });
+  if(!fresh.length) return;
+  var root = document.getElementById('modalRoot');
+  if(root && root.querySelector('.overlay')) return;   /* try again later */
+  fresh.forEach(function(a){ seen[a.id] = a.title; }); _bzSeen = seen;
+  try{ sessionStorage.setItem(key, JSON.stringify(seen)); }catch(e){}
+  agNewsShow(fresh, 'Pesa just told me about this. Tap one and I will help.');
+}
+setInterval(function(){ try{ agPesaCheck(); }catch(e){} }, 45000);
 function agentParse(raw){
   var text = String(raw || '').trim(), q = text.toLowerCase().replace(/[?!.]+$/, ''), m, p;
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
@@ -1146,6 +1203,7 @@ function openAgentSheet(){
   function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
+    if(BZ_NEWS_RE.test(t)){ closeAgentPanel(); closeModal(); agNewsShow(agNewsList()); return; }
     var nj = agJobMatch(t); if(nj && (!nj.rest || agWatchOn())){ inp.value = ''; agDockSay(t); return; }
     if(agentBlazeJob(t)){ docLearnSeen(t, 'ai'); askAi(t, true); return; }
     rules(t);
