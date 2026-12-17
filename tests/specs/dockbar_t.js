@@ -1,0 +1,21 @@
+// "generate invoice": Blaze goes to Invoices, stays on screen, takes the details over several messages and creates it only on Confirm.
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JSON.stringify(x):'')); if(!c) fail++; };
+(async()=>{ for(const vp of [{width:1366,height:800},{width:390,height:780}]){
+ const b=await chromium.launch(); const p=await (await b.newContext({viewport:vp,serviceWorkers:'block'})).newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ await p.evaluate(()=>window.__t.refs.customers.doc('m1').set({name:'Maria Nangolo',phone:'0811234567',balance:0}));
+ const count=()=>p.evaluate(()=>(window.__t.State.invoices||[]).length), msg=()=>p.textContent('#bzMsg'), say=async s=>{ await p.fill('#bzIn',s); await p.click('#bzGo'); await p.waitForTimeout(900); };
+ const before=await count();
+ await p.evaluate(()=>window.__t.openAgentSheet()); await p.waitForTimeout(500); await p.fill('#agQ','generate invice'); await p.click('#agGo'); await p.waitForTimeout(1200);
+ ck(vp.width+': Blaze stays on screen and asks who', await p.isVisible('#bzDock') && /Who is the invoice for/.test(await msg()), await msg());
+ ck('he is on the invoice form', await p.isVisible('#invBillName'));
+ await say('Maria'); ck('then he asks what goes on it', /What must go on the invoice for/.test(await msg()), await msg());
+ await say('2 maize meal'); ck('he fills the form and waits', /ready/.test(await msg()) && await p.inputValue('#invBillName')==='Maria Nangolo', await msg());
+ await say('add 1 brown bread'); ck('more items can be added', /Brown Bread/i.test(await msg()) && /Maize/.test(await msg()), await msg());
+ ck('nothing is saved before Confirm', await count()===before);
+ await p.click('#bzYes'); await p.waitForTimeout(1500);
+ ck('Confirm creates one invoice and Blaze stays', await count()===before+1 && await p.isVisible('#bzDock'), [before, await count(), await msg()]);
+ await p.click('#bzX'); ck('the close button ends him', !(await p.$('#bzDock')));
+ ck('no page errors', errs.length===0, errs); await b.close(); }
+ process.exit(fail?1:0); })();

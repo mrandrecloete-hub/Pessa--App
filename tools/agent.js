@@ -317,6 +317,100 @@ function agentBlazeJob(t){
     return !!aiCfg().first && aiReady() && blazeWantsAct(t) && /invoice|bill|quote|quotation|message|text|whatsapp|expense|paid|pays|payment|delivery note|letter|purchase order|customer|supplier|product|draft|stock|send it/.test(q);
   }catch(e){ return false; }
 }
+/* The Blaze bar (2026-12-17): once given work, Blaze stays at the bottom of the screen on every page and waits for the next instruction
+   until the owner closes him. Invoices and quotes are built over several messages; nothing is saved until Confirm. */
+var _bzJob = null;
+var BZ_JOB_RE = /^(?:(?:please|blaze|can you|could you|i want you to|i need you to)[\s,]+)*(?:make|create|prepare|write|dra[a-z]{0,3}|generate|gene?rate|do|issue|raise|start|new)\s+(?:me\s+)?(?:(?:a|an|the|new)\s+)*(invoice|invice|invoic|inovice|quotation|quote)\b\s*(.*)$/i;
+function agJobMatch(t){
+  var m = String(t || '').trim().replace(/[?!.]+$/, '').match(BZ_JOB_RE);
+  if(!m || /\b(recurring|list|report|reminders?|history|number|template|settings)\b/i.test(m[2])) return null;
+  return { kind:/^q/i.test(m[1]) ? 'quote' : 'invoice', rest:m[2].replace(/^(?:for|to)\s+/i, '').trim() };
+}
+function agDockClose(){ var d = document.getElementById('bzDock'), s = document.getElementById('bzDockCss'); if(d) d.remove(); if(s) s.remove(); _bzJob = null; }
+function agDock(text, lines, confirmLabel, onConfirm){
+  var d = document.getElementById('bzDock');
+  if(!d){
+    var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}'; document.head.appendChild(st);
+    d = document.createElement('div'); d.id = 'bzDock';
+    d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;max-width:720px;margin:0 auto;z-index:99990;background:#0B3D2E;color:#fff;border:2px solid #F2B529;border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:13.5px;';
+    d.innerHTML = '<div style="display:flex;gap:8px;align-items:center;"><b style="color:#F2B529;">Blaze</b><span style="flex:1;opacity:.8;">' + esc(tr('Waiting for your instructions')) + '</span><button type="button" id="bzX" aria-label="' + esc(tr('Close')) + '" style="all:unset;cursor:pointer;padding:2px 9px;font-size:18px;">×</button></div>' +
+      '<div id="bzMsg" style="max-height:96px;overflow:auto;margin:4px 0;"></div><div id="bzBtns"></div>' +
+      '<div style="display:flex;gap:6px;"><input id="bzIn" autocomplete="off" placeholder="' + esc(tr('Tell Blaze what to do')) + '" style="flex:1;min-width:0;padding:9px 11px;border-radius:10px;border:0;font-size:14px;color:#111;background:#fff;"><button type="button" id="bzGo" style="all:unset;cursor:pointer;padding:8px 14px;border-radius:10px;background:#F2B529;color:#111;font-weight:800;">' + esc(tr('Send')) + '</button></div>';
+    document.body.appendChild(d);
+    var inp = d.querySelector('#bzIn'), go = function(){ var v = inp.value.trim(); if(!v) return; inp.value = ''; agDockSay(v); };
+    d.querySelector('#bzGo').addEventListener('click', go);
+    inp.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key === 'Enter') go(); });
+    d.querySelector('#bzX').addEventListener('click', agDockClose);
+  }
+  d.querySelector('#bzMsg').innerHTML = '<div style="font-weight:700;">' + esc(text || 'Done. What next?') + '</div>' + (lines || []).map(function(l){ return '<div>' + esc(l) + '</div>'; }).join('');
+  var b = d.querySelector('#bzBtns'); b.innerHTML = '';
+  if(onConfirm){
+    var y = document.createElement('button'); y.type = 'button'; y.id = 'bzYes'; y.className = 'btn btn-primary'; y.style.marginBottom = '6px'; y.textContent = tr(confirmLabel || 'Confirm');
+    y.addEventListener('click', function(){ y.disabled = true; onConfirm(); }); b.appendChild(y);
+  }
+  document.documentElement.style.setProperty('--bzh', (d.offsetHeight + 16) + 'px');
+}
+/* if the owner saves, sends or downloads from the form himself, the job is finished: Confirm must not make a second one */
+document.addEventListener('click', function(e){
+  var b = _bzJob && _bzJob.pending && e.target && e.target.closest ? e.target.closest('#modalRoot button') : null;
+  if(b && /save|download|send|receipt|print/i.test(b.textContent)){ _bzJob = null; agDock('You saved it from the form. What next?'); }
+}, true);
+function agJobAsk(){
+  var j = _bzJob;
+  return !j.who ? ['Who is the ' + j.kind + ' for, and what must be on it?', 'For example: Maria, 2 bread and 1 milk'] : ['What must go on the ' + j.kind + ' for ' + j.who + '?', 'For example: 2 bread and 1 milk'];
+}
+function agJobAdd(text){
+  var j = _bzJob, t = text.replace(/^(?:and|also|add|plus|put)\s+/i, '').trim(), m;
+  if((m = t.match(/^(?:remove|take off|delete)\s+(.+)$/i))){ var w = m[1].toLowerCase().replace(/^the\s+/, ''); j.list = j.list.filter(function(x){ return x.toLowerCase().indexOf(w) < 0; }); return agJobBuild(); }
+  if(!j.who){
+    var fc = docFindCustomerIn(t);
+    if((m = t.match(/^(?:for\s+|to\s+)?([^:,]+?)\s*(?::|,|\bwith\b)\s*(.+)$/i))){ j.who = m[1].trim(); t = m[2]; }
+    else if(fc && !fc.before.trim()){ j.who = fc.c.name; t = fc.after; }
+    else if((m = t.match(/^(?:for\s+|to\s+)?(\D+?)\s+(?:for\s+)?((?:n\$\s*|\$\s*)?\d.*)$/i))){ j.who = m[1].trim(); t = m[2]; }
+    else { j.who = t.replace(/^(?:for|to)\s+/i, ''); t = ''; }
+  }
+  t = t.replace(/^[\s,:;\-]*(?:for\s+|of\s+|and\s+)?/i, '').trim();
+  if(t) j.list.push(t);
+  agJobBuild();
+}
+function agJobBuild(){
+  var j = _bzJob;
+  if(!j.list.length){ j.pending = null; var q = agJobAsk(); agDock(q[0], [q[1]]); return; }
+  var d = docSaleDocument(j.kind, j.who, j.list.join(', '));
+  if(!d.draft){ if(/which one/i.test(d.text)) j.who = ''; else j.list.pop(); j.pending = null; agDock(d.text, d.lines); return; }
+  j.pending = d;
+  closeModal();
+  agWatchShow(function(){ if(j.kind === 'quote') openDocForm('quote', d.draft); else openInvoiceSheet(d.draft); }, 'Filling in the ' + j.kind);
+  agDock('The ' + j.kind + ' for ' + d.draft.billToName + ' is ready. Tap Confirm to create it, or tell me what to add or remove.', d.lines, 'Confirm, create the ' + j.kind, function(){
+    var p = _bzJob && _bzJob.pending; if(!p) return; _bzJob = null;
+    var msg = p.confirm(); agDock(msg + ' What next?');
+  });
+}
+function agDockSay(text){
+  if(!State.session){ agDockClose(); return; }
+  agDock('Working on it');
+  var nj = agJobMatch(text);
+  if(nj){
+    _bzJob = { kind:nj.kind, who:'', list:[], pending:null };
+    closeModal(); closeAgentPanel();
+    try{ handleDrawerAction('tab-invoices'); }catch(e){}
+    if(nj.rest) agJobAdd(nj.rest); else { var q = agJobAsk(); agWatchShow(function(){ openInvoiceOrQuote(nj.kind); }, 'Opening a new ' + nj.kind); agDock(q[0], [q[1]]); }
+    return;
+  }
+  if(_bzJob){
+    if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
+    if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?)[.!]?$/i.test(text) && _bzJob.pending){ var y = document.getElementById('bzYes'); if(y){ y.click(); return; } agJobBuild(); return; }
+    if(!/^(open|go to|show|send|record|how|what|why|where)\b/i.test(text)){ agJobAdd(text); return; }
+  }
+  var r; try{ r = docSmartParse(text); }catch(e){ r = null; }
+  if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text)){
+    agDock('Let me think about that.'); openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
+  }
+  agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null);
+  if(r.confirm) return;
+  if(r.run) agWatchShow(r.run); else if(r.page && r.open !== false) handleDrawerAction(r.page); else if(r.go) openSmartSection(r.go);
+}
+function openInvoiceOrQuote(kind){ if(kind === 'quote') openDocForm('quote'); else openInvoiceSheet(); }
 function agentParse(raw){
   var text = String(raw || '').trim(), q = text.toLowerCase().replace(/[?!.]+$/, ''), m, p;
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
@@ -806,7 +900,7 @@ function openAgentSheet(){
   var ov = openSheet(html, { root:agentRoot() });
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page'); ov.classList.add('ag-dock');
   var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
-  function go(r){ closeAgentPanel(); closeModal(); if(!r.run && r.page && agWatchOn() && !_watch.busy){ agWatchRun([{ say:'Opening ' + (r.label ? String(r.label).replace(/^Open\s+/, '') : 'the page'), run:function(){ handleDrawerAction(r.page); }, wait:700 }]); return; } if(r.run){ setTimeout(function(){ agWatchShow(r.run); }, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
+  function go(r){ closeAgentPanel(); closeModal(); if(agWatchOn()) agDock(r.text, r.lines); if(!r.run && r.page && agWatchOn() && !_watch.busy){ agWatchRun([{ say:'Opening ' + (r.label ? String(r.label).replace(/^Open\s+/, '') : 'the page'), run:function(){ handleDrawerAction(r.page); }, wait:700 }]); return; } if(r.run){ setTimeout(function(){ agWatchShow(r.run); }, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
   function show(q, r){
     var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
       (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
@@ -833,6 +927,7 @@ function openAgentSheet(){
   function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
+    var nj = agJobMatch(t); if(nj && (!nj.rest || agWatchOn())){ inp.value = ''; agDockSay(t); return; }
     if(agentBlazeJob(t)){ docLearnSeen(t, 'ai'); askAi(t, true); return; }
     rules(t);
   }
