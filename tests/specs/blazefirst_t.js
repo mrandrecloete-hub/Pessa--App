@@ -18,5 +18,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JS
  ck('with the switch on a drafting request is for Blaze', await p.evaluate(()=>window.__t.agentBlazeJob('draft an invoice for Maria for 2 bags of maize meal')));
  await p.fill('#agQ','draft an invoice for Maria for 2 bags of maize meal'); await p.click('#agGo'); await p.waitForTimeout(4000);
  ck('when Blaze cannot be reached the form is still filled', await p.evaluate(()=>/Maize Meal/.test(document.getElementById('modalRoot').innerHTML)||[...document.querySelectorAll('#modalRoot input')].some(i=>/Maize/.test(i.value))));
+ // Watch Blaze work: he types into the form on screen, and the final values are exact
+ await p.evaluate(()=>{ const t=window.__t; t.closeModal(); t.aiSave({watch:true,first:false}); t.agWatchShow(()=>t.blazeOpenResult({kind:'form',id:t.blazeToolRun('draft_form',{form:'customer',name:'Anna Shikongo',phone:'0813334444'}).open.id})); });
+ await p.waitForSelector('#agWatchBar'); ck('Blaze is shown working', true);
+ await p.waitForSelector('#agWatchOv',{state:'detached',timeout:20000}); ck('the typed values are exact', await val('cfName')==='Anna Shikongo' && await val('cfPhone')==='0813334444', [await val('cfName'), await val('cfPhone')]);
  ck('no page errors', errs.length===0, errs);
  await b.close(); process.exit(fail?1:0); })();

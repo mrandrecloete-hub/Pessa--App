@@ -244,6 +244,7 @@ function agentDraftMessage(raw){
   var sel = document.getElementById('cmTo'); if(sel && (who || team)) sel.value = who ? who.id : 'all';
   if(/\binstruction\b/.test(head)){ var ib = document.querySelector('[data-cmk="instruction"]'); if(ib) ib.click(); }
   toast(tr('Blaze wrote your message. Check it, then tap Send.'));
+  setTimeout(function(){ agWatchShow(function(){}, 'Writing your message'); }, 300);
   return { text:'I wrote the message in the form. Read it, change what you like, then tap Send.', lines:[body] };
 }
 /* invoices, quotes, statements, delivery notes and letters written from plain wording, with small spelling slips in the verb (2026-12-16) */
@@ -522,7 +523,33 @@ function agentLabelCss(){
 }
 /* ---- Watch Blaze work: when switched on, Blaze does an action on the real screens, and shows what it is doing (a caption, a ring around what it taps). It jumps from step to step, no moving animation. Stop ends it. ---- */
 var _watch = { stop:false, busy:false };
-function agWatchOn(){ try{ return JSON.parse(localStorage.getItem(AI_KEY) || '{}').watch === true; }catch(e){ return false; } }
+/* on unless the owner unticks it (automated browsers start with it off) */
+function agWatchOn(){ try{ var w = JSON.parse(localStorage.getItem(AI_KEY) || '{}').watch; return typeof w === 'boolean' ? w : !navigator.webdriver; }catch(e){ return false; } }
+/* opens the form, then shows Blaze typing into it field by field. The values are already final, so Stop just puts them back, and taps on the form wait until he is finished so nothing is saved half typed */
+function agWatchShow(open, label){
+  if(!agWatchOn() || _watch.busy){ open(); return; }
+  var full = [], steps = [];
+  steps.push({ say:label || 'Opening the form', run:function(){
+    var block = document.createElement('div'); block.style.cssText = 'position:fixed;inset:0;z-index:99998;'; var ov = document.getElementById('agWatchOv'); if(ov) ov.insertBefore(block, ov.firstChild);
+    open();
+    return new Promise(function(done){ setTimeout(function(){
+      var all = document.querySelectorAll('#modalRoot input, #modalRoot textarea'), n = 0;
+      Array.prototype.forEach.call(all, function(el){
+        if(n >= 12 || el.readOnly || el.disabled || !el.value || !el.offsetParent || !/^(text|tel|email|number|textarea|search)$/.test(el.type) || /search/i.test(el.id + ' ' + el.placeholder)) return;
+        n++; var value = el.value, name = (el.labels && el.labels[0] ? el.labels[0].textContent : el.placeholder || '').trim().slice(0, 30);
+        full.push({ el:el, value:value });
+        steps.push({ say:name ? 'Filling in ' + name : 'Filling in', find:function(){ return el; }, look:250, wait:150, run:async function(){
+          if(el.type === 'number') return;
+          var by = Math.max(1, Math.ceil(value.length / 40));
+          for(var k = by; k < value.length && !_watch.stop; k += by){ el.value = value.slice(0, k); await new Promise(function(r){ setTimeout(r, 25); }); }
+          el.value = value;
+        } });
+      });
+      done();
+    }, 450); });
+  } });
+  agWatchRun(steps, function(){ full.forEach(function(f){ if(f.el.isConnected) f.el.value = f.value; }); });
+}
 function agWatchEnd(){ var o = document.getElementById('agWatchOv'); if(o) o.remove(); _watch.busy = false; }
 function agWatchRun(steps, done){
   if(_watch.busy){ toast(tr('Blaze is already working.')); return; }
@@ -742,7 +769,7 @@ function agentWireActs(out, a){
   });
   var dd = a.open && typeof BZ_DR !== 'undefined' ? BZ_DR.list[a.open.id] : null;
   if(dd && dd.kind === 'message' && dd.channel !== 'staff'){ var ml = document.createElement('div'); ml.className = 'ln'; ml.style.whiteSpace = 'pre-wrap'; ml.textContent = tr('Draft message to') + ' ' + dd.toName + ': ' + dd.text; box.appendChild(ml); }
-  if(a.open){ var o = a.open; setTimeout(function(){ try{ blazeOpenResult(o); }catch(e){} }, 400); }
+  if(a.open){ var o = a.open; setTimeout(function(){ try{ agWatchShow(function(){ blazeOpenResult(o); }); }catch(e){} }, 400); }
 }
 function openAgentSheet(){
   var notes = agentNotesList().slice(0, 30), on = agentOn(), online = agentOnline();
@@ -779,7 +806,7 @@ function openAgentSheet(){
   var ov = openSheet(html, { root:agentRoot() });
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page'); ov.classList.add('ag-dock');
   var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
-  function go(r){ closeAgentPanel(); closeModal(); if(!r.run && r.page && agWatchOn() && !_watch.busy){ agWatchRun([{ say:'Opening ' + (r.label ? String(r.label).replace(/^Open\s+/, '') : 'the page'), run:function(){ handleDrawerAction(r.page); }, wait:700 }]); return; } if(r.run){ setTimeout(r.run, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
+  function go(r){ closeAgentPanel(); closeModal(); if(!r.run && r.page && agWatchOn() && !_watch.busy){ agWatchRun([{ say:'Opening ' + (r.label ? String(r.label).replace(/^Open\s+/, '') : 'the page'), run:function(){ handleDrawerAction(r.page); }, wait:700 }]); return; } if(r.run){ setTimeout(function(){ agWatchShow(r.run); }, 250); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
   function show(q, r){
     var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
       (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
