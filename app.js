@@ -18141,6 +18141,16 @@ var ACCT_CSS3 = '<style>' +
   '.ac-t td{color:#EAFBF3;padding:7px 10px;border-top:1px solid rgba(124,240,196,.14);}.ac-t .r{text-align:right;white-space:nowrap;}.ac-t tr.b td{font-weight:800;background:rgba(255,255,255,.06);}' +
   '.ac-gl{border:1px solid rgba(124,240,196,.22);border-radius:14px;padding:4px 12px 8px;margin-bottom:8px;background:rgba(255,255,255,.05);}.ac-gl summary{display:flex;justify-content:space-between;gap:10px;padding:9px 0;cursor:pointer;font-size:13.5px;}' +
   '.ac-je{border:1px solid rgba(124,240,196,.22);border-radius:14px;padding:9px 12px;margin-bottom:8px;background:rgba(255,255,255,.05);font-size:12.5px;}.ac-je .h{margin-bottom:5px;}.ac-je .h span{color:var(--text-muted);}.ac-je .r{display:flex;justify-content:space-between;gap:10px;padding:2px 0;}' +
+  '.ac-herobox{position:relative;}.ac-herobox>*:not(.ac-art){position:relative;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.55);}' +
+  '.ac-art{position:absolute;right:0;bottom:0;width:min(66%,640px);height:124px;z-index:0;pointer-events:none;background:url(assets/acct-header-art.webp) right bottom/auto 100% no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%);mask-image:linear-gradient(90deg,transparent 0,#000 30%);}' +
+  '.ac-hubtile::before{content:"";position:absolute;left:0;right:0;top:0;aspect-ratio:174/76;z-index:0;pointer-events:none;background-size:100% 100%;background-repeat:no-repeat;border-radius:24px 24px 0 0;-webkit-mask-image:linear-gradient(180deg,#000 60%,transparent 100%);mask-image:linear-gradient(180deg,#000 60%,transparent 100%);}' +
+  '.ac-hubtile .ic,.ac-hubtile .nm,.ac-hubtile .ds{position:relative;z-index:1;}.ac-hubtile .go{z-index:1;}.ac-hubtile .ic{visibility:hidden;height:68px;overflow:hidden;margin:2px 0 12px;}.ac-hubtile .ds{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55);}' +
+  '.ac-hubtile[data-actile="tb"]{border-color:#36e8a0;background:linear-gradient(180deg,#001f11 0,#003a21 42%,#006b3a 100%);}.ac-hubtile[data-actile="tb"]::before{background-image:url(assets/acct-tile-tb.webp);}' +
+  '.ac-hubtile[data-actile="bs"]{border-color:#3aa8ff;background:linear-gradient(180deg,#001629 0,#00304f 42%,#006a9a 100%);}.ac-hubtile[data-actile="bs"]::before{background-image:url(assets/acct-tile-bs.webp);}' +
+  '.ac-hubtile[data-actile="pl"]{border-color:#ffc548;background:linear-gradient(180deg,#281b03 0,#4d3508 42%,#a8741a 100%);}.ac-hubtile[data-actile="pl"]::before{background-image:url(assets/acct-tile-pl.webp);}' +
+  '.ac-hubtile[data-actile="gl"]{border-color:#2fe0c0;background:linear-gradient(180deg,#00211a 0,#00392f 42%,#00604f 100%);}.ac-hubtile[data-actile="gl"]::before{background-image:url(assets/acct-tile-gl.webp);}' +
+  '.ac-hubtile[data-actile="jr"]{border-color:#a56bff;background:linear-gradient(180deg,#11072b 0,#231555 42%,#3a2c78 100%);}.ac-hubtile[data-actile="jr"]::before{background-image:url(assets/acct-tile-jr.webp);}' +
+  '.ac-hubtile[data-actile]:hover,.ac-hubtile[data-actile]:focus-visible{border-color:#F2C25A;}' +
   '</style>';
 
 /** The Accountant page. */
@@ -18155,7 +18165,7 @@ function openAccountantSheet(){
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
     '<div class="ac-top"><img src="' + logo + '" alt="" draggable="false"><span class="ac-word">Pesa</span><span class="ac-pill">' + tr('Smarter bookkeeping') + '<br>' + tr('Stronger tomorrows') + '</span></div>' +
     (typeof dpSwitch === 'function' ? '<div class="ac-hubonly">' + dpSwitch('acct') + '</div>' : '') +
-    '<div class="ac-gold ac-hubonly"></div><h2 class="ac-h ac-hubonly">' + tr('Accounting') + '</h2><div class="ac-tag ac-hubonly">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div>' +
+    '<div class="ac-herobox ac-hubonly"><div class="ac-art" aria-hidden="true"></div><div class="ac-gold"></div><h2 class="ac-h">' + tr('Accounting') + '</h2><div class="ac-tag">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div></div>' +
     '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
       '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' +
     '<div id="acNeeds" class="ac-hubonly"></div>' +
@@ -20965,7 +20975,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.406';
+var APP_VERSION = '2026.10.407';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21283,6 +21293,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.407', items:[
+    'The Accounting page now has a realistic header picture of a calculator, gold coins and a rising chart, and each of the five report tiles has its own colour and picture',
+    'Nothing was removed: every tile, number and button works as before'
+  ] },
   { v:'2026.10.406', items:[
     'The dashboard charts are now alive: sales bars grow in, the trend line draws itself, the rings fill and every total counts up to the real figure',
     'The charts follow your shop live: after a sale, payment, stock change or expense they move to the new figures, and today\'s bar lights up briefly when it grows',
