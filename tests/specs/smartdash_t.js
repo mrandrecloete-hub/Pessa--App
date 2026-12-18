@@ -32,8 +32,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('Finance dashboard reads cash from the books', /Cash, bank and wallets in your books/.test(await p.evaluate(() => document.querySelector('.overlay .sheet').innerText)), '');
   await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); window.__t.openAccountantSheet(); }); await p.waitForTimeout(1500);
   const ac = await p.evaluate(() => ({ needs: (document.getElementById('acNeeds') || {}).innerText || '', smart: (document.getElementById('acSmart') || {}).innerText || '' }));
-  ck('Accounting page explains its checks at the top', /Needs attention/.test(ac.needs), ac);
-  ck('Accounting page has trends and coming up, and no second to do list', /Money trends/.test(ac.smart) && /Coming up/.test(ac.smart) && !/Pesa suggests/.test(ac.smart), ac.smart.slice(0, 400));
+  ck('Accounting page explains its checks at the top', /Needs attention/i.test(ac.needs), ac);
+  ck('Accounting page has trends and coming up, and no second to do list', /Money trends/i.test(ac.smart) && /Coming up/.test(ac.smart) && !/Pesa suggests/.test(ac.smart), ac.smart.slice(0, 400));
   // agents
   const ag = await p.evaluate(() => { const T = window.__t; document.querySelectorAll('.overlay').forEach(o => o.remove());
     const one = q => { const r = T.agentParse(q) || {}; return { text: r.text || '', confirm: !!r.confirm, label: r.confirmLabel || '' }; };

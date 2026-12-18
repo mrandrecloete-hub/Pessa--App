@@ -474,14 +474,20 @@ function openAccountantSheet(){
   var last = acctPeriods().slice(-1)[0], cat = acctVatCategory();
   var choices = acctPeriodChoices(), cur = periodKeyOf(new Date());
   function secTitle(t, extra){ return '<div class="section-title"><span>' + tr(t) + '</span>' + (extra || '') + '</div>'; }
+  var newLook = typeof sdAcctArt === 'function' && typeof sdAcStyle === 'function';   // 2026.10.407: the dashboard look from the picture (header art, banner, coloured tiles, chart, AI panel)
+  if(newLook) sdAcStyle();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var html = ACCT_CSS + ACCT_CSS2 + ACCT_CSS3 +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="ac-top"><img src="' + logo + '" alt="" draggable="false"><span class="ac-word">Pesa</span><span class="ac-pill">' + tr('Smarter bookkeeping') + '<br>' + tr('Stronger tomorrows') + '</span></div>' +
-    (typeof dpSwitch === 'function' ? '<div class="ac-hubonly">' + dpSwitch('acct') + '</div>' : '') +
-    '<div class="ac-herobox ac-hubonly"><div class="ac-art" aria-hidden="true"></div><div class="ac-gold"></div><h2 class="ac-h">' + tr('Accounting') + '</h2><div class="ac-tag">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div></div>' +
-    '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
-      '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' +
+    (newLook ? '<div class="ac-hd ac-hubonly">' + sdAcctArt() + '<h2 class="ac-h">' + tr('Accounting') + ' <span>' + tr('Dashboard') + '</span></h2><div class="ac-tag">' + tr('Smart. Automated. Accurate.') + '</div>' +
+      '<div class="ac-status"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
+      '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + ' · ' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' + '</div>' +
+      (typeof dpSwitch === 'function' ? '<div class="ac-hubonly">' + dpSwitch('acct') + '</div>' : '') :
+      '<div class="ac-top"><img src="' + logo + '" alt="" draggable="false"><span class="ac-word">Pesa</span><span class="ac-pill">' + tr('Smarter bookkeeping') + '<br>' + tr('Stronger tomorrows') + '</span></div>' +
+      (typeof dpSwitch === 'function' ? '<div class="ac-hubonly">' + dpSwitch('acct') + '</div>' : '') +
+      '<div class="ac-herobox ac-hubonly"><div class="ac-art" aria-hidden="true"></div><div class="ac-gold"></div><h2 class="ac-h">' + tr('Accounting') + '</h2><div class="ac-tag">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div></div>' +
+      '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
+        '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>') +
     '<div id="acNeeds" class="ac-hubonly"></div>' +
     '<div id="acHub">' + acctTilesHtml() +
     '<div id="acSmart"></div>' +
@@ -639,7 +645,8 @@ function openAccountantSheet(){
     $('#acDot').className = 'ac-dot ' + lvl; $('#acDot').textContent = lvl === 'ok' ? '✓' : lvl === 'warn' ? '!' : '✗';
     $('#acStatus').textContent = bad ? bad + ' ' + tr('hash mismatch') : !chain.ok ? tr('Chain between months is broken') : fails ? tr('Failed') : chg ? chg + ' ' + tr('month(s) changed since filing') : warns.length ? warns.length + ' ' + tr('to review') : tr('All passed');
     var Sm = acctSmart(r.G, r.B, v);
-    if(typeof sdAcctTopHtml === 'function' && $('#acNeeds')){ $('#acNeeds').innerHTML = sdAcctTopHtml(Sm); $('#acSmart').innerHTML = acctSmartHtml(Sm, true) + sdAcctAfterHtml(r.G, r.B); }   // every "to review" item explained at the top, each with its fix
+    if(newLook && typeof sdAcctDashHtml === 'function' && $('#acNeeds')){ $('#acNeeds').innerHTML = sdAcctBannerHtml(Sm); $('#acSmart').innerHTML = sdAcctDashHtml(Sm, r.G, r.B, v); }   // banner, books row, chart and AI panel, all from the same books
+    else if(typeof sdAcctTopHtml === 'function' && $('#acNeeds')){ $('#acNeeds').innerHTML = sdAcctTopHtml(Sm); $('#acSmart').innerHTML = acctSmartHtml(Sm, true) + sdAcctAfterHtml(r.G, r.B); }   // every "to review" item explained at the top, each with its fix
     else $('#acSmart').innerHTML = acctSmartHtml(Sm);
     if(!acctCanWrite()) ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.remove(); });
     ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.addEventListener('click', function(){
@@ -650,6 +657,7 @@ function openAccountantSheet(){
       else if(x.act === 'products'){ closeModal(); setTab('stock'); }
       else if(x.act === 'vatdone'){ var m = Object.assign({}, State.settings.vatDone || {}); m[x.ref] = todayKey(); btSave({ vatDone:m }); toast(tr('Marked as submitted')); closeModal(); openAccountantSheet(); }
     }); });
+    if(newLook && typeof sdAcctDashWire === 'function') sdAcctDashWire(ov, r.G, r.B);
     paintList(); paintPeriod();
   }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
 

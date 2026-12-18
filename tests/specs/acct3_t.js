@@ -15,7 +15,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('VAT A in January crosses the year', L[2]==='2026-10>2026-11 due 2026-12-25 d-16', L[2]);
  ck('VAT B in January crosses the year', L[3]==='2026-11>2026-12 due 2027-01-25 d15', L[3]);
  ck('VAT A on 31 Jan 2026', L[4]==='2025-10>2025-11 due 2025-12-25 d-37', L[4]);
- ck('smart section shows live figures and suggestions', /Your books right now/i.test(await p.innerText('.sheet'))&&/Pesa suggests/i.test(await p.innerText('.sheet'))&&(await p.$$('.ac-tile')).length===6);
+ ck('smart section shows live figures (suggestions are in the banner at the top)', /Your books right now/i.test(await p.innerText('.sheet'))&&!/Pesa suggests/i.test(await p.innerText('#acSmart'))&&(await p.$$('.ac-bk .ac-tile')).length===6);
  ck('no sideways scroll', await p.evaluate(()=>{const s=document.querySelector('.sheet'); return s.scrollWidth<=s.clientWidth+1;}));
  if(process.env.SHOT) await p.screenshot({path:process.env.SHOT+'/acct_main.png'});
  for(const k of ['pack','journal','tb']){ await p.click('[data-acdoc="'+k+'"]'); await p.waitForSelector('#adPrev'); ck(k+' opens the period picker', !!(await p.$('#adCustom'))&&!!(await p.$('#adPick')));

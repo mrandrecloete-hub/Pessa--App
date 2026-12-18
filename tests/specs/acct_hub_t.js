@@ -12,7 +12,13 @@ let fail = 0; const ck = (n, c, extra) => { console.log((c ? '  ok   ' : '  FAIL
   await p.waitForFunction(() => /✓|!|✗/.test(document.querySelector('#acDot') ? document.querySelector('#acDot').textContent : ''), null, { timeout: 15000 });
   ck('five tiles', (await p.$$('[data-actile]')).length === 5);
   ck('dark theme with the Pesa logo watermark', await p.evaluate(() => !!document.querySelector('.sheet.ac-dark') && !!document.querySelector('.ac-wm img') && document.querySelector('.ac-wm img').src.startsWith('data:image')));
-  ck('title and tagline', /Accounting/.test(await p.textContent('.ac-h')) && /Accurate records/.test(await p.textContent('.ac-tag')));
+  ck('title and tagline', /Accounting Dashboard/.test(await p.textContent('.ac-h')) && /Smart\. Automated\. Accurate\./.test(await p.textContent('.ac-tag')));
+  await p.waitForFunction(() => !!document.querySelector('#acSmart .ac-bk'), null, { timeout: 15000 });
+  ck('header picture, banner, books row, chart and AI panel (2026.10.407)', await p.evaluate(() => !!document.querySelector('.ac-hd img.art') && !!document.querySelector('#acNeeds .ac-att') && document.querySelectorAll('.ac-bk .ac-tile').length === 6 && document.querySelectorAll('[data-actr]').length === 4 && !!document.querySelector('#acTr .fx-plot') && !!document.querySelector('.ac-ai #acAsk')));
+  ck('chart shows the sales total for its days', await p.evaluate(() => { const leg = document.querySelector('[data-lcn="a:trs"]'); return !!leg && /\d/.test(leg.textContent); }));
+  await p.evaluate(() => document.querySelector('[data-actr="365"]').click()); await p.waitForTimeout(200);
+  ck('1Y tab shows twelve months', await p.evaluate(() => document.querySelector('[data-actr="365"]').classList.contains('on') && document.querySelectorAll('#acTr .lc-hit').length === 12));
+  if (await p.$('#acVd')) { await p.evaluate(() => document.querySelector('#acVd').click()); ck('View details opens every item', await p.evaluate(() => !document.querySelector('#acAll').hidden)); }
   ck('the older sections are still there', await p.evaluate(() => !!document.querySelector('#acList') && !!document.querySelector('#acVerifyAll') && !!document.querySelector('[data-acdoc="journal"]') && !!document.querySelector('#acSetVat')));
   const open = async k => { await p.evaluate(k => document.querySelector(`[data-actile="${k}"]`).click(), k); await p.waitForTimeout(400); };
   const back = () => p.evaluate(() => document.querySelector('#acBack').click());
