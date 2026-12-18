@@ -14,6 +14,8 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('"uitgawe 150 vir vervoer" becomes an expense of N$150 that waits for Confirm', /150/.test(r.exp.text||'')&&r.exp.confirm&&/I read that as/.test((r.exp.lines||[]).join(' ')), r.exp);
  ck('"hoeveel het ek vandag verkoop" answers today\'s sales', !/did not understand/.test(r.sell.text||'')&&/I read that as/.test((r.sell.lines||[]).join(' ')), r.sell);
  ck('"how do I add a product?" opens help and gives the command', r.how.run&&/add product/.test((r.how.lines||[]).join(' ')), r.how);
+ const ml=await p.evaluate(()=>{ const t=window.__t, o={}; ['send Maria an email saying hi','can you send emails?','emial jo@mail.com saying the order is ready','write to jo@mail.com that the stock arrived','let jo@mail.com know the order is ready'].forEach(function(q){ o[q]=!!t.agMailMatch(q); }); o.no=!t.agMailMatch('how much did I sell today'); return o; });
+ ck('every way of asking for an email goes to the Email job', Object.values(ml).every(Boolean), ml);
  ck('no page errors', errs.length===0, errs);
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
 })();

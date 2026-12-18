@@ -20892,7 +20892,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.403';
+var APP_VERSION = '2026.10.404';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21210,6 +21210,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.404', items:[
+    'Blaze sends email however you ask: send Maria an email, mail Maria, can you send emails, typos like emial, and Afrikaans',
+    'Blaze no longer says it cannot send email; it asks who and what, and the email goes only after you tap Send'
+  ] },
   { v:'2026.10.403', items:[
     'When Blaze asks a question in the chat, a reply box now sits right under it, so you can type the answer and tap Send'
   ] },
@@ -33040,7 +33044,53 @@ function bzHowAct(text){
   }
   return { text:tr('I can do that for you. Anything that saves waits for your Confirm tap.'), lines:lines };
 }
+
+/* ---- email in any words (2026.10.404): every way of asking for an email goes to the Email job, never to the language model ----
+ * "send Maria an email", "send this to jo@mail.com", "mail Maria", "emial jo@...", "emails", "e mail", "can you send emails?", Afrikaans. */
+var BZW_MAILWORD = /\b(?:e[\s-]?mails?|emial|emal|eamil|emaill|e-?pos|epos|imeil)\b/gi;
+function bzMailText(text){
+  var s = String(text || '').trim().replace(/[?!.]+$/, ''), t = s.replace(BZW_MAILWORD, 'email');
+  try{ var w = bzWords(t); if(w && w.changed && /^email\b/i.test(w.text)) return w.text; }catch(e){}
+  if(t !== s.replace(/[?!.]+$/, '') && /^email\b/i.test(t)) return t;
+  var lead = /^(?:(?:please|pls|blaze|ok|hey|can you|could you|will you|would you|i want you to|i need you to|asseblief|kan jy)[\s,]+)*/i, body = '', m;
+  t = t.replace(lead, '');
+  // "can you send emails?", "do you do email", "can you email for me": start the job, it asks who and what
+  if(/^(?:send|do|write|handle)?\s*(?:an?\s+)?emails?(?:\s+for\s+me)?$/i.test(t) || /^(?:can|do|are)\s+(?:you|blaze)\s+(?:able to\s+)?(?:send|do|write)\s+(?:an?\s+)?emails?\b/i.test(s.replace(lead, ''))) return 'send an email';
+  var at = paEmailIn(t), bm = t.match(/\b(?:saying(?: that)?|that says|to say|and say|telling (?:them|him|her)(?: that| to)?|and tell (?:them|him|her)(?: that)?|about)\s*:?\s+([\s\S]+)$/i);
+  if(!bm && at) bm = t.match(/(?:\bknow(?: that)?|\bthat)\s+([\s\S]+)$/i);
+  if(bm){ body = bm[1].trim(); t = t.slice(0, bm.index).trim(); }
+  var tail = body ? ' saying ' + body : '';
+  // "send Maria an email", "send an email to Maria" is already understood; "send Maria a mail"
+  if((m = t.match(/^(?:send|write|drop)\s+(.+?)\s+(?:an?\s+)?(?:email|mail|note)$/i))) return 'email ' + m[1] + tail;
+  // "mail Maria", "mail jo@mail.com"
+  if((m = t.match(/^mail\s+(.+)$/i))) return 'email ' + m[1] + tail;
+  // an address with a sending word: "send this to jo@mail.com", "write to jo@mail.com", "let jo@mail.com know"
+  if(at && /^(?:send|write|forward|tell|let|notify|inform|message|reply|stuur|skryf)\b/i.test(t)) return 'email ' + at + tail;
+  if(/\bemail\b/i.test(t) && /^(?:send|write|forward|stuur|skryf|make|create|prepare|draft)\b/i.test(t)) return 'send an email ' + t.replace(/^.*?\bemail\b/i, '').trim() + tail;
+  return null;
+}
+var BZW_NOMAIL = /\b(?:can(?:no|')?t|cannot|can not|unable to|not able to|do not|don't|am not able)\b[^.]{0,40}\b(?:send|receive|write|access)\b[^.]{0,40}\be-?mails?\b/i;
+var BZW_MAILYES = 'Yes, I can send email for you. Tell me who it is for and what it must say, for example: email maria@mail.com saying your order is ready. I show you the email first, and it goes only after you tap Send.';
 (function(){
+  /* every way of asking for an email reaches the Email job */
+  if(typeof agMailMatch === 'function'){
+    var mm = agMailMatch;
+    agMailMatch = function(t){
+      var r = mm(t); if(r){ if(/^(?:me|for me|us|please|now|asb)$/i.test(r.who || '')) r.who = ''; return r; }
+      var w = null; try{ w = bzMailText(t); }catch(e){ w = null; }
+      return w ? mm(w) : null;
+    };
+  }
+  /* the language model must never tell the owner that Pesa cannot send email: Pesa can, after the owner taps Send */
+  if(typeof aiAsk === 'function'){
+    var aa = aiAsk;
+    aiAsk = function(q, o){
+      return Promise.resolve(aa(q, o)).then(function(a){
+        if(a && String(a.text || '').length < 400 && BZW_NOMAIL.test(String(a.text || '').slice(0, 220))){ a.text = tr(BZW_MAILYES); a.lines = []; a.notes = []; }
+        return a;
+      });
+    };
+  }
   /* only when Blaze did not understand the words as typed: try them in plain command words, and say how they were read */
   if(typeof docSmartParse === 'function'){
     var dsp = docSmartParse;

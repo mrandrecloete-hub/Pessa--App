@@ -313,6 +313,7 @@ HOWTO = [
  (['how do I open the till', 'how to start the till in the morning', 'hoe maak ek die kasregister oop'], "Open the Till page, or type in the assistant: open the till with 500 float. Pesa asks you to confirm first."),
  (['how do I close the till', 'how to cash up', 'hoe maak ek die kasregister toe'], "Open the Till page, count the cash, or type in the assistant: close the till counted 2300. Pesa asks you to confirm first."),
  (['how do I sell something', 'how to ring up a sale', 'hoe verkoop ek iets'], "Open the Sell page, add the items to the cart and take payment. You can also type in the assistant: sell 2 {p}."),
+ (['can you send emails', 'can you send an email', 'do you send email', 'send an email', 'kan jy n epos stuur'], "Yes, Pesa can send email for you. Tell me who it is for and what it must say, for example: email maria@mail.com saying your order is ready. You see the email first, and it goes only after you tap Send."),
  (['how do I send an email', 'can you email {c} for me', 'hoe stuur ek n epos'], "Type in the assistant: email name@mail.com saying the order is ready. Blaze writes it and shows it to you, and it is sent only after you tap Confirm."),
  (['how do I see my reports', 'where is the profit and loss', 'waar is my verslae'], "Open the Reports page. You can also just ask me, for example: how much profit this month?"),
  (['how do I add a staff member', 'how to add a new cashier', 'hoe voeg ek n werker by'], "Open the HR department page and add the person there. Pesa asks you to confirm before it saves."),

@@ -178,12 +178,12 @@
 {"q": "what is your name", "tool": null, "args": null, "biz": "retail"}
 {"q": "which company made you", "tool": null, "args": null, "biz": "retail"}
 {"q": "are you chatgpt", "tool": null, "args": null, "biz": "retail"}
-{"q": "can you email Mr Haufiku for me?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "do you send email?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
 {"q": "hey, how do I close the till?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
 {"q": "yoh, how do I record an expense thanks?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
-{"q": "waar is my verslae?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
-{"q": "can you email Ms Beukes for me?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
-{"q": "how do I fix a mistake asb?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "hoe stuur ek n epos?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "do you send email?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
+{"q": "how do I do a stock take asb?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
 {"q": "please how to do an invoice for Mr Haufiku?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
 {"q": "ok so hoe skryf ek vermorsing af?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
 {"q": "sorry, change Mr Shikongo's phone number to 0811234567?", "tool": null, "args": null, "biz": "retail", "kind": "no_tool"}
