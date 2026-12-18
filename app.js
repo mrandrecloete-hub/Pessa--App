@@ -5782,10 +5782,12 @@ function openDisplaySheet(){
     '<div class="banner" style="display:block;">'+tr('Make everything on screen bigger and easier to read. This only changes this computer or device, not other people’s.')+'</div>' +
     '<div class="field" style="margin-top:10px;"><label>'+tr('Text size')+'</label><div class="segbtns">'+sizes.map(function(s){ return '<button class="segbtn'+(p.scale===s[0]?' active':'')+'" type="button" data-ts="'+s[0]+'">'+tr(s[1])+'</button>'; }).join('')+'</div></div>' +
     '<label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-weight:600;"><input type="checkbox" id="uiHc" '+(p.contrast?'checked':'')+' style="width:20px;height:20px;"> '+tr('High contrast (stronger text and borders)')+'</label>' +
+    lcSwitchHtml() +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="uiClose" type="button">'+tr('Done')+'</button></div>';
   var ov = openSheet(html);
   ov.querySelectorAll('[data-ts]').forEach(function(b){ b.addEventListener('click', function(){ uiPrefsSave({ scale:parseFloat(b.getAttribute('data-ts')) }); closeModal(); openDisplaySheet(); }); });
   ov.querySelector('#uiHc').addEventListener('change', function(e){ uiPrefsSave({ contrast:e.target.checked }); });
+  lcSwitchWire(ov);
   ov.querySelector('#uiClose').addEventListener('click', closeModal);
 }
 try{ uiPrefsApply(); }catch(e){}
@@ -8510,10 +8512,13 @@ function sparklineSvg(days, opts){
   var last = pts[pts.length-1];
   var stroke = opts.stroke || 'currentColor';
   var fill = opts.fill || 'rgba(255,255,255,0.2)';
-  return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" style="width:100%;height:52px;display:block;" role="img" aria-label="Sales over the last '+days.length+' days">' +
+  var cid = opts.lc ? 'lcsp' + String(opts.lc).replace(/[^a-z0-9]/gi, '') : '';
+  return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" style="width:100%;height:52px;display:block;overflow:visible;" role="img" aria-label="Sales over the last '+days.length+' days">' +
+    (cid ? '<defs><clipPath id="'+cid+'"><rect data-lcr="'+opts.lc+'" data-w="'+(w+12)+'" x="-6" y="-8" width="'+(w+12)+'" height="'+(h+16)+'"/></clipPath></defs><g clip-path="url(#'+cid+')">' : '') +
     '<path d="'+areaD+'" fill="'+fill+'" stroke="none"></path>' +
     '<path d="'+lined+'" fill="none" stroke="'+stroke+'" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"></path>' +
-    '<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="3.5" fill="'+stroke+'"></circle>' +
+    (cid ? '<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="7" fill="'+stroke+'" opacity=".22"></circle>' : '') +
+    '<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="3.5" fill="'+stroke+'"></circle>' + (cid ? '</g>' : '') +
   '</svg>';
 }
 
@@ -14553,120 +14558,187 @@ function launcherHtml(){
   h += tile('settings', GEAR_ICON_SMALL, 'Settings', 'g');
   return h + '</div>';
 }
-/* ---- dashboard graphs: still pictures (no animation), drawn only from saved records ---- */
+/* ---- dashboard graphs, drawn only from saved records. The pictures are complete without script; the live chart
+   engine (LIVECHART block, tools/live_charts.js) then moves each one from its old figures to the new ones. ---- */
 var DG_CSS = '<style>.dg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px;}' +
-  '.dg-card{border:1px solid var(--border);border-radius:18px;padding:16px;background:linear-gradient(160deg,var(--surface),var(--surface-3));min-width:0;}' +
+  '.dg-card{position:relative;border:1px solid var(--border);border-radius:18px;padding:16px;background:linear-gradient(160deg,var(--surface),var(--surface-3));min-width:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(43,255,176,.05),0 14px 30px -22px rgba(43,255,176,.55);}' +
   '.dg-h{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.85;}.dg-big{font-size:24px;font-weight:800;margin:4px 0 2px;}.dg-sub{font-size:12px;color:var(--text-muted);}' +
-  '.dg-trend{display:block;width:100%;height:190px;margin-top:10px;}.dg-x{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px;}' +
-  '.dg-ring{display:flex;align-items:center;gap:16px;margin-top:12px;}.dg-ring svg{width:118px;height:118px;flex:0 0 118px;}' +
-  '.dg-leg{flex:1;min-width:0;font-size:12.5px;}.dg-leg div{display:flex;align-items:center;gap:8px;padding:3px 0;}.dg-leg i{width:10px;height:10px;border-radius:3px;flex:0 0 10px;}.dg-leg span{flex:1;}' +
+  '.dg-trend{display:block;width:100%;height:190px;margin-top:10px;overflow:visible;}.dg-x{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px;}' +
+  '.dg-key{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--text-muted);margin-top:6px;}.dg-key i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px;}' +
+  '.dg-ring{display:flex;align-items:center;gap:16px;margin-top:12px;}.dg-ring svg{width:118px;height:118px;flex:0 0 118px;overflow:visible;}' +
+  '.dg-ring circle[data-dgpay],.dg-ring circle[data-dgstk]{cursor:pointer;}' +
+  '.dg-leg{flex:1;min-width:0;font-size:12.5px;}.dg-leg div{display:flex;align-items:center;gap:8px;padding:3px 0;border-radius:8px;}.dg-leg i{width:10px;height:10px;border-radius:3px;flex:0 0 10px;}.dg-leg span{flex:1;}' +
+  '.dg-leg div[role=button]{cursor:pointer;padding-left:4px;padding-right:4px;margin:0 -4px;}.dg-leg div[role=button]:hover,.dg-leg div[role=button]:focus{background:rgba(255,255,255,.08);outline:none;}' +
+  '.dg-empty{flex:1;font-size:12.5px;line-height:1.5;color:var(--text-muted);}.dg-empty b{display:block;color:var(--text);font-size:13.5px;margin-bottom:2px;}' +
+  '.dg-crit{display:flex;align-items:center;gap:8px;margin-top:12px;padding:8px 10px;border-radius:12px;background:rgba(255,45,111,.12);border:1px solid rgba(255,45,111,.45);font-size:12.5px;font-weight:700;cursor:pointer;}.dg-crit:before{content:"";width:8px;height:8px;border-radius:50%;background:#FF2D6F;box-shadow:0 0 8px #FF2D6F;flex:0 0 8px;}' +
+  '.dg-go{background:none;border:0;padding:4px 0 0;font:inherit;font-size:12px;font-weight:700;color:#7CF0C4;cursor:pointer;}' +
+  '.dg-dist{display:flex;height:10px;border-radius:6px;overflow:hidden;background:rgba(128,160,150,.25);margin:10px 0 4px;}.dg-dist div{height:100%;}' +
+  '.dg-prog{height:6px;border-radius:4px;background:rgba(128,160,150,.25);margin:6px 0 3px;overflow:hidden;}.dg-prog div{height:100%;border-radius:4px;}' +
   '@media (min-width:900px){.dg-ring{gap:28px;}.dg-ring svg{width:210px;height:210px;flex:0 0 210px;}.dg-leg{font-size:15px;}.dg-leg div{padding:5px 0;}.dg-leg i{width:14px;height:14px;flex:0 0 14px;}}' +
-  '@media (max-width:699px){.dg-grid{gap:8px;margin-top:8px;}.dg-card{padding:11px;border-radius:14px;}#dgTrend{margin-top:8px!important;}.dg-h{font-size:10.5px;}.dg-big{font-size:19px;}.dg-trend{height:80px;margin-top:6px;}.dg-ring{gap:12px;margin-top:8px;}.dg-ring svg{width:82px;height:82px;flex:0 0 82px;}.dg-leg{font-size:11.5px;}.dg-leg div{padding:1px 0;}}' +
+  '@media (max-width:699px){.dg-grid{gap:8px;margin-top:8px;}.dg-card{padding:11px;border-radius:14px;}#dgTrend{margin-top:8px!important;}.dg-h{font-size:10.5px;}.dg-big{font-size:19px;}.dg-trend{height:110px;margin-top:6px;}.dg-ring{gap:12px;margin-top:8px;}.dg-ring svg{width:82px;height:82px;flex:0 0 82px;}.dg-leg{font-size:11.5px;}.dg-leg div{padding:1px 0;}}' +
   '.dg-rank{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;margin-right:2px;font-size:11px;font-weight:800;background:#FFC93C;color:#2a1c00;flex:0 0 22px;}' +
   '.dg-top .bfill{background:linear-gradient(90deg,#14F0A6,#FFC93C);}.dg-top .btrack{height:12px;border-radius:7px;}.dg-top .bfill{border-radius:7px;}</style>';
-function dgRing(parts, middle, label){
-  var total = parts.reduce(function(a, p){ return a + p.v; }, 0), at = 0;
-  var arcs = total > 0 ? parts.filter(function(p){ return p.v > 0; }).map(function(p){
-    var len = p.v / total * 100, a = '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + p.c + '" stroke-width="6" stroke-dasharray="' + len.toFixed(2) + ' ' + (100 - len).toFixed(2) + '" stroke-dashoffset="' + (25 - at).toFixed(2) + '"/>';
-    at += len; return a; }).join('') : '';
-  return '<div class="dg-ring"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc(label) + '"><circle cx="21" cy="21" r="15.915" fill="none" stroke="rgba(190,255,225,.38)" stroke-width="6"/>' + arcs +
-    '<text x="21" y="23.5" text-anchor="middle" font-size="7.5" font-weight="800" fill="currentColor">' + esc(middle) + '</text></svg><div class="dg-leg">' +
-    parts.map(function(p){ return '<div><i style="background:' + p.c + '"></i><span>' + esc(p.t) + '</span><b class="num">' + p.show + '</b></div>'; }).join('') + '</div></div>';
+/* a doughnut: every part keeps its arc (a part at nothing has an empty arc), so a part can grow or shrink smoothly.
+   o.key names the chart for the live engine, o.attr makes the arcs and legend rows open the records behind them,
+   o.mid / o.midF / o.midSub are the centre figure, o.empty is shown in place of the legend when there is nothing yet */
+function dgRing(parts, middle, label, o){
+  o = o || {};
+  var total = parts.reduce(function(a, p){ return a + Math.max(0, p.v); }, 0), at = 0, k = o.key || '';
+  var arcs = parts.map(function(p, i){
+    var len = total > 0 ? Math.max(0, p.v) / total * 100 : 0, id = p.k || String(i);
+    var a = '<circle cx="21" cy="21" r="15.915" fill="none" stroke="' + p.c + '" stroke-width="6" stroke-dasharray="' + len.toFixed(2) + ' ' + (100 - len).toFixed(2) + '" stroke-dashoffset="' + (25 - at).toFixed(2) + '"' +
+      (k ? ' data-lca="d:' + k + ':' + id + '" data-len="' + len.toFixed(2) + '" data-off="' + (25 - at).toFixed(2) + '"' : '') + (o.attr && len > 0 ? ' ' + o.attr + '="' + id + '"' : '') + '><title>' + esc(p.t + ': ' + p.show) + '</title></circle>';
+    at += len; return a; }).join('');
+  var mid = o.mid != null ? '<tspan data-lcn="d:' + k + ':mid" data-v="' + o.mid + '" data-f="' + (o.midF || 'i') + '">' + esc(middle) + '</tspan>' : esc(middle);
+  var leg = o.empty && total <= 0 ? '<div class="dg-empty">' + o.empty + '</div>' : '<div class="dg-leg">' + parts.map(function(p, i){
+      var id = p.k || String(i), click = o.attr && p.v > 0;
+      return '<div' + (click ? ' role="button" tabindex="0" ' + o.attr + '="' + id + '"' : '') + '><i style="background:' + p.c + '"></i><span>' + esc(p.t) + '</span><b class="num"' + (k && p.f ? ' data-lcn="d:' + k + ':v:' + id + '" data-v="' + p.v + '" data-f="' + p.f + '"' : '') + '>' + p.show + '</b></div>'; }).join('') + '</div>';
+  return '<div class="dg-ring"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc(label) + '"><circle cx="21" cy="21" r="15.915" fill="none" stroke="rgba(190,255,225,' + (total > 0 ? '.38' : '.22') + ')" stroke-width="6"' + (total > 0 ? '' : ' stroke-dasharray="1.2 1.4"') + '/>' +
+    '<circle cx="21" cy="21" r="11.6" fill="rgba(3,38,29,.35)" stroke="rgba(124,240,196,.18)" stroke-width=".4"/>' + arcs +
+    '<text x="21" y="' + (o.midSub ? '22' : '23.5') + '" text-anchor="middle" font-size="7.5" font-weight="800" fill="currentColor">' + mid + '</text>' +
+    (o.midSub ? '<text x="21" y="27.6" text-anchor="middle" font-size="3.4" font-weight="700" fill="currentColor" opacity=".75">' + esc(o.midSub) + '</text>' : '') + '</svg>' + leg + '</div>';
 }
+/* the products on the dashboard, scoped to the branch the owner is looking at, like the dashboard's own figures */
+function dgProducts(){ return (isOwner() && State.branches.length > 0) ? branchScoped(State.products) : State.products; }
+function dgSalesList(){ return (isOwner() && State.branches.length > 0) ? branchScoped(State.sales) : State.sales; }
+function dgLowOf(p){ return p.lowStock != null ? p.lowStock : State.settings.lowStockDefault; }
+/* the same three groups the stock health ring counts: out (none left), low (at or under its low level), healthy (the rest) */
+function dgStockGroups(){
+  var g = { good:[], low:[], out:[] };
+  dgProducts().forEach(function(p){
+    if(p.stockQty == null) return;
+    var q = Number(p.stockQty);
+    if(q <= 0) g.out.push(p); else if(q <= dgLowOf(p)) g.low.push(p); else g.good.push(p);
+  });
+  g.low.sort(function(a, b){ return a.stockQty - b.stockQty; });
+  return g;
+}
+function dgNames(list, n){ n = n || 3; var s = list.slice(0, n).join(', '); return list.length > n ? s + ' ' + tr('and') + ' ' + (list.length - n) + ' ' + tr('more') : s; }
 /* ---- dashboard risk analysis and risk management, owner and manager only, worked out from saved records ---- */
 function dgRiskAreas(monthSales){
   var since = Date.now() - 30 * 86400000, areas = [];
-  function add(key, name, pct, med, high, has, fact, acts){
+  function add(key, name, pct, med, high, has, fact, acts, affected){
     var score = Math.max(0, Math.min(100, Math.round(pct || 0)));
     var level = !has ? 'none' : score >= high ? 'high' : score >= med ? 'med' : 'low';
     var a = level === 'high' ? acts.high : level === 'med' ? acts.med : level === 'low' ? ['accept', 'Keep watching it'] : null;
-    areas.push({ key:key, name:name, score:score, level:level, fact:has ? fact : tr('No records yet'), how:a ? a[0] : '', todo:a ? a[1] : '' });
+    areas.push({ key:key, name:name, score:score, med:med, high:high, level:level, fact:has ? fact : tr('No records yet'), how:a ? a[0] : '', todo:a ? a[1] : '', affected:has ? (affected || []) : [] });
   }
-  var known = 0, short = 0, stocked = 0;
+  var known = 0, short = 0, stocked = 0, shortNames = [];
   State.products.forEach(function(p){
     if(p.stockQty == null) return;
     known++;
     if(Number(p.stockQty) > 0) stocked++;
-    if(Number(p.stockQty) <= 0 || Number(p.stockQty) <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault)) short++;
+    if(Number(p.stockQty) <= 0 || Number(p.stockQty) <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault)){ short++; shortNames.push(p); }
   });
+  shortNames.sort(function(a, b){ return a.stockQty - b.stockQty; });
   add('stock', 'Running out of stock', known ? short / known * 100 : 0, 10, 25, known > 0, short + ' ' + tr('of') + ' ' + known + ' ' + tr('products low or out'),
-    { med:['reduce', 'Reorder the low products this week'], high:['reduce', 'Reorder now and raise the low stock levels of best sellers'] });
-  var dated = State.products.some(function(p){ return p.expiryDate && Number(p.stockQty) > 0; }), exp = dated ? btExpiryList().length : 0;
+    { med:['reduce', 'Reorder the low products this week'], high:['reduce', 'Reorder now and raise the low stock levels of best sellers'] }, shortNames.map(function(p){ return p.name; }));
+  var dated = State.products.some(function(p){ return p.expiryDate && Number(p.stockQty) > 0; }), expList = dated ? btExpiryList() : [], exp = expList.length;
   add('expiry', 'Expired or expiring stock', stocked ? exp / stocked * 100 : 0, 2, 10, dated, exp + ' ' + tr('products expired or close to expiry'),
-    { med:['reduce', 'Sell the oldest first and discount what expires soon'], high:['reduce', 'Remove expired items and order smaller amounts'] });
-  var owed = 0, late = 0;
+    { med:['reduce', 'Sell the oldest first and discount what expires soon'], high:['reduce', 'Remove expired items and order smaller amounts'] }, expList.map(function(x){ return x.p.name; }));
+  var owed = 0, late = 0, lateList = lateCustomers();
   State.customers.forEach(function(c){ owed += Math.max(0, c.balance || 0); });
-  lateCustomers().forEach(function(c){ late += Math.max(0, c.balance || 0); });
+  lateList.forEach(function(c){ late += Math.max(0, c.balance || 0); });
   add('credit', 'Late customer credit', owed ? late / owed * 100 : 0, 10, 30, State.customers.length > 0, fmtMoney(late) + ' ' + tr('late out of') + ' ' + fmtMoney(owed),
-    { med:['reduce', 'Send payment reminders and set credit limits'], high:['avoid', 'Stop new credit to late customers until they pay'] });
+    { med:['reduce', 'Send payment reminders and set credit limits'], high:['avoid', 'Stop new credit to late customers until they pay'] }, lateList.map(function(c){ return c.name; }));
   var closed = State.tillSessions.filter(function(t){ return t.status === 'closed' && new Date(t.closedAt || t.openedAt).getTime() >= since; });
-  var under = closed.filter(function(t){ return t.variance < -0.009; }).length;
+  var shortTills = closed.filter(function(t){ return t.variance < -0.009; }), under = shortTills.length;
   add('till', 'Till shortages', closed.length ? under / closed.length * 100 : 0, 5, 20, closed.length > 0, under + ' ' + tr('of') + ' ' + closed.length + ' ' + tr('till closings short, last 30 days'),
-    { med:['reduce', 'Count the till at every shift change'], high:['reduce', 'Give each cashier an own till and check it daily'] });
-  var sold = State.sales.reduce(function(a, x){ return tms(x.createdAt) >= since ? a + x.total : a; }, 0), lost = 0, byId = null;
+    { med:['reduce', 'Count the till at every shift change'], high:['reduce', 'Give each cashier an own till and check it daily'] }, shortTills.map(function(t){ return (t.cashierName || tr('Till')) + ' ' + fmtMoney(t.variance); }));
+  var sold = State.sales.reduce(function(a, x){ return tms(x.createdAt) >= since ? a + x.total : a; }, 0), lost = 0, byId = null, lostBy = {};
   State.wastage.forEach(function(w){
     if(new Date(w.createdAt).getTime() < since) return;
     if(!byId){ byId = new Map(); State.products.forEach(function(p){ byId.set(p.id, p); }); }
-    var p = byId.get(w.productId); lost += (w.qty || 0) * ((p && p.costPrice) || 0);
+    var p = byId.get(w.productId), v = (w.qty || 0) * ((p && p.costPrice) || 0); lost += v;
+    var nm = (p && p.name) || w.productName || ''; if(nm) lostBy[nm] = (lostBy[nm] || 0) + v;
   });
   add('waste', 'Wastage and damage', sold ? lost / sold * 100 : (lost > 0 ? 100 : 0), 2, 5, sold > 0 || lost > 0, fmtMoney(lost) + ' ' + tr('lost at cost, last 30 days'),
-    { med:['reduce', 'Check storage, handling and order sizes'], high:['transfer', 'Ask an insurer about cover for theft and damage, and fix the causes'] });
-  var mo = startOfMonth(new Date()).getTime(), rev = monthSales.reduce(function(a, x){ return a + x.total; }, 0);
-  var spent = State.expenses.reduce(function(a, e){ return tms(e.createdAt) >= mo ? a + e.amount : a; }, 0);
+    { med:['reduce', 'Check storage, handling and order sizes'], high:['transfer', 'Ask an insurer about cover for theft and damage, and fix the causes'] },
+    Object.keys(lostBy).sort(function(a, b){ return lostBy[b] - lostBy[a]; }));
+  var mo = startOfMonth(new Date()).getTime(), rev = monthSales.reduce(function(a, x){ return a + x.total; }, 0), byCat = {};
+  var spent = State.expenses.reduce(function(a, e){ if(tms(e.createdAt) < mo) return a; byCat[e.category || tr('Other')] = (byCat[e.category || tr('Other')] || 0) + e.amount; return a + e.amount; }, 0);
   add('cost', 'Expenses against sales', rev ? spent / rev * 100 : (spent > 0 ? 100 : 0), 50, 80, rev > 0 || spent > 0, fmtMoney(spent) + ' ' + tr('spent against sales of') + ' ' + fmtMoney(rev) + ' ' + tr('this month'),
-    { med:['reduce', 'Review the biggest expenses'], high:['reduce', 'Cut or delay costs the shop can do without'] });
+    { med:['reduce', 'Review the biggest expenses'], high:['reduce', 'Cut or delay costs the shop can do without'] },
+    Object.keys(byCat).sort(function(a, b){ return byCat[b] - byCat[a]; }));
   return areas;
 }
+var DG_RISK_OPEN = { stock:'Open the products', expiry:'Open the products', credit:'Open the customers', till:'Open the till', waste:'Open wastage', cost:'Open expenses' };
 function dgRiskHtml(monthSales){
   if(!isManagerOrOwner()) return '';
-  var areas = dgRiskAreas(monthSales), col = { high:'#FF6B8A', med:'#FFC93C', low:'#14F0A6', none:'rgba(128,160,150,.45)' };
+  var areas = dgRiskAreas(monthSales), col = { high:'#FF2D6F', med:'#FFC93C', low:'#14F0A6', none:'rgba(128,160,150,.45)' };
   var word = { high:tr('High'), med:tr('Medium'), low:tr('Low'), none:tr('Not rated') };
   var order = { high:0, med:1, low:2, none:3 };
   areas.sort(function(a, b){ return order[a.level] - order[b.level]; });
-  var rated = areas.filter(function(a){ return a.level !== 'none'; }), high = rated.filter(function(a){ return a.level === 'high'; }).length;
-  var analysis = '<div class="dg-card" id="dgRisk"><div class="dg-h">' + tr('Risk analysis') + '</div><div class="dg-big">' + (rated.length ? high + ' ' + tr('high risk') : tr('Not rated yet')) + '</div>' +
+  var rated = areas.filter(function(a){ return a.level !== 'none'; }), cnt = { high:0, med:0, low:0 };
+  rated.forEach(function(a){ cnt[a.level]++; });
+  var dist = rated.length ? '<div class="dg-dist" role="img" aria-label="' + esc(cnt.high + ' ' + tr('high') + ', ' + cnt.med + ' ' + tr('medium') + ', ' + cnt.low + ' ' + tr('low')) + '">' + ['high', 'med', 'low'].map(function(l){
+      var w = cnt[l] / rated.length * 100; return '<div data-lcw="d:rdist:' + l + '" data-v="' + w.toFixed(2) + '" style="width:' + w.toFixed(2) + '%;background:' + col[l] + ';"></div>'; }).join('') + '</div>' +
+    '<div class="dg-key">' + ['high', 'med', 'low'].map(function(l){ return '<span><i style="background:' + col[l] + '"></i>' + word[l] + ' <b data-lcn="d:rdist:n:' + l + '" data-v="' + cnt[l] + '" data-f="i">' + cnt[l] + '</b></span>'; }).join('') + '</div>' : '';
+  var analysis = '<div class="dg-card" id="dgRisk"><div class="dg-h">' + tr('Risk analysis') + '</div><div class="dg-big">' +
+      (rated.length ? '<span data-lcn="d:rhigh" data-v="' + cnt.high + '" data-f="i">' + cnt.high + '</span> ' + tr('high risk') : tr('Not rated yet')) + '</div>' + dist +
     areas.map(function(a){
+      var aff = a.affected.length && a.level !== 'low' ? '<div class="dg-sub" style="margin-top:2px;">' + tr('Affected') + ': ' + esc(dgNames(a.affected)) + '</div>' : '';
       return '<div class="dg-risk" data-risk="' + a.key + '" data-level="' + a.level + '" style="margin-top:12px;"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;"><span>' + tr(a.name) + '</span><span style="color:' + (a.level === 'none' ? 'inherit' : col[a.level]) + ';">' + word[a.level] + '</span></div>' +
-        '<div style="height:8px;border-radius:5px;background:rgba(128,160,150,.25);margin:5px 0 4px;overflow:hidden;"><div style="height:100%;border-radius:5px;width:' + (a.level === 'none' ? 0 : Math.max(4, a.score)) + '%;background:' + col[a.level] + ';"></div></div>' +
-        '<div class="dg-sub">' + esc(a.fact) + '</div></div>';
+        '<div style="height:8px;border-radius:5px;background:rgba(128,160,150,.25);margin:5px 0 4px;overflow:hidden;"><div data-lcw="d:risk:' + a.key + '" data-v="' + (a.level === 'none' ? 0 : Math.max(4, a.score)) + '" style="height:100%;border-radius:5px;width:' + (a.level === 'none' ? 0 : Math.max(4, a.score)) + '%;background:' + col[a.level] + ';' + (a.level === 'high' ? 'box-shadow:0 0 10px ' + col.high + ';' : '') + '"></div></div>' +
+        '<div class="dg-sub">' + esc(a.fact) + '</div>' + aff +
+        (a.level !== 'none' && a.level !== 'low' ? '<div class="dg-sub" style="margin-top:2px;">' + tr('Recommended') + ': ' + tr(a.todo) + '</div>' : '') +
+        (a.level !== 'none' ? '<button class="dg-go" type="button" data-riskgo="' + a.key + '">' + tr(DG_RISK_OPEN[a.key]) + ' →</button>' : '') + '</div>';
     }).join('') + '</div>';
   var ways = [['reduce', 'Reduce', '#00D4FF'], ['transfer', 'Transfer or share', '#FF2D6F'], ['avoid', 'Avoid', '#00FF66'], ['accept', 'Accept and watch', '#D94DFF']];
-  var parts = ways.map(function(w){ var n = rated.filter(function(a){ return a.how === w[0]; }).length; return { t:tr(w[1]), c:w[2], v:n, show:String(n) }; });
+  var parts = ways.map(function(w){ var n = rated.filter(function(a){ return a.how === w[0]; }).length; return { k:w[0], t:tr(w[1]), c:w[2], v:n, show:String(n), f:'i' }; });
   var manage = '<div class="dg-card" id="dgManage"><div class="dg-h">' + tr('Risk management') + '</div><div class="dg-sub" style="margin-top:4px;">' + tr('Suggested response for each rated risk') + '</div>' +
-    dgRing(parts, String(rated.length), tr('Risk management')) +
+    dgRing(parts, String(rated.length), tr('Risk management'), { key:'rman', mid:rated.length, midF:'i', midSub:tr('rated'), empty:'<b>' + tr('Not rated yet') + '</b>' + tr('Risks are rated once there are sales, stock counts, customers or till closings.') }) +
     rated.map(function(a){
       var w = ways.filter(function(x){ return x[0] === a.how; })[0];
-      return '<div style="margin-top:12px;border-left:4px solid ' + w[2] + ';padding-left:10px;"><div style="font-size:13px;font-weight:700;">' + tr(a.name) + ': ' + tr(w[1]) + '</div><div class="dg-sub">' + tr(a.todo) + '</div></div>';
+      var done = a.level === 'low', prog = done ? 100 : Math.max(3, Math.min(97, Math.round(a.med / Math.max(1, a.score) * 100)));
+      return '<div style="margin-top:12px;border-left:4px solid ' + w[2] + ';padding-left:10px;"><div style="font-size:13px;font-weight:700;">' + tr(a.name) + ': ' + tr(w[1]) + '</div><div class="dg-sub">' + tr(a.todo) + '</div>' +
+        '<div class="dg-prog" role="img" aria-label="' + esc(tr('Progress to the safe level')) + '"><div data-lcw="d:rprog:' + a.key + '" data-v="' + prog + '" style="width:' + prog + '%;background:' + (done ? '#14F0A6' : 'linear-gradient(90deg,' + w[2] + ',#F2C25A)') + ';"></div></div>' +
+        '<div class="dg-sub">' + (done ? tr('On target') + ': ' + a.score + '%, ' + tr('under') + ' ' + a.med + '%' : tr('Now') + ' ' + a.score + '%, ' + tr('target under') + ' ' + a.med + '%') + '</div>' +
+        '<button class="dg-go" type="button" data-riskgo="' + a.key + '">' + tr(DG_RISK_OPEN[a.key]) + ' →</button></div>';
     }).join('') +
-    '<div class="dg-sub" style="margin-top:14px;">' + tr('These are signs to check, worked out from your own records. They are not professional advice.') + '</div></div>';
+    '<div class="dg-sub" style="margin-top:14px;">' + tr('Progress moves by itself as your records change, for example when you restock or a customer pays.') + ' ' + tr('These are signs to check, worked out from your own records. They are not professional advice.') + '</div></div>';
   return '<div class="dg-grid" id="dgRisks">' + analysis + manage + '</div>';
 }
 function dashGraphsHtml(monthSales, lowCount){
   var days = lastNDaysTotals(State.sales, 30), sum = days.reduce(function(a, d){ return a + d.total; }, 0);
-  var max = Math.max.apply(null, days.map(function(d){ return d.total; }).concat([1])), W = 300, H = 110;
-  var cols = ['#FDC365', '#1E9CDB', '#F9636B', '#A6D281', '#22A7E0'], step = W / days.length;
+  var vals = days.map(function(d){ return Math.max(0, d.total); }), max = Math.max.apply(null, vals.concat([1])), W = 300, H = 110, step = W / days.length;
+  var best = -1; vals.forEach(function(v, i){ if(v > 0 && (best < 0 || v > vals[best])) best = i; });
+  var ti = days.length - 1, today = vals[ti], pts = [];
   var bars = days.map(function(d, i){
-    var v = Math.max(0, d.total), h = v > 0 ? Math.max(3, v / max * (H - 8)) : 2;
-    return '<rect class="dg-bar" x="' + (i * step + 0.6).toFixed(2) + '" y="' + (H - h).toFixed(2) + '" width="' + (step - 1.2).toFixed(2) + '" height="' + h.toFixed(2) + '" fill="' + cols[i % cols.length] + '"><title>' + esc(fmtMoney(v)) + '</title></rect>';
+    var v = vals[i], h = v > 0 ? Math.max(3, v / max * (H - 8)) : 2, x = i * step + 0.6, w = step - 1.2, isT = i === ti, isB = i === best;
+    pts.push((x + w / 2).toFixed(2) + ',' + (H - h).toFixed(2));
+    var tip = esc(fmtDateNice(d.key + 'T12:00:00') + ': ' + fmtMoney(v) + (isB ? ' · ' + tr('Best day') : '') + (isT ? ' · ' + tr('Today') : ''));
+    var r = '<rect class="dg-bar" x="' + x.toFixed(2) + '" y="' + (H - h).toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + h.toFixed(2) + '" rx="1.2" fill="' + (isB ? '#F2C25A' : isT ? '#2BFFB0' : 'url(#dgBarG)') + '" data-lcb="d:bar:' + d.key + '" data-base="' + H + '" data-i="' + i + '" data-tip="' + tip + '"><title>' + tip + '</title></rect>';
+    if(isT) r = '<rect x="' + (x - 1.2).toFixed(2) + '" y="' + (H - h - 1.5).toFixed(2) + '" width="' + (w + 2.4).toFixed(2) + '" height="' + (h + 1.5).toFixed(2) + '" rx="2" fill="#2BFFB0" opacity=".28" data-lcb="d:barglow" data-base="' + H + '" data-i="' + i + '"/>' + r +
+      '<rect x="' + x.toFixed(2) + '" y="' + (H - h).toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + h.toFixed(2) + '" rx="1.2" fill="#FFFFFF" opacity="0" pointer-events="none" data-lcx="d:todayflash" data-v="' + today.toFixed(2) + '"/>';
+    return r;
   }).join('');
-  var trend = '<div class="dg-card" id="dgTrend" style="margin-top:16px;"><div class="dg-h">' + tr('Sales, last 30 days') + '</div><div class="dg-big num">' + fmtMoney(sum) + '</div>' +
-    '<div class="dg-sub">' + (sum > 0 ? tr('Best day') + ': ' + fmtMoney(max) : tr('Your graph fills in as you make sales.')) + '</div>' +
-    '<svg class="dg-trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(tr('Sales, last 30 days')) + '">' +
+  var trend = '<div class="dg-card" id="dgTrend" style="margin-top:16px;"><div class="dg-h">' + tr('Sales, last 30 days') + '</div><div class="dg-big num" data-lcn="d:sum30" data-v="' + sum.toFixed(2) + '" data-f="m">' + fmtMoney(sum) + '</div>' +
+    '<div class="dg-sub">' + (sum > 0 ? tr('Today') + ': <b class="num" data-lcn="d:today" data-v="' + today.toFixed(2) + '" data-f="m">' + fmtMoney(today) + '</b> · ' + tr('Best day') + ': ' + fmtMoney(max) : tr('Your graph fills in as you make sales.')) + '</div>' +
+    '<div class="lc-tipbox" style="position:relative;"><svg class="dg-trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(tr('Sales, last 30 days')) + '">' +
+    '<defs><linearGradient id="dgBarG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22E3C8"/><stop offset="1" stop-color="#0B7F72"/></linearGradient><clipPath id="dgLineClip"><rect data-lcr="d:line" data-w="' + (W + 4) + '" data-d="250" x="-2" y="-6" width="' + (W + 4) + '" height="' + (H + 12) + '"/></clipPath></defs>' +
     [0.25, 0.5, 0.75].map(function(g){ return '<line x1="0" x2="' + W + '" y1="' + (H * g) + '" y2="' + (H * g) + '" stroke="rgba(128,160,150,.22)" stroke-width="1" vector-effect="non-scaling-stroke"/>'; }).join('') +
-    bars + '<path d="M0 0V' + H + 'H' + W + '" fill="none" stroke="rgba(230,255,244,.75)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>' +
-    '<div class="dg-x"><span>' + tr('30 days ago') + '</span><span>' + tr('Today') + '</span></div></div>';
+    bars + (sum > 0 ? '<path clip-path="url(#dgLineClip)" d="M' + pts.join(' L') + '" data-lcp="d:line" data-pts="' + pts.join(' ') + '" fill="none" stroke="#00D4FF" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".9" pointer-events="none"/>' : '') +
+    '<path d="M0 0V' + H + 'H' + W + '" fill="none" stroke="rgba(230,255,244,.75)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>' +
+    '<div class="dg-x"><span>' + tr('30 days ago') + '</span><span>' + tr('Today') + '</span></div>' +
+    (sum > 0 ? '<div class="dg-key"><span><i style="background:#2BFFB0"></i>' + tr('Today') + '</span><span><i style="background:#F2C25A"></i>' + tr('Best day') + '</span><span><i style="background:#00D4FF;height:3px;"></i>' + tr('Trend line') + '</span><span>' + tr('Tap a bar for its total') + '</span></div>' : '') + '</div>';
   var by = { cash:0, card:0, wallet:0, credit:0, other:0 };
   monthSales.forEach(function(s){ salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'other'] += q.amount; }); });
   var paid = [['cash', 'Cash', '#00FF66'], ['card', 'Card', '#00D4FF'], ['wallet', 'Mobile wallet', '#FFE600'], ['credit', 'Credit', '#FF2D6F'], ['other', 'Other', '#D94DFF']]
-    .filter(function(x){ return x[0] !== 'other' || by.other > 0; }).map(function(x){ var v = Math.max(0, by[x[0]]); return { t:tr(x[1]), c:x[2], v:v, show:fmtMoney(by[x[0]]) }; });
+    .filter(function(x){ return x[0] !== 'other' || by.other > 0; }).map(function(x){ var v = Math.max(0, by[x[0]]); return { k:x[0], t:tr(x[1]), c:x[2], v:v, show:fmtMoney(by[x[0]]), f:'m' }; });
   var paidTotal = paid.reduce(function(a, p){ return a + p.v; }, 0), lead = paid.slice().sort(function(a, b){ return b.v - a.v; })[0];
+  var leadPct = paidTotal > 0 ? Math.round(lead.v / paidTotal * 100) : 0;
   var known = State.products.filter(function(p){ return p.stockQty != null; }), out = known.filter(function(p){ return p.stockQty <= 0; }).length;
-  var low = Math.max(0, lowCount - out), good = Math.max(0, known.length - low - out);
+  var low = Math.max(0, lowCount - out), good = Math.max(0, known.length - low - out), goodPct = known.length ? Math.round(good / known.length * 100) : 0;
   var rings = '<div class="dg-grid"><div class="dg-card" id="dgPay"><div class="dg-h">' + tr('How customers paid this month') + '</div>' +
-      dgRing(paid, paidTotal > 0 ? Math.round(lead.v / paidTotal * 100) + '%' : '0%', tr('How customers paid this month')) + '</div>' +
-    '<div class="dg-card" id="dgStock"><div class="dg-h">' + tr('Stock health') + '</div>' +
-      dgRing([{ t:tr('Healthy'), c:'#00FF66', v:good, show:String(good) }, { t:tr('Running low'), c:'#FFE600', v:low, show:String(low) }, { t:tr('Out of stock'), c:'#FF2D6F', v:out, show:String(out) }],
-        known.length ? Math.round(good / known.length * 100) + '%' : '0%', tr('Stock health')) + '</div></div>';
+      (paidTotal > 0 ? '<div class="dg-sub" style="margin-top:2px;">' + tr('Total') + ' <b class="num" data-lcn="d:paytot" data-v="' + paidTotal.toFixed(2) + '" data-f="m">' + fmtMoney(paidTotal) + '</b> · ' + tr('tap a colour to see its sales') + '</div>' : '') +
+      dgRing(paid, paidTotal > 0 ? leadPct + '%' : '0%', tr('How customers paid this month'), { key:'pay', attr:'data-dgpay', mid:leadPct, midF:'p', midSub:paidTotal > 0 ? lead.t : '',
+        empty:'<b>' + tr('No payments yet this month') + '</b>' + tr('Each sale fills this ring by how the customer paid: cash, card, mobile wallet or credit.') }) + '</div>' +
+    '<div class="dg-card" id="dgStock"' + (out > 0 ? ' style="border-color:rgba(255,45,111,.55);"' : '') + '><div class="dg-h">' + tr('Stock health') + '</div>' +
+      dgRing([{ k:'good', t:tr('Healthy'), c:'#00FF66', v:good, show:String(good), f:'i' }, { k:'low', t:tr('Running low'), c:'#FFE600', v:low, show:String(low), f:'i' }, { k:'out', t:tr('Out of stock'), c:'#FF2D6F', v:out, show:String(out), f:'i' }],
+        goodPct + '%', tr('Stock health'), { key:'stk', attr:'data-dgstk', mid:goodPct, midF:'p', midSub:known.length ? tr('healthy') : '',
+        empty:'<b>' + tr('No stock counts yet') + '</b>' + tr('Give your products a quantity in Stock and this ring shows what is healthy, low or out.') }) +
+      (out > 0 ? '<div class="dg-crit" role="button" tabindex="0" data-dgstk="out">' + out + ' ' + (out === 1 ? tr('product is out of stock') : tr('products are out of stock')) + '. ' + tr('Tap to see them.') + '</div>' : '') + '</div></div>';
   return DG_CSS + trend + rings + dgRiskHtml(monthSales);
 }
 function renderDashboard(){
@@ -14724,29 +14796,29 @@ function renderDashboard(){
   var html = launcherHtml() + '<div class="dash-gap" aria-hidden="true" style="height:80px;"></div>' + '<div class="hero-card">' +
     '<div class="hero-top"><div>' +
       '<div class="hero-lbl">Today’s sales</div>' +
-      '<div class="hero-val num">'+fmtMoney(todayTotal)+'</div>' +
+      '<div class="hero-val num" data-lcn="d:hero" data-v="'+todayTotal.toFixed(2)+'" data-f="m">'+fmtMoney(todayTotal)+'</div>' +
       '<div class="hero-delta'+(deltaUp?'':' down')+'">'+(deltaUp?ICONS.trendUp:ICONS.trendDown)+' '+Math.abs(Math.round(delta))+'% vs yesterday</div>' +
     '</div></div>' +
-    '<div class="hero-chart">' + sparklineSvg(days7, {stroke:'currentColor', fill:'rgba(44,255,176,0.26)'}) +
+    '<div class="hero-chart">' + sparklineSvg(days7, {stroke:'currentColor', fill:'rgba(44,255,176,0.26)', lc:'d:hero7'}) +
       '<div class="hero-ticks">' + days7.map(function(d){ return '<span>'+d.label+'</span>'; }).join('') + '</div>' +
     '</div>' +
   '</div>';
 
   html += '<div class="paysplit-label">'+tr('Today’s sales by payment method')+'</div>';
   html += '<div class="paysplit">' +
-    '<div class="pt"><div class="l">'+tr('Cash sales')+'</div><div class="v">'+fmtMoney(pmTotals.cash)+'</div></div>' +
-    '<div class="pt"><div class="l">'+tr('Card sales')+'</div><div class="v">'+fmtMoney(pmTotals.card)+'</div></div>' +
-    '<div class="pt"><div class="l">'+tr('Mobile wallet sales')+'</div><div class="v">'+fmtMoney(pmTotals.wallet)+'</div></div>' +
-    '<div class="pt"><div class="l">'+tr('Credit sales')+'</div><div class="v">'+fmtMoney(pmTotals.credit)+'</div></div>' +
+    '<div class="pt"><div class="l">'+tr('Cash sales')+'</div><div class="v" data-lcn="d:pm:cash" data-v="'+(pmTotals.cash||0).toFixed(2)+'" data-f="m">'+fmtMoney(pmTotals.cash)+'</div></div>' +
+    '<div class="pt"><div class="l">'+tr('Card sales')+'</div><div class="v" data-lcn="d:pm:card" data-v="'+(pmTotals.card||0).toFixed(2)+'" data-f="m">'+fmtMoney(pmTotals.card)+'</div></div>' +
+    '<div class="pt"><div class="l">'+tr('Mobile wallet sales')+'</div><div class="v" data-lcn="d:pm:wallet" data-v="'+(pmTotals.wallet||0).toFixed(2)+'" data-f="m">'+fmtMoney(pmTotals.wallet)+'</div></div>' +
+    '<div class="pt"><div class="l">'+tr('Credit sales')+'</div><div class="v" data-lcn="d:pm:credit" data-v="'+(pmTotals.credit||0).toFixed(2)+'" data-f="m">'+fmtMoney(pmTotals.credit)+'</div></div>' +
   '</div>';
 
   /* ---- stat grid ---- */
   html += tmDashHtml();
   html += '<div class="section-title">'+tr('Overview')+'</div><div class="stats">' +
-    '<div class="stat"><div class="lbl">This week</div><div class="v num">'+fmtMoney(sumOf(weekSales))+'</div></div>' +
-    '<div class="stat"><div class="lbl">This month</div><div class="v num">'+fmtMoney(monthRevenue)+'</div></div>' +
-    '<div class="stat"><div class="lbl">Est. profit (mo.)</div><div class="v num small" style="color:'+(monthProfit>=0?'var(--success)':'var(--danger)')+'">'+fmtMoney(monthProfit)+'</div></div>' +
-    '<div class="stat"><div class="lbl">Owed to you</div><div class="v num small" style="color:var(--danger)">'+fmtMoney(totalOwed)+'</div></div>' +
+    '<div class="stat"><div class="lbl">This week</div><div class="v num" data-lcn="d:wk" data-v="'+sumOf(weekSales).toFixed(2)+'" data-f="m">'+fmtMoney(sumOf(weekSales))+'</div></div>' +
+    '<div class="stat"><div class="lbl">This month</div><div class="v num" data-lcn="d:mo" data-v="'+monthRevenue.toFixed(2)+'" data-f="m">'+fmtMoney(monthRevenue)+'</div></div>' +
+    '<div class="stat"><div class="lbl">Est. profit (mo.)</div><div class="v num small" style="color:'+(monthProfit>=0?'var(--success)':'var(--danger)')+'" data-lcn="d:prof" data-v="'+monthProfit.toFixed(2)+'" data-f="m">'+fmtMoney(monthProfit)+'</div></div>' +
+    '<div class="stat"><div class="lbl">Owed to you</div><div class="v num small" style="color:var(--danger)" data-lcn="d:owed" data-v="'+totalOwed.toFixed(2)+'" data-f="m">'+fmtMoney(totalOwed)+'</div></div>' +
   '</div>';
 
   /* ---- needs attention ---- */
@@ -14774,12 +14846,12 @@ function renderDashboard(){
   html += '</div>';
 
   /* ---- graphs ---- */
-  html += dashGraphsHtml(monthSales, lowStockProducts.length);
+  try{ html += dashGraphsHtml(monthSales, lowStockProducts.length); }catch(e){ try{ console.warn('dashboard graphs', e); }catch(x){} }   // a fault in a graph never blanks the dashboard
 
   /* ---- top sellers ---- */
   html += '<div class="section-title">'+tr('Top sellers this month')+'</div><div class="card pad dg-top">' +
     (top.length===0 ? '<div style="color:var(--text-muted);font-size:13px;">No sales yet this month.</div>' :
-      top.map(function(t, i){ return '<div class="barrow"><span class="dg-rank">'+(i+1)+'</span><div class="bl">'+esc(t.name)+'</div><div class="btrack"><div class="bfill" style="width:'+(t.v/topMax*100)+'%"></div></div><div class="bv num">'+fmtMoney(t.v)+'</div></div>'; }).join('')) +
+      top.map(function(t, i){ return '<div class="barrow"><span class="dg-rank">'+(i+1)+'</span><div class="bl">'+esc(t.name)+'</div><div class="btrack"><div class="bfill" data-lcw="d:top:'+i+'" data-v="'+(t.v/topMax*100).toFixed(2)+'" style="width:'+(t.v/topMax*100)+'%"></div></div><div class="bv num" data-lcn="d:topv:'+i+'" data-v="'+t.v.toFixed(2)+'" data-f="m">'+fmtMoney(t.v)+'</div></div>'; }).join('')) +
   '</div>';
 
   /* ---- sales insights (collapsible) ---- */
@@ -15848,6 +15920,7 @@ function render(){
   if(State.tab === 'records') wireMyRecords(content);
   renderCartBar();
   renderSidebar();
+  try{ lcAfterRender(); }catch(e){}
   if(!_reportsAutoFileDone) setTimeout(maybeAutoFileReports, 0);
   if(!_acctAutoDone) setTimeout(maybeAutoFileAccounts, 0);
 
@@ -20892,7 +20965,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.405';
+var APP_VERSION = '2026.10.406';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21210,6 +21283,13 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.406', items:[
+    'The dashboard charts are now alive: sales bars grow in, the trend line draws itself, the rings fill and every total counts up to the real figure',
+    'The charts follow your shop live: after a sale, payment, stock change or expense they move to the new figures, and today\'s bar lights up briefly when it grows',
+    'Tap a part of the payment ring to see the sales paid that way this month, or a part of the stock ring to see those products; each risk opens its own records',
+    'The Finance dashboard counts in, draws its money chart day by day and updates while it is open; tap a day for its money in and out',
+    'Moving charts can be switched off in Text size and contrast, and they stay still when your device asks for less motion'
+  ] },
   { v:'2026.10.405', items:[
     'The Finance dashboard has a new look: coloured tiles that show the real change against the period before, a money position card, and a 7, 30 or 90 day money chart'
   ] },
@@ -31427,6 +31507,290 @@ function openHrSettingsSheet(){
 })();
 function DEPT_ICON_HTML(k){ return (typeof ICON3D !== 'undefined' && ICON3D[k]) ? ico3(k) : ''; }
 /*DEPT:END*/
+/*LIVECHART:START (generated by tools/embed_block.py from tools/live_charts.js, edit that file instead)*/
+/* ============================== LIVE CHARTS ==============================
+   The owner asked on 2026-12-18 for every dashboard graph to be alive: grow in when the page opens, and move to the new
+   figures whenever a sale, payment, stock change, purchase, wastage entry or till closing is saved.
+   How it works:
+   - The graphs are still drawn by renderDashboard (app.js) and the Finance dashboard (tools/smart_dash.js) from the saved
+     records only. Every moving part carries its real final figure in data attributes (data-lcn counters, data-lcb bars,
+     data-lcw widths, data-lca doughnut arcs, data-lcp lines, data-lcr line reveals, data-lcf points, data-lcc rings,
+     data-lcx a short highlight on today's bar when it grows). Nothing here makes up a figure: it only moves from the
+     figure shown before to the figure now in the records, and always ends on the exact text the page drew.
+   - Live updates use the app's own record listeners: each saved change already calls renderSoon(), render() calls
+     lcAfterRender(), and the engine compares with the figures it showed last. The Finance page, which is a sheet, is
+     refreshed in place when its records change (lcFinLive).
+   - Pesa runs in the simple look (html.lite), which switches CSS animations and blur off. This engine moves the charts
+     with requestAnimationFrame instead, only on these graphs, and never blurs. It stays still when the device asks
+     for reduced motion, on weak devices unless switched on, when switched off in Text size and contrast, and in
+     automated test browsers unless window.__lcForce is set. */
+var LC = { prev:{}, tab:null, fxAt:0, jobs:[], raf:0, fin:null };
+var LC_KEY = 'pesa_chart_motion';
+function lcPref(){ try{ return localStorage.getItem(LC_KEY); }catch(e){ return null; } }
+function lcReduced(){ try{ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; } }
+function lcWeak(){ try{ return !!((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)); }catch(e){ return false; } }
+function lcMotion(){
+  if(lcReduced()) return false;
+  try{ if(navigator.webdriver && !window.__lcForce) return false; }catch(e){}
+  var p = lcPref(); if(p === 'off') return false; if(p === 'on') return true;
+  return !lcWeak();
+}
+function lcStyle(){
+  if(document.getElementById('lcStyle')) return;
+  var st = document.createElement('style'); st.id = 'lcStyle';
+  st.textContent = '.lc-tip{position:absolute;z-index:6;pointer-events:none;transform:translate(-50%,-100%);margin-top:-8px;padding:6px 9px;border-radius:10px;font-size:12px;font-weight:700;line-height:1.35;white-space:nowrap;color:#F6FFFA;background:rgba(3,30,23,.95);border:1px solid rgba(124,240,196,.5);box-shadow:0 8px 18px -8px rgba(0,0,0,.7),0 0 12px -4px rgba(43,255,176,.6);}' +
+    '.lc-tip[hidden]{display:none;}';
+  document.head.appendChild(st);
+}
+function lcHas(k){ return Object.prototype.hasOwnProperty.call(LC.prev, k); }
+function lcForget(prefix){ Object.keys(LC.prev).forEach(function(k){ if(k.indexOf(prefix) === 0) delete LC.prev[k]; }); }
+function lcEase(t){ return 1 - Math.pow(1 - t, 3); }
+/* one animation frame loop for every moving part; a step gets 0 straight away so the old picture shows before paint */
+function lcAdd(dur, delay, step){
+  try{ step(0); }catch(e){ return; }
+  LC.jobs.push({ t0:0, dur:dur, delay:delay || 0, step:step });
+  if(!LC.raf) LC.raf = requestAnimationFrame(lcTick);
+}
+function lcTick(now){
+  LC.raf = 0;
+  var keep = [];
+  LC.jobs.forEach(function(j){
+    if(!j.t0) j.t0 = now;
+    var t = (now - j.t0 - j.delay) / j.dur;
+    if(t < 0){ keep.push(j); return; }
+    if(t >= 1){ try{ j.step(1); }catch(e){} return; }
+    try{ j.step(lcEase(t)); keep.push(j); }catch(e){}
+  });
+  LC.jobs = keep;
+  if(keep.length) LC.raf = requestAnimationFrame(lcTick);
+}
+function lcFmt(v, f){
+  if(f === 'm') return fmtMoney(v);
+  if(f === 'p') return Math.round(v) + '%';
+  if(f === 'p1') return (Math.round(v * 10) / 10) + '%';
+  return String(Math.round(v));
+}
+function lcNum(el, a){ var v = parseFloat(el.getAttribute(a)); return isFinite(v) ? v : 0; }
+function lcRun(root){
+  if(!root) return;
+  lcStyle();
+  var anim = lcMotion();
+  // points that show as a line reaches them: only when that line is drawn in for the first time (keyed like the reveal)
+  root.querySelectorAll('[data-lcf]').forEach(function(el){
+    if(!anim || lcHas(el.getAttribute('data-lcf'))) return;
+    lcAdd(380, lcNum(el, 'data-d'), function(e){ el.style.opacity = e >= 1 ? '' : String(e); });
+  });
+  // a line drawn in from left to right when it first appears (a clip rectangle that widens)
+  root.querySelectorAll('[data-lcr]').forEach(function(el){
+    var k = el.getAttribute('data-lcr'), w = lcNum(el, 'data-w'), had = lcHas(k);
+    LC.prev[k] = 1;
+    if(!anim || had) return;
+    lcAdd(1000, lcNum(el, 'data-d'), function(e){ el.setAttribute('width', (w * e).toFixed(2)); });
+  });
+  // counting figures: from the figure shown before (or nothing, the first time) to the real figure, ending on the page's own text
+  root.querySelectorAll('[data-lcn]').forEach(function(el){
+    var k = el.getAttribute('data-lcn'), to = lcNum(el, 'data-v'), f = el.getAttribute('data-f') || 'i', had = lcHas(k), from = had ? LC.prev[k] : 0, txt = el.textContent;
+    LC.prev[k] = to;
+    if(!anim || Math.abs(from - to) < 0.005) return;
+    lcAdd(had ? 650 : 900, 0, function(e){ el.textContent = e >= 1 ? txt : lcFmt(from + (to - from) * e, f); });
+  });
+  // bars that grow up from the bottom line
+  root.querySelectorAll('[data-lcb]').forEach(function(el){
+    var k = el.getAttribute('data-lcb'), base = lcNum(el, 'data-base'), h = lcNum(el, 'height'), had = lcHas(k), from = had ? LC.prev[k] : 0;
+    LC.prev[k] = h;
+    if(!anim || Math.abs(from - h) < 0.01) return;
+    lcAdd(had ? 650 : 750, had ? 0 : lcNum(el, 'data-i') * 16, function(e){ var v = from + (h - from) * e; el.setAttribute('height', v.toFixed(2)); el.setAttribute('y', (base - v).toFixed(2)); });
+  });
+  // bars that widen (risk bars, top sellers, progress)
+  root.querySelectorAll('[data-lcw]').forEach(function(el){
+    var k = el.getAttribute('data-lcw'), to = lcNum(el, 'data-v'), had = lcHas(k), from = had ? LC.prev[k] : 0;
+    LC.prev[k] = to;
+    if(!anim || Math.abs(from - to) < 0.05) return;
+    lcAdd(had ? 650 : 900, 0, function(e){ el.style.width = (from + (to - from) * e).toFixed(2) + '%'; });
+  });
+  // doughnut arcs: each part grows from the top of the ring or slides to its new share
+  root.querySelectorAll('[data-lca]').forEach(function(el){
+    var k = el.getAttribute('data-lca'), len = lcNum(el, 'data-len'), off = lcNum(el, 'data-off'), had = lcHas(k), p = had ? LC.prev[k] : { l:0, o:25 };
+    LC.prev[k] = { l:len, o:off };
+    if(!anim || (Math.abs(p.l - len) < 0.01 && Math.abs(p.o - off) < 0.01)) return;
+    lcAdd(had ? 700 : 1000, 0, function(e){
+      var l = p.l + (len - p.l) * e, o = p.o + (off - p.o) * e;
+      el.setAttribute('stroke-dasharray', l.toFixed(2) + ' ' + (100 - l).toFixed(2)); el.setAttribute('stroke-dashoffset', o.toFixed(2));
+    });
+  });
+  // a conic ring (the Finance margin)
+  root.querySelectorAll('[data-lcc]').forEach(function(el){
+    var k = el.getAttribute('data-lcc'), to = lcNum(el, 'data-v'), had = lcHas(k), from = had ? LC.prev[k] : 0;
+    LC.prev[k] = to;
+    if(!anim || Math.abs(from - to) < 0.05) return;
+    lcAdd(900, 0, function(e){ el.style.background = 'conic-gradient(#3BF0B0 ' + (from + (to - from) * e).toFixed(2) + '%,rgba(255,255,255,.18) 0)'; });
+  });
+  // a line that moves its points to the new figures (the sales trend line)
+  root.querySelectorAll('[data-lcp]').forEach(function(el){
+    var k = el.getAttribute('data-lcp'), pts = String(el.getAttribute('data-pts') || '').split(' ').map(function(s){ var a = s.split(','); return [+a[0], +a[1]]; }), had = lcHas(k), old = had ? LC.prev[k] : null;
+    LC.prev[k] = pts;
+    if(!anim || !old || old.length !== pts.length) return;
+    if(!pts.some(function(q, i){ return Math.abs(q[1] - old[i][1]) > 0.01; })) return;
+    lcAdd(650, 0, function(e){ el.setAttribute('d', 'M' + pts.map(function(q, i){ return q[0].toFixed(2) + ',' + (old[i][1] + (q[1] - old[i][1]) * e).toFixed(2); }).join(' L')); });
+  });
+  // a short highlight on today's bar when today's takings go up (one gentle pulse, never a repeating flash)
+  root.querySelectorAll('[data-lcx]').forEach(function(el){
+    var k = el.getAttribute('data-lcx'), v = lcNum(el, 'data-v'), had = lcHas(k), from = had ? LC.prev[k] : null;
+    LC.prev[k] = v;
+    if(!anim || from == null || v <= from + 0.004) return;
+    lcAdd(900, 600, function(e){ el.setAttribute('opacity', (0.7 * Math.sin(Math.PI * e)).toFixed(3)); });
+  });
+}
+/* tooltips: tap (or point at) a bar or a day to see its own figure */
+function lcTipWire(host){
+  if(!host || host._lcTip) return;
+  host._lcTip = 1;
+  var sel = null;
+  function show(t){
+    var box = t.closest('.lc-tipbox, .fx-plot'); if(!box) return;
+    var tip = null; for(var i = 0; i < box.children.length; i++) if(box.children[i].className === 'lc-tip') tip = box.children[i];
+    if(!tip){ tip = document.createElement('div'); tip.className = 'lc-tip'; tip.setAttribute('role', 'status'); box.appendChild(tip); }
+    tip.textContent = t.getAttribute('data-tip'); tip.hidden = false;
+    var br = box.getBoundingClientRect(), r = t.getBoundingClientRect();
+    var x = r.left + r.width / 2 - br.left, y = t.hasAttribute('data-tipy') ? br.height * lcNum(t, 'data-tipy') / 100 : r.top - br.top;
+    var half = Math.min(br.width / 2, (tip.offsetWidth || 140) / 2 + 2);
+    tip.style.left = Math.max(half, Math.min(br.width - half, x)).toFixed(1) + 'px'; tip.style.top = Math.max(0, y).toFixed(1) + 'px';
+    if(sel && sel !== t && sel.isConnected){ sel.removeAttribute('stroke'); sel.removeAttribute('stroke-width'); }
+    if(t.tagName && t.tagName.toLowerCase() === 'rect'){ t.setAttribute('stroke', '#FFFFFF'); t.setAttribute('stroke-width', '1.5'); t.setAttribute('vector-effect', 'non-scaling-stroke'); }
+    sel = t;
+  }
+  function hide(){
+    host.querySelectorAll('.lc-tip').forEach(function(x){ x.hidden = true; });
+    if(sel && sel.isConnected){ sel.removeAttribute('stroke'); sel.removeAttribute('stroke-width'); } sel = null;
+  }
+  host.addEventListener('pointerover', function(e){ if(e.pointerType === 'touch') return; var t = e.target.closest && e.target.closest('[data-tip]'); if(t && host.contains(t)) show(t); });
+  host.addEventListener('click', function(e){ var t = e.target.closest && e.target.closest('[data-tip]'); if(t && host.contains(t)) show(t); else hide(); });
+  host.addEventListener('pointerleave', function(e){ if(e.pointerType !== 'touch') hide(); });
+}
+/* ---- the records behind a part of a chart ---- */
+function lcListSheet(title, sub, items, empty){
+  var more = items.length > 300 ? items.length - 300 : 0;
+  var html = '<div class="sheet-head"><h2>' + esc(title) + '</h2></div>' + (sub ? '<div class="banner" style="display:block;">' + sub + '</div>' : '') +
+    (items.length ? '<div class="rowlist">' + items.slice(0, 300).map(function(x, i){
+      return '<div class="row" data-lcgo="' + i + '" style="cursor:pointer;"><div class="main"><div class="title">' + esc(x.t) + '</div>' + (x.s ? '<div class="sub">' + esc(x.s) + '</div>' : '') + '</div><div class="trail"><div class="amt num">' + esc(x.v || '') + '</div></div></div>'; }).join('') + '</div>' +
+      (more ? '<div class="dg-sub" style="margin-top:8px;">' + esc(tr('and') + ' ' + more + ' ' + tr('more')) + '</div>' : '')
+    : '<div class="card pad" style="color:var(--text-muted);font-size:13px;">' + esc(empty || tr('Nothing to show.')) + '</div>') +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="lcClose" type="button">' + tr('Close') + '</button></div>';
+  var ov = openSheet(html);
+  ov.querySelector('#lcClose').addEventListener('click', closeModal);
+  ov.querySelectorAll('[data-lcgo]').forEach(function(r){ r.addEventListener('click', function(){ var x = items[+r.getAttribute('data-lcgo')]; if(x && x.go){ closeModal(); x.go(); } }); });
+  return ov;
+}
+var LC_PAY = { cash:'Cash', card:'Card', wallet:'Mobile wallet', credit:'Credit', other:'Other' };
+/* this month's sales paid (partly) by one method; the total is the same figure the ring shows */
+function lcPayList(method){
+  var mo = startOfMonth(new Date()).getTime(), rows = [], tot = 0;
+  dgSalesList().forEach(function(s){
+    if(tms(s.createdAt) < mo) return;
+    var amt = 0;
+    salePayParts(s).forEach(function(q){ var m = LC_PAY[q.method] && q.method !== 'other' ? q.method : 'other'; if(m === method) amt += q.amount; });
+    if(Math.abs(amt) < 0.005) return;
+    tot += amt;
+    var n = (s.items || []).reduce(function(a, it){ return a + (it.qty || 0); }, 0);
+    rows.push({ t:fmtDateTime(s.createdAt), s:n + ' ' + (n === 1 ? tr('item') : tr('items')) + (Math.abs(amt - s.total) > 0.005 ? ' · ' + tr('Split payment') + ', ' + tr('sale total') + ' ' + fmtMoney(s.total) : '') + (s.customerName ? ' · ' + s.customerName : ''), v:fmtMoney(amt), go:function(){ openSaleDetailSheet(s.id); } });
+  });
+  lcListSheet(tr(LC_PAY[method] || method) + ': ' + tr('this month'), esc(rows.length + ' ' + (rows.length === 1 ? tr('sale') : tr('sales')) + ', ' + tr('total') + ' ' + fmtMoney(tot) + '. ' + tr('Tap a sale to open it.')), rows, tr('No sales paid this way this month.'));
+}
+function lcProductRow(p){
+  var q = Number(p.stockQty);
+  return { t:p.name || tr('Product'), s:(q <= 0 ? tr('Out of stock') : tr('Low level') + ' ' + dgLowOf(p)) + (p.category ? ' · ' + p.category : ''), v:q + ' ' + (p.unit || tr('left')), go:function(){ openProductSheet(p); } };
+}
+function lcStockList(kind){
+  var g = dgStockGroups(), list = kind === 'short' ? g.out.concat(g.low) : (g[kind] || []);
+  var name = { good:'Healthy stock', low:'Running low', out:'Out of stock', short:'Low or out of stock' }[kind] || 'Stock';
+  lcListSheet(tr(name), esc(list.length + ' ' + (list.length === 1 ? tr('product') : tr('products')) + '. ' + tr('Tap a product to open it, then restock or change its low level.')), list.map(lcProductRow), tr('No products in this group.'));
+}
+function lcRiskGo(key){
+  if(key === 'stock') return lcStockList('short');
+  if(key === 'expiry'){
+    var ex = btExpiryList();
+    return lcListSheet(tr('Expired or expiring stock'), esc(ex.length + ' ' + tr('products') + '. ' + tr('Sell the oldest first, or record what can no longer be sold as wastage.')), ex.map(function(x){
+      return { t:x.p.name, s:x.days < 0 ? tr('Expired') + ' ' + (-x.days) + ' ' + tr('days ago') : x.days === 0 ? tr('Expires today') : tr('Expires in') + ' ' + x.days + ' ' + tr('days'), v:(Number(x.p.stockQty) || 0) + ' ' + (x.p.unit || tr('left')), go:function(){ openProductSheet(x.p); } }; }), tr('Nothing expired or close to expiry.'));
+  }
+  if(key === 'credit'){
+    var lc = lateCustomers();
+    return lcListSheet(tr('Late customer credit'), esc(lc.length + ' ' + tr('customers') + '. ' + tr('Tap a customer to record a payment or send a reminder.')), lc.map(function(c){
+      return { t:c.name, s:c.phone || '', v:fmtMoney(c.balance), go:function(){ openCustomerSheet(c); } }; }), tr('No late customers.'));
+  }
+  if(key === 'till') return setTab('till');
+  if(key === 'waste') return openWastageSheet();
+  if(key === 'cost') return setTab('expenses');
+}
+function lcDashWire(c){
+  function on(sel, fn){ c.querySelectorAll(sel).forEach(function(el){
+    if(el._lcw) return; el._lcw = 1;   // one listener per element, however often the page redraws
+    el.addEventListener('click', function(e){ e.stopPropagation(); fn(el); });
+    if(el.getAttribute('role') === 'button') el.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fn(el); } });
+  }); }
+  on('[data-dgpay]', function(el){ lcPayList(el.getAttribute('data-dgpay')); });
+  on('[data-dgstk]', function(el){ lcStockList(el.getAttribute('data-dgstk')); });
+  on('[data-riskgo]', function(el){ lcRiskGo(el.getAttribute('data-riskgo')); });
+  c.querySelectorAll('.lc-tipbox').forEach(lcTipWire);
+}
+/* ---- the Finance dashboard: grows in when it opens, counts between periods, and follows new records while open ---- */
+function lcFinSheet(){ var s = document.querySelector('.overlay .sheet.fx-dash'); return s && s.isConnected ? s : null; }
+function lcFinParts(){
+  var p = dpPeriod(), f = dpFinSummary(p.from, p.to), fp = sdFxPrev(p), prev = dpFinSummary(fp.from, fp.to);
+  return { k:sdFxKpisHtml(f, prev, sdFxSeries(p.from, p.to)), m:sdFxMoneyHtml(f), a:sdFxActInner(DP.act || 7) };
+}
+function lcFinRefs(){ return [State.sales, State.expenses, State.customers, State.supplierInvoices, State.supplierPayments]; }
+function lcFinOpened(){
+  var sh = lcFinSheet(); if(!sh) return;
+  if(Date.now() - LC.fxAt > 4000) lcForget('f:');   // a fresh visit grows in; a change of period counts from the last figures
+  LC.fxAt = Date.now();
+  try{ var P = lcFinParts(); sh._lcSig = P.k + P.m + P.a; LC.fin = lcFinRefs(); }catch(e){}
+  lcRun(sh);
+  lcTipWire(sh.querySelector('#fxAct'));
+}
+function lcFinLive(){
+  var sh = lcFinSheet(); if(!sh || !sh._lcSig) return;
+  var refs = lcFinRefs();
+  if(LC.fin && refs.every(function(r, i){ return r === LC.fin[i]; })) return;   // none of its records changed
+  LC.fin = refs;
+  var P = lcFinParts(), sig = P.k + P.m + P.a;
+  if(sig === sh._lcSig) return;
+  sh._lcSig = sig; LC.fxAt = Date.now();
+  var k = sh.querySelector('.fx-kpis'); if(k) k.outerHTML = P.k;
+  var cf = sh.querySelector('#fdCashFlow'), card = cf && cf.closest('.fx-card');
+  if(card){ card.outerHTML = P.m; var nb = sh.querySelector('#fdCashFlow'); if(nb) nb.addEventListener('click', function(){ closeModal(); openCashFlowSheet(); }); }
+  var a = sh.querySelector('#fxAct'); if(a) a.innerHTML = P.a;
+  lcRun(sh);
+}
+/* runs after every redraw of the page */
+function lcAfterRender(){
+  if(State.tab !== LC.tab){ lcForget('d:'); LC.tab = State.tab; }   // coming back to the dashboard grows it in again
+  if(State.tab === 'dashboard'){
+    var c = document.getElementById('content');
+    if(c && c.querySelector('[data-lcn]')){ lcRun(c); lcDashWire(c); }
+  }
+  try{ lcFinLive(); }catch(e){}
+}
+/* the switch, in Text size and contrast (it only changes this device) */
+function lcSwitchHtml(){
+  var red = lcReduced(), on = lcMotion() || (!red && lcPref() !== 'off');
+  return '<label style="display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-weight:600;"><input type="checkbox" id="uiLc" ' + (on ? 'checked' : '') + (red ? ' disabled' : '') + ' style="width:20px;height:20px;"> ' + tr('Moving charts on the dashboard and Finance page') + '</label>' +
+    '<div style="font-size:12px;color:var(--text-muted);margin:0 0 12px 30px;line-height:1.5;">' + tr(red ? 'This device asks for less motion, so the charts stay still.' : 'Charts grow in and move to the new figures after each sale, payment or stock change. Switch this off on a slow computer.') + '</div>';
+}
+function lcSwitchWire(ov){
+  var c = ov.querySelector('#uiLc');
+  if(c) c.addEventListener('change', function(){ try{ localStorage.setItem(LC_KEY, c.checked ? 'on' : 'off'); }catch(e){} toast(tr('Settings saved')); });
+}
+/* hooks: after the Finance page opens, and after its 7D, 30D and 90D tabs redraw the activity chart */
+openFinanceDept = (function(orig){ return function(){ var r = orig.apply(this, arguments); try{ lcFinOpened(); }catch(e){} return r; }; })(openFinanceDept);
+sdFxWire = (function(orig){ return function(ov){
+  orig(ov);
+  ov.querySelectorAll('[data-fxr]').forEach(function(b){ b.addEventListener('click', function(){
+    var sh = lcFinSheet(), a = ov.querySelector('#fxAct'); if(!a) return;
+    lcForget('f:act:'); lcRun(a);
+    if(sh && sh._lcSig){ try{ var P = lcFinParts(); sh._lcSig = P.k + P.m + P.a; }catch(e){} }
+  }); });
+}; })(sdFxWire);
+/*LIVECHART:END*/
 /*SMARTDASH:START (generated by tools/embed_block.py from tools/smart_dash.js, edit that file instead)*/
 /* ---- Smart dashboards (2026-12-17) ----
  * The HR dashboard, the Finance dashboard and the Accounting page open with what needs the owner today, instead of only counts:
@@ -31846,12 +32210,14 @@ function sdFxSeries(from, to){
   btExpensesBetween(from, to).forEach(function(e){ var j = at[kf(todayKey(new Date(e.createdAt)))]; if(j != null) keys[j].exp += Number(e.amount) || 0; });
   return keys;
 }
-function sdFxSpark(vals){
+function sdFxSpark(vals, id){
   if(vals.length < 2 || !vals.some(function(v){ return v; })) return '';
   var mx = Math.max.apply(null, vals), mn = Math.min.apply(null, vals.concat([0])), span = (mx - mn) || 1;
   var pts = vals.map(function(v, i){ return (i * 100 / (vals.length - 1)).toFixed(1) + ',' + (96 - (v - mn) * 86 / span).toFixed(1); });
-  return '<svg class="sp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0,100 L' + pts.join(' L') + ' L100,100 Z" fill="rgba(255,255,255,.28)"/>' +
-    '<path d="M' + pts.join(' L') + '" fill="none" stroke="#FFFFFF" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+  var cid = id ? 'fxsp' + id : '';   // the live chart engine draws the line from left to right when the page opens
+  return '<svg class="sp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + (cid ? '<defs><clipPath id="' + cid + '"><rect data-lcr="f:sp:' + id + '" data-w="104" data-d="' + (id * 70) + '" x="-2" y="-2" width="104" height="104"/></clipPath></defs><g clip-path="url(#' + cid + ')">' : '') +
+    '<path d="M0,100 L' + pts.join(' L') + ' L100,100 Z" fill="rgba(255,255,255,.28)"/>' +
+    '<path d="M' + pts.join(' L') + '" fill="none" stroke="#FFFFFF" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' + (cid ? '</g>' : '') + '</svg>';
 }
 /* the real change against the period before; up is good for sales and profit, not for costs */
 function sdFxChange(a, b, goodUp){
@@ -31880,27 +32246,27 @@ function sdFxPeriodHtml(selectHtml, p, prev, customHtml){
 }
 function sdFxKpisHtml(f, fp, ser){
   var col = function(fn){ return ser.map(fn); };
-  var k = function(cls, ic, lbl, val, ch, sp){ return '<div class="fx-k ' + cls + '">' + sp + '<div class="top">' + sdFxIcon(ic, 30) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num">' + val + '</div>' + ch + '</div></div></div>'; };
+  var k = function(cls, ic, lbl, val, ch, sp, key, raw){ return '<div class="fx-k ' + cls + '">' + sp + '<div class="top">' + sdFxIcon(ic, 30) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num" data-lcn="f:k:' + key + '" data-v="' + (Number(raw) || 0).toFixed(2) + '" data-f="m">' + val + '</div>' + ch + '</div></div></div>'; };
   var m = Math.max(0, Math.min(100, f.margin)), mp = fp.revenue > 0 ? Math.round((f.margin - fp.margin) * 10) / 10 : null;
   var mch = mp == null ? '<span class="ch flat">' + esc(tr('none before')) + '</span>' : mp === 0 ? '<span class="ch flat">→ 0 ' + tr('points') + '</span>' : '<span class="ch ' + (mp > 0 ? 'up' : 'down') + '">' + (mp > 0 ? '↑ +' : '↓ ') + mp + ' ' + tr('points') + '</span>';
   var marginSer = col(function(x){ return x.rev ? (x.rev - x.cost - x.exp) * 100 / x.rev : 0; });
   return '<div class="fx-kpis">' +
-    k('fx-g', 'bag', 'Sales', fmtMoney(f.revenue), sdFxChange(f.revenue, fp.revenue, true), sdFxSpark(col(function(x){ return x.rev; }))) +
-    k('fx-b', 'tag', 'Cost of sales', fmtMoney(f.cost), sdFxChange(f.cost, fp.cost, false), sdFxSpark(col(function(x){ return x.cost; }))) +
-    k('fx-y', 'trend', 'Gross profit', fmtMoney(f.gross), sdFxChange(f.gross, fp.gross, true), sdFxSpark(col(function(x){ return x.rev - x.cost; }))) +
-    k('fx-r', 'wallet', 'Expenses', fmtMoney(f.expenses), sdFxChange(f.expenses, fp.expenses, false), sdFxSpark(col(function(x){ return x.exp; }))) +
-    k('fx-g', 'moneybag', 'Net profit', fmtMoney(f.net), sdFxChange(f.net, fp.net, true), sdFxSpark(col(function(x){ return x.rev - x.cost - x.exp; }))) +
-    '<div class="fx-k fx-b">' + sdFxSpark(marginSer) + '<div class="top"><div class="fx-ring" style="background:conic-gradient(#3BF0B0 ' + m + '%,rgba(255,255,255,.18) 0);"></div><div><div class="lb">' + tr('Margin') + '</div><div class="v num">' + f.margin + '%</div>' + mch + '</div></div></div>' +
+    k('fx-g', 'bag', 'Sales', fmtMoney(f.revenue), sdFxChange(f.revenue, fp.revenue, true), sdFxSpark(col(function(x){ return x.rev; }), 1), 'rev', f.revenue) +
+    k('fx-b', 'tag', 'Cost of sales', fmtMoney(f.cost), sdFxChange(f.cost, fp.cost, false), sdFxSpark(col(function(x){ return x.cost; }), 2), 'cost', f.cost) +
+    k('fx-y', 'trend', 'Gross profit', fmtMoney(f.gross), sdFxChange(f.gross, fp.gross, true), sdFxSpark(col(function(x){ return x.rev - x.cost; }), 3), 'gross', f.gross) +
+    k('fx-r', 'wallet', 'Expenses', fmtMoney(f.expenses), sdFxChange(f.expenses, fp.expenses, false), sdFxSpark(col(function(x){ return x.exp; }), 4), 'exp', f.expenses) +
+    k('fx-g', 'moneybag', 'Net profit', fmtMoney(f.net), sdFxChange(f.net, fp.net, true), sdFxSpark(col(function(x){ return x.rev - x.cost - x.exp; }), 5), 'net', f.net) +
+    '<div class="fx-k fx-b">' + sdFxSpark(marginSer, 6) + '<div class="top"><div class="fx-ring" data-lcc="f:margin" data-v="' + m + '" style="background:conic-gradient(#3BF0B0 ' + m + '%,rgba(255,255,255,.18) 0);"></div><div><div class="lb">' + tr('Margin') + '</div><div class="v num" data-lcn="f:k:margin" data-v="' + (Number(f.margin) || 0) + '" data-f="p1">' + f.margin + '%</div>' + mch + '</div></div></div>' +
     '</div>';
 }
 function sdFxMoneyHtml(f){
-  var t = function(cls, ic, lbl, val){ return '<div class="fx-m ' + cls + '">' + sdFxIcon(ic, 28) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num">' + fmtMoney(val) + '</div></div></div>'; };
+  var t = function(cls, ic, lbl, val){ return '<div class="fx-m ' + cls + '">' + sdFxIcon(ic, 28) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num" data-lcn="f:m:' + lbl + '" data-v="' + (Number(val) || 0).toFixed(2) + '" data-f="m">' + fmtMoney(val) + '</div></div></div>'; };
   return '<div class="fx-card"><div class="fx-sec">' + sdFxIcon('coins', 30) + '<div class="t"><b>' + tr('Money position') + '</b><i>' + tr('How you were paid in this period, and who owes what today') + '</i></div>' +
     '<button class="fx-pill" type="button" id="fdCashFlow">' + tr('Cash flow') + ' →</button></div><div class="fx-mon" style="margin:0;">' +
     t('fx-g', 'cash', 'Cash sales', f.by.cash) + t('fx-b', 'card', 'Card sales', f.by.card) + t('fx-y', 'phone', 'Mobile wallet sales', f.by.wallet) + t('fx-r', 'credit', 'Credit sales', f.by.credit) +
     t('fx-g', 'people', 'Customers owe you', f.receivables) + t('fx-b', 'personplus', 'You owe suppliers', f.payables) + '</div></div>';
 }
-/* money in and out for the last 7, 30 or 90 days, drawn still: lines, points and the best day */
+/* money in and out for the last 7, 30 or 90 days: lines, points and the best day (the live chart engine draws them in) */
 function sdFxNice(v){ var p = Math.pow(10, Math.floor(Math.log10(v))), s = [1, 2, 2.5, 5, 10]; for(var i = 0; i < s.length; i++) if(s[i] * p >= v) return s[i] * p; return 10 * p; }
 function sdFxShort(v){ var c = fmtMoney(0).replace(/[\d.,\s]/g, ''); return v >= 1e6 ? c + (Math.round(v / 1e5) / 10) + 'm' : v >= 1e3 ? c + (Math.round(v / 100) / 10) + 'k' : c + Math.round(v); }
 function sdFxActInner(n){
@@ -31910,13 +32276,20 @@ function sdFxActInner(n){
   var h = '<div class="fx-plot">';
   [0, .5, 1].forEach(function(f){ h += '<div class="gl" style="top:' + (100 - f * 100) + '%;"></div>' + (mx > 0 ? '<div class="yl" style="top:' + (100 - f * 100) + '%;">' + esc(sdFxShort(top * f)) + '</div>' : ''); });
   if(mx > 0){
-    h += '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fxArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3BF0A0" stop-opacity=".35"/><stop offset="1" stop-color="#3BF0A0" stop-opacity="0"/></linearGradient></defs>' +
+    h += '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fxArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3BF0A0" stop-opacity=".35"/><stop offset="1" stop-color="#3BF0A0" stop-opacity="0"/></linearGradient>' +
+      '<clipPath id="fxActClip"><rect data-lcr="f:act:' + n + '" data-w="104" x="-2" y="-4" width="104" height="108"/></clipPath></defs><g clip-path="url(#fxActClip)">' +
       '<path d="' + line('inn') + ' L100,100 L0,100 Z" fill="url(#fxArea)"/>' +
       '<path d="' + line('out') + '" fill="none" stroke="#FF6B81" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
-      '<path d="' + line('inn') + '" fill="none" stroke="#3BF0A0" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+      '<path d="' + line('inn') + '" fill="none" stroke="#3BF0A0" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></g></svg>';
     var pk = 0; rows.forEach(function(r, i){ if(r.inn > rows[pk].inn) pk = i; });
-    if(n <= 30) rows.forEach(function(r, i){ if(i !== pk) h += '<span class="pt" style="left:' + X(i) + '%;top:' + Y(r.inn) + '%;"></span>'; });
-    if(rows[pk].inn > 0) h += '<span class="pt pk" style="left:' + X(pk) + '%;top:' + Y(rows[pk].inn) + '%;"></span><span class="bub" style="left:' + Math.max(12, Math.min(88, X(pk))) + '%;top:' + Y(rows[pk].inn) + '%;">' + fmtMoney(rows[pk].inn) + '</span>';
+    var fade = function(i){ return ' data-lcf="f:act:' + n + '" data-d="' + Math.round(150 + X(i) * 7) + '"'; };   // each point shows as the line reaches it
+    if(n <= 30) rows.forEach(function(r, i){ if(i !== pk) h += '<span class="pt"' + fade(i) + ' style="left:' + X(i) + '%;top:' + Y(r.inn) + '%;"></span>'; });
+    if(rows[pk].inn > 0) h += '<span class="pt pk"' + fade(pk) + ' style="left:' + X(pk) + '%;top:' + Y(rows[pk].inn) + '%;"></span><span class="bub" data-lcf="f:act:' + n + '" data-d="900" style="left:' + Math.max(12, Math.min(88, X(pk))) + '%;top:' + Y(rows[pk].inn) + '%;">' + fmtMoney(rows[pk].inn) + '</span>';
+    var hw = 100 / rows.length;   // one tap area for each day, showing that day's money in and out
+    rows.forEach(function(r, i){
+      var d = new Date(r.day + 'T12:00:00');
+      h += '<span class="lc-hit" data-tip="' + esc(d.toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric', month:'short' }) + ': ' + tr('In') + ' ' + fmtMoney(r.inn) + ' · ' + tr('Out') + ' ' + fmtMoney(r.out)) + '" data-tipy="' + Y(Math.max(r.inn, r.out)).toFixed(1) + '" style="position:absolute;top:0;bottom:0;left:' + Math.max(0, X(i) - hw / 2).toFixed(2) + '%;width:' + hw.toFixed(2) + '%;cursor:pointer;"></span>';
+    });
   } else h += '<div class="none">' + esc(tr('No money in or out recorded in these days.')) + '</div>';
   h += '</div><div class="fx-xl">';
   var every = n <= 7 ? 1 : n <= 30 ? 5 : 15;
@@ -31925,7 +32298,7 @@ function sdFxActInner(n){
     var d = new Date(r.day + 'T12:00:00'), lbl = n <= 7 ? d.toLocaleDateString(uiLocale(), { weekday:'short' }) + ' ' + d.getDate() : d.getDate() + ' ' + d.toLocaleDateString(uiLocale(), { month:'short' });
     h += '<span class="' + (i === 0 ? 'f' : i === rows.length - 1 ? 'l' : '') + '" style="left:' + X(i) + '%;">' + esc(lbl) + '</span>';
   });
-  return h + '</div><div class="fx-leg">' + tr('Green is money in, red is money out.') + ' ' + tr('In') + ' <b class="num">' + fmtMoney(cf.inn) + '</b> · ' + tr('Out') + ' <b class="num">' + fmtMoney(cf.out) + '</b></div>';
+  return h + '</div><div class="fx-leg">' + tr('Green is money in, red is money out. Tap a day for its figures.') + ' ' + tr('In') + ' <b class="num" data-lcn="f:in" data-v="' + (Number(cf.inn) || 0).toFixed(2) + '" data-f="m">' + fmtMoney(cf.inn) + '</b> · ' + tr('Out') + ' <b class="num" data-lcn="f:out" data-v="' + (Number(cf.out) || 0).toFixed(2) + '" data-f="m">' + fmtMoney(cf.out) + '</b></div>';
 }
 function sdFxActHtml(){
   var n = DP.act || 7;

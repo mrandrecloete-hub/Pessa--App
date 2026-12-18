@@ -416,12 +416,14 @@ function sdFxSeries(from, to){
   btExpensesBetween(from, to).forEach(function(e){ var j = at[kf(todayKey(new Date(e.createdAt)))]; if(j != null) keys[j].exp += Number(e.amount) || 0; });
   return keys;
 }
-function sdFxSpark(vals){
+function sdFxSpark(vals, id){
   if(vals.length < 2 || !vals.some(function(v){ return v; })) return '';
   var mx = Math.max.apply(null, vals), mn = Math.min.apply(null, vals.concat([0])), span = (mx - mn) || 1;
   var pts = vals.map(function(v, i){ return (i * 100 / (vals.length - 1)).toFixed(1) + ',' + (96 - (v - mn) * 86 / span).toFixed(1); });
-  return '<svg class="sp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0,100 L' + pts.join(' L') + ' L100,100 Z" fill="rgba(255,255,255,.28)"/>' +
-    '<path d="M' + pts.join(' L') + '" fill="none" stroke="#FFFFFF" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+  var cid = id ? 'fxsp' + id : '';   // the live chart engine draws the line from left to right when the page opens
+  return '<svg class="sp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + (cid ? '<defs><clipPath id="' + cid + '"><rect data-lcr="f:sp:' + id + '" data-w="104" data-d="' + (id * 70) + '" x="-2" y="-2" width="104" height="104"/></clipPath></defs><g clip-path="url(#' + cid + ')">' : '') +
+    '<path d="M0,100 L' + pts.join(' L') + ' L100,100 Z" fill="rgba(255,255,255,.28)"/>' +
+    '<path d="M' + pts.join(' L') + '" fill="none" stroke="#FFFFFF" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' + (cid ? '</g>' : '') + '</svg>';
 }
 /* the real change against the period before; up is good for sales and profit, not for costs */
 function sdFxChange(a, b, goodUp){
@@ -450,27 +452,27 @@ function sdFxPeriodHtml(selectHtml, p, prev, customHtml){
 }
 function sdFxKpisHtml(f, fp, ser){
   var col = function(fn){ return ser.map(fn); };
-  var k = function(cls, ic, lbl, val, ch, sp){ return '<div class="fx-k ' + cls + '">' + sp + '<div class="top">' + sdFxIcon(ic, 30) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num">' + val + '</div>' + ch + '</div></div></div>'; };
+  var k = function(cls, ic, lbl, val, ch, sp, key, raw){ return '<div class="fx-k ' + cls + '">' + sp + '<div class="top">' + sdFxIcon(ic, 30) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num" data-lcn="f:k:' + key + '" data-v="' + (Number(raw) || 0).toFixed(2) + '" data-f="m">' + val + '</div>' + ch + '</div></div></div>'; };
   var m = Math.max(0, Math.min(100, f.margin)), mp = fp.revenue > 0 ? Math.round((f.margin - fp.margin) * 10) / 10 : null;
   var mch = mp == null ? '<span class="ch flat">' + esc(tr('none before')) + '</span>' : mp === 0 ? '<span class="ch flat">→ 0 ' + tr('points') + '</span>' : '<span class="ch ' + (mp > 0 ? 'up' : 'down') + '">' + (mp > 0 ? '↑ +' : '↓ ') + mp + ' ' + tr('points') + '</span>';
   var marginSer = col(function(x){ return x.rev ? (x.rev - x.cost - x.exp) * 100 / x.rev : 0; });
   return '<div class="fx-kpis">' +
-    k('fx-g', 'bag', 'Sales', fmtMoney(f.revenue), sdFxChange(f.revenue, fp.revenue, true), sdFxSpark(col(function(x){ return x.rev; }))) +
-    k('fx-b', 'tag', 'Cost of sales', fmtMoney(f.cost), sdFxChange(f.cost, fp.cost, false), sdFxSpark(col(function(x){ return x.cost; }))) +
-    k('fx-y', 'trend', 'Gross profit', fmtMoney(f.gross), sdFxChange(f.gross, fp.gross, true), sdFxSpark(col(function(x){ return x.rev - x.cost; }))) +
-    k('fx-r', 'wallet', 'Expenses', fmtMoney(f.expenses), sdFxChange(f.expenses, fp.expenses, false), sdFxSpark(col(function(x){ return x.exp; }))) +
-    k('fx-g', 'moneybag', 'Net profit', fmtMoney(f.net), sdFxChange(f.net, fp.net, true), sdFxSpark(col(function(x){ return x.rev - x.cost - x.exp; }))) +
-    '<div class="fx-k fx-b">' + sdFxSpark(marginSer) + '<div class="top"><div class="fx-ring" style="background:conic-gradient(#3BF0B0 ' + m + '%,rgba(255,255,255,.18) 0);"></div><div><div class="lb">' + tr('Margin') + '</div><div class="v num">' + f.margin + '%</div>' + mch + '</div></div></div>' +
+    k('fx-g', 'bag', 'Sales', fmtMoney(f.revenue), sdFxChange(f.revenue, fp.revenue, true), sdFxSpark(col(function(x){ return x.rev; }), 1), 'rev', f.revenue) +
+    k('fx-b', 'tag', 'Cost of sales', fmtMoney(f.cost), sdFxChange(f.cost, fp.cost, false), sdFxSpark(col(function(x){ return x.cost; }), 2), 'cost', f.cost) +
+    k('fx-y', 'trend', 'Gross profit', fmtMoney(f.gross), sdFxChange(f.gross, fp.gross, true), sdFxSpark(col(function(x){ return x.rev - x.cost; }), 3), 'gross', f.gross) +
+    k('fx-r', 'wallet', 'Expenses', fmtMoney(f.expenses), sdFxChange(f.expenses, fp.expenses, false), sdFxSpark(col(function(x){ return x.exp; }), 4), 'exp', f.expenses) +
+    k('fx-g', 'moneybag', 'Net profit', fmtMoney(f.net), sdFxChange(f.net, fp.net, true), sdFxSpark(col(function(x){ return x.rev - x.cost - x.exp; }), 5), 'net', f.net) +
+    '<div class="fx-k fx-b">' + sdFxSpark(marginSer, 6) + '<div class="top"><div class="fx-ring" data-lcc="f:margin" data-v="' + m + '" style="background:conic-gradient(#3BF0B0 ' + m + '%,rgba(255,255,255,.18) 0);"></div><div><div class="lb">' + tr('Margin') + '</div><div class="v num" data-lcn="f:k:margin" data-v="' + (Number(f.margin) || 0) + '" data-f="p1">' + f.margin + '%</div>' + mch + '</div></div></div>' +
     '</div>';
 }
 function sdFxMoneyHtml(f){
-  var t = function(cls, ic, lbl, val){ return '<div class="fx-m ' + cls + '">' + sdFxIcon(ic, 28) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num">' + fmtMoney(val) + '</div></div></div>'; };
+  var t = function(cls, ic, lbl, val){ return '<div class="fx-m ' + cls + '">' + sdFxIcon(ic, 28) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num" data-lcn="f:m:' + lbl + '" data-v="' + (Number(val) || 0).toFixed(2) + '" data-f="m">' + fmtMoney(val) + '</div></div></div>'; };
   return '<div class="fx-card"><div class="fx-sec">' + sdFxIcon('coins', 30) + '<div class="t"><b>' + tr('Money position') + '</b><i>' + tr('How you were paid in this period, and who owes what today') + '</i></div>' +
     '<button class="fx-pill" type="button" id="fdCashFlow">' + tr('Cash flow') + ' →</button></div><div class="fx-mon" style="margin:0;">' +
     t('fx-g', 'cash', 'Cash sales', f.by.cash) + t('fx-b', 'card', 'Card sales', f.by.card) + t('fx-y', 'phone', 'Mobile wallet sales', f.by.wallet) + t('fx-r', 'credit', 'Credit sales', f.by.credit) +
     t('fx-g', 'people', 'Customers owe you', f.receivables) + t('fx-b', 'personplus', 'You owe suppliers', f.payables) + '</div></div>';
 }
-/* money in and out for the last 7, 30 or 90 days, drawn still: lines, points and the best day */
+/* money in and out for the last 7, 30 or 90 days: lines, points and the best day (the live chart engine draws them in) */
 function sdFxNice(v){ var p = Math.pow(10, Math.floor(Math.log10(v))), s = [1, 2, 2.5, 5, 10]; for(var i = 0; i < s.length; i++) if(s[i] * p >= v) return s[i] * p; return 10 * p; }
 function sdFxShort(v){ var c = fmtMoney(0).replace(/[\d.,\s]/g, ''); return v >= 1e6 ? c + (Math.round(v / 1e5) / 10) + 'm' : v >= 1e3 ? c + (Math.round(v / 100) / 10) + 'k' : c + Math.round(v); }
 function sdFxActInner(n){
@@ -480,13 +482,20 @@ function sdFxActInner(n){
   var h = '<div class="fx-plot">';
   [0, .5, 1].forEach(function(f){ h += '<div class="gl" style="top:' + (100 - f * 100) + '%;"></div>' + (mx > 0 ? '<div class="yl" style="top:' + (100 - f * 100) + '%;">' + esc(sdFxShort(top * f)) + '</div>' : ''); });
   if(mx > 0){
-    h += '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fxArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3BF0A0" stop-opacity=".35"/><stop offset="1" stop-color="#3BF0A0" stop-opacity="0"/></linearGradient></defs>' +
+    h += '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fxArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3BF0A0" stop-opacity=".35"/><stop offset="1" stop-color="#3BF0A0" stop-opacity="0"/></linearGradient>' +
+      '<clipPath id="fxActClip"><rect data-lcr="f:act:' + n + '" data-w="104" x="-2" y="-4" width="104" height="108"/></clipPath></defs><g clip-path="url(#fxActClip)">' +
       '<path d="' + line('inn') + ' L100,100 L0,100 Z" fill="url(#fxArea)"/>' +
       '<path d="' + line('out') + '" fill="none" stroke="#FF6B81" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
-      '<path d="' + line('inn') + '" fill="none" stroke="#3BF0A0" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+      '<path d="' + line('inn') + '" fill="none" stroke="#3BF0A0" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></g></svg>';
     var pk = 0; rows.forEach(function(r, i){ if(r.inn > rows[pk].inn) pk = i; });
-    if(n <= 30) rows.forEach(function(r, i){ if(i !== pk) h += '<span class="pt" style="left:' + X(i) + '%;top:' + Y(r.inn) + '%;"></span>'; });
-    if(rows[pk].inn > 0) h += '<span class="pt pk" style="left:' + X(pk) + '%;top:' + Y(rows[pk].inn) + '%;"></span><span class="bub" style="left:' + Math.max(12, Math.min(88, X(pk))) + '%;top:' + Y(rows[pk].inn) + '%;">' + fmtMoney(rows[pk].inn) + '</span>';
+    var fade = function(i){ return ' data-lcf="f:act:' + n + '" data-d="' + Math.round(150 + X(i) * 7) + '"'; };   // each point shows as the line reaches it
+    if(n <= 30) rows.forEach(function(r, i){ if(i !== pk) h += '<span class="pt"' + fade(i) + ' style="left:' + X(i) + '%;top:' + Y(r.inn) + '%;"></span>'; });
+    if(rows[pk].inn > 0) h += '<span class="pt pk"' + fade(pk) + ' style="left:' + X(pk) + '%;top:' + Y(rows[pk].inn) + '%;"></span><span class="bub" data-lcf="f:act:' + n + '" data-d="900" style="left:' + Math.max(12, Math.min(88, X(pk))) + '%;top:' + Y(rows[pk].inn) + '%;">' + fmtMoney(rows[pk].inn) + '</span>';
+    var hw = 100 / rows.length;   // one tap area for each day, showing that day's money in and out
+    rows.forEach(function(r, i){
+      var d = new Date(r.day + 'T12:00:00');
+      h += '<span class="lc-hit" data-tip="' + esc(d.toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric', month:'short' }) + ': ' + tr('In') + ' ' + fmtMoney(r.inn) + ' · ' + tr('Out') + ' ' + fmtMoney(r.out)) + '" data-tipy="' + Y(Math.max(r.inn, r.out)).toFixed(1) + '" style="position:absolute;top:0;bottom:0;left:' + Math.max(0, X(i) - hw / 2).toFixed(2) + '%;width:' + hw.toFixed(2) + '%;cursor:pointer;"></span>';
+    });
   } else h += '<div class="none">' + esc(tr('No money in or out recorded in these days.')) + '</div>';
   h += '</div><div class="fx-xl">';
   var every = n <= 7 ? 1 : n <= 30 ? 5 : 15;
@@ -495,7 +504,7 @@ function sdFxActInner(n){
     var d = new Date(r.day + 'T12:00:00'), lbl = n <= 7 ? d.toLocaleDateString(uiLocale(), { weekday:'short' }) + ' ' + d.getDate() : d.getDate() + ' ' + d.toLocaleDateString(uiLocale(), { month:'short' });
     h += '<span class="' + (i === 0 ? 'f' : i === rows.length - 1 ? 'l' : '') + '" style="left:' + X(i) + '%;">' + esc(lbl) + '</span>';
   });
-  return h + '</div><div class="fx-leg">' + tr('Green is money in, red is money out.') + ' ' + tr('In') + ' <b class="num">' + fmtMoney(cf.inn) + '</b> · ' + tr('Out') + ' <b class="num">' + fmtMoney(cf.out) + '</b></div>';
+  return h + '</div><div class="fx-leg">' + tr('Green is money in, red is money out. Tap a day for its figures.') + ' ' + tr('In') + ' <b class="num" data-lcn="f:in" data-v="' + (Number(cf.inn) || 0).toFixed(2) + '" data-f="m">' + fmtMoney(cf.inn) + '</b> · ' + tr('Out') + ' <b class="num" data-lcn="f:out" data-v="' + (Number(cf.out) || 0).toFixed(2) + '" data-f="m">' + fmtMoney(cf.out) + '</b></div>';
 }
 function sdFxActHtml(){
   var n = DP.act || 7;
