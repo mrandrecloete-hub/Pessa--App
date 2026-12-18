@@ -146,7 +146,7 @@ def t_slow_movers():
     rows = sorted([{'name': p, 'stock': float(R.randint(3, 80)), 'costValue': amt(40, 1800)} for p in R.sample(PRODUCTS, 4)], key=lambda x: -x['costValue']); res = {'count': len(rows) + R.randint(0, 6), 'biggestFirst': rows}
     return [('slow_movers', {})], [res], '%d products in stock did not sell in the last 30 days. The biggest money tied up is %s (%s at cost), then %s (%s).' % (res['count'], rows[0]['name'], N(rows[0]['costValue']), rows[1]['name'], N(rows[1]['costValue']))
 def t_supplier_balances():
-    q = ask(R.choice(['what do I owe suppliers', 'supplier balances', 'who must I pay', 'how much do I owe my suppliers', 'unpaid supplier invoices', 'how much do i owe the wholesalers', 'wat skuld ek my verskaffers', 'suplier balances', 'which suppliers must i still pay']))
+    q = ask(R.choice(['what do I owe suppliers', 'supplier balances', 'who must I pay', 'how much do I owe my suppliers', 'unpaid supplier invoices', 'how much do i owe the wholesalers', 'wat skuld ek my verskaffers', 'suplier balances', 'which suppliers must i still pay', 'my creditors', 'creditors list', 'accounts payable', 'what are my payables', 'my krediteure', 'hoeveel skuld ek die krediteure', 'trade payables', 'which bills do i still owe suppliers']))
     if R.random() < .12: return [('supplier_balances', {})], [{'result': 'no supplier balance is owed'}], 'You do not owe any supplier right now.'
     rows = sorted([{'supplier': s, 'owed': amt(200, 12000)} for s in R.sample(SUPPLIERS, R.randint(1, 4))], key=lambda x: -x['owed']); tot = round(sum(r['owed'] for r in rows), 2)
     return [('supplier_balances', {})], [{'suppliers': rows, 'total': tot}], 'You owe suppliers %s in all. The biggest is %s at %s.' % (N(tot), rows[0]['supplier'], N(rows[0]['owed']))
@@ -171,7 +171,7 @@ def t_customer_history():
     return [('customer_history', {'query': key})], [res], a
 def t_expenses_summary():
     k = per_choice(list(PERIODS)); w = R.choice(PERIODS[k])
-    q = ask(R.choice(['how much did I spend %s', 'expenses %s', 'what did I spend money on %s', 'my costs %s', 'biggest expenses %s', 'wat did i spend %s', 'my expences %s', 'hoeveel het ek %s uitgegee', 'where did my money go %s', 'what did the shop spend %s']) % w)
+    q = ask(R.choice(['how much did I spend %s', 'expenses %s', 'what did I spend money on %s', 'my costs %s', 'biggest expenses %s', 'wat did i spend %s', 'my expences %s', 'hoeveel het ek %s uitgegee', 'where did my money go %s', 'what did the shop spend %s', 'my operating expenses %s', 'expense breakdown %s', 'what are my overheads %s', 'running costs %s', 'what do i spend the most on %s', 'my uitgawes %s', 'opex %s']) % w)
     if R.random() < .1: return [('expenses_summary', {'period': k})], [{'period': PLABEL[k], 'result': 'no expenses recorded'}], 'No expenses were recorded for %s.' % PLABEL[k]
     cats = sorted([{'category': c, 'total': amt(50, 4000)} for c in R.sample(CATS, 3)], key=lambda x: -x['total']); tot = round(sum(c['total'] for c in cats) + amt(0, 500), 2)
     res = {'period': PLABEL[k], 'total': tot, 'count': R.randint(3, 40), 'biggest': cats}
@@ -189,13 +189,13 @@ def t_refunds_summary():
     return [('refunds_summary', {'period': k})], [res], 'For %s there were %d refunds worth %s and %d voided sales worth %s.' % (PLABEL[k], res['refunds'], N(res['refundsTotal']), res['voidedSales'], N(res['voidedTotal']))
 def t_vat_summary():
     k = R.choice(['month', 'last_month', 'year']); w = R.choice(PERIODS[k])
-    q = ask(R.choice(['VAT %s', 'how much VAT did I collect %s', 'what is my VAT position %s', 'VAT summary %s', 'how much VAT do i owe %s', 'wat is my BTW %s', 'vat %s pls']) % w)
+    q = ask(R.choice(['VAT %s', 'how much VAT did I collect %s', 'what is my VAT position %s', 'VAT summary %s', 'how much VAT do i owe %s', 'wat is my BTW %s', 'vat %s pls', 'output VAT %s', 'input and output VAT %s', 'how much VAT must I pay NamRA %s', 'VAT payable %s', 'net VAT %s', 'hoeveel BTW skuld ek %s', 'VAT return figures %s']) % w)
     if R.random() < .12: return [('vat_summary', {'period': k})], [{'period': 'x', 'result': 'This business has no VAT registration recorded in Pesa, so no VAT is posted.', 'note': 'to be confirmed with the relevant legal bodies, authorities and entities of Namibia'}], 'No VAT registration is recorded in Pesa for this business, so no VAT is posted. What applies to you is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.'
     res = {'period': '2026-10-01 to 2026-10-%02d' % R.randint(5, 28), 'vatCollected': amt(100, 9000), 'vatPaidOnPurchases': amt(50, 4000)}; res['netVat'] = round(res['vatCollected'] - res['vatPaidOnPurchases'], 2); res['note'] = 'a record from your books, not tax advice. Amounts and rules are to be confirmed with the relevant legal bodies, authorities and entities of Namibia'
     return [('vat_summary', {'period': k})], [res], 'Your books show VAT collected of %s and VAT paid on purchases of %s, so net VAT is %s. This is a record, not tax advice. What to pay is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.' % (N(res['vatCollected']), N(res['vatPaidOnPurchases']), N(res['netVat']))
 def t_profit_and_loss():
     k = R.choice(['month', 'last_month', 'year']); w = R.choice(PERIODS[k])
-    q = ask(R.choice(['profit and loss %s', 'did I make a profit %s', 'how much profit %s', 'P and L %s', 'net result %s', 'did the shop make money %s', 'hoeveel wins het ek %s gemaak', 'what is my profit %s', 'am i making a profit %s', 'proffit %s']) % w)
+    q = ask(R.choice(['profit and loss %s', 'did I make a profit %s', 'how much profit %s', 'P and L %s', 'net result %s', 'did the shop make money %s', 'hoeveel wins het ek %s gemaak', 'what is my profit %s', 'am i making a profit %s', 'proffit %s', 'income statement %s', 'my P&L %s', 'show the profit and loss %s', 'what is my gross profit %s', 'what is my net profit %s', 'gross and net profit %s', 'my wins %s', 'bruto wins %s', 'what is my bottom line %s', 'did i make a loss %s']) % w)
     rev = amt(2000, 90000); cogs = round(rev * R.uniform(.55, .78), 2); waste = R.choice([0.0, amt(10, 300)]); gp = round(rev - cogs - waste, 2); opex = round(gp * R.uniform(.3, 1.15), 2)
     res = {'period': '2026-10-01 to 2026-10-%02d' % R.randint(5, 28), 'revenue': rev, 'costOfSales': cogs, 'wastage': waste, 'grossProfit': gp, 'expenses': opex, 'netResult': round(gp - opex, 2), 'checksNeedingAttention': R.choice([0, 0, 1, 3]), 'note': 'from the books engine, not accounting advice'}
     a = 'From your books: revenue %s, cost of sales %s, gross profit %s, expenses %s, so the net result is %s %s.' % (N(rev), N(cogs), N(gp), N(opex), N(abs(res['netResult'])), 'profit' if res['netResult'] >= 0 else 'loss') + (' %d checks need attention in the Accountant page.' % res['checksNeedingAttention'] if res['checksNeedingAttention'] else '')
@@ -206,7 +206,7 @@ def t_forecast():
     t = amt(1500, 30000); res = {'next7Days': t, 'likelyLow': round(t * .8, 2), 'likelyHigh': round(t * 1.2, 2), 'basedOnDays': R.randint(14, 56), 'note': 'an estimate from past sales, not a promise'}
     return [('forecast', {})], [res], 'I expect about %s in sales over the next 7 days, somewhere between %s and %s. This is an estimate from your last %d days, not a promise.' % (N(t), N(res['likelyLow']), N(res['likelyHigh']), res['basedOnDays'])
 def t_compare_periods():
-    k = R.choice(['week', 'month']); q = ask(R.choice(['am I doing better than last %s', 'compare this %s with last %s', 'how is this %s against the one before', '%s on %s']).replace('%s', k)) if False else ask(R.choice(['am I doing better than last ' + k, 'compare this ' + k + ' with last ' + k, 'how is this ' + k + ' against the one before', 'sales up or down this ' + k]))
+    k = R.choice(['week', 'month']); q = ask(R.choice(['am I doing better than last %s', 'compare this %s with last %s', 'how is this %s against the one before', '%s on %s']).replace('%s', k)) if False else ask(R.choice(['am I doing better than last ' + k, 'compare this ' + k + ' with last ' + k, 'how is this ' + k + ' against the one before', 'sales up or down this ' + k, 'this ' + k + ' vs last ' + k, 'growth on last ' + k, 'is my turnover up this ' + k, 'vergelyk hierdie ' + ('week' if k == 'week' else 'maand') + ' met die vorige een']))
     a_, b_ = amt(500, 20000), amt(500, 20000); ch = round((a_ - b_) / b_ * 100, 1)
     res = {'current': 'the last 7 days' if k == 'week' else 'this month so far', 'currentSales': a_, 'currentCount': R.randint(10, 300), 'before': 'the 7 days before' if k == 'week' else 'the same days last month', 'beforeSales': b_, 'beforeCount': R.randint(10, 300), 'changePercent': ch}
     return [('compare_periods', {'kind': k})], [res], 'Sales are %s %s%%: %s now against %s before.' % ('up' if ch >= 0 else 'down', num(abs(ch)), N(a_), N(b_))
@@ -229,7 +229,7 @@ def t_low_stock():
     rows = [{'name': p, 'stock': float(R.randint(0, 6)), 'suggestedOrder': float(R.randint(6, 48))} for p in R.sample(PRODUCTS, 3)]
     return [('low_stock', {})], [rows], 'Running low: ' + '; '.join('%s (%s left, order about %s)' % (r['name'], num(r['stock']), num(r['suggestedOrder'])) for r in rows) + '.'
 def t_customers_owing():
-    q = ask(R.choice(['who owes me money', 'customers owing', 'who has not paid', 'debtors list', 'who is on credit', 'who still owes me', 'wie skuld my geld', 'who must still pay me', 'who owes me pls', 'my debtors']))
+    q = ask(R.choice(['who owes me money', 'customers owing', 'who has not paid', 'debtors list', 'who is on credit', 'who still owes me', 'wie skuld my geld', 'who must still pay me', 'who owes me pls', 'my debtors', 'accounts receivable', 'my receivables', 'debtors book', 'my debiteure', 'outstanding customer balances', 'trade receivables', 'which customers still owe']))
     rows = sorted([{'name': c, 'owes': amt(20, 1800)} for c in R.sample(CUSTOMERS, R.randint(1, 4))], key=lambda x: -x['owes']); tot = round(sum(r['owes'] for r in rows), 2)
     return [('customers_owing', {})], [{'customers': rows, 'total': tot}], '%d customers owe you %s in all. The most is %s at %s.' % (len(rows), N(tot), rows[0]['name'], N(rows[0]['owes']))
 def t_shop_summary():
@@ -331,6 +331,34 @@ EDITS = [
  ('edit the sale from this morning', "Sales are never changed after they are made. If something was wrong, do a refund on the Sell page. A refund needs a manager or owner."),
  ('can you go back and fix what i typed', "Yes. Tell the assistant what to change, for example: change the quantity to 3, or change the date to {d}. It shows the old and the new value and saves only after you tap Confirm."),
 ]
+# accounting and finance ideas explained (2026.10.414): the owner asked for an expert in accounting and finance. No tool is needed,
+# and the answers keep the honest tax wording. In the app the Finance agent answers these itself, with the owner's own figures.
+ACCT = [
+ (['what is double entry', 'explain debits and credits', 'how does double entry work', 'verduidelik dubbele inskrywing', 'what is a debit and a credit'], "Every amount is written twice: a debit in one account and an equal credit in another, so total debits always equal total credits. Debits increase assets and expenses; credits increase liabilities, equity and income. A N$100 cash sale is a debit to Cash and a credit to Sales. Pesa writes these journals for you from every sale and expense."),
+ (['what is a trial balance', 'explain the trial balance', 'wat is n proefbalans', 'why must the trial balance balance'], "A trial balance lists every account with its debit or credit balance. If total debits equal total credits, every entry was written on both sides. It does not prove every figure is right, because a sale in the wrong account still balances. Ask in the assistant: does my trial balance balance."),
+ (['what is a balance sheet', 'explain the balance sheet', 'wat is n balansstaat', 'what is the accounting equation'], "The balance sheet shows on one day what the business owns (assets), what it owes (liabilities) and what is left for the owner (equity). It always balances: assets = liabilities + equity. Ask in the assistant: show my balance sheet."),
+ (['what is a profit and loss statement', 'what is an income statement', 'explain the P&L', 'wat is n inkomstestaat'], "The profit and loss shows if the business made money over a period: sales less cost of sales is gross profit, less operating expenses is net profit or a loss. It covers a period like a month; the balance sheet is one day."),
+ (['what is the difference between gross profit and net profit', 'gross profit vs net profit', 'wat is die verskil tussen bruto wins en netto wins'], "Gross profit is sales less the cost of the goods you sold. Net profit is gross profit less running costs such as rent, wages and electricity. A good gross profit with a weak net profit means the running costs are too high for the sales."),
+ (['what is the difference between margin and markup', 'margin vs markup', 'explain margin and markup', 'wat is die verskil tussen marge en opslag'], "Margin is profit as a part of the selling price; markup is profit as a part of the cost. Cost N$50 and price N$80 gives a profit of N$30: a margin of 37.5% and a markup of 60%. So a 50% markup is only a 33.3% margin."),
+ (['what is cost of sales', 'what is COGS', 'what is cost of goods sold'], "Cost of sales is what the goods you sold cost you. Only goods that were sold count; stock on the shelf is still an asset. Pesa works it out from each product's cost price, so keep cost prices up to date."),
+ (['what is VAT', 'how does VAT work in Namibia', 'wat is BTW', 'explain VAT to me'], "VAT is a tax on sales that a registered business collects for NamRA. You charge output VAT on taxable sales, claim input VAT on business purchases with a valid tax invoice, and pay the difference each VAT period. The standard rate set in Pesa is 15%. " + 'Rules, rates and due dates are to be confirmed with NamRA and the relevant legal bodies, authorities and entities of Namibia.'),
+ (['what is input VAT and output VAT', 'explain input vat', 'what is output vat'], "Output VAT is the VAT on what you sell, owed to NamRA. Input VAT is the VAT on business purchases, claimable with a valid tax invoice. Each period you pay output less input, or get the difference back. " + 'Rules, rates and due dates are to be confirmed with NamRA and the relevant legal bodies, authorities and entities of Namibia.'),
+ (['why do I have profit but no cash', 'why is there no money if I made a profit', 'what is the difference between cash and profit', 'hoekom het ek wins maar geen kontant nie'], "Profit counts a sale when you make it; cash counts money only when it moves. Profit without cash usually means sales on credit not yet paid, money tied up in stock, suppliers paid early, loan repayments or the owner taking money out. Ask in the assistant: my cash flow this month."),
+ (['what is cash flow', 'explain cash flow', 'wat is kontantvloei'], "Cash flow is the money that came in and went out, and when. A business closes when it runs out of cash, not because of a bad month on paper, so plan for rent, wages and big supplier bills ahead."),
+ (['what is working capital', 'explain working capital', 'wat is bedryfskapitaal'], "Working capital is current assets (cash, bank, stock, debtors) less current liabilities (suppliers, VAT due). Positive means you can pay what falls due. Collect sooner, hold less slow stock and agree fair supplier terms to free it up."),
+ (['what is the current ratio', 'what is a quick ratio', 'what is liquidity'], "The current ratio is current assets divided by current liabilities. Above 1 means your short term assets cover what you owe soon. The quick ratio leaves stock out, because stock is not cash until it sells."),
+ (['what are debtors days', 'what are debtors', 'what is accounts receivable', 'wat is debiteure'], "Debtors are customers who owe you money. Debtors days is what they owe divided by credit sales, times the days in the period: how long they take to pay. Send statements monthly and follow up the oldest balances first."),
+ (['what are creditors days', 'what are creditors', 'what is accounts payable', 'wat is krediteure'], "Creditors are suppliers you owe. Creditors days shows how long you take to pay them. Using the credit term keeps cash longer, but paying late can cost discounts and supply. Aim to collect from customers faster than you pay suppliers."),
+ (['what is stock turnover', 'what are stock days', 'how fast should my stock sell'], "Stock days is stock at cost divided by cost of sales per day: how long stock sits on the shelf. Stock turnover per year is 365 divided by stock days. Slow stock is cash locked on the shelf."),
+ (['what is break even', 'how do I work out break even', 'wat is my gelykbreekpunt', 'explain break even'], "Break even is the sales that cover every cost, so profit is zero. Break even sales = fixed costs divided by the gross margin. Fixed costs of N$20,000 and a 25% margin need N$80,000 sales a month. Ask in the assistant: my break even."),
+ (['what is depreciation', 'explain depreciation', 'wat is waardevermindering'], "Depreciation spreads the cost of equipment over the years you use it. A N$15,000 fridge used for 5 years costs N$3,000 a year. Tax wear and tear rules can differ from the books. " + 'Rules, rates and due dates are to be confirmed with NamRA and the relevant legal bodies, authorities and entities of Namibia.'),
+ (['what is an accrual', 'what is a prepayment', 'cash basis or accrual basis'], "An accrual puts a cost or income in the month it belongs to, even if the money moves later. A prepayment is paid now for later months and is spread over them. The cash basis only records money when it moves."),
+ (['what are drawings', 'can I take money from the shop', 'how should I pay myself'], "Drawings are money or goods the owner takes out. In a sole owner business they are not an expense: they reduce equity, not profit. Record goods taken home too, and plan a fixed amount for yourself. How it is taxed depends on your business form. " + 'Rules, rates and due dates are to be confirmed with NamRA and the relevant legal bodies, authorities and entities of Namibia.'),
+ (['what is a bank reconciliation', 'how do I reconcile the bank', 'wat is n bankversoening'], "A bank reconciliation ticks each bank statement line against a sale, payment or expense in Pesa. What is left over is missing, doubled or not yet cleared. Do it every month on the Reconciliation page before you file the month."),
+ (['what must I do at month end', 'what is month end', 'how do I close the month properly', 'maandeinde stappe'], "At month end: capture every sale and cash up every till, capture all expenses and supplier bills, reconcile the bank, count stock and record wastage, check customer balances, review the profit and loss, do VAT if registered, then file the month. Ask in the assistant: my month end checklist."),
+ (['what is equity', 'what is owners equity', 'wat is ekwiteit'], "Equity is assets less liabilities: what the business is worth to the owner on paper. It grows with money you put in and profit you keep, and shrinks with losses and drawings."),
+ (['what is shrinkage', 'what is stock loss'], "Shrinkage is stock that is gone without a sale: theft, damage, expiry or capture mistakes. It lowers gross profit, so a falling margin with steady prices often means shrinkage. Record wastage and count fast lines often."),
+]
 AF_CHAT = [('hallo', 'Hallo! Hoe kan ek vandag met die winkel help?'), ('dankie', 'Plesier!'), ('goeie more', 'Goeie more! Wat wil jy van die winkel weet?'), ('wie is jy', 'Ek is Blaze, gebou en ingestel deur Björn. Ek kan jou winkel se syfers in Pesa lees en verduidelik.'), ('wat kan jy doen', 'Ek kan jou verkope, voorraad, kliente, verskaffers en uitgawes in Pesa lees en verduidelik. Om iets te verander, tik dit in die assistent en Pesa vra jou om te bevestig.')]
 def howto_rows(n, rng=None):
     rng = rng or R; rows = []
@@ -347,6 +375,14 @@ def edit_rows(n, rng=None):
         q = ask(tpl.format(**f))
         if wants_act(q): continue                              # the app shows those the action list (an open draft), so they are not plain answers
         rows.append([{'role': 'user', 'content': q}, {'role': 'assistant', 'content': ans.format(**f)}])
+    return rows
+def acct_rows(n, rng=None):
+    rng = rng or R; rows = []
+    for _ in range(n * 3):
+        if len(rows) >= n: break
+        qs, ans = rng.choice(ACCT); q = ask(rng.choice(qs))
+        if wants_act(q): continue
+        rows.append([{'role': 'user', 'content': q.rstrip('?') + '?'}, {'role': 'assistant', 'content': ans}])
     return rows
 def af_chat_rows(n):
     return [[{'role': 'user', 'content': q if R.random() < .6 else q.capitalize()}, {'role': 'assistant', 'content': a}] for q, a in (R.choice(AF_CHAT) for _ in range(n))]
@@ -433,9 +469,9 @@ def main():
     extra = int(total_tool * 0.15)
     for turns in chat_rows(extra // 2) + refusal_rows(extra // 2) + injection_rows(max(20, total_tool // 60)) + two_tool_rows(max(30, total_tool // 30)): add(set_for(turns[0]['content']), turns)
     n_more = 0
-    for turns in howto_rows(max(60, total_tool // 25)) + edit_rows(max(40, total_tool // 40)) + af_chat_rows(25):
+    for turns in howto_rows(max(60, total_tool // 25)) + edit_rows(max(40, total_tool // 40)) + af_chat_rows(25) + acct_rows(max(70, total_tool // 20)):
         if add(set_for(turns[0]['content']), turns): n_more += 1
-    print('how to, edit and Afrikaans chat rows:', n_more)
+    print('how to, edit, Afrikaans chat and accounting rows:', n_more)
     # multi step action examples: find the customer, find the products, make the draft, then a short answer (about 300). Each uses the list the app would show for that question.
     n_act = 0
     for sc in act_seq.scenarios(random.Random(20261216), a.act_scale):
@@ -471,7 +507,7 @@ def main():
             t = build_one(n)
             held.append({'q': t[0]['content'], 'tool': t[1]['calls'][0]['name'], 'args': t[1]['calls'][0]['arguments'], 'biz': 'retail'})
     for q, ans in IDENT[:6]: held.append({'q': q, 'tool': None, 'args': None, 'biz': 'retail'})
-    for turns in howto_rows(8, R2) + edit_rows(6, R2): held.append({'q': turns[0]['content'], 'tool': None, 'args': None, 'biz': 'retail', 'kind': 'no_tool'})
+    for turns in howto_rows(8, R2) + edit_rows(6, R2) + acct_rows(8, R2): held.append({'q': turns[0]['content'], 'tool': None, 'args': None, 'biz': 'retail', 'kind': 'no_tool'})
     for sc in act_seq.scenarios(random.Random(88), 0.12):
         held.append({'q': sc['q'] + ('\n\n' + sc['hint'] if sc['hint'] else ''), 'kind': sc['kind'], 'tool': None, 'args': None, 'biz': 'retail', 'steps': sc['steps'], 'final': sc['final']})
     R = keep

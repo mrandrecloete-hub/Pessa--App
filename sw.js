@@ -5,8 +5,8 @@
 //
 // Bump CACHE whenever the shell changes so old installs pick up new
 // deploys immediately instead of serving one version stale.
-var CACHE = 'pesa-shell-v446';
-var APPJS = './app.js?v=2026.10.413';
+var CACHE = 'pesa-shell-v447';
+var APPJS = './app.js?v=2026.10.414';
 var SHELL = ['./index.html', APPJS, './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-512-maskable.png', './jspdf.umd.min.js', './lang_af.js', './lang_de.js', './assets/acct-header-art.webp', './assets/acct-tile-tb.webp', './assets/acct-tile-bs.webp', './assets/acct-tile-pl.webp', './assets/acct-tile-gl.webp', './assets/acct-tile-jr.webp', './assets/hr-clock.webp', './assets/hr-header-art.webp', './assets/hr-ico-card.webp', './assets/hr-ico-gift.webp', './assets/hr-ico-people.webp', './assets/hr-ico-spark.webp', './assets/hr-kpi-emp-l.webp', './assets/hr-kpi-emp-r.webp', './assets/hr-kpi-lv-l.webp', './assets/hr-kpi-lv-r.webp', './assets/hr-kpi-pa-l.webp', './assets/hr-kpi-pa-r.webp', './assets/hr-kpi-sh-l.webp', './assets/hr-kpi-sh-r.webp', './assets/hr-tool-add.webp', './assets/hr-tool-att.webp', './assets/hr-tool-dir.webp', './assets/hr-tool-lv.webp', './assets/hr-tool-pay.webp', './assets/hr-tool-perf.webp', './assets/hr-tool-rep.webp', './assets/hr-tool-set.webp', './assets/acct-header-city.webp',
   './fonts/Inter-Regular.ttf', './fonts/Inter-Bold.ttf', './fonts/Inter-Italic.ttf', './fonts/PlayfairDisplay-Bold.ttf',
   './fonts/Montserrat-Bold.ttf', './fonts/Lora-Regular.ttf', './fonts/Lora-Bold.ttf', './fonts/Lora-Italic.ttf', './fonts/PermanentMarker.woff2'];
