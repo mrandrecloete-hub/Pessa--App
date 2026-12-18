@@ -280,3 +280,25 @@ sdFxWire = (function(orig){ return function(ov){
     if(sh && sh._lcSig){ try{ var P = lcFinParts(); sh._lcSig = P.k + P.m + P.a; }catch(e){} }
   }); });
 }; })(sdFxWire);
+
+/* ambient life: every few seconds the lines on the open Finance, Accounting or HR page draw themselves again and the figures
+   breathe, so the graphs keep moving between records. Same gates as the rest (reduced motion, the switch, weak devices). */
+function lcAmbient(){
+  try{
+    if(!lcMotion() || document.hidden) return;
+    var sh = document.querySelector('.overlay .sheet'); if(!sh) return;
+    sh.querySelectorAll('[data-lcr]').forEach(function(el, i){
+      var w = lcNum(el, 'data-w'); if(!w) return;
+      lcAdd(1500, i * 90, function(e){ el.setAttribute('width', (w * e).toFixed(2)); });
+    });
+    sh.querySelectorAll('[data-lcf]').forEach(function(el){
+      lcAdd(450, 200 + lcNum(el, 'data-d') * 1.6, function(e){ el.style.opacity = e >= 1 ? '' : String(e); });
+    });
+    sh.querySelectorAll('.fx-kpis [data-lcn]').forEach(function(el){
+      var to = lcNum(el, 'data-v'), f = el.getAttribute('data-f') || 'i', txt = el.textContent;
+      if(!to) return;
+      lcAdd(1100, 0, function(e){ el.textContent = e >= 1 ? txt : lcFmt(to * (0.9 + 0.1 * e), f); });
+    });
+  }catch(e){}
+}
+setInterval(lcAmbient, 7000);

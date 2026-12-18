@@ -249,7 +249,9 @@ function sdHrChartHtml(n){
     if(pts.length <= 40) pts.forEach(function(r, i){ o += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(r[key]).toFixed(1) + '" r="3.6" fill="' + col + '" stroke="#FFFFFF" stroke-width="1"/>'; });
     return o;
   };
+  s += '<defs><clipPath id="hrClip"><rect data-lcr="h:hr:' + n + '" data-w="' + W + '" x="0" y="0" width="' + W + '" height="' + H + '"/></clipPath></defs><g clip-path="url(#hrClip)">';
   s += line('sales', '#3BF0A0', true); if(showW) s += line('wage', '#F2A93B', false);
+  s += '</g>';
   var step = pts.length > 14 ? Math.ceil(pts.length / 7) : 1;
   pts.forEach(function(r, i){ if(i % step && i !== pts.length - 1) return; var d = new Date(r.day + 'T12:00:00'), lb = n > 100 ? d.toLocaleDateString(uiLocale(), { month:'short' }) : n > 10 ? d.toLocaleDateString(uiLocale(), { day:'numeric', month:'short' }) : d.toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric' });
     s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#EAFBF3">' + esc(lb) + '</text>'; });
@@ -303,12 +305,13 @@ function sdHrNewHtml(ctx){
   return h;
 }
 function sdHrNewWire(ov, S){
+  try{ lcRun(ov); }catch(e){}
   var vd = ov.querySelector('#hrVd'), all = ov.querySelector('#hrAll');
   if(vd && all) vd.addEventListener('click', function(){ var open = all.hasAttribute('hidden'); if(open) all.removeAttribute('hidden'); else all.setAttribute('hidden', ''); vd.setAttribute('aria-expanded', open ? 'true' : 'false'); vd.textContent = tr(open ? 'Hide details' : 'View details'); });
   ov.querySelectorAll('[data-hrk]').forEach(function(b){ b.addEventListener('click', function(){ sdHrGo(b.getAttribute('data-hrk')); }); });
   ov.querySelectorAll('[data-hrgo]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-hrgo'); if(k === 'cal'){ closeModal(); openCalendarSheet(); } else sdHrGo(k); }); });
   var tabs = ov.querySelectorAll('#hrTabs button'), box = ov.querySelector('#hrChart');
-  tabs.forEach(function(b){ b.addEventListener('click', function(){ tabs.forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); if(box) box.innerHTML = sdHrChartHtml(+b.getAttribute('data-hrn')); }); });
+  tabs.forEach(function(b){ b.addEventListener('click', function(){ tabs.forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); if(box){ box.innerHTML = sdHrChartHtml(+b.getAttribute('data-hrn')); try{ lcRun(box); }catch(e){} } }); });
 }
 function sdHrGo(key){
   closeModal();
