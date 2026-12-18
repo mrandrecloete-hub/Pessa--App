@@ -20983,7 +20983,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.411';
+var APP_VERSION = '2026.10.412';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21301,6 +21301,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.412', items:[
+    'The HR tools tiles are cleaner: the pictures no longer show part of a label'
+  ] },
   { v:'2026.10.411', items:[
     'The HR dashboard is in the new look: a header picture, four picture tiles, a Needs attention banner, the payroll countdown with a clock, the labour cost and sales chart (7D, 30D, 90D, 1Y), a coming up list and coloured HR tools',
     'The Accounting header shows the city buildings again, from the latest design',
@@ -32055,7 +32058,7 @@ function sdHrStyle(){
     '.hr-cu .vc{border:1px solid rgba(150,255,214,.4);background:rgba(0,0,0,.3);color:#FFFFFF;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}' +
     '.hr-tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}@media (min-width:640px){.hr-tg{grid-template-columns:repeat(4,minmax(0,1fr));}}' +
     '.hr-tool{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;min-height:104px;padding:52px 10px 9px;border-radius:14px;border:1px solid rgba(255,255,255,.4);color:#FFFFFF;text-align:center;font:inherit;cursor:pointer;}' +
-    '.hr-tool::before{content:"";position:absolute;left:0;right:0;top:0;aspect-ratio:162/49;background-size:100% 100%;background-repeat:no-repeat;-webkit-mask-image:linear-gradient(180deg,#000 60%,transparent 100%);mask-image:linear-gradient(180deg,#000 60%,transparent 100%);pointer-events:none;}' +
+    '.hr-tool::before{content:"";position:absolute;left:0;right:0;top:0;aspect-ratio:162/42;background-size:100% 100%;background-repeat:no-repeat;-webkit-mask-image:linear-gradient(180deg,#000 55%,transparent 100%);mask-image:linear-gradient(180deg,#000 55%,transparent 100%);pointer-events:none;}' +
     '.hr-tool>*{position:relative;z-index:1;}.hr-tool b{font-size:13.5px;line-height:1.2;}.hr-tool span{font-size:11px;line-height:1.3;color:rgba(255,255,255,.88);margin-top:2px;}.hr-tool .ic{position:absolute;left:50%;top:10px;transform:translateX(-50%);color:#FFFFFF;}' +
     '.hr-hd .ac-back{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(124,240,196,.4);background:rgba(0,0,0,.35);color:#EAFBF3;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}.hr-hd h2{margin-top:10px;}' +
     '.hr-tool:hover,.hr-tool:focus-visible{border-color:#F2C25A;}.hr-card.hr-today .tillrow{border-color:rgba(150,255,214,.2);}';
