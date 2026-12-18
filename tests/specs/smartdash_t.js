@@ -18,9 +18,9 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await p.waitForTimeout(400);
   const hr = await p.evaluate(() => { const T = window.__t; document.querySelectorAll('.overlay').forEach(o => o.remove()); T.openHrDept();
     const s = document.querySelector('.overlay .sheet'); return { text: s.innerText, sd: s.querySelectorAll('[data-sdhr]').length }; });
-  ck('HR dashboard shows Needs attention first', /Needs attention/.test(hr.text) && hr.text.indexOf('Needs attention') < hr.text.indexOf('Today'), hr.text.slice(0, 300));
+  ck('HR dashboard shows Needs attention first', /Needs attention/i.test(hr.text) && hr.text.toLowerCase().indexOf('needs attention') < hr.text.toLowerCase().indexOf('coming up'), hr.text.slice(0, 300));
   ck('HR dashboard lists leave, late and probation', /Leave waiting for a decision/.test(hr.text) && /Probation review due/.test(hr.text) && /Contract ends within 30 days/.test(hr.text), hr.text.slice(0, 800));
-  ck('HR dashboard has the payroll countdown, labour and coming up', /Payroll countdown/.test(hr.text) && /Labour cost and sales/.test(hr.text) && /Coming up, next 14 days/.test(hr.text), hr.text.slice(0, 1200));
+  ck('HR dashboard has the payroll countdown, labour and coming up', /Payroll countdown/i.test(hr.text) && /Labour cost and sales/i.test(hr.text) && /Coming up, next 14 days/i.test(hr.text), hr.text.slice(0, 1200));
   ck('each item has a button', hr.sd >= 3, hr.sd);
   let n = errs.length;
   await p.click('[data-sdhr="0"]'); await p.waitForTimeout(500);

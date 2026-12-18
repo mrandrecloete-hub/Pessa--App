@@ -84,7 +84,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('approved leave shows on the calendar and in who is off', lv.calendar && lv.onLeave === 1, lv);
   // ---- HR pages and profile
   await p.evaluate(() => window.__t.openHrDept()); await p.waitForSelector('[data-hd="leave"]');
-  ck('the HR page shows the staff figures and the tools', /HR dashboard/.test(await p.innerText('.sheet')) && (await p.$$('[data-hd]')).length >= 8);
+  ck('the HR page shows the staff figures and the tools', /HR dashboard/i.test(await p.innerText('.sheet')) && (await p.$$('[data-hd]')).length >= 8);
   await p.click('[data-hd="emp"]'); await p.waitForSelector('[data-eu="u2"]'); await p.click('[data-eu="u2"]'); await p.waitForSelector('#epSave');
   await p.fill('#epTitle', 'Head cashier'); await p.fill('#epStart', '2025-03-01'); await p.fill('#epPhone', '0811110000'); await p.fill('#epAnn', '18'); await p.click('#epSave'); await p.waitForTimeout(400);
   const u2 = await p.evaluate(() => { const u = window.__t.State.users.find(x => x.id === 'u2'); return { t: u.jobTitle, hr: u.hr, ent: window.__t.dpEntitlement(u, 'annual') }; });

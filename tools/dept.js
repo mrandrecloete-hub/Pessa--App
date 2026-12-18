@@ -283,7 +283,12 @@ function openHrDept(){
   var shift = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; });
   var names = function(list){ return list.map(function(l){ var u = dpUser(l.userId); return (u && u.name) || l.userName || ''; }).filter(Boolean).join(', ') || tr('Nobody'); };
   var SM = sdHrDashHtml();
-  var html = '<div class="sheet-head"><h2>' + tr('HR dashboard') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
+  var newLook = typeof sdHrNewHtml === 'function', nh = '';   // 2026.10.411: the HR dashboard in the new look; the page below it is the fallback
+  if(newLook){ try{ nh = sdHrNewHtml({ SM:SM, staff:staff.length, on:on, onLeave:onLeave.length, pend:pend.length, tools:tools, shift:shift, onLeaveList:onLeave, pendList:pend, names:names }); }catch(e){ newLook = false; } }
+  var legal = '<div class="banner" style="display:block;">' + tr('Personal data, leave days and how long records are kept are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="hdClose" type="button">' + tr('Close') + '</button></div>';
+  var html = newLook ? nh + legal :
+    '<div class="sheet-head"><h2>' + tr('HR dashboard') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
     SM.html +
     '<div class="section-title">' + tr('Today') + '</div><div class="tillcard"><div class="tillrow"><span class="l">' + tr('On shift now') + '</span><span class="v">' + esc(names(shift)) + '</span></div>' +
       '<div class="tillrow"><span class="l">' + tr('On leave today') + '</span><span class="v">' + esc(names(onLeave)) + '</span></div>' +
@@ -293,6 +298,7 @@ function openHrDept(){
     '<div class="banner" style="display:block;">' + tr('Personal data, leave days and how long records are kept are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="hdClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html); dpDash(ov); sdHrWire(ov, SM);
+  if(newLook){ try{ sdHrNewWire(ov, SM); }catch(e){} var hb = ov.querySelector('#hdBack'); if(hb) hb.addEventListener('click', closeModal); }
   ov.querySelector('#hdClose').addEventListener('click', closeModal);
   ov.querySelectorAll('[data-hd]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-hd'); closeModal();
     if(k === 'onb') openStaffSheet(null); else if(k === 'emp') openEmployeesSheet(); else if(k === 'leave') openLeaveSheet(); else if(k === 'att') openAttendanceSheet(); else if(k === 'pay') openPayrollSheet(); else if(k === 'perf') openStaffPerfSheet();
