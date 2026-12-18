@@ -20983,7 +20983,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.409';
+var APP_VERSION = '2026.10.410';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21301,6 +21301,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.410', items:[
+    'The Finance dashboard header now shows the calculator, gold coins and rising chart picture, like Accounting'
+  ] },
   { v:'2026.10.409', items:[
     'The Accounting dashboard header now shows the calculator, gold coins and rising chart picture from the design'
   ] },
@@ -32130,6 +32133,7 @@ function sdFxStyle(){
     '.fx-head{position:relative;overflow:hidden;border-radius:22px;min-height:150px;padding:14px 16px 18px;margin:0 0 12px;border:1px solid rgba(120,255,200,.22);background:linear-gradient(120deg,rgba(6,48,34,.95) 0%,rgba(6,48,34,.75) 45%,rgba(10,60,40,.2) 100%);box-shadow:0 0 26px -6px rgba(40,230,150,.35);}' +
     '.fx-sky{position:absolute;right:0;bottom:0;height:100%;width:68%;max-width:560px;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 38%);mask-image:linear-gradient(to right,transparent 0%,#000 38%);pointer-events:none;}' +
     '.fx-head>*:not(.fx-sky){position:relative;}' +
+    '.fx-head>.fx-art{position:absolute;right:0;top:0;height:100%;width:70%;object-fit:cover;object-position:right bottom;-webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.55) 22%,#000 45%,#000 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 26%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.55) 22%,#000 45%,#000 96%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 26%);mask-composite:intersect;pointer-events:none;z-index:0;}.fx-head h2,.fx-head .fx-tag{position:relative;z-index:1;text-shadow:0 2px 10px rgba(0,0,0,.7);}' +
     '.fx-head h2{margin:14px 0 2px;font-size:30px;line-height:1.1;font-weight:800;color:#FFFFFF;letter-spacing:-.01em;}.fx-head h2 span{color:#F2C25A;}' +
     '.fx-head .fx-tag{font-style:italic;color:#D7F5E7;font-size:15px;}' +
     S + ' .dp-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:none;border:0;padding:0;}' +
@@ -32259,7 +32263,8 @@ function sdFxChange(a, b, goodUp){
 }
 function sdFxHeadHtml(){
   sdFxStyle();
-  return '<div class="fx-head">' + sdFxSkyline() +
+  return '<div class="fx-head"><img class="fx-art" src="assets/acct-header-art.webp" alt="" draggable="false">' +   // 2026.10.410: same calculator, coins and chart picture as the Accounting header (sdFxSkyline stays for a switch back)
+    '' +
     '<h2>' + tr('Finance') + ' <span>' + tr('dashboard') + '</span></h2><div class="fx-tag">' + esc(tr('Your Mula, Your Pride')) + '</div></div>';
 }
 /* the Needs attention banner; each line keeps its own button, wired by sdFinWire */
