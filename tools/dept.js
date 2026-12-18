@@ -128,23 +128,19 @@ function openFinanceDept(){
   if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), bm = todayKey().slice(0, 7), over = dpBudgetRows(bm).filter(function(r){ return r.over; });
   var seg = [['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Dates']];
-  var SM = sdFinDashHtml();
-  var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' + dpSwitch('fin') + SM.html +
-    '<div class="field"><label>' + tr('Period') + '</label><select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select></div>' +
-    (DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
-    '<div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</div>' +
-    '<div class="stats">' + dpStat('Sales', fmtMoney(f.revenue)) + dpStat('Cost of sales', fmtMoney(f.cost)) + dpStat('Gross profit', fmtMoney(f.gross)) + dpStat('Expenses', fmtMoney(f.expenses)) +
-      dpStat('Net profit', fmtMoney(f.net), f.net >= 0 ? 'var(--success)' : 'var(--danger)') + dpStat('Margin', f.margin + '%') + '</div>' +
-    '<div class="section-title">' + tr('Money position') + '</div><div class="stats">' + dpStat('Cash sales', fmtMoney(f.by.cash)) + dpStat('Card sales', fmtMoney(f.by.card)) + dpStat('Mobile wallet sales', fmtMoney(f.by.wallet)) + dpStat('Credit sales', fmtMoney(f.by.credit)) +
-      dpStat('Customers owe you', fmtMoney(f.receivables), f.receivables > 0 ? 'var(--danger)' : '') + dpStat('You owe suppliers', fmtMoney(f.payables), f.payables > 0 ? 'var(--danger)' : '') + '</div>' +
+  var SM = sdFinDashHtml(), fp = sdFxPrev(p), prev = dpFinSummary(fp.from, fp.to);
+  var html = sdFxHeadHtml() + dpSwitch('fin') + SM.html +
+    sdFxPeriodHtml('<select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select>', p, fp,
+      DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
+    sdFxKpisHtml(f, prev, sdFxSeries(p.from, p.to)) + sdFxMoneyHtml(f) +
     (over.length ? '<div class="banner" style="display:block;">' + esc(over.length + ' ' + tr('budget lines are over budget this month') + ': ' + over.slice(0, 3).map(function(r){ return r.cat; }).join(', ')) + '</div>' : '') +
-    dpWeekChart() + SM.after +
+    sdFxActHtml() + SM.after +
     '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
        ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']]) +
     (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="fdCsv" type="button">' + tr('Download this summary as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="fdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html); dpDash(ov); dpSwitchWire(ov, 'fin'); sdFinWire(ov, SM);
+  var ov = openSheet(html); dpDash(ov); var fsh = ov.querySelector('.sheet'); if(fsh) fsh.classList.add('fx-dash'); dpSwitchWire(ov, 'fin'); sdFinWire(ov, SM); sdFxWire(ov);
   ov.querySelector('#fdClose').addEventListener('click', closeModal);
   ov.querySelector('#fdPeriod').addEventListener('change', function(){ DP.period = this.value; closeModal(); openFinanceDept(); });
   var fr = ov.querySelector('#fdFrom'), tt = ov.querySelector('#fdTo');

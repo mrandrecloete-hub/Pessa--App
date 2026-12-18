@@ -278,7 +278,7 @@ function sdCashFill(ov){
 }
 function sdFinDashHtml(){
   var items = sdFinAttention();
-  return { html:sdBoxHtml('Needs attention', items, 'data-sdfin', 'Nothing in your money needs you right now.'), after:sdTrendHtml(sdTrend()) + sdRowsHtml('Coming up, next 14 days', sdFinComing(), 'No due dates in the next 14 days.'), items:items };
+  return { html:sdFxAttHtml(items), after:sdTrendHtml(sdTrend()) + sdRowsHtml('Coming up, next 14 days', sdFinComing(), 'No due dates in the next 14 days.'), items:items };
 }
 function sdFinGo(key){
   if(key === 'acct'){ closeModal(); openAccountantSheet(); return; }
@@ -288,6 +288,228 @@ function sdFinGo(key){
 function sdFinWire(ov, S){
   ov.querySelectorAll('[data-sdfin]').forEach(function(b){ b.addEventListener('click', function(){ var x = S.items[+b.getAttribute('data-sdfin')]; if(x) sdFinGo(x.go); }); });
   sdCashFill(ov);
+}
+/* ================================ FINANCE LOOK (2026-12-18) ================================
+ * The owner's mockup look for the Finance dashboard: deep green with a soft glow, a header with a drawn Windhoek style skyline
+ * at sunset, a Needs attention banner, the period card, coloured figure tiles, the money position tiles and a 7, 30 or 90 day
+ * activity chart. Everything is still. Glows are plain gradients and shadows, so the simple look (html.lite) keeps it all.
+ * Every figure comes from the shop's records. The arrows on the tiles are the real change against the period before
+ * (same number of days), and the small lines inside the tiles are the real figures day by day (month by month for long periods). */
+function sdFxStyle(){
+  if(document.getElementById('sdFxCss')) return;
+  var c = document.createElement('style'); c.id = 'sdFxCss';
+  var S = '#modalRoot .overlay .sheet.fx-dash.fx-dash';
+  c.textContent =
+    S + '{background:radial-gradient(60% 30% at 88% 0%,rgba(38,214,140,.34),rgba(38,214,140,0) 70%),radial-gradient(55% 28% at 0% 55%,rgba(20,170,110,.16),rgba(20,170,110,0) 70%),radial-gradient(70% 26% at 100% 100%,rgba(40,220,150,.2),rgba(40,220,150,0) 70%),linear-gradient(170deg,#04281C 0%,#02150F 55%,#03201A 100%) !important;}' +
+    S + '::before{opacity:0 !important;}' +
+    '.fx-head{position:relative;overflow:hidden;border-radius:22px;min-height:150px;padding:14px 16px 18px;margin:0 0 12px;border:1px solid rgba(120,255,200,.22);background:linear-gradient(120deg,rgba(6,48,34,.95) 0%,rgba(6,48,34,.75) 45%,rgba(10,60,40,.2) 100%);box-shadow:0 0 26px -6px rgba(40,230,150,.35);}' +
+    '.fx-sky{position:absolute;right:0;bottom:0;height:100%;width:68%;max-width:560px;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 38%);mask-image:linear-gradient(to right,transparent 0%,#000 38%);pointer-events:none;}' +
+    '.fx-head>*:not(.fx-sky){position:relative;}' +
+    '.fx-head h2{margin:14px 0 2px;font-size:30px;line-height:1.1;font-weight:800;color:#FFFFFF;letter-spacing:-.01em;}.fx-head h2 span{color:#F2C25A;}' +
+    '.fx-head .fx-tag{font-style:italic;color:#D7F5E7;font-size:15px;}' +
+    S + ' .dp-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:none;border:0;padding:0;}' +
+    S + ' .dp-switch .segbtn{border-radius:999px;padding:12px 10px;font-weight:700;font-size:15px;border:1px solid rgba(150,255,214,.28);background:rgba(4,40,28,.8);color:#EAFBF3;}' +
+    S + ' .dp-switch .segbtn.active{background:linear-gradient(180deg,#3BE58F,#12A35C 70%,#0B7A45);color:#022015;border-color:rgba(190,255,215,.8);box-shadow:0 0 18px rgba(60,230,140,.45);}' +
+    '.fx-att{display:flex;gap:12px;align-items:flex-start;border-radius:18px;padding:14px;margin:0 0 12px;border:1px solid rgba(255,206,90,.75);background:linear-gradient(95deg,rgba(150,98,6,.6) 0%,rgba(70,62,10,.55) 50%,rgba(18,60,34,.6) 100%);box-shadow:0 0 22px -4px rgba(245,183,44,.45);}' +
+    '.fx-att.ok{border-color:rgba(120,240,170,.6);background:linear-gradient(95deg,rgba(14,110,62,.55),rgba(10,60,40,.55));box-shadow:0 0 22px -4px rgba(60,230,140,.35);}' +
+    '.fx-att .ic{flex:0 0 44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#FFE08A,#E8A21E 70%);color:#3A2400;box-shadow:0 0 14px rgba(245,183,44,.55);}' +
+    '.fx-att.ok .ic{background:radial-gradient(circle at 35% 30%,#9FFFCB,#22B86A 70%);color:#03301A;box-shadow:0 0 14px rgba(60,230,140,.5);}' +
+    '.fx-att .bd{flex:1;min-width:0;}.fx-att .tt{font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#FFD36A;font-size:15px;}.fx-att.ok .tt{color:#9FFFCB;}' +
+    '.fx-att .one{font-style:italic;color:#FFF7E3;margin-top:2px;font-size:14px;}' +
+    '.fx-att .it{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,220,140,.25);}.fx-att .it:first-of-type{border-top:0;}' +
+    '.fx-att .it .tx{flex:1;font-size:13.5px;color:#FFF7E3;line-height:1.35;}.fx-att .it .tx small{display:block;color:#F3E3BC;font-size:12px;margin-top:2px;}' +
+    '.fx-att .it .dot{flex:0 0 10px;height:10px;border-radius:50%;}' +
+    '.fx-att .it button{flex:0 0 auto;border:1px solid #F2C25A;background:rgba(60,40,0,.55);color:#FFE6A6;border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}' +
+    '.fx-card{border-radius:18px;padding:12px 14px;margin:0 0 12px;border:1px solid rgba(120,255,200,.24);background:linear-gradient(165deg,rgba(20,90,64,.45),rgba(4,36,26,.75));box-shadow:0 0 20px -8px rgba(40,230,150,.4);}' +
+    '.fx-per{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}.fx-per .ic{color:#EAFBF3;flex:0 0 auto;}' +
+    '.fx-per .f{flex:1 1 140px;min-width:0;}.fx-per .f label{display:block;font-size:12.5px;color:#CDEFE0;margin:0 0 2px;}' +
+    '.fx-per select{width:100%;background:rgba(0,0,0,.25);color:#FFFFFF;border:1px solid rgba(150,255,214,.3);border-radius:10px;padding:7px 10px;font:inherit;font-weight:600;}' +
+    '.fx-per .rng{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(150,255,214,.3);border-radius:999px;padding:6px 12px;font-size:13px;color:#EAFBF3;background:rgba(0,0,0,.22);white-space:nowrap;}' +
+    '.fx-per .cmp{flex:1 1 100%;font-size:12px;color:#B9DCCB;}' +
+    '.fx-kpis,.fx-mon{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px;}' +
+    '@media (min-width:900px){.fx-kpis,.fx-mon{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}}' +
+    '.fx-k{position:relative;overflow:hidden;border-radius:16px;padding:12px 12px 12px;min-height:104px;color:#FFFFFF;border:1px solid rgba(255,255,255,.4);}' +
+    '.fx-k .top{display:flex;gap:10px;align-items:flex-start;position:relative;}.fx-k .ic{flex:0 0 auto;opacity:.95;}' +
+    '.fx-k .lb{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.92;}' +
+    '.fx-k .v{font-size:21px;font-weight:800;line-height:1.15;margin-top:2px;word-break:break-word;}' +
+    '@media (min-width:900px){.fx-k .v{font-size:24px;}}' +
+    '.fx-k .ch{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.28);}' +
+    '.fx-k .ch.up{color:#A6FFCB;}.fx-k .ch.down{color:#FFC4CC;}.fx-k .ch.flat{color:#EAF3EE;}' +
+    '.fx-k svg.sp{position:absolute;right:0;bottom:0;width:62%;height:48%;opacity:.5;pointer-events:none;}' +
+    '.fx-g{background:linear-gradient(150deg,#22C77B 0%,#0D7347 55%,#06492E 100%);box-shadow:0 0 18px -2px rgba(40,220,140,.45);border-color:rgba(150,255,200,.65);}' +
+    '.fx-b{background:linear-gradient(150deg,#3A86FF 0%,#1046B5 55%,#0A2C78 100%);box-shadow:0 0 18px -2px rgba(70,140,255,.45);border-color:rgba(160,200,255,.7);}' +
+    '.fx-y{background:linear-gradient(150deg,#F7BE34 0%,#B97A08 55%,#7A4D05 100%);box-shadow:0 0 18px -2px rgba(245,183,44,.45);border-color:rgba(255,225,150,.75);}' +
+    '.fx-r{background:linear-gradient(150deg,#FF5A78 0%,#B5163E 55%,#6E0A24 100%);box-shadow:0 0 18px -2px rgba(255,80,110,.45);border-color:rgba(255,170,185,.7);}' +
+    '.fx-ring{flex:0 0 46px;height:46px;border-radius:50%;position:relative;}.fx-ring::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#1046B5;}' +
+    '.fx-sec{display:flex;align-items:center;gap:10px;margin:0 0 10px;}.fx-sec .ic{color:#F2C25A;flex:0 0 auto;}.fx-sec .t{flex:1;min-width:0;}' +
+    '.fx-sec b{display:block;font-size:17px;color:#FFFFFF;}.fx-sec i{display:block;font-size:12.5px;color:#CDEFE0;}' +
+    '.fx-pill{border:1px solid rgba(150,255,214,.45);background:rgba(10,90,60,.6);color:#EAFBF3;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;}' +
+    '.fx-m{display:flex;gap:10px;align-items:center;position:relative;overflow:hidden;border-radius:14px;padding:11px 12px;color:#FFFFFF;border:1px solid rgba(255,255,255,.35);min-height:62px;}' +
+    '.fx-m .lb{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.92;}.fx-m .v{font-size:17px;font-weight:800;}' +
+    '.fx-tabs{display:inline-flex;gap:4px;padding:3px;border-radius:999px;border:1px solid rgba(150,255,214,.3);background:rgba(0,0,0,.25);}' +
+    '.fx-tabs button{border:0;background:none;color:#CDEFE0;font:inherit;font-weight:700;font-size:13px;padding:5px 14px;border-radius:999px;cursor:pointer;}' +
+    '.fx-tabs button.on{background:linear-gradient(180deg,#3BE58F,#12A35C);color:#022015;box-shadow:0 0 12px rgba(60,230,140,.5);}' +
+    '.fx-plot{position:relative;height:170px;margin:6px 4px 0 44px;border-left:1px solid rgba(150,255,214,.2);border-bottom:1px solid rgba(150,255,214,.2);}' +
+    '.fx-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}' +
+    '.fx-plot .gl{position:absolute;left:0;right:0;border-top:1px dashed rgba(150,255,214,.14);}' +
+    '.fx-plot .yl{position:absolute;left:-44px;width:40px;text-align:right;font-size:11px;color:#B9DCCB;transform:translateY(-50%);}' +
+    '.fx-plot .pt{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#3BF0A0;box-shadow:0 0 8px rgba(60,240,160,.8);}' +
+    '.fx-plot .pt.pk{background:#F2C25A;box-shadow:0 0 10px rgba(242,194,90,.9);width:11px;height:11px;margin:-5.5px 0 0 -5.5px;}' +
+    '.fx-plot .bub{position:absolute;transform:translate(-50%,-100%);margin-top:-12px;white-space:nowrap;font-size:12.5px;font-weight:800;color:#FFF3D0;background:rgba(40,30,0,.85);border:1px solid #F2C25A;border-radius:999px;padding:3px 10px;}' +
+    '.fx-plot .none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#B9DCCB;font-size:13px;}' +
+    '.fx-xl{position:relative;height:18px;margin:4px 4px 0 44px;}.fx-xl span{position:absolute;top:0;font-size:11px;color:#CDEFE0;white-space:nowrap;transform:translateX(-50%);}' +
+    '.fx-xl span.f{transform:none;}.fx-xl span.l{transform:translateX(-100%);}' +
+    '.fx-leg{font-size:12px;color:#B9DCCB;margin-top:8px;}.fx-leg b{color:#EAFBF3;}';
+  document.head.appendChild(c);
+}
+var SD_FX_ICON = {
+  back:'<path d="M15 5l-7 7 7 7"/>',
+  bag:'<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>',
+  tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  trend:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  wallet:'<path d="M3 7h15a3 3 0 0 1 3 3v9H3z"/><path d="M3 7l12-4v4"/><path d="M16 13h2"/>',
+  moneybag:'<path d="M9 3h6l-2 4h-2z"/><path d="M7.5 9c-4 4.5-3 12 4.5 12s8.5-7.5 4.5-12z"/><path d="M14 12.5c-.5-.8-3.8-1-3.8.6 0 1.8 4 1 4 2.8 0 1.6-3.4 1.5-4.2.6M12 11v1M12 18v1"/>',
+  coins:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+  cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9v.01M18 15v.01"/>',
+  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
+  phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  credit:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 9h20M2 12h20"/><path d="M15 16h3"/>',
+  people:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.2c2.6.2 4.5 1.9 4.5 4.8"/>',
+  personplus:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.8 3.1-6 7-6s7 2.2 7 6"/><path d="M19 8v6M16 11h6"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h.01M12 14h.01M16.5 14h.01M7.5 17.5h.01M12 17.5h.01"/>',
+  bars:'<path d="M5 20v-7M12 20V5M19 20v-10" stroke-width="3.2"/>',
+  alert:'<path d="M12 6v8" stroke-width="3"/><path d="M12 18v.5" stroke-width="3.2"/>',
+  ok:'<path d="M6 12.5l4 4 8-9" stroke-width="3"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'
+};
+function sdFxIcon(k, size){ return '<svg class="ic" width="' + (size || 26) + '" height="' + (size || 26) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SD_FX_ICON[k] + '</svg>'; }
+/* an original drawing: a hill with a radio tower, a church spire, town blocks and trees against a sunset; not taken from any photo */
+function sdFxSkyline(){
+  var b = '', win = '', x, i;
+  var blocks = [[150,118,26,42],[180,104,20,56],[204,124,30,36],[238,96,18,64],[262,112,28,48],[296,120,22,40],[322,100,24,60],[350,116,30,44],[384,108,16,52]];
+  blocks.forEach(function(r){ b += '<rect x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" fill="#0C3325"/>';
+    for(var yy = r[1] + 6; yy < 152; yy += 9) for(x = r[0] + 4; x < r[0] + r[2] - 4; x += 7) if(((x * 7 + yy * 3) % 5) < 3) win += '<rect x="' + x + '" y="' + yy + '" width="3" height="4" fill="#FFC96B" opacity=".75"/>'; });
+  var trees = ''; for(i = 0; i < 14; i++) trees += '<circle cx="' + (140 + i * 19) + '" cy="' + (156 - (i % 3) * 3) + '" r="' + (9 + (i % 4)) + '" fill="#0E4A31"/>';
+  return '<svg class="fx-sky" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs>' +
+    '<linearGradient id="fxSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3A2B" stop-opacity="0"/><stop offset=".42" stop-color="#3E5A2A" stop-opacity=".55"/><stop offset=".72" stop-color="#E08A2E"/><stop offset="1" stop-color="#F7C25C"/></linearGradient>' +
+    '<radialGradient id="fxGlow" cx=".72" cy=".62" r=".35"><stop offset="0" stop-color="#FFE3A0" stop-opacity=".9"/><stop offset="1" stop-color="#FFE3A0" stop-opacity="0"/></radialGradient></defs>' +
+    '<rect width="400" height="160" fill="url(#fxSun)"/><rect width="400" height="160" fill="url(#fxGlow)"/><circle cx="292" cy="96" r="16" fill="#FFE7A8" opacity=".9"/>' +
+    '<path d="M150 160 C190 120 230 96 268 78 C285 70 300 70 318 80 C345 95 372 104 400 100 L400 160 Z" fill="#0A2A1E"/>' +
+    '<path d="M288 74V30M285 74h6M284 46h8M286 38h4" stroke="#0A2A1E" stroke-width="3"/><ellipse cx="288" cy="42" rx="5" ry="3.2" fill="#0A2A1E"/><path d="M288 30V14" stroke="#0A2A1E" stroke-width="1.4"/><circle cx="288" cy="13" r="1.6" fill="#FF6B5A"/>' +
+    '<path d="M214 124V84l5-14 5 14v40z" fill="#0C3325"/><path d="M219 64v8" stroke="#0C3325" stroke-width="1.6"/>' +
+    b + win + trees + '</svg>';
+}
+/* the period before, of the same length, used for the arrows on the tiles */
+function sdFxPrev(p){
+  var key = DP.period, m = { month:1, quarter:3, year:12 }[key], pf, pt;
+  if(key === 'lastmonth'){ pf = dpAddMonths(p.from, -1); pt = dpMonthEnd(pf); }
+  else if(m){ pf = dpAddMonths(p.from, -m); pt = btAddDays(pf, btDiffDays(p.from, p.to)); var lim = btAddDays(p.from, -1); if(pt > lim) pt = lim; }
+  else { pt = btAddDays(p.from, -1); pf = btAddDays(pt, -btDiffDays(p.from, p.to)); }
+  return { from:pf, to:pt };
+}
+/* the period's figures day by day (month by month past two months), for the small lines in the tiles */
+function sdFxSeries(from, to){
+  var n = btDiffDays(from, to) + 1, monthly = n > 62, keys = [], at = {}, d = from, i = 0;
+  var kf = function(k){ return monthly ? k.slice(0, 7) : k; };
+  while(d <= to && i < 800){ var k = kf(d); if(!at.hasOwnProperty(k)){ at[k] = keys.length; keys.push({ rev:0, cost:0, exp:0 }); } d = btAddDays(d, 1); i++; }
+  btSalesBetween(from, to).forEach(function(s){ var j = at[kf(todayKey(new Date(s.createdAt)))]; if(j != null){ keys[j].rev += Number(s.total) || 0; keys[j].cost += Number(s.cost) || 0; } });
+  btExpensesBetween(from, to).forEach(function(e){ var j = at[kf(todayKey(new Date(e.createdAt)))]; if(j != null) keys[j].exp += Number(e.amount) || 0; });
+  return keys;
+}
+function sdFxSpark(vals){
+  if(vals.length < 2 || !vals.some(function(v){ return v; })) return '';
+  var mx = Math.max.apply(null, vals), mn = Math.min.apply(null, vals.concat([0])), span = (mx - mn) || 1;
+  var pts = vals.map(function(v, i){ return (i * 100 / (vals.length - 1)).toFixed(1) + ',' + (96 - (v - mn) * 86 / span).toFixed(1); });
+  return '<svg class="sp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0,100 L' + pts.join(' L') + ' L100,100 Z" fill="rgba(255,255,255,.28)"/>' +
+    '<path d="M' + pts.join(' L') + '" fill="none" stroke="#FFFFFF" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+}
+/* the real change against the period before; up is good for sales and profit, not for costs */
+function sdFxChange(a, b, goodUp){
+  var p = sdPct(a, b);
+  if(p == null) return a === b ? '<span class="ch flat">→ 0%</span>' : '<span class="ch flat">' + esc(tr('none before')) + '</span>';
+  if(p === 0) return '<span class="ch flat">→ 0%</span>';
+  return '<span class="ch ' + ((p > 0) === goodUp ? 'up' : 'down') + '">' + (p > 0 ? '↑ +' : '↓ ') + p + '%</span>';
+}
+function sdFxHeadHtml(){
+  sdFxStyle();
+  return '<div class="fx-head">' + sdFxSkyline() +
+    '<h2>' + tr('Finance') + ' <span>' + tr('dashboard') + '</span></h2><div class="fx-tag">' + esc(tr('Your Mula, Your Pride')) + '</div></div>';
+}
+/* the Needs attention banner; each line keeps its own button, wired by sdFinWire */
+function sdFxAttHtml(items){
+  if(!items.length) return '<div class="fx-att ok"><div class="ic">' + sdFxIcon('ok', 24) + '</div><div class="bd"><div class="tt">' + tr('Needs attention') + '</div><div class="one">' + esc(tr('Nothing in your money needs you right now.')) + '</div></div></div>';
+  return '<div class="fx-att"><div class="ic">' + sdFxIcon('alert', 24) + '</div><div class="bd"><div class="tt">' + tr('Needs attention') + ' (' + items.length + ')</div>' + items.map(function(x, i){
+    return '<div class="it"><span class="dot" style="background:' + SD_COL[x.level] + ';"></span><div class="tx">' + esc(tr(x.text)) + (x.sub ? '<small>' + esc(tr(x.sub)) + '</small>' : '') + '</div>' +
+      (x.go ? '<button type="button" data-sdfin="' + i + '">' + esc(tr(x.label || 'Fix')) + ' →</button>' : '') + '</div>';
+  }).join('') + '</div></div>';
+}
+function sdFxPeriodHtml(selectHtml, p, prev, customHtml){
+  return '<div class="fx-card fx-per">' + sdFxIcon('cal', 30) + '<div class="f"><label for="fdPeriod">' + tr('Period') + '</label>' + selectHtml + '</div>' +
+    '<span class="rng">' + sdFxIcon('cal', 16) + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</span>' +
+    '<div class="cmp">' + esc(tr('Arrows compare with') + ' ' + prev.from + ' ' + tr('to') + ' ' + prev.to + '.') + '</div></div>' + (customHtml || '');
+}
+function sdFxKpisHtml(f, fp, ser){
+  var col = function(fn){ return ser.map(fn); };
+  var k = function(cls, ic, lbl, val, ch, sp){ return '<div class="fx-k ' + cls + '">' + sp + '<div class="top">' + sdFxIcon(ic, 30) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num">' + val + '</div>' + ch + '</div></div></div>'; };
+  var m = Math.max(0, Math.min(100, f.margin)), mp = fp.revenue > 0 ? Math.round((f.margin - fp.margin) * 10) / 10 : null;
+  var mch = mp == null ? '<span class="ch flat">' + esc(tr('none before')) + '</span>' : mp === 0 ? '<span class="ch flat">→ 0 ' + tr('points') + '</span>' : '<span class="ch ' + (mp > 0 ? 'up' : 'down') + '">' + (mp > 0 ? '↑ +' : '↓ ') + mp + ' ' + tr('points') + '</span>';
+  var marginSer = col(function(x){ return x.rev ? (x.rev - x.cost - x.exp) * 100 / x.rev : 0; });
+  return '<div class="fx-kpis">' +
+    k('fx-g', 'bag', 'Sales', fmtMoney(f.revenue), sdFxChange(f.revenue, fp.revenue, true), sdFxSpark(col(function(x){ return x.rev; }))) +
+    k('fx-b', 'tag', 'Cost of sales', fmtMoney(f.cost), sdFxChange(f.cost, fp.cost, false), sdFxSpark(col(function(x){ return x.cost; }))) +
+    k('fx-y', 'trend', 'Gross profit', fmtMoney(f.gross), sdFxChange(f.gross, fp.gross, true), sdFxSpark(col(function(x){ return x.rev - x.cost; }))) +
+    k('fx-r', 'wallet', 'Expenses', fmtMoney(f.expenses), sdFxChange(f.expenses, fp.expenses, false), sdFxSpark(col(function(x){ return x.exp; }))) +
+    k('fx-g', 'moneybag', 'Net profit', fmtMoney(f.net), sdFxChange(f.net, fp.net, true), sdFxSpark(col(function(x){ return x.rev - x.cost - x.exp; }))) +
+    '<div class="fx-k fx-b">' + sdFxSpark(marginSer) + '<div class="top"><div class="fx-ring" style="background:conic-gradient(#3BF0B0 ' + m + '%,rgba(255,255,255,.18) 0);"></div><div><div class="lb">' + tr('Margin') + '</div><div class="v num">' + f.margin + '%</div>' + mch + '</div></div></div>' +
+    '</div>';
+}
+function sdFxMoneyHtml(f){
+  var t = function(cls, ic, lbl, val){ return '<div class="fx-m ' + cls + '">' + sdFxIcon(ic, 28) + '<div><div class="lb">' + tr(lbl) + '</div><div class="v num">' + fmtMoney(val) + '</div></div></div>'; };
+  return '<div class="fx-card"><div class="fx-sec">' + sdFxIcon('coins', 30) + '<div class="t"><b>' + tr('Money position') + '</b><i>' + tr('How you were paid in this period, and who owes what today') + '</i></div>' +
+    '<button class="fx-pill" type="button" id="fdCashFlow">' + tr('Cash flow') + ' →</button></div><div class="fx-mon" style="margin:0;">' +
+    t('fx-g', 'cash', 'Cash sales', f.by.cash) + t('fx-b', 'card', 'Card sales', f.by.card) + t('fx-y', 'phone', 'Mobile wallet sales', f.by.wallet) + t('fx-r', 'credit', 'Credit sales', f.by.credit) +
+    t('fx-g', 'people', 'Customers owe you', f.receivables) + t('fx-b', 'personplus', 'You owe suppliers', f.payables) + '</div></div>';
+}
+/* money in and out for the last 7, 30 or 90 days, drawn still: lines, points and the best day */
+function sdFxNice(v){ var p = Math.pow(10, Math.floor(Math.log10(v))), s = [1, 2, 2.5, 5, 10]; for(var i = 0; i < s.length; i++) if(s[i] * p >= v) return s[i] * p; return 10 * p; }
+function sdFxShort(v){ var c = fmtMoney(0).replace(/[\d.,\s]/g, ''); return v >= 1e6 ? c + (Math.round(v / 1e5) / 10) + 'm' : v >= 1e3 ? c + (Math.round(v / 100) / 10) + 'k' : c + Math.round(v); }
+function sdFxActInner(n){
+  var t = todayKey(), cf = dpCashFlow(btAddDays(t, -(n - 1)), t), rows = cf.rows, mx = Math.max.apply(null, rows.map(function(r){ return Math.max(r.inn, r.out); }).concat([0]));
+  var top = mx > 0 ? sdFxNice(mx) : 1, X = function(i){ return rows.length > 1 ? i * 100 / (rows.length - 1) : 50; }, Y = function(v){ return 100 - v * 100 / top; };
+  var line = function(k){ return rows.map(function(r, i){ return (i ? 'L' : 'M') + X(i).toFixed(2) + ',' + Y(r[k]).toFixed(2); }).join(' '); };
+  var h = '<div class="fx-plot">';
+  [0, .5, 1].forEach(function(f){ h += '<div class="gl" style="top:' + (100 - f * 100) + '%;"></div>' + (mx > 0 ? '<div class="yl" style="top:' + (100 - f * 100) + '%;">' + esc(sdFxShort(top * f)) + '</div>' : ''); });
+  if(mx > 0){
+    h += '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fxArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3BF0A0" stop-opacity=".35"/><stop offset="1" stop-color="#3BF0A0" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + line('inn') + ' L100,100 L0,100 Z" fill="url(#fxArea)"/>' +
+      '<path d="' + line('out') + '" fill="none" stroke="#FF6B81" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
+      '<path d="' + line('inn') + '" fill="none" stroke="#3BF0A0" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+    var pk = 0; rows.forEach(function(r, i){ if(r.inn > rows[pk].inn) pk = i; });
+    if(n <= 30) rows.forEach(function(r, i){ if(i !== pk) h += '<span class="pt" style="left:' + X(i) + '%;top:' + Y(r.inn) + '%;"></span>'; });
+    if(rows[pk].inn > 0) h += '<span class="pt pk" style="left:' + X(pk) + '%;top:' + Y(rows[pk].inn) + '%;"></span><span class="bub" style="left:' + Math.max(12, Math.min(88, X(pk))) + '%;top:' + Y(rows[pk].inn) + '%;">' + fmtMoney(rows[pk].inn) + '</span>';
+  } else h += '<div class="none">' + esc(tr('No money in or out recorded in these days.')) + '</div>';
+  h += '</div><div class="fx-xl">';
+  var every = n <= 7 ? 1 : n <= 30 ? 5 : 15;
+  rows.forEach(function(r, i){
+    if((rows.length - 1 - i) % every) return;
+    var d = new Date(r.day + 'T12:00:00'), lbl = n <= 7 ? d.toLocaleDateString(uiLocale(), { weekday:'short' }) + ' ' + d.getDate() : d.getDate() + ' ' + d.toLocaleDateString(uiLocale(), { month:'short' });
+    h += '<span class="' + (i === 0 ? 'f' : i === rows.length - 1 ? 'l' : '') + '" style="left:' + X(i) + '%;">' + esc(lbl) + '</span>';
+  });
+  return h + '</div><div class="fx-leg">' + tr('Green is money in, red is money out.') + ' ' + tr('In') + ' <b class="num">' + fmtMoney(cf.inn) + '</b> · ' + tr('Out') + ' <b class="num">' + fmtMoney(cf.out) + '</b></div>';
+}
+function sdFxActHtml(){
+  var n = DP.act || 7;
+  return '<div class="fx-card"><div class="fx-sec">' + sdFxIcon('bars', 30) + '<div class="t"><b>' + tr('Financial activity') + '</b><i id="fxActSub">' + esc(tr('Money in and out, last') + ' ' + n + ' ' + tr('days')) + '</i></div>' +
+    '<div class="fx-tabs">' + [7, 30, 90].map(function(d){ return '<button type="button" data-fxr="' + d + '" class="' + (d === n ? 'on' : '') + '">' + d + 'D</button>'; }).join('') + '</div></div>' +
+    '<div id="fxAct">' + sdFxActInner(n) + '</div></div>';
+}
+function sdFxWire(ov){
+  var cf = ov.querySelector('#fdCashFlow'); if(cf) cf.addEventListener('click', function(){ closeModal(); openCashFlowSheet(); });
+  ov.querySelectorAll('[data-fxr]').forEach(function(b){ b.addEventListener('click', function(){
+    var n = +b.getAttribute('data-fxr'); DP.act = n;
+    ov.querySelectorAll('[data-fxr]').forEach(function(x){ x.classList.toggle('on', x === b); });
+    ov.querySelector('#fxAct').innerHTML = sdFxActInner(n); ov.querySelector('#fxActSub').textContent = tr('Money in and out, last') + ' ' + n + ' ' + tr('days');
+  }); });
 }
 
 /* ================================ ACCOUNTING ================================ */
