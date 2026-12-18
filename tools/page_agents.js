@@ -177,7 +177,7 @@ function paCustomerPayment(text){
   if(!c) return m && /payment/i.test(t) ? { agent:a, text:a.name + ': ' + tr('I could not find a customer called') + ' ' + paNice(who) + '.' } : null;
   if(!(amt > 0)) return { agent:a, text:a.name + ': ' + tr('how much did') + ' ' + c.name + ' ' + tr('pay?') };
   return paFormJob(a, { say:tr('opening Record payment for') + ' ' + c.name + ' ' + tr('and filling in') + ' ' + fmtMoney(amt) + '.', lines:[c.name + ' ' + tr('owes') + ' ' + fmtMoney(c.balance || 0) + ' ' + tr('now.')],
-    open:function(){ handleDrawerAction('tab-credit'); openPaymentSheet(c); }, fields:[['payAmt', amt, 'Amount'], ['payNote', 'Recorded by Blaze', 'Note']], button:'paySave', buttonName:'Save', confirmLabel:'Record payment', done:tr('Payment of') + ' ' + fmtMoney(amt) + ' ' + tr('from') + ' ' + c.name + ' ' + tr('is recorded.') });
+    open:function(){ handleDrawerAction('tab-credit'); openPaymentSheet(c); }, fields:[['payAmt', amt, 'Amount'], ['payMethod', typeof linkPayMethodOf === 'function' ? linkPayMethodOf(text) : '', 'How it was paid'], ['payNote', 'Recorded by Blaze', 'Note']], button:'paySave', buttonName:'Save', confirmLabel:'Record payment', done:tr('Payment of') + ' ' + fmtMoney(amt) + ' ' + tr('from') + ' ' + c.name + ' ' + tr('is recorded.') });
 }
 function paStatement(text){
   if(paEmailIn(text)) return null;
