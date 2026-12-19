@@ -334,38 +334,75 @@ var BZ_THINK_CSS = '@keyframes bzthink{0%,80%,100%{opacity:.3;transform:scale(.7
   'html .ag-page .ag-think i:nth-child(2),html #bzDock .bz-think i:nth-child(2){animation:bzthink 1s ease-in-out .16s infinite !important;}html .ag-page .ag-think i:nth-child(3),html #bzDock .bz-think i:nth-child(3){animation:bzthink 1s ease-in-out .32s infinite !important;}}';
 function agThinkHtml(words){ return '<div class="ag-msg ag-think" role="status" aria-label="' + esc(tr('Blaze is thinking')) + '"><i></i><i></i><i></i>' + (words ? '<span>' + esc(tr('Blaze is thinking')) + '</span>' : '') + '</div>'; }
 function agDockThink(){
-  agDock(' ');
+  agDock('Working on it');   /* the same words as before, so the blocks that wrap agDock see no change; the dots replace them below */
   var d = document.getElementById('bzDock'); if(!d) return;
   d.querySelector('#bzMsg').innerHTML = '<div class="bz-think" role="status"><i></i><i></i><i></i><b>' + esc(tr('Blaze is thinking')) + '</b></div>';
   d.querySelector('#bzBtns').innerHTML = '';
   var s = d.querySelector('div > span'); if(s) s.textContent = tr('Blaze is busy');
 }
 function agDockClose(){ var d = document.getElementById('bzDock'), s = document.getElementById('bzDockCss'); if(d) d.remove(); if(s) s.remove(); _bzJob = null; }
+/* the Blaze bar's look (owner's picture, 2026-12-19, "but green"): a dark rounded panel with a green glowing edge; a header with the
+   Blaze flame, a divider, a green dot and what Blaze is doing, and a round X; the question in bold beside an icon, with its key words
+   in green ([[like this]] in the text) and a lightbulb before an example line; pill answer buttons; a rounded "Tell Blaze what to do"
+   box with a pencil and a green Send button with a paper plane. Always dark in light and dark mode, like Blaze's own page. No motion. */
+var BZ_ICON = {
+  flame:'<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><defs><linearGradient id="bzFl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#0FA36B"/><stop offset=".6" stop-color="#2BEA9F"/><stop offset="1" stop-color="#F2C25A"/></linearGradient></defs><path fill="url(#bzFl)" d="M16 2c1.2 4.6-1.6 6.8-3.8 9.6C10 14.4 8 17 8 20.6 8 25.3 11.6 29 16 29s8-3.7 8-8.4c0-3.4-1.6-6-3.4-7.8.2 2.4-.6 4-2 4.8.6-4.8-.4-11.2-2.6-15.6Z"/><path fill="#03231C" opacity=".35" d="M16.4 15c.6 2.6-1.8 3.8-2.6 5.6-.9 2-.1 4.8 2.4 5 2.6.2 4.2-2 3.6-4.6-.4-1.8-1.6-3-3.4-6Z"/></svg>',
+  cal:'<svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true"><rect x="5" y="9" width="34" height="32" rx="6" fill="#EAF6F0"/><path d="M5 15a6 6 0 0 1 6-6h22a6 6 0 0 1 6 6v4H5Z" fill="#12C784"/><g fill="#9AAFA6"><rect x="10" y="23" width="5" height="4" rx="1"/><rect x="18" y="23" width="5" height="4" rx="1"/><rect x="26" y="23" width="5" height="4" rx="1"/><rect x="10" y="30" width="5" height="4" rx="1"/><rect x="18" y="30" width="5" height="4" rx="1"/></g><g stroke="#6B7F77" stroke-width="2.4" stroke-linecap="round"><path d="M13 5v7M22 5v7M31 5v7"/></g><circle cx="35" cy="35" r="9" fill="#0FA36B" stroke="#EAF6F0" stroke-width="2"/><path d="M35 30v5l3 2" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  ask:'<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M8 10h32a5 5 0 0 1 5 5v15a5 5 0 0 1-5 5H22l-9 7v-7H8a5 5 0 0 1-5-5V15a5 5 0 0 1 5-5Z" fill="#12C784"/><circle cx="16" cy="22.5" r="2.6" fill="#03231C"/><circle cx="24" cy="22.5" r="2.6" fill="#03231C"/><circle cx="32" cy="22.5" r="2.6" fill="#03231C"/></svg>',
+  bulb:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>',
+  day:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M8 17h2"/></svg>',
+  pen:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.2-1 10.6-10.6a2.1 2.1 0 0 0-3-3L5.2 16 4 20Z"/><path d="M14.5 6.5l3 3"/></svg>',
+  plane:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M21.5 2.6 2.8 10.2c-.8.3-.8 1.4 0 1.7l6.4 2.4 2.4 6.4c.3.8 1.4.8 1.7 0L21 2.9c.1-.2-.1-.4-.3-.3Z"/><path d="M9.2 14.3 20.6 3.4" stroke="#04251C" stroke-width="1.6"/></svg>'
+};
+var BZ_DATE_RE = /\b(month|months|date|day|days|week|year|period|january|february|march|april|may|june|july|august|september|october|november|december|today|yesterday)\b/i;
+var BZ_DOCK_CSS = '#bzDock{position:fixed;left:8px;right:8px;bottom:8px;max-width:720px;margin:0 auto;z-index:99990;box-sizing:border-box;color:#F4FFF9;font-size:13.5px;line-height:1.35;' +
+    'background:radial-gradient(120% 90% at 100% 0%,rgba(18,238,154,.16),transparent 55%),linear-gradient(180deg,#0A1915,#050D0B);border:1.5px solid rgba(43,234,159,.75);border-radius:18px;padding:8px 10px 10px;' +
+    'box-shadow:0 0 0 1px rgba(43,234,159,.18),0 0 18px rgba(18,238,154,.38),0 10px 28px rgba(0,0,0,.55),inset 0 0 22px rgba(18,238,154,.08);}' +
+  '#bzDock .bz-top{display:flex;align-items:center;gap:9px;padding:0 0 7px;border-bottom:1px solid rgba(255,255,255,.1);}' +
+  '#bzDock .bz-logo{display:flex;flex:none;filter:drop-shadow(0 0 6px rgba(43,234,159,.45));}#bzDock .bz-name{font-size:17px;font-weight:800;color:#fff;flex:none;}' +
+  '#bzDock .bz-top > span{flex:1;min-width:0;display:flex;align-items:center;gap:7px;padding-left:10px;border-left:1px solid rgba(255,255,255,.25);color:#CFE9DE;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+  '#bzDock .bz-top > span:before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#22E58F;box-shadow:0 0 7px #22E58F;}' +
+  '#bzX{all:unset;box-sizing:border-box;flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;background:#0B1512;border:1px solid rgba(255,255,255,.22);}' +
+  '#bzX:focus-visible,#bzDock .bz-opt:focus-visible,#bzGo:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;}' +
+  '#bzMsg{max-height:120px;overflow:auto;margin:8px 0 6px;}#bzMsg .bz-q{display:flex;align-items:flex-start;gap:10px;}#bzMsg .bz-qi{flex:none;display:flex;padding-right:10px;border-right:2px solid rgba(43,234,159,.6);}' +
+  '#bzMsg .bz-qt{flex:1;min-width:0;}#bzMsg .bz-qh{font-size:15.5px;font-weight:800;line-height:1.3;color:#fff;}#bzMsg .bz-qh em{font-style:normal;color:#2BEA9F;}' +
+  '#bzMsg .bz-ln{margin-top:3px;color:#C9DCD4;font-size:13px;}#bzMsg .bz-ln.bz-eg{display:flex;align-items:center;gap:6px;}#bzMsg .bz-ln.bz-eg svg{flex:none;color:#F2C25A;}' +
+  '#bzBtns{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 8px;}#bzBtns:empty{display:none;}#bzBtns #bzYes{margin:0 !important;}' +
+  '#bzDock .bz-opt{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;font-weight:700;font-size:13px;color:#fff;background:linear-gradient(180deg,#1A2420,#0E1613);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);}' +
+  '#bzDock .bz-opt:hover{border-color:#2BEA9F;}#bzDock .bz-opt svg{flex:none;color:#DFF7EC;}' +
+  '#bzDock .bz-row{display:flex;gap:8px;align-items:stretch;}#bzDock .bz-in{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:14px;background:#0E1613;border:1px solid rgba(255,255,255,.2);color:#9FB3AA;}' +
+  '#bzDock .bz-in:focus-within{border-color:#2BEA9F;}#bzIn{all:unset;flex:1;min-width:0;padding:10px 0;font-size:16px;color:#fff;}#bzIn::placeholder{color:#8FA59C;opacity:1;}' +
+  '#bzGo{all:unset;box-sizing:border-box;flex:none;cursor:pointer;display:flex;align-items:center;gap:7px;padding:0 16px;border-radius:14px;font-weight:800;font-size:14.5px;color:#04251C;background:linear-gradient(180deg,#2BEA9F,#0FB574);box-shadow:0 0 12px rgba(18,238,154,.45);}' +
+  '@media (max-width:420px){#bzDock .bz-name{font-size:15px;}#bzMsg .bz-qh{font-size:14.5px;}#bzMsg .bz-qi svg{width:38px;height:38px;}}';
+/* [[words]] in Blaze's text are the key words, shown in green */
+function bzMark(t){ return esc(String(t)).replace(/\[\[(.+?)\]\]/g, '<em>$1</em>'); }
+function bzPlain(t){ return String(t).replace(/\[\[(.+?)\]\]/g, '$1'); }
 function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
   var d = document.getElementById('bzDock');
   if(!d){
-    var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}' +
-      '#bzDock .bz-think{display:flex;align-items:center;gap:6px;padding:4px 0;}#bzDock .bz-think i{width:8px;height:8px;border-radius:50%;background:#F2B529;display:inline-block;}#bzDock .bz-think b{margin-left:6px;}' + BZ_THINK_CSS; document.head.appendChild(st);
+    var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}' + BZ_DOCK_CSS +
+      '#bzDock .bz-think{display:flex;align-items:center;gap:6px;padding:4px 0;}#bzDock .bz-think i{width:8px;height:8px;border-radius:50%;background:#2BEA9F;display:inline-block;}#bzDock .bz-think b{margin-left:6px;}' + BZ_THINK_CSS; document.head.appendChild(st);
     d = document.createElement('div'); d.id = 'bzDock';
-    d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;max-width:720px;margin:0 auto;z-index:99990;background:#0B3D2E;color:#fff;border:2px solid #F2B529;border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:13.5px;';
-    d.innerHTML = '<div style="display:flex;gap:8px;align-items:center;"><b style="color:#F2B529;">Blaze</b><span style="flex:1;opacity:.8;">' + esc(tr('Waiting for your instructions')) + '</span><button type="button" id="bzX" aria-label="' + esc(tr('Close')) + '" style="all:unset;cursor:pointer;padding:2px 9px;font-size:18px;">×</button></div>' +
-      '<div id="bzMsg" style="max-height:96px;overflow:auto;margin:4px 0;"></div><div id="bzBtns"></div>' +
-      '<div style="display:flex;gap:6px;"><input id="bzIn" autocomplete="off" placeholder="' + esc(tr('Tell Blaze what to do')) + '" style="flex:1;min-width:0;padding:9px 11px;border-radius:10px;border:0;font-size:14px;color:#111;background:#fff;"><button type="button" id="bzGo" style="all:unset;cursor:pointer;padding:8px 14px;border-radius:10px;background:#F2B529;color:#111;font-weight:800;">' + esc(tr('Send')) + '</button></div>';
+    d.innerHTML = '<div class="bz-top"><i class="bz-logo">' + BZ_ICON.flame + '</i><b class="bz-name">Blaze</b><span>' + esc(tr('Waiting for your instructions')) + '</span><button type="button" id="bzX" aria-label="' + esc(tr('Close')) + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<div id="bzMsg"></div><div id="bzBtns"></div>' +
+      '<div class="bz-row"><label class="bz-in">' + BZ_ICON.pen + '<input id="bzIn" autocomplete="off" placeholder="' + esc(tr('Tell Blaze what to do')) + '"></label><button type="button" id="bzGo">' + BZ_ICON.plane + '<span>' + esc(tr('Send')) + '</span></button></div>';
     document.body.appendChild(d);
     var inp = d.querySelector('#bzIn'), go = function(){ var v = inp.value.trim(); if(!v) return; inp.value = ''; agDockThink(); setTimeout(function(){ agDockSay(v); }, BZ_THINK_MS); };
     d.querySelector('#bzGo').addEventListener('click', go);
     inp.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key === 'Enter') go(); });
     d.querySelector('#bzX').addEventListener('click', agDockClose);
   }
-  d.querySelector('#bzMsg').innerHTML = '<div style="font-weight:700;">' + esc(text || 'Done. What next?') + '</div>' + (lines || []).map(function(l){ return '<div>' + esc(l) + '</div>'; }).join('');
+  var tx = text || 'Done. What next?', dated = BZ_DATE_RE.test(bzPlain(tx)) || (options || []).some(function(o){ return BZ_DATE_RE.test(o); });
+  d.querySelector('#bzMsg').innerHTML = /^\s*$/.test(tx) ? '' : '<div class="bz-q"><i class="bz-qi">' + (dated ? BZ_ICON.cal : BZ_ICON.ask) + '</i><div class="bz-qt"><div class="bz-qh">' + bzMark(tx) + '</div>' +
+    (lines || []).map(function(l){ var eg = /^(for example|e\.g\.|example)\b/i.test(String(l)); return '<div class="bz-ln' + (eg ? ' bz-eg' : '') + '">' + (eg ? BZ_ICON.bulb : '') + '<span>' + esc(l) + '</span></div>'; }).join('') + '</div></div>';
   var b = d.querySelector('#bzBtns'); b.innerHTML = '';
   if(onConfirm){
-    var y = document.createElement('button'); y.type = 'button'; y.id = 'bzYes'; y.className = 'btn btn-primary'; y.style.marginBottom = '6px'; y.textContent = tr(confirmLabel || 'Confirm');
+    var y = document.createElement('button'); y.type = 'button'; y.id = 'bzYes'; y.className = 'btn btn-primary'; y.textContent = tr(confirmLabel || 'Confirm');
     y.addEventListener('click', function(){ y.disabled = true; onConfirm(); }); b.appendChild(y);
   }
   (options || []).forEach(function(o){
-    var c = document.createElement('button'); c.type = 'button'; c.className = 'bz-opt'; c.textContent = o;
-    c.style.cssText = 'all:unset;cursor:pointer;display:inline-block;margin:0 6px 6px 0;padding:7px 11px;border-radius:999px;background:#fff;color:#0B3D2E;font-weight:700;font-size:13px;';
+    var c = document.createElement('button'); c.type = 'button'; c.className = 'bz-opt';
+    c.innerHTML = (BZ_DATE_RE.test(o) ? BZ_ICON.day : '') + '<span>' + esc(o) + '</span>';
     c.addEventListener('click', function(){ (onPick || agJobPick)(o); }); b.appendChild(c);
   });
   document.documentElement.style.setProperty('--bzh', (d.offsetHeight + 16) + 'px');
@@ -637,7 +674,7 @@ function agPeriod(s){
 function agReportOpen(rep, period){
   var nowKey = agPeriod('this month');
   if(period && period > nowKey){ _bzJob = { rep:rep }; agDock('That month has not happened yet. Which month do you want?', [], null, null, ['This month', 'Last month'], agReportAnswer); return; }
-  if(!period){ _bzJob = { rep:rep }; agDock('Which month must the ' + rep[2] + ' be for?', ['For example: December 2026'], null, null, ['This month', 'Last month'], agReportAnswer); return; }
+  if(!period){ _bzJob = { rep:rep }; agDock('Which month must the [[' + rep[2] + ']] be for?', ['For example: December 2026'], null, null, ['This month', 'Last month'], agReportAnswer); return; }
   _bzJob = null; closeModal();
   agWatchShow(function(){
     openAcctDocSheet(rep[0]);
