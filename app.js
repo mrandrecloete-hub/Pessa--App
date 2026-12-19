@@ -21030,7 +21030,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.421';
+var APP_VERSION = '2026.10.422';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21348,6 +21348,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.422', items:[
+    'Blaze shows when he is busy: moving dots and the words Blaze is thinking appear in his panel and in the Blaze bar until the answer is ready',
+    'While he works, his status reads Thinking and the send button dims'
+  ] },
   { v:'2026.10.421', items:[
     'The Home page has no agent of its own any more: on Home, Blaze answers you himself'
   ] },
@@ -29246,18 +29250,33 @@ function agJobMatch(t){
   if(!m || /\b(recurring|list|report|reminders?|history|number|template|settings)\b/i.test(m[2])) return null;
   return { kind:/^q/i.test(m[1]) ? 'quote' : 'invoice', rest:m[2].replace(/^(?:for|to)\s+/i, '').trim() };
 }
+/* Blaze shows he is busy (owner, 2026-12-19: "he must indicate thinking ... showing he's busy"): moving dots and the words Blaze is thinking.
+   The work waits a moment so the dots can be seen (shorter in automated browsers). */
+var BZ_THINK_MS = (typeof navigator !== 'undefined' && navigator.webdriver) ? 150 : 600;
+var BZ_THINK_CSS = '@keyframes bzthink{0%,80%,100%{opacity:.3;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}' +
+  '@media (prefers-reduced-motion:no-preference){html .ag-page .ag-think i,html #bzDock .bz-think i,html .ag-page .ag-pill.busy i{animation:bzthink 1s ease-in-out infinite !important;}' +
+  'html .ag-page .ag-think i:nth-child(2),html #bzDock .bz-think i:nth-child(2){animation:bzthink 1s ease-in-out .16s infinite !important;}html .ag-page .ag-think i:nth-child(3),html #bzDock .bz-think i:nth-child(3){animation:bzthink 1s ease-in-out .32s infinite !important;}}';
+function agThinkHtml(words){ return '<div class="ag-msg ag-think" role="status" aria-label="' + esc(tr('Blaze is thinking')) + '"><i></i><i></i><i></i>' + (words ? '<span>' + esc(tr('Blaze is thinking')) + '</span>' : '') + '</div>'; }
+function agDockThink(){
+  agDock(' ');
+  var d = document.getElementById('bzDock'); if(!d) return;
+  d.querySelector('#bzMsg').innerHTML = '<div class="bz-think" role="status"><i></i><i></i><i></i><b>' + esc(tr('Blaze is thinking')) + '</b></div>';
+  d.querySelector('#bzBtns').innerHTML = '';
+  var s = d.querySelector('div > span'); if(s) s.textContent = tr('Blaze is busy');
+}
 function agDockClose(){ var d = document.getElementById('bzDock'), s = document.getElementById('bzDockCss'); if(d) d.remove(); if(s) s.remove(); _bzJob = null; }
 function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
   var d = document.getElementById('bzDock');
   if(!d){
-    var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}'; document.head.appendChild(st);
+    var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}' +
+      '#bzDock .bz-think{display:flex;align-items:center;gap:6px;padding:4px 0;}#bzDock .bz-think i{width:8px;height:8px;border-radius:50%;background:#F2B529;display:inline-block;}#bzDock .bz-think b{margin-left:6px;}' + BZ_THINK_CSS; document.head.appendChild(st);
     d = document.createElement('div'); d.id = 'bzDock';
     d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;max-width:720px;margin:0 auto;z-index:99990;background:#0B3D2E;color:#fff;border:2px solid #F2B529;border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:13.5px;';
     d.innerHTML = '<div style="display:flex;gap:8px;align-items:center;"><b style="color:#F2B529;">Blaze</b><span style="flex:1;opacity:.8;">' + esc(tr('Waiting for your instructions')) + '</span><button type="button" id="bzX" aria-label="' + esc(tr('Close')) + '" style="all:unset;cursor:pointer;padding:2px 9px;font-size:18px;">×</button></div>' +
       '<div id="bzMsg" style="max-height:96px;overflow:auto;margin:4px 0;"></div><div id="bzBtns"></div>' +
       '<div style="display:flex;gap:6px;"><input id="bzIn" autocomplete="off" placeholder="' + esc(tr('Tell Blaze what to do')) + '" style="flex:1;min-width:0;padding:9px 11px;border-radius:10px;border:0;font-size:14px;color:#111;background:#fff;"><button type="button" id="bzGo" style="all:unset;cursor:pointer;padding:8px 14px;border-radius:10px;background:#F2B529;color:#111;font-weight:800;">' + esc(tr('Send')) + '</button></div>';
     document.body.appendChild(d);
-    var inp = d.querySelector('#bzIn'), go = function(){ var v = inp.value.trim(); if(!v) return; inp.value = ''; agDockSay(v); };
+    var inp = d.querySelector('#bzIn'), go = function(){ var v = inp.value.trim(); if(!v) return; inp.value = ''; agDockThink(); setTimeout(function(){ agDockSay(v); }, BZ_THINK_MS); };
     d.querySelector('#bzGo').addEventListener('click', go);
     inp.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key === 'Enter') go(); });
     d.querySelector('#bzX').addEventListener('click', agDockClose);
@@ -29407,7 +29426,7 @@ function agJobBuild(){ /* items first, then the other boxes */
 }
 function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
-  agDock('Working on it');
+  agDockThink();
   if(BZ_NEWS_RE.test(text)){ _bzJob = null; closeModal(); agNewsShow(agNewsList()); return; }
   var em = agMailMatch(text);
   if(em){ agMailStart(em); return; }
@@ -29941,6 +29960,8 @@ var AGENT_SHORT = '<style>' +
   '.ag-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 8px;}.ag-tabs::-webkit-scrollbar{display:none;}' +
   '.ag-tabs button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;white-space:nowrap;font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid rgba(124,240,196,.35);color:#DDF5EA;}' +
   '.ag-tabs button[aria-selected="true"]{background:#12EE9A;border-color:#12EE9A;color:#04251C;}.ag-tabs button:focus-visible{outline:2px solid #F2C25A;outline-offset:1px;}' +
+  '.ag-page .ag-think{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;}.ag-page .ag-think span{margin-left:6px;font-size:13px;font-weight:700;color:#DDF5EA;}.ag-pill.busy{color:#F6D58A;}.ag-pill.busy i{background:#F2B529;}' +
+  '#agGo.ag-busy{opacity:.55;}' + BZ_THINK_CSS +
   '.ag-tp .ag-sub,.ag-dock .ag-tp .ag-sub{max-width:none !important;margin:0 0 8px !important;}.ag-tp .ag-vrow{margin-top:6px;}.ag-tp .ag-try{padding:8px 12px;}' +
   '</style>';
 /* which folded parts are open, so they stay open when the page is drawn again (after Done on a note, Check now or Pause) */
@@ -30378,15 +30399,29 @@ function openAgentSheet(){
     chatTitle();
   }
   function newChat(){ bzcSetActive(''); try{ BZ_DR.list = {}; }catch(e){} loadChat(''); closeHist(); try{ inp.focus(); }catch(e){} }
+  /* while Blaze works: the status reads Thinking, the send button dims and the box says Blaze is thinking */
+  function busy(on){
+    var g = ov.querySelector('#agGo'), pl = ov.querySelector('.ag-mtop .ag-pill');
+    if(g) g.classList.toggle('ag-busy', !!on);
+    if(inp) inp.placeholder = tr(on ? 'Blaze is thinking...' : 'Ask me anything...');
+    if(pl){ if(on){ if(pl._t == null) pl._t = pl.innerHTML; pl.classList.add('busy'); pl.innerHTML = '<i></i>' + esc(tr('Thinking')); } else if(pl._t != null){ pl.classList.remove('busy'); pl.innerHTML = pl._t; pl._t = null; } }
+  }
+  /* jobs done in the Blaze bar: the question shows here with Blaze thinking, then the bar takes over */
+  function toDock(t){
+    var box = turn();
+    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div>' + agThinkHtml(true);
+    seeTurn(box); busy(true);
+    setTimeout(function(){ busy(false); if(box.isConnected) box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div class="ln">' + esc(tr('I am doing this in the Blaze bar at the bottom of the screen.')) + '</div></div>'; agDockSay(t); }, BZ_THINK_MS);
+  }
   function show(q, r, box){
     box = box || turn();
     var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
       (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
       (r.confirm ? '<button class="btn btn-primary" id="agYes" type="button">' + tr(r.confirmLabel || 'Confirm') + '</button><button class="btn btn-ghost" id="agNo" type="button">' + tr('Cancel') + '</button>' : '') +
       ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + '</div>' + (r.choices ? docChoiceHtml(r.choices) : '') + '</div>';
-    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div>';
-    seeTurn(box);
-    setTimeout(function(){ if(!box.isConnected) return; paint(box, h, r, q); }, 750);
+    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div>' + agThinkHtml(true);
+    seeTurn(box); busy(true);
+    setTimeout(function(){ if(!box.isConnected){ busy(false); return; } paint(box, h, r, q); }, 750);
   }
   /* a question from Blaze gets its own reply box right under it: the main ask box can be far up the screen */
   function replyUnder(box, text, still){
@@ -30401,7 +30436,7 @@ function openAgentSheet(){
     if(!still) setTimeout(function(){ try{ ri.focus({ preventScroll:true }); row.scrollIntoView({ block:'nearest' }); }catch(e){} }, 60);
   }
   function paint(box, h, r, q){
-    box.innerHTML = h;
+    busy(false); box.innerHTML = h;
     var at = bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle();
     docWireChoices(box, inp, ask);
     if(!r.confirm && !r.open) replyUnder(box, r.text);
@@ -30421,9 +30456,9 @@ function openAgentSheet(){
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
     if(BZ_NEWS_RE.test(t)){ closeAgentPanel(); closeModal(); agNewsShow(agNewsList()); return; }
-    if(agMailMatch(t)){ agDockSay(t); return; }
-    var fm = agFormMatch(t); if(fm){ agDockSay(t); return; }
-    var nj = agJobMatch(t); if(nj && (!nj.rest || agWatchOn())){ inp.value = ''; agDockSay(t); return; }
+    if(agMailMatch(t)){ toDock(t); return; }
+    var fm = agFormMatch(t); if(fm){ toDock(t); return; }
+    var nj = agJobMatch(t); if(nj && (!nj.rest || agWatchOn())){ inp.value = ''; toDock(t); return; }
     if(agentBlazeJob(t)){ docLearnSeen(t, 'ai'); askAi(t, true); return; }
     rules(t);
   }
@@ -30437,15 +30472,15 @@ function openAgentSheet(){
   function askAi(t, orRules){
     _dlLastQ = String(t || '').slice(0, 160);
     var token = ++_agent.say, box = turn(), hist = bzcContext(4, 1200);
-    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
-    seeTurn(box);
+    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div>' + agThinkHtml(false) + '<div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
+    seeTurn(box); busy(true);
     var stop = box.querySelector('#agStop'), wait = box.querySelector('#agWait'), tk = null;
     function tick(){ if(!wait || !wait.isConnected){ clearInterval(tk); return; } var sec = Math.round((Date.now() - (_ai.t0 || Date.now())) / 1000);
       wait.textContent = tr(_ai.phase === 'searching' ? 'Searching the web' : _ai.phase === 'loading' ? 'Getting Blaze ready on this device' : 'Blaze is thinking') + ', ' + sec + ' s' + (sec > 40 ? '. This device is slow, please wait or tap Cancel.' : ''); }
     tk = setInterval(tick, 1000); tick();
     if(stop) stop.addEventListener('click', function(){ stop.disabled = true; aiCancel(); });
     ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(docLearnPrefix() + t, hist.length ? { history:hist } : undefined)).then(function(a){
-      clearInterval(tk); if(token !== _agent.say){ box.remove(); return; }
+      clearInterval(tk); busy(false); if(token !== _agent.say){ box.remove(); return; }
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
       if(!a.picOnly) agSpeakAfter(a.text); else _agent.byVoice = false;
       if(a.picOnly){ box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
@@ -30460,7 +30495,7 @@ function openAgentSheet(){
         var mb = box.querySelector('.ag-msg:last-child'); if(mb){ mb.appendChild(row); mb.appendChild(cap); }
       }
       seeTurn(box);
-    }, function(e){ clearInterval(tk); if(token !== _agent.say){ box.remove(); return; } if(orRules && !(e && e.name === 'AbortError')){ box.remove(); rules(t); return; } show(t, { text:aiErrorText(e), choices:docClosest(t), err:true }, box); });
+    }, function(e){ clearInterval(tk); busy(false); if(token !== _agent.say){ box.remove(); return; } if(orRules && !(e && e.name === 'AbortError')){ box.remove(); rules(t); return; } show(t, { text:aiErrorText(e), choices:docClosest(t), err:true }, box); });
   }
   /* the history list: open, rename, delete and search past chats, all inside this panel so a form behind it stays open */
   var hp = ov.querySelector('#agHist');
