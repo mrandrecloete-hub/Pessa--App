@@ -146,4 +146,28 @@ function loadAuto(S, extra){
   ck('the Alert centre keeps the old alerts and adds the new ones', al[0] === 'old' && al.includes('auto-inv'), al);
   ck('auto keys open Pesa Auto pages, others go to the old handler', A.openSmartSection('reorder') === 'orig:reorder' && A.sdFinGo('acct') === 'fin:acct');
 }
+
+/* ---------------- 3. client files and monthly bills ---------------- */
+{
+  const S = { session:{}, settings:{}, customers:[{ id:'c9', name:'Desert Rose Lodge', email:'' }], expenses:[], invoices:[], suppliers:[{ id:'s1', name:'Namib Security' }], recurring:[], tillSessions:[], payRuns:[], sales:[], stockTakes:[], products:[], users:[],
+    supplierInvoices:[{ id:'b1', supplierId:'s1', amount:2500, date:'2026-11-10', repeat:'monthly', repeatDay:10, createdAt:'2026-11-10T08:00:00' }, { id:'b2', supplierId:'s1', amount:900, date:'2026-11-12', createdAt:'2026-11-12T08:00:00' }] };
+  const A = loadAuto(S, { btItemsTotal:l => l.reduce((a, i) => a + i.qty * i.unitPrice, 0) });
+  const word = 'Client Profile\nClient name\tKalahari Traders CC\nContact person\tAnna Shikongo\nEmail\taccounts@kalahari.com.na\nCell\t081 234 5678\nPhysical address\t12 Sam Nujoma Ave, Windhoek\nTIN\t1234567-011\nAnnual turnover\tN$ 2,500,000.00\nPayment terms\t30 days\nServices\nMonthly bookkeeping: N$ 1,500.00 per month\nPayroll for 6 staff: N$ 600.00\nVAT returns (bi-monthly) N$ 450.00\nTotal N$ 2,550.00';
+  const w = A.autoClientsFrom(word, false)[0];
+  ck('a Word profile gives the client details', w && w.name === 'Kalahari Traders CC' && w.contact === 'Anna Shikongo' && w.email === 'accounts@kalahari.com.na' && w.phone === '081 234 5678' && w.tin === '1234567-011' && w.due === 30, w);
+  ck('its fees, not the turnover or the total', w && w.items.map(i => i.desc + ' ' + i.unitPrice).join('; ') === 'Monthly bookkeeping 1500; Payroll for 6 staff 600; VAT returns (bi-monthly) 450', w && w.items);
+  ck('a per month fee is marked monthly, bi-monthly is not', w && w.items[0].monthly === true && w.items[2].monthly === false);
+  const pdf = 'CLIENT PORTFOLIO\nClient name: Swakop Fresh Market\nEmail: hello@swakopfresh.na\nTel: 064 123 4567\nServices and fees\nAccounting retainer N$ 2,000.00 per month\nAnnual financial statements N$ 3,500.00\nNumber of employees: 12\nClient name: Namib Auto Repairs\nEmail: namibauto@mail.na\nMonthly bookkeeping fee: N$ 1,200.00';
+  const p = A.autoClientsFrom(pdf, false);
+  ck('a portfolio with two clients gives two clients with their own fees', p.length === 2 && p[0].items.length === 2 && p[1].name === 'Namib Auto Repairs' && p[1].items[0].unitPrice === 1200, p);
+  const t = A.autoClientsFrom('Client Name,Email,Phone,Service,Qty,Monthly Fee (N$),TIN\nOshana Hardware,info@oshanahw.na,065 220 111,Bookkeeping,1,1800,7654321\n,,,Payroll,1,500,\nDesert Rose Lodge,book@desertrose.na,064 400 900,Tax returns,2,750,\n', true);
+  ck('a spreadsheet gives one client per name, with the rows under it', t.length === 2 && t[0].items.length === 2 && t[1].items[0].qty === 2 && t[0].tin === '7654321', t);
+  ck('a client already saved is matched', t[1].match && t[1].match.id === 'c9');
+  ck('a file with no client details gives nothing', A.autoClientsFrom('Hello, see you on Friday.', false).length === 0);
+  const now = new Date(2026, 11, 19, 10);
+  ck('a monthly supplier bill is due on its day, a one off bill is not', A.autoSupDue(now).map(x => x.series).join() === 'b1', A.autoSupDue(now));
+  const n = A.autoRecordSupRepeat(A.autoSupDue(now)), bill = (A.store.supplierInvoices || [])[0];
+  ck('recording it adds what is owed to the supplier, in the series', n === 1 && bill.supplierId === 's1' && bill.amount === 2500 && bill.repeatOf === 'b1' && bill.vat === 0, bill);
+  ck('Blaze understands the monthly commands', /supplier bill|No monthly supplier/.test(A.agentParse('record the monthly supplier bills').text) && /monthly invoice/i.test(A.agentParse('make the monthly invoices').text) && /Attach/.test(A.agentParse('make invoices from my file').text));
+}
 console.log(fail ? fail + ' FAILED' : 'ALL OK'); process.exit(fail ? 1 : 0);
