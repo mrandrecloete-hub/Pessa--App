@@ -373,7 +373,28 @@ var BZ_DOCK_CSS = '#bzDock{position:fixed;left:8px;right:8px;bottom:8px;max-widt
   '#bzDock .bz-row{display:flex;gap:8px;align-items:stretch;}#bzDock .bz-in{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:14px;background:#0E1613;border:1px solid rgba(255,255,255,.2);color:#9FB3AA;}' +
   '#bzDock .bz-in:focus-within{border-color:#2BEA9F;}#bzIn{all:unset;flex:1;min-width:0;padding:10px 0;font-size:16px;color:#fff;}#bzIn::placeholder{color:#8FA59C;opacity:1;}' +
   '#bzGo{all:unset;box-sizing:border-box;flex:none;cursor:pointer;display:flex;align-items:center;gap:7px;padding:0 16px;border-radius:14px;font-weight:800;font-size:14.5px;color:#04251C;background:linear-gradient(180deg,#2BEA9F,#0FB574);box-shadow:0 0 12px rgba(18,238,154,.45);}' +
+  '#bzMsg.bz-tall{max-height:min(52vh,430px);}#bzDock .bz-form{display:flex;flex-direction:column;gap:10px;margin-top:10px;}#bzDock .bz-f{display:flex;flex-direction:column;gap:4px;}' +
+  '#bzDock .bz-fl{font-size:13px;font-weight:700;color:#DFF7EC;}#bzDock .bz-f.bz-cur .bz-fl{color:#2BEA9F;}' +
+  '#bzDock .bz-f input,#bzDock .bz-f textarea,#bzDock .bz-f select{box-sizing:border-box;width:100%;padding:9px 12px;border-radius:12px;background:#0E1613;border:1px solid rgba(255,255,255,.22);color:#fff;font:inherit;font-size:16px;outline:0;}' +
+  '#bzDock .bz-f input:focus,#bzDock .bz-f textarea:focus,#bzDock .bz-f select:focus{border-color:#2BEA9F;}#bzDock .bz-f input::placeholder,#bzDock .bz-f textarea::placeholder{color:#7F948B;}#bzDock .bz-f input[type=date]{color-scheme:dark;}#bzDock .bz-f select option{color:#111;background:#fff;}' +
   '@media (max-width:420px){#bzDock .bz-name{font-size:15px;}#bzMsg .bz-qh{font-size:14.5px;}#bzMsg .bz-qi svg{width:38px;height:38px;}}';
+/* All questions at once (owner, 2026-12-19: "list all questions underneath each other with spaces to fill, so that all questions can be
+   answered at once"). A job sets _bzFormNext before agDock: every open question is shown under the other with its own box, and Fill them in
+   answers them together. Empty boxes are skipped. Typing in the bottom box still answers the first question (marked bz-cur), as before.
+   Nothing is saved here: the job's own Confirm step still comes after. */
+var _bzFormNext = null;
+function bzFormHtml(f){
+  return '<div class="bz-form">' + f.fields.map(function(x, i){
+    var id = 'bzF_' + x.key, v = x.value == null ? '' : String(x.value), box;
+    if(x.type === 'select') box = '<select id="' + id + '" data-bzf="' + esc(x.key) + '">' + (x.options || []).map(function(o){ return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>';
+    else if(x.type === 'textarea') box = '<textarea id="' + id + '" data-bzf="' + esc(x.key) + '" rows="2" placeholder="' + esc(x.hint || '') + '">' + esc(v) + '</textarea>';
+    else box = '<input id="' + id + '" data-bzf="' + esc(x.key) + '" type="' + (x.type === 'date' ? 'date' : x.type === 'number' ? 'text' : 'text') + '"' + (x.type === 'number' ? ' inputmode="decimal"' : '') + ' autocomplete="off" value="' + esc(v) + '" placeholder="' + esc(x.hint || '') + '">';
+    return '<label class="bz-f' + (i === 0 ? ' bz-cur' : '') + '" for="' + id + '"><span class="bz-fl">' + esc(x.label) + '</span>' + box + '</label>';
+  }).join('') + '</div>';
+}
+function bzFormValues(){
+  var out = {}; Array.prototype.forEach.call(document.querySelectorAll('#bzMsg [data-bzf]'), function(el){ out[el.getAttribute('data-bzf')] = String(el.value || '').trim(); }); return out;
+}
 /* [[words]] in Blaze's text are the key words, shown in green */
 function bzMark(t){ return esc(String(t)).replace(/\[\[(.+?)\]\]/g, '<em>$1</em>'); }
 function bzPlain(t){ return String(t).replace(/\[\[(.+?)\]\]/g, '$1'); }
@@ -392,10 +413,17 @@ function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
     inp.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key === 'Enter') go(); });
     d.querySelector('#bzX').addEventListener('click', agDockClose);
   }
-  var tx = text || 'Done. What next?', dated = BZ_DATE_RE.test(bzPlain(tx)) || (options || []).some(function(o){ return BZ_DATE_RE.test(o); });
+  var fm = _bzFormNext; _bzFormNext = null;
+  var tx = text || 'Done. What next?', dated = !fm && (BZ_DATE_RE.test(bzPlain(tx)) || (options || []).some(function(o){ return BZ_DATE_RE.test(o); }));
   d.querySelector('#bzMsg').innerHTML = /^\s*$/.test(tx) ? '' : '<div class="bz-q"><i class="bz-qi">' + (dated ? BZ_ICON.cal : BZ_ICON.ask) + '</i><div class="bz-qt"><div class="bz-qh">' + bzMark(tx) + '</div>' +
-    (lines || []).map(function(l){ var eg = /^(for example|e\.g\.|example)\b/i.test(String(l)); return '<div class="bz-ln' + (eg ? ' bz-eg' : '') + '">' + (eg ? BZ_ICON.bulb : '') + '<span>' + esc(l) + '</span></div>'; }).join('') + '</div></div>';
+    (lines || []).map(function(l){ var eg = /^(for example|e\.g\.|example)\b/i.test(String(l)); return '<div class="bz-ln' + (eg ? ' bz-eg' : '') + '">' + (eg ? BZ_ICON.bulb : '') + '<span>' + esc(l) + '</span></div>'; }).join('') + (fm ? bzFormHtml(fm) : '') + '</div></div>';
+  d.querySelector('#bzMsg').classList.toggle('bz-tall', !!fm);
   var b = d.querySelector('#bzBtns'); b.innerHTML = '';
+  if(fm){
+    var fb = document.createElement('button'); fb.type = 'button'; fb.id = 'bzFill'; fb.className = 'btn btn-primary'; fb.textContent = tr(fm.label || 'Fill them in');
+    fb.addEventListener('click', function(){ var v = bzFormValues(); fb.disabled = true; agDockThink(); setTimeout(function(){ fm.submit(v); }, BZ_THINK_MS); }); b.appendChild(fb);
+    Array.prototype.forEach.call(d.querySelectorAll('#bzMsg [data-bzf]'), function(el){ el.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key === 'Enter' && el.tagName !== 'TEXTAREA'){ e.preventDefault(); fb.click(); } }); });
+  }
   if(onConfirm){
     var y = document.createElement('button'); y.type = 'button'; y.id = 'bzYes'; y.className = 'btn btn-primary'; y.textContent = tr(confirmLabel || 'Confirm');
     y.addEventListener('click', function(){ y.disabled = true; onConfirm(); }); b.appendChild(y);
@@ -415,6 +443,12 @@ document.addEventListener('click', function(e){
 function agJobAsk(){
   var j = _bzJob;
   return !j.who ? ['Who is the ' + j.kind + ' for, and what must be on it?', 'For example: Maria, 2 bread and 1 milk'] : ['What must go on the ' + j.kind + ' for ' + j.who + '?', 'For example: 2 bread and 1 milk'];
+}
+/* who and what goes on it, asked together as two boxes */
+function agJobStartForm(){
+  var j = _bzJob; if(!j) return;
+  _bzFormNext = { fields:(j.who ? [] : [{ key:'who', label:tr('Who is it for?'), type:'text', hint:tr('Customer name') }]).concat([{ key:'items', label:tr('What must go on it?'), type:'text', hint:tr('For example: 2 bread and 1 milk') }]),
+    submit:function(v){ var jj = _bzJob; if(!jj || jj.mail || jj.form) return; if(!v.items && !(v.who && !jj.who)){ agJobBuild(); return; } agJobAdd(jj.who ? (v.items || '') : ((v.who || '') + (v.items ? ': ' + v.items : ''))); } };
 }
 function agJobAdd(text){
   var j = _bzJob;
@@ -483,8 +517,13 @@ function agJobNext(problem){
     if(f[0] === 'due' || f[0] === 'valid'){ hint.push('For example: in 14 days, or 31/12/2026'); opts = ['In 7 days', 'In 14 days', 'In 30 days'].concat(opts); }
     if(f[0] === 'notes') opts = ['No note'].concat(opts);
     if(f[0] === 'received') opts = ['Paid in full'].concat(opts);
-    if(j.pending && j.shown !== j.list.join('|')){ j.shown = j.list.join('|'); hint = j.pending.lines.slice().concat(hint); }
-    agDock((problem ? problem + ' ' : '') + f[1], hint, null, null, opts, agJobAnswer);
+    hint = [];   /* the boxes show what is on the form now */
+    if(j.pending && j.shown !== j.list.join('|')){ j.shown = j.list.join('|'); hint = j.pending.lines.slice(); }
+    var rest = agJobFields(j.kind).filter(function(x){ return j.more[x[0]] === undefined; });
+    _bzFormNext = { fields:rest.map(function(x){ var e = document.getElementById(x[2]), dt = /^(date|due|valid)$/.test(x[0]);
+        return { key:x[0], label:x[1], type:dt ? 'date' : x[0] === 'received' ? 'number' : x[0] === 'notes' ? 'textarea' : 'text', value:e ? e.value : '',
+          hint:x[0] === 'received' ? tr('For example 50, or type full') : '' }; }), submit:agJobAll };
+    agDock((problem ? problem + ' ' : '') + tr('A few details for the') + ' [[' + j.kind + ']]. ' + tr('Fill in what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest'], agJobAnswer);
     return;
   }
   j.field = null;
@@ -494,6 +533,20 @@ function agJobNext(problem){
     var p = _bzJob && _bzJob.pending; if(!p) return; _bzJob = null;
     var msg = p.confirm(); agDock(msg + ' What next?');
   });
+}
+/* all the details at once from the Blaze bar's boxes: the same checks as one by one, empty boxes keep what the form shows */
+function agJobAll(vals){
+  var j = _bzJob; if(!j || j.mail || j.form) return;
+  var bad = [];
+  agJobFields(j.kind).forEach(function(f){
+    var key = f[0]; if(j.more[key] !== undefined || !(key in vals)) return;
+    var t = vals[key], el = document.getElementById(f[2]);
+    if(!t){ j.more[key] = key === 'notes' && el ? el.value : null; return; }
+    if(key === 'date' || key === 'due' || key === 'valid'){ var dk = agDate(t); if(dk) j.more[key] = dk; else bad.push(f[1].replace(/\?$/, '')); return; }
+    if(key === 'received'){ var full = /full|all|everything/i.test(t), n = Number(t.replace(/n\$|nad|\$|,|\s/gi, '')); if(!full && !(n >= 0)){ bad.push(f[1].replace(/\?$/, '')); return; } var dd = agJobDoc(); j.more[key] = full && dd.draft ? btItemsTotal(dd.draft.items) : n; return; }
+    j.more[key] = t;
+  });
+  agJobFill(); agJobNext(bad.length ? tr('Please check') + ': ' + bad.join(', ') + '.' : '');
 }
 function agJobAnswer(text){
   var j = _bzJob; if(!j || !j.field) return;
@@ -516,7 +569,7 @@ function agJobAnswer(text){
 }
 function agJobBuild(){ /* items first, then the other boxes */
   var j = _bzJob; j.field = null;
-  if(!j.list.length){ j.pending = null; var q = agJobAsk(); agDock(q[0], [q[1]]); return; }
+  if(!j.list.length){ j.pending = null; var q = agJobAsk(); agJobStartForm(); agDock(q[0], [q[1]]); return; }
   var d = agJobDoc();
   j.choose = null;
   if(!d.draft){
@@ -565,7 +618,7 @@ function agDockSay(text){
     _bzJob = { kind:nj.kind, who:'', list:[], pending:null, more:{}, field:null };
     closeModal(); closeAgentPanel();
     try{ handleDrawerAction('tab-invoices'); }catch(e){}
-    if(nj.rest) agJobAdd(nj.rest); else { var q = agJobAsk(); agWatchShow(function(){ openInvoiceOrQuote(nj.kind); }, 'Opening a new ' + nj.kind); agDock(q[0], [q[1]]); }
+    if(nj.rest) agJobAdd(nj.rest); else { var q = agJobAsk(); agWatchShow(function(){ openInvoiceOrQuote(nj.kind); }, 'Opening a new ' + nj.kind); agJobStartForm(); agDock(q[0], [q[1]]); }
     return;
   }
   if(_bzJob){
@@ -745,7 +798,12 @@ function agFormNext(problem){
     var isSel = el.tagName === 'SELECT', now = isSel ? (el.options[el.selectedIndex] || {}).text : el.value, opts = ['Skip', 'Skip the rest'], hint = now ? ['On the form now: ' + now] : [];
     if(isSel && el.options.length <= 8) opts = Array.prototype.map.call(el.options, function(o){ return o.text; }).concat(opts);
     if(el.type === 'date') opts = ['Today'].concat(opts);
-    agDock((problem ? problem + ' ' : '') + agFormLabel(el) + '?', hint, null, null, opts, agFormAnswer);
+    hint = [];   /* the boxes show what is on the form now */
+    var boxes = agFormBoxes().filter(function(e){ return !j.done[e.id]; });
+    _bzFormNext = { fields:boxes.map(function(e){ var sel = e.tagName === 'SELECT';
+        return { key:e.id, label:agFormLabel(e) + '?', type:sel ? 'select' : e.type === 'date' ? 'date' : e.type === 'number' ? 'number' : e.tagName === 'TEXTAREA' ? 'textarea' : 'text', value:e.value,
+          options:sel ? Array.prototype.map.call(e.options, function(o){ return [o.value, o.text]; }) : null, hint:e.id === j.form.need ? tr('Needed') : '' }; }), submit:agFormAll };
+    agDock((problem ? problem + ' ' : '') + tr('Fill in the') + ' [[' + j.form.name + ']]: ' + tr('answer what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest'], agFormAnswer);
     return;
   }
   j.field = null;
@@ -762,6 +820,21 @@ function agFormSave(){
     if(!b.isConnected || b.offsetParent === null) agDock('The ' + name + ' is saved. What next?');
     else { _bzJob = j; agDock('The form did not save. Check the message on it, then tap Confirm again.', [], 'Confirm, save the ' + name, agFormSave); }
   }, 900);
+}
+/* the open form's boxes all at once: each value goes into its box with the same checks as one by one */
+function agFormAll(vals){
+  var j = _bzJob; if(!j || !j.form) return;
+  var bad = [];
+  agFormBoxes().filter(function(e){ return !j.done[e.id] && (e.id in vals); }).forEach(function(el){
+    var t = vals[el.id], lab = agFormLabel(el);
+    if(el.tagName === 'SELECT'){ if(t !== el.value){ agJobPut(el.id, t); el.dispatchEvent(new Event('change', { bubbles:true })); } j.done[el.id] = 1; return; }
+    if(!t){ if(el.id === j.form.need && !(Number(el.value) > 0)){ bad.push(lab); return; } j.done[el.id] = 1; return; }
+    if(el.type === 'date'){ var dk = agDate(t); if(!dk){ bad.push(lab); return; } agJobPut(el.id, dk); }
+    else if(el.type === 'number'){ var n = t.replace(/n\$|nad|\$|,|\s/gi, ''); if(!/^\d+(\.\d+)?$/.test(n) || (el.id === j.form.need && !(Number(n) > 0))){ bad.push(lab); return; } agJobPut(el.id, n); }
+    else agJobPut(el.id, t);
+    j.done[el.id] = 1;
+  });
+  j.field = null; agFormNext(bad.length ? tr('Please check') + ': ' + bad.join(', ') + '.' : '');
 }
 function agFormAnswer(text){
   var j = _bzJob; if(!j || !j.form) return;
@@ -835,6 +908,12 @@ function agMailWho(name){
 }
 function agMailNext(problem){
   var j = _bzJob, m = j.mail;
+  if(!m.to && !m.kind && !m.body && !problem){
+    j.field = 'who';
+    _bzFormNext = { fields:[{ key:'to', label:tr('Who must the email go to?'), type:'text', hint:tr('An address, or a customer name') }, { key:'body', label:tr('What must the email say?'), type:'textarea' }],
+      submit:function(v){ var jj = _bzJob; if(!jj || !jj.mail) return; if(v.body) jj.mail.body = v.body; var a = paEmailIn(v.to); if(a){ jj.mail.to = a; agMailNext(); } else if(v.to) agMailWho(v.to); else agMailNext(); } };
+    agDock(tr('Who must the email go to, and what must it say?'), [], null, null, null, agMailAnswer); return;
+  }
   if(!m.to){
     j.field = 'who';
     var known = (State.customers || []).filter(function(c){ return c.email; }).slice(0, 6).map(function(c){ return c.name; });

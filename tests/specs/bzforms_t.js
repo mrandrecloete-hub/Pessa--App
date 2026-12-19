@@ -7,7 +7,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JS
  await p.evaluate(async()=>{ const t=window.__t; await t.refs.suppliers.doc('s1').set({name:'Namib Mills'}); await t.refs.customers.doc('o1').set({name:'Petrus',phone:'0810000000',balance:500}); });
  await p.waitForTimeout(600);
  const msg=()=>p.textContent('#bzMsg'), n=k=>p.evaluate(k=>(window.__t.State[k]||[]).length,k), say=async s=>{ await p.fill('#bzIn',s); await p.click('#bzGo'); await p.waitForTimeout(700); };
- const walk=async answers=>{ for(let i=0;i<14 && !(await p.$('#bzYes'));i++){ const q=await msg(); const hit=answers.find(a=>a[0].test(q)); await say(hit?hit[1]:'skip'); } };
+ const walk=async answers=>{ for(let i=0;i<14 && !(await p.$('#bzYes'));i++){ const q=await p.evaluate(()=>{ const c=document.querySelector('#bzMsg .bz-cur'); return c?c.textContent:document.getElementById('bzMsg').textContent; }); const hit=answers.find(a=>a[0].test(q)); await say(hit?hit[1]:'skip'); } };
  const run=async(cmd,first,answers,coll,label)=>{ const before=await n(coll); await say(cmd); for(const s of first) await say(s); await walk(answers); ck(label+': Confirm offered, nothing saved yet', !!(await p.$('#bzYes')) && await n(coll)===before, await msg()); await p.click('#bzYes'); await p.waitForTimeout(1500); ck(label+': saved on Confirm', await n(coll)===before+1, await msg()); };
  await p.evaluate(()=>window.__t.openAgentSheet()); await p.waitForTimeout(500); await p.fill('#agQ','generate expense'); await p.click('#agGo'); await p.waitForTimeout(900);
  ck('he asks the first box', await p.isVisible('#bzDock') && /Category\?/.test(await msg()), await msg());
