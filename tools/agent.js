@@ -995,27 +995,33 @@ var AGENT_HIST_CSS = '<style>' +
   '.ag-hfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#CDEFE0;}.ag-hfoot span{flex:1;min-width:160px;}' +
   '.ag-out.ag-long{max-height:58vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;}.ag-turn{margin-bottom:4px;}' +
   '</style>';
-/* the short Blaze page (2026-12-19): small header, chat near the top, quick buttons in one swipe row, long parts fold away */
+/* the short Blaze page (2026-12-19, made shorter again the same day): one header line, the question box, one swipe toolbar, the chat,
+   one swipe row of quick buttons and one More panel with tabs. Tight spacing so the chat gets the room. */
 var AGENT_SHORT = '<style>' +
-  '.ag-page > .sheet-backrow{display:none !important;}' +
-  '.ag-stage.ag-mini{margin:0 0 8px;min-height:64px;}.ag-mini .ag-art{top:auto !important;bottom:0 !important;right:40px !important;width:104px !important;height:66px !important;max-width:none !important;}' +
-  '.ag-mtop{position:relative;z-index:1;display:flex;align-items:center;gap:10px;min-height:64px;}.ag-mico{height:36px;width:auto;border-radius:10px;flex:none;}.ag-mtx{flex:1;min-width:0;}' +
-  '.ag-page .ag-mini .ag-hello,.ag-dock .ag-mini .ag-hello{font-size:16px !important;line-height:1.2 !important;text-shadow:0 1px 4px #021512;}' +
-  '.ag-mini .ag-pill{margin:5px 0 0;padding:3px 9px;font-size:11.5px;gap:5px;}.ag-mini .ag-pill i{width:7px;height:7px;}' +
-  '.ag-x{all:unset;box-sizing:border-box;flex:none;align-self:flex-start;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(2,21,18,.55);border:1px solid rgba(124,240,196,.4);color:#EAFBF3;}.ag-x:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;}' +
-  '.ag-tools{flex-wrap:nowrap !important;overflow-x:auto;gap:8px !important;margin:8px 0 0 !important;padding-bottom:2px;scrollbar-width:none;}.ag-tools::-webkit-scrollbar{display:none;}' +
-  '.ag-tools > *{flex:none;white-space:nowrap;}.ag-tools label{padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);font-size:12px;color:#CFF5E4;}' +
-  '.ag-page .ag-chatbar{margin:8px 0 0;}.ag-page .ag-chatbar button{padding:5px 11px;font-size:12.5px;}' +
-  '.ag-page .ag-out{margin:10px 0 2px;}.ag-page .ag-out:empty{margin:0;}.ag-page .ag-out:not(:empty){margin-bottom:8px;}.ag-dock .ag-out.ag-long{max-height:min(40vh,340px);}' +
-  '.ag-page > .ag-choices{flex-wrap:nowrap;overflow-x:auto;margin-top:6px;padding-bottom:4px;gap:6px;scrollbar-width:thin;}.ag-page > .ag-choices .btn{flex:none;white-space:nowrap;padding:7px 12px;font-size:13px;}' +
-  '.ag-dock #agBz{padding:8px 14px !important;font-size:12.5px !important;margin-top:6px !important;}' +
-  '.ag-fold{margin:8px 0 0;border-radius:14px;border:1px solid rgba(124,240,196,.28);background:rgba(255,255,255,.05);}' +
-  '.ag-fold > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:14.5px;font-weight:800;color:#fff;}.ag-fold > summary::-webkit-details-marker{display:none;}' +
-  '.ag-fold > summary:before{content:"";flex:none;width:10px;height:10px;border-radius:3px;background:#7CF0C4;box-shadow:0 0 8px #2BD4A0;}' +
-  '.ag-fold > summary:after{content:"\\203A";margin-left:auto;font-size:22px;line-height:1;transform:rotate(90deg);}.ag-fold[open] > summary:after{transform:rotate(-90deg);}' +
-  '.ag-fold > summary:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;border-radius:14px;}.ag-fbody{padding:0 12px 12px;}' +
-  '.ag-fcount{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(43,212,160,.22);color:#CFF5E4;}.ag-fcount.hot{background:rgba(255,155,140,.25);color:#FFD3CC;}' +
-  '.ag-fold .ag-sub,.ag-dock .ag-fold .ag-sub{max-width:none !important;margin:0 0 10px !important;}.ag-fold .ag-vrow{margin-top:8px;}' +
+  '.overlay.ag-dock .sheet.ag-page{padding:8px 10px 10px;}.ag-page > .sheet-backrow,.ag-page > .sheet-handle{display:none !important;}' +
+  '.ag-mtop{position:relative;z-index:1;display:flex;align-items:center;gap:9px;margin:0 0 6px;}' +
+  '.ag-ava{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;border:1.5px solid rgba(242,181,41,.7);background:#03231C;box-shadow:0 0 10px rgba(43,212,160,.35);}' +
+  '.ag-mtx{flex:1;min-width:0;}.ag-page .ag-mtop .ag-hello,.ag-dock .ag-mtop .ag-hello{font-size:14px !important;line-height:1.2 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.ag-mtop .ag-hello br{display:none;}' +
+  '.ag-mline{display:flex;align-items:center;gap:8px;margin-top:3px;min-width:0;}.ag-mline .ag-pill{flex:none;margin:0;padding:1px 8px;font-size:11px;gap:5px;}.ag-mline .ag-pill i{width:6px;height:6px;}' +
+  '.ag-mline #agChatTitle{flex:1;min-width:0;font-size:11.5px;text-align:left;opacity:.85;}' +
+  '.ag-x{all:unset;box-sizing:border-box;flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.4);color:#EAFBF3;}.ag-x:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;}' +
+  '.ag-dock .ag-page .ag-ask,.ag-dock .ag-ask{padding:4px 4px 4px 12px !important;border-radius:14px !important;}.ag-dock .ag-send{width:38px !important;height:38px !important;}.ag-page .ag-ask input{font-size:16px;padding:7px 2px;}.ag-page .ag-ask .ag-mic{width:34px;height:34px;}' +
+  '.ag-tools{flex-wrap:nowrap !important;overflow-x:auto;gap:6px !important;margin:6px 0 0 !important;padding-bottom:2px;scrollbar-width:none;}.ag-tools::-webkit-scrollbar{display:none;}' +
+  '.ag-tools > *{flex:none;white-space:nowrap;}.ag-tools button,.ag-tools label{all:unset;box-sizing:border-box;cursor:pointer;display:flex !important;align-items:center;gap:5px !important;padding:4px 10px !important;border-radius:999px;border:1px solid rgba(124,240,196,.35);background:rgba(255,255,255,.07);font-size:12px !important;font-weight:700;color:#DDF5EA;}' +
+  '.ag-tools button:focus-visible,.ag-tools label:focus-within{outline:2px solid #F2C25A;outline-offset:1px;}.ag-tools input{margin:0;}.ag-tools .ag-note.rec{background:var(--danger,#d33);color:#fff;}' +
+  '.ag-page .ag-hist{margin-top:6px;}.ag-page .ag-out{margin:8px 0 0;}.ag-page .ag-out:empty{margin:0;}.ag-page .ag-out:not(:empty){margin-bottom:4px;}.ag-dock .ag-out.ag-long{max-height:min(44vh,380px);}' +
+  '.ag-page .ag-msg{padding:9px 12px;border-radius:14px;margin-bottom:6px;}' +
+  '.ag-page > .ag-choices{flex-wrap:nowrap;overflow-x:auto;margin-top:6px;padding-bottom:2px;gap:6px;scrollbar-width:none;}.ag-page > .ag-choices::-webkit-scrollbar{display:none;}.ag-page > .ag-choices .btn{flex:none;white-space:nowrap;padding:5px 11px;min-height:0;font-size:12.5px;}' +
+  '.ag-fold{margin:6px 0 0;border-radius:12px;border:1px solid rgba(124,240,196,.28);background:rgba(255,255,255,.05);}' +
+  '.ag-fold > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:13.5px;font-weight:800;color:#fff;}.ag-fold > summary::-webkit-details-marker{display:none;}' +
+  '.ag-fold > summary:after{content:"\\203A";margin-left:auto;font-size:20px;line-height:1;transform:rotate(90deg);}.ag-fold[open] > summary:after{transform:rotate(-90deg);}' +
+  '.ag-fold > summary:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;border-radius:12px;}.ag-fbody{padding:0 10px 10px;}' +
+  '.ag-fcount{font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(43,212,160,.22);color:#CFF5E4;}.ag-fcount.hot{background:rgba(255,155,140,.25);color:#FFD3CC;}' +
+  '.ag-more #agBz{margin:0 0 8px !important;padding:7px 12px !important;font-size:12.5px !important;}' +
+  '.ag-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 8px;}.ag-tabs::-webkit-scrollbar{display:none;}' +
+  '.ag-tabs button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;white-space:nowrap;font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid rgba(124,240,196,.35);color:#DDF5EA;}' +
+  '.ag-tabs button[aria-selected="true"]{background:#12EE9A;border-color:#12EE9A;color:#04251C;}.ag-tabs button:focus-visible{outline:2px solid #F2C25A;outline-offset:1px;}' +
+  '.ag-tp .ag-sub,.ag-dock .ag-tp .ag-sub{max-width:none !important;margin:0 0 8px !important;}.ag-tp .ag-vrow{margin-top:6px;}.ag-tp .ag-try{padding:8px 12px;}' +
   '</style>';
 /* which folded parts are open, so they stay open when the page is drawn again (after Done on a note, Check now or Pause) */
 var _agFold = {};
@@ -1384,29 +1390,35 @@ function openAgentSheet(){
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var col = { high:'#FF9B8C', med:'#F2C25A', info:'#CDEFE0' };
   var openN = notes.filter(function(n){ return n.status !== 'dismissed' && n.status !== 'done'; }), hot = openN.some(function(n){ return n.level === 'high'; });
-  /* the short page (owner, 2026-12-19: "the Blaze page layout is long"): a small header, the question box and the chat at the top,
-     the quick buttons in one row you can swipe, and the longer parts (quick actions, examples, notes, settings) fold away. Nothing was taken out. */
+  /* the short page (owner, 2026-12-19: "the Blaze page layout is long", then "make it more shorter"): one header line, the question box,
+     one swipe toolbar (History, New chat, Voice note, Read aloud, Watch), the chat, one swipe row of quick buttons, and one More panel
+     with tabs (Quick actions, Try asking me, Notes, Settings). Nothing was taken out. */
+  var ava = agentArtSvg().replace('class="ag-art" viewBox="0 0 820 516" preserveAspectRatio="xMidYMax slice"', 'class="ag-ava" viewBox="250 40 440 440" preserveAspectRatio="xMidYMid slice"');
+  var tab = _agFold.tab || 'qa', tabs = [['qa', tr('Quick actions')], ['try', tr('Try asking me')], ['notes', tr('Notes') + (openN.length ? ' (' + openN.length + ')' : '')], ['set', tr('Settings')]];
   var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE + AGENT_HIST_CSS + AGENT_SHORT + agentLabelCss() +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="ag-stage ag-mini">' + agentArtSvg() + '<div class="ag-mtop"><img class="ag-mico" src="' + AGENT_ICON + '" alt="" draggable="false"><div class="ag-mtx"><h2 class="ag-hello">' + tr('I am') + ' <b>Blaze</b>,<br>' + tr('your Pesa AI Assistant') + '</h2><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span></div>' +
-      '<button type="button" class="ag-x" id="agClose" aria-label="' + esc(tr('Close')) + '" title="' + esc(tr('Close')) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>' +
+    '<div class="ag-mtop">' + ava + '<div class="ag-mtx"><h2 class="ag-hello">' + tr('I am') + ' <b>Blaze</b>, <br>' + tr('your Pesa AI Assistant') + '</h2><div class="ag-mline"><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span><span id="agChatTitle"></span></div></div>' +
+      '<button type="button" class="ag-x" id="agClose" aria-label="' + esc(tr('Close')) + '" title="' + esc(tr('Close')) + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
-    ((voiceSupported() || agSpeakSupported()) ? '<div class="ag-vrow ag-tools">' + (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') + (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') +
-      '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>'
-      : '<div class="ag-vrow ag-tools"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>') +
-    '<div class="ag-chatbar"><button type="button" id="agHistBtn">' + tr('History') + '</button><span id="agChatTitle"></span><button type="button" id="agNewChat">' + tr('New chat') + '</button></div><div class="ag-hist" id="agHist" hidden></div>' +
+    '<div class="ag-vrow ag-tools"><button type="button" id="agHistBtn">' + tr('History') + '</button><button type="button" id="agNewChat">' + tr('New chat') + '</button>' +
+      (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') +
+      (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') +
+      '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
+    '<div class="ag-hist" id="agHist" hidden></div>' +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
     docChoiceHtml(DOC_QUICK) +
+    '<details class="ag-fold ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary>' + tr('More') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody">' +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3ddc97' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
-    agFold('qa', tr('Quick actions'), '<div class="ag-grid">' + AGENT_TILES.map(function(t, i){
-      return '<button type="button" class="ag-tile" style="--c:' + AGENT_GLOW[i] + ';--g:' + AGENT_GLOW[i] + '40;" data-ag-t="' + i + '"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + t[3] + '</svg></span><span class="tt"><span class="nm">' + tr(t[0]) + '</span><span class="ds">' + tr(t[1]) + '</span></span></button>'; }).join('') + '</div>') +
-    agFold('try', tr('Try asking me'), '<div class="ag-try">' + AGENT_TRY.map(function(x, i){ return '<button type="button" data-ag-e="' + i + '">' + esc(tr(x)) + '</button>'; }).join('') + '</div>') +
-    agFold('notes', tr('Notes from the assistant'), (notes.length ? '<div class="rowlist">' + notes.map(function(n, i){
+      '<div class="ag-tabs" role="tablist">' + tabs.map(function(t){ return '<button type="button" role="tab" data-ag-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>' +
+      '<div class="ag-tp" data-ag-tp="qa"' + (tab === 'qa' ? '' : ' hidden') + '>' + '<div class="ag-grid">' + AGENT_TILES.map(function(t, i){
+      return '<button type="button" class="ag-tile" style="--c:' + AGENT_GLOW[i] + ';--g:' + AGENT_GLOW[i] + '40;" data-ag-t="' + i + '"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + t[3] + '</svg></span><span class="tt"><span class="nm">' + tr(t[0]) + '</span><span class="ds">' + tr(t[1]) + '</span></span></button>'; }).join('') + '</div>' + '</div>' +
+      '<div class="ag-tp" data-ag-tp="try"' + (tab === 'try' ? '' : ' hidden') + '>' + '<div class="ag-try">' + AGENT_TRY.map(function(x, i){ return '<button type="button" data-ag-e="' + i + '">' + esc(tr(x)) + '</button>'; }).join('') + '</div>' + '</div>' +
+      '<div class="ag-tp" data-ag-tp="notes"' + (tab === 'notes' ? '' : ' hidden') + '>' + (notes.length ? '<div class="rowlist">' + notes.map(function(n, i){
       return '<div class="row"><div class="main"><div class="title" style="color:' + (col[n.level] || col.info) + ';">' + esc(n.title) + '</div><div class="sub">' + esc(n.body) + '</div><div class="sub">' + esc(fmtDateTime(n.createdAt)) + '</div></div>' +
         '<div class="trail">' + (n.status !== 'dismissed' && n.status !== 'done' ? '<button class="btn btn-ghost" data-ag-x="' + i + '" type="button">' + tr('Done') + '</button>' : '') + '</div></div>';
-    }).join('') + '</div>' : '<div class="ac-help">' + tr('No notes yet. The assistant checks by itself every half hour and leaves notes here and in the Alert centre.') + '</div>'), openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') +
-    agFold('more', tr('Settings and more'), '<div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div>' +
+    }).join('') + '</div>' : '<div class="ac-help">' + tr('No notes yet. The assistant checks by itself every half hour and leaves notes here and in the Alert centre.') + '</div>') + '</div>' +
+      '<div class="ag-tp" data-ag-tp="set"' + (tab === 'set' ? '' : ' hidden') + '>' + '<div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div>' +
     '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agIntro" type="checkbox"' + (introOff() ? '' : ' checked') + '> ' + tr('Play the welcome intro') + '</label></div>' +
     (bvStudioShown() ? (
 '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agEl" type="checkbox"' + (bvRemoteWanted() ? ' checked' : '') + '> ' + tr('Use the studio voice') + '</label></div>' +
@@ -1414,7 +1426,8 @@ function openAgentSheet(){
     ) : '') +
     '<div class="ac-btns" style="margin-top:12px;"><button class="btn btn-ghost" id="agAi" type="button">' + tr('Pesa AI') + '</button><button class="btn btn-ghost" id="agFile" type="button">' + tr('Attach a file (Word, text or CSV)') + '</button><button class="btn btn-ghost" id="agToggle" type="button">' + tr(on ? 'Pause assistant' : 'Turn assistant on') + '</button><button class="btn btn-primary" id="agRun" type="button">' + tr('Check now') + '</button></div>' +
     '<div class="rep-note" style="margin-top:12px;">' + tr('The assistant works from your own records on this device and only does what you confirm. These are signs worth checking, not proof that anyone did anything wrong. It will not remove records: that needs a manager or owner password and a reason on the page itself. Anything it does while offline sends when the connection returns.') + '</div>' +
-    '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your Mula, Your Pride') + '</span></div>');
+    '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your Mula, Your Pride') + '</span></div>' + '</div>' +
+    '</div></details>';
   var ov = openSheet(html, { root:agentRoot() });
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page'); ov.classList.add('ag-dock');
   var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
@@ -1594,6 +1607,9 @@ function openAgentSheet(){
   ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); openAgentSheet(); });
   ov.querySelector('#agClose').addEventListener('click', closeAgentPanel);
   ov.querySelectorAll('details[data-fold]').forEach(function(d){ d.addEventListener('toggle', function(){ _agFold[d.getAttribute('data-fold')] = d.open; }); });
+  ov.querySelectorAll('[data-ag-tab]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-ag-tab'); _agFold.tab = k;
+    ov.querySelectorAll('[data-ag-tab]').forEach(function(x){ x.setAttribute('aria-selected', String(x === b)); });
+    ov.querySelectorAll('[data-ag-tp]').forEach(function(pn){ pn.hidden = pn.getAttribute('data-ag-tp') !== k; }); }); });
   ov.querySelectorAll('[data-ag-x]').forEach(function(b){ b.addEventListener('click', function(){
     var n = notes[+b.getAttribute('data-ag-x')]; if(!n) return;
     try{ n.status = 'dismissed'; refs.agentNotes.doc(n.id).update({ status:'dismissed' }); }catch(e){}

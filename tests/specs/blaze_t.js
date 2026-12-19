@@ -126,14 +126,14 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  const weak=await p.evaluate(()=>{ const d=Object.getOwnPropertyDescriptor(navigator,'deviceMemory'); Object.defineProperty(navigator,'deviceMemory',{value:2,configurable:true}); const c=window.__t.blazeCapability(); window.__t.aiSave({device:true}); const t=window.__t.blazeStatusText(); if(d) Object.defineProperty(navigator,'deviceMemory',d); else delete navigator.deviceMemory; return {ok:c.ok,reasons:c.reasons,t}; });
  ck('a weak device is told honestly and offered the server instead', !weak.ok&&/2 GB/.test(weak.reasons.join(' '))&&/cannot run Blaze/.test(weak.t), weak);
  // Blaze can be found from the assistant page itself
- await p.evaluate(()=>{ window.__t.aiSave({device:false,deviceOnly:false,url:'',key:''}); window.__t.blazeUnmark(); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForSelector('#agBz');
+ await p.evaluate(()=>{ window.__t.aiSave({device:false,deviceOnly:false,url:'',key:''}); window.__t.blazeUnmark(); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.evaluate(()=>{ const d=document.querySelector('details[data-fold="more"]'); if(d) d.open=true; }); await p.waitForSelector('#agBz');
  ck('the assistant page shows that Blaze is off and where to turn it on', /Blaze, your own AI, is off/.test(await p.innerText('#agBz'))&&/Set up/.test(await p.innerText('#agBz')));
  await p.fill('#agQ','Giraffes enjoy jazz music on Fridays'); await p.click('#agGo'); await p.waitForFunction(()=>/understand/.test(document.getElementById('agOut').innerText),null,{timeout:4000}).catch(()=>{});
  {const oo=await p.innerText('#agOut'); ck('an open question tells the owner how to turn Blaze on instead of a dead end', /turn on Blaze/.test(oo), oo);}
  await p.click('#agBz'); await p.waitForSelector('#aiDev',{timeout:3000}); ck('tapping it opens the Pesa AI settings with the Blaze switch', true);
- await p.evaluate(()=>{ window.__t.aiSave({device:true}); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForSelector('#agBz');
+ await p.evaluate(()=>{ window.__t.aiSave({device:true}); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.evaluate(()=>{ const d=document.querySelector('details[data-fold="more"]'); if(d) d.open=true; }); await p.waitForSelector('#agBz');
  ck('turned on but not downloaded says so', /not downloaded yet/.test(await p.innerText('#agBz')));
- await p.evaluate(()=>{ window.__t.blazeMark('https://x.example/blaze.gguf','q4'); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForSelector('#agBz');
+ await p.evaluate(()=>{ window.__t.blazeMark('https://x.example/blaze.gguf','q4'); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.evaluate(()=>{ const d=document.querySelector('details[data-fold="more"]'); if(d) d.open=true; }); await p.waitForSelector('#agBz');
  ck('ready on this device says so', /answering on this device/.test(await p.innerText('#agBz')));
  // Blaze on the owner's own computer (a pretend llama-server): same prompt, key sent, tools run on the device, falls back to the device when it is unreachable
  const srv={n:0,keys:[],prompts:[],down:false,bad:false};
