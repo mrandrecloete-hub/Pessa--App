@@ -102,12 +102,10 @@ function paShowFill(a, filled, then){
   filled.forEach(function(f){
     steps.push({ say:a.name + ': ' + tr('filling in') + ' ' + f.label, find:function(){ return f.el.isConnected ? f.el : null; }, look:350, wait:150, run:async function(){
       if(f.el.tagName === 'SELECT' || /^(number|date)$/.test(f.el.type)) return;
-      var v = f.value, by = Math.max(1, Math.ceil(v.length / 30));
-      for(var k = by; k < v.length && !_watch.stop; k += by){ f.el.value = v.slice(0, k); await new Promise(function(r){ setTimeout(r, 22); }); }
-      f.el.value = v;
+      await agWatchType(f.el, f.value, 30, 22);   /* leaves a box alone once the owner types in it */
     } });
   });
-  agWatchRun(steps, function(stopped){ filled.forEach(function(f){ if(f.el.isConnected && f.el.tagName !== 'SELECT') f.el.value = f.value; }); then(stopped); });
+  agWatchRun(steps, function(stopped){ filled.forEach(function(f){ if(f.el.isConnected && f.el.tagName !== 'SELECT' && !agWatchTouched(f.el)) f.el.value = f.value; }); then(stopped); }, filled);
 }
 /* opens the page's form, fills it in, then asks for Confirm before pressing the form's own button */
 function paFormJob(a, o){

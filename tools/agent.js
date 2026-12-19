@@ -1198,12 +1198,19 @@ function agentLabelCss(){
 var _watch = { stop:false, busy:false };
 /* on unless the owner unticks it (automated browsers start with it off) */
 function agWatchOn(){ try{ var w = JSON.parse(localStorage.getItem(AI_KEY) || '{}').watch; return typeof w === 'boolean' ? w : !navigator.webdriver; }catch(e){ return false; } }
-/* opens the form, then shows Blaze typing into it field by field. The values are already final, so Stop just puts them back, and taps on the form wait until he is finished so nothing is saved half typed */
+/* opens the form, then shows Blaze typing into it field by field. The values are already final, so Stop just puts them back.
+   The owner can keep typing while he works (owner, 2026-12-19: "it must not stop me from typing"): nothing covers the screen, a box the
+   owner types in is left to the owner, and a tap on a form button first puts every box Blaze is still typing to its full value. */
+function agWatchTouched(el){ return !!(_watch.touched && el && _watch.touched.has(el)); }
+async function agWatchType(el, value, per, ms){
+  var by = Math.max(1, Math.ceil(value.length / (per || 40)));
+  for(var k = by; k < value.length && !_watch.stop && !_watch.rush && !agWatchTouched(el); k += by){ el.value = value.slice(0, k); await new Promise(function(r){ setTimeout(r, ms || 25); }); }
+  if(!agWatchTouched(el)) el.value = value;
+}
 function agWatchShow(open, label){
   if(!agWatchOn() || _watch.busy){ open(); return; }
   var full = [], steps = [];
   steps.push({ say:label || 'Opening the form', run:function(){
-    var block = document.createElement('div'); block.style.cssText = 'position:fixed;inset:0;z-index:99998;'; var ov = document.getElementById('agWatchOv'); if(ov) ov.insertBefore(block, ov.firstChild);
     open();
     return new Promise(function(done){ setTimeout(function(){
       var all = document.querySelectorAll('#modalRoot input, #modalRoot textarea'), n = 0;
@@ -1213,20 +1220,27 @@ function agWatchShow(open, label){
         full.push({ el:el, value:value });
         steps.push({ say:name ? 'Filling in ' + name : 'Filling in', find:function(){ return el; }, look:250, wait:150, run:async function(){
           if(el.type === 'number') return;
-          var by = Math.max(1, Math.ceil(value.length / 40));
-          for(var k = by; k < value.length && !_watch.stop; k += by){ el.value = value.slice(0, k); await new Promise(function(r){ setTimeout(r, 25); }); }
-          el.value = value;
+          await agWatchType(el, value, 40, 25);
         } });
       });
       done();
     }, 450); });
   } });
-  agWatchRun(steps, function(){ full.forEach(function(f){ if(f.el.isConnected) f.el.value = f.value; }); });
+  agWatchRun(steps, function(){ full.forEach(function(f){ if(f.el.isConnected && !agWatchTouched(f.el)) f.el.value = f.value; }); }, full);
+}
+/* finish now: every box Blaze is still typing gets its full value straight away (not boxes the owner typed in), the rest of the steps run without waiting */
+function agWatchRush(){
+  if(!_watch.busy) return; _watch.rush = true;
+  (_watch.pending || []).forEach(function(f){ try{ if(f && f.el && f.el.isConnected && f.el.tagName !== 'SELECT' && f.value != null && f.value !== '' && !agWatchTouched(f.el)) f.el.value = f.value; }catch(e){} });
 }
 function agWatchEnd(){ var o = document.getElementById('agWatchOv'); if(o) o.remove(); _watch.busy = false; }
-function agWatchRun(steps, done){
-  if(_watch.busy){ toast(tr('Blaze is already working.')); return; }
-  _watch.busy = true; _watch.stop = false;
+function agWatchRun(steps, done, pending){
+  /* a new job while Blaze is still showing one: the one on screen finishes at once and the new one follows */
+  if(_watch.busy){ agWatchRush(); (_watch.queue = _watch.queue || []).push([steps, done, pending]); return; }
+  _watch.busy = true; _watch.stop = false; _watch.rush = false; _watch.touched = new WeakSet(); _watch.pending = pending || [];
+  var mine = function(e){ if(e.isTrusted && e.target && e.target.nodeType === 1) _watch.touched.add(e.target); };
+  var tap = function(e){ if(!e.isTrusted || !e.target || !e.target.closest) return; if(e.target.closest('#modalRoot button, #modalRoot [type=submit], #bzDock button')) agWatchRush(); };
+  document.addEventListener('keydown', mine, true); document.addEventListener('input', mine, true); document.addEventListener('click', tap, true);
   var ov = document.createElement('div'); ov.id = 'agWatchOv';
   ov.innerHTML = '<div id="agWatchBar" style="position:fixed;left:8px;right:8px;top:8px;z-index:100000;display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:#0B3D2E;color:#fff;border:1px solid #2FD6A0;font-size:13.5px;font-weight:700;box-shadow:0 4px 18px rgba(0,0,0,.4);"><span style="color:#F2B529;">Blaze</span><span id="agWatchSay" style="flex:1;">' + esc(tr('Starting')) + '</span><button type="button" id="agWatchStop" style="all:unset;cursor:pointer;padding:5px 11px;border-radius:999px;background:#d33;color:#fff;font-size:12px;font-weight:800;">' + esc(tr('Stop')) + '</button></div>' +
     '<div id="agWatchRing" style="position:fixed;z-index:99999;pointer-events:none;display:none;border:3px solid #F2B529;border-radius:10px;box-shadow:0 0 0 3px rgba(0,0,0,.35);"></div>' +
@@ -1241,21 +1255,24 @@ function agWatchRun(steps, done){
         var st = steps[i]; say.textContent = tr(st.say || 'Working'); ring.style.display = 'none'; cur.style.display = 'none';
         var el = null; try{ el = st.find ? st.find() : null; }catch(e){}
         if(el){
-          try{ el.scrollIntoView({ block:'center' }); }catch(e){}
+          var ae = document.activeElement, typing = ae && ae !== el && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+          if(!typing && !_watch.rush){ try{ el.scrollIntoView({ block:'center' }); }catch(e){} }   /* no jumping about while the owner types */
           await pause(120);
           var r = el.getBoundingClientRect();
           if(r.width > 0 && r.height > 0){ ring.style.cssText += ';display:block;left:' + (r.left - 4) + 'px;top:' + (r.top - 4) + 'px;width:' + (r.width + 8) + 'px;height:' + (r.height + 8) + 'px;'; cur.style.cssText += ';display:block;left:' + (r.left + r.width * 0.6) + 'px;top:' + (r.top + r.height * 0.55) + 'px;'; }
-          await pause(st.look || 650);
+          await pause(_watch.rush ? 0 : (st.look || 650));
           if(_watch.stop) break;
           if(st.click){ try{ el.click(); }catch(e){} }
         }
         if(st.run){ try{ await st.run(el); }catch(e){} }
-        await pause(st.wait || 450);
+        await pause(_watch.rush ? 0 : (st.wait || 450));
       }
     } finally {
       var stopped = _watch.stop; agWatchEnd();
+      document.removeEventListener('keydown', mine, true); document.removeEventListener('input', mine, true); document.removeEventListener('click', tap, true);
       toast(tr(stopped ? 'Stopped. What Blaze already did stays done.' : 'Blaze is done.'));
       if(done) try{ done(stopped); }catch(e){}
+      var nx = _watch.queue && _watch.queue.shift(); if(nx) setTimeout(function(){ agWatchRun(nx[0], nx[1], nx[2]); }, 50);
     }
   })();
 }
