@@ -18,10 +18,11 @@ function paVisible(el){ return !!(el && el.isConnected && el.offsetParent !== nu
 function paMe(){ try{ return senderIdentity(); }catch(e){ return { name:(State.settings && State.settings.shopName) || 'Pesa' }; } }
 
 /* ---- the agents ---- */
+/* on a page with no agent of its own (Home), Blaze himself is the one on the page */
+var PA_BLAZE = { id:'blaze', name:'Blaze', page:'this page', acts:[], tips:['how much did I sell today?', 'what is low on stock?'] };
 function paAgents(){
   if(_paList) return _paList;
   var own = [
-    { id:'home', name:'Home agent', page:'Home', tab:'dashboard', key:'tab-dashboard', words:/\b(home|dashboard)\b/, tips:['how much did I sell today?', 'what is low on stock?'] },
     { id:'sell', name:'Sell agent', page:'Sell', tab:'sell', key:'tab-sell', words:/\b(sell|checkout|new sale|cart)\b/, sheet:/^(charge|cart|sell|take payment)/i, tips:['sell 2 bread and 1 milk', 'sell 2 bread cash'] },
     { id:'stock', name:'Stock agent', page:'Stock', tab:'stock', key:'tab-stock', words:/\b(stock|inventory|products?)\b/, sheet:/product|stock item/i, tips:['add product Bread price 18 cost 12 stock 20', 'add 10 stock to Bread', 'change price of Bread to 20'] },
     { id:'credit', name:'Customers agent', page:'Customers and credit', tab:'credit', key:'tab-credit', words:/\b(customers?|credit|debtors?)\b/, sheet:/customer|record payment|statement/i, acts:[paAddCustomer, paCustomerPayment, paStatement], tips:['add customer Maria 0812345678', 'record payment 200 from Maria', 'statement for Maria'] },
@@ -44,6 +45,7 @@ function paAgents(){
   var extra = [['records', 'tab-records', 'Records'], ['me', 'tab-me', 'My page'], ['smart', 'smart', 'Pesa Smart Tools'], ['agent', 'agent', 'Blaze settings'], ['compat', 'compat', 'Phone check'],
     ['pilotform', 'pilotform', 'Pilot form'], ['helpsearch', 'helpsearch', 'Help'], ['bio', 'bio', 'Business profile'], ['install', 'install', 'Install Pesa']];
   var seen = {}; own.forEach(function(a){ seen[a.key] = 1; a.acts = a.acts || []; });
+  seen['tab-dashboard'] = 1;   /* the owner asked on 2026-12-19 for no Home page agent: on Home, Blaze answers as himself */
   var all = own.slice();
   try{
     AGENT_PAGES.forEach(function(p){
@@ -70,7 +72,7 @@ function paHere(){
     return { agent:a || { id:'sheet', name:(t ? t : 'This page') + ' agent', page:t || 'this page', acts:[], tips:['fill a field with a value', 'press a button by its name', 'save it'] }, sheet:ov, title:t };
   }
   var tab = (typeof State !== 'undefined' && State.tab) || 'dashboard';
-  return { agent:paAgents().find(function(x){ return x.tab === tab; }) || paAgents()[0], sheet:null, title:'' };
+  return { agent:paAgents().find(function(x){ return x.tab === tab; }) || PA_BLAZE, sheet:null, title:'' };
 }
 function paOpen(a){ try{ closeModal(); }catch(e){} try{ handleDrawerAction(a.key); }catch(e){} }
 function paMark(a){ _paActive = { name:a.name, at:Date.now() }; try{ paMarkDock(); }catch(e){} }
