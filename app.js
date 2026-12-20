@@ -12549,7 +12549,7 @@ var PDFLINK_KEY = 'pesa_pdflink_v1';
 function pdfLinkCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(PDFLINK_KEY) || '{}') || {}; }catch(e){}
   var url = String(c.url || '').trim(), key = String(c.key || '').trim();
-  return { url:url, key:key, on:c.on !== false, ready: c.on !== false && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8 };
+  return { url:url, key:key, on:c.on !== false, ready: c.on !== false && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8 && /^[\x20-\x7e]+$/.test(key) };
 }
 function pdfLinkReady(){ try{ return pdfLinkCfg().ready; }catch(e){ return false; } }
 /** Uploads one PDF to the shop's own Supabase storage and returns a link that stops working after some days.
@@ -12566,14 +12566,14 @@ async function pdfLinkMake(file, filename){
     if(!r.ok || !j.link) return { ok:false, reason:j.error || 'failed', detail:j.detail || '' };
     try{ localStorage.setItem(k, JSON.stringify({ day:day, n:n + 1 })); }catch(e){}
     return { ok:true, link:j.link, days:j.days || 30 };
-  }catch(e){ return { ok:false, reason:'network' }; }
+  }catch(e){ return { ok:false, reason:(e && e.name === 'TypeError' && /ISO-8859-1|header/i.test(String(e.message))) ? 'bad_key_chars' : 'network' }; }
 }
 function pdfLinkReasonText(why){
   return ({
     bad_key:'The link key does not match. Check it under Notifications in Settings.', not_configured:'PDF links are not set up yet. See Notifications in Settings.',
     bucket_missing:'The storage bucket is missing. Run the file 06_pdf_links.sql in your Supabase project.', pdf_too_big:'The PDF is too big to share as a link.',
     hourly_limit:'Too many links this hour. Try again later.', daily_limit:'Today’s limit of 30 PDF links on this device is used up.',
-    network:'Could not reach the link service. Check your internet connection.'
+    network:'Could not reach the link service. Check your internet connection.', bad_key_chars:'The link key has a character a web request cannot carry (an accent, a fancy quote or a dash). Use only plain letters, numbers and simple symbols, the same in Supabase and here.'
   })[why] || 'The PDF link could not be made.';
 }
 function pdfLinkSettingsHtml(){
@@ -12592,7 +12592,7 @@ function wirePdfLinkSettings(ov){
   function paint(){ ov.querySelectorAll('[data-pl]').forEach(function(b){ b.classList.toggle('active', (b.getAttribute('data-pl') === 'on') === on); }); }
   function persist(){ try{ localStorage.setItem(PDFLINK_KEY, JSON.stringify({ on:on, url:ov.querySelector('#plUrl').value.trim(), key:ov.querySelector('#plKey').value.trim() })); }catch(e){} return pdfLinkCfg(); }
   ov.querySelectorAll('[data-pl]').forEach(function(b){ b.addEventListener('click', function(){ on = b.getAttribute('data-pl') === 'on'; paint(); persist(); }); });
-  save.addEventListener('click', function(){ var c = persist(); say(c.ready ? tr('PDF link settings saved.') : (!c.on ? tr('Saved. PDF links are switched off.') : tr('Saved, but the address must start with https and the key needs at least 8 characters.')), c.ready); });
+  save.addEventListener('click', function(){ var c = persist(); say(c.ready ? tr('PDF link settings saved.') : (!c.on ? tr('Saved. PDF links are switched off.') : tr('Saved, but the address must start with https and the key needs at least 8 plain characters (letters, numbers, simple symbols, no accents or fancy quotes).')), c.ready); });
   ov.querySelector('#plTest').addEventListener('click', async function(){
     var c = persist(); if(!c.ready) return say(tr('Fill in the address and the key first.'), false);
     say(tr('Sending…'), true);
@@ -21097,7 +21097,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.426';
+var APP_VERSION = '2026.10.427';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21415,6 +21415,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.427', items:[
+    'PDF links: a link key with an accent, fancy quote or dash is now caught and explained, instead of saying the service cannot be reached.',
+  ] },
   { v:'2026.10.426', items:[
     'PDF links: Send now by email can add a link to the PDF, so the customer opens it with one tap even on the free EmailJS plan. The PDF is kept in your own private Supabase storage and the link stops working after 30 days. Set it up under Notifications in Settings (steps in docs/provisioning/PDFLINK.md). If a link cannot be made, the email is still sent without it and Pesa says why'
   ] },
