@@ -11832,6 +11832,7 @@ function openSendSheet(ctx){
       (url ? '<a href="'+esc(url)+'" '+(/^https?:/i.test(url)?'target="_blank" rel="noopener"':'')+' style="color:var(--primary);font-weight:600;">'+tr('If nothing opened, tap here')+'</a>' : '') +
       (text ? '<button class="btn btn-ghost" type="button" id="sdCopy" style="align-self:flex-start;padding:6px 12px;min-height:0;">'+tr('Copy message')+'</button>' : '') +
     '</div>';
+    try{ result.scrollIntoView({ block:'nearest', behavior:'smooth' }); }catch(e){}
     var cp = result.querySelector('#sdCopy');
     if(cp) cp.addEventListener('click', function(){
       try{
@@ -11939,7 +11940,7 @@ function openSendSheet(ctx){
     if(!list.length || !list.every(looksLikeEmail)){ toast(tr('Enter a valid email address')); emailIn.focus(); return; }
     if(list.length > 5){ toast(tr('Send to 5 addresses or fewer at a time')); return; }
     var name = recipientName(), okN = 0, why = '', wanted = false, attachedAll = true, file = null;
-    btn.disabled = true; showResult(tr('Sending…'), null, null);
+    btn.disabled = true; showResult(tr('Sending…'), null, null); toast(tr('Sending…'));
     var needFile = !!ctx.buildFile && (emailAttachOn() || pdfLinkReady());
     if(needFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
     var attachPdf = !!file && emailAttachOn(), linkText = '', linkWhy = '';
@@ -11957,6 +11958,7 @@ function openSendSheet(ctx){
     if(okN){ logSend('email', 'sent from Pesa through the email service to ' + okN + ' address(es)' + (attachPdf && attachedAll ? ' with the PDF' : (linkText ? ' with a PDF link' : ''))); }
     var pdfNote = attachPdf ? (attachedAll ? tr('The PDF was attached.') : (linkText ? tr('A link to the PDF was added.') : tr('Your EmailJS plan did not accept the PDF, so the details were sent without it. Use Email with PDF to attach it.'))) : (linkText ? tr('A link to the PDF was added.') : '');
     if(linkWhy) pdfNote += (pdfNote ? ' ' : '') + tr('No PDF link was added:') + ' ' + tr(pdfLinkReasonText(linkWhy));
+    toast(okN === list.length ? tr('Email sent to') + ' ' + list.join(', ') : tr('The email could not be sent'));
     if(okN === list.length) showResult(tr('Sent to')+' '+list.join(', ')+'.' + (pdfNote ? ' ' + pdfNote : ''), null, null);
     else showResult(why === 'daily_limit' ? tr('Today’s limit of 30 direct emails on this device is used up. Use Email with PDF instead.') : tr('The email could not be sent. Check your internet connection and the EmailJS settings, or use Email with PDF.'), null, body);
   }
@@ -21100,7 +21102,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.434';
+var APP_VERSION = '2026.10.435';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21418,6 +21420,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.435', items:[
+    'Send sheet: the result of a send now scrolls into view and a message pops up (Sending, then Email sent), so a tap no longer looks like nothing happened.'
+  ] },
   { v:'2026.10.434', items:[
     'Read supplier invoices: take a photo of a paper invoice, or choose a PDF, and Blaze reads the lines, matches them to your products and shows them to check. After Confirm the stock, cost prices and what you owe the supplier are booked. Say: read a supplier invoice'
   ] },
