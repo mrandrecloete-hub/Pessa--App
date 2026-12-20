@@ -7974,10 +7974,10 @@ function openStaffSheet(user){
     '<option value="stockclerk" '+(user&&user.role==='stockclerk'?'selected':'')+'>'+tr('Stock clerk')+'</option>' +
     ['hr','finance','accountant'].map(function(k){ return (canPickManager || (user && user.role === k)) ? '<option value="'+k+'" '+(user&&user.role===k?'selected':'')+'>'+tr(ROLE_LABELS[k])+'</option>' : ''; }).join('');
   var sfMode = 'email';
-  var html = '<div class="sheet-head"><h2>'+(isEdit?tr('Edit staff member'):tr('Add staff member'))+'</h2></div>' +
-    '<div class="field"><label>'+tr('Full name')+'</label><input id="sfName" value="'+esc(user?user.name:'')+'"></div>' +
-    '<div class="field"><label>'+tr('Role')+'</label><select id="sfRole" '+(isMe?'disabled':'')+'>'+roleOpts+'</select></div>' +
-    '<div class="field"><label>'+tr('Job title (optional)')+'</label><input id="sfJob" placeholder="'+tr('e.g. Front till cashier')+'" value="'+esc(user&&user.jobTitle||'')+'"></div>' +
+  var html = '<div class="sheet-head st-head sp-head"><span class="st-hico sp-team"><img src="assets/sp-team.webp" alt="" width="74" height="64"></span><div class="st-htxt"><h2>'+(isEdit?tr('Edit staff member'):tr('Add staff member'))+'</h2></div></div>' +
+    '<div class="field sp-f"><img class="sp-i" src="assets/sp-user.webp" alt=""><label>'+tr('Full name')+'</label><input id="sfName" value="'+esc(user?user.name:'')+'"></div>' +
+    '<div class="field sp-f"><img class="sp-i" src="assets/sp-contact.webp" alt=""><label>'+tr('Role')+'</label><select id="sfRole" '+(isMe?'disabled':'')+'>'+roleOpts+'</select></div>' +
+    '<div class="field sp-f"><img class="sp-i" src="assets/sp-card.webp" alt=""><label>'+tr('Job title (optional)')+'</label><input id="sfJob" placeholder="'+tr('e.g. Front till cashier')+'" value="'+esc(user&&user.jobTitle||'')+'"></div>' +
     '<div id="sfRoleInfo"></div>' +
     '<div class="field" id="sfPosBox"><label><input type="checkbox" id="sfPos" style="width:auto;margin-right:8px;" '+(!user || user.posAccess !== false ? 'checked' : '')+'>'+tr('Can use the Point of sale')+'</label><div style="font-size:12px;color:var(--text-muted);margin-top:4px;">'+tr('Cashiers sign in on the point of sale with the same private PIN they choose when they create their account.')+'</div></div>' +
     (!isEdit ? '<div class="field"><label>'+tr('How do they get access?')+'</label><div class="segbtns"><button type="button" class="segbtn active" data-sfmode="email">'+tr('Email them a temporary login')+'</button><button type="button" class="segbtn" data-sfmode="invite">'+tr('They create their own account')+'</button><button type="button" class="segbtn" data-sfmode="direct">'+tr('I set their PIN or password')+'</button></div></div>' +
@@ -7991,7 +7991,7 @@ function openStaffSheet(user){
       (isEdit && !isMe && isOwner() && user.role !== 'owner' ? '<button class="btn btn-danger" id="sfDelete" type="button">'+tr('Remove')+'</button>' : '') +
       '<button class="btn btn-primary btn-block" id="sfSave">'+(isEdit?tr('Save changes'):tr('Add staff member'))+'</button>' +
     '</div>';
-  var ov = openSheet(html, {center:true});
+  var ov = openSheet(html, {center:true}); stMarkSheet(ov);
   function renderCredFields(){
     var role = ov.querySelector('#sfRole').value;
     var f = ov.querySelector('#sfCredFields');
@@ -8000,7 +8000,7 @@ function openStaffSheet(user){
     ov.querySelector('#sfRoleInfo').innerHTML = ri ? '<div class="banner" style="display:block;font-size:12.5px;"><b>'+tr('What this job can do')+'</b><br>'+ri.can.map(function(x){ return '✓ '+esc(tr(x)); }).join('<br>')+'<br><b>'+tr('Not allowed')+'</b><br>'+ri.cannot.map(function(x){ return '✗ '+esc(tr(x)); }).join('<br>')+'</div>' : '';
     if(isEdit){ f.innerHTML=''; return; }
     var cb = ov.querySelector('#sfContactBox'); if(cb) cb.style.display = sfMode === 'invite' ? '' : 'none';
-    if(sfMode === 'email'){ f.innerHTML = '<div class="field"><label>'+tr('Employee email')+'</label><input id="sfTempMail" type="email" placeholder="name@example.com" autocomplete="off"></div><div class="banner">'+ICONS.info+'<span>'+tr('Pesa makes a username and a temporary login and emails them. The employee must change it at the first sign in.')+(emailSendCfg() ? '' : ' <b>'+tr('Email sending is not set up on this device. Set it up in Settings under Email alerts.')+'</b>')+'</span></div>'; return; }
+    if(sfMode === 'email'){ f.innerHTML = '<div class="field sp-f"><img class="sp-i" src="assets/sp-mail.webp" alt=""><label>'+tr('Employee email')+'</label><input id="sfTempMail" type="email" placeholder="name@example.com" autocomplete="off"></div><div class="banner">'+ICONS.info+'<span>'+tr('Pesa makes a username and a temporary login and emails them. The employee must change it at the first sign in.')+(emailSendCfg() ? '' : ' <b>'+tr('Email sending is not set up on this device. Set it up in Settings under Email alerts.')+'</b>')+'</span></div>'; return; }
     if(sfMode === 'invite'){ f.innerHTML = '<div class="banner">'+ICONS.info+'<span>'+tr('You get an invite code to give them. They open Pesa, tap New employee sign up, enter the code and choose their own PIN or password.')+'</span></div>'; return; }
     if(role === 'cashier'){
       f.innerHTML = '<div class="field"><label>'+tr('4-digit PIN (used to log in)')+'</label><input id="sfEmail" style="display:none;"><input id="sfPass" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 4821"></div>';
@@ -21432,7 +21432,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.483';
+var APP_VERSION = '2026.10.484';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21750,6 +21750,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.484', items:[
+    'Add staff member and Employee email: restyled like the reference (header, icons, glossy fields)'
+  ] },
   { v:'2026.10.483', items:[
     'Setup guide and Training pages now match the new reference design: dark glass rows, gold icons, green Do this buttons'
   ] },
