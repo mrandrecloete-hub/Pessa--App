@@ -2334,6 +2334,10 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body #posRoot .pos-sumtop{ display:block; }
   html body #posRoot .pos-sumart{ display:none; }
   html body #posRoot .pos-amt-art{ display:none; }
+  html body #posRoot .pos-amt-art img, html body #posRoot .pos-sumart img{ display:block; width:100%; height:auto; }
+  html body #posRoot .pcard .pc-pic{ position:absolute; left:14px; bottom:10px; max-width:88px; max-height:66px; width:auto; height:auto; object-fit:contain; filter:drop-shadow(0 6px 8px rgba(0,0,0,.45)); pointer-events:none; }
+  html body #posRoot .pcard:has(.pc-pic){ padding-left:112px; min-height:124px; }
+  html body #posRoot .pcard:has(.pc-pic) .tick{ top:10px; left:14px; z-index:2; }
   @media (min-width:1000px){
     html body #posRoot .pos-amtwrap{ grid-template-columns:minmax(220px,280px) minmax(0,1fr) minmax(190px,270px); gap:22px; }
     html body #posRoot .pos-amt-main{ max-width:none; }
@@ -2514,4 +2518,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.453"></script>
+<script src="app.js?v=2026.10.454"></script>
