@@ -2049,8 +2049,8 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   /* Invoices page glass look (owner sent a reference picture on 2026-12-20): deep emerald background with a soft glow, glass search bar and
      buttons, glowing teal selected pill, glass client box, invoice rows as sheets of glass with a gold coin amount pill and a row of action pills.
      Still shine layers only: no blur, no motion (Pesa stays in the simple look). */
-  html .app.inv-bg{ background:radial-gradient(75% 55% at 78% 18%,rgba(34,205,146,.42) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 45% at 8% 92%,rgba(24,170,120,.30) 0%,rgba(24,170,120,0) 60%),radial-gradient(40% 30% at 88% 55%,rgba(217,154,30,.16) 0%,rgba(217,154,30,0) 70%),linear-gradient(165deg,#04301F 0%,#02261A 45%,#011710 100%); }
-  html .app.inv-bg .app-watermark::before{ opacity:.34; }
+  html body .app.inv-bg, html body .app.pg-bg{ background:radial-gradient(75% 55% at 78% 18%,rgba(34,205,146,.46) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 45% at 6% 94%,rgba(40,180,125,.30) 0%,rgba(217,154,30,.14) 45%,rgba(24,170,120,0) 70%),linear-gradient(rgba(2,34,24,.58),rgba(2,34,24,.58)),var(--brand-logo-img) center/min(80vw,520px) no-repeat,#02261A; }
+  html .app.inv-bg .app-watermark::before, html .app.pg-bg .app-watermark::before{ opacity:.34; }
   html .app.inv-bg .inv-tools{ align-items:center; gap:12px; margin-top:2px; }
   html .app.inv-bg .inv-tools .searchbar{ min-height:56px; border-radius:28px; padding:4px 22px; gap:12px; background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)); border:1px solid rgba(255,255,255,.3);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.3), 0 12px 24px -16px rgba(0,0,0,.85), 0 0 0 1px rgba(60,230,180,.12); }
@@ -2154,13 +2154,82 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   }
   html .app.inv-bg .empty{ color:#fff; }
   /* footer on this page: the gold line runs through the footer behind the coat of arms, and the Blaze AI Assistant button is a glass pill with its name */
-  html .app.inv-bg .app-emblem::before{ content:''; position:absolute; left:0; right:0; top:54%; height:2px; z-index:-1; pointer-events:none;
+  html .app.inv-bg .app-emblem::before, html .app.pg-bg .app-emblem::before{ content:''; position:absolute; left:0; right:0; top:54%; height:2px; z-index:-1; pointer-events:none;
     background:linear-gradient(90deg,#F2C25A 0%,rgba(242,194,90,.55) 22%,rgba(52,227,176,.7) 55%,rgba(52,227,176,0) 100%); }
-  html .app.inv-bg .app-emblem span, html .app.inv-bg .app-emblem small{ letter-spacing:.24em; font-weight:700; }
-  html .app.inv-bg .ai-dock{ background:linear-gradient(180deg,rgba(70,225,175,.34),rgba(8,90,66,.85)); border:1.5px solid #F2C25A;
+  html .app.inv-bg .app-emblem span, html .app.inv-bg .app-emblem small, html .app.pg-bg .app-emblem span, html .app.pg-bg .app-emblem small{ letter-spacing:.24em; font-weight:700; }
+  html .app.inv-bg .ai-dock, html .app.pg-bg .ai-dock{ background:linear-gradient(180deg,rgba(70,225,175,.34),rgba(8,90,66,.85)); border:1.5px solid #F2C25A;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 0 18px rgba(52,227,176,.45), 0 8px 18px rgba(0,0,0,.55); }
   @media (min-width:700px) and (max-width:1023px){
-    html .app.inv-bg:not(:has(#fabBtn)):not(:has(#modalRoot .overlay)) .ai-dock{ font-size:16px !important; gap:10px; padding:8px 20px 8px 9px; }
+    html .app.inv-bg:not(:has(#fabBtn)):not(:has(#modalRoot .overlay)) .ai-dock, html .app.pg-bg:not(:has(#fabBtn)):not(:has(#modalRoot .overlay)) .ai-dock{ font-size:16px !important; gap:10px; padding:8px 20px 8px 9px; }
+  }
+</style>
+<style id="trkGlass">
+  /* Employee Tracking glass look (owner sent a reference picture on 2026-12-20): glass banner with a large icon tile and a round teal arrow,
+     glowing selected period pill, glass figure tiles with rounded square icon tiles (white figures on the left, gold on the right),
+     a green to gold Send a message pill and a glass Messages pill. Still shine layers only: no blur, no motion. */
+  html .app.pg-bg .tk{ --tk-card:linear-gradient(180deg,rgba(70,225,175,.26) 0%,rgba(20,140,100,.24) 45%,rgba(6,70,50,.46) 100%); }
+  html .app.pg-bg .tk-banner{ border-radius:30px; padding:16px 18px 16px 16px; margin:2px 0 12px; border:1px solid rgba(255,255,255,.38); background:var(--tk-card);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6), inset 0 -1px 0 rgba(0,0,0,.3), 0 0 26px -8px rgba(43,212,160,.5), 0 16px 28px -18px rgba(0,0,0,.9); }
+  html .app.pg-bg .tk-banner:before{ inset:0; right:auto; bottom:auto; width:auto; height:auto; transform:none; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.07) 42%,rgba(255,255,255,0) 43%), radial-gradient(90% 70% at 10% 0%,rgba(255,255,255,.16),rgba(255,255,255,0) 60%); }
+  html .app.pg-bg .tk-banner:after{ display:none; }
+  html .app.pg-bg .tk-bt{ gap:14px; }
+  html .app.pg-bg .tk-bt > span{ display:grid; place-items:center; flex:none; width:68px; height:60px; border-radius:20px; color:#fff !important; background:linear-gradient(180deg,#2FC79A 0%,#0F8A68 100%);
+    border:1px solid rgba(255,255,255,.4); box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,60,40,.3), 0 8px 16px -10px rgba(0,0,0,.8); }
+  html .app.pg-bg .tk-bt > span svg{ width:40px; height:40px; }
+  html .app.pg-bg .tk-bt h2{ font-size:28px; font-weight:800; letter-spacing:.05em; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.35); }
+  html .app.pg-bg .tk-bs{ margin-top:2px; padding-right:64px; font-size:15px; font-weight:600; color:#F1FFF8; }
+  html .app.pg-bg .tk-bs svg{ display:none; }
+  html .app.pg-bg .tk-go{ right:16px; width:54px; height:54px; color:#fff; border:1.5px solid rgba(255,255,255,.65); background:radial-gradient(circle at 35% 28%,#63EDC3 0%,#1FB48B 70%,#0E8E6C 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 0 16px rgba(52,227,176,.5), 0 8px 14px -8px rgba(0,0,0,.8); }
+  html .app.pg-bg .tk-go svg{ width:26px; height:26px; }
+  html .app.pg-bg .tk-pills{ gap:10px; margin:0 0 12px; }
+  html .app.pg-bg .tk-pill{ min-height:52px; border-radius:999px; padding:0 8px; font-size:16px; font-weight:800; color:#fff;
+    background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)); border:1px solid rgba(255,255,255,.3);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,0,0,.3), 0 10px 20px -14px rgba(0,0,0,.85); }
+  html .app.pg-bg .tk-pill svg{ width:22px; height:22px; color:#fff; }
+  html .app.pg-bg .tk-pill.active{ background:linear-gradient(180deg,#46EDBE 0%,#19B98B 55%,#0E9A72 100%); color:#fff; border:1.5px solid rgba(255,255,255,.75);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 0 rgba(0,70,50,.25), 0 0 20px rgba(52,227,176,.55), 0 10px 20px -12px rgba(0,0,0,.8); text-shadow:0 1px 2px rgba(0,60,40,.45); }
+  html .app.pg-bg .tk-pill.active svg{ color:#fff; }
+  html .app.pg-bg .tk-grid{ gap:10px; margin-bottom:12px; }
+  html .app.pg-bg .tk-stat{ min-height:76px; padding:8px 14px 8px 10px; gap:12px; border-radius:26px; isolation:isolate; border:1px solid rgba(255,255,255,.34); background:var(--tk-card);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6), inset 0 -1px 0 rgba(0,0,0,.3), 0 0 22px -10px rgba(43,212,160,.45), 0 14px 24px -18px rgba(0,0,0,.9); }
+  html .app.pg-bg .tk-stat::after{ content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+    background:linear-gradient(180deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.06) 42%,rgba(255,255,255,0) 43%); }
+  html .app.pg-bg .tk-stat > *{ position:relative; z-index:1; }
+  html .app.pg-bg .tk-stat:before{ display:none; }
+  html .app.pg-bg .tk-stat.y:before{ display:block; left:0; top:12%; bottom:12%; width:5px; z-index:2; background:linear-gradient(180deg,#FFD66B,#D18A12); box-shadow:0 0 10px rgba(247,198,90,.6); }
+  html .app.pg-bg .tk-ic, html .app.pg-bg .tk-stat.y .tk-ic{ width:58px; height:58px; border-radius:17px; background:linear-gradient(180deg,#2FC79A 0%,#0F8A68 100%); border:1px solid rgba(255,255,255,.38);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,60,40,.3), 0 8px 14px -8px rgba(0,0,0,.8); }
+  html .app.pg-bg .tk-ic svg{ width:32px; height:32px; }
+  html .app.pg-bg .tk-l{ font-size:12.5px; font-weight:800; letter-spacing:.05em; color:#F1FFF8; opacity:1; }
+  html .app.pg-bg .tk-v{ font-size:clamp(21px,5.4vw,32px); font-weight:800; letter-spacing:0; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.35); }
+  html .app.pg-bg .tk-stat.y .tk-v{ color:#F7C948; }
+  html .app.pg-bg .tk-v.sm{ font-size:clamp(14px,3.6vw,21px); }
+  html .app.pg-bg .tk-v .tk-sub{ display:inline; margin-left:6px; }
+  html .app.pg-bg .tk-corner{ color:#35E0AE; }
+  html .app.pg-bg .tk-stat.y .tk-corner{ color:#F7C948; }
+  html .app.pg-bg .tk-acts{ gap:12px; margin:0 0 12px; }
+  html .app.pg-bg .tk-act{ position:relative; justify-content:center; min-height:56px; border-radius:999px; padding:0 52px; font-size:17px; font-weight:800; color:#fff; }
+  html .app.pg-bg .tk-act .t{ flex:none; text-align:center; overflow:visible; }
+  html .app.pg-bg .tk-act > svg:last-child{ position:absolute; right:20px; top:50%; transform:translateY(-50%); }
+  html .app.pg-bg .tk-act.main{ background:linear-gradient(100deg,#0FB985 0%,#2FC79A 30%,#B9B52F 72%,#EDB92E 100%); border:1.5px solid rgba(255,255,255,.6);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 0 rgba(0,60,40,.22), 0 0 20px rgba(52,227,176,.45), 0 10px 20px -12px rgba(0,0,0,.8); text-shadow:0 1px 2px rgba(0,50,35,.45); }
+  html .app.pg-bg .tk-act.alt{ background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)); border:1px solid rgba(255,255,255,.32); color:#fff;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,0,0,.3), 0 10px 20px -14px rgba(0,0,0,.85); }
+  html .app.pg-bg .tk-act svg{ color:#fff; }
+  html .app.pg-bg .tk .rowlist .row{ position:relative; border-radius:26px; border:1px solid rgba(255,255,255,.34); background:var(--tk-card);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6), inset 0 -1px 0 rgba(0,0,0,.3), 0 0 22px -10px rgba(43,212,160,.45), 0 14px 24px -18px rgba(0,0,0,.9); }
+  @media (max-width:560px){
+    html .app.pg-bg .tk-bt h2{ font-size:21px; letter-spacing:.03em; }
+    html .app.pg-bg .tk-bt > span{ width:54px; height:50px; border-radius:16px; } html .app.pg-bg .tk-bt > span svg{ width:32px; height:32px; }
+    html .app.pg-bg .tk-bs{ font-size:13.5px; padding-right:52px; }
+    html .app.pg-bg .tk-go{ width:44px; height:44px; right:12px; }
+    html .app.pg-bg .tk-pill{ min-height:48px; font-size:14.5px; }
+    html .app.pg-bg .tk-stat{ min-height:68px; padding:7px 10px 7px 8px; gap:9px; border-radius:22px; }
+    html .app.pg-bg .tk-ic, html .app.pg-bg .tk-stat.y .tk-ic{ width:46px; height:46px; border-radius:14px; } html .app.pg-bg .tk-ic svg{ width:26px; height:26px; }
+    html .app.pg-bg .tk-l{ font-size:10.5px; }
+    html .app.pg-bg .tk-act{ padding:0 34px; font-size:14.5px; min-height:50px; } html .app.pg-bg .tk-act > svg:last-child{ right:12px; }
   }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
@@ -2234,4 +2303,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.448"></script>
+<script src="app.js?v=2026.10.449"></script>

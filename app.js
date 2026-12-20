@@ -21176,7 +21176,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.448';
+var APP_VERSION = '2026.10.449';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21494,6 +21494,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.449', items:[
+    'Employee tracking now has the glass look from the owner\'s picture: a glass banner with a large icon tile and a round teal arrow, glowing period buttons, glass figure tiles with rounded icon tiles (white figures on the left, gold on the right, Cash and Card on one line), a green to gold Send a message button and a glass Messages button. The footer line, the Blaze AI Assistant name button and the richer green background now show on every dark page'
+  ] },
   { v:'2026.10.448', items:[
     'The Invoices page now has the glass look from the owner\'s picture: a glass search bar, a glowing New invoice button with a Refresh button beside it, glass period buttons with a glowing selected one, a glass client box with its stack icon, and every invoice as a sheet of glass with a document icon, a calendar line, a gold coin amount and a row of Share, Download, Print and Delete buttons (all in one line on wide screens)'
   ] },
