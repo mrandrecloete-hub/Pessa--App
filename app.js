@@ -14738,20 +14738,29 @@ function renderExpenses(){
 function openExpenseSheet(expense){
   var isEdit = !!expense;
   var opts = EXPENSE_CATEGORIES.map(function(c){ return '<option '+(expense&&expense.category===c?'selected':'')+'>'+c+'</option>'; }).join('');
-  var html = '<div class="sheet-head"><h2>'+(isEdit?tr('Edit expense'):tr('Add expense'))+'</h2></div>' +
-    '<div class="field"><label>'+tr('Category')+'</label><select id="efCat">'+opts+'</select></div>' +
-    '<div class="field"><label>'+tr('Amount')+'</label><input id="efAmt" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="'+(expense?expense.amount:'')+'"></div>' +
-    '<div class="field"><label>'+tr('Note (optional)')+'</label><input id="efNote" placeholder="Details" value="'+esc(expense?expense.note||'':'')+'"></div>' +
-    '<div class="field-row"><div class="field"><label>Paid from</label><select id="efPaid">' +
+  var AE = function(n){ return '<img class="ae-i" src="assets/ae-'+n+'.webp" alt="" draggable="false">'; };
+  var vatRow = isVatVendor() ? '<div class="ae-row"><div class="ae-ic">'+AE('coins')+'</div><div class="ae-c"><label>'+tr('VAT on the supplier tax invoice (N$, optional)')+'</label><input id="efVat" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="'+(expense && expense.vat ? expense.vat : '')+'"><div class="ae-hint">'+tr('Only enter VAT you hold a valid tax invoice for. It is counted as input VAT in the Accountant.')+'</div></div></div>' : '';
+  var xSvg = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
+  var okSvg = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="#fff" stroke-width="2"/><path d="M7.5 12.5l3.2 3.2 6-6.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var xcSvg = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#0B4A2A" stroke-width="2.8" stroke-linecap="round"/></svg>';
+  var html = '<div class="ae-head">'+AE('wallet').replace('class="ae-i"','class="ae-hi"')+'<div class="ae-ht"><h2>'+(isEdit?tr('Edit expense'):tr('Add Expense'))+'</h2><p>'+tr('Track and manage your expenses easily')+'</p></div><button type="button" class="ae-x" id="efClose" aria-label="'+esc(tr('Close'))+'">'+xSvg+'</button></div>' +
+    '<div class="ae-body"><div class="ae-art"><img src="assets/ae-art.webp" alt="" draggable="false"></div><div class="ae-form">' +
+    '<div class="ae-row"><div class="ae-ic">'+AE('tag')+'</div><div class="ae-c"><label>'+tr('Category')+'</label><div class="ae-sel">'+AE('cart')+'<select id="efCat">'+opts+'</select></div></div></div>' +
+    '<div class="ae-row"><div class="ae-ic">'+AE('coins')+'</div><div class="ae-c"><label>'+tr('Amount')+'</label><input id="efAmt" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="'+(expense?expense.amount:'')+'"></div></div>' +
+    '<div class="ae-row"><div class="ae-ic">'+AE('note')+'</div><div class="ae-c"><label>'+tr('Note (optional)')+'</label><input id="efNote" placeholder="Details" value="'+esc(expense?expense.note||'':'')+'"></div></div>' +
+    '<div class="ae-row ae-two"><div class="ae-ic">'+AE('wallet2')+'</div><div class="ae-c"><label>Paid from</label><div class="ae-sel">'+AE('cash')+'<select id="efPaid">' +
       ['Cash drawer','Bank','Card','Mobile wallet','Other'].map(function(o){ return '<option'+((expense&&expense.paidFrom===o)?' selected':'')+'>'+o+'</option>'; }).join('') +
-    '</select></div><div class="field"><label>Receipt / reference no.</label><input id="efRef" placeholder="Optional" value="'+esc(expense?expense.ref||'':'')+'"></div></div>' +
-    (isVatVendor() ? '<div class="field"><label>'+tr('VAT on the supplier tax invoice (N$, optional)')+'</label><input id="efVat" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="'+(expense && expense.vat ? expense.vat : '')+'"><div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">'+tr('Only enter VAT you hold a valid tax invoice for. It is counted as input VAT in the Accountant.')+'</div></div>' : '') +
-    '<label class="field" style="display:flex;align-items:center;gap:10px;cursor:pointer;"><input id="efRepeat" type="checkbox" style="width:auto;"'+(expense && expense.repeat === 'monthly' ? ' checked' : '')+'><span>'+tr('Repeats every month (rent, salaries and the like). Pesa reminds you on the same day each month and records it when you tap Confirm.')+'</span></label>' +
-    '<div class="actions">' +
-      (isEdit ? '<button class="btn btn-danger" id="efDelete">'+tr('Delete')+'</button>' : '') +
-      '<button class="btn btn-primary btn-block" id="efSave">'+(isEdit?'Save':tr('Add expense'))+'</button>' +
+    '</select></div></div><div class="ae-c ae-c2"><label>'+AE('doc2')+'Receipt / reference no.</label><input id="efRef" placeholder="Optional" value="'+esc(expense?expense.ref||'':'')+'"></div></div>' +
+    vatRow +
+    '<label class="ae-rep"><input id="efRepeat" type="checkbox"'+(expense && expense.repeat === 'monthly' ? ' checked' : '')+'>'+AE('cal')+'<span>'+tr('Repeats every month (rent, salaries and the like). Pesa reminds you on the same day each month and records it when you tap Confirm.')+'</span></label>' +
+    '</div></div>' +
+    '<div class="ae-btns">' +
+      (isEdit ? '<button type="button" class="ae-del" id="efDelete">'+tr('Delete')+'</button>' : '') +
+      '<button type="button" class="ae-cancel" id="efCancel">'+xcSvg+'<span>'+tr('Cancel')+'</span></button>' +
+      '<button type="button" class="ae-save" id="efSave">'+okSvg+'<span>'+(isEdit?tr('Save'):tr('Add Expense'))+'</span></button>' +
     '</div>';
   var ov = openSheet(html, {center:true});
+  try{ ov.querySelector('.sheet').classList.add('ae-sheet'); ov.querySelector('#efClose').addEventListener('click', closeModal); ov.querySelector('#efCancel').addEventListener('click', closeModal); }catch(e){}
   ov.querySelector('#efSave').addEventListener('click', function(){
     var amt = parseFloat(ov.querySelector('#efAmt').value);
     if(!amt || amt<=0){ toast('Enter an amount'); return; }
@@ -21399,7 +21408,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.474';
+var APP_VERSION = '2026.10.475';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21717,6 +21726,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.475', items:[
+    'Add Expense form has the glass look from the owner\'s picture: wallet header with a close button, the receipt and calculator picture, picture icons beside Category, Amount, Note, Paid from and Receipt, a repeat every month tick box and Cancel and Add Expense buttons'
+  ] },
   { v:'2026.10.474', items:[
     'Every product drop down (credit sale, invoice and quote lines, stock moves, orders and the rest) now opens a list with a small picture beside each product name, its price and stock, and a search box; the chosen product\'s picture shows in the box too. Products with no picture show the No picture placeholder'
   ] },
