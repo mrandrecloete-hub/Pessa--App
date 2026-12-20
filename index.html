@@ -2543,6 +2543,19 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body .app.stk-bg #sellScanBtn{ width:56px; height:56px; border-radius:18px; color:#fff; }
   @media (max-width:560px){ html body .app.stk-bg .grid{ grid-template-columns:1fr; } }
 </style>
+<style id="posLockGlass">
+  /* POS sign in: terminal card with open tills, next to Who is selling (owner's design, 2026-12-20). Still shine layers only. */
+  html body #posRoot .pos-lockgrid{ display:grid; grid-template-columns:minmax(250px,380px) 1fr; gap:34px; align-items:start; max-width:1100px; margin:0 auto; }
+  html body #posRoot .pos-statcard{ position:relative; text-align:center; padding:14px 14px 22px; border-radius:40px; border:2px solid rgba(120,255,190,.75); color:#fff;
+    background:linear-gradient(180deg,rgba(70,225,175,.28),rgba(6,90,56,.55) 55%,rgba(6,60,40,.7)); box-shadow:inset 0 1px 0 rgba(255,255,255,.6), inset 0 -3px 0 rgba(242,194,90,.75), 0 0 30px rgba(43,212,160,.55), 0 18px 28px -16px rgba(0,0,0,.9); }
+  html body #posRoot .psc-img{ display:block; width:100%; max-width:330px; height:auto; margin:0 auto -6px; filter:drop-shadow(0 12px 14px rgba(0,0,0,.45)); }
+  html body #posRoot .psc-n{ font-size:64px; line-height:1; font-weight:800; color:#fff; text-shadow:0 2px 8px rgba(0,0,0,.45); }
+  html body #posRoot .psc-line{ display:block; height:2px; margin:10px 8% 8px; background:linear-gradient(90deg,rgba(242,194,90,0),#F2C25A 30%,#F2C25A 70%,rgba(242,194,90,0)); box-shadow:0 0 8px rgba(242,194,90,.7); }
+  html body #posRoot .psc-l{ font-size:40px; line-height:1.05; font-weight:800; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.45); } html body #posRoot .psc-l b{ display:block; color:#46F2B0; font-weight:800; }
+  html body #posRoot .pos-lockright .pos-lock-title{ position:relative; font-size:34px; font-weight:800; color:#fff; margin:14px 0 22px; padding-bottom:12px; text-align:left; }
+  html body #posRoot .pos-lockright .pos-lock-title::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:2px; background:linear-gradient(90deg,rgba(242,194,90,0),#F2C25A 30%,rgba(242,194,90,.6) 70%,rgba(242,194,90,0)); box-shadow:0 0 8px rgba(242,194,90,.7); }
+  @media (max-width:760px){ html body #posRoot .pos-lockgrid{ grid-template-columns:1fr; gap:18px; } html body #posRoot .pos-statcard{ max-width:340px; margin:0 auto; } html body #posRoot .psc-n{ font-size:52px; } html body #posRoot .psc-l{ font-size:32px; } html body #posRoot .pos-lockright .pos-lock-title{ font-size:26px; } }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2614,4 +2627,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.460"></script>
+<script src="app.js?v=2026.10.461"></script>

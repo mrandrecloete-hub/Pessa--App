@@ -9651,10 +9651,11 @@ function posLockHtml(d){
   }
   var users = State.users.filter(function(u){ return u.active !== false && !u.pending && !u.mustChange && u.role !== 'stockclerk' && u.posAccess !== false; }).sort(function(a,b){ return (a.role==='cashier'?0:1) - (b.role==='cashier'?0:1) || (a.name||'').localeCompare(b.name||''); });
   if(!POS.pick){
-    h += '<div class="pos-body"><div class="pos-lock-title">'+tr('Who is selling?')+'</div><div class="pos-tiles">' + users.map(function(u){
+    var nOpen = State.tillSessions.filter(function(t){ return t.status === 'open'; }).length;
+    h += '<div class="pos-body pos-lockgrid"><div class="pos-statcard"><img class="psc-img" src="assets/pos-lockterm.webp" alt="" draggable="false"><div class="psc-n num">'+nOpen+'</div><i class="psc-line"></i><div class="psc-l">'+tr('Tills')+'<b>'+tr('Open')+'</b></div></div><div class="pos-lockright"><div class="pos-lock-title">'+tr('Who is selling?')+'</div><div class="pos-tiles">' + users.map(function(u){
       var left = posLockLeft(u.id);
       return '<button class="pos-tile" data-pu="'+u.id+'"><div class="avatar">'+esc(initials(u.name))+'</div><div class="pos-tn">'+esc(u.name)+'</div><div class="pos-tr">'+tr(u.role.charAt(0).toUpperCase()+u.role.slice(1))+(left?' · '+tr('locked'):'')+'</div></button>';
-    }).join('') + '</div></div></div>';
+    }).join('') + '</div></div></div></div>';
     return h;
   }
   var u = users.find(function(x){ return x.id === POS.pick; }) || {};
@@ -21324,7 +21325,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.460';
+var APP_VERSION = '2026.10.461';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21642,6 +21643,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.461', items:[
+    'Point of sale sign in screen now shows the card terminal picture from the owner\'s design with the number of tills open, next to Who is selling'
+  ] },
   { v:'2026.10.460', items:[
     'New Credit Sale now looks like the owner\'s picture of it: the gold card title, the Customer and Products taken cards with their gold icons, fields with icons and faint examples, a quantity stepper, Price each with N$, a gold Total box, the gold totals card and a gold Save credit sale button; older balance, paid now and the note are kept under one optional row, and saving works as before'
   ] },
