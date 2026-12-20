@@ -11627,16 +11627,17 @@ function chooseExportFormat(){
     back.className = 'xp-back'; back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true'); back.setAttribute('aria-label', tr('Download as'));
     function xi(n, c){ return '<img class="' + (c || 'xp-ic') + '" src="assets/xp-' + n + '.webp" alt="" draggable="false">'; }
     back.innerHTML = '<div class="xp-card"><button type="button" class="xp-x" id="xpX" aria-label="' + esc(tr('Cancel')) + '">' + xi('close', 'xp-xi') + '</button>' +
-      '<div class="xp-art">' + xi('art', 'xp-artimg') + '</div><div class="xp-main"><div class="xp-h">' + esc(tr('Download')) + ' <span>' + esc(tr('as')) + '</span></div><div class="xp-sub">' + esc(tr('Choose your preferred file format')) + '</div>' +
-      '<label class="xp-l" for="xpSel">' + xi('doc') + esc(tr('File format')) + '</label>' +
-      '<div class="xp-selw"><img class="xp-fic" id="xpFic" src="assets/xp-pdf.webp" alt="" draggable="false"><select id="xpSel">' + XP_FORMATS.map(function(f){ return '<option value="' + f.k + '"' + (f.k === last ? ' selected' : '') + '>' + esc(tr(f.label)) + ' (.' + f.ext + ')</option>'; }).join('') + '</select></div>' +
-      '<div class="xp-n" id="xpNote"></div></div>' +
+      '<div class="xp-head"><img class="xp-folder" src="assets/xf-folder.webp" alt="" draggable="false"><div><div class="xp-h">' + esc(tr('Select File Format')) + '</div><div class="xp-sub">' + esc(tr('Choose your preferred format for download')) + '</div></div></div>' +
+      '<select id="xpSel" class="xp-hid" aria-label="' + esc(tr('File format')) + '">' + XP_FORMATS.map(function(f){ return '<option value="' + f.k + '"' + (f.k === last ? ' selected' : '') + '>' + esc(tr(f.label)) + ' (.' + f.ext + ')</option>'; }).join('') + '</select>' +
+      '<div class="xp-list" role="radiogroup" aria-label="' + esc(tr('File format')) + '">' + XP_FORMATS.map(function(f){ return '<button type="button" class="xp-row" role="radio" data-k="' + f.k + '"><img class="xp-fi" src="assets/xf-' + f.k + '.webp" alt="" draggable="false"><span class="xp-rl">' + esc(tr(f.label)) + ' (.' + f.ext + ')</span><span class="xp-rd"></span></button>'; }).join('') + '</div>' +
+      '<div class="xp-n" id="xpNote"></div>' +
       '<div class="xp-act"><button type="button" class="btn btn-ghost" id="xpNo">' + xi('x') + '<span>' + esc(tr('Cancel')) + '</span></button><button type="button" class="btn btn-ghost" id="xpMail">' + xi('mail') + '<span>' + esc(tr('Email it')) + '</span></button><button type="button" class="btn btn-primary" id="xpGo">' + xi('dl') + '<span>' + esc(tr('Download')) + '</span></button></div></div>';
     document.body.appendChild(back);
     var sel = back.querySelector('#xpSel'), note = back.querySelector('#xpNote'), done = false;
-    function paintNote(){ note.innerHTML = '<img class="xp-ni" src="assets/xp-info.webp" alt=""><span></span>'; note.lastChild.textContent = tr(xpFmt(sel.value).note); var fi = back.querySelector('#xpFic'); if(fi) fi.src = 'assets/xp-' + (sel.value === 'pdf' ? 'pdf' : 'doc') + '.webp'; }
+    function paintNote(){ note.innerHTML = '<img class="xp-ni" src="assets/xp-info.webp" alt=""><span></span>'; note.lastChild.textContent = tr(xpFmt(sel.value).note); back.querySelectorAll('.xp-row').forEach(function(r){ var on = r.getAttribute('data-k') === sel.value; r.classList.toggle('on', on); r.setAttribute('aria-checked', on ? 'true' : 'false'); }); }
+    back.querySelectorAll('.xp-row').forEach(function(r){ r.addEventListener('click', function(){ sel.value = r.getAttribute('data-k'); paintNote(); }); r.addEventListener('focus', function(){ sel.value = r.getAttribute('data-k'); paintNote(); }); });
     function finish(v){ if(done) return; done = true; document.removeEventListener('keydown', onKey, true); if(back.parentNode) back.parentNode.removeChild(back); try{ if(prevFocus && prevFocus.focus) prevFocus.focus(); }catch(e){} resolve(v); }
-    function onKey(e){ if(e.key === 'Escape'){ e.stopPropagation(); finish(null); } else if(e.key === 'Enter' && e.target !== back.querySelector('#xpNo')){ e.preventDefault(); e.stopPropagation(); finish(sel.value); } }
+    function onKey(e){ if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ var rows = back.querySelectorAll('.xp-row'), at = -1; rows.forEach(function(r, i){ if(r.getAttribute('data-k') === sel.value) at = i; }); var to = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))]; if(to){ e.preventDefault(); to.focus(); } return; } if(e.key === 'Escape'){ e.stopPropagation(); finish(null); } else if(e.key === 'Enter' && e.target !== back.querySelector('#xpNo')){ e.preventDefault(); e.stopPropagation(); finish(sel.value); } }
     sel.addEventListener('change', paintNote); paintNote();
     back.querySelector('#xpNo').addEventListener('click', function(){ finish(null); });
     back.querySelector('#xpX').addEventListener('click', function(){ finish(null); });
@@ -11644,7 +11645,7 @@ function chooseExportFormat(){
     back.querySelector('#xpMail').addEventListener('click', function(){ finish('email'); });
     back.addEventListener('mousedown', function(e){ if(e.target === back) finish(null); });
     document.addEventListener('keydown', onKey, true);
-    setTimeout(function(){ try{ sel.focus(); }catch(e){} }, 30);
+    setTimeout(function(){ try{ var cur = back.querySelector('.xp-row.on'); (cur || sel).focus(); }catch(e){} }, 30);
   });
 }
 /*EXPORT:END*/
@@ -21368,7 +21369,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.467';
+var APP_VERSION = '2026.10.468';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21686,6 +21687,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.468', items:[
+    'Download window now lists every file format (PDF, Word, Excel, CSV, web page, rich text, plain text, PNG, JPG) with its picture, the chosen one in gold, as in the owner\'s picture'
+  ] },
   { v:'2026.10.467', items:[
     'Download as window has the new glass look from the owner\'s picture for every download in the app: PDF picture, gold file format box with the format note, and Cancel, Email it and Download buttons with pictures'
   ] },

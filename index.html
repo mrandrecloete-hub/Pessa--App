@@ -2635,30 +2635,28 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   @media (max-width:560px){ html body .lr-hero{ min-height:128px; } html body .lr-tile{ width:68px; height:68px; } html body .lr-hero h2{ font-size:22px; } html body .lr-hero p{ font-size:12px; } html body .lr-row .l{ font-size:15px; } html body .lr-row .v{ font-size:16px; } html body .lr-warnbox{ font-size:13px; } html body .lr-go{ font-size:18px; min-height:54px; } html body .lr-pdf{ width:32%; } }
 </style>
 <style id="xpGlass">
-  /* Download as window glass look (owner's design, 2026-12-20). Still layers only: no blur, no motion. */
-  html body .xp-back{ background:rgba(2,24,16,.72); }
-  html body .xp-card{ position:relative; max-width:760px; display:grid; grid-template-columns:36% 1fr; column-gap:18px; padding:26px 26px 22px; border-radius:34px; color:#fff; border:2px solid #F2D13A;
-    background:radial-gradient(80% 50% at 90% 0%,rgba(34,205,146,.4) 0%,rgba(34,205,146,0) 62%),linear-gradient(180deg,#0B5A40,#05281C); box-shadow:inset 0 1px 0 rgba(255,255,200,.5), 0 0 34px rgba(242,209,58,.35), 0 24px 50px rgba(0,0,0,.6); }
-  html body .xp-x{ position:absolute; right:14px; top:-10px; width:52px; height:52px; padding:0; border:0; background:none; cursor:pointer; } html body .xp-xi{ width:100%; height:100%; display:block; }
-  html body .xp-art{ grid-row:1; align-self:center; border-right:1.5px solid rgba(242,209,58,.7); padding-right:10px; } html body .xp-artimg{ width:100%; height:auto; display:block; }
-  html body .xp-main{ grid-row:1; min-width:0; }
-  html body .xp-h{ font-size:40px; line-height:1.1; font-weight:800; color:#fff; margin:4px 0 6px; } html body .xp-h span{ color:#F2D13A; }
-  html body .xp-sub{ font-size:19px; font-style:italic; color:#fff; margin-bottom:18px; }
-  html body .xp-l{ display:flex; align-items:center; gap:12px; font-size:19px; font-weight:700; color:#fff; margin-bottom:8px; } html body .xp-ic{ width:28px; height:30px; object-fit:contain; }
-  html body .xp-selw{ position:relative; } html body .xp-fic{ position:absolute; left:16px; top:50%; width:30px; height:34px; margin-top:-17px; object-fit:contain; pointer-events:none; }
-  html body .xp-card select{ appearance:none; -webkit-appearance:none; width:100%; min-height:58px; padding:0 48px 0 62px; font-size:20px; font-weight:800; border-radius:22px; border:2px solid #F2D13A; color:#fff; background:linear-gradient(180deg,rgba(70,225,175,.2),rgba(6,70,50,.7)) ; box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 0 16px rgba(242,209,58,.3);
-    background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F2C25A' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E"),linear-gradient(180deg,rgba(70,225,175,.2),rgba(6,70,50,.7)); background-repeat:no-repeat; background-position:right 16px center,0 0; background-size:24px 24px,auto; }
-  html body .xp-card select option{ background:#06402D; color:#fff; }
-  html body .xp-n{ display:flex; align-items:center; gap:12px; margin:14px 0 0; padding:12px 16px; min-height:54px; border-radius:20px; border:1px solid rgba(70,225,175,.4); font-size:16px; font-style:italic; color:#fff; background:rgba(6,70,50,.55); } html body .xp-ni{ flex:none; width:26px; height:26px; }
-  html body .xp-act{ grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:14px; margin-top:20px; }
-  html body .xp-act .btn{ display:flex; align-items:center; justify-content:center; gap:12px; min-height:60px; border-radius:999px; border:2px solid #F2D13A; color:#fff; font-size:21px; font-weight:800; background:linear-gradient(180deg,rgba(70,225,175,.28),rgba(6,70,50,.75)); box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 0 18px rgba(242,209,58,.3); }
-  html body .xp-act .btn.btn-primary{ background:linear-gradient(180deg,#2BD79E,#0E9A72 60%,#0A7A58); } html body .xp-act .btn img{ width:28px; height:28px; object-fit:contain; flex:none; }
-  @media (max-width:640px){
-    html body .xp-card{ grid-template-columns:1fr; padding:18px 16px 16px; border-radius:26px; } html body .xp-art{ border-right:0; padding:0; width:96px; margin:0 auto -4px; } html body .xp-main{ grid-row:auto; }
-    html body .xp-h{ font-size:28px; text-align:center; } html body .xp-sub{ font-size:15px; text-align:center; margin-bottom:12px; } html body .xp-l{ font-size:16px; }
-    html body .xp-card select{ min-height:52px; font-size:16px; padding-left:56px; } html body .xp-n{ font-size:14px; }
-    html body .xp-act{ grid-template-columns:1fr 1fr; gap:10px; } html body .xp-act .btn{ min-height:52px; font-size:17px; } html body .xp-act .btn.btn-primary{ grid-column:1 / -1; order:-1; }
-  }
+  /* Download as window glass look with the file format list (owner's design, 2026-12-20). Still layers only: no blur, no motion. */
+  html body .xp-back{ background:rgba(2,24,16,.72); overflow:auto; }
+  html body .xp-card{ position:relative; width:100%; max-width:560px; margin:auto; padding:16px 18px 18px; border-radius:34px; color:#fff; border:2px solid #F2D13A;
+    background:radial-gradient(80% 40% at 90% 0%,rgba(34,205,146,.4) 0%,rgba(34,205,146,0) 62%),linear-gradient(180deg,#0B5A40,#05281C); box-shadow:inset 0 1px 0 rgba(255,255,200,.5), 0 0 34px rgba(242,209,58,.35), 0 24px 50px rgba(0,0,0,.6); }
+  html body .xp-x{ position:absolute; right:12px; top:-12px; width:48px; height:48px; padding:0; border:0; background:none; cursor:pointer; z-index:2; } html body .xp-xi{ width:100%; height:100%; display:block; }
+  html body .xp-head{ display:flex; align-items:center; gap:14px; padding:6px 52px 12px 4px; margin-bottom:10px; border-bottom:1.5px solid rgba(242,209,58,.7); }
+  html body .xp-folder{ flex:none; width:62px; height:auto; }
+  html body .xp-h{ font-size:28px; line-height:1.1; font-weight:800; color:#fff; } html body .xp-sub{ font-size:15px; font-style:italic; color:#fff; margin-top:2px; }
+  html body .xp-hid{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  html body .xp-list{ display:flex; flex-direction:column; gap:7px; }
+  html body .xp-row{ display:flex; align-items:center; gap:14px; width:100%; min-height:52px; padding:3px 18px 3px 12px; text-align:left; cursor:pointer; border-radius:999px; border:1.5px solid rgba(70,225,175,.55); color:#fff; font-size:18px; font-weight:600;
+    background:linear-gradient(180deg,rgba(70,225,175,.22),rgba(6,70,50,.7)); box-shadow:inset 0 1px 0 rgba(255,255,255,.35); }
+  html body .xp-row.on{ color:#2a2000; font-weight:800; border-color:#FFF2A0; background:linear-gradient(180deg,#FFD84A,#F2B71A 55%,#D89A0C); box-shadow:inset 0 1px 0 rgba(255,255,220,.8), 0 0 22px rgba(242,209,58,.5); }
+  html body .xp-fi{ flex:none; width:44px; height:44px; object-fit:contain; } html body .xp-rl{ flex:1; min-width:0; }
+  html body .xp-rd{ flex:none; width:30px; height:30px; border-radius:50%; border:2px solid rgba(255,255,255,.7); background:rgba(0,0,0,.2); }
+  html body .xp-row.on .xp-rd{ border-color:#F2D13A; background:radial-gradient(circle,#FFE94A 0 42%,rgba(0,0,0,.35) 46%); }
+  html body .xp-n{ display:flex; align-items:center; gap:12px; margin:12px 0 0; padding:10px 16px; min-height:48px; border-radius:20px; border:1px solid rgba(70,225,175,.4); font-size:14.5px; font-style:italic; color:#fff; background:rgba(6,70,50,.55); } html body .xp-ni{ flex:none; width:24px; height:24px; }
+  html body .xp-act{ display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:10px; margin-top:14px; }
+  html body .xp-act .btn{ display:flex; align-items:center; justify-content:center; gap:10px; min-height:56px; border-radius:999px; border:2px solid #F2D13A; color:#fff; font-size:19px; font-weight:800; background:linear-gradient(180deg,rgba(70,225,175,.28),rgba(6,70,50,.75)); box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 0 18px rgba(242,209,58,.3); }
+  html body .xp-act .btn.btn-primary{ background:linear-gradient(180deg,#2BD79E,#0E9A72 60%,#0A7A58); } html body .xp-act .btn img{ width:26px; height:26px; object-fit:contain; flex:none; }
+  @media (max-width:520px){ html body .xp-card{ padding:12px 12px 14px; border-radius:26px; } html body .xp-h{ font-size:22px; } html body .xp-sub{ font-size:13px; } html body .xp-folder{ width:50px; } html body .xp-row{ min-height:46px; font-size:15.5px; gap:10px; padding-left:8px; } html body .xp-fi{ width:36px; height:36px; } html body .xp-rd{ width:26px; height:26px; }
+    html body .xp-n{ font-size:13px; } html body .xp-act{ grid-template-columns:1fr 1fr 1.15fr; gap:8px; } html body .xp-act .btn{ min-width:0; min-height:50px; padding:0 4px; font-size:14.5px; gap:5px; white-space:nowrap; } html body .xp-act .btn img{ width:20px; height:20px; } }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
@@ -2731,4 +2729,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.467"></script>
+<script src="app.js?v=2026.10.468"></script>
