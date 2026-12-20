@@ -2713,6 +2713,26 @@ function btSetupProgress(){
   var steps = btSetupSteps(), done = steps.filter(function(s){ return s.done; }).length;
   return { done:done, total:steps.length };
 }
+/* ---- Smart Tools and Business tools hub look (owner sent a reference picture on 2026-12-20): glossy green rows with a gold edge,
+   real icons cut from his picture (assets/st-*.webp), gold chevrons, tip banner. Still shine only, no motion. ---- */
+var ST_ICON = { eod:'eod', profit:'insights', staff:'customers', stockx:'backups', debtors:'alerts', loyalty:'customers', quotes:'reorder', labels:'reorder',
+  import:'backups', currency:'insights', speed:'bolt', accountant:'insights', landed:'reorder', momo:'eod', attend:'alerts', enterprise:'backups', tips:'customers',
+  calendar:'alerts', payroll:'customers', salesx:'reorder', taxset:'reorder', integrity:'eod', privacyx:'risk', recovery:'backups', setup:'eod',
+  brain:'brain', alerts:'alerts', reorder:'reorder', insights:'insights', risk:'risk', agent:'agent', customers:'customers', reconcile:'eod', backups:'backups',
+  health:'eod', nearby:'bolt', whatsnew:'bulb' };
+function stHubHtml(t1, t2, sub, headIcon, banner, tiles, attr){
+  return '<div class="sheet-head st-head"><span class="st-hico"><img src="assets/st-'+headIcon+'.webp" alt="" width="64" height="64"></span>' +
+    '<div class="st-htxt"><h2>'+tr(t1)+(t2?' <b>'+tr(t2)+'</b>':'')+'</h2><div class="st-sub">'+tr(sub)+'</div></div>' +
+    '<img class="st-logo" src="assets/st-logo.webp" alt="" width="56" height="56"></div>' +
+    '<div class="st-tip"><img src="assets/st-bulb.webp" alt="" width="34" height="38"><span>'+tr(banner)+'</span></div>' +
+    '<div class="rowlist st-list">' + tiles.map(function(t){
+      return '<button class="row st-row" type="button" data-'+attr+'="'+t[0]+'">' +
+        '<img class="st-ico" src="assets/st-'+(ST_ICON[t[0]]||'bolt')+'.webp" alt="" width="64" height="58" loading="lazy">' +
+        '<div class="main"><div class="title">'+tr(t[1])+'</div><div class="sub">'+tr(t[2])+'</div></div>' +
+        '<span class="st-chev" aria-hidden="true">&raquo;</span></button>';
+    }).join('') + '</div>';
+}
+function stMarkSheet(ov){ var sh = ov && (ov.querySelector('.sheet') || ov); if(sh && sh.classList) sh.classList.add('st-page'); }
 function openBizHub(){
   var debt = State.customers.reduce(function(a,c){ return a + (c.balance > 0 ? c.balance : 0); }, 0);
   var sx = btStockAttention();
@@ -2747,13 +2767,8 @@ function openBizHub(){
   ];
   if(!isOwner()) tiles = tiles.filter(function(t){ return ['payroll','taxset','privacyx','recovery'].indexOf(t[0]) < 0; });
   if(!isManagerOrOwner()) tiles = tiles.filter(function(t){ return t[0] !== 'enterprise'; });
-  var html = '<div class="sheet-head"><h2>'+tr('Business tools')+'</h2></div>' +
-    '<div class="banner" style="display:block;">'+tr('Tools to help you run and grow the business. They work from your own shop records on this device.')+'</div>' +
-    '<div class="rowlist">' + tiles.map(function(t){
-      return '<button class="row" type="button" data-bt="'+t[0]+'" style="width:100%;text-align:left;">' +
-        '<div class="main"><div class="title">'+tr(t[1])+'</div><div class="sub">'+tr(t[2])+'</div></div></button>';
-    }).join('') + '</div>';
-  var ov = openSheet(html);
+  var html = stHubHtml('Business', 'Tools', 'Tools to help you run and grow your business', 'insights', 'Tools to help you run and grow the business. They work from your own shop records on this device.', tiles, 'bt');
+  var ov = openSheet(html); stMarkSheet(ov);
   ov.querySelectorAll('[data-bt]').forEach(function(b){
     b.addEventListener('click', function(){ var k = b.getAttribute('data-bt'); closeModal(); openBizSection(k); });
   });
@@ -20420,13 +20435,8 @@ function openSmartToolsSheet(){
     ['nearby','Nearby Wi-Fi sync','Connect two devices with no internet'],
     ['whatsnew','What’s new','Latest changes in Pesa']
   ];
-  var html = '<div class="sheet-head"><h2>'+tr('Pesa Smart Tools')+'</h2></div>' +
-    '<div class="banner" style="display:block;">'+tr('These tools work from your own shop records on this device. Nothing is sent to anyone.')+'</div>' +
-    '<div class="rowlist">' + tiles.map(function(t){
-      return '<button class="row" type="button" data-smart="'+t[0]+'" style="width:100%;text-align:left;">' +
-        '<div class="main"><div class="title">'+tr(t[1])+'</div><div class="sub">'+tr(t[2])+'</div></div></button>';
-    }).join('') + '</div>';
-  var ov = openSheet(html);
+  var html = stHubHtml('Pesa Smart', 'Tools', 'Powerful tools to help you manage your business better', 'bolt', 'These tools work from your own shop records on this device. Nothing is sent to anyone.', tiles, 'smart');
+  var ov = openSheet(html); stMarkSheet(ov);
   ov.querySelectorAll('[data-smart]').forEach(function(b){
     b.addEventListener('click', function(){ var k = b.getAttribute('data-smart'); closeModal(); openSmartSection(k); });
   });
@@ -21408,7 +21418,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.478';
+var APP_VERSION = '2026.10.479';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21726,6 +21736,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.479', items:[
+    'Smart Tools and Business tools have a new look: glossy green rows with a gold edge, real icons, a gold Tools title and a tip box'
+  ] },
   { v:'2026.10.478', items:[
     'On the Expenses page the Blaze AI Assistant button moves to the top right (picture only) while the Add Expense form is open, so it no longer covers the Add Expense button'
   ] },
