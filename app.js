@@ -15095,7 +15095,7 @@ var GEAR_ICON_SMALL = '<span class="gear-tile"><svg width="26" height="26" viewB
 var MENU_HUBS = {
   'hub-tools': { name:'Smart tools', icon:null, items:[['insights', 'Sales insights', 'chartbar', 'm'], ['bizhub', 'Business tools', 'stack', 'm'], ['smart', 'Pesa Smart Tools', 'bolt', 'm'], ['agent', 'Pesa AI Assistant', 'agent', 'm']] },
   'hub-stock': { name:'Stock and suppliers', icon:null, items:[['stocktake', 'Stock take & variances', 'clipboard', 'm'], ['suppliers', 'Suppliers', 'truck', 'm'], ['pos', 'Purchase orders', 'clipboard', 'm'], ['wastage', 'Wastage & shrinkage', 'trash', 'm']] },
-  'hub-money': { name:'Money and tax', icon:null, items:[['tab-reconcile', 'Reconciliation', 'check', 'm'], ['vat', 'NamRA VAT summary', 'percent', 'm'], ['accountant', 'Accountant', 'chartbar', 'm']] },
+  'hub-money': { name:'Money and tax', icon:null, items:[['tab-reconcile', 'Reconciliation', 'check', 'm'], ['vat', 'NamRA VAT summary', 'percent', 'm']] },
   'hub-team':  { name:'Team and branches', icon:null, items:[['tab-team', 'Employee tracking', 'people', 'm'], ['branches', 'Branches', 'branch', 'o']] },
   'hub-pesa':  { name:'Pesa account and ads', icon:null, items:[['pay', 'Pay for Pesa', 'receipt', 'o'], ['pesaad', 'Pesa Ad', 'bolt', 'm']] },
   'hub-help':  { name:'Training and setup', icon:null, items:[['training', 'Training manual', 'book', 'm'], ['setup', 'Setup guide', 'clipboard', 'o']] }
@@ -21274,7 +21274,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.456';
+var APP_VERSION = '2026.10.457';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21592,6 +21592,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.457', items:[
+    'Money and tax list no longer repeats Accountant, since it is already on the top bar'
+  ] },
   { v:'2026.10.456', items:[
     'Reconciliation page now has the glass look from the owner\'s design: title with badge and VAT picture, glass tiles with their pictures, a gold edged Stock variance tile, glass date pills and a full width End of day check button'
   ] },
