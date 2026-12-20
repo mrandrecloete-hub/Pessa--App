@@ -113,7 +113,12 @@ function docSaleDocument(kind, custName, list, more){
     setTimeout(function(){ closeModal(); setTimeout(function(){ openQuoteView(s.id, s.data); }, 250); }, 300);
     return 'Quote ' + s.data.number + ' saved. Opening it now.';
   } };
-  var dueD = ex.due ? new Date(Date.now() + ex.due * 86400000) : null, dueKey = more.due || (dueD ? todayKey(dueD) : '');
+  /* "due in 10 days" counts from the invoice date, not from today (2026-12-20: an invoice dated a month ahead had a due date before it) */
+  var dueD = ex.due ? new Date(new Date(dateKey + 'T12:00:00').getTime() + ex.due * 86400000) : null, dueKey = more.due || (dueD ? todayKey(dueD) : '');
+  var ahead = btDiffDays(todayKey(), dateKey);
+  if(ahead > 7) lines.push('Check the invoice date: ' + fmtDateNice(dateKey) + ' is ' + ahead + ' days from today. Change it before you confirm if that is not right.');
+  else if(ahead < -31) lines.push('Check the invoice date: ' + fmtDateNice(dateKey) + ' is ' + (-ahead) + ' days ago.');
+  if(dueKey && dueKey < dateKey) lines.push('Check the dates: the due date ' + fmtDateNice(dueKey) + ' is before the invoice date ' + fmtDateNice(dateKey) + '.');
   if(ex.due && !more.due) lines.push('Due in ' + ex.due + ' days, on ' + fmtDateNice(dueKey)); else if(dueKey) lines.push('Due on ' + fmtDateNice(dueKey));
   if(notes) lines.push('Note: ' + notes);
   if(received != null) lines.push('Received ' + fmtMoney(received));
@@ -1715,6 +1720,7 @@ function pcDraft(d){
   }
   if(d.received != null && d.received !== '' && d.payMethod === 'cash' && pcCents(d.received) < sub - 2) add('warn', 'Cash received is less than the total', 'Check the change and the balance.');
   if(d.dueDateStr && d.dateStr && String(d.dueDateStr) < String(d.dateStr)) add('warn', 'The due date is before the invoice date');
+  try{ var dAhead = d.dateStr ? btDiffDays(todayKey(), String(d.dateStr).slice(0, 10)) : 0; if(dAhead > 7) add('warn', 'The invoice date is ' + dAhead + ' days from today', 'Check the date is right before you save or send it.'); }catch(e){}
   if(!d.number) add('warn', 'There is no document number');
   try{ if(typeof taxInvoiceProblems === 'function') (taxInvoiceProblems(d) || []).forEach(function(m){ add('warn', String(m)); }); }catch(e){}
   return r;
