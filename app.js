@@ -14280,6 +14280,44 @@ function renderCredit(){
    price and total are filled in automatically, or typed in for items that
    aren't in Stock), any older balance they already owed, and any part paid
    now. It updates stock, records the sale, and writes the customer ledger. */
+var CS2_CSS = '<style>' +
+  'html body .sheet.cs2-page{container-type:inline-size;max-width:620px;color:#F3FFF7;padding:12px 3.4cqw calc(18px + env(safe-area-inset-bottom,0px));background:radial-gradient(38% 9% at 0% 90%,rgba(242,194,40,.5) 0%,rgba(242,194,40,0) 100%),radial-gradient(38% 9% at 100% 90%,rgba(242,194,40,.5) 0%,rgba(242,194,40,0) 100%),radial-gradient(80% 30% at 50% 0%,rgba(20,160,80,.45) 0%,rgba(20,160,80,0) 100%),linear-gradient(180deg,#03311A 0%,#01200E 55%,#011608 100%);}' +
+  'html body .sheet.cs2-page .sheet-backrow{background:rgba(255,255,255,.12);color:#F3FFF7;border-color:rgba(80,230,140,.45);}' +
+  '.cs2-page .cs2-title{position:relative;display:flex;align-items:center;gap:2.6cqw;padding:1.4cqw 3cqw;margin:0 0 2.2cqw;border-radius:4cqw 4cqw 2.6cqw 2.6cqw;border:2px solid rgba(80,230,140,.6);background:linear-gradient(170deg,rgba(60,200,110,.42),rgba(4,70,30,.75));box-shadow:0 0 16px rgba(60,220,120,.3),inset 0 1px 0 rgba(255,255,255,.35);overflow:hidden;}' +
+  '.cs2-page .cs2-title::after{content:"";position:absolute;right:-2%;bottom:0;width:62%;height:42%;border-bottom:3px solid #F2C228;border-right:3px solid #F2C228;border-bottom-right-radius:6cqw;opacity:.9;pointer-events:none;}' +
+  '.cs2-page .cs2-tico{display:block;width:clamp(40px,9cqw,56px);height:auto;}.cs2-page .cs2-bar{flex:none;width:3px;height:clamp(26px,5cqw,34px);border-radius:2px;background:#F2C228;}' +
+  '.cs2-page .cs2-title h2{margin:0;color:#fff;font-weight:800;font-size:clamp(21px,4.7cqw,30px);letter-spacing:.01em;}' +
+  '.cs2-page .cs2-card{margin:0 0 2.2cqw;padding:2.4cqw 3.2cqw 3cqw;border-radius:4.4cqw;border:2px solid #34DA7C;background:linear-gradient(170deg,rgba(40,170,85,.38) 0%,rgba(3,70,30,.7) 40%,rgba(2,45,18,.85) 100%);box-shadow:0 0 18px rgba(52,218,124,.35),inset 0 1px 0 rgba(255,255,255,.3);}' +
+  '.cs2-page .cs2-sec{display:flex;align-items:center;gap:2.8cqw;margin:.4cqw 0 2.2cqw;color:#F5CB22;font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:clamp(15px,3.1cqw,19px);}.cs2-page .cs2-sec .cs2-i{width:clamp(22px,4.4cqw,28px);height:auto;}' +
+  'html body .sheet.cs2-page .field{margin-bottom:2.2cqw;}html body .sheet.cs2-page .field-row{gap:3cqw;}' +
+  'html body .sheet.cs2-page .field label{display:flex;align-items:center;gap:2.4cqw;margin:0 0 1.2cqw;color:#F6FFF9;font-weight:700;font-size:clamp(13px,2.75cqw,16px);}.cs2-page .field label .cs2-i{width:clamp(20px,4.2cqw,26px);height:auto;flex:none;}' +
+  'html body .sheet.cs2-page input,html body .sheet.cs2-page select{width:100%;box-sizing:border-box;min-height:clamp(46px,6.9cqw,52px);padding:0 3.4cqw;border-radius:2.6cqw;border:2px solid rgba(70,225,130,.55);background:linear-gradient(170deg,rgba(60,190,110,.30),rgba(4,70,30,.55));box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 10px rgba(60,220,120,.18);color:#fff;font:inherit;font-size:clamp(14.5px,3.1cqw,18px);color-scheme:dark;}' +
+  'html body .sheet.cs2-page input::placeholder{color:rgba(255,255,255,.62);opacity:1 !important;}' +
+  'html body .sheet.cs2-page select{-webkit-appearance:none;appearance:none;font-weight:700;padding-right:10cqw;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M6 9l6 6 6-6%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") right 3.6cqw center/clamp(18px,3.6cqw,24px) no-repeat,linear-gradient(170deg,rgba(60,190,110,.38),rgba(4,70,30,.6));}' +
+  '.cs2-page select option{background:#03311A;color:#fff;}' +
+  '.cs2-page .cs2-in{position:relative;}html body .sheet.cs2-page .cs2-in input{padding-right:11cqw;}.cs2-page .cs2-fi{position:absolute;right:3cqw;top:50%;transform:translateY(-50%);width:clamp(20px,4.2cqw,26px);height:auto;pointer-events:none;}' +
+  'html body .sheet.cs2-page .cs-line{position:relative;margin:0 0 2.4cqw;padding:2.2cqw 0 0;border:0;border-top:2px solid rgba(70,225,130,.45);border-radius:0;background:none;}html body .sheet.cs2-page .cs-line:first-child{border-top:0;padding-top:0;}' +
+  '.cs2-page .cs-line .cs-x{top:1cqw;right:0;color:#F6FFF9;}' +
+  '.cs2-page .cs2-row{display:flex;align-items:flex-end;gap:2.8cqw;}.cs2-page .cs2-q{flex:0 0 30%;margin:0;}.cs2-page .cs2-p{flex:0 0 27%;margin:0;}' +
+  '.cs2-page .cs2-step{display:flex;align-items:center;height:clamp(46px,6.9cqw,52px);border-radius:2.6cqw;border:2px solid rgba(70,225,130,.55);background:linear-gradient(170deg,rgba(60,190,110,.30),rgba(4,70,30,.55));padding:0 1cqw;}' +
+  '.cs2-page .cs2-step button{flex:none;width:clamp(30px,6cqw,38px);height:clamp(30px,6cqw,38px);border-radius:50%;border:1.5px solid #6CF5A6;background:radial-gradient(circle at 35% 30%,#2BC86A,#06672E);color:#fff;font:800 clamp(18px,4cqw,24px)/1 inherit;cursor:pointer;padding:0;display:grid;place-items:center;}' +
+  'html body .sheet.cs2-page .cs2-step input{flex:1;min-width:0;min-height:0;height:100%;border:0;background:none;box-shadow:none;text-align:center;padding:0 1cqw;font-weight:700;-moz-appearance:textfield;}' +
+  '.cs2-page .cs2-money{display:flex;align-items:stretch;height:clamp(46px,6.9cqw,52px);border-radius:2.6cqw;border:2px solid rgba(70,225,130,.55);background:linear-gradient(170deg,rgba(60,190,110,.30),rgba(4,70,30,.55));overflow:hidden;}' +
+  '.cs2-page .cs2-money b{display:grid;place-items:center;padding:0 2.4cqw;border-right:2px solid rgba(70,225,130,.45);color:#fff;font-size:clamp(14px,2.9cqw,17px);}' +
+  'html body .sheet.cs2-page .cs2-money input{flex:1;min-width:0;min-height:0;height:100%;border:0;border-radius:0;background:none;box-shadow:none;padding:0 2.4cqw;font-weight:700;-moz-appearance:textfield;}' +
+  '.cs2-page .cs2-step input::-webkit-inner-spin-button,.cs2-page .cs2-money input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}' +
+  '.cs2-page .cs2-tbox{flex:1;min-width:0;min-height:clamp(52px,9cqw,62px);display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding:0 2.6cqw;border-radius:2.6cqw;border:2px solid #F2C228;background:linear-gradient(150deg,#8A6B00 0%,#3D2F00 55%,#2A2200 100%);box-shadow:0 0 14px rgba(242,194,40,.45),inset 0 1px 0 rgba(255,240,150,.5);}' +
+  'html body .sheet.cs2-page .cs2-tbox .cs-tot{padding:0;color:#F8D21E;font-size:clamp(17px,3.7cqw,22px);font-weight:800;line-height:1.1;}.cs2-page .cs2-tbox small{color:#fff;font-size:clamp(11.5px,2.3cqw,14px);font-weight:600;}' +
+  '.cs2-page .cs2-add{display:flex;align-items:center;justify-content:center;gap:2.6cqw;width:100%;min-height:clamp(44px,6.5cqw,50px);margin-top:1cqw;border-radius:999px;border:2px solid rgba(70,225,130,.6);background:linear-gradient(180deg,rgba(40,170,85,.55),rgba(3,70,30,.8));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 10px rgba(60,220,120,.25);color:#fff;font:inherit;font-weight:700;font-size:clamp(14.5px,2.9cqw,17px);cursor:pointer;}.cs2-page .cs2-add b{font-size:1.4em;font-weight:500;}' +
+  '.cs2-page .cs2-more{margin:0 0 2.2cqw;padding:2cqw 3.2cqw;border-radius:3.4cqw;border:1.5px solid rgba(70,225,130,.4);background:rgba(3,50,20,.55);}.cs2-page .cs2-more summary{cursor:pointer;font-weight:700;color:#DFF8EA;font-size:clamp(13px,2.7cqw,15.5px);}.cs2-page .cs2-more[open] summary{margin-bottom:2cqw;}' +
+  'html body .sheet.cs2-page .cs2-sum{margin:0 0 3.4cqw;padding:2cqw 4.4cqw;border-radius:4cqw;border:2px solid #E8C21C;background:linear-gradient(180deg,rgba(20,40,10,.92),rgba(6,20,6,.95));box-shadow:0 0 18px rgba(232,194,28,.4),inset 0 1px 0 rgba(255,240,150,.35);}' +
+  'html body .sheet.cs2-page .cs2-sum .r{display:flex;align-items:center;gap:3.4cqw;padding:1.4cqw 0;color:#fff;font-weight:700;font-size:clamp(14px,2.9cqw,17px);border:0;margin:0;}html body .sheet.cs2-page .cs2-sum .r span:not(.num){flex:1;}' +
+  'html body .sheet.cs2-page .cs2-sum .r.big{border-top:1.5px solid rgba(232,194,28,.6);margin-left:10cqw;padding-left:0;}html body .sheet.cs2-page .cs2-sum .r.big .cs2-si{margin-left:-10cqw;}' +
+  '.cs2-page .cs2-si{flex:none;width:clamp(26px,6cqw,36px);height:auto;}.cs2-page .cs2-sum .r.big .cs2-hand{width:clamp(32px,7cqw,42px);}' +
+  '.cs2-page .cs2-sum .num{font-weight:800;font-size:clamp(15.5px,3.2cqw,19px);}.cs2-page .cs2-owe{color:#3BEA7E;font-size:clamp(17px,3.5cqw,21px) !important;}' +
+  '.cs2-page .cs2-save{display:flex;justify-content:center;}.cs2-page .cs2-save button{display:flex;align-items:center;justify-content:center;gap:4.4cqw;width:58%;min-width:250px;min-height:clamp(54px,8.6cqw,64px);border-radius:999px;border:2px solid #FFE27A;background:linear-gradient(180deg,#FFE04A 0%,#F5C116 50%,#E0A30A 100%);box-shadow:0 0 22px rgba(255,205,40,.55),inset 0 2px 0 rgba(255,255,255,.55);color:#063A1C;font:inherit;font-weight:800;font-size:clamp(17px,3.5cqw,21px);cursor:pointer;}.cs2-page .cs2-save button:disabled{opacity:.7;}' +
+  '.cs2-page .cs2-save svg{width:clamp(24px,4.6cqw,30px);height:auto;}' +
+  '</style>';
 function openCreditSaleSheet(preCustomer){
   var lines = [{ productId:'', name:'', qty:1, price:0 }];
   var customers = State.customers.slice();
@@ -14292,32 +14330,40 @@ function openCreditSaleSheet(preCustomer){
       }).join('') +
       '<option value="custom" '+(sel==='custom'?'selected':'')+'>'+tr('Other item (type name and price)')+'</option>';
   }
-  var html = '<div class="sheet-head"><h2>'+tr('New credit sale')+'</h2></div>' +
-    '<div class="section-title" style="margin-top:0;">'+tr('Customer')+'</div>' +
-    '<div class="field"><select id="csCust">' +
+  /* 2026.10.459: the page is laid out as the owner's own picture of it (owner, 2026-12-20: "Add the new credit page as is exactly").
+     The icons are cut from that picture (assets/cs-*.webp). What the form asks, checks and saves is unchanged. */
+  function ic(k, cls){ return '<img class="'+(cls||'cs2-i')+'" src="assets/cs-'+k+'.webp" alt="" draggable="false">'; }
+  function fld(icon, label, inner, fic){ return '<div class="field cs2-f"><label>'+ic(icon)+'<span>'+label+'</span></label><div class="cs2-in">'+inner+(fic ? ic(fic, 'cs2-fi') : '')+'</div></div>'; }
+  var html = CS2_CSS + '<div class="cs2-title"><span class="cs2-ti">'+ic('title', 'cs2-tico')+'</span><i class="cs2-bar"></i><h2>'+tr('New Credit Sale')+'</h2></div>' +
+    '<div class="cs2-card">' +
+    '<div class="cs2-sec">'+ic('cust')+'<span>'+tr('Customer')+'</span></div>' +
+    '<div class="field cs2-sel"><select id="csCust" aria-label="'+esc(tr('Customer'))+'">' +
       customers.map(function(c){ return '<option value="'+esc(c.id)+'" '+((preCustomer&&preCustomer.id===c.id)?'selected':'')+'>'+esc(c.name)+', '+tr('owes')+' '+fmtMoney(c.balance||0)+'</option>'; }).join('') +
       '<option value="__new__" '+(startNew?'selected':'')+'>+ '+tr('New customer')+'</option>' +
     '</select></div>' +
     '<div id="csNewBox" style="display:'+(startNew?'block':'none')+';">' +
-      '<div class="field"><label>'+tr('Name')+' *</label><input id="csName" placeholder="Full name"></div>' +
-      '<div class="field-row"><div class="field"><label>'+tr('Phone (optional)')+'</label><input id="csPhone" type="tel" inputmode="tel" placeholder="081 234 5678"></div>' +
-      '<div class="field"><label>'+tr('Email (optional)')+'</label><input id="csEmail" type="email" placeholder="name@example.com"></div></div>' +
-      '<div class="field"><label>'+tr('Address (optional)')+'</label><input id="csAddress" placeholder="Street, suburb, town"></div>' +
-      '<div class="field"><label>'+tr('ID number / reference (optional)')+'</label><input id="csIdNo" placeholder="e.g. ID number or employer"></div>' +
-    '</div>' +
-    '<div class="section-title">'+tr('Products taken')+'</div>' +
+      '<div class="field-row">' + fld('tag', tr('Name')+' *', '<input id="csName" placeholder="'+esc(tr('Full name'))+'">', 'f-user') +
+        fld('phone', tr('Phone (optional)'), '<input id="csPhone" type="tel" inputmode="tel" placeholder="081 234 5678">', 'f-phone') + '</div>' +
+      '<div class="field-row">' + fld('mail', tr('Email (optional)'), '<input id="csEmail" type="email" placeholder="name@example.com">', 'f-mail') +
+        fld('pin', tr('Address (optional)'), '<input id="csAddress" placeholder="'+esc(tr('Street, suburb, town'))+'">', 'f-home') + '</div>' +
+      fld('id', tr('ID number / reference (optional)'), '<input id="csIdNo" placeholder="'+esc(tr('e.g. ID number or employer'))+'">', 'f-id') +
+    '</div></div>' +
+    '<div class="cs2-card">' +
+    '<div class="cs2-sec">'+ic('box')+'<span>'+tr('Products taken')+'</span></div>' +
     '<div id="csLines"></div>' +
-    '<button class="btn btn-ghost btn-block" id="csAddLine" type="button">+ '+tr('Add another item')+'</button>' +
-    '<div class="section-title">'+tr('Amounts')+'</div>' +
+    '<button class="cs2-add" id="csAddLine" type="button"><b>+</b> '+tr('Add another item')+'</button>' +
+    '</div>' +
+    '<details class="cs2-more"><summary>'+tr('Older balance, paid now and a note (optional)')+'</summary>' +
     '<div class="field-row">' +
       '<div class="field"><label>'+tr('Older balance already owed (optional)')+'</label><input id="csOlder" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
       '<div class="field"><label>'+tr('Paid now (optional)')+'</label><input id="csPaid" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
     '</div>' +
-    '<div class="field"><label>'+tr('Note (optional)')+'</label><input id="csNote" placeholder="e.g. Pay on the 25th"></div>' +
-    '<div class="cs-sum" id="csSum"></div>' +
+    '<div class="field"><label>'+tr('Note (optional)')+'</label><input id="csNote" placeholder="'+esc(tr('e.g. Pay on the 25th'))+'"></div></details>' +
+    '<div class="cs-sum cs2-sum" id="csSum"></div>' +
     '<div id="csError"></div>' +
-    '<div class="actions"><button class="btn btn-primary btn-block" id="csSave" type="button">'+tr('Save credit sale')+'</button></div>';
+    '<div class="cs2-save"><button id="csSave" type="button"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#063A1C" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="#063A1C" fill-opacity=".12"/><path d="M15 3v4h4M9 11h7M9 15h7M9 19h5"/></svg><span>'+tr('Save credit sale')+'</span></button></div>';
   var ov = openSheet(html);
+  var csEl = ov.querySelector('.sheet'); if(csEl) csEl.classList.add('vs-dark', 'cs2-page');
   var $ = function(q){ return ov.querySelector(q); };
 
   function lineTotal(l){ return (parseFloat(l.qty)||0) * (parseFloat(l.price)||0); }
@@ -14328,11 +14374,11 @@ function openCreditSaleSheet(preCustomer){
     var c = currentCustomer(), before = c ? (c.balance||0) : 0;
     var after = before + items + older - paid;
     $('#csSum').innerHTML =
-      '<div class="r"><span>'+tr('Products total')+'</span><span class="num">'+fmtMoney(items)+'</span></div>' +
+      '<div class="r cs2-r1"><img class="cs2-si" src="assets/cs-calc.webp" alt=""><span>'+tr('Products total')+'</span><span class="num">'+fmtMoney(items)+'</span></div>' +
       (older ? '<div class="r"><span>'+tr('Older balance')+'</span><span class="num">'+fmtMoney(older)+'</span></div>' : '') +
       (paid ? '<div class="r"><span>'+tr('Paid now')+'</span><span class="num">−'+fmtMoney(paid)+'</span></div>' : '') +
       (before ? '<div class="r"><span>'+tr('Already owed before')+'</span><span class="num">'+fmtMoney(before)+'</span></div>' : '') +
-      '<div class="r big"><span>'+tr('Total they owe you')+'</span><span class="num" style="color:'+(after>0?'var(--danger)':'var(--success)')+'">'+fmtMoney(after)+'</span></div>';
+      '<div class="r big"><img class="cs2-si cs2-hand" src="assets/cs-hand.webp" alt=""><span>'+tr('Total they owe you')+'</span><span class="num cs2-owe">'+fmtMoney(after)+'</span></div>';
     lines.forEach(function(l, i){ var el = ov.querySelector('[data-tot="'+i+'"]'); if(el) el.textContent = fmtMoney(lineTotal(l)); });
   }
   function renderLines(){
@@ -14340,13 +14386,13 @@ function openCreditSaleSheet(preCustomer){
       var custom = l.productId === 'custom';
       return '<div class="cs-line" data-i="'+i+'">' +
         (lines.length > 1 ? '<button class="cs-x" type="button" data-rm="'+i+'" aria-label="Remove">×</button>' : '') +
-        '<div class="field"><label>'+tr('Product')+'</label><select data-prod="'+i+'">'+prodOptions(l.productId)+'</select></div>' +
+        '<div class="field cs2-sel"><label>'+tr('Product')+'</label><select data-prod="'+i+'">'+prodOptions(l.productId)+'</select></div>' +
         (custom ? '<div class="field"><label>'+tr('Item name')+'</label><input data-name="'+i+'" placeholder="e.g. Airtime" value="'+esc(l.name)+'"></div>' : '') +
-        '<div class="field-row">' +
-          '<div class="field"><label>'+tr('Quantity')+'</label><input data-qty="'+i+'" type="number" inputmode="decimal" min="0" step="any" value="'+esc(l.qty)+'"></div>' +
-          '<div class="field"><label>'+tr('Price each')+'</label><input data-price="'+i+'" type="number" inputmode="decimal" min="0" step="0.01" value="'+esc(l.price)+'"></div>' +
+        '<div class="cs2-row">' +
+          '<div class="field cs2-q"><label>'+tr('Quantity')+'</label><div class="cs2-step"><button type="button" data-qm="'+i+'" aria-label="'+esc(tr('One less'))+'">−</button><input data-qty="'+i+'" type="number" inputmode="decimal" min="0" step="any" value="'+esc(l.qty)+'"><button type="button" data-qp="'+i+'" aria-label="'+esc(tr('One more'))+'">+</button></div></div>' +
+          '<div class="field cs2-p"><label>'+tr('Price each')+'</label><div class="cs2-money"><b>N$</b><input data-price="'+i+'" type="number" inputmode="decimal" min="0" step="0.01" value="'+esc(l.price)+'"></div></div>' +
+          '<div class="cs2-tbox"><div class="cs-tot num" data-tot="'+i+'">'+fmtMoney(lineTotal(l))+'</div><small>'+tr('Total')+'</small></div>' +
         '</div>' +
-        '<div class="cs-tot num" data-tot="'+i+'">'+fmtMoney(lineTotal(l))+'</div>' +
       '</div>';
     }).join('');
     ov.querySelectorAll('[data-prod]').forEach(function(sel){
@@ -14361,6 +14407,10 @@ function openCreditSaleSheet(preCustomer){
       });
     });
     ov.querySelectorAll('[data-qty]').forEach(function(el){ el.addEventListener('input', function(){ lines[+el.getAttribute('data-qty')].qty = el.value; updateSummary(); }); });
+    ov.querySelectorAll('[data-qm],[data-qp]').forEach(function(b){ b.addEventListener('click', function(){
+      var up = b.hasAttribute('data-qp'), i = +b.getAttribute(up ? 'data-qp' : 'data-qm'), el = ov.querySelector('[data-qty="'+i+'"]');
+      var q = Math.max(0, Math.round(((parseFloat(lines[i].qty) || 0) + (up ? 1 : -1)) * 1000) / 1000); lines[i].qty = q; if(el) el.value = q; updateSummary();
+    }); });
     ov.querySelectorAll('[data-price]').forEach(function(el){ el.addEventListener('input', function(){ lines[+el.getAttribute('data-price')].price = el.value; updateSummary(); }); });
     ov.querySelectorAll('[data-name]').forEach(function(el){ el.addEventListener('input', function(){ lines[+el.getAttribute('data-name')].name = el.value; }); });
     ov.querySelectorAll('[data-rm]').forEach(function(el){ el.addEventListener('click', function(){ lines.splice(+el.getAttribute('data-rm'), 1); renderLines(); updateSummary(); }); });
@@ -21274,7 +21324,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.459';
+var APP_VERSION = '2026.10.460';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21592,6 +21642,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.460', items:[
+    'New Credit Sale now looks like the owner\'s picture of it: the gold card title, the Customer and Products taken cards with their gold icons, fields with icons and faint examples, a quantity stepper, Price each with N$, a gold Total box, the gold totals card and a gold Save credit sale button; older balance, paid now and the note are kept under one optional row, and saving works as before'
+  ] },
   { v:'2026.10.459', items:[
     'The Sell tab now has the glass look and the product pictures, like the Point of sale page, with the stock count no longer covering the product name'
   ] },
