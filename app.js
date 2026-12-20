@@ -9661,7 +9661,7 @@ function posLockHtml(d){
   var u = users.find(function(x){ return x.id === POS.pick; }) || {};
   var left = posLockLeft(u.id), isCash = u.role === 'cashier';
   var storeName = (State.company && (State.company.tradingName || State.company.companyName)) || 'Pesa Retail Namibia';
-  h += '<div class="pos-body pos-lockbox" style="max-width:380px;margin:0 auto;"><div class="pos-lockpic" id="posLockPic"><img src="assets/pos-lock-closed.webp" alt="" draggable="false"></div><div class="pos-lock-title">'+esc(u.name)+'</div><div class="pos-lock-sub">'+esc(storeName)+' · '+tr('Point of sale')+'</div>';
+  h += '<div class="pos-body pos-lockbox" style="max-width:380px;margin:0 auto;"><div class="pos-lockpic" id="posLockPic"><img class="u-closed" src="assets/pos-lock-closed.webp" alt="" draggable="false"><img class="u-open" src="assets/pos-lock-open.webp" alt="" draggable="false"></div><div class="pos-lock-title">'+esc(u.name)+'</div><div class="pos-lock-sub">'+esc(storeName)+' · '+tr('Point of sale')+'</div>';
   if(left){
     h += '<div class="banner" style="background:var(--danger-bg);color:var(--danger);">'+ICONS.warn+'<span>'+tr('Too many wrong tries. Try again in')+' <b id="posLeft">'+left+'</b> '+tr('seconds')+'.</span></div>';
   } else if(isCash){
@@ -9740,28 +9740,17 @@ function posLockShake(){
   el.animate([{ transform:'translateX(0)' },{ transform:'translateX(-14px)' },{ transform:'translateX(12px)' },{ transform:'translateX(-9px)' },{ transform:'translateX(6px)' },{ transform:'translateX(0)' }], { duration:480, easing:'ease-out' });
 }
 function posUnlockAnim(r, done){
+  // The closed padlock on the sign in screen itself opens (about 0.7 seconds), then the POS opens.
   var motion = posLockMotion(), fin = false;
-  function finish(){ if(fin) return; fin = true; if(ov && ov.parentNode) ov.parentNode.removeChild(ov); done(); }
-  var ov = document.createElement('div'); ov.className = 'pos-unl'; ov.setAttribute('role', 'status');
-  ov.innerHTML = '<div class="pos-unl-stack" id="posUnlStack"><img class="u-closed" src="assets/pos-lock-closed.webp" alt="" draggable="false"><img class="u-open" src="assets/pos-lock-open.webp" alt="" draggable="false"><span class="u-spark"></span></div><div class="pos-unl-txt">' + esc(tr('POS Unlocked Successfully')) + '</div>';
-  r.appendChild(ov);
-  var stack = ov.querySelector('#posUnlStack'), cl = ov.querySelector('.u-closed'), op = ov.querySelector('.u-open'), tx = ov.querySelector('.pos-unl-txt');
-  if(!motion || !ov.animate){ cl.style.opacity = '0'; op.style.opacity = '1'; tx.style.opacity = '1'; setTimeout(finish, 700); return; }
-  op.style.opacity = '0'; tx.style.opacity = '0';
-  ov.animate([{ opacity:0 },{ opacity:1 }], { duration:220, fill:'both' });
-  stack.animate([{ filter:'drop-shadow(0 0 0 rgba(43,212,160,0))' },{ filter:'drop-shadow(0 0 34px rgba(43,212,160,.95))', offset:.45 },{ filter:'drop-shadow(0 0 22px rgba(242,194,90,.8))' }], { duration:1700, easing:'ease-in-out', fill:'both' });
-  cl.animate([{ opacity:1, transform:'translateY(0)' },{ opacity:1, transform:'translateY(0)', offset:.35 },{ opacity:0, transform:'translateY(-14px)' }], { duration:1100, delay:150, easing:'ease-in-out', fill:'both' });
-  op.animate([{ opacity:0, transform:'translateY(12px)' },{ opacity:0, transform:'translateY(12px)', offset:.35 },{ opacity:1, transform:'translateY(0)' }], { duration:1100, delay:150, easing:'ease-in-out', fill:'both' });
-  var sp = ov.querySelector('.u-spark');
-  for(var i = 0; i < 9; i++){
-    var d = document.createElement('i'); d.className = 'u-dot';
-    d.style.left = (52 + Math.cos(i * 0.7) * 30 + (i % 3) * 3) + '%'; d.style.top = (6 + (i * 9) % 38) + '%';
-    sp.appendChild(d);
-    d.animate([{ opacity:0, transform:'scale(.2)' },{ opacity:1, transform:'scale(1.2)', offset:.4 },{ opacity:0, transform:'scale(.3) translateY(-12px)' }], { duration:900, delay:700 + i * 70, easing:'ease-out', fill:'both' });
-  }
-  tx.animate([{ opacity:0, transform:'translateY(10px)' },{ opacity:1, transform:'translateY(0)' }], { duration:520, delay:1000, easing:'ease-out', fill:'both' });
-  setTimeout(function(){ ov.animate([{ opacity:1 },{ opacity:0 }], { duration:420, fill:'both' }); }, 2150);
-  setTimeout(finish, 2600);
+  var box = r.querySelector('#posLockPic'), cl = box && box.querySelector('.u-closed'), op = box && box.querySelector('.u-open');
+  var sub = r.querySelector('.pos-lock-sub'); if(sub) sub.textContent = tr('POS Unlocked Successfully');
+  function finish(){ if(fin) return; fin = true; done(); }
+  if(!box || !cl || !op){ finish(); return; }
+  if(!motion || !box.animate){ cl.style.opacity = '0'; op.style.opacity = '1'; setTimeout(finish, 350); return; }
+  box.animate([{ filter:'drop-shadow(0 0 0 rgba(43,212,160,0))' },{ filter:'drop-shadow(0 0 30px rgba(43,212,160,.95))', offset:.5 },{ filter:'drop-shadow(0 0 18px rgba(242,194,90,.8))' }], { duration:720, easing:'ease-in-out', fill:'both' });
+  cl.animate([{ opacity:1, transform:'translateY(0)' },{ opacity:0, transform:'translateY(-10px)' }], { duration:420, delay:80, easing:'ease-in-out', fill:'both' });
+  op.animate([{ opacity:0, transform:'translateY(10px)' },{ opacity:1, transform:'translateY(0)' }], { duration:420, delay:80, easing:'ease-in-out', fill:'both' });
+  setTimeout(finish, 850);
 }
 function posSignIn(u){
   POS.user = { id:u.id, name:u.name, role:u.role }; POS.pick = null; POS.typed = '';
@@ -21370,7 +21359,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.462';
+var APP_VERSION = '2026.10.463';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21688,6 +21677,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.463', items:[
+    'Point of sale unlock is quicker: the closed padlock on the sign in screen opens right there in under a second, then the POS opens'
+  ] },
   { v:'2026.10.462', items:[
     'Point of sale unlock: a closed padlock on the sign in screen, an eye to show the password, a shake when the password is wrong, then an open padlock with POS Unlocked Successfully before the POS opens. The password check is the same as before, and the POS only opens after it is accepted'
   ] },

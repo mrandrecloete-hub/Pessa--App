@@ -2558,7 +2558,9 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
 </style>
 <style id="posLockAnim">
   /* POS closed and open padlock (owner's pictures, 2026-12-20). Moves are done in app.js with the Web Animations API. */
-  html body #posRoot .pos-lockpic{ width:min(62vw,250px); margin:2px auto -6px; }
+  html body #posRoot .pos-lockpic{ position:relative; width:min(62vw,250px); aspect-ratio:780/820; margin:2px auto -6px; }
+  html body #posRoot .pos-lockpic img{ position:absolute; inset:0; height:100%; }
+  html body #posRoot .pos-lockpic .u-open{ opacity:0; }
   html body #posRoot .pos-lockpic img{ display:block; width:100%; height:auto; filter:drop-shadow(0 8px 14px rgba(0,0,0,.45));  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 60%,transparent 100%); mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 60%,transparent 100%); }
   html body #posRoot .pos-lockbox .pos-lock-title{ text-align:center; font-size:28px; font-weight:800; color:#fff; margin:0; }
   html body #posRoot .pos-lock-sub{ text-align:center; color:#E4FFF3; font-size:15px; margin:4px 0 14px; }
@@ -2645,4 +2647,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.462"></script>
+<script src="app.js?v=2026.10.463"></script>
