@@ -3010,6 +3010,12 @@ html body .sheet.ae-sheet .ae-two select{padding-left:46px;padding-right:32px;fo
   html.pesa-classic body .app.pg-bg, html.pesa-classic body .app.inv-bg{ background:radial-gradient(120% 55% at 90% 0%,#0F6B4E 0%,rgba(15,107,78,0) 60%),radial-gradient(90% 45% at 0% 100%,rgba(217,154,30,.18) 0%,rgba(217,154,30,0) 55%),linear-gradient(170deg,#04261D 0%,#021812 55%,#031F17 100%); }
   html.pesa-classic body #content .dkd::before, html.pesa-classic body #content .pg-wm::before{ opacity:.13; filter:none; }
   html.pesa-classic body .app.pg-bg > .app-watermark, html.pesa-classic body .app.inv-bg > .app-watermark{ display:block !important; }
+  html.pesa-classic body .drawer .drawer-row{ gap:12px; padding:12px 8px; min-height:0; font-size:14.5px; line-height:1.3; }
+  html.pesa-classic body .drawer .drawer-row .ico, html.pesa-classic body .drawer .drawer-row .ico:has(.gear-tile){ width:34px; height:34px; margin:0; }
+  html.pesa-classic body .drawer .drawer-row .ico.i3d, html.pesa-classic body .drawer .drawer-row.active .ico.i3d{ width:44px; height:44px; margin:-2px -2px -2px -4px; }
+  html.pesa-classic body .drawer-overlay .drawer{ width:84%; min-width:0; max-width:320px; padding-left:14px; padding-right:14px; }
+  html.pesa-classic body .drawer .drawer-head{ gap:10px; padding:0 6px; }
+  html.pesa-classic body .drawer .drawer-row{ flex-shrink:0; }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
@@ -3082,4 +3088,4 @@ html body .sheet.ae-sheet .ae-two select{padding-left:46px;padding-right:32px;fo
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.505"></script>
+<script src="app.js?v=2026.10.506"></script>

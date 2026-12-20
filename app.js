@@ -15336,8 +15336,9 @@ function menuRowsHtml(){
   rows += '<div class="drawer-sub">Main menu</div>';
   if(allowedTabs.indexOf('me')!==-1) rows += drawerRowHtml('tab-me', ICONS.dashboard, 'My dashboard');
   if(allowedTabs.indexOf('records')!==-1) rows += drawerRowHtml('tab-records', ICONS.clipboard, 'My records');
-  if(allowedTabs.indexOf('dashboard')!==-1) rows += drawerRowHtml('tab-dashboard', ICONS.dashboard, 'Dashboard');
-  var _um = unreadMessages().length; rows += drawerRowHtml('inbox', ICONS.bolt, 'Messages', _um ? _um : null);
+  var _um = unreadMessages().length;
+  if(pesaClassic()){ rows += drawerRowHtml('inbox', ICONS.bolt, 'Messages', _um ? _um : null); if(allowedTabs.indexOf('dashboard')!==-1) rows += drawerRowHtml('tab-dashboard', ICONS.dashboard, 'Dashboard'); }
+  else { if(allowedTabs.indexOf('dashboard')!==-1) rows += drawerRowHtml('tab-dashboard', ICONS.dashboard, 'Dashboard'); rows += drawerRowHtml('inbox', ICONS.bolt, 'Messages', _um ? _um : null); }
   if(allowedTabs.indexOf('sell')!==-1) rows += drawerRowHtml('tab-sell', ICONS.cart, 'Sell');
   if(allowedTabs.indexOf('stock')!==-1) rows += drawerRowHtml('tab-stock', ICONS.box, 'Stock');
   if(allowedTabs.indexOf('credit')!==-1) rows += drawerRowHtml('tab-credit', ICONS.people, 'Credit');
@@ -21562,7 +21563,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.505';
+var APP_VERSION = '2026.10.506';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21880,6 +21881,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.506', items:[
+    'Classic look restores the October side menu (wide menu, big icons, Messages first) and page layouts for the cart, messages, settings and customers checked against October'
+  ] },
   { v:'2026.10.505', items:[
     'Classic look now restores the October Stock, Expenses and Reports pages: initials on stock rows, red Delete all, Stock take only, plain Today and This month tiles, plain reports buttons and the October page background'
   ] },
