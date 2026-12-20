@@ -11916,7 +11916,7 @@ function openSendSheet(ctx){
     if(file) saved = await saveBlobFile(file.name, file);
     logSend('email', saved ? 'Gmail opened, PDF downloaded' : 'Gmail opened');
     toast(saved ? tr('PDF saved. Add it to the Gmail message with the paperclip, then tap Send.') : tr('Opening Gmail…'));
-    showResult((why ? tr('The automatic Gmail attachment did not work, so the message was opened instead.') + ' ' : '') + (saved ? tr('Gmail is opening with the message ready. The PDF was saved to your Downloads: add it with the paperclip or drag the file below into the message, then tap Send.') : tr('Gmail is opening with the message ready.')), url, body);
+    showResult((why ? tr('The automatic Gmail attachment did not work, so the message was opened instead.') + ' (' + tr('Reason') + ': ' + why.slice(0, 60) + ') ' : '') + (saved ? tr('Gmail is opening with the message ready. The PDF was saved to your Downloads: add it with the paperclip or drag the file below into the message, then tap Send.') : tr('Gmail is opening with the message ready.')), url, body);
     if(file){
       var chip = document.createElement('div'); chip.id = 'sdDrag'; chip.draggable = true; chip.textContent = '\uD83D\uDCCE ' + file.name;
       chip.style.cssText = 'margin-top:8px;padding:10px 12px;border-radius:12px;border:1px dashed var(--border);cursor:grab;font-weight:700;';
@@ -21097,7 +21097,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.429';
+var APP_VERSION = '2026.10.430';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21415,6 +21415,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.430', items:[
+    'Gmail draft: when the automatic draft with the PDF does not work, the reason is now shown, so it can be fixed.'
+  ] },
   { v:'2026.10.429', items:[
     'Blaze email agent: a link to the PDF is added to emails Blaze sends when PDF links are set up, the same as Send now by email.',
   ] },
