@@ -9586,6 +9586,29 @@ function posClose(){
   var r = posRootEl(); r.style.display = 'none'; r.innerHTML = '';
   closeModal(); render();
 }
+/* Drawn pictures for the Amount and Summary tabs (receipt printer and card terminal), original artwork. */
+function posSetAmt(body, v){ var a = body.querySelector('#posAmt'); if(a) a.textContent = v; var b = body.querySelector('#posArtAmt'); if(b) b.textContent = v; }
+var POSG_ART = {
+  receipt: function(amt){ return '<svg viewBox="0 0 260 300" width="100%" role="img" aria-label="Receipt printer"><defs><linearGradient id="pgP1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2FD9A5"/><stop offset=".5" stop-color="#0E7F5E"/><stop offset="1" stop-color="#05382A"/></linearGradient><linearGradient id="pgP2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#DDEFE7"/></linearGradient><linearGradient id="pgGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#C98A1B"/></linearGradient></defs>' +
+    '<ellipse cx="130" cy="280" rx="112" ry="13" fill="#000" opacity=".35"/>' +
+    '<path d="M62 18h120l8 8v128H54V26z" fill="url(#pgP2)" stroke="#BFE3D4"/>' +
+    '<text x="124" y="46" text-anchor="middle" font-size="15" font-weight="800" fill="#06402F" font-family="Arial,sans-serif">Pesa Namibia</text>' +
+    '<g font-family="Arial,sans-serif" font-size="11" fill="#2A4A3F"><text x="70" y="70">Amount:</text><text x="176" y="70" text-anchor="end" id="posArtAmt">'+esc(amt)+'</text><text x="70" y="88">Items:</text><text x="176" y="88" text-anchor="end">0</text></g>' +
+    '<path d="M68 98h108M68 108h108M68 118h70" stroke="#9CC9B8" stroke-width="3" stroke-linecap="round"/>' +
+    '<path d="M54 150h144l22 36v78H32v-78z" fill="url(#pgP1)" stroke="#8FF0CF" stroke-opacity=".7" stroke-width="2"/>' +
+    '<path d="M40 190h176" stroke="#012019" stroke-width="6" stroke-linecap="round"/>' +
+    '<rect x="60" y="214" width="136" height="12" rx="6" fill="#02261C" opacity=".8"/>' +
+    '<circle cx="64" cy="246" r="5" fill="#F7C948"/><circle cx="82" cy="246" r="5" fill="#35E0AE"/>' +
+    '<path d="M28 262c60-16 140-16 204 0" stroke="url(#pgGold)" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/></svg>'; },
+  terminal: function(){ return '<svg viewBox="0 0 260 340" width="100%" role="img" aria-label="Card terminal"><defs><linearGradient id="pgT1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2FD9A5"/><stop offset=".55" stop-color="#0B6F52"/><stop offset="1" stop-color="#04301F"/></linearGradient><linearGradient id="pgT2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3D2E"/><stop offset="1" stop-color="#021A12"/></linearGradient><linearGradient id="pgGold2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#C98A1B"/></linearGradient></defs>' +
+    '<ellipse cx="130" cy="316" rx="110" ry="13" fill="#000" opacity=".35"/>' +
+    '<g transform="rotate(-8 130 170)"><rect x="52" y="20" width="156" height="288" rx="26" fill="url(#pgT1)" stroke="#8FF0CF" stroke-opacity=".8" stroke-width="2.5"/>' +
+    '<rect x="66" y="36" width="128" height="92" rx="14" fill="url(#pgT2)" stroke="#35E0AE" stroke-opacity=".6"/>' +
+    '<text x="130" y="76" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="Arial,sans-serif">Pesa</text><text x="130" y="96" text-anchor="middle" font-size="12" fill="#F7C948" font-family="Arial,sans-serif">Namibia</text>' +
+    '<g fill="#0A5A43" stroke="#7FE7C5" stroke-opacity=".6">'+[0,1,2,3].map(function(r){ return [0,1,2].map(function(c){ return '<rect x="'+(72+c*42)+'" y="'+(142+r*36)+'" width="34" height="28" rx="8"/>'; }).join(''); }).join('')+'</g>' +
+    '<rect x="72" y="292" width="116" height="6" rx="3" fill="#021A12" opacity=".7"/></g>' +
+    '<path d="M20 292c70-22 150-22 220-4" stroke="url(#pgGold2)" stroke-width="5" fill="none" stroke-linecap="round"/></svg>'; }
+};
 var POSG_ICO = (function(){
   var a = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
   function mk(d, sz){ return '<svg class="pos-ic" ' + a + ' width="' + (sz||22) + '" height="' + (sz||22) + '">' + d + '</svg>'; }
@@ -9746,7 +9769,7 @@ function posTabHtml(d){
     var keys = ['1','2','3','4','5','6','7','8','9','.','0','C'];
     return '<div class="pos-amtwrap"><div class="pos-amt-side"><span class="pos-amt-ic">'+POSG_ICO.calcbig+'</span><div class="pos-amt-t">'+tr('Enter amount')+'</div><div class="pos-amt-s">'+tr('Key in the sale amount and add to sale.')+'</div></div><div class="pos-amt-main"><div class="pos-amount num" id="posAmt">'+fmtMoney(parseFloat(POS.key)||0)+'</div><div class="pos-pad">' +
       keys.map(function(k){ return '<button class="pos-key" data-ak="'+k+'">'+(k==='C'?'⌫':k)+'</button>'; }).join('') + '</div>' +
-      '<div class="actions pos-amt-acts"><button class="btn btn-ghost btn-block" id="posAmtClear">'+POSG_ICO.broom+'<span>'+tr('Clear')+'</span></button><button class="btn btn-accent btn-block" id="posAmtAdd">'+POSG_ICO.cartplus+'<span>'+tr('Add to sale')+'</span></button></div></div></div>';
+      '<div class="actions pos-amt-acts"><button class="btn btn-ghost btn-block" id="posAmtClear">'+POSG_ICO.broom+'<span>'+tr('Clear')+'</span></button><button class="btn btn-accent btn-block" id="posAmtAdd">'+POSG_ICO.cartplus+'<span>'+tr('Add to sale')+'</span></button></div></div><div class="pos-amt-art" aria-hidden="true">'+POSG_ART.receipt(fmtMoney(parseFloat(POS.key)||0))+'</div></div>';
   }
   if(POS.tab === 'records') return posRecordsHtml();
   // summary
@@ -9756,7 +9779,7 @@ function posTabHtml(d){
   mine.forEach(function(s){ salePayParts(s).forEach(function(q){ by[q.method] = (by[q.method]||0) + q.amount; }); });
   function line(a,b,ic){ return '<div class="sumline"><span>'+(ic||'')+'<span>'+a+'</span></span><span class="num">'+b+'</span></div>'; }
   var h2 = '<div class="pos-sumtop"><div class="pos-sumlines"><div class="section-title" style="margin-top:0;">'+tr('Your sales today')+'</div>' + line(tr('Sales'), mine.length, POSG_ICO.cart) + line(tr('Cash'), fmtMoney(by.cash), POSG_ICO.coin) + line(tr('Card'), fmtMoney(by.card), POSG_ICO.term) + line(tr('Mobile wallet'), fmtMoney(by.wallet), POSG_ICO.phone) + line(tr('Credit'), fmtMoney(by.credit), POSG_ICO.term) +
-    '<div class="sumline total"><span>'+POSG_ICO.coin+'<span>'+tr('Total')+'</span></span><span class="num">'+fmtMoney(posSum(mine))+'</span></div></div><div class="pos-sumart" aria-hidden="true"></div></div>' +
+    '<div class="sumline total"><span>'+POSG_ICO.coin+'<span>'+tr('Total')+'</span></span><span class="num">'+fmtMoney(posSum(mine))+'</span></div></div><div class="pos-sumart" aria-hidden="true">'+POSG_ART.terminal()+'</div></div>' +
     '<div class="actions pos-till-act" style="margin-top:10px;">' + (till ? '<button class="btn btn-ghost btn-block" id="posCloseTill">'+POSG_ICO.till2+'<span>'+tr('Close till')+'</span></button>' : '<button class="btn btn-primary btn-block" id="posOpenTill">'+POSG_ICO.till2+'<span>'+tr('Open till')+'</span></button>') + '</div>';
   if(d){
     var st = posStats(d);
@@ -9818,14 +9841,14 @@ function posWireMain(r, d){
     if(k === 'C') POS.key = POS.key.slice(0,-1);
     else if(k === '.'){ if(POS.key.indexOf('.') === -1) POS.key += POS.key ? '.' : '0.'; }
     else if(!/\.\d\d$/.test(POS.key) && POS.key.length < 9) POS.key += k;
-    body.querySelector('#posAmt').textContent = fmtMoney(parseFloat(POS.key)||0);
+    posSetAmt(body, fmtMoney(parseFloat(POS.key)||0));
   }); });
-  var ac = body.querySelector('#posAmtClear'); if(ac) ac.addEventListener('click', function(){ POS.key = ''; body.querySelector('#posAmt').textContent = fmtMoney(0); });
+  var ac = body.querySelector('#posAmtClear'); if(ac) ac.addEventListener('click', function(){ POS.key = ''; posSetAmt(body, fmtMoney(0)); });
   var aa = body.querySelector('#posAmtAdd');
   if(aa) aa.addEventListener('click', function(){
     var v = parseFloat(POS.key); if(!(v > 0)){ toast(tr('Enter an amount')); return; }
     State.cart.push({ productId:'quick-'+Date.now().toString(36), name:tr('Quick sale'), unitPrice:Math.round(v*100)/100, cost:0, qty:1, unit:'', maxQty:Infinity });
-    POS.key = ''; body.querySelector('#posAmt').textContent = fmtMoney(0); renderCartBar(); toast(tr('Added to sale'));
+    POS.key = ''; posSetAmt(body, fmtMoney(0)); renderCartBar(); toast(tr('Added to sale'));
   });
   function on(id, fn){ var el = body.querySelector(id); if(el) el.addEventListener('click', fn); }
   on('#posOpenTill', openStartTillSheet);
@@ -21213,7 +21236,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.451';
+var APP_VERSION = '2026.10.452';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21531,6 +21554,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.452', items:[
+    'Point of sale: the Amount tab now shows a receipt printer picture that follows the amount you key in, and the Summary tab shows a card terminal picture, as in the owner\'s design'
+  ] },
   { v:'2026.10.451', items:[
     'Point of sale: the Your sales today card is clearer glass and the background picture is larger and brighter, so it shows through'
   ] },
