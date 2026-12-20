@@ -21459,7 +21459,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.498';
+var APP_VERSION = '2026.10.499';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21777,6 +21777,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.499', items:[
+    'The Pesa ad video is filmed again on the new one green look with smaller tiles, and the ad itself uses calmer colours'
+  ] },
   { v:'2026.10.498', items:[
     'One look across Pesa: every tile is Pesa green, with red kept for warnings such as a loss. The HR, Finance and Accounting tiles and the dashboard figures no longer use blue, purple, gold and pink',
     'Tiles are a little smaller, so more fits on the screen',
