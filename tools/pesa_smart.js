@@ -3,7 +3,7 @@
  * records are too few, Blaze says so.
  *
  * 1. Morning report: the first time the owner or a manager opens Pesa each day, Blaze shows yesterday's sales, profit, best and
- *    slowest products, what to reorder and any loss alerts in the Blaze bar, with the full report one tap away. It can be
+ *    slowest products, what to reorder and any loss alerts in a small pop up window, with the full report one tap away. It can be
  *    switched off ("stop the morning report") and asked for any time ("morning report").
  * 2. Loss alerts: cash counted at each till close against what the sales say should be there, and stock counted in each stock
  *    take against what the sales say should be on the shelf, listed by day and staff member, with refunds, voids and wastage by
@@ -190,9 +190,22 @@ function smMorningTick(){
     smShowMorning();
   }catch(e){}
 }
+/* the morning report on open: a small pop up window in the middle of the screen (owner asked on 2026-12-20), with the full report one tap away */
 function smShowMorning(now){
-  var R = smMorning(now);
-  agDock(R.text, R.lines.slice(0, 4), null, null, [tr('Full report'), tr('Loss alerts')], function(o){ agDockClose(); setTimeout(function(){ if(o === tr('Loss alerts')) smOpenLossSheet(30); else smOpenMorningSheet(now); }, 150); });
+  var R = smMorning(now), f = R.f;
+  var chip = function(l, v){ return '<div style="flex:1;min-width:0;padding:8px 6px;border-radius:12px;background:rgba(43,212,160,.14);border:1px solid rgba(124,240,196,.35);text-align:center;"><div style="font-size:11px;opacity:.8;">' + esc(l) + '</div><div class="num" style="font-weight:800;font-size:15px;">' + esc(v) + '</div></div>'; };
+  var html = '<div id="smMoPop" style="padding:2px 2px 0;">' +
+    '<div style="display:flex;align-items:center;gap:8px;margin-bottom:2px;"><span style="font-size:20px;" aria-hidden="true">\u2600\ufe0f</span><h2 style="margin:0;font-size:18px;">' + tr('Morning report') + '</h2></div>' +
+    '<div style="font-size:12.5px;opacity:.8;margin-bottom:10px;">' + esc(tr(smWd(R.from)) + ' ' + fmtDay(R.from.toISOString())) + '</div>' +
+    (f.count ? '<div style="display:flex;gap:6px;margin-bottom:10px;">' + chip(tr('Sales'), smM(f.revenue)) + chip(tr('Profit'), smM(f.profit)) + chip(tr('Number of sales'), String(f.count)) + '</div>' : '<div style="font-weight:700;margin-bottom:10px;">' + tr('No sales were recorded yesterday.') + '</div>') +
+    (R.lines.length ? '<div style="font-size:13px;line-height:1.45;margin-bottom:6px;">' + R.lines.slice(0, 4).map(function(l){ return '<div style="padding:3px 0;">' + esc(l) + '</div>'; }).join('') + '</div>' : '') +
+    '<div class="actions"><button class="btn btn-primary" id="smPopFull" type="button">' + tr('Full report') + '</button><button class="btn btn-ghost" id="smPopLoss" type="button">' + tr('Loss alerts') + '</button></div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="smPopX" type="button">' + tr('Close') + '</button></div></div>';
+  var ov = openSheet(html, { center:true });
+  try{ ov.firstChild.style.maxWidth = '420px'; ov.firstChild.style.margin = '0 auto'; }catch(e){}
+  ov.querySelector('#smPopX').addEventListener('click', closeModal);
+  ov.querySelector('#smPopFull').addEventListener('click', function(){ closeModal(); setTimeout(function(){ smOpenMorningSheet(now); }, 200); });
+  ov.querySelector('#smPopLoss').addEventListener('click', function(){ closeModal(); setTimeout(function(){ smOpenLossSheet(30); }, 200); });
   return R;
 }
 setInterval(smMorningTick, 3000);

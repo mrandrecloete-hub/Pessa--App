@@ -2012,6 +2012,17 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   @media (min-width:1024px){ .app:has(#fabBtn) > .fab{ bottom:12px; } }
   @media (max-width:1023px){ .app:has(#fabBtn) .ai-dock{ right:8px; bottom:calc(8px + env(safe-area-inset-bottom,0px)); padding:11px; gap:0; font-size:0 !important; } }
 </style>
+<style id="glassTiles">
+  /* Glass tiles (owner asked on 2026-12-20): a sheet of glass over every tile, with a bright edge and a soft shine across the top.
+     Drawn as a still layer over each tile, so it keeps the green colours and needs no blur or motion (Pesa stays in the simple look). */
+  html .lt, html .ac-hubtile, html .ac-tile, html .stafftile, html .dp-tile, html .me-stat, html .rc-tile, html .pos-tile, html .ag-tile{ position:relative; isolation:isolate; border-color:rgba(255,255,255,.42) !important;
+    box-shadow:0 14px 26px -16px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.6), inset 1px 0 0 rgba(255,255,255,.2), inset 0 -1px 0 rgba(0,0,0,.28), inset -1px 0 0 rgba(0,0,0,.12) !important; }
+  html .lt::after, html .ac-hubtile::after, html .ac-tile::after, html .stafftile::after, html .dp-tile::after, html .me-stat::after, html .rc-tile::after, html .pos-tile::after, html .ag-tile::before{ content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:3;
+    background:linear-gradient(160deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.13) 30%, rgba(255,255,255,0) 31%, rgba(255,255,255,0) 74%, rgba(255,255,255,.08) 100%),
+      radial-gradient(120% 60% at 15% 0%, rgba(255,255,255,.18), rgba(255,255,255,0) 60%); }
+  html .lt .lt-badge{ z-index:4; }
+  html[data-theme="light"] .me-stat::after{ background:linear-gradient(160deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,.2) 30%, rgba(255,255,255,0) 31%); }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2083,4 +2094,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.435"></script>
+<script src="app.js?v=2026.10.436"></script>

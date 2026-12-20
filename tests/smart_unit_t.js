@@ -11,7 +11,7 @@ function sale(daysAgo, items, extra){ const total = items.reduce((a, i) => a + i
 const bread = { productId:'p1', name:'Bread', unitPrice:15, cost:10 }, milk = { productId:'p2', name:'Milk', unitPrice:20, cost:15 };
 
 function makeCtx(){
-  const notes = [], told = [], docked = [];
+  const notes = [], told = [], docked = [], pops = [];
   const State = {
     session:{ userId:'u1', name:'Owner' }, cart:[], settings:{},
     products:[
@@ -42,12 +42,12 @@ function makeCtx(){
     agentReady:() => true, agentCanRun:() => true,
     agentNote:(id, n) => { if(notes.some(x => x.id === id)) return false; notes.push(Object.assign({ id }, n)); return true; },
     agentTellOwner:(t, b) => told.push(t), agDock:(t, l) => docked.push({ t, l }), agDockClose:() => {},
-    openSheet:() => ({ querySelector:() => ({ addEventListener(){} }) }), closeModal(){}, toast(){}, btSaveCsv(){}, openPOFormSheet(){}, openLicenceSheet(){},
+    openSheet:(h, o) => { pops.push({ h, o }); return { firstChild:{ style:{} }, querySelector:() => ({ addEventListener(){} }) }; }, closeModal(){}, toast(){}, btSaveCsv(){}, openPOFormSheet(){}, openLicenceSheet(){},
     localStorage:{ getItem:k => ls[k] == null ? null : ls[k], setItem:(k, v) => { ls[k] = String(v); }, removeItem:k => { delete ls[k]; } },
     navigator:{ webdriver:false }, document:{ hidden:false, querySelector:() => null }, setInterval(){}, setTimeout(f){ f(); }, WS:{ id:'w1' },
     agentTick(){ return 'tick'; }, smartAlerts(){ return [{ id:'old' }]; }, openSmartSection(){ return 'old'; }, agentParse(){ return { text:'fallback' }; },
     window:{} };
-  ctx.notes = notes; ctx.told = told; ctx.docked = docked; ctx.ls = ls;
+  ctx.notes = notes; ctx.told = told; ctx.docked = docked; ctx.pops = pops; ctx.ls = ls;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync('tools/pesa_smart.js', 'utf8'), ctx);
   return ctx;
@@ -74,12 +74,12 @@ function makeCtx(){
   ck('"stop the morning report" switches it off', /will not open/.test(c.smParse('stop the morning report').text) && !c.smMorningOn());
   ck('"turn on the morning report when pesa opens" switches it on', /will show/.test(c.smParse('turn on the morning report when pesa opens').text) && c.smMorningOn());
   /* on open: waits, shows once a day */
-  c.smMorningTick(); ck('on open it waits a few seconds first', c.docked.length === 0);
-  c.SM.due = Date.now() - 1; c.smMorningTick(); ck('then it shows in the Blaze bar', c.docked.length === 1 && /Morning report/.test(c.docked[0].t), c.docked);
-  c.SM.due = Date.now() - 1; c.smMorningTick(); c.SM.due = Date.now() - 1; c.smMorningTick(); ck('only once a day', c.docked.length === 1, c.docked.length);
-  const b = makeCtx(); b.navigator.webdriver = true; b.SM.due = Date.now() - 1; b.smMorningTick(); ck('not in automated browsers', b.docked.length === 0);
+  c.smMorningTick(); ck('on open it waits a few seconds first', c.pops.length === 0);
+  c.SM.due = Date.now() - 1; c.smMorningTick(); ck('then it shows in a small pop up window in the middle', c.pops.length === 1 && c.pops[0].o && c.pops[0].o.center === true && /Morning report/.test(c.pops[0].h) && c.docked.length === 0, c.pops.length);
+  c.SM.due = Date.now() - 1; c.smMorningTick(); c.SM.due = Date.now() - 1; c.smMorningTick(); ck('only once a day', c.pops.length === 1, c.pops.length);
+  const b = makeCtx(); b.navigator.webdriver = true; b.SM.due = Date.now() - 1; b.smMorningTick(); ck('not in automated browsers', b.pops.length === 0);
   const s2 = makeCtx(); s2.isManagerOrOwner = () => false; s2.SM.due = Date.now() - 1; s2.smMorningTick();
-  ck('cashiers do not get it', s2.docked.length === 0 && /Only the owner/.test(s2.smParse('morning report').text));
+  ck('cashiers do not get it', s2.pops.length === 0 && /Only the owner/.test(s2.smParse('morning report').text));
   const fr = makeCtx(); fr.licStatus = () => ({ state:'expired' });
   ck('on Pesa Free it says it is a Pesa Pro feature', /Pesa Pro feature/.test(fr.smParse('morning report').text));
 }
