@@ -87,7 +87,8 @@ function hlFrame(ts){
 function hlEnsure(){
   try{
     var card = document.querySelector('.hero-card');
-    if(!card || !hlMotion()){ if(HL.cv && !HL.cv.isConnected) HL.cv = null; return; }
+    /* the classic look (owner, 2026-12-20) shows the plain white card, so no walking oryx and no pictures loaded */
+    if(!card || !hlMotion() || (typeof pesaClassic === 'function' && pesaClassic())){ if(HL.cv && !HL.cv.isConnected) HL.cv = null; return; }
     if(HL.failed) return;
     hlLoad();
     var cv = card.querySelector('canvas.hero-live');

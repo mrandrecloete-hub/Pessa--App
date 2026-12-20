@@ -5830,12 +5830,12 @@ function openDisplaySheet(){
     '<div class="banner" style="display:block;">'+tr('Make everything on screen bigger and easier to read. This only changes this computer or device, not other people’s.')+'</div>' +
     '<div class="field" style="margin-top:10px;"><label>'+tr('Text size')+'</label><div class="segbtns">'+sizes.map(function(s){ return '<button class="segbtn'+(p.scale===s[0]?' active':'')+'" type="button" data-ts="'+s[0]+'">'+tr(s[1])+'</button>'; }).join('')+'</div></div>' +
     '<label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-weight:600;"><input type="checkbox" id="uiHc" '+(p.contrast?'checked':'')+' style="width:20px;height:20px;"> '+tr('High contrast (stronger text and borders)')+'</label>' +
-    lcSwitchHtml() +
+    lcSwitchHtml() + classicSwitchHtml() +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="uiClose" type="button">'+tr('Done')+'</button></div>';
   var ov = openSheet(html);
   ov.querySelectorAll('[data-ts]').forEach(function(b){ b.addEventListener('click', function(){ uiPrefsSave({ scale:parseFloat(b.getAttribute('data-ts')) }); closeModal(); openDisplaySheet(); }); });
   ov.querySelector('#uiHc').addEventListener('change', function(e){ uiPrefsSave({ contrast:e.target.checked }); });
-  lcSwitchWire(ov);
+  lcSwitchWire(ov); classicSwitchWire(ov);
   ov.querySelector('#uiClose').addEventListener('click', closeModal);
 }
 try{ uiPrefsApply(); }catch(e){}
@@ -14859,6 +14859,7 @@ var DKD_CSS = '<style>' +
   '.dkd-foot{margin:16px 0 0;padding-top:10px;border-top:1px solid rgba(124,240,196,.18);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#E8C770;text-align:center;}' +
   '</style>';
 function dashWrap(inner){
+  if(pesaClassic()) return '<div class="dk-plain">' + inner + '</div>';
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><h2 class="dkd-h">' + tr('Dashboard') + '</h2>' + inner +
     '<div class="dkd-foot">' + tr('Your numbers. Our focus.') + '</div></div>';
@@ -16198,6 +16199,47 @@ function updateAiDock(){
   if(show) dashGlassSize();
 }
 
+/* ---- Classic look (owner, 2026-12-20: "I want pesa dashboard and pages simple again like it was before all the changes made.
+   Like it was on the very first add. Only the tyles and dashboard and pages"). The first ad showed Pesa 2026.10.55: white pages,
+   white cards and small white tiles with the 3D icons under the green header. With html.pesa-classic (on unless switched off in
+   Text size and contrast, key pesa_look) the dashboard has no dark panel, the pages get no dark backdrop and ordinary sheets are
+   light again; the HR, Finance and Accounting dashboards, the till, Blaze and the sign in screens keep their own look.
+   The dark rules for ordinary sheets are narrowed to the sheets that keep their own dark design, and put back when switched off. */
+var PESA_CLASSIC_KEEP = ':is(.st-page,.pay-pg,.lr-sheet,.ae-sheet,.dp-dash)';
+var _classicRules = [];
+function pesaClassic(){ try{ return document.documentElement.classList.contains('pesa-classic'); }catch(e){ return false; } }
+function classicSheetRules(on){
+  var pat = /\.sheet:not\(\.vs-dark\):not\(\.ac-dark\)/g;
+  if(!on){ _classicRules.forEach(function(x){ try{ x[0].selectorText = x[1]; }catch(e){} }); _classicRules = []; return; }
+  if(_classicRules.length) return;
+  function walk(rules){
+    for(var i = 0; i < rules.length; i++){
+      var r = rules[i];
+      if(r.selectorText){
+        var t = r.selectorText; pat.lastIndex = 0;
+        if(pat.test(t)){ pat.lastIndex = 0; var n = t.replace(pat, '.sheet' + PESA_CLASSIC_KEEP); try{ r.selectorText = n; if(r.selectorText !== t) _classicRules.push([r, t]); }catch(e){} }
+      } else if(r.cssRules){ walk(r.cssRules); }
+    }
+  }
+  Array.prototype.forEach.call(document.styleSheets, function(sh){ try{ if(sh.ownerNode && sh.ownerNode.id === 'classicLook') return; walk(sh.cssRules); }catch(e){} });
+}
+function pesaSetClassic(on){
+  try{ localStorage.setItem('pesa_look', on ? 'classic' : 'new'); }catch(e){}
+  document.documentElement.classList.toggle('pesa-classic', !!on);
+  try{ if(!localStorage.getItem('pesa_theme')){ if(on) document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme'); } }catch(e){}
+  classicSheetRules(!!on);
+  try{ render(); }catch(e){}
+}
+try{ if(pesaClassic()) classicSheetRules(true); }catch(e){}
+function classicSwitchHtml(){
+  return '<label style="display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-weight:600;"><input type="checkbox" id="uiClassic" ' + (pesaClassic() ? 'checked' : '') + ' style="width:20px;height:20px;"> ' + tr('Simple look, like the first Pesa') + '</label>' +
+    '<div style="font-size:12px;color:var(--text-muted);margin:0 0 12px 30px;line-height:1.5;">' + tr('Light pages, white cards and small white tiles. Switch this off for the dark glass look.') + '</div>';
+}
+function classicSwitchWire(ov){
+  var c = ov.querySelector('#uiClassic');
+  if(c) c.addEventListener('change', function(){ pesaSetClassic(c.checked); toast(tr('Settings saved')); });
+}
+
 function dashGlassSize(){
   try{
     var ap = document.getElementById('app'), tb = ap && ap.querySelector('.topbar'), em = ap && ap.querySelector('.app-emblem');
@@ -16205,7 +16247,7 @@ function dashGlassSize(){
     if(em) ap.style.setProperty('--ft-h', em.offsetHeight + 'px');
   }catch(e){}
 }
-window.addEventListener('resize', function(){ try{ dashGlassSize(); var a = document.getElementById('app'); if(a && State.tab === 'dashboard') a.classList.toggle('pg-bg', window.innerWidth >= 1024); }catch(e){} });
+window.addEventListener('resize', function(){ try{ dashGlassSize(); var a = document.getElementById('app'); if(a && State.tab === 'dashboard') a.classList.toggle('pg-bg', !pesaClassic() && window.innerWidth >= 1024); }catch(e){} });
 window.addEventListener('orientationchange', function(){ setTimeout(function(){ try{ dashGlassSize(); }catch(e){} }, 250); });
 var _rsPending = false;
 /** Many records arriving at once (start up, sync) now cause one redraw instead of one per collection. */
@@ -16219,10 +16261,10 @@ function render(){
   _rsPending = false;
   if(State.session){ var _al = roleTabs(State.session.role); if(_al.indexOf(State.tab) === -1) State.tab = _al[0]; }
   try{
-    var _dk = !!State.session; document.documentElement.classList.toggle('pesa-dk', _dk);
+    var _dk = !!State.session && !pesaClassic(); document.documentElement.classList.toggle('pesa-dk', _dk);
     var _tc = document.querySelector('meta[name="theme-color"]'); if(_tc) _tc.setAttribute('content', _dk ? '#052A21' : '#0B7A5C');
   }catch(e){}
-  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('rp-bg', State.tab === 'reports'); _ap.classList.toggle('ex-bg', State.tab === 'expenses'); _ap.classList.toggle('stk-bg', State.tab === 'stock' || State.tab === 'sell'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
+  try{ var _ap = document.getElementById('app'); if(_ap){ var _cl = pesaClassic(); _ap.classList.toggle('dash-bg', !_cl && State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', !_cl && State.tab === 'invoices'); _ap.classList.toggle('rc-bg', !_cl && State.tab === 'reconcile'); _ap.classList.toggle('rp-bg', !_cl && State.tab === 'reports'); _ap.classList.toggle('ex-bg', !_cl && State.tab === 'expenses'); _ap.classList.toggle('stk-bg', !_cl && (State.tab === 'stock' || State.tab === 'sell')); _ap.classList.toggle('pg-bg', !_cl && State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
   applyAppFont();
   updateHeader();
   // The hamburger lives in the persistent app-shell topbar, so it opens the
@@ -21459,7 +21501,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.499';
+var APP_VERSION = '2026.10.500';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21777,6 +21819,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.500', items:[
+    'Pesa looks simple again, like the very first Pesa ad: light pages, white cards and small white tiles with the 3D icons under the green header. The dashboard has no dark panel, Today\'s sales is a plain white card with the green line, and the ordinary pages and forms are light',
+    'All features, Blaze and your records stay exactly as they were. The HR, Finance and Accounting dashboards, the till and the sign in screens keep their own look for now',
+    'To go back to the dark glass look, switch off Simple look, like the first Pesa, in Text size and contrast'
+  ] },
   { v:'2026.10.499', items:[
     'The Pesa ad video is filmed again on the new one green look with smaller tiles, and the ad itself uses calmer colours'
   ] },
@@ -37966,7 +38013,8 @@ function hlFrame(ts){
 function hlEnsure(){
   try{
     var card = document.querySelector('.hero-card');
-    if(!card || !hlMotion()){ if(HL.cv && !HL.cv.isConnected) HL.cv = null; return; }
+    /* the classic look (owner, 2026-12-20) shows the plain white card, so no walking oryx and no pictures loaded */
+    if(!card || !hlMotion() || (typeof pesaClassic === 'function' && pesaClassic())){ if(HL.cv && !HL.cv.isConnected) HL.cv = null; return; }
     if(HL.failed) return;
     hlLoad();
     var cv = card.querySelector('canvas.hero-live');
