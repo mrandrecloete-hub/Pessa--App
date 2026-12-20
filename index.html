@@ -1595,6 +1595,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .mv-list{ display:flex; flex-direction:column; gap:8px; max-height:62vh; overflow:auto; }
   .mv-card{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--surface); border:1.5px solid var(--border); border-radius:16px; padding:12px; cursor:pointer; color:var(--text); font:inherit; transition:transform .12s, box-shadow .15s; position:relative; }
   .mv-card:hover{ transform:translateY(-1px); box-shadow:var(--shadow); } .mv-card.unread{ border-color:var(--primary); background:linear-gradient(135deg,rgba(20,163,122,.10),transparent); }
+  .mv-av.mv-blaze svg{ width:100%; height:100%; }
   .mv-av{ width:44px; height:44px; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; flex:none; } .mv-av svg{ width:22px; height:22px; }
   .mv-main{ flex:1; min-width:0; } .mv-top{ display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
   .mv-name{ font-weight:800; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .mv-time{ font-size:11.5px; color:var(--text-muted); font-weight:600; flex:none; }
@@ -2729,4 +2730,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.468"></script>
+<script src="app.js?v=2026.10.469"></script>

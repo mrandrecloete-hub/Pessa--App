@@ -7269,6 +7269,12 @@ function msgThreads(){
   }).sort(function(a,b){ return new Date(b.last.createdAt) - new Date(a.last.createdAt); });
 }
 function msgAvatar(name, kind){
+  if(name === 'Blaze AI Assistant' || name === 'Pesa AI Assistant'){   /* the assistant's messages wear Blaze's face (owner, 2026-12-20) */
+    try{
+      var bf = agentArtSvg().replace('class="ag-art" viewBox="0 0 820 516" preserveAspectRatio="xMidYMax slice"', 'viewBox="250 40 440 440" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;border-radius:50%;display:block;"');
+      if(bf.indexOf('<svg') === 0 && bf.indexOf('border-radius:50%') > -1) return '<div class="mv-av mv-blaze" style="background:#03231C;border:1.5px solid rgba(242,181,41,.85);overflow:hidden;padding:0;">' + bf + '</div>';
+    }catch(e){}
+  }
   var cols = ['#0B7A5C','#2563EB','#9333EA','#D97706','#DB2777','#0D9488'], h = 0; String(name||'?').split('').forEach(function(c){ h = (h*31 + c.charCodeAt(0)) % 997; });
   return '<div class="mv-av" style="background:'+cols[h % cols.length]+';">'+(kind === 'all' ? ICONS.bolt : esc(initials(name||'?')))+'</div>';
 }
@@ -21369,7 +21375,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.468';
+var APP_VERSION = '2026.10.469';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21687,6 +21693,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.469', items:[
+    'Messages from Blaze AI Assistant now show Blaze\'s face next to the message, in the inbox list, the conversation and its header, instead of the BA letters'
+  ] },
   { v:'2026.10.468', items:[
     'Download window now lists every file format (PDF, Word, Excel, CSV, web page, rich text, plain text, PNG, JPG) with its picture, the chosen one in gold, as in the owner\'s picture'
   ] },
