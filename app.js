@@ -19065,12 +19065,25 @@ function payWhatsAppText(plan, period){
   return 'Hello, I have paid for Pesa.\nBusiness: ' + shop + '\nPlan: ' + (LIC_PLANS[plan] ? LIC_PLANS[plan].name : plan) + ' (' + (period === 'yearly' ? 'yearly' : 'monthly') + ')\nAmount: ' + fmtMoney(payAmount(plan, period)) +
     '\nReference: ' + (licRef() || '') + '\nMy proof of payment is attached.';
 }
+var PAYG_ICO = {
+  crown:'<svg viewBox="0 0 48 48" width="46" height="46"><defs><linearGradient id="pgc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE48F"/><stop offset="1" stop-color="#D9971E"/></linearGradient></defs><path d="M6 36 4 14l12 10 8-14 8 14 12-10-2 22Z" fill="url(#pgc)" stroke="#8A5A00" stroke-width="1.6" stroke-linejoin="round"/><rect x="6" y="37" width="36" height="5" rx="2" fill="url(#pgc)" stroke="#8A5A00" stroke-width="1.4"/><circle cx="4" cy="13" r="3" fill="#FFE48F" stroke="#8A5A00"/><circle cx="24" cy="9" r="3" fill="#FFE48F" stroke="#8A5A00"/><circle cx="44" cy="13" r="3" fill="#FFE48F" stroke="#8A5A00"/></svg>',
+  brief:'<svg viewBox="0 0 48 48" width="46" height="46"><defs><linearGradient id="pgb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE48F"/><stop offset="1" stop-color="#C98A1B"/></linearGradient></defs><path d="M17 14v-4a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4" fill="none" stroke="#C98A1B" stroke-width="3.2"/><rect x="5" y="14" width="38" height="27" rx="5" fill="url(#pgb)" stroke="#8A5A00" stroke-width="1.6"/><path d="M5 26h38" stroke="#8A5A00" stroke-width="1.6"/><rect x="20" y="23" width="8" height="7" rx="2" fill="#5A3A00"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" stroke-width="2.6"/></svg>',
+  coins:'<svg viewBox="0 0 48 48" width="54" height="54"><defs><linearGradient id="pgk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE48F"/><stop offset="1" stop-color="#D9971E"/></linearGradient></defs><g fill="url(#pgk)" stroke="#8A5A00" stroke-width="1.5"><ellipse cx="16" cy="38" rx="12" ry="5"/><path d="M4 31v7c0 3 5 5 12 5s12-2 12-5v-7"/><ellipse cx="16" cy="31" rx="12" ry="5"/><ellipse cx="32" cy="22" rx="12" ry="5"/><path d="M20 15v7c0 3 5 5 12 5s12-2 12-5v-7"/><ellipse cx="32" cy="15" rx="12" ry="5"/><ellipse cx="22" cy="8" rx="10" ry="4"/></g></svg>',
+  wa:'<svg viewBox="0 0 48 48" width="46" height="46"><circle cx="24" cy="24" r="21" fill="#25D366"/><path d="M13 36l2.3-8A11.5 11.5 0 1 1 20 33Z" fill="#fff"/><path d="M19.5 17.5c.6-1 1.3-.9 1.8-.1l1.2 2.2c.3.6-.6 1.4-1 2 .8 1.6 2.100 2.800 3.800 3.600.6-.5 1.200-1.400 1.900-1l2.200 1.300c.700.400.600 1.100.1 1.800-1.100 1.500-3 1.800-5.200.800-3-1.400-5.300-3.800-6.300-6.800-.4-1.300.2-2.600 1.500-3.800Z" fill="#25D366"/></svg>',
+  arrow:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  card:'<svg viewBox="0 0 48 48" width="44" height="44"><defs><linearGradient id="pgd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE48F"/><stop offset="1" stop-color="#C98A1B"/></linearGradient></defs><rect x="4" y="10" width="40" height="28" rx="5" fill="url(#pgd)" stroke="#8A5A00" stroke-width="1.5"/><rect x="4" y="16" width="40" height="6" fill="#5A3A00"/><rect x="9" y="28" width="14" height="4" rx="2" fill="#8A5A00"/></svg>',
+  copy:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M16 8V5.500A2.500 2.500 0 0 0 13.500 3h-7A2.500 2.500 0 0 0 4 5.500v9A2.500 2.500 0 0 0 6.500 17H8"/></svg>',
+  bang:'<svg viewBox="0 0 48 48" width="44" height="44"><circle cx="24" cy="24" r="19" fill="none" stroke="#F2C25A" stroke-width="3.5"/><path d="M24 13v14" stroke="#F2C25A" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="34" r="2.800" fill="#F2C25A"/></svg>'
+};
 function openPaySheet(){
   var sel = { plan:'business', period:'monthly' };
   try{ var cur = licStatus(); if(cur && cur.plan && PAY_PLANS[cur.plan]) sel.plan = cur.plan; }catch(e){}
   var ov = openSheet('<div id="payRoot"></div>');
+  try{ ov.firstChild.classList.add('pay-pg'); }catch(e){}
   function copyRow(label, value){
-    return '<div class="row"><div class="main"><div class="title">'+esc(tr(label))+'</div></div><div class="trail"><b style="font-family:monospace;">'+esc(value)+'</b> <button class="btn btn-ghost" type="button" data-paycopy="'+esc(value)+'" style="padding:4px 10px;">'+tr('Copy')+'</button></div></div>';
+    var isRef = label === 'Payment reference';
+    return '<div class="row pay-copy'+(isRef ? ' pay-ref' : '')+'">'+(isRef ? '<span class="pay-refic" aria-hidden="true">'+PAYG_ICO.card+'</span>' : '')+'<div class="main"><div class="title">'+esc(tr(label))+'</div></div><div class="trail"><b style="font-family:monospace;">'+esc(value)+'</b> <button class="btn btn-ghost" type="button" data-paycopy="'+esc(value)+'" style="padding:4px 10px;">'+PAYG_ICO.copy+'<span>'+tr('Copy')+'</span></button></div></div>';
   }
   var srv = { busy:false, msg:'', bad:false };
   function payServerHtml(){
@@ -19098,7 +19111,7 @@ function openPaySheet(){
     var plans = Object.keys(PAY_PLANS).map(function(k){
       var pl = LIC_PLANS[k], pr = PAY_PLANS[k], on = sel.plan === k;
       return '<button type="button" class="row" data-payplan="'+k+'" style="width:100%;text-align:left;'+(on ? 'border-color:var(--primary);box-shadow:0 0 0 2px var(--primary) inset;' : '')+'">' +
-        '<div class="main"><div class="title">'+esc(tr(pl.name))+(on ? ' ✓' : '')+'</div><div class="sub">'+(pl.users ? tr('Up to {0} staff accounts').replace('{0}', pl.users) : tr('Unlimited staff accounts'))+' · '+(pl.branches ? tr('up to {0} branches').replace('{0}', pl.branches) : tr('unlimited branches'))+'</div></div>' +
+        (k === 'business' ? '<span class="pay-ribbon">'+tr('Most Popular')+'</span>' : '')+'<span class="pay-planic" aria-hidden="true">'+(k === 'business' ? PAYG_ICO.brief : PAYG_ICO.crown)+'</span><div class="main"><div class="title">'+esc(tr(pl.name))+(on ? ' ✓' : '')+'</div><div class="sub">'+(pl.users ? tr('Up to {0} staff accounts').replace('{0}', pl.users) : tr('Unlimited staff accounts'))+' · '+(pl.branches ? tr('up to {0} branches').replace('{0}', pl.branches) : tr('unlimited branches'))+'</div></div>' +
         '<div class="trail"><b style="font-size:18px;">'+fmtMoney(sel.period === 'yearly' ? pr.yearly : pr.monthly)+'</b><div class="sub">'+(sel.period === 'yearly' ? tr('per year') : tr('per month'))+'</div></div></button>';
     }).join('');
     var det = '';
@@ -19112,21 +19125,21 @@ function openPaySheet(){
         (PAY_DETAILS.walletNumber ? copyRow(PAY_DETAILS.walletName || 'Mobile wallet', PAY_DETAILS.walletNumber) : '') +
       '</div>';
     } else {
-      det = '<div class="banner" id="payNoDetails">'+ICONS.info+'<span>'+tr('Payment details are coming soon. Message us on WhatsApp and we will send them to you.')+'</span></div>';
+      det = '<div class="banner pay-wa" id="payNoDetails"><span class="pay-waic" aria-hidden="true">'+PAYG_ICO.wa+'</span><span>'+tr('Payment details are coming soon. Message us on WhatsApp and we will send them to you.')+'</span><span class="pay-go" aria-hidden="true">'+PAYG_ICO.arrow+'</span></div>';
     }
     var st = ''; try{ if(licOn()){ var s0 = licStatus(); st = s0.state === 'active' ? tr('Active until {0}').replace('{0}', fmtDateNice(s0.exp)) : s0.state === 'trial' ? tr('Free trial: {0} days left.').replace('{0}', Math.max(0, s0.daysLeft)) : s0.state === 'grace' ? licBannerText(s0) : ''; } }catch(e){}
     ov.querySelector('#payRoot').innerHTML =
-      '<div class="sheet-head" style="display:flex;align-items:center;gap:10px;"><img src="'+PAY_HERO_IMG+'" alt="" width="56" height="56" style="flex-shrink:0;"><h2 style="margin:0;">'+tr('Pay for Pesa')+'</h2></div>' +
+      '<div class="sheet-head pay-hero"><img src="'+PAY_HERO_IMG+'" alt="" width="72" height="72"><div><h2>'+tr('Pay for Pesa')+'</h2><div class="pay-tag">'+tr('Simple. Clear. Reliable.')+'</div></div></div>' +
       (st ? '<div class="banner">'+ICONS.info+'<span>'+esc(st)+'</span></div>' : '') +
-      '<div style="display:flex;gap:8px;margin:6px 0 10px;"><button type="button" class="btn '+(sel.period === 'monthly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="monthly" style="flex:1;">'+tr('Monthly')+'</button><button type="button" class="btn '+(sel.period === 'yearly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="yearly" style="flex:1;">'+tr('Yearly: 2 months free')+'</button></div>' +
+      '<div class="pay-per"><button type="button" class="btn '+(sel.period === 'monthly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="monthly">'+PAYG_ICO.cal+'<span>'+tr('Monthly')+'</span></button><button type="button" class="btn '+(sel.period === 'yearly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="yearly">'+PAYG_ICO.cal+'<span>'+tr('Yearly:')+' <em>'+tr('2 months free')+'</em></span></button></div>' +
       '<div class="rowlist">'+plans+'</div>' +
       '<div class="small" style="margin:6px 0 0;font-size:12px;color:var(--text-muted);">'+tr(PAY_METHOD_LINE)+'</div>' +
       '<div class="small" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);">'+tr('Pesa Free is N$0 for very small traders. Setup and training is N$1,500 once. Yearly plans give 2 months free. Lodges and guesthouses: see RoyalStay Hospitality.')+'</div>' +
       '<div class="section-title">'+tr('How to pay')+'</div>' +
-      '<div class="banner" style="display:block;"><div style="font-size:12px;color:var(--text-muted);">'+tr('Amount to pay')+'</div><div class="num" id="payAmt" style="font-size:22px;font-weight:800;">'+fmtMoney(amt)+'</div></div>' +
+      '<div class="banner pay-amt" style="display:flex;"><span class="pay-amtic" aria-hidden="true">'+PAYG_ICO.coins+'</span><div><div style="font-size:12px;color:var(--text-muted);">'+tr('Amount to pay')+'</div><div class="num" id="payAmt" style="font-size:22px;font-weight:800;">'+fmtMoney(amt)+'</div></div></div>' +
       det +
       '<div class="rowlist" style="margin-top:8px;">'+(ref ? copyRow('Payment reference', ref) : '')+'</div>' +
-      '<div class="banner" style="margin-top:8px;">'+ICONS.info+'<span>'+tr('Use the payment reference exactly as shown, so we can match your payment to your business.')+'</span></div>' +
+      '<div class="banner pay-note" style="margin-top:8px;"><span class="pay-noteic" aria-hidden="true">'+PAYG_ICO.bang+'</span><span>'+tr('Use the payment reference exactly as shown, so we can match your payment to your business.')+'</span></div>' +
       (licServerOn() ? payServerHtml() : '') +
       '<div class="actions" style="flex-direction:column;">' + (hasDevWa() ? '<a class="btn '+(licServerOn() ? 'btn-ghost' : 'btn-primary')+' btn-block" id="payWa" style="text-decoration:none;justify-content:center;" target="_blank" rel="noopener" href="'+esc(buildWhatsAppUrl(DEV_WHATSAPP, payWhatsAppText(sel.plan, sel.period)))+'">'+tr('Send proof of payment on WhatsApp')+'</a>' : '') +
       '<button class="btn btn-ghost btn-block" id="payDemo" type="button">'+tr('Try a practice payment (demo)')+'</button>' +
@@ -19137,6 +19150,8 @@ function openPaySheet(){
     ov.querySelectorAll('[data-payper]').forEach(function(b){ b.addEventListener('click', function(){ sel.period = b.getAttribute('data-payper'); draw(); }); });
     ov.querySelectorAll('[data-paycopy]').forEach(function(b){ b.addEventListener('click', function(){ copyText(b.getAttribute('data-paycopy'), tr('Copied')); }); });
     ov.querySelector('#payClose').addEventListener('click', closeModal);
+    var nd = ov.querySelector('#payNoDetails'), wl = ov.querySelector('#payWa');
+    if(nd && wl){ nd.style.cursor = 'pointer'; nd.addEventListener('click', function(){ wl.click(); }); }
     ov.querySelector('#payDemo').addEventListener('click', function(){ closeModal(); setTimeout(openPayDemoSheet, 60); });
     var paid = ov.querySelector('#payPaid');
     if(paid) paid.addEventListener('click', function(){
@@ -21236,7 +21251,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.452';
+var APP_VERSION = '2026.10.453';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21554,6 +21569,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.453', items:[
+    'Pay for Pesa now has the glass look from the owner\'s picture: icon plan cards with a Most Popular ribbon, glowing Monthly and Yearly buttons, a gold How to pay title, an amount card with coins, a WhatsApp line you can tap, and a payment reference card with a Copy button'
+  ] },
   { v:'2026.10.452', items:[
     'Point of sale: the Amount tab now shows a receipt printer picture that follows the amount you key in, and the Summary tab shows a card terminal picture, as in the owner\'s design'
   ] },
