@@ -16266,7 +16266,11 @@ function clPaintSheet(sh){
   _clNoUndo = false;
   try{ if(sh.ownerNode) sh.ownerNode._clDone = true; }catch(e){}
 }
+/* the December page designs that only change layout and size (invoices list, tracking, stock, sell tab, expenses, reports): switched off in the classic look so the October layouts show; switched on again with the newer look */
+var CL_LAYOUT_STYLES = ['invGlass','trkGlass','stkGlass','sellTabGlass','exGlass','rpGlass'];
+function clLayoutStyles(off){ try{ CL_LAYOUT_STYLES.forEach(function(id){ var e = document.getElementById(id); if(e) e.disabled = !!off; }); }catch(e){} }
 function classicPaint(on){
+  clLayoutStyles(!!on);
   if(!on){
     if(_classicObs){ try{ _classicObs.disconnect(); }catch(e){} _classicObs = null; }
     for(var i = _classicPaint.length - 1; i >= 0; i--){ var x = _classicPaint[i]; try{ if(x[2] === '') x[0].removeProperty(x[1]); else x[0].setProperty(x[1], x[2], x[3]); }catch(e){} }
@@ -21563,7 +21567,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.506';
+var APP_VERSION = '2026.10.507';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21881,6 +21885,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.507', items:[
+    'Classic look restores the October Invoices page (compact search, no refresh button or coin icons) and switches off the December layout styles for invoices, team, stock, expenses and reports'
+  ] },
   { v:'2026.10.506', items:[
     'Classic look restores the October side menu (wide menu, big icons, Messages first) and page layouts for the cart, messages, settings and customers checked against October'
   ] },
