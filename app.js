@@ -1215,6 +1215,32 @@ function deleteAllInTab(tab){
     render(); });
   }, true, true);
 }
+/* A small More menu (owner said yes on 2026-12-20 to moving the red Delete all buttons off the everyday buttons).
+   The items inside keep their own ids and wiring, so the password and reason checks are unchanged. */
+function moreMenuHtml(items){
+  return '<div class="mm-wrap"><button type="button" class="btn btn-ghost mm-btn" data-mm aria-haspopup="true" aria-expanded="false" aria-label="'+esc(tr('More'))+'">'+
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg> '+tr('More')+'</button>'+
+    '<div class="mm-menu" role="menu" hidden>'+items+'</div></div>';
+}
+function wireMoreMenus(root){
+  (root || document).querySelectorAll('[data-mm]').forEach(function(b){
+    if(b._mmWired) return; b._mmWired = true;
+    b.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      var m = b.parentNode.querySelector('.mm-menu'); if(!m) return;
+      var open = m.hidden;
+      document.querySelectorAll('.mm-menu').forEach(function(x){ x.hidden = true; });
+      document.querySelectorAll('[data-mm]').forEach(function(x){ x.setAttribute('aria-expanded', 'false'); });
+      m.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+  if(!window._mmDocWired){
+    window._mmDocWired = true;
+    var close = function(){ document.querySelectorAll('.mm-menu').forEach(function(x){ x.hidden = true; }); document.querySelectorAll('[data-mm]').forEach(function(x){ x.setAttribute('aria-expanded', 'false'); }); };
+    document.addEventListener('click', function(ev){ if(!(ev.target.closest && ev.target.closest('.mm-wrap'))) close(); });
+    document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape') close(); });
+  }
+}
 function renderSelectToolbar(tab){
   var s = selState(tab);
   var list = selListFor(tab);
@@ -1222,7 +1248,7 @@ function renderSelectToolbar(tab){
     '<button class="btn btn-ghost" id="selectModeBtn" data-tab="'+tab+'">'+(s.active?tr('Cancel'):ICONS.check.replace(/width="24" height="24"/,'width="15" height="15"')+' '+tr('Select'))+'</button>' +
     (s.active && list.length>0 ? '<button class="btn btn-primary" id="selectAllBarBtn" data-tab="'+tab+'">'+(list.every(function(x){ return s.ids[x.id]; })?tr('Deselect all'):tr('Select all'))+'</button>' : '') +
     '<div class="spacer"></div>' +
-    (!s.active && list.length>0 ? '<button class="btn btn-ghost" id="deleteAllBtn" data-tab="'+tab+'" style="color:var(--danger);">'+tr('Delete all')+'</button>' : '') +
+    (!s.active && list.length>0 ? moreMenuHtml('<button type="button" class="mm-item mm-danger" id="deleteAllBtn" data-tab="'+tab+'" role="menuitem">'+tr('Delete all')+'</button>') : '') +
   '</div>';
   return html;
 }
@@ -15170,7 +15196,7 @@ function renderDashboard(){
         '<div class="trail"><div class="amt num">'+fmtMoney(s.total)+'</div><button class="note" data-invoice-sale="'+s.id+'" style="background:none;border:none;padding:0;color:var(--primary-dim);font-weight:600;font-size:10.5px;cursor:pointer;">'+tr('Invoice')+'</button></div>' +
       '</div>';
     }).join('') + '</div>';
-    if(isOwner()) html += '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" id="clearSalesBtn" type="button" style="color:var(--danger);">'+tr('Clear all')+'</button></div>';
+    if(isOwner()) html += '<div class="actions mm-right" style="margin-top:8px;">' + moreMenuHtml('<button class="mm-item mm-danger" id="clearSalesBtn" type="button" role="menuitem">'+tr('Clear all sales')+'</button>') + '</div>';
   }
 
   State.sales = realSales; State.products = realProducts;
@@ -16356,6 +16382,7 @@ function wireContent(){
 
   var selectModeBtn = content.querySelector('#selectModeBtn');
   if(selectModeBtn) selectModeBtn.addEventListener('click', function(){ toggleSelectMode(selectModeBtn.getAttribute('data-tab')); });
+  wireMoreMenus(content);
   var deleteAllBtn = content.querySelector('#deleteAllBtn');
   if(deleteAllBtn) deleteAllBtn.addEventListener('click', function(){ deleteAllInTab(deleteAllBtn.getAttribute('data-tab')); });
   var selectAllBarBtn = content.querySelector('#selectAllBarBtn');
@@ -20296,9 +20323,9 @@ function brainAlerts(){
     if(t.pct != null && t.usual && now.getHours() >= 13 && t.pct <= -40 && t.expectedNow > 0)
       out.push({ id:'slowday', level:'info', notify:true, title:'Quiet day so far', body:'Sales are '+Math.abs(t.pct)+'% below what you usually have by now.' });
     var dead = brainDeadStock(60);
-    if(dead.length >= 3) out.push({ id:'deadstock', level:'info', title:dead.length+' products have not sold in 60 days', body:'Open Pesa Brain to see them and the money tied up.', go:'brain', label:'Open Pesa Brain' });
+    if(dead.length >= 3) out.push({ id:'deadstock', level:'info', title:dead.length+' products have not sold in 60 days', body:'Open Blaze to see them and the money tied up.', go:'brain', label:'Open Blaze' });
     var thin = brainThinMargin();
-    if(thin.length) out.push({ id:'thinmargin', level:'info', title:thin.length+' '+(thin.length===1?'product earns':'products earn')+' under 10% after cost', body:thin[0].product.name+' earns '+thin[0].margin+'%.', go:'brain', label:'Open Pesa Brain' });
+    if(thin.length) out.push({ id:'thinmargin', level:'info', title:thin.length+' '+(thin.length===1?'product earns':'products earn')+' under 10% after cost', body:thin[0].product.name+' earns '+thin[0].margin+'%.', go:'brain', label:'Open Blaze' });
   }catch(e){}
   return out;
 }
@@ -20373,16 +20400,16 @@ function brainCardHtml(){
     var head = b[0].id === 'today' ? b[0].text : b[0].text;
     var more = Math.max(0, b.length - 1);
     return '<button type="button" id="brainCard" class="banner" style="display:block;width:100%;text-align:left;margin:8px 0;cursor:pointer;">' +
-      '<div style="font-weight:600;margin-bottom:2px;">'+tr('Pesa Brain')+'</div><div style="font-size:13px;">'+esc(head)+'</div>' +
+      '<div style="font-weight:600;margin-bottom:2px;">'+tr('Blaze')+'</div><div style="font-size:13px;">'+esc(head)+'</div>' +
       (more ? '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">'+more+' '+tr(more===1?'more thing to look at':'more things to look at')+'</div>' : '') + '</button>';
   }catch(e){ return ''; }
 }
 function openBrainSheet(){
   var items = brainBriefing(), col = { high:'var(--danger)', med:'var(--warn, #d98e2b)', info:'var(--text)' };
   var ex = ['How much did I sell today?','What is my profit this week?','Who owes me money?','What should I reorder?','What is not selling?','Best sellers','When am I busiest?'];
-  var html = '<div class="sheet-head"><h2>'+tr('Pesa Brain')+'</h2></div>' +
+  var html = '<div class="sheet-head"><h2>'+tr('Blaze')+'</h2></div>' +
     '<div class="banner" style="display:block;">'+tr('Pesa studies your own records on this device and tells you what needs attention. Nothing is sent to anyone.')+'</div>' +
-    '<div class="field" style="margin-top:10px;"><label>'+tr('Ask Pesa')+'</label><div style="display:flex;gap:8px;align-items:center;"><div class="searchbar" style="flex:1;"><input id="brQ" placeholder="'+esc(tr('Ask about your shop…'))+'" autocomplete="off"></div>' +
+    '<div class="field" style="margin-top:10px;"><label>'+tr('Ask Blaze')+'</label><div style="display:flex;gap:8px;align-items:center;"><div class="searchbar" style="flex:1;"><input id="brQ" placeholder="'+esc(tr('Ask about your shop…'))+'" autocomplete="off"></div>' +
       '<button class="btn btn-primary" id="brGo" type="button">'+tr('Ask')+'</button></div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'+ex.map(function(e){ return '<button class="btn btn-ghost" type="button" data-br-ex="'+esc(e)+'" style="padding:5px 9px;font-size:12px;">'+esc(tr(e))+'</button>'; }).join('')+'</div></div>' +
     '<div id="brAns" aria-live="polite"></div>' +
@@ -20390,7 +20417,7 @@ function openBrainSheet(){
     (items.length ? '<div class="rowlist">' + items.map(function(a,i){
       return '<div class="row"><div class="main"><div class="sub" style="color:'+col[a.level]+';white-space:normal;">'+esc(a.text)+'</div></div>' +
         (a.go ? '<div class="trail"><button class="btn btn-ghost" data-br-go="'+i+'" type="button">'+tr(a.label||'Open')+'</button></div>' : '') + '</div>';
-    }).join('') + '</div>' : '<div class="empty"><div class="t">'+tr('All clear')+'</div><div class="s">'+tr('Make a few sales and Pesa Brain will start learning your shop.')+'</div></div>') +
+    }).join('') + '</div>' : '<div class="empty"><div class="t">'+tr('All clear')+'</div><div class="s">'+tr('Make a few sales and Blaze will start learning your shop.')+'</div></div>') +
     smartBackBtn();
   var ov = openSheet(html);
   wireSmartBack(ov);
@@ -20432,7 +20459,7 @@ function smartBar(pct, color){ return '<div style="height:8px;border-radius:4px;
 function openSmartToolsSheet(){
   var al = smartAlerts();
   var tiles = [
-    ['brain','Pesa Brain','Ask Pesa, daily briefing, what to do next'],
+    ['brain','Blaze briefing','Ask Blaze, daily briefing, what to do next'],
     ['alerts','Alert centre', al.length ? al.length+' need attention' : 'All clear'],
     ['reorder','Reorder list', reorderSuggestions().length+' suggested'],
     ['insights','Deeper insights','Best sellers, busy hours, forecast'],
@@ -21432,7 +21459,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.497';
+var APP_VERSION = '2026.10.498';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21750,6 +21777,15 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.498', items:[
+    'One look across Pesa: every tile is Pesa green, with red kept for warnings such as a loss. The HR, Finance and Accounting tiles and the dashboard figures no longer use blue, purple, gold and pink',
+    'Tiles are a little smaller, so more fits on the screen',
+    'The Today\'s sales photo is darker under the figure and the sales line, so both are easier to read',
+    'Delete all on Stock, Customers and Expenses, and Clear all sales on the dashboard, now sit in a More menu instead of beside the everyday buttons. They still ask for a password and a reason',
+    'On phones the clock is gone from the header, so the shop name has room',
+    'The + button on Stock, Customers and Expenses sits above the footer, so the footer no longer covers it',
+    'The Pesa Brain card on the Sell page is now called Blaze'
+  ] },
   { v:'2026.10.497', items:[
     'The Pesa ad video is remade as a slower ad with a story: a shop owner\'s problem, Pesa solving it, then Blaze doing the work. Each shot stays up longer, with large headlines and zooms on what matters, and Blaze makes an invoice step by step',
     'When Blaze asks for the invoice date, the box now starts on today, with the date in words under it, instead of an empty mm/dd/yyyy box'

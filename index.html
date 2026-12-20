@@ -473,8 +473,8 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .hero-card::after{
     content:""; position:absolute; top:0; right:0; bottom:0; left:0; z-index:-1; pointer-events:none;
     background:
-      linear-gradient(90deg, rgba(24,8,0,.58) 0%, rgba(24,8,0,.32) 34%, rgba(24,8,0,0) 66%),
-      linear-gradient(180deg, rgba(24,8,0,.10) 0%, rgba(24,8,0,0) 40%, rgba(24,8,0,.38) 100%);
+      linear-gradient(90deg, rgba(16,6,0,.72) 0%, rgba(16,6,0,.50) 38%, rgba(16,6,0,.28) 72%, rgba(16,6,0,.22) 100%),
+      linear-gradient(180deg, rgba(16,6,0,.12) 0%, rgba(16,6,0,.06) 34%, rgba(16,6,0,.50) 68%, rgba(16,6,0,.72) 100%);
   }
   .hero-card .hero-lbl{ color:#FFE7BE; opacity:1; text-shadow:0 1px 6px rgba(0,0,0,.6); }
   .hero-card .hero-val{ color:#fff; font-size:28px; font-weight:800; text-shadow:0 2px 12px rgba(0,0,0,.55), 0 0 2px rgba(0,0,0,.4); }
@@ -2925,6 +2925,57 @@ html body .sheet.ae-sheet .ae-two select{padding-left:46px;padding-right:32px;fo
 .ae-sheet .ae-btns button svg{width:22px;height:22px;}
 }
 </style>
+<style id="oneLook">
+  /* One look (owner, 2026-12-20: "the app must have smaller tyles and one consistent color"):
+     every tile is Pesa green with a gold or light edge, red only for warnings (a loss, money short, the danger buttons),
+     tiles a little smaller, no clock on phones so the shop name fits, and the + button above the footer.
+     Written with html body and !important because the HR, Finance and Accounting styles are added by app.js after the page loads. */
+  html body{ --one-g:linear-gradient(150deg,#1FA77C 0%,#0D6A4F 55%,#06402F 100%); --one-edge:rgba(150,255,214,.55); --one-glow:0 0 16px -4px rgba(40,220,150,.40); }
+  /* dashboard tiles */
+  html body .lt.lt-g, html body .lt.lt-y, html body .lt.lt-d{ background:var(--one-g) !important; color:#FFFFFF !important; border-color:var(--one-edge); }
+  html body .lt.lt-y .lt-l{ text-shadow:0 1px 2px rgba(0,0,0,.45); }
+  html body .lt{ min-height:80px; gap:4px; padding:8px 6px; border-radius:16px; }
+  html body .lt .lt-i{ width:40px; height:40px; }
+  html body .lt-sell{ min-height:70px; padding:10px 16px; }
+  html body .lt-sell .lt-i{ width:48px; height:48px; }
+  html body .lt-sell .lt-sl b{ font-size:19px; }
+  @media (min-width:700px){ html body .lt{ min-height:92px; } }
+  /* figure cards on the dashboard and in sheets */
+  html body .dkd .stats .stat:nth-child(4n+2), html body .dkd .paysplit .pt:nth-child(4n+2), html body .overlay .sheet:not(.vs-dark):not(.ac-dark) .stats .stat:nth-child(4n+2), html body .dkd .stats .stat:nth-child(4n+3), html body .dkd .paysplit .pt:nth-child(4n+3), html body .overlay .sheet:not(.vs-dark):not(.ac-dark) .stats .stat:nth-child(4n+3), html body .dkd .stats .stat:nth-child(4n), html body .dkd .paysplit .pt:nth-child(4n), html body .overlay .sheet:not(.vs-dark):not(.ac-dark) .stats .stat:nth-child(4n){ border-top-color:#14F0A6 !important; background:linear-gradient(155deg,rgba(24,214,150,.34) 0%,rgba(5,92,66,.74) 100%) !important; }
+  /* HR */
+  html body .hr-k{ background:var(--one-g) !important; min-height:86px; padding:10px 10px 10px 78px; border-color:var(--one-edge); box-shadow:var(--one-glow); }
+  html body .hr-k::before{ width:74px; }
+  html body .hr-k .n{ font-size:26px; } html body .hr-k .l{ font-size:13px; }
+  html body .hr-k .go{ width:26px; height:26px; right:8px; bottom:8px; }
+  html body .hr-tool, html body .hr-tool[data-hd], html body [class*="hr-t-"]{ background:var(--one-g) !important; }
+  html body .hr-tool{ min-height:84px; padding:44px 8px 8px; border-color:var(--one-edge); }
+  /* Finance and Accounting: green, with red kept for a loss */
+  html body .fx-b, html body .fx-y, html body .fx-t, html body .fx-p, html body .fx-g, html body .fx-kpis .fx-r, html body .fx-mon .fx-r{ background:var(--one-g) !important; box-shadow:var(--one-glow) !important; border-color:var(--one-edge) !important; }
+  html body .fx-ring::after{ background:#0A5A42 !important; }
+  html body .ac-hubtile[data-actile]{ background:linear-gradient(180deg,#001f11 0,#003a21 42%,#0B6A45 100%) !important; border-color:#36e8a0 !important; min-height:196px; }
+  html body .ac-hubtile[data-actile]:hover, html body .ac-hubtile[data-actile]:focus-visible{ border-color:#F2C25A !important; }
+  html body .me-actions .me-act svg{ background:rgba(43,212,160,.15) !important; color:#0B7A5C !important; }
+  /* phones: no clock in the header, so the shop name has room */
+  @media (max-width:640px){ html body .topbar .glassclock{ display:none !important; } html body .topbar .shopname{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } }
+  /* the + button (Stock, Customers, Expenses) sits above the footer, never under the coat of arms or the Mula Pride line */
+  html body .app:has(#fabBtn) > .fab{ bottom:calc(var(--ft-h,56px) + 10px + env(safe-area-inset-bottom,0px)) !important; z-index:31; left:auto !important; right:16px !important; transform:none !important; }
+  @media (min-width:1024px){ html body .app:has(#fabBtn) > .fab{ right:36px !important; } }
+  html body .app:has(#fabBtn) .content{ padding-bottom:max(96px, calc(var(--ft-h,56px) + 84px)) !important; }
+  html body .app.app:has(#fabBtn.fab-exp) .ai-dock{ bottom:calc(14px + env(safe-area-inset-bottom,0px)); right:104px; top:auto; }
+  @media (max-width:1023px){ html body .app.app:has(#fabBtn.fab-exp) .ai-dock{ right:8px; bottom:calc(8px + env(safe-area-inset-bottom,0px)); } }
+  html body .app.app:has(#fabBtn.fab-exp):has(#modalRoot .overlay) .ai-dock{ top:76px; bottom:auto; right:12px; }
+  @media (max-width:1023px){ html body .app.app:has(#fabBtn.fab-exp):has(#modalRoot .overlay) .ai-dock{ top:10px; right:10px; } }
+  /* the More menu that holds Delete all and Clear all sales */
+  .mm-wrap{ position:relative; display:inline-flex; }
+  .mm-right{ display:flex; justify-content:flex-end; }
+  .mm-btn{ display:inline-flex; align-items:center; gap:6px; }
+  .mm-menu{ position:absolute; right:0; top:calc(100% + 6px); z-index:40; min-width:180px; padding:6px; border-radius:14px; background:#06402F; border:1px solid var(--one-edge, rgba(150,255,214,.55)); box-shadow:0 14px 30px -10px rgba(0,0,0,.7); }
+  .mm-right .mm-menu{ top:auto; bottom:calc(100% + 6px); }
+  .mm-menu[hidden]{ display:none; }
+  .mm-item{ display:block; width:100%; text-align:left; border:0; background:none; color:#FFFFFF; font:inherit; font-size:14px; font-weight:700; padding:10px 12px; border-radius:10px; cursor:pointer; }
+  .mm-item:hover, .mm-item:focus-visible{ background:rgba(255,255,255,.1); }
+  .mm-item.mm-danger{ color:#FF9A9D; }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2996,4 +3047,4 @@ html body .sheet.ae-sheet .ae-two select{padding-left:46px;padding-right:32px;fo
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.497"></script>
+<script src="app.js?v=2026.10.498"></script>
