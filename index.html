@@ -14,13 +14,13 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
 }catch(e){} })();
 </script>
 <script>
-/* Classic look (owner, 2026-12-20): Pesa looks like the very first ad (2026.10.55) unless switched off in Text size and contrast.
-   Set before the page draws so it never flashes dark. Automated browsers keep the newer look unless a test asks for it.
+/* Classic look (owner, 2026-12-20): Pesa looks like the very first ad (2026.10.55) when switched on in Text size and contrast.
+   Set before the page draws so it never flashes dark. Tests can ask for it with window.__classicForce.
    Light like the ad, unless the owner chose dark mode themselves. */
 (function(){ try{
+  /* the owner tried it and chose the dark glass look again (same evening, "Dark glass look again"), so it is only on when switched on */
   var v = localStorage.getItem('pesa_look');
-  if(v === 'new') return;
-  if(!v && navigator.webdriver && !window.__classicForce) return;
+  if(v !== 'classic' && !window.__classicForce) return;
   document.documentElement.classList.add('pesa-classic');
   if(!localStorage.getItem('pesa_theme')) document.documentElement.setAttribute('data-theme', 'light');
 }catch(e){} })();
@@ -3111,4 +3111,4 @@ html body .sheet.ae-sheet .ae-two select{padding-left:46px;padding-right:32px;fo
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.501"></script>
+<script src="app.js?v=2026.10.502"></script>

@@ -21575,7 +21575,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.501';
+var APP_VERSION = '2026.10.502';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21893,6 +21893,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.502', items:[
+    'The dark glass look is back as Pesa\'s normal look, on the dashboard and every page. The simple light look stays as a choice: switch on Simple look, like the first Pesa, in Text size and contrast'
+  ] },
   { v:'2026.10.501', items:[
     'Every page is now simple and light like the first Pesa: HR, Finance and Accounting, the side menu, the till, the sign in screens, Training, Payments, Add expense and the other forms. Their layout and pictures stay, the dark glass colours are gone',
     'Blaze and the green header keep their own look. Switch off Simple look, like the first Pesa, in Text size and contrast to bring the dark glass look back'
