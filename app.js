@@ -15576,7 +15576,7 @@ function stGrp(title, hint, body, open){
   return '<details class="st-grp"'+(open?' open':'')+'><summary><span class="st-t">'+tr(title)+'</span><span class="st-h">'+tr(hint)+'</span></summary><div class="st-b">'+body+'</div></details>';
 }
 /* ---- Pesa Ad: the promo video with the words to post alongside it ---- */
-var PESA_AD_POINTS = ['Pesa means money in Swahili and a weight in Spanish: a weightlifter for Namibia','Launching soon in the Namibian market','Works offline, even with no internet','Phone, tablet and computer','Ask Pesa in plain words','Made in Windhoek, Namibia'];
+var PESA_AD_POINTS = ['Pesa means money in Swahili and a weight in Spanish: a weightlifter for Namibia','Launching soon in the Namibian market','Works offline, even with no internet','Phone, tablet and computer','Ask Blaze, your AI assistant, in plain words','Made in Windhoek, Namibia'];
 function pesaAdCaption(){
   return 'Pesa. Your Mula, Your Pride.\n\nA shop app built in Namibia, for Namibia. Sell, track stock, manage credit, make invoices and see your day at a glance, on your phone, tablet or computer, even with no internet.\n\n' +
     PESA_AD_POINTS.map(function(p){ return '\u2022 '+p; }).join('\n') + '\n\nFree 14 day trial.';
@@ -21432,7 +21432,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.495';
+var APP_VERSION = '2026.10.496';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21750,6 +21750,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.496', items:[
+    'New Pesa ad video, made from scratch from today\'s pages: the welcome intro, the dashboard, Sell, Stock, Customers, Invoices, Expenses, Reports, Finance and Accounting, HR, Messages and Settings, then Blaze answering a question and making an invoice on screen with his pointer, step by step. Background music only, no voice',
+    'The ad words now say Ask Blaze, your AI assistant, in plain words'
+  ] },
   { v:'2026.10.495', items:[
     'Pesa ad opens with Pesa, a product of Mula Pride Technologies and the Mula Pride eagle logo'
   ] },
