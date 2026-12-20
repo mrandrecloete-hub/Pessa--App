@@ -2680,6 +2680,8 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body .fab.fab-exp img{ width:42px; height:42px; display:block; }
   html body .app:has(#fabBtn.fab-exp) .ai-dock{ right:14px; bottom:calc(88px + env(safe-area-inset-bottom,0px)); }
   @media (max-width:640px){ html body .app:has(#fabBtn.fab-exp) .ai-dock{ bottom:calc(80px + env(safe-area-inset-bottom,0px)); } html body .app:has(#fabBtn.fab-exp) .content{ padding-bottom:150px; } }
+  html body .app:has(#fabBtn.fab-exp):has(#modalRoot .overlay) .ai-dock{ top:76px; bottom:auto; right:12px; padding:11px; gap:0; font-size:0 !important; }
+  @media (max-width:1023px){ html body .app:has(#fabBtn.fab-exp):has(#modalRoot .overlay) .ai-dock{ top:10px; right:10px; } }
   @media (max-width:640px){
     html body .ex-stats{ gap:8px; } html body .ex-stat{ gap:8px; padding:8px 10px; border-radius:20px; } html body .ex-si{ width:40px; } html body .ex-stat .lbl{ font-size:11.5px; } html body .ex-stat .v{ font-size:19px; }
     html body .ex-empty{ grid-template-columns:1fr; } html body .ex-art{ width:88%; margin:0 auto; } html body .ex-et{ text-align:center; } html body .ex-doc{ margin:0 auto 8px; width:64px; } html body .ex-et h3{ font-size:28px; } html body .ex-et p{ font-size:16px; }
@@ -2809,4 +2811,4 @@ html body .sheet.ae-sheet .ae-two select{padding-left:46px;padding-right:32px;fo
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.477"></script>
+<script src="app.js?v=2026.10.478"></script>

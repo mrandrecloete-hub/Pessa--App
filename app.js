@@ -21408,7 +21408,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.477';
+var APP_VERSION = '2026.10.478';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21726,6 +21726,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.478', items:[
+    'On the Expenses page the Blaze AI Assistant button moves to the top right (picture only) while the Add Expense form is open, so it no longer covers the Add Expense button'
+  ] },
   { v:'2026.10.477', items:[
     'New Credit Sale and Add Expense now use the Pesa app green and gold (teal green glass with gold titles and buttons)'
   ] },
