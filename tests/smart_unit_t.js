@@ -20,7 +20,7 @@ function makeCtx(){
       { id:'p3', name:'Soap', costPrice:8, sellPrice:12, stockQty:40, createdAt:at(200) },
       { id:'p4', name:'New tea', costPrice:30, sellPrice:45, stockQty:10, createdAt:at(3) }
     ],
-    sales:[], tillSessions:[], stockTakes:[], wastage:[], suppliers:[{ id:'sup1', name:'Namib Mills' }], agentNotes:notes, users:[]
+    sales:[], tillSessions:[], stockTakes:[], wastage:[], suppliers:[{ id:'sup1', name:'Namib Mills' }], agentNotes:notes, users:[], purchaseOrders:[], expenses:[], supplierInvoices:[], supplierPayments:[]
   };
   for(let d = 1; d <= 60; d++) State.sales.push(sale(d, [Object.assign({ qty:3 }, bread), Object.assign({ qty:1 }, milk)]));
   State.sales.push(sale(1, [Object.assign({ qty:10 }, bread)]));
@@ -37,7 +37,8 @@ function makeCtx(){
     State, todayKey, saleMs:s => new Date(s.createdAt).getTime(),
     fmtMoney:v => 'N$' + Number(v).toFixed(2), fmtDay:iso => String(iso).slice(0, 10), tr:k => k, esc:s => String(s),
     licStatus:() => ({ state:'off' }), isManagerOrOwner:() => true, isRestricted:() => false, tillVarianceLimit:() => 50,
-    reorderSuggestions:() => [{ product:State.products[0], stock:5, perDay:3, daysLeft:1.6, qty:40 }],
+    reorderSuggestions:() => [{ product:State.products[0], stock:5, perDay:3, daysLeft:1.6, qty:40 }], lowThresholdOf:p => p.lowStock != null ? p.lowStock : 5,
+    refs:{ products:{ doc:id => ({ update:u => { const p = State.products.find(x => x.id === id); Object.assign(p, u); } }) } }, logAudit(){}, syncNowSafe(){}, confirmSheet(t, b, l, f){ f(); },
     agentReady:() => true, agentCanRun:() => true,
     agentNote:(id, n) => { if(notes.some(x => x.id === id)) return false; notes.push(Object.assign({ id }, n)); return true; },
     agentTellOwner:(t, b) => told.push(t), agDock:(t, l) => docked.push({ t, l }), agDockClose:() => {},
@@ -61,7 +62,7 @@ function makeCtx(){
   ck('best seller is Bread', R.f.items[0].name === 'Bread' && R.f.items[0].qty === 11, R.f.items[0]);
   ck('an item sold with no cost price is pointed out', R.f.noCost === 1 && R.lines.some(l => /no cost price/.test(l)), R.lines);
   ck('slowest: Soap (old, in stock, never sold), not the new tea added 3 days ago', R.slow.length === 1 && R.slow[0].product.name === 'Soap' && R.slow[0].tied === 320, R.slow.map(s => s.product.name));
-  ck('the report names what to reorder', R.lines.some(l => /^Reorder: 1 product, Bread 40/.test(l)), R.lines);
+  ck('the report names what to reorder (smart amounts)', R.lines.some(l => /^Reorder: 1 product, Bread \d+/.test(l)), R.lines);
   ck('the report carries the loss alert', R.lines.some(l => /^Loss alert: Till short N\$120\.00, Jon/.test(l)), R.lines);
   ck('it compares with the same weekday last week', /last (Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(R.text), R.text);
   const empty = makeCtx(); empty.State.sales = []; const E = empty.smMorning();
@@ -108,5 +109,73 @@ function makeCtx(){
   ck('the Alert centre gets the high loss alerts of this week', c.smartAlerts().some(a => a.id === 'sm-loss') && c.smartAlerts()[0].id === 'old');
   ck('other questions still go to the old parser', c.agentParse('hello').text === 'fallback');
   ck('the agent tick still runs the old jobs', c.agentTick() === 'tick');
+}
+
+/* 3. smart reorder */
+{
+  const c = makeCtx(), L = c.smReorder();
+  const br = L.find(r => r.product.id === 'p1');
+  // Bread: 3 a day for 28 days plus 10 extra and -2 yesterday: q7 = 21+8 = 29, q28 = 84+8 = 92 -> rate 0.6*29/7+0.4*92/28
+  const rate = 0.6 * 29 / 7 + 0.4 * 92 / 28;
+  ck('Bread needs ordering, Milk (100 in stock) does not', !!br && !L.find(r => r.product.id === 'p2'), L.map(r => r.product.name));
+  ck('the rate weights the last 7 days', Math.abs(br.perDay - rate) < 1e-9, br.perDay);
+  ck('delivery days default to 3 with no orders yet', br.lead === 3 && /until your orders show it/.test(br.why), br);
+  ck('the amount covers delivery, 14 days and the safety amount, less stock', br.qty === Math.ceil(rate * 17 + br.safety - 5), [br.qty, br.safety]);
+  c.State.purchaseOrders.push({ id:'po1', supplierId:'sup1', status:'received', createdAt:at(20), receivedAt:at(13), items:[{ productId:'p1', qty:50, cost:9 }] });
+  c.State.purchaseOrders.push({ id:'po2', supplierId:'sup1', status:'ordered', createdAt:at(1), items:[{ productId:'p1', qty:20, cost:10 }] });
+  const b2 = c.smReorder().find(r => r.product.id === 'p1');
+  ck('delivery days are learned from received orders', b2.lead === 7, b2.lead);
+  ck('what is already on order comes off', b2.onOrder === 20 && b2.qty === Math.ceil(rate * 21 + b2.safety - 5 - 20), [b2.qty, b2.safety]);
+  ck('"what should I order" in Pesa now uses the smart amounts', c.reorderSuggestions()[0].qty === b2.qty);
+  ck('Blaze: "how much should I order"', /need(s)? ordering/.test(c.smParse('how much should i order').text));
+  ck('Blaze: "make orders last 21 days" changes the cover', /21 days/.test(c.smParse('make orders last 21 days').text) && c.smCover() === 21);
+  const o = c.smOverstock();
+  ck('Milk with 100 in stock at 1 a day is too much stock', o.length && o[0].product.name === 'Milk' && Math.round(o[0].days) >= 90, o.map(x => [x.product.name, x.days]));
+  ck('Blaze: "overstock"', /more than 90 days of stock/.test(c.smParse('overstock').text));
+}
+
+/* 4. price and margin advice */
+{
+  const c = makeCtx();
+  c.smCostScan();
+  ck('the first scan only remembers the costs', c.smCostScan().length === 0);
+  c.State.products[1].costPrice = 18;   // Milk cost 15 -> 18, sells at 20: margin 25% -> 10%
+  const log = c.smCostScan();
+  ck('a cost rise is noticed', log.length === 1 && log[0].from === 15 && log[0].to === 18, log);
+  const A = c.smPriceAdvice(), m = A.rises[0];
+  ck('the advice gives the old margin back, rounded up to 50 cents', m && m.product.name === 'Milk' && m.oldM === 25 && m.newM === 10 && m.suggest === 24, m);
+  ck('a later cost rise on Soap (8 to 11) and the new tea (30 to 50) also shows as a cost rise', (() => { c.State.products[2].costPrice = 11; c.State.products[3].costPrice = 50; const r = c.smPriceAdvice().rises.map(x => x.product.name); return r.includes('Soap') && r.includes('New tea'); })());
+  const lw = makeCtx(); lw.State.products[2].costPrice = 11; lw.State.products[3].costPrice = 50; lw.smCostScan();
+  const B = lw.smPriceAdvice();
+  ck('products below the target margin are listed with a price for it', B.low.some(x => x.product.name === 'Soap' && x.suggest === 15), B.low);
+  ck('below cost comes first and is marked', B.low[0].product.name === 'New tea' && B.low[0].below, B.low[0]);
+  ck('a cost rise read from received orders', (() => { const d = makeCtx(); d.State.purchaseOrders.push({ status:'received', receivedAt:at(30), items:[{ productId:'p1', name:'Bread', cost:9 }] }, { status:'received', receivedAt:at(2), items:[{ productId:'p1', name:'Bread', cost:12 }] }); return d.smCostScan().some(e => e.id === 'p1' && e.from === 9 && e.to === 12 && e.src === 'order'); })());
+  const p = c.smParse('price advice');
+  ck('Blaze: "price advice" names the cost rises', /3 prices earn less after a cost rise/.test(p.text) && p.lines.some(l => /^Milk: cost N\$15\.00 → N\$18\.00, suggest N\$24\.00 \(now N\$20\.00\)$/.test(l)) && !/ $/.test(p.text), p);
+  const ap = c.smParse('apply the suggested prices');
+  ck('changing prices waits for Confirm', ap.confirmLabel === 'Change prices' && c.State.products[1].sellPrice === 20);
+  ck('after Confirm the prices change and can be undone', /3 prices changed/.test(ap.confirm()) && c.State.products[1].sellPrice === 24 && c._docPriceUndo && c._docPriceUndo.some(u => u.id === 'p2' && u.old === 20), c.State.products[1]);
+  ck('Blaze: "set my target margin to 30%"', /30%/.test(c.smParse('set my target margin to 30%').text) && c.smTarget() === 30);
+  c.smJobsMore(); ck('the daily job notes a cost rise once', c.notes.filter(n => /^sm-price-/.test(n.id)).length <= 1);
+  const d = makeCtx(); d.smCostScan(); d.State.products[1].costPrice = 18; d.smJobsMore(); d.smJobsMore();
+  ck('a cost rise today leaves one note and tells the owner', d.notes.filter(n => /^sm-price-/.test(n.id)).length === 1 && d.told.length === 1, d.notes);
+  ck('the Alert centre shows products below cost', lw.smartAlerts().some(a => a.id === 'sm-below'));
+  ck('the Alert centre shows prices that earn less after a cost rise', d.smartAlerts().some(a => a.id === 'sm-price'));
+}
+
+/* 6. forecast */
+{
+  const c = makeCtx(), F = c.smForecast();
+  // every day for 60 days: 3 bread + 1 milk = 65 (yesterday more). Trend is moved by at most 10%.
+  ck('the forecast is ready with 8 weeks of sales', F.ok && F.days >= 56, F.days);
+  ck('next 7 days is about 7 normal days', F.week > 7 * 65 * 0.9 && F.week < 7 * 70 * 1.1, F.week);
+  ck('the range sits around it', F.low <= F.week && F.high >= F.week, [F.low, F.week, F.high]);
+  ck('month end adds the days left to the month so far', F.monthEnd >= F.mtd && F.monthEnd === Math.round((F.mtd + F.rest) * 100) / 100, F);
+  const p = c.smParse('sales forecast');
+  ck('Blaze: "sales forecast" gives the week, month end and cash', p && p.lines.length >= 3 && /^Next 7 days/.test(p.lines[0]) && /^Month end/.test(p.lines[1]) && /^Cash to month end/.test(p.lines[2]), p);
+  ck('Blaze: "will I have enough cash this month"', !!c.smParse('will i have enough cash this month'));
+  ck('Blaze: "how much will I sell next week"', !!c.smParse('how much will i sell next week'));
+  const n = makeCtx(); n.State.sales = n.State.sales.filter(s => new Date(s.createdAt).getTime() > Date.now() - 6 * DAY);
+  ck('with under 14 days of sales it says so and makes nothing up', !n.smForecast().ok && /at least 14 days/.test(n.smParse('forecast').text), n.smParse('forecast').text);
 }
 console.log(fail ? fail + ' FAILED' : 'ALL OK'); process.exit(fail ? 1 : 0);
