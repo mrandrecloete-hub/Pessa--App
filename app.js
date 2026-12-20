@@ -21432,7 +21432,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.487';
+var APP_VERSION = '2026.10.488';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21750,6 +21750,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.488', items:[
+    'Pesa ad video rebuilt with the new Pesa pages and the new POS lock and unlock page'
+  ] },
   { v:'2026.10.487', items:[
     'Fingerprint or face page: title spacing'
   ] },
