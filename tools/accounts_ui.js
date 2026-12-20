@@ -468,7 +468,231 @@ var ACCT_CSS3 = '<style>' +
   '</style>';
 
 /** The Accountant page. */
+/* the October 2026.10.172 Accountant page, shown in the classic look */
+function openAccountantSheet__oct(){
+  if(!acctGuard()) return;
+  var op = State.settings.acctOpening;
+  var last = acctPeriods().slice(-1)[0], cat = acctVatCategory();
+  var choices = acctPeriodChoices(), cur = periodKeyOf(new Date());
+  function secTitle(t, extra){ return '<div class="section-title"><span>' + tr(t) + '</span>' + (extra || '') + '</div>'; }
+  var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
+  var html = ACCT_CSS + ACCT_CSS2 + ACCT_CSS3 +
+    '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
+    '<div class="ac-top"><img src="' + logo + '" alt="" draggable="false"><span class="ac-word">Pesa</span><span class="ac-pill">' + tr('Smarter bookkeeping') + '<br>' + tr('Stronger tomorrows') + '</span></div>' +
+    '<div class="ac-gold ac-hubonly"></div><h2 class="ac-h ac-hubonly">' + tr('Accounting') + '</h2><div class="ac-tag ac-hubonly">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div>' +
+    '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
+      '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' +
+    '<div id="acHub">' + acctTilesHtml() +
+    '<div id="acSmart"></div>' +
+    secTitle('More documents') +
+    ACCT_DOCS.map(function(d){ return '<button type="button" class="ac-doc" data-acdoc="' + d.k + '"><span class="ic">' + acctDocIcon(d) + '</span><span class="tx"><span class="nm" style="display:block;">' + tr(d.t) + '</span><span class="ds" style="display:block;">' + tr(d.d) + '</span></span></button>'; }).join('') +
+    secTitle('Filed months', '<button class="ac-link" id="acFile" type="button">' + tr('File missing months') + '</button>') +
+    '<div class="ac-help">' + tr('Each finished month is filed here automatically the first time the owner or a manager opens Pesa after month end. A filed month is never silently replaced.') + '</div>' +
+    '<div id="acList">' + acctListHtml(null) + '</div>' +
+    secTitle('Reports you made') +
+    '<div id="acRegList"></div>' +
+    '<div class="field" style="margin-top:8px;"><label>' + tr('Check a report') + '</label><div class="field-row"><div class="field"><input id="acChkNo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PL-20261001-20261031-A1B2C3"></div><button class="btn btn-accent" id="acChkGo" type="button" style="align-self:flex-start;">' + tr('Check') + '</button></div></div>' +
+    '<div id="acChkOut"></div>' +
+    secTitle('Keep your records safe') +
+    '<div class="ac-safe">' + tr('Records live on this device and sync to your other devices if Advanced Pesa Connection is on. Save a copy now and then in a safe place, for example a folder that backs up to cloud storage. A copy carries a fingerprint, so you can prove later that it has not been changed.') + '</div>' +
+    '<div class="ac-btns"><button class="btn btn-ghost" id="acVerifyAll" type="button">' + tr('Check all records now') + '</button><button class="btn btn-ghost" id="acExport" type="button">' + tr('Save a copy of all records') + '</button></div>' +
+    '<div class="field"><label>' + tr('Check a saved copy') + '</label><input id="acCopyFile" type="file" accept="application/json,.json"></div>' +
+    '<div id="acSafeOut"></div>' +
+    secTitle('Settings') +
+    '<div class="tillcard" style="padding:4px 16px;">' +
+      '<div class="ac-set"><div><div class="l">' + tr('Opening balances') + '</div><div class="s">' + tr('What the business had on the day you started recording in Pesa.') + '</div></div>' +
+        (isOwner() ? '<button class="btn btn-ghost" id="acOpen" type="button">' + tr('Change') + '</button>' : '<span class="s">' + tr('Owner only') + '</span>') + '</div>' +
+      '<div class="ac-set"><div><div class="l">' + tr('Your VAT category') + '</div><div class="s">' + tr('Check your VAT registration certificate or ITAS.') + '</div></div>' +
+        '<select id="acSetVat"><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
+    '</div>' +
+    '<div class="rep-note" style="margin-top:12px;">' + tr('Pesa does not see your bank, fixed assets, loans, payroll taxes, owner drawings or income tax. These documents support your records and your accountant. They are not audited and are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and your accountant.') + '</div>';
+  html += '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your numbers. Our focus.') + '</span></div></div>' +
+    '<div id="acDetail" style="display:none;">' +
+      '<button type="button" class="ac-back" id="acBack">&larr; ' + tr('Back to Accounting') + '</button>' +
+      '<h2 class="ac-h" id="acVTitle" style="font-size:30px;"></h2><div class="ac-gold"></div>' +
+      '<div class="ac-per" id="acPer" role="group" aria-label="' + esc(tr('Choose the period')) + '">' + choices.map(function(c){ return '<button type="button" data-acper="' + c.k + '" aria-pressed="false">' + esc(tr(c.t)) + '</button>'; }).join('') + '</div>' +
+      '<div id="acCustom" style="display:none;"><div class="field-row"><div class="field"><label>' + tr('From') + '</label><input id="acFrom" type="date" max="' + todayKey() + '" value="' + cur + '-01"></div><div class="field"><label>' + tr('To') + '</label><input id="acTo" type="date" max="' + todayKey() + '" value="' + todayKey() + '"></div><button class="btn btn-accent" id="acShow" type="button" style="align-self:flex-end;">' + tr('Show') + '</button></div></div>' +
+      '<div id="acViewPl">' +
+        '<div id="acHero"><div class="ac-hero"><div class="ac-hero-s">' + tr('Working out your figures…') + '</div></div></div>' +
+        '<div id="acBar"></div><div id="acBreak"></div><div id="acNotes"></div>' +
+        '<div class="ac-help">' + tr('Profit is your sales less the cost of what you sold and your running costs. It is not the same as cash in the bank.') + '</div>' +
+        secTitle('Make a report to keep') +
+        '<div class="ac-help">' + tr('A Profit and Loss report for the dates above. Each report gets a number and a fingerprint, and Pesa keeps a list of the reports you make so you can check them later.') + '</div>' +
+        '<div class="ac-btns"><button class="btn btn-primary" id="acPlPdf" type="button" disabled>' + tr('Save the report') + '</button><button class="btn btn-ghost" id="acPlPrint" type="button" disabled>' + tr('Print the report') + '</button></div>' +
+      '</div>' +
+      '<div id="acViewOther" style="display:none;"></div>' +
+    '</div>';
+  var ov = openSheet(html);
+  var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark');
+  var S = { G:null, B:null, status:null, per:'month', from:choices[0].from, to:choices[0].to, v:null, view:null };
+  function alive(){ return document.body.contains(ov); }
+  function $(id){ return ov.querySelector(id); }
+
+  function paintRegister(){
+    var list = acctReports().slice().reverse().slice(0, 8);
+    $('#acRegList').innerHTML = list.length ? '<div class="tillcard" style="padding:4px 14px;">' + list.map(function(e){
+      return '<div class="ac-reg"><div><b>' + esc(e.no) + '</b><div style="color:var(--text-muted);">' + esc(acctRangeText(e.from, e.to)) + '</div></div><div style="text-align:right;"><div class="num" style="color:var(--' + (e.net < 0 ? 'danger' : 'success') + ');">' + esc((e.net < 0 ? tr('Loss') : tr('Profit')) + ' ' + acctM(Math.abs(e.net))) + '</div><div style="color:var(--text-muted);">' + esc(fmtDateNice(e.issuedAt)) + '</div></div></div>';
+    }).join('') + '</div>' : '<div class="ac-help">' + tr('No reports made yet. The reports you save or print appear here.') + '</div>';
+  }
+  function paintPeriod(){
+    var from = S.from, to = S.to;
+    if(!S.G){ return; }
+    try{
+      var v = acctView(S.G, S.B, from, to), pr = acctPrevRange(from, to), pv = (S.B.first && pr.to >= S.B.first) ? acctView(S.G, S.B, pr.from, pr.to) : null;
+      S.v = v;
+      if(S.view && S.view !== 'pl') paintOther();
+      $('#acHero').innerHTML = acctHeroHtml(v, pv, pr);
+      $('#acBar').innerHTML = acctBarHtml(v);
+      $('#acBreak').innerHTML = acctBreakdownHtml(v);
+      var notes = v.checks.filter(function(c){ return c.level === 'fail' || c.level === 'warn'; });
+      $('#acNotes').innerHTML = notes.length ? '<div class="section-title" style="margin-top:12px;"><span>' + tr('Things that affect these figures') + '</span></div><div class="tillcard" style="padding:6px 14px;">' + notes.map(acctCheckHtml).join('') + '</div>' : '';
+      $('#acPlPdf').disabled = false; $('#acPlPrint').disabled = false;
+    }catch(e){
+      S.v = null; $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; $('#acBar').innerHTML = ''; $('#acBreak').innerHTML = ''; $('#acNotes').innerHTML = '';
+      $('#acPlPdf').disabled = true; $('#acPlPrint').disabled = true;
+    }
+  }
+  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', gl:'General Ledger', jr:'Journal' };
+  function paintOther(){
+    var box = $('#acViewOther'), v = S.v, k = S.view;
+    if(!S.G || !v){ box.innerHTML = '<div class="ac-help">' + tr('Working out your figures…') + '</div>'; return; }
+    var h = '';
+    if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
+    else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
+    else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
+    else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
+    box.innerHTML = h;
+    var b = box.querySelector('#acViewDl');
+    if(b) b.addEventListener('click', function(){
+      if(!acctGuard()) return;
+      var rec = acctFiledFor(v.from, v.to);
+      if(k === 'tb') (rec ? acctDownloadTb(rec) : acctDownloadTbLive(v.from, v.to));
+      else if(k === 'bs') acctDownloadBs(v, S.G);
+      else if(k === 'gl') acctDownloadGl(v.from, v.to);
+      else if(k === 'jr') acctDownloadJournal(v.from, v.to, rec);
+    });
+  }
+  function showView(k){
+    S.view = k;
+    $('#acHub').style.display = 'none'; $('#acDetail').style.display = 'block'; ov.querySelectorAll('.ac-hubonly').forEach(function(e){ e.style.display = 'none'; });
+    $('#acVTitle').textContent = tr(VIEW_TITLE[k] || '');
+    $('#acViewPl').style.display = k === 'pl' ? 'block' : 'none';
+    $('#acViewOther').style.display = k === 'pl' ? 'none' : 'block';
+    if(k !== 'pl') paintOther();
+    if(S.G) paintPeriod();
+    if(shEl) shEl.scrollTop = 0;
+  }
+  function showHub(){ S.view = null; ov.querySelectorAll('.ac-hubonly').forEach(function(e){ e.style.display = ''; }); $('#acDetail').style.display = 'none'; $('#acHub').style.display = 'block'; if(shEl) shEl.scrollTop = 0; }
+  ov.querySelectorAll('[data-actile]').forEach(function(b){ b.addEventListener('click', function(){ if(acctGuard()) showView(b.getAttribute('data-actile')); }); });
+  $('#acBack').addEventListener('click', showHub);
+  function setPer(k){
+    var c = choices.filter(function(x){ return x.k === k; })[0]; if(!c) return;
+    S.per = k;
+    ov.querySelectorAll('[data-acper]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-acper') === k ? 'true' : 'false'); });
+    $('#acCustom').style.display = k === 'custom' ? 'block' : 'none';
+    if(k !== 'custom'){ S.from = c.from; S.to = c.to; paintPeriod(); }
+  }
+  ov.querySelectorAll('[data-acper]').forEach(function(b){ b.addEventListener('click', function(){ setPer(b.getAttribute('data-acper')); }); });
+  $('#acShow').addEventListener('click', function(){
+    var f = $('#acFrom').value, t = $('#acTo').value;
+    if(!f || !t || f > t){ toast(tr('Choose a start date on or before the end date')); return; }
+    if(t > todayKey()) t = todayKey();
+    S.from = f; S.to = t; paintPeriod();
+  });
+  $('#acPlPdf').addEventListener('click', function(){ if(S.v) acctDownloadPl(S.v.from, S.v.to, 'save').then(function(){ if(alive()) paintRegister(); }); });
+  $('#acPlPrint').addEventListener('click', function(){ if(S.v) acctDownloadPl(S.v.from, S.v.to, 'print').then(function(){ if(alive()) paintRegister(); }); });
+
+  function wireList(){
+    ov.querySelectorAll('[data-acct-act]').forEach(function(el){
+      function go(){
+        var card = el.closest('[data-acct]'), rec = card && State.accountingPeriods.find(function(r){ return r.periodKey === card.getAttribute('data-acct'); });
+        if(!rec) return;
+        var a = el.getAttribute('data-acct-act');
+        if(a === 'pdf') acctDownloadPack(rec);
+        else if(a === 'csv') acctDownloadJournal(rec.from, rec.to, rec);
+        else if(a === 'tb') acctDownloadTb(rec);
+        else if(a === 'view') openAcctDetailSheet(rec, S.status && S.status[rec.periodKey]);
+      }
+      el.addEventListener('click', go);
+      if(el.getAttribute('role') === 'button') el.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+    });
+  }
+  function paintList(){ $('#acList').innerHTML = acctListHtml(S.status); wireList(); }
+  wireList(); paintRegister(); setPer('month');
+  ov.querySelectorAll('[data-acdoc]').forEach(function(b){ b.addEventListener('click', function(){ openAcctDocSheet(b.getAttribute('data-acdoc')); }); });
+  var sv = $('#acSetVat'); if(sv) sv.addEventListener('change', function(){ if(!acctGuard()) return; btSave({ vatCategory:sv.value || null }); toast(tr('Saved')); });
+
+  acctComputeStatus().then(function(r){
+    if(!alive()) return;
+    S.status = r.status; S.G = r.G; S.B = r.B;
+    var bad = Object.keys(r.status).filter(function(k){ return r.status[k].verified === false; }).length;
+    var chg = Object.keys(r.status).filter(function(k){ return r.status[k].changed; }).length;
+    var chain = acctChainCheck(acctPeriods()), cur2 = periodKeyOf(new Date());
+    var v = acctView(r.G, r.B, r.B.first || cur2 + '-01', r.B.last || todayKey());
+    var fails = v.checks.filter(function(c){ return c.level === 'fail'; }).length, warns = v.checks.filter(function(c){ return c.level === 'warn'; });
+    var lvl = (bad || fails || !chain.ok) ? 'bad' : (chg || warns.length) ? 'warn' : 'ok';
+    $('#acDot').className = 'ac-dot ' + lvl; $('#acDot').textContent = lvl === 'ok' ? '✓' : lvl === 'warn' ? '!' : '✗';
+    $('#acStatus').textContent = bad ? bad + ' ' + tr('hash mismatch') : !chain.ok ? tr('Chain between months is broken') : fails ? tr('Failed') : chg ? chg + ' ' + tr('month(s) changed since filing') : warns.length ? warns.length + ' ' + tr('to review') : tr('All passed');
+    var Sm = acctSmart(r.G, r.B, v); $('#acSmart').innerHTML = acctSmartHtml(Sm);
+    ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.addEventListener('click', function(){
+      var x = Sm.todo[+b.getAttribute('data-acsa')];
+      if(x.act === 'file') $('#acFile').click();
+      else if(x.act === 'vatcat'){ var sel = $('#acSetVat'); if(sel){ sel.scrollIntoView({ block:'center' }); sel.focus(); } }
+      else if(x.act === 'opening'){ closeModal(); openAcctOpeningSheet(); }
+      else if(x.act === 'products'){ closeModal(); setTab('stock'); }
+      else if(x.act === 'vatdone'){ var m = Object.assign({}, State.settings.vatDone || {}); m[x.ref] = todayKey(); btSave({ vatDone:m }); toast(tr('Marked as submitted')); closeModal(); openAccountantSheet(); }
+    }); });
+    paintList(); paintPeriod();
+  }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
+
+  $('#acFile').addEventListener('click', async function(){
+    if(!acctGuard()) return;
+    var b = $('#acFile'); b.disabled = true;
+    try{ var n = await acctFileMissing('manual'); toast(n ? n + ' ' + tr('month(s) filed') : tr('Every finished month already has a pack')); }catch(e){ toast(tr('Could not file the months')); }
+    b.disabled = false; closeModal(); openAccountantSheet();
+  });
+  var ob = $('#acOpen'); if(ob) ob.addEventListener('click', function(){ closeModal(); openAcctOpeningSheet(); });
+
+  function show(id, r){ $(id).innerHTML = acctResultHtml(r.kind, r.title, r.lines || []); }
+  $('#acChkGo').addEventListener('click', async function(){
+    if(!acctGuard()) return;
+    try{ show('#acChkOut', await acctCheckReport($('#acChkNo').value)); }catch(e){ show('#acChkOut', { kind:'warn', title:tr('Could not check that report'), lines:[tr('Nothing was changed.')] }); }
+  });
+  $('#acChkNo').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); $('#acChkGo').click(); } });
+  $('#acVerifyAll').addEventListener('click', async function(){
+    if(!acctGuard()) return;
+    var b = $('#acVerifyAll'); b.disabled = true;
+    try{
+      var G = await acctGather(), B = acctBuild(G), o = await acctVerifyAllData(G, B), lines = [];
+      lines.push(o.total + ' ' + tr('kept month(s) checked.'));
+      lines.push(o.hashBad.length ? tr('Months that do not match their hash') + ': ' + acctKeyList(o.hashBad) : tr('Every kept month matches its hash.'));
+      lines.push(o.chain.ok ? tr('The chain between months is intact.') : tr('The chain between months is broken at') + ': ' + acctKeyList(o.chain.breaks));
+      lines.push(o.reg.ok ? o.reg.count + ' ' + tr('report(s) in the list are intact.') : tr('Reports that do not match') + ': ' + o.reg.bad.join(', '));
+      lines.push(o.changed.length ? tr('Records changed since filing') + ': ' + acctKeyList(o.changed) : tr('No records have changed since their months were filed.'));
+      var kind = o.ok ? (o.changed.length ? 'warn' : 'ok') : 'bad';
+      show('#acSafeOut', { kind:kind, title: o.ok ? (o.changed.length ? tr('Intact, but some records changed since filing') : tr('All records are intact')) : tr('A problem was found'), lines:lines });
+      logAudit('accounts_verified', 'accounting', null, 'Checked all accounting records: ' + (o.ok ? 'intact' : 'problem found') + ', ' + o.total + ' month(s), ' + o.reg.count + ' report(s)');
+    }catch(e){ show('#acSafeOut', { kind:'warn', title:tr('Could not check the records'), lines:[tr('Nothing was changed.')] }); }
+    b.disabled = false;
+  });
+  $('#acExport').addEventListener('click', async function(){
+    if(!acctGuard()) return;
+    var b = $('#acExport'); b.disabled = true;
+    try{
+      var r = await acctExportRecords();
+      if(r) show('#acSafeOut', { kind: r.chain.ok ? 'ok' : 'bad', title: tr('Copy saved'), lines:[r.months + ' ' + tr('kept month(s) and') + ' ' + r.reports + ' ' + tr('report(s) saved.'), tr('File fingerprint') + ': ' + r.fileHash, tr('Write the fingerprint down or keep it with the file. Anyone can later check the file here to see that it has not been changed.')] });
+    }catch(e){ show('#acSafeOut', { kind:'warn', title:tr('Could not save the copy'), lines:[tr('Nothing was changed.')] }); }
+    b.disabled = false;
+  });
+  $('#acCopyFile').addEventListener('change', async function(){
+    if(!acctGuard()) return;
+    var f = this.files && this.files[0];
+    try{ show('#acSafeOut', await acctCheckCopy(f)); }catch(e){ show('#acSafeOut', { kind:'warn', title:tr('Could not read that file'), lines:[tr('Nothing was changed.')] }); }
+    this.value = '';
+  });
+}
 function openAccountantSheet(){
+  if(typeof pesaClassic === 'function' && pesaClassic()) return openAccountantSheet__oct.apply(this, arguments);
   if(!acctGuard()) return;
   var op = State.settings.acctOpening;
   var last = acctPeriods().slice(-1)[0], cat = acctVatCategory();

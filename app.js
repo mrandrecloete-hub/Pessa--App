@@ -16267,7 +16267,7 @@ function clPaintSheet(sh){
   try{ if(sh.ownerNode) sh.ownerNode._clDone = true; }catch(e){}
 }
 /* the December page designs that only change layout and size (invoices list, tracking, stock, sell tab, expenses, reports): switched off in the classic look so the October layouts show; switched on again with the newer look */
-var CL_LAYOUT_STYLES = ['invGlass','trkGlass','stkGlass','sellTabGlass','exGlass','rpGlass'];
+var CL_LAYOUT_STYLES = ['invGlass','trkGlass','stkGlass','sellTabGlass','exGlass','rpGlass','stTools','stGold','stPages2','stGlobal','stGlobal2','rfPages','bfPage','rcGlass','xpGlass','aeGlass','lrGlass'];
 function clLayoutStyles(off){ try{ CL_LAYOUT_STYLES.forEach(function(id){ var e = document.getElementById(id); if(e) e.disabled = !!off; }); }catch(e){} }
 function classicPaint(on){
   clLayoutStyles(!!on);
@@ -18642,7 +18642,231 @@ var ACCT_CSS3 = '<style>' +
   '</style>';
 
 /** The Accountant page. */
+/* the October 2026.10.172 Accountant page, shown in the classic look */
+function openAccountantSheet__oct(){
+  if(!acctGuard()) return;
+  var op = State.settings.acctOpening;
+  var last = acctPeriods().slice(-1)[0], cat = acctVatCategory();
+  var choices = acctPeriodChoices(), cur = periodKeyOf(new Date());
+  function secTitle(t, extra){ return '<div class="section-title"><span>' + tr(t) + '</span>' + (extra || '') + '</div>'; }
+  var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
+  var html = ACCT_CSS + ACCT_CSS2 + ACCT_CSS3 +
+    '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
+    '<div class="ac-top"><img src="' + logo + '" alt="" draggable="false"><span class="ac-word">Pesa</span><span class="ac-pill">' + tr('Smarter bookkeeping') + '<br>' + tr('Stronger tomorrows') + '</span></div>' +
+    '<div class="ac-gold ac-hubonly"></div><h2 class="ac-h ac-hubonly">' + tr('Accounting') + '</h2><div class="ac-tag ac-hubonly">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div>' +
+    '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
+      '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' +
+    '<div id="acHub">' + acctTilesHtml() +
+    '<div id="acSmart"></div>' +
+    secTitle('More documents') +
+    ACCT_DOCS.map(function(d){ return '<button type="button" class="ac-doc" data-acdoc="' + d.k + '"><span class="ic">' + acctDocIcon(d) + '</span><span class="tx"><span class="nm" style="display:block;">' + tr(d.t) + '</span><span class="ds" style="display:block;">' + tr(d.d) + '</span></span></button>'; }).join('') +
+    secTitle('Filed months', '<button class="ac-link" id="acFile" type="button">' + tr('File missing months') + '</button>') +
+    '<div class="ac-help">' + tr('Each finished month is filed here automatically the first time the owner or a manager opens Pesa after month end. A filed month is never silently replaced.') + '</div>' +
+    '<div id="acList">' + acctListHtml(null) + '</div>' +
+    secTitle('Reports you made') +
+    '<div id="acRegList"></div>' +
+    '<div class="field" style="margin-top:8px;"><label>' + tr('Check a report') + '</label><div class="field-row"><div class="field"><input id="acChkNo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PL-20261001-20261031-A1B2C3"></div><button class="btn btn-accent" id="acChkGo" type="button" style="align-self:flex-start;">' + tr('Check') + '</button></div></div>' +
+    '<div id="acChkOut"></div>' +
+    secTitle('Keep your records safe') +
+    '<div class="ac-safe">' + tr('Records live on this device and sync to your other devices if Advanced Pesa Connection is on. Save a copy now and then in a safe place, for example a folder that backs up to cloud storage. A copy carries a fingerprint, so you can prove later that it has not been changed.') + '</div>' +
+    '<div class="ac-btns"><button class="btn btn-ghost" id="acVerifyAll" type="button">' + tr('Check all records now') + '</button><button class="btn btn-ghost" id="acExport" type="button">' + tr('Save a copy of all records') + '</button></div>' +
+    '<div class="field"><label>' + tr('Check a saved copy') + '</label><input id="acCopyFile" type="file" accept="application/json,.json"></div>' +
+    '<div id="acSafeOut"></div>' +
+    secTitle('Settings') +
+    '<div class="tillcard" style="padding:4px 16px;">' +
+      '<div class="ac-set"><div><div class="l">' + tr('Opening balances') + '</div><div class="s">' + tr('What the business had on the day you started recording in Pesa.') + '</div></div>' +
+        (isOwner() ? '<button class="btn btn-ghost" id="acOpen" type="button">' + tr('Change') + '</button>' : '<span class="s">' + tr('Owner only') + '</span>') + '</div>' +
+      '<div class="ac-set"><div><div class="l">' + tr('Your VAT category') + '</div><div class="s">' + tr('Check your VAT registration certificate or ITAS.') + '</div></div>' +
+        '<select id="acSetVat"><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
+    '</div>' +
+    '<div class="rep-note" style="margin-top:12px;">' + tr('Pesa does not see your bank, fixed assets, loans, payroll taxes, owner drawings or income tax. These documents support your records and your accountant. They are not audited and are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and your accountant.') + '</div>';
+  html += '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your numbers. Our focus.') + '</span></div></div>' +
+    '<div id="acDetail" style="display:none;">' +
+      '<button type="button" class="ac-back" id="acBack">&larr; ' + tr('Back to Accounting') + '</button>' +
+      '<h2 class="ac-h" id="acVTitle" style="font-size:30px;"></h2><div class="ac-gold"></div>' +
+      '<div class="ac-per" id="acPer" role="group" aria-label="' + esc(tr('Choose the period')) + '">' + choices.map(function(c){ return '<button type="button" data-acper="' + c.k + '" aria-pressed="false">' + esc(tr(c.t)) + '</button>'; }).join('') + '</div>' +
+      '<div id="acCustom" style="display:none;"><div class="field-row"><div class="field"><label>' + tr('From') + '</label><input id="acFrom" type="date" max="' + todayKey() + '" value="' + cur + '-01"></div><div class="field"><label>' + tr('To') + '</label><input id="acTo" type="date" max="' + todayKey() + '" value="' + todayKey() + '"></div><button class="btn btn-accent" id="acShow" type="button" style="align-self:flex-end;">' + tr('Show') + '</button></div></div>' +
+      '<div id="acViewPl">' +
+        '<div id="acHero"><div class="ac-hero"><div class="ac-hero-s">' + tr('Working out your figures…') + '</div></div></div>' +
+        '<div id="acBar"></div><div id="acBreak"></div><div id="acNotes"></div>' +
+        '<div class="ac-help">' + tr('Profit is your sales less the cost of what you sold and your running costs. It is not the same as cash in the bank.') + '</div>' +
+        secTitle('Make a report to keep') +
+        '<div class="ac-help">' + tr('A Profit and Loss report for the dates above. Each report gets a number and a fingerprint, and Pesa keeps a list of the reports you make so you can check them later.') + '</div>' +
+        '<div class="ac-btns"><button class="btn btn-primary" id="acPlPdf" type="button" disabled>' + tr('Save the report') + '</button><button class="btn btn-ghost" id="acPlPrint" type="button" disabled>' + tr('Print the report') + '</button></div>' +
+      '</div>' +
+      '<div id="acViewOther" style="display:none;"></div>' +
+    '</div>';
+  var ov = openSheet(html);
+  var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark');
+  var S = { G:null, B:null, status:null, per:'month', from:choices[0].from, to:choices[0].to, v:null, view:null };
+  function alive(){ return document.body.contains(ov); }
+  function $(id){ return ov.querySelector(id); }
+
+  function paintRegister(){
+    var list = acctReports().slice().reverse().slice(0, 8);
+    $('#acRegList').innerHTML = list.length ? '<div class="tillcard" style="padding:4px 14px;">' + list.map(function(e){
+      return '<div class="ac-reg"><div><b>' + esc(e.no) + '</b><div style="color:var(--text-muted);">' + esc(acctRangeText(e.from, e.to)) + '</div></div><div style="text-align:right;"><div class="num" style="color:var(--' + (e.net < 0 ? 'danger' : 'success') + ');">' + esc((e.net < 0 ? tr('Loss') : tr('Profit')) + ' ' + acctM(Math.abs(e.net))) + '</div><div style="color:var(--text-muted);">' + esc(fmtDateNice(e.issuedAt)) + '</div></div></div>';
+    }).join('') + '</div>' : '<div class="ac-help">' + tr('No reports made yet. The reports you save or print appear here.') + '</div>';
+  }
+  function paintPeriod(){
+    var from = S.from, to = S.to;
+    if(!S.G){ return; }
+    try{
+      var v = acctView(S.G, S.B, from, to), pr = acctPrevRange(from, to), pv = (S.B.first && pr.to >= S.B.first) ? acctView(S.G, S.B, pr.from, pr.to) : null;
+      S.v = v;
+      if(S.view && S.view !== 'pl') paintOther();
+      $('#acHero').innerHTML = acctHeroHtml(v, pv, pr);
+      $('#acBar').innerHTML = acctBarHtml(v);
+      $('#acBreak').innerHTML = acctBreakdownHtml(v);
+      var notes = v.checks.filter(function(c){ return c.level === 'fail' || c.level === 'warn'; });
+      $('#acNotes').innerHTML = notes.length ? '<div class="section-title" style="margin-top:12px;"><span>' + tr('Things that affect these figures') + '</span></div><div class="tillcard" style="padding:6px 14px;">' + notes.map(acctCheckHtml).join('') + '</div>' : '';
+      $('#acPlPdf').disabled = false; $('#acPlPrint').disabled = false;
+    }catch(e){
+      S.v = null; $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; $('#acBar').innerHTML = ''; $('#acBreak').innerHTML = ''; $('#acNotes').innerHTML = '';
+      $('#acPlPdf').disabled = true; $('#acPlPrint').disabled = true;
+    }
+  }
+  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', gl:'General Ledger', jr:'Journal' };
+  function paintOther(){
+    var box = $('#acViewOther'), v = S.v, k = S.view;
+    if(!S.G || !v){ box.innerHTML = '<div class="ac-help">' + tr('Working out your figures…') + '</div>'; return; }
+    var h = '';
+    if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
+    else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
+    else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
+    else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
+    box.innerHTML = h;
+    var b = box.querySelector('#acViewDl');
+    if(b) b.addEventListener('click', function(){
+      if(!acctGuard()) return;
+      var rec = acctFiledFor(v.from, v.to);
+      if(k === 'tb') (rec ? acctDownloadTb(rec) : acctDownloadTbLive(v.from, v.to));
+      else if(k === 'bs') acctDownloadBs(v, S.G);
+      else if(k === 'gl') acctDownloadGl(v.from, v.to);
+      else if(k === 'jr') acctDownloadJournal(v.from, v.to, rec);
+    });
+  }
+  function showView(k){
+    S.view = k;
+    $('#acHub').style.display = 'none'; $('#acDetail').style.display = 'block'; ov.querySelectorAll('.ac-hubonly').forEach(function(e){ e.style.display = 'none'; });
+    $('#acVTitle').textContent = tr(VIEW_TITLE[k] || '');
+    $('#acViewPl').style.display = k === 'pl' ? 'block' : 'none';
+    $('#acViewOther').style.display = k === 'pl' ? 'none' : 'block';
+    if(k !== 'pl') paintOther();
+    if(S.G) paintPeriod();
+    if(shEl) shEl.scrollTop = 0;
+  }
+  function showHub(){ S.view = null; ov.querySelectorAll('.ac-hubonly').forEach(function(e){ e.style.display = ''; }); $('#acDetail').style.display = 'none'; $('#acHub').style.display = 'block'; if(shEl) shEl.scrollTop = 0; }
+  ov.querySelectorAll('[data-actile]').forEach(function(b){ b.addEventListener('click', function(){ if(acctGuard()) showView(b.getAttribute('data-actile')); }); });
+  $('#acBack').addEventListener('click', showHub);
+  function setPer(k){
+    var c = choices.filter(function(x){ return x.k === k; })[0]; if(!c) return;
+    S.per = k;
+    ov.querySelectorAll('[data-acper]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-acper') === k ? 'true' : 'false'); });
+    $('#acCustom').style.display = k === 'custom' ? 'block' : 'none';
+    if(k !== 'custom'){ S.from = c.from; S.to = c.to; paintPeriod(); }
+  }
+  ov.querySelectorAll('[data-acper]').forEach(function(b){ b.addEventListener('click', function(){ setPer(b.getAttribute('data-acper')); }); });
+  $('#acShow').addEventListener('click', function(){
+    var f = $('#acFrom').value, t = $('#acTo').value;
+    if(!f || !t || f > t){ toast(tr('Choose a start date on or before the end date')); return; }
+    if(t > todayKey()) t = todayKey();
+    S.from = f; S.to = t; paintPeriod();
+  });
+  $('#acPlPdf').addEventListener('click', function(){ if(S.v) acctDownloadPl(S.v.from, S.v.to, 'save').then(function(){ if(alive()) paintRegister(); }); });
+  $('#acPlPrint').addEventListener('click', function(){ if(S.v) acctDownloadPl(S.v.from, S.v.to, 'print').then(function(){ if(alive()) paintRegister(); }); });
+
+  function wireList(){
+    ov.querySelectorAll('[data-acct-act]').forEach(function(el){
+      function go(){
+        var card = el.closest('[data-acct]'), rec = card && State.accountingPeriods.find(function(r){ return r.periodKey === card.getAttribute('data-acct'); });
+        if(!rec) return;
+        var a = el.getAttribute('data-acct-act');
+        if(a === 'pdf') acctDownloadPack(rec);
+        else if(a === 'csv') acctDownloadJournal(rec.from, rec.to, rec);
+        else if(a === 'tb') acctDownloadTb(rec);
+        else if(a === 'view') openAcctDetailSheet(rec, S.status && S.status[rec.periodKey]);
+      }
+      el.addEventListener('click', go);
+      if(el.getAttribute('role') === 'button') el.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+    });
+  }
+  function paintList(){ $('#acList').innerHTML = acctListHtml(S.status); wireList(); }
+  wireList(); paintRegister(); setPer('month');
+  ov.querySelectorAll('[data-acdoc]').forEach(function(b){ b.addEventListener('click', function(){ openAcctDocSheet(b.getAttribute('data-acdoc')); }); });
+  var sv = $('#acSetVat'); if(sv) sv.addEventListener('change', function(){ if(!acctGuard()) return; btSave({ vatCategory:sv.value || null }); toast(tr('Saved')); });
+
+  acctComputeStatus().then(function(r){
+    if(!alive()) return;
+    S.status = r.status; S.G = r.G; S.B = r.B;
+    var bad = Object.keys(r.status).filter(function(k){ return r.status[k].verified === false; }).length;
+    var chg = Object.keys(r.status).filter(function(k){ return r.status[k].changed; }).length;
+    var chain = acctChainCheck(acctPeriods()), cur2 = periodKeyOf(new Date());
+    var v = acctView(r.G, r.B, r.B.first || cur2 + '-01', r.B.last || todayKey());
+    var fails = v.checks.filter(function(c){ return c.level === 'fail'; }).length, warns = v.checks.filter(function(c){ return c.level === 'warn'; });
+    var lvl = (bad || fails || !chain.ok) ? 'bad' : (chg || warns.length) ? 'warn' : 'ok';
+    $('#acDot').className = 'ac-dot ' + lvl; $('#acDot').textContent = lvl === 'ok' ? '✓' : lvl === 'warn' ? '!' : '✗';
+    $('#acStatus').textContent = bad ? bad + ' ' + tr('hash mismatch') : !chain.ok ? tr('Chain between months is broken') : fails ? tr('Failed') : chg ? chg + ' ' + tr('month(s) changed since filing') : warns.length ? warns.length + ' ' + tr('to review') : tr('All passed');
+    var Sm = acctSmart(r.G, r.B, v); $('#acSmart').innerHTML = acctSmartHtml(Sm);
+    ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.addEventListener('click', function(){
+      var x = Sm.todo[+b.getAttribute('data-acsa')];
+      if(x.act === 'file') $('#acFile').click();
+      else if(x.act === 'vatcat'){ var sel = $('#acSetVat'); if(sel){ sel.scrollIntoView({ block:'center' }); sel.focus(); } }
+      else if(x.act === 'opening'){ closeModal(); openAcctOpeningSheet(); }
+      else if(x.act === 'products'){ closeModal(); setTab('stock'); }
+      else if(x.act === 'vatdone'){ var m = Object.assign({}, State.settings.vatDone || {}); m[x.ref] = todayKey(); btSave({ vatDone:m }); toast(tr('Marked as submitted')); closeModal(); openAccountantSheet(); }
+    }); });
+    paintList(); paintPeriod();
+  }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
+
+  $('#acFile').addEventListener('click', async function(){
+    if(!acctGuard()) return;
+    var b = $('#acFile'); b.disabled = true;
+    try{ var n = await acctFileMissing('manual'); toast(n ? n + ' ' + tr('month(s) filed') : tr('Every finished month already has a pack')); }catch(e){ toast(tr('Could not file the months')); }
+    b.disabled = false; closeModal(); openAccountantSheet();
+  });
+  var ob = $('#acOpen'); if(ob) ob.addEventListener('click', function(){ closeModal(); openAcctOpeningSheet(); });
+
+  function show(id, r){ $(id).innerHTML = acctResultHtml(r.kind, r.title, r.lines || []); }
+  $('#acChkGo').addEventListener('click', async function(){
+    if(!acctGuard()) return;
+    try{ show('#acChkOut', await acctCheckReport($('#acChkNo').value)); }catch(e){ show('#acChkOut', { kind:'warn', title:tr('Could not check that report'), lines:[tr('Nothing was changed.')] }); }
+  });
+  $('#acChkNo').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); $('#acChkGo').click(); } });
+  $('#acVerifyAll').addEventListener('click', async function(){
+    if(!acctGuard()) return;
+    var b = $('#acVerifyAll'); b.disabled = true;
+    try{
+      var G = await acctGather(), B = acctBuild(G), o = await acctVerifyAllData(G, B), lines = [];
+      lines.push(o.total + ' ' + tr('kept month(s) checked.'));
+      lines.push(o.hashBad.length ? tr('Months that do not match their hash') + ': ' + acctKeyList(o.hashBad) : tr('Every kept month matches its hash.'));
+      lines.push(o.chain.ok ? tr('The chain between months is intact.') : tr('The chain between months is broken at') + ': ' + acctKeyList(o.chain.breaks));
+      lines.push(o.reg.ok ? o.reg.count + ' ' + tr('report(s) in the list are intact.') : tr('Reports that do not match') + ': ' + o.reg.bad.join(', '));
+      lines.push(o.changed.length ? tr('Records changed since filing') + ': ' + acctKeyList(o.changed) : tr('No records have changed since their months were filed.'));
+      var kind = o.ok ? (o.changed.length ? 'warn' : 'ok') : 'bad';
+      show('#acSafeOut', { kind:kind, title: o.ok ? (o.changed.length ? tr('Intact, but some records changed since filing') : tr('All records are intact')) : tr('A problem was found'), lines:lines });
+      logAudit('accounts_verified', 'accounting', null, 'Checked all accounting records: ' + (o.ok ? 'intact' : 'problem found') + ', ' + o.total + ' month(s), ' + o.reg.count + ' report(s)');
+    }catch(e){ show('#acSafeOut', { kind:'warn', title:tr('Could not check the records'), lines:[tr('Nothing was changed.')] }); }
+    b.disabled = false;
+  });
+  $('#acExport').addEventListener('click', async function(){
+    if(!acctGuard()) return;
+    var b = $('#acExport'); b.disabled = true;
+    try{
+      var r = await acctExportRecords();
+      if(r) show('#acSafeOut', { kind: r.chain.ok ? 'ok' : 'bad', title: tr('Copy saved'), lines:[r.months + ' ' + tr('kept month(s) and') + ' ' + r.reports + ' ' + tr('report(s) saved.'), tr('File fingerprint') + ': ' + r.fileHash, tr('Write the fingerprint down or keep it with the file. Anyone can later check the file here to see that it has not been changed.')] });
+    }catch(e){ show('#acSafeOut', { kind:'warn', title:tr('Could not save the copy'), lines:[tr('Nothing was changed.')] }); }
+    b.disabled = false;
+  });
+  $('#acCopyFile').addEventListener('change', async function(){
+    if(!acctGuard()) return;
+    var f = this.files && this.files[0];
+    try{ show('#acSafeOut', await acctCheckCopy(f)); }catch(e){ show('#acSafeOut', { kind:'warn', title:tr('Could not read that file'), lines:[tr('Nothing was changed.')] }); }
+    this.value = '';
+  });
+}
 function openAccountantSheet(){
+  if(typeof pesaClassic === 'function' && pesaClassic()) return openAccountantSheet__oct.apply(this, arguments);
   if(!acctGuard()) return;
   var op = State.settings.acctOpening;
   var last = acctPeriods().slice(-1)[0], cat = acctVatCategory();
@@ -19058,7 +19282,83 @@ function vsIcon(k){
     net:'<svg viewBox="0 0 24 24" width="22" height="22" ' + st + '><path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M4 7l11-3v3"/><circle cx="17" cy="14" r="2.4" fill="#2BD4A0" stroke="none"/></svg>'
   })[k];
 }
+function openVatSummarySheet__oct(){
+  var rate = taxRateAt(todayKey()).rate;
+  var now = new Date();
+  var defFrom = todayKey(new Date(now.getFullYear(), now.getMonth(), 1));
+  var defTo = todayKey(now);
+  var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
+  var dlSvg = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#F2C25A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
+  var html = VS_CSS + '<div class="vs-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
+    '<div class="vs-top"><img src="' + logo + '" alt="" draggable="false"><div><div class="vs-word">Pesa</div><div class="vs-tag">' + tr('Your Mula, Your Pride') + '</div></div></div>' +
+    '<div class="vs-card">' +
+    '<div class="vs-head"><span class="vs-pct"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#F2C25A" stroke-width="2.6" stroke-linecap="round"><path d="M18 5L6 19"/><circle cx="7.5" cy="7.5" r="2.4"/><circle cx="16.5" cy="16.5" r="2.4"/></svg></span><h2>NamRA VAT summary</h2></div>' +
+    '<div class="vs-info"><span class="ic"><svg viewBox="0 0 48 48" width="44" height="44"><rect x="9" y="5" width="26" height="36" rx="5" fill="rgba(255,255,255,.1)" stroke="#7CF0C4" stroke-width="2"/><path d="M15 15h14M15 21h14" stroke="#7CF0C4" stroke-width="2.2" stroke-linecap="round"/><text x="22" y="34" text-anchor="middle" font-size="10" font-weight="800" fill="#EAFBF3" font-family="Arial,sans-serif">VAT</text><circle cx="35" cy="35" r="9" fill="#2BD4A0"/><path d="M31 35l3 3 6-6" stroke="#F2C25A" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+      '<div>' + tr('Pesa-generated working figures. Output VAT follows each sale’s own tax rule (category and the rate in force that day). Input VAT is only what you entered from supplier tax invoices.') + '<small>' + esc(tr(TAX_DISCLAIMER)) + '</small></div></div>' +
+    (taxRegisteredOn(todayKey()) ? '' : '<div class="vs-warn"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#F2C25A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span>' + tr('This business is not set as VAT registered, so no VAT is charged or reported. Change this in Settings, Tax settings.') + '</span></div>') +
+    '<div class="field"><label>' + tr('Standard VAT rate today (%), change it in Tax settings') + '</label><div class="vs-rate"><input id="vatRate" type="number" value="' + rate + '" readonly><i>%</i></div></div>' +
+    '<div class="field-row"><div class="field"><label>From</label><input id="vatFrom" type="date" value="' + defFrom + '"></div><div class="field"><label>To</label><input id="vatTo" type="date" value="' + defTo + '"></div></div>' +
+    '<div id="vatResult"></div>' +
+    '<button class="vs-dl" id="vatDownloadBtn" type="button">' + dlSvg + '<span class="t">Download VAT summary</span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>' +
+    '</div>';
+  var ov = openSheet(html);
+  var vsEl = ov.querySelector('.sheet'); if(vsEl) vsEl.classList.add('vs-dark');
+  function compute(){
+    var r = rate;
+    var from = ov.querySelector('#vatFrom').value, to = ov.querySelector('#vatTo').value;
+    var fromD = from ? new Date(from+'T00:00:00') : new Date(0);
+    var toD = to ? new Date(to+'T23:59:59') : new Date();
+    var sales = State.sales.filter(function(s){ var d=new Date(s.createdAt); return d>=fromD && d<=toD; });
+    var expenses = State.expenses.filter(function(e){ var d=new Date(e.createdAt); return d>=fromD && d<=toD; });
+    var salesTotal = mSum(sales, function(x){ return x.total; });
+    var expTotal = mSum(expenses, function(x){ return x.amount; });
+    var tp = taxPeriod(sales);
+    var outputVat = tp.vat;
+    var inputVat = taxInputVat(expenses);
+    var net = mRound2(outputVat - inputVat);
+    return { r:r, from:from, to:to, salesTotal:salesTotal, expTotal:expTotal, outputVat:outputVat, inputVat:inputVat, net:net };
+  }
+  function renderResult(){
+    var c = compute();
+    function row(ic, l, v, cls){ return '<div class="vs-row' + (cls ? ' ' + cls : '') + '"><span class="ic">' + vsIcon(ic) + '</span><span class="l">' + l + '</span><span class="v num">' + fmtMoney(v) + '</span></div>'; }
+    ov.querySelector('#vatResult').innerHTML = '<div class="vs-res">' +
+      row('sales', 'Total sales (incl. VAT)', c.salesTotal) + row('out', 'Output VAT', c.outputVat) + row('exp', 'Total expenses (incl. VAT)', c.expTotal) + row('inp', 'Input VAT', c.inputVat) +
+      row('net', 'Net VAT ' + (c.net >= 0 ? 'payable' : 'refundable'), Math.abs(c.net), 'net') + '</div>';
+  }
+  renderResult();
+  ov.querySelector('#vatRate').addEventListener('input', renderResult);
+  ov.querySelector('#vatFrom').addEventListener('change', renderResult);
+  ov.querySelector('#vatTo').addEventListener('change', renderResult);
+  ov.querySelector('#vatDownloadBtn').addEventListener('click', async function(){
+    var c = compute();
+    var btn = ov.querySelector('#vatDownloadBtn');
+    btn.disabled = true; var old = btn.innerHTML; var lbl = btn.querySelector('.t'); if(lbl) lbl.textContent = 'Preparing…';
+    var ready = await ensureJsPDF();
+    if(!ready){ btn.disabled=false; btn.innerHTML=old; toast('Couldn’t load the PDF engine, check your connection and try again'); return; }
+    var JsPDFCtor = getJsPDF();
+    // mm units (not pt) so this can share drawDocHeader() with the
+    // invoice/receipt/report PDFs, that's what puts the shop's logo (or
+    // the default Pesa mark) at the top of this document too.
+    var doc = newPdfDoc(JsPDFCtor, { unit:'mm', format:'a4' });
+    var head = drawDocHeader(doc), pal = head.pal, margin = head.margin, contentW = head.contentW, y = head.y;
+    y = pdTitle(doc, pal, margin, y, 'NamRA VAT summary');
+    y += pdStrip(doc, pal, margin, y, contentW, 'Summary details', [['Business', State.settings.shopName || 'Pesa'], ['VAT number', (State.company && State.company.vatNumber) || ''], ['Period', (c.from||'n/a')+' to '+(c.to||'n/a')], ['VAT rate', c.r+'%'], ['Generated', fmtDateNice(new Date())]]) + 8;
+    y = pdfTable(doc, { x:margin, y:y, width:contentW, columns:[{label:'Item', width:contentW-54}, {label:'Amount', width:54, align:'right'}], rows:[
+      [tr('Total sales (incl. VAT)'), fmtMoney(c.salesTotal)],
+      [tr('Output VAT'), fmtMoney(c.outputVat)],
+      [tr('Total expenses (incl. VAT)'), fmtMoney(c.expTotal)],
+      [tr('Input VAT'), fmtMoney(c.inputVat)]
+    ] }) + 6;
+    y += pdTotalBar(doc, pal, margin, y, contentW, c.net>=0 ? 'Net VAT payable' : 'Net VAT refundable', fmtMoney(Math.abs(c.net)), 13) + 8;
+    pdNotesCard(doc, pal, margin, y, contentW, 'Note', tr('This is a working summary generated from your recorded sales and expenses. Please confirm figures and filing requirements with NamRA.'), 24);
+    saveGeneratedPdf(doc, 'namra-vat-summary-'+(c.from||'')+'_to_'+(c.to||'')+'.pdf').then(function(ok){
+      btn.disabled=false; btn.innerHTML=old;
+      if(ok) toast('VAT summary downloaded');
+    });
+  });
+}
 function openVatSummarySheet(){
+  if(pesaClassic()) return openVatSummarySheet__oct.apply(this, arguments);
   var rate = taxRateAt(todayKey()).rate;
   var now = new Date();
   var defFrom = todayKey(new Date(now.getFullYear(), now.getMonth(), 1));
@@ -19990,7 +20290,46 @@ function lessonsForRole(){
     return l.who === 'all' || (l.who === 'manager' && isManagerOrOwner()) || (l.who === 'owner' && isOwner());
   });
 }
+function openTrainingSheet__oct(){
+  _trainState.chain = false;
+  var list = lessonsForRole();
+  var done = trainDoneMap();
+  var totalSlides = list.reduce(function(n, l){ return n + l.slides.length; }, 0);
+  var html = '<div class="sheet-head"><h2>'+ICONS.book+'<span style="margin-left:8px;">'+tr('Training')+'</span></h2></div>' +
+    '<div class="banner">'+tr('Step by step lessons on every part of the app. Pick a topic and read at your own pace.')+'</div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block" id="trCourses" type="button" style="padding:16px;">'+ICONS.book+'<span style="margin-left:8px;">'+tr('Real practical training')+'<br><span style="font-size:12px;font-weight:500;opacity:.9;">'+tr('Theory and practical')+'</span></span></button></div>' +
+    '<div class="section-title">'+tr('App lessons')+'</div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="trSearch" type="button">'+ICONS.search+'<span style="margin-left:8px;">'+tr('Search help')+'</span></button></div>' +
+    (list.length ? '<div class="actions"><button class="btn btn-primary btn-block" id="trPdf" type="button">'+ICONS.fileup+'<span style="margin-left:8px;">'+tr('Download the full training manual (PDF)')+' ('+list.length+' · '+totalSlides+' '+tr('slides')+')</span></button></div>' : '') +
+    '<div class="rowlist" style="margin-top:12px;">' +
+    list.map(function(l, i){
+      var n = l.slides.length;
+      var badge = l.who === 'owner' ? tr('Owner') : (l.who === 'manager' ? tr('Owner / Manager') : '');
+      return '<div class="row" data-lesson="'+l.id+'"><div class="ico" style="width:40px;height:40px;border-radius:11px;background:var(--surface-2);color:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+(ICONS[l.icon]||ICONS.book)+'</div>' +
+        '<div class="main"><div class="title">'+(i+1)+'. '+esc(tr(l.title))+'</div><div class="sub">'+n+' '+tr('slides')+(badge ? ' · '+esc(badge) : '')+'</div></div>' +
+        (done[l.id] ? '<div class="trail" style="color:var(--success);">'+ICONS.check+'</div>' : '') + '</div>';
+    }).join('') +
+    '</div>';
+  var ov = openSheet(html);
+  ov.querySelectorAll('[data-lesson]').forEach(function(el){
+    el.addEventListener('click', function(){ openLessonSlideshow(el.getAttribute('data-lesson')); });
+  });
+  var tcs = ov.querySelector('#trCourses'); if(tcs) tcs.addEventListener('click', function(){ closeModal(); openCoursesSheet(); });
+  var tsr = ov.querySelector('#trSearch'); if(tsr) tsr.addEventListener('click', function(){ closeModal(); openHelpSearchSheet(); });
+  var tp = ov.querySelector('#trPdf'); if(tp) tp.addEventListener('click', async function(){
+    var old = tp.innerHTML; tp.disabled = true; tp.textContent = tr('Preparing…');
+    var ready = await ensureJsPDF();
+    if(!ready){ tp.disabled = false; tp.innerHTML = old; toast(tr('Couldn’t load the PDF engine, check your connection and try again')); return; }
+    var built;
+    try{ built = generateTrainingPdf(); }catch(e){ tp.disabled = false; tp.innerHTML = old; toast(tr('The training manual could not be built. Please try again.')); return; }
+    saveGeneratedPdf(built.doc, 'pesa-training-manual.pdf').then(function(ok){
+      tp.disabled = false; tp.innerHTML = old;
+      if(ok){ logAudit('create', 'training_manual', built.verification.id, 'Training manual PDF generated: '+built.verification.id, new Date(built.verification.isoTimestamp)); toast(tr('Training manual downloaded')); }
+    });
+  });
+}
 function openTrainingSheet(){
+  if(pesaClassic()) return openTrainingSheet__oct.apply(this, arguments);
   _trainState.chain = false;
   var list = lessonsForRole();
   var done = trainDoneMap();
@@ -20949,7 +21288,23 @@ function rcStockMovement(base){
 /* ---------- main page ---------- */
 function rcTodayTotal(){ var k = todayKey(new Date()); return State.sales.reduce(function(a, x){ return todayKey(new Date(x.createdAt)) === k ? a + (Number(x.total) || 0) : a; }, 0); }
 function rcClockNow(){ var d = new Date(); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function renderReconcilePage__oct(){
+  var tab = State.rcTab || 'overview';
+  var html = '<div class="segbtns rc-tabs" id="rcTabs">' + RC_TABS.map(function(t){ return '<button class="segbtn'+(tab===t[0]?' active':'')+'" data-rctab="'+t[0]+'" type="button">'+esc(tr(t[1]))+'</button>'; }).join('') + '</div>';
+  if(tab === 'overview' || tab === 'sales' || tab === 'expenses'){
+    var r = rcRange();
+    html += '<div class="rc-period"><label>From<input type="date" id="rcFrom" value="'+r.f+'"></label><label>To<input type="date" id="rcTo" value="'+r.t+'"></label>' +
+      '<button class="btn btn-ghost" type="button" data-rcquick="today">Today</button><button class="btn btn-ghost" type="button" data-rcquick="week">This week</button><button class="btn btn-ghost" type="button" data-rcquick="month">This month</button></div>';
+  }
+  if(tab === 'overview') html += rcOverviewHtml();
+  else if(tab === 'supplier') html += rcSupplierHtml();
+  else if(tab === 'stock') html += rcStockHtml();
+  else if(tab === 'sales') html += rcSalesHtml();
+  else if(tab === 'expenses') html += rcExpensesHtml();
+  return html;
+}
 function renderReconcilePage(){
+  if(pesaClassic()) return renderReconcilePage__oct.apply(this, arguments);
   var tab = State.rcTab || 'overview';
   var html = '<div class="rc-hero"><img class="rc-badge" src="assets/rx-p.webp" width="60" height="60" alt=""><div class="rc-ht"><h2>' + esc('Pesa Namibia') + '</h2><div class="rc-sub">' + esc('Your Mula, Your Pride.') + '</div></div><div class="rx-today"><div><small>'+esc(tr('Today'))+'</small><b class="num">'+fmtMoney(rcTodayTotal())+'</b></div><div class="rx-clock"><small>'+esc(fmtDateNice(new Date()))+'</small><b>'+rcClockNow()+'</b></div></div><img class="rc-art" src="assets/rx-coins.webp" alt="" draggable="false"></div>' +
     '<div class="segbtns rc-tabs" id="rcTabs">' + RC_TABS.map(function(t){ return '<button class="segbtn'+(tab===t[0]?' active':'')+'" data-rctab="'+t[0]+'" type="button">'+esc(tr(t[1]))+'</button>'; }).join('') + '</div>';
@@ -21007,7 +21362,35 @@ function rcExpensesData(r){
   return { list:list, total:total, done:done.length, doneTotal:doneTotal, open:list.length - done.length, openTotal:r2(total - doneTotal), noRef:noRef.length, byFrom:byFrom, cashExp:cashExp, payouts:payouts };
 }
 
+function rcOverviewHtml__oct(){
+  var r = rcRange();
+  var html = '';
+  // suppliers
+  var supBad = 0, supOwed = 0;
+  State.suppliers.forEach(function(s){ var d = rcSupplierData(s.id); supOwed += d.owed; if(!rcSupplierOk(d)) supBad++; });
+  // stock
+  var base = rcBaseline(), mv = base ? rcStockMovement(base) : null, cur = stockTotals();
+  // sales
+  var days = rcSalesData(r), tillVar = 0, cardVar = 0, salesTot = 0;
+  days.forEach(function(d){ tillVar += d.tillVar; cardVar += d.cardVar; salesTot += d.total; });
+  var rec = rcReceiptsData(r);
+  var ex = rcExpensesData(r);
+  function tile(tabKey, title, chip, lines){
+    return '<div class="tillcard rc-tile" data-rctab="'+tabKey+'" role="button" tabindex="0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><strong>'+esc(title)+'</strong>'+chip+'</div>' + lines + '</div>';
+  }
+  html += tile('supplier', 'Suppliers', State.suppliers.length ? rcStatusChip(supBad === 0, 'All matched', supBad+' to check') : '<span class="chip">No suppliers</span>',
+    rcRow('Suppliers', String(State.suppliers.length)) + rcRow('Owed to suppliers (billed − paid)', fmtMoney(supOwed)));
+  html += tile('stock', 'Stock variance', !base ? '<span class="chip low">Not started</span>' : rcStatusChip(Math.abs(mv.v.c) < 0.01 && Math.abs(mv.v.q) < 0.0005, 'No variance', 'Variance found'),
+    rcRow('Stock on hand (at cost)', fmtMoney(cur.cost)) + rcRow('Stock on hand (at selling price)', fmtMoney(cur.retail)) + (base ? rcRow('Variance vs expected (at cost)', '<span class="'+varCls(mv.v.c)+'">'+sgnMoney(mv.v.c)+'</span>') : rcRow('Tracking', 'Tap to start')));
+  html += tile('sales', 'Sales & cash', rcStatusChip(Math.abs(tillVar) < 0.01 && Math.abs(cardVar) < 0.01 && rec.without === 0, 'Balanced', 'Needs attention'),
+    rcRow('Sales in period', fmtMoney(salesTot)) + rcRow('Till cash variance', '<span class="'+varCls(tillVar)+'">'+sgnMoney(tillVar)+'</span>') + rcRow('Card batch variance', '<span class="'+varCls(cardVar)+'">'+sgnMoney(cardVar)+'</span>') + rcRow('Sales with no receipt saved', rec.without + ' ('+fmtMoney(rec.withoutTotal)+')'));
+  html += tile('expenses', 'Expenses', rcStatusChip(ex.open === 0, 'All reconciled', ex.open+' to match'),
+    rcRow('Expenses in period', fmtMoney(ex.total)) + rcRow('Reconciled', ex.done+' of '+ex.list.length) + rcRow('Cash drawer expenses vs till payouts', '<span class="'+varCls(ex.payouts-ex.cashExp)+'">'+sgnMoney(ex.payouts - ex.cashExp)+'</span>'));
+  html += '<div class="actions"><button class="btn btn-ghost btn-block" id="rcEodBtn" type="button">End of day check (cash, card, wallets)</button></div>';
+  return html;
+}
 function rcOverviewHtml(){
+  if(pesaClassic()) return rcOverviewHtml__oct.apply(this, arguments);
   var r = rcRange();
   var html = '';
   // suppliers
@@ -21150,7 +21533,31 @@ function rcCheckRow(label, v, has, none, icon){
   var chip = !has ? '<span class="rc-chip rc-na">'+esc(tr(none || 'Not checked'))+'</span>' : Math.abs(v) < 0.01 ? '<span class="rc-chip rc-ok">'+esc(tr('Matches'))+'</span>' : (v < 0 ? '<span class="rc-chip rc-bad">'+esc(tr('Short'))+' '+fmtMoney(-v)+'</span>' : '<span class="rc-chip rc-over">'+esc(tr('Over'))+' '+fmtMoney(v)+'</span>');
   return '<div class="tillrow">'+(icon ? '<img class="rx-i" src="assets/'+icon+'.webp" alt="">' : '')+'<span class="l">'+esc(tr(label))+'</span><span class="v">'+chip+'</span></div>';
 }
+function rcSalesHtml__oct(){
+  var r = rcRange(), days = rcSalesData(r), rec = rcReceiptsData(r);
+  var tot = days.reduce(function(a,d){ ['cash','card','wallet','credit','total','tillVar','cardVar','eodDiff','n'].forEach(function(k){ a[k] += d[k]||0; }); return a; }, { cash:0, card:0, wallet:0, credit:0, total:0, tillVar:0, cardVar:0, eodDiff:0, n:0 });
+  var html = '<div class="tillcard">' + rcRow('Sales recorded ('+tot.n.toLocaleString()+')', fmtMoney(tot.total), 'grand') +
+    rcRow('Cash', fmtMoney(tot.cash)) + rcRow('Card', fmtMoney(tot.card)) + rcRow('Mobile wallet', fmtMoney(tot.wallet)) + rcRow('Credit (no cash yet)', fmtMoney(tot.credit)) +
+    rcRow('Till cash variance (counted − expected)', '<span class="'+varCls(tot.tillVar)+'">'+sgnMoney(tot.tillVar)+'</span>') +
+    rcRow('Card batch variance (terminal − Pesa)', '<span class="'+varCls(tot.cardVar)+'">'+sgnMoney(tot.cardVar)+'</span>') +
+    rcRow('End of day check differences', '<span class="'+varCls(tot.eodDiff)+'">'+sgnMoney(tot.eodDiff)+'</span>') + '</div>';
+  html += '<div class="section-title">Receipts and invoices against sales</div><div class="tillcard">' +
+    rcRow('Sales in period', rec.sales.toLocaleString()+' · '+fmtMoney(rec.salesTotal)) +
+    rcRow('With a saved receipt or invoice', rec.withDoc.toLocaleString()+' · '+fmtMoney(rec.docsTotal)) +
+    rcRow('Without a saved receipt', rec.without.toLocaleString()+' · '+fmtMoney(rec.withoutTotal), rec.without ? 'grand' : '') +
+    rcRow('All receipts and invoices issued in period', rec.docs.toLocaleString()+' · '+fmtMoney(rec.docsAll)) + '</div>' +
+    '<div class="banner" style="display:block;">A receipt is saved when you download, print or send it. Sales without one are normal if the customer did not want a receipt.</div>';
+  html += '<div class="section-title">By day (tap a day to count what you hold)</div>';
+  html += days.length ? rcTable(['Day','Sales','Cash','Card','Wallet','Till var.','Card var.','Status'], days.slice(0, 92).map(function(d){
+    var ok = Math.abs(d.tillVar) < 0.01 && Math.abs(d.cardVar) < 0.01 && Math.abs(d.eodDiff) < 0.01;
+    return { cells:[esc(fmtDateNice(d.day+'T00:00:00')), fmtMoney(d.total), fmtMoney(d.cash), fmtMoney(d.card), fmtMoney(d.wallet),
+      d.tills ? '<span class="'+varCls(d.tillVar)+'">'+sgnMoney(d.tillVar)+'</span>' : 'n/a', d.batches ? '<span class="'+varCls(d.cardVar)+'">'+sgnMoney(d.cardVar)+'</span>' : 'n/a',
+      rcStatusChip(ok && (d.tills || d.eod || d.batches), 'Checked', (d.tills||d.eod||d.batches) ? 'Variance' : 'Not checked')], _attr:' data-rcday="'+d.day+'" class="clickable"' };
+  })) : '<div class="empty"><div class="t">No sales in this period</div></div>';
+  return html;
+}
 function rcSalesHtml(){
+  if(pesaClassic()) return rcSalesHtml__oct.apply(this, arguments);
   var r = rcRange(), days = rcSalesData(r), rec = rcReceiptsData(r);
   var tot = days.reduce(function(a,d){ ['cash','card','wallet','credit','voucher','total','tillVar','cardVar','eodDiff','n','tills','batches','eod'].forEach(function(k){ a[k] += d[k]||0; }); return a; }, { cash:0, card:0, wallet:0, credit:0, voucher:0, total:0, tillVar:0, cardVar:0, eodDiff:0, n:0, tills:0, batches:0, eod:0 });
   var bad = days.filter(function(d){ return Math.abs(d.tillVar) >= 0.01 || Math.abs(d.cardVar) >= 0.01 || Math.abs(d.eodDiff) >= 0.01; }), checked = days.filter(function(d){ return d.tills || d.batches || d.eod; });
@@ -21352,7 +21759,22 @@ function openSupplierStatementSheet(supId){
 
 /* ---------- stock take ---------- */
 var TK = null;   // the stock take being counted: { id, counts:{productId:counted}, search, limit, saveT }
+function openStockTakeStartSheet__oct(){
+  var open = State.stockTakes.filter(function(t){ return t.status === 'open'; });
+  var html = '<div class="sheet-head"><h2>Stock take</h2></div>' +
+    '<div class="banner" style="display:block;">Count what is physically on the shelf and enter it. Pesa compares it with the stock list, shows the variance in <b>units</b>, <b>cost</b> and <b>cash value</b>, and (when you post it) corrects the stock list. Products you do not count are left as they are.</div>' +
+    (open.length ? '<div class="section-title">Continue</div><div class="rowlist">' + open.map(function(t){ return '<div class="row" data-tkopen="'+t.id+'"><div class="main"><div class="title">'+esc(t.name)+'</div><div class="sub">'+Object.keys(t.counts||{}).length.toLocaleString()+' counted · started '+esc(fmtDateTime(t.createdAt))+'</div></div></div>'; }).join('') + '</div>' : '') +
+    '<div class="field"><label>Name for this stock take</label><input id="tkName" value="Stock take '+esc(fmtDateNice(new Date()))+'"></div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block" id="tkNew" type="button">Start new stock take</button></div>';
+  var ov = openSheet(html, {center:true});
+  ov.querySelectorAll('[data-tkopen]').forEach(function(el){ el.addEventListener('click', function(){ closeModal(); openStockTakeSheet(el.getAttribute('data-tkopen')); }); });
+  ov.querySelector('#tkNew').addEventListener('click', function(){
+    var ref = refs.stockTakes.doc();
+    ref.set({ name:ov.querySelector('#tkName').value.trim() || 'Stock take', status:'open', counts:{}, createdAt:new Date().toISOString(), createdBy:State.session ? State.session.name : '' }).then(function(){ closeModal(); openStockTakeSheet(ref.id); });
+  });
+}
 function openStockTakeStartSheet(){
+  if(pesaClassic()) return openStockTakeStartSheet__oct.apply(this, arguments);
   var open = State.stockTakes.filter(function(t){ return t.status === 'open'; });
   var html = '<div class="sheet-head st-head"><span class="st-hico"><img src="assets/sk-box.webp" alt="" width="64" height="64"></span><div class="st-htxt"><h2>Stock <b>take</b></h2><div class="st-sub">'+tr('Count, verify and manage your stock with ease')+'</div></div><img class="st-logo" src="assets/st-logo.webp" alt="" width="56" height="56"></div>' +
     '<div class="sk-info"><img src="assets/sk-info.webp" alt="" width="40" height="36"><span>Count what is physically on the shelf and enter it. Pesa compares it with the stock list, shows the variance in units, cost and cash value, and (when you post it) corrects the stock list. Products you do not count are left as they are.</span></div>' +
@@ -21567,7 +21989,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.507';
+var APP_VERSION = '2026.10.508';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21885,6 +22307,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.508', items:[
+    'Classic look restores more October pages: VAT summary, Training, Stock take, Reconcile and the Accounting page, with the December banners and tile art switched off'
+  ] },
   { v:'2026.10.507', items:[
     'Classic look restores the October Invoices page (compact search, no refresh button or coin icons) and switches off the December layout styles for invoices, team, stock, expenses and reports'
   ] },
