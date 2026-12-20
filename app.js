@@ -15941,6 +15941,15 @@ function updateHeader(){
 function updateAiDock(){
   var b = document.getElementById('aiDock'); if(!b) return;
   if(!b._w){ b._w = 1; b.addEventListener('click', function(){ openAgentSheet(); }); }
+  if(!b._bz){ b._bz = 1;   /* the button wears Blaze's face and the name Blaze AI Assistant (owner, 2026-12-20) */
+    try{
+      var face = agentArtSvg().replace('class="ag-art" viewBox="0 0 820 516" preserveAspectRatio="xMidYMax slice"', 'viewBox="250 40 440 440" preserveAspectRatio="xMidYMid slice" width="28" height="28" style="flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid rgba(242,181,41,.8);background:#03231C;display:block;"');
+      if(face.indexOf('<svg') === 0 && face.indexOf('width="28"') > -1){
+        b.innerHTML = face + '<span>' + esc(tr('Blaze AI Assistant')) + '</span>';
+        b.setAttribute('aria-label', tr('Blaze AI Assistant'));
+      }
+    }catch(e){}
+  }
   var show = false;
   try{ show = !!(State.session && isManagerOrOwner() && !isRestricted()); }catch(e){}
   b.hidden = !show;
@@ -21102,7 +21111,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.440';
+var APP_VERSION = '2026.10.441';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21420,6 +21429,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.441', items:[
+    'The assistant button at the bottom of the screen now shows Blaze\'s face and is named Blaze AI Assistant.'
+  ] },
   { v:'2026.10.440', items:[
     'Fixed dates: every date box shows the date in words under it, for example Sunday 20 December 2026, so the day and month cannot be mixed up',
     'The invoice date is today and locked. Tap Change date to use another day',
