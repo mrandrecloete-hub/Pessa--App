@@ -68,6 +68,7 @@ function dfLine(el){
 }
 function dfEnhance(el){
   if(!el || el.type !== 'date' || el._dfWords) return;
+  if(el.hasAttribute('data-df-skip')) return;   /* a page that draws its own date in words (the NamRA VAT summary) */
   if(DF.seen){ if(DF.seen.has(el)) return; DF.seen.add(el); }
   var w = document.createElement('div'); w.className = 'df-words'; w.setAttribute('aria-live', 'polite');
   w.style.cssText = 'font-size:12px;margin-top:3px;line-height:1.35;opacity:.92;';

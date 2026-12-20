@@ -18733,6 +18733,28 @@ var VS_CSS = '<style>' +
   '.vs-row.net{font-weight:800;}.vs-row.net .l{font-weight:800;}.vs-row.net .v{color:#F2C25A;font-size:17px;}' +
   '.vs-dl{display:flex;align-items:center;gap:12px;width:100%;border:2px solid #F2C25A;border-radius:999px;background:linear-gradient(180deg,#0B6B50,#043A2B);color:#fff;font:inherit;font-size:17px;font-weight:800;padding:14px 18px;cursor:pointer;box-shadow:0 10px 20px -10px rgba(0,0,0,.6);}.vs-dl .t{flex:1;text-align:center;}.vs-dl:disabled{opacity:.7;}' +
   '</style>';
+var VS2_CSS = '<style>' +
+  '.sheet.vs-dark{container-type:inline-size;padding-top:0;background:radial-gradient(45% 10% at 100% 100%,rgba(242,194,40,.55) 0%,rgba(242,194,40,0) 100%),radial-gradient(70% 22% at 0% 98%,rgba(0,140,45,.45) 0%,rgba(0,140,45,0) 100%),linear-gradient(180deg,#00421C 0%,#013A16 30%,#00200A 62%,#00140A 100%);}' +
+  '.sheet.vs-dark>.sheet-handle{position:absolute;top:6px;left:50%;transform:translateX(-50%);margin:0;z-index:4;}' +
+  '.vs2-head{position:relative;margin:0 -14px;line-height:0;}.vs2-head img{display:block;width:100%;height:auto;}' +
+  '.vs2-back{position:absolute;left:4.6%;top:5.2%;width:17.6%;height:17%;border:0;border-radius:999px;background:transparent;cursor:pointer;padding:0;}.vs2-back:focus-visible{outline:2px solid #F5CD1E;outline-offset:2px;}' +
+  '.vs-card.vs2{background:none;border:0;box-shadow:none;padding:0;border-radius:0;}' +
+  '.vs2-info{display:grid;grid-template-columns:27% 1fr;column-gap:3.5%;align-items:start;margin:.6cqw 0 2cqw;padding:3cqw 4.6cqw 3cqw 5.4cqw;border-radius:4cqw;border:2px solid #2FD87A;background:linear-gradient(160deg,rgba(46,205,110,.38) 0%,rgba(4,92,40,.62) 45%,rgba(2,52,22,.85) 100%);box-shadow:0 0 16px rgba(47,216,122,.35),inset 0 1px 0 rgba(255,255,255,.35);color:#F3FFF7;font-size:clamp(12px,2.85cqw,15.5px);line-height:1.38;}' +
+  '.vs2-info p{margin:0;grid-column:2;}.vs2-ico{grid-column:1;grid-row:1;width:100%;height:auto;border-radius:3cqw;}' +
+  '.vs2-line{grid-column:1 / -1;display:block;height:2px;margin:3.4cqw 0 3cqw;background:linear-gradient(90deg,rgba(242,194,40,0),#F5CD1E 35%,rgba(110,230,150,.6) 70%,rgba(242,194,40,0));box-shadow:0 0 8px rgba(245,205,30,.6);}' +
+  '.vs2-info .p2{grid-row:3;}' +
+  '.vs2-warn{display:flex;align-items:center;gap:3.6cqw;margin:0 0 2.4cqw;padding:3cqw 4cqw 3cqw 4.4cqw;border-radius:4cqw;border:2px solid #E8C21C;background:linear-gradient(180deg,#8A7200 0%,#5C4B00 38%,#342900 100%);box-shadow:0 0 18px rgba(232,194,28,.45),inset 0 1px 0 rgba(255,240,150,.5);color:#FFFDF2;font-weight:700;font-size:clamp(12.5px,3.05cqw,17px);line-height:1.36;}' +
+  '.vs2-warn svg{flex:none;width:clamp(42px,10.6cqw,62px);height:auto;}.vs2-warn b.gold{color:#F8D21E;font-weight:800;}' +
+  '.vs2-lbl{display:block;margin:0 1.2cqw 1.6cqw;color:#F6FFF9;font-weight:600;font-size:clamp(12.5px,3.05cqw,17px);}.vs2-lbl b.grn{color:#3BEA7E;font-weight:700;}' +
+  '.vs2-rate{position:relative;margin:0 0 3.4cqw;}.vs-card.vs2 .vs2-rate input{width:100%;box-sizing:border-box;height:clamp(50px,10cqw,62px);padding:0 16cqw 0 5cqw;border-radius:999px;border:2px solid #35E07F;background:linear-gradient(180deg,#07401C 0%,#022A10 100%);box-shadow:0 0 16px rgba(53,224,127,.4),inset 0 1px 0 rgba(255,255,255,.18);color:#fff;font:inherit;font-weight:800;font-size:clamp(19px,4.3cqw,25px);color-scheme:dark;-moz-appearance:textfield;}' +
+  '.vs2-rate input::-webkit-inner-spin-button,.vs2-rate input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}' +
+  '.vs2-rate i{position:absolute;right:1.6cqw;top:50%;transform:translateY(-50%);width:clamp(38px,8.2cqw,48px);height:clamp(38px,8.2cqw,48px);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#22B85E,#05652C);border:2px solid #4AF091;color:#fff;font-style:normal;font-weight:800;font-size:clamp(18px,4.3cqw,24px);box-shadow:0 0 10px rgba(74,240,145,.45);}' +
+  '.vs2-dates{display:flex;align-items:center;margin:0 .4cqw 3cqw;padding:2.6cqw 0;border-radius:4cqw;border:1.5px solid rgba(60,200,110,.5);background:linear-gradient(180deg,rgba(3,40,16,.9),rgba(0,22,8,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.12);}' +
+  '.vs2-dates .sep{flex:none;width:2px;align-self:stretch;margin:1.4cqw 0;background:#2BBF63;}' +
+  '.vs2-dt{position:relative;flex:1;display:flex;align-items:center;gap:3.4cqw;padding:0 3.6cqw 0 4cqw;cursor:pointer;min-width:0;}.vs2-dt .ic svg{display:block;width:clamp(28px,5.4cqw,36px);height:auto;}' +
+  '.vs2-dt .tx{display:flex;flex-direction:column;min-width:0;}.vs2-dt .lb{color:#F2FFF7;font-weight:600;font-size:clamp(11.5px,2.6cqw,14.5px);}.vs2-dt .dv{color:#fff;font-weight:800;font-size:clamp(14px,3.6cqw,20px);white-space:nowrap;}' +
+  '.vs-card.vs2 .vs2-dt input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;margin:0;padding:0;}' +
+  '</style>';
 function vsIcon(k){
   var st = 'fill="none" stroke="#7CF0C4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
   return ({
@@ -18750,15 +18772,20 @@ function openVatSummarySheet(){
   var defTo = todayKey(now);
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var dlSvg = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#F2C25A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
-  var html = VS_CSS + '<div class="vs-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="vs-top"><img src="' + logo + '" alt="" draggable="false"><div><div class="vs-word">Pesa</div><div class="vs-tag">' + tr('Your Mula, Your Pride') + '</div></div></div>' +
-    '<div class="vs-card">' +
-    '<div class="vs-head"><span class="vs-pct"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#F2C25A" stroke-width="2.6" stroke-linecap="round"><path d="M18 5L6 19"/><circle cx="7.5" cy="7.5" r="2.4"/><circle cx="16.5" cy="16.5" r="2.4"/></svg></span><h2>NamRA VAT summary</h2></div>' +
-    '<div class="vs-info"><span class="ic"><svg viewBox="0 0 48 48" width="44" height="44"><rect x="9" y="5" width="26" height="36" rx="5" fill="rgba(255,255,255,.1)" stroke="#7CF0C4" stroke-width="2"/><path d="M15 15h14M15 21h14" stroke="#7CF0C4" stroke-width="2.2" stroke-linecap="round"/><text x="22" y="34" text-anchor="middle" font-size="10" font-weight="800" fill="#EAFBF3" font-family="Arial,sans-serif">VAT</text><circle cx="35" cy="35" r="9" fill="#2BD4A0"/><path d="M31 35l3 3 6-6" stroke="#F2C25A" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
-      '<div>' + tr('Pesa-generated working figures. Output VAT follows each sale’s own tax rule (category and the rate in force that day). Input VAT is only what you entered from supplier tax invoices.') + '<small>' + esc(tr(TAX_DISCLAIMER)) + '</small></div></div>' +
-    (taxRegisteredOn(todayKey()) ? '' : '<div class="vs-warn"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#F2C25A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span>' + tr('This business is not set as VAT registered, so no VAT is charged or reported. Change this in Settings, Tax settings.') + '</span></div>') +
-    '<div class="field"><label>' + tr('Standard VAT rate today (%), change it in Tax settings') + '</label><div class="vs-rate"><input id="vatRate" type="number" value="' + rate + '" readonly><i>%</i></div></div>' +
-    '<div class="field-row"><div class="field"><label>From</label><input id="vatFrom" type="date" value="' + defFrom + '"></div><div class="field"><label>To</label><input id="vatTo" type="date" value="' + defTo + '"></div></div>' +
+  /* 2026.10.455: the page is laid out exactly as the owner's own picture of it (owner, 2026-12-20: "Update NamRA Vat summary as is.
+     Do not change anything. Include the exact same picture."). The top of the page is that picture itself (assets/vat-head.webp,
+     cut from it), with a real Back button over the Back drawn in it. The figures, the rate, the dates and the PDF work as before. */
+  function vsHi(full, part, cls){ var t = esc(tr(full)), h = esc(tr(part)), i = t.lastIndexOf(h); return i < 0 ? t : t.slice(0, i) + '<b class="' + cls + '">' + h + '</b>' + t.slice(i + h.length); }
+  var calSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="#3BEA7E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+  function vsDate(id, lbl, val){ return '<label class="vs2-dt"><span class="ic">' + calSvg + '</span><span class="tx"><span class="lb">' + esc(tr(lbl)) + '</span><span class="dv" id="' + id + 'Show">' + esc(fmtDateNice(val)) + '</span></span><input id="' + id + '" type="date" value="' + val + '" data-df-skip="1" aria-label="' + esc(tr(lbl)) + '"></label>'; }
+  var html = VS_CSS + VS2_CSS +
+    '<div class="vs2-head"><img src="assets/vat-head.webp" alt="' + esc(tr('Pesa, Your Mula, Your Pride. NamRA VAT summary')) + '" draggable="false" width="1024" height="448"><button class="vs2-back" id="vsBack" type="button" aria-label="' + esc(tr('Back')) + '"></button></div>' +
+    '<div class="vs-card vs2">' +
+    '<div class="vs2-info"><img class="vs2-ico" src="assets/vat-ico.webp" alt="" draggable="false"><p>' + esc(tr('Pesa-generated working figures. Output VAT follows each sale’s own tax rule (category and the rate in force that day). Input VAT is only what you entered from supplier tax invoices.')) + '</p>' +
+      '<i class="vs2-line"></i><p class="p2">' + esc(tr(TAX_DISCLAIMER)) + '</p></div>' +
+    (taxRegisteredOn(todayKey()) ? '' : '<div class="vs2-warn"><svg viewBox="0 0 24 24" fill="none" stroke="#F5CD1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2L22 20.5H2z"/><path d="M12 10v5M12 17.8v.4"/></svg><span>' + vsHi('This business is not set as VAT registered, so no VAT is charged or reported. Change this in Settings, Tax settings.', 'Settings, Tax settings.', 'gold') + '</span></div>') +
+    '<label class="vs2-lbl" for="vatRate">' + vsHi('Standard VAT rate today (%), change it in Tax settings', 'Tax settings', 'grn') + '</label><div class="vs2-rate"><input id="vatRate" type="number" value="' + rate + '" readonly><i>%</i></div>' +
+    '<div class="vs2-dates">' + vsDate('vatFrom', 'From', defFrom) + '<i class="sep"></i>' + vsDate('vatTo', 'To', defTo) + '</div>' +
     '<div id="vatResult"></div>' +
     '<button class="vs-dl" id="vatDownloadBtn" type="button">' + dlSvg + '<span class="t">Download VAT summary</span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>' +
     '</div>';
@@ -18788,8 +18815,12 @@ function openVatSummarySheet(){
   }
   renderResult();
   ov.querySelector('#vatRate').addEventListener('input', renderResult);
-  ov.querySelector('#vatFrom').addEventListener('change', renderResult);
-  ov.querySelector('#vatTo').addEventListener('change', renderResult);
+  ['vatFrom', 'vatTo'].forEach(function(id){
+    var inp = ov.querySelector('#' + id), show = ov.querySelector('#' + id + 'Show');
+    inp.addEventListener('change', function(){ if(show) show.textContent = inp.value ? fmtDateNice(inp.value) : ''; renderResult(); });
+    inp.addEventListener('click', function(){ try{ if(inp.showPicker) inp.showPicker(); }catch(e){} });
+  });
+  var vsb = ov.querySelector('#vsBack'); if(vsb) vsb.addEventListener('click', function(){ NavBack.back(); });
   ov.querySelector('#vatDownloadBtn').addEventListener('click', async function(){
     var c = compute();
     var btn = ov.querySelector('#vatDownloadBtn');
@@ -21241,7 +21272,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.454';
+var APP_VERSION = '2026.10.455';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21559,6 +21590,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.455', items:[
+    'NamRA VAT summary now looks exactly like the owner\'s picture of it: the top is that same picture with the Pesa logo, NamRA VAT summary and the VAT paper and calculator, then the notes card, the gold VAT registration warning, the VAT rate box and the From and To dates; the figures and the PDF download are unchanged'
+  ] },
   { v:'2026.10.454', items:[
     'Point of sale now uses the real pictures from the owner\'s design: product tiles show a picture for bread, butter, eggs, cola, cooking oil and the other demo products, the Amount tab shows the receipt printer and the Summary tab shows the card terminal'
   ] },
@@ -37448,6 +37482,7 @@ function dfLine(el){
 }
 function dfEnhance(el){
   if(!el || el.type !== 'date' || el._dfWords) return;
+  if(el.hasAttribute('data-df-skip')) return;   /* a page that draws its own date in words (the NamRA VAT summary) */
   if(DF.seen){ if(DF.seen.has(el)) return; DF.seen.add(el); }
   var w = document.createElement('div'); w.className = 'df-words'; w.setAttribute('aria-live', 'polite');
   w.style.cssText = 'font-size:12px;margin-top:3px;line-height:1.35;opacity:.92;';
