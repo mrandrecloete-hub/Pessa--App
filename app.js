@@ -21167,7 +21167,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.446';
+var APP_VERSION = '2026.10.447';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21485,6 +21485,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.447', items:[
+    'The Blaze AI Assistant button now sits down on the footer at the bottom of every page, beside the Pesa emblem, instead of floating over the page; on a phone it shows as Blaze\'s round face'
+  ] },
   { v:'2026.10.446', items:[
     'Date boxes everywhere now show the date as 1 Dec 2026 while they are not being typed in, so the day and month can not be mixed up',
     'Add supplier has delivery days, payment terms, their VAT number, your account number with them and optional bank details; Blaze uses the delivery days for reorder amounts until received orders show the real time',

@@ -2011,6 +2011,12 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .app:has(#fabBtn) .content{ padding-bottom:12px; }
   @media (min-width:1024px){ .app:has(#fabBtn) > .fab{ bottom:12px; } }
   @media (max-width:1023px){ .app:has(#fabBtn) .ai-dock{ right:8px; bottom:calc(8px + env(safe-area-inset-bottom,0px)); padding:11px; gap:0; font-size:0 !important; } }
+  /* Blaze sits down on the footer on every page (owner, 2026-12-20: "bring blaze down onto the footer"): centred in the footer band
+     beside the Pesa emblem, so it no longer floats over the page. On a phone it is the round face only, so it stays clear of the emblem. */
+  html .app:not(:has(#fabBtn)):not(:has(#modalRoot .overlay)) .ai-dock, html .app:not(:has(#fabBtn)):not(:has(#modalRoot .overlay)):has(#cartbarSlot:not(:empty)) .ai-dock{ bottom:max(calc(6px + env(safe-area-inset-bottom,0px)), calc((var(--ft-h,52px) - 52px) / 2)); right:14px; }
+  @media (max-width:1023px){ html .app:not(:has(#fabBtn)):not(:has(#modalRoot .overlay)) .ai-dock{ right:8px; padding:9px; gap:0; font-size:0 !important; bottom:max(calc(4px + env(safe-area-inset-bottom,0px)), calc((var(--ft-h,52px) - 48px) / 2)); } }
+  html .app:has(.ai-dock:not([hidden])) .content{ padding-bottom:16px; }
+  html .rc-page{ padding-bottom:24px; }
 </style>
 <style id="glassTiles">
   /* Glass tiles (owner asked on 2026-12-20): a sheet of glass over every tile, with a bright edge and a soft shine across the top.
@@ -2110,4 +2116,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.446"></script>
+<script src="app.js?v=2026.10.447"></script>
