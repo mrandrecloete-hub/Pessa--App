@@ -2236,7 +2236,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   /* Point of sale glass look (owner sent reference pictures on 2026-12-20): rich emerald screen, glass header buttons and status chips,
      big glass tabs with icons, glass search with a barcode button, glass product tiles with gold prices, glass keypad with a gold Add to sale,
      glass sales summary with a gold total and tile buttons. Still shine layers only: no blur, no motion. */
-  html body #posRoot{ background:radial-gradient(75% 55% at 78% 14%,rgba(34,205,146,.46) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 45% at 6% 94%,rgba(40,180,125,.30) 0%,rgba(217,154,30,.14) 45%,rgba(24,170,120,0) 70%),linear-gradient(rgba(2,34,24,.58),rgba(2,34,24,.58)),var(--brand-logo-img) center/min(80vw,520px) no-repeat,#02261A; }
+  html body #posRoot{ background:radial-gradient(75% 55% at 78% 14%,rgba(34,205,146,.46) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 45% at 6% 94%,rgba(40,180,125,.30) 0%,rgba(217,154,30,.14) 45%,rgba(24,170,120,0) 70%),linear-gradient(rgba(2,34,24,.40),rgba(2,34,24,.40)),var(--brand-logo-img) center/min(92vw,640px) no-repeat,#02261A; }
   html body #posRoot .pos-body{ max-width:1500px; padding:8px 20px 18px; }
   html body #posRoot .pos-head{ background:none; border-bottom:0; padding:14px 20px 8px; gap:14px; position:relative; }
   html body #posRoot .pos-head::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:2px; background:linear-gradient(90deg,#F2C25A 0%,rgba(242,194,90,.5) 28%,rgba(52,227,176,.5) 60%,rgba(52,227,176,0) 100%); }
@@ -2333,7 +2333,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   /* summary */
   html body #posRoot .pos-sumtop{ display:block; }
   html body #posRoot .pos-sumart{ display:none; }
-  html body #posRoot .pos-sumlines{ padding:12px 14px 14px; border-radius:24px; border:1px solid rgba(255,255,255,.3); background:linear-gradient(180deg,rgba(70,225,175,.18),rgba(6,70,50,.42)); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 14px 26px -18px rgba(0,0,0,.9); }
+  html body #posRoot .pos-sumlines{ padding:12px 14px 14px; border-radius:24px; border:1px solid rgba(255,255,255,.3); background:linear-gradient(180deg,rgba(70,225,175,.08),rgba(6,70,50,.22)); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 14px 26px -18px rgba(0,0,0,.9); }
   html body #posRoot .pos-sumlines .section-title{ display:flex; align-items:center; justify-content:flex-start; text-align:left; gap:10px; margin:0 0 6px; color:#fff; }
   html body #posRoot .pos-sumlines .section-title::before{ content:''; width:5px; height:24px; border-radius:3px; background:linear-gradient(180deg,#FFD66B,#D18A12); }
   html body #posRoot .sumline{ display:flex; align-items:center; justify-content:space-between; padding:10px 8px; font-size:17px; font-weight:700; color:#fff; border-bottom:1px solid rgba(255,255,255,.14); }
@@ -2441,4 +2441,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.450"></script>
+<script src="app.js?v=2026.10.451"></script>

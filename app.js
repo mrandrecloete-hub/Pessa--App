@@ -21213,7 +21213,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.450';
+var APP_VERSION = '2026.10.451';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21531,6 +21531,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.451', items:[
+    'Point of sale: the Your sales today card is clearer glass and the background picture is larger and brighter, so it shows through'
+  ] },
   { v:'2026.10.450', items:[
     'Point of sale now has the glass look from the owner\'s pictures: a glass header with Lock and Close buttons, red and green status chips with icons, large glass tabs with icons (Sell, Amount, Records, Summary), a glass search bar with a new barcode button that scans a product straight into the sale, glass product tiles with gold prices, a glass keypad with a gold Add to sale button, a sales summary with a gold total and tile buttons, and the Smart Business. Better Control. line at the bottom'
   ] },
