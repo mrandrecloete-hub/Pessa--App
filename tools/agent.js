@@ -11,6 +11,8 @@
  *    never create the same note twice.
  * Notes are signs worth checking, not proof that anyone did anything wrong. */
 var AGENT_ID = 'pesa-ai', AGENT_NAME = 'Blaze AI Assistant';
+/* messages from Blaze show as Blaze AI Assistant, also the ones kept before the rename (owner, 2026-12-20) */
+function msgFromName(m){ return m && m.fromId === 'pesa-ai' ? 'Blaze AI Assistant' : (m ? m.fromName : ''); }
 var _agent = { say:0, busy:false, nudge:0, last:0, lastRun:{}, started:false };
 
 function agentOn(){ var s = State.settings || {}; return s.agentOff !== true; }
@@ -521,7 +523,9 @@ function agJobNext(problem){
     if(j.pending && j.shown !== j.list.join('|')){ j.shown = j.list.join('|'); hint = j.pending.lines.slice(); }
     var rest = agJobFields(j.kind).filter(function(x){ return j.more[x[0]] === undefined; });
     _bzFormNext = { fields:rest.map(function(x){ var e = document.getElementById(x[2]), dt = /^(date|due|valid)$/.test(x[0]);
-        return { key:x[0], label:x[1], type:dt ? 'date' : x[0] === 'received' ? 'number' : x[0] === 'notes' ? 'textarea' : 'text', value:e ? e.value : '',
+        /* owner, 2026-12-20 ("fixed dates, so no dates get mixed up"): a date box starts on the form's own date, or today for the invoice date,
+           so it never shows an empty mm/dd/yyyy; the date in words is shown under it */
+        return { key:x[0], label:x[1], type:dt ? 'date' : x[0] === 'received' ? 'number' : x[0] === 'notes' ? 'textarea' : 'text', value:(e && e.value) || (x[0] === 'date' ? todayKey() : ''),
           hint:x[0] === 'received' ? tr('For example 50, or type full') : '' }; }), submit:agJobAll };
     agDock((problem ? problem + ' ' : '') + tr('A few details for the') + ' [[' + j.kind + ']]. ' + tr('Fill in what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest'], agJobAnswer);
     return;

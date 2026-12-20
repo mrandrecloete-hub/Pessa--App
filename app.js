@@ -21432,7 +21432,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.496';
+var APP_VERSION = '2026.10.497';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21750,6 +21750,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.497', items:[
+    'The Pesa ad video is remade as a slower ad with a story: a shop owner\'s problem, Pesa solving it, then Blaze doing the work. Each shot stays up longer, with large headlines and zooms on what matters, and Blaze makes an invoice step by step',
+    'When Blaze asks for the invoice date, the box now starts on today, with the date in words under it, instead of an empty mm/dd/yyyy box'
+  ] },
   { v:'2026.10.496', items:[
     'New Pesa ad video, made from scratch from today\'s pages: the welcome intro, the dashboard, Sell, Stock, Customers, Invoices, Expenses, Reports, Finance and Accounting, HR, Messages and Settings, then Blaze answering a question and making an invoice on screen with his pointer, step by step. Background music only, no voice',
     'The ad words now say Ask Blaze, your AI assistant, in plain words'
@@ -30093,7 +30097,9 @@ function agJobNext(problem){
     if(j.pending && j.shown !== j.list.join('|')){ j.shown = j.list.join('|'); hint = j.pending.lines.slice(); }
     var rest = agJobFields(j.kind).filter(function(x){ return j.more[x[0]] === undefined; });
     _bzFormNext = { fields:rest.map(function(x){ var e = document.getElementById(x[2]), dt = /^(date|due|valid)$/.test(x[0]);
-        return { key:x[0], label:x[1], type:dt ? 'date' : x[0] === 'received' ? 'number' : x[0] === 'notes' ? 'textarea' : 'text', value:e ? e.value : '',
+        /* owner, 2026-12-20 ("fixed dates, so no dates get mixed up"): a date box starts on the form's own date, or today for the invoice date,
+           so it never shows an empty mm/dd/yyyy; the date in words is shown under it */
+        return { key:x[0], label:x[1], type:dt ? 'date' : x[0] === 'received' ? 'number' : x[0] === 'notes' ? 'textarea' : 'text', value:(e && e.value) || (x[0] === 'date' ? todayKey() : ''),
           hint:x[0] === 'received' ? tr('For example 50, or type full') : '' }; }), submit:agJobAll };
     agDock((problem ? problem + ' ' : '') + tr('A few details for the') + ' [[' + j.kind + ']]. ' + tr('Fill in what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest'], agJobAnswer);
     return;
