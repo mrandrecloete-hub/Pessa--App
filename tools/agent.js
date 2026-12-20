@@ -617,7 +617,7 @@ function agDockSay(text){
   if(nj){
     _bzJob = { kind:nj.kind, who:'', list:[], pending:null, more:{}, field:null };
     closeModal(); closeAgentPanel();
-    try{ handleDrawerAction('tab-invoices'); }catch(e){}
+    if(!agWatchOn()) try{ handleDrawerAction('tab-invoices'); }catch(e){}   /* when watching, Blaze's pointer goes there itself */
     if(nj.rest) agJobAdd(nj.rest); else { var q = agJobAsk(); agWatchShow(function(){ openInvoiceOrQuote(nj.kind); }, 'Opening a new ' + nj.kind); agJobStartForm(); agDock(q[0], [q[1]]); }
     return;
   }
@@ -1194,7 +1194,7 @@ function agentLabelCss(){
     '.ag-out .ag-msg.me:before{color:#7CF0C4;content:"' + q(tr('You')) + '";}' +
     '.ag-out .ag-msg.ag-think:before,.ag-out #agWait:before{content:none;display:none;}</style>';
 }
-/* ---- Watch Blaze work: when switched on, Blaze does an action on the real screens, and shows what it is doing (a caption, a ring around what it taps). It jumps from step to step, no moving animation. Stop ends it. ---- */
+/* ---- Watch Blaze work: when switched on, Blaze does an action on the real screens, and shows what it is doing (a caption, a ring around what it taps). Since 2026-12-20 (owner's ask) his pointer glides across the screen to each thing, taps it with a ring, and types each box letter by letter. Stop ends it. ---- */
 var _watch = { stop:false, busy:false };
 /* on unless the owner unticks it (automated browsers start with it off) */
 function agWatchOn(){ try{ var w = JSON.parse(localStorage.getItem(AI_KEY) || '{}').watch; return typeof w === 'boolean' ? w : !navigator.webdriver; }catch(e){ return false; } }
@@ -1207,9 +1207,25 @@ async function agWatchType(el, value, per, ms){
   for(var k = by; k < value.length && !_watch.stop && !_watch.rush && !agWatchTouched(el); k += by){ el.value = value.slice(0, k); await new Promise(function(r){ setTimeout(r, ms || 25); }); }
   if(!agWatchTouched(el)) el.value = value;
 }
+/* the page and button a person would tap for each kind of document (owner, 2026-12-20: "I want to see the cursor move across the screen and click on the invoice page") */
+function agWatchRoute(label){
+  var l = String(label || '');
+  if(/invoice/i.test(l)) return { tab:'invoices', tile:'tab-invoices', name:'Invoices', btn:'#invNewBtn', btnName:'New invoice' };
+  if(/quote/i.test(l)) return { tab:'invoices', tile:'tab-invoices', name:'Invoices' };
+  if(/expense/i.test(l)) return { tab:'expenses', tile:'tab-expenses', name:'Expenses', btn:'#fabBtn', btnName:'Add expense' };
+  return null;
+}
 function agWatchShow(open, label){
   if(!agWatchOn() || _watch.busy){ open(); return; }
-  var full = [], steps = [];
+  var full = [], steps = [], rt = agWatchRoute(label);
+  if(rt){
+    if(State.tab !== rt.tab){
+      if(!document.querySelector('[data-launch="' + rt.tile + '"]')) steps.push({ say:'Going to the dashboard', run:function(){ closeModal(); try{ closeAgentPanel(); }catch(e){} setTab('dashboard'); }, wait:700 });
+      steps.push({ say:'Tapping ' + rt.name, run:function(){ closeModal(); }, wait:250 });
+      steps.push({ say:'Tapping ' + rt.name, find:function(){ return document.querySelector('[data-launch="' + rt.tile + '"]'); }, click:true, look:450, wait:800, run:function(){ if(State.tab !== rt.tab) try{ setTab(rt.tab); }catch(e){} } });
+    }
+    if(rt.btn) steps.push({ say:'Tapping ' + rt.btnName, find:function(){ return document.querySelector(rt.btn); }, tap:true, look:450, wait:200 });
+  }
   steps.push({ say:label || 'Opening the form', run:function(){
     open();
     return new Promise(function(done){ setTimeout(function(){
@@ -1218,9 +1234,10 @@ function agWatchShow(open, label){
         if(n >= 12 || el.readOnly || el.disabled || !el.value || !el.offsetParent || !/^(text|tel|email|number|textarea|search)$/.test(el.type) || /search/i.test(el.id + ' ' + el.placeholder)) return;
         n++; var value = el.value, name = (el.labels && el.labels[0] ? el.labels[0].textContent : el.placeholder || '').trim().slice(0, 30);
         full.push({ el:el, value:value });
-        steps.push({ say:name ? 'Filling in ' + name : 'Filling in', find:function(){ return el; }, look:250, wait:150, run:async function(){
-          if(el.type === 'number') return;
-          await agWatchType(el, value, 40, 25);
+        if(!_watch.rush) el.value = '';   /* the box is typed in again in front of the owner, letter by letter */
+        steps.push({ say:name ? 'Filling in ' + name : 'Filling in', find:function(){ return el; }, tap:true, look:300, wait:250, run:async function(){
+          if(el.type === 'number'){ if(!agWatchTouched(el)) el.value = value; return; }
+          await agWatchType(el, value, 80, 45);
         } });
       });
       done();
@@ -1232,6 +1249,29 @@ function agWatchShow(open, label){
 function agWatchRush(){
   if(!_watch.busy) return; _watch.rush = true;
   (_watch.pending || []).forEach(function(f){ try{ if(f && f.el && f.el.isConnected && f.el.tagName !== 'SELECT' && f.value != null && f.value !== '' && !agWatchTouched(f.el)) f.el.value = f.value; }catch(e){} });
+}
+/* Blaze's pointer glides to each thing it taps and shows a ring where it taps. It moves with requestAnimationFrame, because the simple
+   look switches CSS motion off; with the phone set to reduce motion it jumps instead (owner asked for the moving pointer on 2026-12-20). */
+function agCurStill(){ try{ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; } }
+function agCurMove(cur, x, y, fast){
+  return new Promise(function(done){
+    var sx = parseFloat(cur.style.left), sy = parseFloat(cur.style.top); cur.style.display = 'block';
+    if(fast || agCurStill() || isNaN(sx) || isNaN(sy) || typeof requestAnimationFrame !== 'function'){ cur.style.left = x + 'px'; cur.style.top = y + 'px'; done(); return; }
+    var dist = Math.sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy)), dur = Math.min(950, Math.max(380, dist * 0.9)), arc = Math.min(70, dist * 0.12), t0 = 0;
+    function step(ts){
+      if(!t0) t0 = ts; var k = Math.min(1, (ts - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      cur.style.left = (sx + (x - sx) * e) + 'px'; cur.style.top = (sy + (y - sy) * e - Math.sin(Math.PI * k) * arc) + 'px';
+      if(k < 1 && !_watch.stop) requestAnimationFrame(step); else { cur.style.left = x + 'px'; cur.style.top = y + 'px'; done(); }
+    }
+    requestAnimationFrame(step);
+  });
+}
+function agCurTap(cur){
+  var x = parseFloat(cur.style.left) + 3, y = parseFloat(cur.style.top) + 2, r = document.createElement('div');
+  r.style.cssText = 'position:fixed;z-index:100002;pointer-events:none;border-radius:50%;border:3px solid #F2B529;box-shadow:0 0 0 2px rgba(0,0,0,.35);left:' + (x - 6) + 'px;top:' + (y - 6) + 'px;width:12px;height:12px;';
+  document.body.appendChild(r); cur.style.transform = 'scale(.82)'; setTimeout(function(){ cur.style.transform = ''; }, 160);
+  if(agCurStill() || typeof requestAnimationFrame !== 'function'){ setTimeout(function(){ r.remove(); }, 300); return; }
+  var t0 = 0; (function f(ts){ if(!t0) t0 = ts; var k = Math.min(1, (ts - t0) / 420), sz = 12 + k * 38; r.style.width = r.style.height = sz + 'px'; r.style.left = (x - sz / 2) + 'px'; r.style.top = (y - sz / 2) + 'px'; r.style.opacity = String(1 - k); if(k < 1) requestAnimationFrame(f); else r.remove(); })(0);
 }
 function agWatchEnd(){ var o = document.getElementById('agWatchOv'); if(o) o.remove(); _watch.busy = false; }
 function agWatchRun(steps, done, pending){
@@ -1248,20 +1288,25 @@ function agWatchRun(steps, done, pending){
   document.body.appendChild(ov);
   ov.querySelector('#agWatchStop').addEventListener('click', function(){ _watch.stop = true; });
   var say = ov.querySelector('#agWatchSay'), ring = ov.querySelector('#agWatchRing'), cur = ov.querySelector('#agWatchCur'), i = 0;
+  cur.style.left = Math.round(window.innerWidth / 2) + 'px'; cur.style.top = Math.max(60, window.innerHeight - 170) + 'px'; cur.style.display = 'block';
   function pause(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   (async function(){
     try{
       for(; i < steps.length && !_watch.stop; i++){
-        var st = steps[i]; say.textContent = tr(st.say || 'Working'); ring.style.display = 'none'; cur.style.display = 'none';
+        var st = steps[i]; say.textContent = tr(st.say || 'Working'); ring.style.display = 'none';
         var el = null; try{ el = st.find ? st.find() : null; }catch(e){}
         if(el){
           var ae = document.activeElement, typing = ae && ae !== el && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
           if(!typing && !_watch.rush){ try{ el.scrollIntoView({ block:'center' }); }catch(e){} }   /* no jumping about while the owner types */
           await pause(120);
           var r = el.getBoundingClientRect();
-          if(r.width > 0 && r.height > 0){ ring.style.cssText += ';display:block;left:' + (r.left - 4) + 'px;top:' + (r.top - 4) + 'px;width:' + (r.width + 8) + 'px;height:' + (r.height + 8) + 'px;'; cur.style.cssText += ';display:block;left:' + (r.left + r.width * 0.6) + 'px;top:' + (r.top + r.height * 0.55) + 'px;'; }
+          if(r.width > 0 && r.height > 0){
+            await agCurMove(cur, r.left + Math.min(r.width * 0.5, 36), r.top + r.height * 0.55, _watch.rush);
+            ring.style.cssText += ';display:block;left:' + (r.left - 4) + 'px;top:' + (r.top - 4) + 'px;width:' + (r.width + 8) + 'px;height:' + (r.height + 8) + 'px;';
+          }
           await pause(_watch.rush ? 0 : (st.look || 650));
           if(_watch.stop) break;
+          if((st.click || st.tap) && r.width > 0){ agCurTap(cur); await pause(_watch.rush ? 0 : 230); }
           if(st.click){ try{ el.click(); }catch(e){} }
         }
         if(st.run){ try{ await st.run(el); }catch(e){} }
