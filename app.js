@@ -11945,7 +11945,7 @@ function openSendSheet(ctx){
       if(lk.ok) linkText = '\n\n' + tr('Open the PDF') + ': ' + lk.link + '\n' + tr('This link works for') + ' ' + lk.days + ' ' + tr('days.');
       else linkWhy = lk.reason;
     }
-    var body = ctx.emailBody(name, attachPdf || !!linkText) + linkText;
+    var body = ctx.emailBody(name, attachPdf) + linkText;
     for(var i = 0; i < list.length; i++){
       var res = await emailSendNow(list[i], ctx.subject, body, attachPdf ? { file:file } : null);
       if(res.ok){ okN++; if(res.wanted) wanted = true; if(attachPdf && !res.attached) attachedAll = false; } else why = res.reason;
@@ -21097,7 +21097,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.427';
+var APP_VERSION = '2026.10.428';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21415,6 +21415,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.428', items:[
+    'Send now by email: when only a link to the PDF is added, the email no longer says the PDF is attached; it says Open the PDF with the link.',
+  ] },
   { v:'2026.10.427', items:[
     'PDF links: a link key with an accent, fancy quote or dash is now caught and explained, instead of saying the service cannot be reached.',
   ] },
