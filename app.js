@@ -14158,18 +14158,22 @@ function loanReportPdf(D){
 }
 function openLoanReportSheet(){
   if(!isOwner()) return toast(tr('Only the owner can do this'));
-  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Loan ready report') + '</h2></div>' +
-    '<div class="banner" style="display:block;">' + tr('One PDF for a bank or lender: your sales, costs, profit, stock and debts from your Pesa records. It is not audited and does not promise a loan.') + '</div>' +
-    '<div class="field"><label for="lrMonths">' + tr('Period') + '</label><select id="lrMonths"><option value="6">' + tr('Last 6 months') + '</option><option value="12">' + tr('Last 12 months') + '</option></select></div>' +
-    '<div id="lrSum"></div><button class="btn btn-primary" id="lrGo" type="button" style="width:100%;">' + tr('Download PDF') + '</button>');
+  function im(n, c){ return '<img class="'+(c||'lr-ic')+'" src="assets/lr-'+n+'.webp" alt="" draggable="false">'; }
+  var ov = openSheet('<div class="lr-page"><div class="lr-hero">' + im('tile','lr-tile') + '<div class="lr-ht"><h2>' + tr('Loan') + ' <span>' + tr('ready') + '</span> ' + tr('report') + '</h2>' +
+    '<p>' + tr('One PDF for a bank or lender: your sales, costs, profit, stock and debts from your Pesa records. It is not audited and does not promise a loan.') + '</p></div>' + im('pdf','lr-pdf') + '</div>' +
+    '<div class="lr-lbl">' + im('cal') + '<label for="lrMonths">' + tr('Period') + '</label></div>' +
+    '<div class="lr-sel">' + im('calw','lr-selic') + '<select id="lrMonths"><option value="6">' + tr('Last 6 months') + '</option><option value="12">' + tr('Last 12 months') + '</option></select></div>' +
+    '<div id="lrSum"></div><button class="btn btn-primary lr-go" id="lrGo" type="button">' + im('dl','lr-goic') + '<span>' + tr('Download PDF') + '</span></button></div>');
+  var csEl = ov.querySelector('.sheet'); if(csEl) csEl.classList.add('lr-sheet');
   var sel = ov.querySelector('#lrMonths'), box = ov.querySelector('#lrSum');
-  function row(l, v){ return '<div class="tillrow"><span class="l">' + esc(l) + '</span><span class="v num">' + esc(v) + '</span></div>'; }
+  function row(ic, l, v){ return '<div class="lr-row">' + im(ic) + '<span class="l">' + esc(l) + '</span><span class="v num">' + esc(v) + '</span></div>'; }
   async function paint(){
     var want = sel.value, D = await loanReportData(Number(want));
     if(sel.value !== want) return;
-    box.innerHTML = '<div class="tillcard">' + row(tr('Months with records'), D.recorded + ' / ' + D.months) + row(tr('Sales'), fmtMoney(D.sales)) + row(tr('Net profit or loss'), fmtMoney(D.net)) +
-      row(tr('Stock at cost'), fmtMoney(D.stock)) + row(tr('Customers owe you'), fmtMoney(D.owed)) + '</div>' +
-      (D.recorded < D.months ? '<div class="banner" style="display:block;">' + tr('Some months have no records. A lender can see that, so keep recording every sale.') + '</div>' : '');
+    box.innerHTML = '<div class="lr-card"><div class="lr-chd">' + im('bars') + '<strong>' + tr('Months with records') + '</strong><span class="lr-pill">' + D.recorded + ' / ' + D.months + '</span></div>' +
+      row('cart', tr('Sales'), fmtMoney(D.sales)) + row('coins', tr('Net profit or loss'), fmtMoney(D.net)) +
+      row('bank', tr('Stock at cost'), fmtMoney(D.stock)) + row('ppl', tr('Customers owe you'), fmtMoney(D.owed)) + '</div>' +
+      (D.recorded < D.months ? '<div class="lr-warnbox">' + im('warn','lr-warnic') + '<span>' + tr('Some months have no records. A lender can see that, so keep recording every sale.') + '</span></div>' : '');
   }
   sel.addEventListener('change', paint); paint();
   ov.querySelector('#lrGo').addEventListener('click', async function(){
@@ -21679,6 +21683,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.465', items:[
+    'Loan ready report has the new glass look from the owner\'s picture: icon tile and PDF picture, period box, record card with pictures, notice and Download PDF button'
+  ] },
   { v:'2026.10.465', items:[
     'Pesa and Blaze now find real product pictures for the stock by themselves: by barcode first, then by name and brand, from Open Food Facts and its sister databases (free, shared under CC BY-SA), and only put one on when the match is sure',
     'Every picture keeps where it came from and its licence; Edit product shows the picture and lets you find another, open Google Images, use your own photo or remove it; products with no sure match show a No picture placeholder',

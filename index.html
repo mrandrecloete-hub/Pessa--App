@@ -2609,6 +2609,31 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     html body .rp-page .rep-note{ padding:14px 14px 14px 74px; font-size:13px; border-radius:24px; } html body .rp-page .rep-note::before{ left:12px; width:46px; height:50px; margin-top:-25px; }
   }
 </style>
+<style id="lrGlass">
+  /* Loan ready report glass look (owner's design, 2026-12-20). Still layers only: no blur, no motion. */
+  html body .overlay .sheet.lr-sheet{ max-width:600px; color:#fff; background:radial-gradient(90% 30% at 90% 0%,rgba(34,205,146,.45) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 40% at 0% 100%,rgba(217,154,30,.2) 0%,rgba(217,154,30,0) 70%),#02261A; }
+  html body .lr-sheet .sheet-backrow{ border:1.5px solid #F2D13A; border-radius:999px; color:#fff; background:linear-gradient(180deg,rgba(70,225,175,.25),rgba(6,70,50,.6)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5); font-weight:800; }
+  html body .lr-hero{ position:relative; display:flex; align-items:center; gap:14px; min-height:150px; margin:6px 0 10px; }
+  html body .lr-tile{ flex:none; width:92px; height:92px; }
+  html body .lr-ht{ position:relative; z-index:1; min-width:0; max-width:56%; }
+  html body .lr-hero h2{ margin:0; font-size:30px; line-height:1.1; font-weight:800; color:#fff; } html body .lr-hero h2 span{ color:#F2D13A; }
+  html body .lr-hero p{ margin:6px 0 0; font-size:14px; font-style:italic; line-height:1.35; color:#fff; }
+  html body .lr-pdf{ position:absolute; right:-8px; top:-18px; width:min(34%,190px); height:auto; pointer-events:none; }
+  html body .lr-lbl{ display:flex; align-items:center; gap:10px; margin:6px 0 8px; } html body .lr-lbl label{ color:#F2D13A; font-size:20px; font-weight:800; } html body .lr-lbl .lr-ic{ width:30px; height:30px; }
+  html body .lr-sel{ position:relative; margin-bottom:14px; } html body .lr-selic{ position:absolute; left:16px; top:50%; width:26px; height:26px; margin-top:-13px; pointer-events:none; }
+  html body .lr-sel select{ width:100%; min-height:54px; padding:0 44px 0 56px; border-radius:999px; border:1.5px solid rgba(255,255,255,.4); color:#fff; font-size:18px; font-weight:700; background-color:rgba(6,70,50,.6); box-shadow:inset 0 1px 0 rgba(255,255,255,.4); }
+  html body .lr-card{ border-radius:28px; border:1.5px solid #F2D13A; overflow:hidden; margin-bottom:14px; background:linear-gradient(180deg,rgba(70,225,175,.16),rgba(6,70,50,.55)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 0 22px rgba(43,212,160,.35); }
+  html body .lr-chd{ display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1.5px solid rgba(242,209,58,.7); } html body .lr-chd strong{ flex:1; font-size:18px; font-weight:800; color:#fff; }
+  html body .lr-pill{ border-radius:999px; padding:6px 22px; font-size:20px; font-weight:800; color:#fff; border:1.5px solid rgba(255,255,255,.4); background:rgba(6,70,50,.7); }
+  html body .lr-row{ display:flex; align-items:center; gap:14px; margin:0 16px; padding:11px 0; border-top:1px solid rgba(70,225,175,.45); } html body .lr-chd + .lr-row{ border-top:0; }
+  html body .lr-row .l{ flex:1; font-size:19px; font-weight:600; color:#fff; } html body .lr-row .v{ font-size:20px; font-weight:800; color:#fff; }
+  html body .lr-ic{ flex:none; width:34px; height:34px; object-fit:contain; }
+  html body .lr-warnbox{ display:flex; align-items:center; gap:14px; padding:12px 16px; margin-bottom:14px; border-radius:28px; border:1.5px solid #F2D13A; font-size:16px; font-weight:600; line-height:1.35; color:#fff; background:linear-gradient(180deg,rgba(70,225,175,.14),rgba(6,70,50,.55)); box-shadow:0 0 20px rgba(242,209,58,.3); }
+  html body .lr-warnic{ flex:none; width:48px; height:48px; }
+  html body .lr-go{ display:flex; align-items:center; justify-content:center; gap:14px; width:100%; min-height:62px; border-radius:999px; border:2px solid #F2D13A; color:#fff; font-size:22px; font-weight:800; background:linear-gradient(180deg,#2BD79E,#0E9A72 60%,#0A7A58); box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 0 24px rgba(242,209,58,.4); }
+  html body .lr-goic{ width:30px; height:30px; } html body .lr-go span{ color:#fff; }
+  @media (max-width:560px){ html body .lr-hero{ min-height:128px; } html body .lr-tile{ width:68px; height:68px; } html body .lr-hero h2{ font-size:22px; } html body .lr-hero p{ font-size:12px; } html body .lr-row .l{ font-size:15px; } html body .lr-row .v{ font-size:16px; } html body .lr-warnbox{ font-size:13px; } html body .lr-go{ font-size:18px; min-height:54px; } html body .lr-pdf{ width:32%; } }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
