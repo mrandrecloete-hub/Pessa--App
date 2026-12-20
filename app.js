@@ -14368,29 +14368,29 @@ var CS2_CSS = '<style>' +
   '.cs2-page .cs2-sum .num{font-weight:800;font-size:clamp(15.5px,3.2cqw,19px);}.cs2-page .cs2-owe{color:#3BEA7E;font-size:clamp(17px,3.5cqw,21px) !important;}' +
   '.cs2-page .cs2-save{display:flex;justify-content:center;}.cs2-page .cs2-save button{display:flex;align-items:center;justify-content:center;gap:4.4cqw;width:58%;min-width:250px;min-height:clamp(54px,8.6cqw,64px);border-radius:999px;border:2px solid #FFE27A;background:linear-gradient(180deg,#FFE04A 0%,#F5C116 50%,#E0A30A 100%);box-shadow:0 0 22px rgba(255,205,40,.55),inset 0 2px 0 rgba(255,255,255,.55);color:#063A1C;font:inherit;font-weight:800;font-size:clamp(17px,3.5cqw,21px);cursor:pointer;}.cs2-page .cs2-save button:disabled{opacity:.7;}' +
   '.cs2-page .cs2-save svg{width:clamp(24px,4.6cqw,30px);height:auto;}' +
-  'html body .sheet.cs2-page{color:#F3FFF7;color-scheme:dark;background:radial-gradient(38% 9% at 0% 92%,rgba(255,232,120,.35) 0%,rgba(255,232,120,0) 100%),radial-gradient(38% 9% at 100% 92%,rgba(255,232,120,.35) 0%,rgba(255,232,120,0) 100%),linear-gradient(135deg,#1C3118 0%,#1B3D22 50%,#16442A 100%);}' +
-  'html body .sheet.cs2-page .sheet-backrow{background:rgba(255,255,255,.14);color:#F3FFF7;border-color:rgba(130,210,150,.5);}' +
-  '.cs2-page .cs2-title{border-color:#E3C84A;background:linear-gradient(170deg,#FFF9CC,#FDEC94);box-shadow:0 0 14px rgba(240,208,70,.45),inset 0 1px 0 rgba(255,255,255,.8);}' +
-  '.cs2-page .cs2-title::after{border-color:#E3C84A;}.cs2-page .cs2-title h2{color:#14452B;}.cs2-page .cs2-bar{background:#D9B52A;}' +
-  '.cs2-page .cs2-card{border-color:#5DBB80;background:linear-gradient(170deg,rgba(70,140,85,.42) 0%,rgba(27,61,34,.78) 45%,rgba(18,46,26,.9) 100%);box-shadow:0 0 14px rgba(90,190,120,.28),inset 0 1px 0 rgba(255,255,255,.25);}' +
-  '.cs2-page .cs2-sec{color:#F5D94A;}' +
+  'html body .sheet.cs2-page{color:#F3FFF7;color-scheme:dark;background:radial-gradient(38% 9% at 0% 92%,rgba(242,194,90,.35) 0%,rgba(242,194,90,0) 100%),radial-gradient(38% 9% at 100% 92%,rgba(242,194,90,.35) 0%,rgba(242,194,90,0) 100%),linear-gradient(135deg,#04261D 0%,#0B5A45 50%,#063A2C 100%);}' +
+  'html body .sheet.cs2-page .sheet-backrow{background:rgba(255,255,255,.14);color:#F3FFF7;border-color:rgba(124,240,196,.4);}' +
+  '.cs2-page .cs2-title{border-color:#E8B23A;background:linear-gradient(170deg,#F8DA8A,#EDB845);box-shadow:0 0 14px rgba(242,194,90,.45),inset 0 1px 0 rgba(255,255,255,.8);}' +
+  '.cs2-page .cs2-title::after{border-color:#E8B23A;}.cs2-page .cs2-title h2{color:#3D2A02;}.cs2-page .cs2-bar{background:#D99A1E;}' +
+  '.cs2-page .cs2-card{border-color:rgba(150,255,214,.4);background:linear-gradient(170deg,rgba(60,210,160,.2) 0%,rgba(8,60,44,.7) 45%,rgba(4,38,29,.9) 100%);box-shadow:0 0 14px rgba(43,212,160,.3),inset 0 1px 0 rgba(255,255,255,.25);}' +
+  '.cs2-page .cs2-sec{color:#F2C25A;}' +
   'html body .sheet.cs2-page .field label{color:#F6FFF9;}.cs2-page .cs-line .cs-x{color:#F6FFF9;}' +
-  'html body .sheet.cs2-page input,html body .sheet.cs2-page select{border-color:rgba(120,205,150,.6);background:linear-gradient(170deg,rgba(90,160,105,.32),rgba(16,46,26,.65));box-shadow:inset 0 1px 0 rgba(255,255,255,.2);color:#fff;color-scheme:dark;}' +
+  'html body .sheet.cs2-page input,html body .sheet.cs2-page select{border-color:rgba(124,240,196,.45);background:linear-gradient(170deg,rgba(60,210,160,.2),rgba(4,50,38,.65));box-shadow:inset 0 1px 0 rgba(255,255,255,.2);color:#fff;color-scheme:dark;}' +
   'html body .sheet.cs2-page input::placeholder{color:rgba(255,255,255,.6);opacity:1 !important;}' +
-  'html body .sheet.cs2-page select{background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M6 9l6 6 6-6%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") right 3.6cqw center/clamp(18px,3.6cqw,24px) no-repeat,linear-gradient(170deg,rgba(90,160,105,.38),rgba(16,46,26,.7));}' +
-  '.cs2-page select option{background:#1B3D22;color:#fff;}' +
-  'html body .sheet.cs2-page .cs-line{border-top-color:rgba(120,205,150,.5);}' +
-  '.cs2-page .cs2-step,.cs2-page .cs2-money{border-color:rgba(120,205,150,.6);background:linear-gradient(170deg,rgba(90,160,105,.32),rgba(16,46,26,.65));}' +
-  '.cs2-page .cs2-step button{border-color:#E3C84A;background:radial-gradient(circle at 35% 30%,#FFF6B0,#F3D45A);color:#14452B;}' +
-  '.cs2-page .cs2-money b{color:#fff;border-right-color:rgba(120,205,150,.5);}' +
-  '.cs2-page .cs2-tbox{border-color:#E0BE2C;background:linear-gradient(150deg,#FFF8C4 0%,#FDEB90 60%,#F9DE6A 100%);box-shadow:0 0 12px rgba(240,208,70,.5),inset 0 1px 0 rgba(255,255,255,.8);}' +
+  'html body .sheet.cs2-page select{background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M6 9l6 6 6-6%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") right 3.6cqw center/clamp(18px,3.6cqw,24px) no-repeat,linear-gradient(170deg,rgba(60,210,160,.24),rgba(4,50,38,.7));}' +
+  '.cs2-page select option{background:#0B5A45;color:#fff;}' +
+  'html body .sheet.cs2-page .cs-line{border-top-color:rgba(124,240,196,.4);}' +
+  '.cs2-page .cs2-step,.cs2-page .cs2-money{border-color:rgba(124,240,196,.45);background:linear-gradient(170deg,rgba(60,210,160,.2),rgba(4,50,38,.65));}' +
+  '.cs2-page .cs2-step button{border-color:#E8B23A;background:radial-gradient(circle at 35% 30%,#F8DA8A,#E8B23A);color:#3D2A02;}' +
+  '.cs2-page .cs2-money b{color:#fff;border-right-color:rgba(124,240,196,.4);}' +
+  '.cs2-page .cs2-tbox{border-color:#E8B23A;background:linear-gradient(150deg,#F8DA8A 0%,#F2C25A 60%,#E8AE2E 100%);box-shadow:0 0 12px rgba(242,194,90,.5),inset 0 1px 0 rgba(255,255,255,.8);}' +
   'html body .sheet.cs2-page .cs2-tbox .cs-tot{color:#6E5200;}.cs2-page .cs2-tbox small{color:#4A3A00;}' +
-  '.cs2-page .cs2-add{border-color:#E3C84A;background:linear-gradient(180deg,#FFF9CC,#FDEA8A);box-shadow:inset 0 1px 0 #fff,0 0 10px rgba(240,208,70,.4);color:#14452B;}' +
-  '.cs2-page .cs2-more{border-color:rgba(120,205,150,.5);background:rgba(16,46,26,.6);}.cs2-page .cs2-more summary{color:#E6FAEE;}' +
-  'html body .sheet.cs2-page .cs2-sum{border-color:#E0BE2C;background:linear-gradient(180deg,#FFFCD9,#FFF1A6);box-shadow:0 0 14px rgba(240,208,70,.5),inset 0 1px 0 #fff;}' +
-  'html body .sheet.cs2-page .cs2-sum .r{color:#1B3D1F;}html body .sheet.cs2-page .cs2-sum .r.big{border-top-color:#D1AE20;}.cs2-page .cs2-owe{color:#0E7A3B;}' +
+  '.cs2-page .cs2-add{border-color:#E8B23A;background:linear-gradient(180deg,#F8DA8A,#F2C25A);box-shadow:inset 0 1px 0 #fff,0 0 10px rgba(242,194,90,.4);color:#3D2A02;}' +
+  '.cs2-page .cs2-more{border-color:rgba(124,240,196,.4);background:rgba(4,50,38,.6);}.cs2-page .cs2-more summary{color:#E6FAEE;}' +
+  'html body .sheet.cs2-page .cs2-sum{border-color:#E8B23A;background:linear-gradient(180deg,#FBE3A0,#F2C25A);box-shadow:0 0 14px rgba(242,194,90,.5),inset 0 1px 0 #fff;}' +
+  'html body .sheet.cs2-page .cs2-sum .r{color:#3D2A02;}html body .sheet.cs2-page .cs2-sum .r.big{border-top-color:#D99A1E;}.cs2-page .cs2-owe{color:#0E7A3B;}' +
   '.cs2-page .cs2-fi{filter:none;}' +
-  '.cs2-page .cs2-save button{border-color:#F0DC6A;background:linear-gradient(180deg,#FFF6B0 0%,#FCE76C 55%,#F3D23E 100%);box-shadow:0 0 18px rgba(250,225,90,.6),inset 0 2px 0 rgba(255,255,255,.8);color:#14452B;}' +
+  '.cs2-page .cs2-save button{border-color:#F2C25A;background:linear-gradient(180deg,#F8DA8A 0%,#F2C25A 55%,#D99A1E 100%);box-shadow:0 0 18px rgba(242,194,90,.6),inset 0 2px 0 rgba(255,255,255,.8);color:#3D2A02;}' +
   '</style>';
 function openCreditSaleSheet(preCustomer){
   var lines = [{ productId:'', name:'', qty:1, price:0 }];
@@ -21408,7 +21408,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.476';
+var APP_VERSION = '2026.10.477';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21726,6 +21726,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.477', items:[
+    'New Credit Sale and Add Expense now use the Pesa app green and gold (teal green glass with gold titles and buttons)'
+  ] },
   { v:'2026.10.476', items:[
     'On the Expenses page the Blaze AI Assistant button now sits above the Add Expense button instead of on top of it, on phone and computer'
   ] },
