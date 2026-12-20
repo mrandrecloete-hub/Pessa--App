@@ -8632,7 +8632,7 @@ function renderSell(){
       var out = (p.stockQty!=null) && p.stockQty <= 0;
       var badge = p.stockQty==null ? '' : '<div class="stockbadge '+(out?'out':(low?'low':''))+'">'+ (out?'Out':(p.stockQty+' '+(p.unit||'left'))) +'</div>';
       return '<button class="pcard" data-add="'+p.id+'" '+(out?'disabled style="opacity:.5"':'')+'>' +
-        (out ? '' : tickHtml(p.id)) + badge + posPic(p.name, p) +
+        (out ? '' : tickHtml(p.id)) + badge + (pesaClassic() ? '' : posPic(p.name, p)) +
         '<div class="pname">'+esc(p.name)+'</div>' +
         (p.category ? '<div class="pcat">'+esc(p.category)+'</div>' : '') +
         '<div class="pprice num">'+fmtMoney(p.sellPrice)+'</div>' +
@@ -14860,7 +14860,7 @@ var DKD_CSS = '<style>' +
   '</style>';
 function dashWrap(inner){
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
-  return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><h2 class="dkd-h">' + tr('Dashboard') + '</h2>' + inner +
+  return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');">' + (pesaClassic() ? '<div class="dkd-gold"></div>' : '') + '<h2 class="dkd-h">' + tr('Dashboard') + '</h2>' + (pesaClassic() ? '<div class="dkd-tag">' + tr('Your Mula, Your Pride') + '</div>' : '') + inner +
     '<div class="dkd-foot">' + tr('Your numbers. Our focus.') + '</div></div>';
 }
 /* ---- the dashboard launcher: big, colourful touch tiles for the main jobs, like a till screen ---- */
@@ -15118,7 +15118,7 @@ function renderDashboard(){
   var topMax = top.length ? top[0].v : 1;
 
   /* ---- hero ---- */
-  var html = launcherHtml() + '<div class="dash-gap" aria-hidden="true" style="height:80px;"></div>' + '<div class="hero-card">' +
+  var html = (pesaClassic() ? '' : launcherHtml() + '<div class="dash-gap" aria-hidden="true" style="height:80px;"></div>') + '<div class="hero-card">' +
     '<div class="hero-top"><div>' +
       '<div class="hero-lbl">Today’s sales</div>' +
       '<div class="hero-val num" data-lcn="d:hero" data-v="'+todayTotal.toFixed(2)+'" data-f="m">'+fmtMoney(todayTotal)+'</div>' +
@@ -15135,6 +15135,14 @@ function renderDashboard(){
     '<div class="pt"><div class="l">'+tr('Card sales')+'</div><div class="v" data-lcn="d:pm:card" data-v="'+(pmTotals.card||0).toFixed(2)+'" data-f="m">'+fmtMoney(pmTotals.card)+'</div></div>' +
     '<div class="pt"><div class="l">'+tr('Mobile wallet sales')+'</div><div class="v" data-lcn="d:pm:wallet" data-v="'+(pmTotals.wallet||0).toFixed(2)+'" data-f="m">'+fmtMoney(pmTotals.wallet)+'</div></div>' +
     '<div class="pt"><div class="l">'+tr('Credit sales')+'</div><div class="v" data-lcn="d:pm:credit" data-v="'+(pmTotals.credit||0).toFixed(2)+'" data-f="m">'+fmtMoney(pmTotals.credit)+'</div></div>' +
+  '</div>';
+
+  /* ---- quick actions (the October dashboard: a small row of four tiles under the payment totals; Classic look only) ---- */
+  if(pesaClassic()) html += '<div class="qa-row">' +
+    '<button class="qa-btn" data-qa="sell"><span class="qa-ico i3d">'+ico3('sell')+'</span><span class="qa-lbl">'+tr('Sell')+'</span></button>' +
+    '<button class="qa-btn" data-qa="stock"><span class="qa-ico i3d">'+ico3('stock')+'</span><span class="qa-lbl">'+tr('Stock')+'</span></button>' +
+    '<button class="qa-btn" data-qa="expense"><span class="qa-ico i3d">'+ico3('expenses')+'</span><span class="qa-lbl">'+tr('Expenses')+'</span></button>' +
+    '<button class="qa-btn" data-qa="customer"><span class="qa-ico i3d">'+ico3('credit')+'</span><span class="qa-lbl">'+tr('Customer')+'</span></button>' +
   '</div>';
 
   /* ---- stat grid ---- */
@@ -21545,7 +21553,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.503';
+var APP_VERSION = '2026.10.504';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21863,6 +21871,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.504', items:[
+    'Classic look now also brings back the October page layouts: dashboard without the top tile grid and with the small Sell, Stock, Expenses and Customer row, the Your Mula, Your Pride heading and header, and the small product cards on Sell'
+  ] },
   { v:'2026.10.503', items:[
     'Pesa looks like the October ads again: plain dark green pages, the Dashboard panel with the desert photo card, simple dark glass cards and small tiles. The newer bright colours, glows and glass page designs are switched off, and every feature, Blaze and your records stay as they are',
     'Simple look, like the October Pesa, in Text size and contrast switches between this and the newer glass look'
