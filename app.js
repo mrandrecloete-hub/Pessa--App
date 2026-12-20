@@ -21408,7 +21408,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.475';
+var APP_VERSION = '2026.10.476';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21726,6 +21726,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.476', items:[
+    'On the Expenses page the Blaze AI Assistant button now sits above the Add Expense button instead of on top of it, on phone and computer'
+  ] },
   { v:'2026.10.475', items:[
     'Add Expense form has the glass look from the owner\'s picture: wallet header with a close button, the receipt and calculator picture, picture icons beside Category, Amount, Note, Paid from and Receipt, a repeat every month tick box and Cancel and Add Expense buttons'
   ] },
