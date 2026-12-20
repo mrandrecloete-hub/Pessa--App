@@ -2138,6 +2138,23 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html .rc-page .rx-card .rx-total .v{ color:var(--gd2); }
   html .rc-page .rx-note{ border-radius:999px; font-size:clamp(11px,3.2vw,14px); padding:8px 16px; color:#FFE08A; } html .rc-page .rx-note img{ width:34px; }
 </style>
+<style id="stPages2">
+  /* Setup guide and Training (owner, 2026-12-20: "like the other pages, enhance these pages as well"): same header, glossy gold edged rows and pill buttons. */
+  html .sheet.st-page .st-list, html .sheet.st-page .rowlist{ display:flex; flex-direction:column; gap:10px; }
+  html .sheet.st-page .st-prog{ border-radius:20px; border:2px solid rgba(242,194,90,.7); background:linear-gradient(180deg,rgba(20,125,62,.6),rgba(4,62,32,.8)); color:#fff; font-size:clamp(14px,4vw,17px); }
+  html .sheet.st-page .row.st-step{ min-height:68px; }
+  html .sheet.st-page .row.st-step .trail .btn{ border-radius:999px; border:2px solid #F2C25A; background:linear-gradient(180deg,#12A04A,#087A35 55%,#05562A); color:#fff; font-weight:800; box-shadow:0 0 10px rgba(245,197,49,.4), inset 0 1px 0 rgba(255,255,255,.4); }
+  html .sheet.st-page .row.st-done{ opacity:.78; }
+  html .sheet.st-page .st-row .title, html .sheet.st-page .st-row .sub{ white-space:normal !important; overflow:visible !important; text-overflow:clip !important; }
+  html .sheet.st-page .row.st-step .title, html .sheet.st-page .row.st-row[data-lesson] .title{ font-size:clamp(15px,4.3vw,19px); }
+  html .sheet.st-page .row.st-step .sub{ font-size:clamp(12px,3.3vw,14px); }
+  html .sheet.st-page .actions .btn-ghost, html .sheet.st-page .actions .btn-primary:not(.sk-go){ border-radius:999px; border:2px solid #F2C25A; color:#fff; font-weight:800; min-height:52px;
+    background:linear-gradient(180deg,#12A04A,#087A35 55%,#05562A); box-shadow:0 0 12px rgba(245,197,49,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+  html .sheet.st-page .actions .btn-ghost{ background:linear-gradient(180deg,rgba(20,125,62,.55),rgba(4,62,32,.8)); }
+  html .sheet.st-page #trCourses.sk-go{ display:flex; align-items:center; justify-content:center; text-align:left; border-radius:999px; border:3px solid #F2C25A; min-height:70px; color:#fff; font-weight:800;
+    background:linear-gradient(180deg,#12A04A,#087A35 55%,#05562A); box-shadow:0 0 18px rgba(245,197,49,.55), inset 0 2px 0 rgba(255,255,255,.4); }
+  html .sheet.st-page .section-title{ color:#F5C531; text-transform:uppercase; font-weight:800; }
+</style>
 <style id="invGlass">
   /* Invoices page glass look (owner sent a reference picture on 2026-12-20): deep emerald background with a soft glow, glass search bar and
      buttons, glowing teal selected pill, glass client box, invoice rows as sheets of glass with a gold coin amount pill and a row of action pills.
@@ -2902,4 +2919,4 @@ html body .sheet.ae-sheet .ae-two select{padding-left:46px;padding-right:32px;fo
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.480"></script>
+<script src="app.js?v=2026.10.481"></script>

@@ -2732,6 +2732,9 @@ function stHubHtml(t1, t2, sub, headIcon, banner, tiles, attr){
         '<span class="st-chev" aria-hidden="true">&raquo;</span></button>';
     }).join('') + '</div>';
 }
+function stHead(t1, t2, sub, icon){
+  return '<div class="sheet-head st-head"><span class="st-hico"><img src="assets/st-'+icon+'.webp" alt="" width="64" height="64"></span><div class="st-htxt"><h2>'+tr(t1)+(t2?' <b>'+tr(t2)+'</b>':'')+'</h2><div class="st-sub">'+tr(sub)+'</div></div><img class="st-logo" src="assets/st-logo.webp" alt="" width="56" height="56"></div>';
+}
 function stMarkSheet(ov){ var sh = ov && (ov.querySelector('.sheet') || ov); if(sh && sh.classList) sh.classList.add('st-page'); }
 function openBizHub(){
   var debt = State.customers.reduce(function(a,c){ return a + (c.balance > 0 ? c.balance : 0); }, 0);
@@ -4732,16 +4735,16 @@ function btSetupGo(k){
 }
 function openSetupSheet(){
   var steps = btSetupSteps(), done = steps.filter(function(x){ return x.done; }).length, pct = Math.round(done / steps.length * 100);
-  var html = '<div class="sheet-head"><h2>'+tr('Setup guide')+'</h2></div>' +
-    '<div class="banner" style="display:block;"><b>'+done+' '+tr('of')+' '+steps.length+' '+tr('steps done')+'</b>'+btBar(pct, done === steps.length ? 'var(--success)' : 'var(--primary)')+(done === steps.length ? '<div style="margin-top:6px;">'+tr('Everything is set up. Well done!')+'</div>' : '')+'</div>' +
+  var html = stHead('Setup', 'guide', 'Finish these steps to get your shop ready', 'eod') +
+    '<div class="banner st-prog" style="display:block;"><b>'+done+' '+tr('of')+' '+steps.length+' '+tr('steps done')+'</b>'+btBar(pct, done === steps.length ? 'var(--success)' : 'var(--primary)')+(done === steps.length ? '<div style="margin-top:6px;">'+tr('Everything is set up. Well done!')+'</div>' : '')+'</div>' +
     '<div class="rowlist" style="margin-top:10px;">' + steps.map(function(s){
-      return '<div class="row"><div class="main"><div class="title" style="'+(s.done?'color:var(--text-muted);text-decoration:line-through;':'')+'">'+(s.done?'✓ ':'')+tr(s.t)+'</div><div class="sub">'+tr(s.d)+'</div></div>' +
+      return '<div class="row st-row st-step'+(s.done?' st-done':'')+'"><img class="st-ico" src="assets/st-'+(s.done?'eod':'reorder')+'.webp" alt="" width="52" height="48"><div class="main"><div class="title" style="'+(s.done?'text-decoration:line-through;':'')+'">'+(s.done?'✓ ':'')+tr(s.t)+'</div><div class="sub">'+tr(s.d)+'</div></div>' +
         '<div class="trail">'+(s.done ? '' : '<button class="btn btn-primary" style="padding:6px 14px;min-height:0;" data-sg="'+s.go+'" type="button">'+tr('Do this')+'</button>')+'</div></div>';
     }).join('') + '</div>' +
     '<div class="banner" style="display:block;margin-top:10px;"><b>'+tr('Connect your till or printer')+'</b><div>'+tr('On the Till page choose Bluetooth, USB, serial port or the RawBT app, then press Open drawer to test it.')+'</div></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="sgHide" type="button">'+tr(State.settings.setupAuto ? 'Do not show this guide automatically' : 'Show this guide when I sign in')+'</button></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="sgClose" type="button">'+tr('Close')+'</button></div>';
-  var ov = openSheet(html);
+  var ov = openSheet(html); stMarkSheet(ov);
   ov.querySelector('#sgClose').addEventListener('click', closeModal);
   ov.querySelector('#sgHide').addEventListener('click', function(){ btSave({ setupAuto: !State.settings.setupAuto }); toast(tr('Saved')); closeModal(); });
   ov.querySelectorAll('[data-sg]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); btSetupGo(b.getAttribute('data-sg')); }); });
@@ -19853,9 +19856,9 @@ function openTrainingSheet(){
   var list = lessonsForRole();
   var done = trainDoneMap();
   var totalSlides = list.reduce(function(n, l){ return n + l.slides.length; }, 0);
-  var html = '<div class="sheet-head"><h2>'+ICONS.book+'<span style="margin-left:8px;">'+tr('Training')+'</span></h2></div>' +
-    '<div class="banner">'+tr('Step by step lessons on every part of the app. Pick a topic and read at your own pace.')+'</div>' +
-    '<div class="actions"><button class="btn btn-primary btn-block" id="trCourses" type="button" style="padding:16px;">'+ICONS.book+'<span style="margin-left:8px;">'+tr('Real practical training')+'<br><span style="font-size:12px;font-weight:500;opacity:.9;">'+tr('Theory and practical')+'</span></span></button></div>' +
+  var html = stHead('Pesa', 'Training', 'Step by step lessons on every part of the app', 'brain') +
+    '<div class="st-tip"><img src="assets/st-bulb.webp" alt="" width="34" height="38"><span>'+tr('Step by step lessons on every part of the app. Pick a topic and read at your own pace.')+'</span></div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block sk-go" id="trCourses" type="button" style="padding:16px;">'+ICONS.book+'<span style="margin-left:8px;">'+tr('Real practical training')+'<br><span style="font-size:12px;font-weight:500;opacity:.9;">'+tr('Theory and practical')+'</span></span></button></div>' +
     '<div class="section-title">'+tr('App lessons')+'</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="trSearch" type="button">'+ICONS.search+'<span style="margin-left:8px;">'+tr('Search help')+'</span></button></div>' +
     (list.length ? '<div class="actions"><button class="btn btn-primary btn-block" id="trPdf" type="button">'+ICONS.fileup+'<span style="margin-left:8px;">'+tr('Download the full training manual (PDF)')+' ('+list.length+' · '+totalSlides+' '+tr('slides')+')</span></button></div>' : '') +
@@ -19863,12 +19866,12 @@ function openTrainingSheet(){
     list.map(function(l, i){
       var n = l.slides.length;
       var badge = l.who === 'owner' ? tr('Owner') : (l.who === 'manager' ? tr('Owner / Manager') : '');
-      return '<div class="row" data-lesson="'+l.id+'"><div class="ico" style="width:40px;height:40px;border-radius:11px;background:var(--surface-2);color:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+(ICONS[l.icon]||ICONS.book)+'</div>' +
+      return '<div class="row st-row" data-lesson="'+l.id+'"><img class="st-ico" src="assets/st-'+(done[l.id]?'eod':(l.who==='owner'||l.who==='manager'?'customers':'reorder'))+'.webp" alt="" width="52" height="48">' +
         '<div class="main"><div class="title">'+(i+1)+'. '+esc(tr(l.title))+'</div><div class="sub">'+n+' '+tr('slides')+(badge ? ' · '+esc(badge) : '')+'</div></div>' +
-        (done[l.id] ? '<div class="trail" style="color:var(--success);">'+ICONS.check+'</div>' : '') + '</div>';
+        (done[l.id] ? '<div class="trail" style="color:var(--success);">'+ICONS.check+'</div>' : '') + '<span class="st-chev" aria-hidden="true">&raquo;</span></div>';
     }).join('') +
     '</div>';
-  var ov = openSheet(html);
+  var ov = openSheet(html); stMarkSheet(ov);
   ov.querySelectorAll('[data-lesson]').forEach(function(el){
     el.addEventListener('click', function(){ openLessonSlideshow(el.getAttribute('data-lesson')); });
   });
@@ -21424,7 +21427,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.480';
+var APP_VERSION = '2026.10.481';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21742,6 +21745,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.481', items:[
+    'Setup guide and Training pages have the new glossy green look with gold edges and icons'
+  ] },
   { v:'2026.10.480', items:[
     'Stock take, Add supplier and Sales and cash pages have the new glossy green look with gold edges and real icons'
   ] },
