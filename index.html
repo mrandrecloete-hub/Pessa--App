@@ -2576,6 +2576,38 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body #posRoot .pos-unl-stack .u-dot{ position:absolute; width:12px; height:12px; border-radius:50%; background:radial-gradient(circle,#FFF6C2,#F2C25A 55%,rgba(242,194,90,0) 72%); opacity:0; }
   html body #posRoot .pos-unl-txt{ font-size:30px; font-weight:800; color:#fff; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.5); padding:0 16px; }
 </style>
+<style id="rpGlass">
+  /* Reports page glass look (owner's design, 2026-12-20). Still shine layers only: no blur, no motion. */
+  html body .app.rp-bg{ background:radial-gradient(80% 30% at 85% 0%,rgba(34,205,146,.5) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 40% at 0% 100%,rgba(217,154,30,.2) 0%,rgba(217,154,30,0) 70%),linear-gradient(rgba(2,34,24,.45),rgba(2,34,24,.45)),var(--brand-logo-img) 60% 35%/min(80%,460px) no-repeat,#02261A; color:#fff; }
+  html body .rp-page{ color:#fff; position:relative; }
+  html body .rp-hero{ margin:2px 0 14px; }
+  html body .rp-hero h2{ margin:0; font-size:34px; line-height:1.1; font-weight:800; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.4); }
+  html body .rp-sub{ font-size:18px; font-weight:700; color:#F2D13A; margin-top:4px; }
+  html body .rp-page .rep-tools{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  html body .rp-page .rep-tools .btn{ display:flex; align-items:center; justify-content:center; gap:12px; min-height:64px; padding:8px 16px; border-radius:24px; color:#fff; font-size:17px; font-weight:800; text-align:left; line-height:1.15;
+    border:1.5px solid rgba(255,255,255,.4); background:linear-gradient(180deg,rgba(70,225,175,.24),rgba(6,70,50,.55)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 0 20px -8px rgba(43,212,160,.6), 0 12px 20px -16px rgba(0,0,0,.9); }
+  html body .rp-page .rep-tools .btn.btn-accent{ color:#2a2000; border-color:#FFF2A0; background:linear-gradient(180deg,#FFD84A,#F2B71A 55%,#D89A0C); box-shadow:inset 0 1px 0 rgba(255,255,220,.8), 0 0 24px rgba(242,209,58,.5); }
+  html body .rp-ic{ flex:none; width:34px; height:34px; display:block; }
+  html body .rp-stage{ position:relative; margin:34px 0 16px; }
+  html body .rp-arrow{ position:absolute; right:2%; top:-6px; width:min(32%,320px); height:auto; pointer-events:none; z-index:0; }
+  html body .rp-empty{ position:relative; z-index:1; margin:0; padding:22px 24px; border-radius:30px; border:1.5px solid rgba(255,255,255,.4); color:#fff;
+    background:linear-gradient(180deg,rgba(70,225,175,.2),rgba(6,70,50,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 0 24px -8px rgba(43,212,160,.6), 0 16px 26px -18px rgba(0,0,0,.9); }
+  html body .rp-empty .t{ font-size:30px; font-weight:800; color:#fff; margin-top:6px; }
+  html body .rp-empty .s{ font-size:18px; font-weight:600; color:#fff; line-height:1.4; margin-top:8px; }
+  html body .rp-warn{ display:block; margin:0 auto; width:40px; height:40px; }
+  html body .rp-page .rep-note{ position:relative; margin:16px 0 4px; padding:18px 22px 18px 96px; min-height:84px; text-align:left; font-size:16px; font-weight:600; line-height:1.45; color:#fff; border-radius:30px; border:1.5px solid #F2D13A;
+    background:linear-gradient(180deg,rgba(70,225,175,.16),rgba(6,70,50,.55)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 0 22px rgba(242,209,58,.3); }
+  html body .rp-page .rep-note::before{ content:""; position:absolute; left:18px; top:50%; width:56px; height:60px; margin-top:-30px; background:url(assets/rp-bulb.webp) center/contain no-repeat; }
+  html body .rp-page .rep-filters select{ min-height:46px; border-radius:999px; border:1.5px solid rgba(255,255,255,.4); color:#fff; font-weight:700; background-color:rgba(6,70,50,.55); }
+  @media (max-width:760px){
+    html body .rp-page .rep-tools{ grid-template-columns:1fr 1fr; gap:10px; }
+    html body .rp-page .rep-tools .btn{ font-size:14px; min-height:58px; padding:6px 10px; gap:8px; border-radius:20px; } html body .rp-ic{ width:28px; height:28px; }
+    html body .rp-hero h2{ font-size:26px; } html body .rp-sub{ font-size:15px; }
+    html body .rp-empty{ padding:16px 14px; border-radius:24px; } html body .rp-empty .t{ font-size:22px; } html body .rp-empty .s{ font-size:14px; }
+    html body .rp-arrow{ position:absolute; right:2%; top:-6px; width:min(32%,320px); height:auto; pointer-events:none; z-index:0; }
+    html body .rp-page .rep-note{ padding:14px 14px 14px 74px; font-size:13px; border-radius:24px; } html body .rp-page .rep-note::before{ left:12px; width:46px; height:50px; margin-top:-25px; }
+  }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2647,4 +2679,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.463"></script>
+<script src="app.js?v=2026.10.464"></script>

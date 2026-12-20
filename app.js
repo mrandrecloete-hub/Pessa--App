@@ -14183,13 +14183,15 @@ function renderReportsPage(){
   if(!State.ready.reports) return '<div class="empty">Loading…</div>';
   var f = State.repFilter || (State.repFilter = { year:'all', scope:'any' });
   var all = State.reports;
-  var html = '<div class="rep-tools"><button class="btn btn-primary" id="repGenBtn" type="button">'+tr('Generate this month so far')+'</button>' +
-    '<button class="btn btn-ghost" id="repFileBtn" type="button">'+tr('File a past month')+'</button>' +
-    '<button class="btn btn-accent" id="repCustomBtn" type="button">'+tr('Report for any dates')+'</button>' +
-    (isOwner() ? '<button class="btn btn-primary" id="repLoanBtn" type="button">'+tr('Loan ready report')+'</button>' : '') + '</div>';
+  function rpIc(n){ return '<img class="rp-ic" src="assets/rp-'+n+'.webp" alt="" width="34" height="34" draggable="false">'; }
+  var html = '<div class="rp-page"><div class="rp-hero"><div class="rp-ht"><h2>'+esc(tr('Reports'))+'</h2><div class="rp-sub">'+esc(tr('Use this page for your reports'))+'</div></div></div>' +
+    '<div class="rep-tools"><button class="btn btn-primary" id="repGenBtn" type="button">'+rpIc('chart')+'<span>'+tr('Generate this month so far')+'</span></button>' +
+    '<button class="btn btn-ghost" id="repFileBtn" type="button">'+rpIc('doc')+'<span>'+tr('File a past month')+'</span></button>' +
+    '<button class="btn btn-accent" id="repCustomBtn" type="button">'+rpIc('cal')+'<span>'+tr('Report for any dates')+'</span></button>' +
+    (isOwner() ? '<button class="btn btn-primary" id="repLoanBtn" type="button">'+rpIc('hist')+'<span>'+tr('Loan ready report')+'</span></button>' : '') + '</div>';
   if(all.length === 0){
-    html += '<div class="empty">'+ICONS.chartbar.replace('width="18" height="18"','width="26" height="26"')+'<div class="t">'+tr('No reports filed yet')+'</div>' +
-      '<div class="s">'+tr('Monthly reports are saved here for your records, ready to download, print or share. The first ones are filed automatically once a month has finished and had sales or expenses.')+'</div></div>' + reportsHelpHtml();
+    html += '<div class="rp-stage"><img class="rp-arrow" src="assets/rp-arrow.webp" alt="" draggable="false"><div class="empty rp-empty"><img class="rp-warn" src="assets/rp-warn.webp" alt="" width="40" height="40" draggable="false"><div class="t">'+tr('No reports filed yet')+'</div>' +
+      '<div class="s">'+tr('Monthly reports are saved here for your records, ready to download, print or share. The first ones are filed automatically once a month has finished and had sales or expenses.')+'</div></div></div>' + reportsHelpHtml() + '</div>';
     return html;
   }
   var years = [], scopes = {};
@@ -14200,7 +14202,7 @@ function renderReportsPage(){
     years.map(function(y){ return '<option value="'+y+'"'+(f.year===y?' selected':'')+'>'+y+'</option>'; }).join('') + '</select>' +
     (scopeIds.length > 1 ? '<select id="repScopeSel" aria-label="'+esc(tr('Branch'))+'"><option value="any">'+esc(tr('All branches'))+'</option>' +
       scopeIds.map(function(id){ return '<option value="'+esc(id)+'"'+(f.scope===id?' selected':'')+'>'+esc(scopes[id])+'</option>'; }).join('') + '</select>' : '') +
-    '</div><div id="repListWrap">' + repListHtml() + '</div>' + reportsHelpHtml();
+    '</div><div id="repListWrap">' + repListHtml() + '</div>' + reportsHelpHtml() + '</div>';
   return html;
 }
 function wireReportsPage(content){
@@ -16126,7 +16128,7 @@ function render(){
     var _dk = !!State.session; document.documentElement.classList.toggle('pesa-dk', _dk);
     var _tc = document.querySelector('meta[name="theme-color"]'); if(_tc) _tc.setAttribute('content', _dk ? '#052A21' : '#0B7A5C');
   }catch(e){}
-  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('stk-bg', State.tab === 'stock' || State.tab === 'sell'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
+  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('rp-bg', State.tab === 'reports'); _ap.classList.toggle('stk-bg', State.tab === 'stock' || State.tab === 'sell'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
   applyAppFont();
   updateHeader();
   // The hamburger lives in the persistent app-shell topbar, so it opens the
@@ -21359,7 +21361,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.463';
+var APP_VERSION = '2026.10.464';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21677,6 +21679,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.464', items:[
+    'Reports page has the new glass look from the owner\'s picture: title and subtitle, four glass buttons with pictures (gold for Report for any dates), a glass card with the arrow picture, and the tip card with the bulb'
+  ] },
   { v:'2026.10.463', items:[
     'Point of sale unlock is quicker: the closed padlock on the sign in screen opens right there in under a second, then the POS opens'
   ] },
