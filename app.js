@@ -14712,12 +14712,12 @@ function renderExpenses(){
   if(!State.ready.expenses) return '<div class="empty">Loading…</div>';
   var todayTotal = State.expenses.filter(function(e){ return todayKey(new Date(e.createdAt)) === todayKey(); }).reduce(function(s,e){return s+e.amount;},0);
   var monthTotal = State.expenses.filter(function(e){ return new Date(e.createdAt) >= startOfMonth(new Date()); }).reduce(function(s,e){return s+e.amount;},0);
-  var html = '<div class="stats" style="margin-bottom:14px;">' +
-    '<div class="stat"><div class="lbl">Today</div><div class="v num">'+fmtMoney(todayTotal)+'</div></div>' +
-    '<div class="stat"><div class="lbl">This month</div><div class="v num">'+fmtMoney(monthTotal)+'</div></div>' +
+  var html = '<div class="ex-stats">' +
+    '<div class="ex-stat"><img class="ex-si" src="assets/ex-wallet.webp" alt="" draggable="false"><div><div class="lbl">'+tr('Today')+'</div><div class="v num">'+fmtMoney(todayTotal)+'</div></div></div>' +
+    '<div class="ex-stat"><img class="ex-si" src="assets/ex-cal.webp" alt="" draggable="false"><div><div class="lbl">'+tr('This month')+'</div><div class="v num">'+fmtMoney(monthTotal)+'</div></div></div>' +
   '</div>';
   if(State.expenses.length === 0){
-    html += '<div class="empty">'+ICONS.receipt+'<div class="t">'+tr('No expenses logged')+'</div><div class="s">'+tr('Track what goes out to see your real profit.')+'</div></div>';
+    html += '<div class="ex-empty"><img class="ex-art" src="assets/ex-art.webp" alt="" draggable="false"><div class="ex-et"><img class="ex-doc" src="assets/ex-doc.webp" alt="" draggable="false"><h3>'+(function(t){ var k = t.lastIndexOf(' '); return k < 0 ? esc(t) : esc(t.slice(0, k)) + ' <span>' + esc(t.slice(k + 1)) + '</span>'; })(tr('No expenses logged'))+'</h3><i class="ex-line"></i><p>'+tr('Track what goes out to see your real profit.')+'</p></div></div>';
     return html;
   }
   html += renderSelectToolbar('expenses');
@@ -16165,7 +16165,7 @@ function render(){
     var _dk = !!State.session; document.documentElement.classList.toggle('pesa-dk', _dk);
     var _tc = document.querySelector('meta[name="theme-color"]'); if(_tc) _tc.setAttribute('content', _dk ? '#052A21' : '#0B7A5C');
   }catch(e){}
-  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('rp-bg', State.tab === 'reports'); _ap.classList.toggle('stk-bg', State.tab === 'stock' || State.tab === 'sell'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
+  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('rp-bg', State.tab === 'reports'); _ap.classList.toggle('ex-bg', State.tab === 'expenses'); _ap.classList.toggle('stk-bg', State.tab === 'stock' || State.tab === 'sell'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
   applyAppFont();
   updateHeader();
   // The hamburger lives in the persistent app-shell topbar, so it opens the
@@ -16208,6 +16208,7 @@ function render(){
     var fab = document.createElement('button');
     fab.className = 'fab'; fab.id = 'fabBtn';
     fab.innerHTML = ICONS.plus;
+    if(State.tab === 'expenses'){ fab.className = 'fab fab-exp'; fab.innerHTML = '<img src="assets/ex-plus.webp" alt="" draggable="false"><span>' + esc(tr('Add Expense')) + '</span>'; fab.setAttribute('aria-label', tr('Add Expense')); }
     fab.addEventListener('click', function(){
       if(State.tab === 'stock') openProductSheet(null);
       else if(State.tab === 'credit') openCustomerSheet(null);
@@ -21398,7 +21399,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.471';
+var APP_VERSION = '2026.10.472';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21716,6 +21717,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.472', items:[
+    'Expenses page has the glass look from the owner\'s picture: Today and This month tiles with wallet and calendar pictures, the Expenses receipt and calculator picture with No expenses logged, glass expense rows and a green Add Expense button'
+  ] },
   { v:'2026.10.471', items:[
     'New Credit Sale is now light green and light yellow: light green page and cards, light yellow title, line total, summary and Save button, with dark green writing'
   ] },

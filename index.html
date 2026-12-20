@@ -2580,7 +2580,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
 </style>
 <style id="rpGlass">
   /* Reports page glass look (owner's design, 2026-12-20). Still shine layers only: no blur, no motion. */
-  html body .app.rp-bg{ background:radial-gradient(80% 30% at 85% 0%,rgba(34,205,146,.5) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 40% at 0% 100%,rgba(217,154,30,.2) 0%,rgba(217,154,30,0) 70%),linear-gradient(rgba(2,34,24,.45),rgba(2,34,24,.45)),var(--brand-logo-img) 60% 35%/min(80%,460px) no-repeat,#02261A; color:#fff; }
+  html body .app.rp-bg, html body .app.ex-bg{ background:radial-gradient(80% 30% at 85% 0%,rgba(34,205,146,.5) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 40% at 0% 100%,rgba(217,154,30,.2) 0%,rgba(217,154,30,0) 70%),linear-gradient(rgba(2,34,24,.45),rgba(2,34,24,.45)),var(--brand-logo-img) 60% 35%/min(80%,460px) no-repeat,#02261A; color:#fff; }
   html body .rp-page{ color:#fff; position:relative; }
   html body .rp-hero{ margin:2px 0 14px; }
   html body .rp-hero h2{ margin:0; font-size:34px; line-height:1.1; font-weight:800; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.4); }
@@ -2659,6 +2659,31 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   @media (max-width:520px){ html body .xp-card{ padding:12px 12px 14px; border-radius:26px; } html body .xp-h{ font-size:22px; } html body .xp-sub{ font-size:13px; } html body .xp-folder{ width:50px; } html body .xp-row{ min-height:46px; font-size:15.5px; gap:10px; padding-left:8px; } html body .xp-fi{ width:36px; height:36px; } html body .xp-rd{ width:26px; height:26px; }
     html body .xp-n{ font-size:13px; } html body .xp-act{ grid-template-columns:1fr 1fr 1.15fr; gap:8px; } html body .xp-act .btn{ min-width:0; min-height:50px; padding:0 4px; font-size:14.5px; gap:5px; white-space:nowrap; } html body .xp-act .btn img{ width:20px; height:20px; } }
 </style>
+<style id="exGlass">
+  /* Expenses page glass look (owner's design, 2026-12-20). Still layers only: no blur, no motion. */
+  html body .ex-stats{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:2px 0 14px; }
+  html body .ex-stat{ display:flex; align-items:center; gap:14px; padding:12px 16px; border-radius:26px; border:2px solid #F2D13A; color:#fff;
+    background:linear-gradient(180deg,rgba(70,225,175,.26),rgba(6,70,50,.7)); box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 0 20px rgba(242,209,58,.3), 0 12px 20px -16px rgba(0,0,0,.9); }
+  html body .ex-si{ flex:none; width:64px; height:auto; border-radius:14px; }
+  html body .ex-stat .lbl{ font-size:16px; font-weight:700; text-transform:uppercase; color:#fff; letter-spacing:.02em; } html body .ex-stat .v{ font-size:30px; font-weight:800; color:#fff; line-height:1.1; }
+  html body .ex-empty{ display:grid; grid-template-columns:1.05fr 1fr; align-items:center; gap:10px; margin-top:10px; }
+  html body .ex-art{ width:100%; height:auto; display:block; }
+  html body .ex-et{ text-align:left; padding-right:6px; } html body .ex-doc{ display:block; width:min(30%,92px); height:auto; margin:0 0 10px; }
+  html body .ex-et h3{ margin:0; font-size:38px; line-height:1.1; font-weight:800; color:#fff; } html body .ex-et h3 span{ color:#F2D13A; }
+  html body .ex-line{ display:block; height:2px; margin:10px 0; background:linear-gradient(90deg,rgba(242,209,58,0),#F2D13A,rgba(242,209,58,0)); }
+  html body .ex-et p{ margin:0; font-size:20px; font-style:italic; color:#fff; line-height:1.35; }
+  html body .app.ex-bg .rowlist .row{ border-radius:24px; border:1.5px solid rgba(255,255,255,.4); color:#fff; background:linear-gradient(180deg,rgba(70,225,175,.2),rgba(6,70,50,.55)); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 0 18px -8px rgba(43,212,160,.6); }
+  html body .app.ex-bg .rowlist .row .title, html body .app.ex-bg .rowlist .row .amt{ color:#fff; } html body .app.ex-bg .rowlist .row .sub, html body .app.ex-bg .rowlist .row .note{ color:#CFEFE0; }
+  html body .app.ex-bg .rowlist .row .avatar{ background:linear-gradient(180deg,#46EDBE,#0E9A72); color:#fff; }
+  html body .fab.fab-exp{ display:flex; align-items:center; gap:12px; width:auto; height:60px; padding:0 26px 0 10px; border-radius:999px; border:2px solid #F2D13A; color:#fff; font-size:19px; font-weight:800;
+    background:linear-gradient(180deg,#2BD79E,#0E9A72 60%,#0A7A58); box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 0 22px rgba(242,209,58,.45), 0 10px 22px rgba(0,0,0,.5); }
+  html body .fab.fab-exp img{ width:42px; height:42px; display:block; }
+  @media (max-width:640px){
+    html body .ex-stats{ gap:8px; } html body .ex-stat{ gap:8px; padding:8px 10px; border-radius:20px; } html body .ex-si{ width:40px; } html body .ex-stat .lbl{ font-size:11.5px; } html body .ex-stat .v{ font-size:19px; }
+    html body .ex-empty{ grid-template-columns:1fr; } html body .ex-art{ width:88%; margin:0 auto; } html body .ex-et{ text-align:center; } html body .ex-doc{ margin:0 auto 8px; width:64px; } html body .ex-et h3{ font-size:28px; } html body .ex-et p{ font-size:16px; }
+    html body .fab.fab-exp{ height:54px; font-size:16px; padding-right:20px; } html body .fab.fab-exp img{ width:38px; height:38px; }
+  }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2730,4 +2755,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.471"></script>
+<script src="app.js?v=2026.10.472"></script>
