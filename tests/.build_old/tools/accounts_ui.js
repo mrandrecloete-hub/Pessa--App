@@ -17,7 +17,10 @@ var ACCT_REG_MAX = 300;
 var ACCT_COPY_MAX_BYTES = 25 * 1024 * 1024;
 var _acctPlBusy = false;
 
-function acctGuard(){ if(!isManagerOrOwner()){ toast(tr('Accountant is for owners and managers')); return false; } return true; }
+function acctCanView(){ return isManagerOrOwner() || secRoleNow() === 'accountant'; }
+function acctCanWrite(){ return isManagerOrOwner(); }
+function acctGuard(){ if(!acctCanView()){ toast(tr('Accounting is for owners, managers and the accountant')); return false; } return true; }
+function acctWriteGuard(){ if(!acctCanWrite()){ toast(tr('Only the owner or a manager can change this')); return false; } return true; }
 function acctReports(){ var r = State.settings.acctReports; return Array.isArray(r) ? r : []; }
 function acctDayMs(k){ var p = String(k).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
 function acctAddDays(k, n){ var d = new Date(acctDayMs(k) + n * 86400000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
@@ -99,7 +102,7 @@ function acctDrawPlPdf(v, meta){
   function two(rows, bold){ tbl([{ label:tr('Item'), width:W - 50 }, { label:tr('Amount'), width:50, align:'right' }], rows, bold); }
   var P = v.pl, ty = y;
   y = pdTitle(doc, pal, m, y, tr('Profit and Loss report'));
-  pdPill(doc, pal, m + W, ty + 1.5, meta.filedMatch ? tr('Matches filed month') : tr('Prepared from records'));
+  pdPill(doc, pal, m + W, doc.__titleY + 4, meta.filedMatch ? tr('Matches filed month') : tr('Prepared from records'));
   var gen = new Date(meta.generatedAt);
   y += pdStrip(doc, pal, m, y, W, tr('Report details'), [
     [tr('Business'), meta.shopName], [tr('Period'), acctRangeText(v.from, v.to)], [tr('Report no'), meta.no],
@@ -452,6 +455,16 @@ var ACCT_CSS3 = '<style>' +
   '.ac-t td{color:#EAFBF3;padding:7px 10px;border-top:1px solid rgba(124,240,196,.14);}.ac-t .r{text-align:right;white-space:nowrap;}.ac-t tr.b td{font-weight:800;background:rgba(255,255,255,.06);}' +
   '.ac-gl{border:1px solid rgba(124,240,196,.22);border-radius:14px;padding:4px 12px 8px;margin-bottom:8px;background:rgba(255,255,255,.05);}.ac-gl summary{display:flex;justify-content:space-between;gap:10px;padding:9px 0;cursor:pointer;font-size:13.5px;}' +
   '.ac-je{border:1px solid rgba(124,240,196,.22);border-radius:14px;padding:9px 12px;margin-bottom:8px;background:rgba(255,255,255,.05);font-size:12.5px;}.ac-je .h{margin-bottom:5px;}.ac-je .h span{color:var(--text-muted);}.ac-je .r{display:flex;justify-content:space-between;gap:10px;padding:2px 0;}' +
+  '.ac-herobox{position:relative;}.ac-herobox>*:not(.ac-art){position:relative;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.55);}' +
+  '.ac-art{position:absolute;right:0;bottom:0;width:min(66%,640px);height:124px;z-index:0;pointer-events:none;background:url(assets/acct-header-art.webp) right bottom/auto 100% no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%);mask-image:linear-gradient(90deg,transparent 0,#000 30%);}' +
+  '.ac-hubtile::before{content:"";position:absolute;left:0;right:0;top:0;aspect-ratio:174/76;z-index:0;pointer-events:none;background-size:100% 100%;background-repeat:no-repeat;border-radius:24px 24px 0 0;-webkit-mask-image:linear-gradient(180deg,#000 60%,transparent 100%);mask-image:linear-gradient(180deg,#000 60%,transparent 100%);}' +
+  '.ac-hubtile .ic,.ac-hubtile .nm,.ac-hubtile .ds{position:relative;z-index:1;}.ac-hubtile .go{z-index:1;}.ac-hubtile .ic{visibility:hidden;height:68px;overflow:hidden;margin:2px 0 12px;}.ac-hubtile .ds{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55);}' +
+  '.ac-hubtile[data-actile="tb"]{border-color:#36e8a0;background:linear-gradient(180deg,#001f11 0,#003a21 42%,#006b3a 100%);}.ac-hubtile[data-actile="tb"]::before{background-image:url(assets/acct-tile-tb.webp);}' +
+  '.ac-hubtile[data-actile="bs"]{border-color:#3aa8ff;background:linear-gradient(180deg,#001629 0,#00304f 42%,#006a9a 100%);}.ac-hubtile[data-actile="bs"]::before{background-image:url(assets/acct-tile-bs.webp);}' +
+  '.ac-hubtile[data-actile="pl"]{border-color:#ffc548;background:linear-gradient(180deg,#281b03 0,#4d3508 42%,#a8741a 100%);}.ac-hubtile[data-actile="pl"]::before{background-image:url(assets/acct-tile-pl.webp);}' +
+  '.ac-hubtile[data-actile="gl"]{border-color:#2fe0c0;background:linear-gradient(180deg,#00211a 0,#00392f 42%,#00604f 100%);}.ac-hubtile[data-actile="gl"]::before{background-image:url(assets/acct-tile-gl.webp);}' +
+  '.ac-hubtile[data-actile="jr"]{border-color:#a56bff;background:linear-gradient(180deg,#11072b 0,#231555 42%,#3a2c78 100%);}.ac-hubtile[data-actile="jr"]::before{background-image:url(assets/acct-tile-jr.webp);}' +
+  '.ac-hubtile[data-actile]:hover,.ac-hubtile[data-actile]:focus-visible{border-color:#F2C25A;}' +
   '</style>';
 
 /** The Accountant page. */
@@ -461,18 +474,27 @@ function openAccountantSheet(){
   var last = acctPeriods().slice(-1)[0], cat = acctVatCategory();
   var choices = acctPeriodChoices(), cur = periodKeyOf(new Date());
   function secTitle(t, extra){ return '<div class="section-title"><span>' + tr(t) + '</span>' + (extra || '') + '</div>'; }
+  var newLook = typeof sdAcctArt === 'function' && typeof sdAcStyle === 'function';   // 2026.10.407: the dashboard look from the picture (header art, banner, coloured tiles, chart, AI panel)
+  if(newLook) sdAcStyle();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var html = ACCT_CSS + ACCT_CSS2 + ACCT_CSS3 +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="ac-top"><img src="' + logo + '" alt="" draggable="false"><span class="ac-word">Pesa</span><span class="ac-pill">' + tr('Smarter bookkeeping') + '<br>' + tr('Stronger tomorrows') + '</span></div>' +
-    '<div class="ac-gold ac-hubonly"></div><h2 class="ac-h ac-hubonly">' + tr('Accounting') + '</h2><div class="ac-tag ac-hubonly">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div>' +
-    '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
-      '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' +
+    (newLook ? '<div class="ac-hd ac-hubonly">' + sdAcctArt() + '<h2 class="ac-h">' + tr('Accounting') + ' <span>' + tr('Dashboard') + '</span></h2><div class="ac-tag">' + tr('Smart. Automated. Accurate.') + '</div>' +
+      '<div class="ac-status"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
+      '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + ' · ' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>' + '</div>' +
+      (typeof dpSwitch === 'function' ? '<div class="ac-hubonly">' + dpSwitch('acct') + '</div>' : '') :
+      '<div class="ac-top"><img src="' + logo + '" alt="" draggable="false"><span class="ac-word">Pesa</span><span class="ac-pill">' + tr('Smarter bookkeeping') + '<br>' + tr('Stronger tomorrows') + '</span></div>' +
+      (typeof dpSwitch === 'function' ? '<div class="ac-hubonly">' + dpSwitch('acct') + '</div>' : '') +
+      '<div class="ac-herobox ac-hubonly"><div class="ac-art" aria-hidden="true"></div><div class="ac-gold"></div><h2 class="ac-h">' + tr('Accounting') + '</h2><div class="ac-tag">' + tr('Accurate records. Better decisions.') + '<br>' + tr('Grow your business.') + '</div></div>' +
+      '<div class="ac-status ac-hubonly"><div class="ac-dot" id="acDot">…</div><div><div class="ac-st-t" id="acStatus">' + tr('Checking…') + '</div>' +
+        '<div class="ac-st-s">' + tr('Books start') + ': ' + esc(op && op.date ? acctDateText(op.date) : tr('First record in Pesa')) + '<br>' + tr('Latest month filed') + ': ' + esc(last ? acctLabelOf(last.periodKey) : tr('none yet')) + '</div></div></div>') +
+    '<div id="acNeeds" class="ac-hubonly"></div>' +
     '<div id="acHub">' + acctTilesHtml() +
     '<div id="acSmart"></div>' +
     secTitle('More documents') +
     ACCT_DOCS.map(function(d){ return '<button type="button" class="ac-doc" data-acdoc="' + d.k + '"><span class="ic">' + acctDocIcon(d) + '</span><span class="tx"><span class="nm" style="display:block;">' + tr(d.t) + '</span><span class="ds" style="display:block;">' + tr(d.d) + '</span></span></button>'; }).join('') +
-    secTitle('Filed months', '<button class="ac-link" id="acFile" type="button">' + tr('File missing months') + '</button>') +
+    '<div class="ac-btns"><button class="btn btn-ghost" id="acVatSum" type="button">' + tr('NamRA VAT summary') + '</button>' + (acctCanWrite() ? '<button class="btn btn-ghost" id="acRecon" type="button">' + tr('Reconciliation') + '</button>' : '') + '</div>' +
+    secTitle('Filed months', acctCanWrite() ? '<button class="ac-link" id="acFile" type="button">' + tr('File missing months') + '</button>' : '') +
     '<div class="ac-help">' + tr('Each finished month is filed here automatically the first time the owner or a manager opens Pesa after month end. A filed month is never silently replaced.') + '</div>' +
     '<div id="acList">' + acctListHtml(null) + '</div>' +
     secTitle('Reports you made') +
@@ -489,7 +511,7 @@ function openAccountantSheet(){
       '<div class="ac-set"><div><div class="l">' + tr('Opening balances') + '</div><div class="s">' + tr('What the business had on the day you started recording in Pesa.') + '</div></div>' +
         (isOwner() ? '<button class="btn btn-ghost" id="acOpen" type="button">' + tr('Change') + '</button>' : '<span class="s">' + tr('Owner only') + '</span>') + '</div>' +
       '<div class="ac-set"><div><div class="l">' + tr('Your VAT category') + '</div><div class="s">' + tr('Check your VAT registration certificate or ITAS.') + '</div></div>' +
-        '<select id="acSetVat"><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
+        '<select id="acSetVat"' + (acctCanWrite() ? '' : ' disabled') + '><option value="">' + tr('Choose') + '</option><option value="A"' + (cat === 'A' ? ' selected' : '') + '>A</option><option value="B"' + (cat === 'B' ? ' selected' : '') + '>B</option></select></div>' +
     '</div>' +
     '<div class="rep-note" style="margin-top:12px;">' + tr('Pesa does not see your bank, fixed assets, loans, payroll taxes, owner drawings or income tax. These documents support your records and your accountant. They are not audited and are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and your accountant.') + '</div>';
   html += '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your numbers. Our focus.') + '</span></div></div>' +
@@ -510,6 +532,9 @@ function openAccountantSheet(){
     '</div>';
   var ov = openSheet(html);
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark');
+  if(typeof dpSwitchWire === 'function') dpSwitchWire(ov, 'acct');
+  var vsb = ov.querySelector('#acVatSum'); if(vsb) vsb.addEventListener('click', function(){ if(acctGuard()){ closeModal(); openVatSummarySheet(); } });
+  var rcb = ov.querySelector('#acRecon'); if(rcb) rcb.addEventListener('click', function(){ if(acctWriteGuard()){ closeModal(); setTab('reconcile'); } });
   var S = { G:null, B:null, status:null, per:'month', from:choices[0].from, to:choices[0].to, v:null, view:null };
   function alive(){ return document.body.contains(ov); }
   function $(id){ return ov.querySelector(id); }
@@ -606,7 +631,7 @@ function openAccountantSheet(){
   function paintList(){ $('#acList').innerHTML = acctListHtml(S.status); wireList(); }
   wireList(); paintRegister(); setPer('month');
   ov.querySelectorAll('[data-acdoc]').forEach(function(b){ b.addEventListener('click', function(){ openAcctDocSheet(b.getAttribute('data-acdoc')); }); });
-  var sv = $('#acSetVat'); if(sv) sv.addEventListener('change', function(){ if(!acctGuard()) return; btSave({ vatCategory:sv.value || null }); toast(tr('Saved')); });
+  var sv = $('#acSetVat'); if(sv) sv.addEventListener('change', function(){ if(!acctWriteGuard()) return; btSave({ vatCategory:sv.value || null }); toast(tr('Saved')); });
 
   acctComputeStatus().then(function(r){
     if(!alive()) return;
@@ -619,7 +644,11 @@ function openAccountantSheet(){
     var lvl = (bad || fails || !chain.ok) ? 'bad' : (chg || warns.length) ? 'warn' : 'ok';
     $('#acDot').className = 'ac-dot ' + lvl; $('#acDot').textContent = lvl === 'ok' ? '✓' : lvl === 'warn' ? '!' : '✗';
     $('#acStatus').textContent = bad ? bad + ' ' + tr('hash mismatch') : !chain.ok ? tr('Chain between months is broken') : fails ? tr('Failed') : chg ? chg + ' ' + tr('month(s) changed since filing') : warns.length ? warns.length + ' ' + tr('to review') : tr('All passed');
-    var Sm = acctSmart(r.G, r.B, v); $('#acSmart').innerHTML = acctSmartHtml(Sm);
+    var Sm = acctSmart(r.G, r.B, v);
+    if(newLook && typeof sdAcctDashHtml === 'function' && $('#acNeeds')){ $('#acNeeds').innerHTML = sdAcctBannerHtml(Sm); $('#acSmart').innerHTML = sdAcctDashHtml(Sm, r.G, r.B, v); }   // banner, books row, chart and AI panel, all from the same books
+    else if(typeof sdAcctTopHtml === 'function' && $('#acNeeds')){ $('#acNeeds').innerHTML = sdAcctTopHtml(Sm); $('#acSmart').innerHTML = acctSmartHtml(Sm, true) + sdAcctAfterHtml(r.G, r.B); }   // every "to review" item explained at the top, each with its fix
+    else $('#acSmart').innerHTML = acctSmartHtml(Sm);
+    if(!acctCanWrite()) ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.remove(); });
     ov.querySelectorAll('[data-acsa]').forEach(function(b){ b.addEventListener('click', function(){
       var x = Sm.todo[+b.getAttribute('data-acsa')];
       if(x.act === 'file') $('#acFile').click();
@@ -628,11 +657,12 @@ function openAccountantSheet(){
       else if(x.act === 'products'){ closeModal(); setTab('stock'); }
       else if(x.act === 'vatdone'){ var m = Object.assign({}, State.settings.vatDone || {}); m[x.ref] = todayKey(); btSave({ vatDone:m }); toast(tr('Marked as submitted')); closeModal(); openAccountantSheet(); }
     }); });
+    if(newLook && typeof sdAcctDashWire === 'function') sdAcctDashWire(ov, r.G, r.B);
     paintList(); paintPeriod();
   }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
 
-  $('#acFile').addEventListener('click', async function(){
-    if(!acctGuard()) return;
+  if($('#acFile')) $('#acFile').addEventListener('click', async function(){
+    if(!acctWriteGuard()) return;
     var b = $('#acFile'); b.disabled = true;
     try{ var n = await acctFileMissing('manual'); toast(n ? n + ' ' + tr('month(s) filed') : tr('Every finished month already has a pack')); }catch(e){ toast(tr('Could not file the months')); }
     b.disabled = false; closeModal(); openAccountantSheet();

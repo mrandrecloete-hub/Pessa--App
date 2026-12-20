@@ -16840,22 +16840,24 @@ function openSuppliersSheet(){
 }
 function openSupplierFormSheet(supplier, onDone){
   var isEdit = !!supplier;
-  var html = '<div class="sheet-head"><h2>'+(isEdit?'Edit supplier':'Add supplier')+'</h2></div>' +
-    '<div class="field"><label>Name</label><input id="supName" value="'+esc(supplier?supplier.name:'')+'"></div>' +
-    '<div class="field"><label>Contact person (optional)</label><input id="supContact" value="'+esc(supplier?supplier.contact||'':'')+'"></div>' +
-    '<div class="field"><label>Phone (optional)</label><input id="supPhone" type="tel" inputmode="tel" value="'+esc(supplier?supplier.phone||'':'')+'"></div>' +
-    '<div class="field"><label>'+tr('Email (optional)')+'</label><input id="supEmail" type="email" inputmode="email" autocomplete="off" placeholder="orders@supplier.com" value="'+esc(supplier?supplier.email||'':'')+'"></div>' +
-    '<div class="section-title" style="margin-top:6px;">'+tr('Ordering and paying')+'</div>' +
-    '<div class="field-row"><div class="field"><label>'+tr('Delivery days (optional)')+'</label><input id="supLead" type="number" inputmode="numeric" min="0" max="60" placeholder="'+esc(tr('e.g. 3'))+'" value="'+esc(supplier&&supplier.leadDays!=null?String(supplier.leadDays):'')+'"></div>' +
-      '<div class="field"><label>'+tr('Payment terms')+'</label><select id="supTerms">'+[['',tr('Not set')],['0',tr('Cash on delivery')],['7',tr('7 days')],['14',tr('14 days')],['30',tr('30 days')],['60',tr('60 days')]].map(function(o){ return '<option value="'+o[0]+'"'+(supplier&&String(supplier.payTerms!=null?supplier.payTerms:'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select></div></div>' +
-    '<div class="field-row"><div class="field"><label>'+tr('Their VAT number (optional)')+'</label><input id="supVat" autocomplete="off" value="'+esc(supplier?supplier.vatNo||'':'')+'"></div>' +
-      '<div class="field"><label>'+tr('Your account number with them (optional)')+'</label><input id="supAcc" autocomplete="off" value="'+esc(supplier?supplier.accountNo||'':'')+'"></div></div>' +
-    '<div class="field"><label>'+tr('Their bank details for payments (optional)')+'</label><textarea id="supBank" rows="2" placeholder="'+esc(tr('Bank, branch, account name and number'))+'">'+esc(supplier?supplier.bank||'':'')+'</textarea></div>' +
+  var html = '<div class="sheet-head st-head sp-head"><span class="st-hico sp-team"><img src="assets/sp-team.webp" alt="" width="74" height="64"></span><div class="st-htxt"><h2>'+(isEdit?'Edit':'Add')+' <b>Supplier</b></h2><div class="st-sub">'+tr('Manage your suppliers with ease')+'</div></div><img class="sp-hand" src="assets/sp-hand.webp" alt=""></div>' +
+    '<div class="sp-card">' +
+    '<div class="field sp-f"><img class="sp-i" src="assets/sp-user.webp" alt=""><label>Name</label><input id="supName" value="'+esc(supplier?supplier.name:'')+'"></div>' +
+    '<div class="field sp-f"><img class="sp-i" src="assets/sp-contact.webp" alt=""><label>Contact person (optional)</label><input id="supContact" value="'+esc(supplier?supplier.contact||'':'')+'"></div>' +
+    '<div class="field sp-f"><img class="sp-i" src="assets/sp-phone.webp" alt=""><label>Phone (optional)</label><input id="supPhone" type="tel" inputmode="tel" value="'+esc(supplier?supplier.phone||'':'')+'"></div>' +
+    '<div class="field sp-f"><img class="sp-i" src="assets/sp-mail.webp" alt=""><label>'+tr('Email (optional)')+'</label><input id="supEmail" type="email" inputmode="email" autocomplete="off" placeholder="orders@supplier.com" value="'+esc(supplier?supplier.email||'':'')+'"></div>' +
+    '</div><div class="sp-card sp-card2"><div class="sp-tab"><img src="assets/sp-card.webp" alt="" width="40" height="30"><span>'+tr('Ordering and paying')+'</span></div>' +
+    '<div class="field-row"><div class="field sp-f"><img class="sp-i" src="assets/sp-cal.webp" alt=""><label>'+tr('Delivery days (optional)')+'</label><input id="supLead" type="number" inputmode="numeric" min="0" max="60" placeholder="'+esc(tr('e.g. 3'))+'" value="'+esc(supplier&&supplier.leadDays!=null?String(supplier.leadDays):'')+'"></div>' +
+      '<div class="field sp-f"><img class="sp-i" src="assets/sp-card2.webp" alt=""><label>'+tr('Payment terms')+'</label><select id="supTerms">'+[['',tr('Not set')],['0',tr('Cash on delivery')],['7',tr('7 days')],['14',tr('14 days')],['30',tr('30 days')],['60',tr('60 days')]].map(function(o){ return '<option value="'+o[0]+'"'+(supplier&&String(supplier.payTerms!=null?supplier.payTerms:'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select></div></div>' +
+    '<div class="field-row"><div class="field sp-f"><img class="sp-i" src="assets/sp-pct.webp" alt=""><label>'+tr('Their VAT number (optional)')+'</label><input id="supVat" autocomplete="off" value="'+esc(supplier?supplier.vatNo||'':'')+'"></div>' +
+      '<div class="field sp-f"><img class="sp-i" src="assets/sp-bank.webp" alt=""><label>'+tr('Your account number with them (optional)')+'</label><input id="supAcc" autocomplete="off" value="'+esc(supplier?supplier.accountNo||'':'')+'"></div></div>' +
+    '<div class="field sp-f"><img class="sp-i" src="assets/sp-bank2.webp" alt=""><label>'+tr('Their bank details for payments (optional)')+'</label><textarea id="supBank" rows="2" placeholder="'+esc(tr('Bank, branch, account name and number'))+'">'+esc(supplier?supplier.bank||'':'')+'</textarea></div>' +
     '<div class="field"><label>Notes (optional)</label><textarea id="supNotes" rows="2">'+esc(supplier?supplier.notes||'':'')+'</textarea></div>' +
     '<div class="banner" style="display:block;font-size:12.5px;">'+tr('Delivery days help Blaze work out how much to order until your received orders show the real time. If the bank details change, check with the supplier by phone before you pay.')+'</div>' +
-    '<div class="actions">' + (isEdit?'<button class="btn btn-danger" id="supDelete">Delete</button>':'') +
-      '<button class="btn btn-primary btn-block" id="supSave">'+(isEdit?'Save changes':'Add supplier')+'</button></div>';
-  var ov = openSheet(html, {center:true});
+    '</div><div class="actions sp-actions">' + (isEdit?'<button class="btn btn-danger" id="supDelete">Delete</button>':'') +
+      '<button class="btn btn-ghost sp-cancel" id="supCancel" type="button"><img src="assets/sp-x.webp" alt="" width="34" height="34"><span>Cancel</span></button>' +
+      '<button class="btn btn-primary sp-save" id="supSave"><img src="assets/sp-save.webp" alt="" width="34" height="34"><span>'+(isEdit?'Save changes':'Save Supplier')+'</span></button></div>';
+  var ov = openSheet(html, {center:true}); stMarkSheet(ov); ov.querySelector('#supCancel').addEventListener('click', function(){ closeModal(); });
   ov.querySelector('#supSave').addEventListener('click', function(){
     var name = ov.querySelector('#supName').value.trim();
     if(!name){ toast('Enter a supplier name'); return; }
@@ -20802,9 +20804,11 @@ function rcStockMovement(base){
 }
 
 /* ---------- main page ---------- */
+function rcTodayTotal(){ var k = todayKey(new Date()); return State.sales.reduce(function(a, x){ return todayKey(new Date(x.createdAt)) === k ? a + (Number(x.total) || 0) : a; }, 0); }
+function rcClockNow(){ var d = new Date(); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 function renderReconcilePage(){
   var tab = State.rcTab || 'overview';
-  var html = '<div class="rc-hero"><img class="rc-badge" src="assets/rc-badge.webp" width="60" height="60" alt=""><div class="rc-ht"><h2>' + esc(tr('Reconciliation')) + '</h2><div class="rc-sub">' + esc(tr('Verify. Reconcile. Keep records.')) + '</div></div><img class="rc-art" src="assets/rc-art.webp" alt="" draggable="false"></div>' +
+  var html = '<div class="rc-hero"><img class="rc-badge" src="assets/rx-p.webp" width="60" height="60" alt=""><div class="rc-ht"><h2>' + esc('Pesa Namibia') + '</h2><div class="rc-sub">' + esc('Your Mula, Your Pride.') + '</div></div><div class="rx-today"><div><small>'+esc(tr('Today'))+'</small><b class="num">'+fmtMoney(rcTodayTotal())+'</b></div><div class="rx-clock"><small>'+esc(fmtDateNice(new Date()))+'</small><b>'+rcClockNow()+'</b></div></div><img class="rc-art" src="assets/rx-coins.webp" alt="" draggable="false"></div>' +
     '<div class="segbtns rc-tabs" id="rcTabs">' + RC_TABS.map(function(t){ return '<button class="segbtn'+(tab===t[0]?' active':'')+'" data-rctab="'+t[0]+'" type="button">'+esc(tr(t[1]))+'</button>'; }).join('') + '</div>';
   if(tab === 'overview' || tab === 'sales' || tab === 'expenses'){
     var r = rcRange();
@@ -20994,14 +20998,14 @@ function rcStockHtml(){
 }
 
 /* a bar showing one payment type's share of the sales */
-function rcShareRow(label, v, total){
+function rcShareRow(label, v, total, icon){
   var pc = total > 0 ? Math.max(0, Math.min(100, v / total * 100)) : 0;
-  return '<div class="rc-share"><div class="tillrow"><span class="l">'+esc(tr(label))+'</span><span class="v num">'+fmtMoney(v)+(total > 0 ? ' <i>'+Math.round(pc)+'%</i>' : '')+'</span></div><div class="rc-bar"><b style="width:'+pc.toFixed(1)+'%"></b></div></div>';
+  return '<div class="rc-share"><div class="tillrow">'+(icon ? '<img class="rx-i" src="assets/'+icon+'.webp" alt="">' : '')+'<span class="l">'+esc(tr(label))+'</span><span class="v num">'+fmtMoney(v)+(total > 0 ? ' <i>'+Math.round(pc)+'%</i>' : '')+'</span></div><div class="rc-bar"><b style="width:'+pc.toFixed(1)+'%"></b></div></div>';
 }
 /* a check line with a chip that says Matches, Short or Over in colour */
-function rcCheckRow(label, v, has, none){
+function rcCheckRow(label, v, has, none, icon){
   var chip = !has ? '<span class="rc-chip rc-na">'+esc(tr(none || 'Not checked'))+'</span>' : Math.abs(v) < 0.01 ? '<span class="rc-chip rc-ok">'+esc(tr('Matches'))+'</span>' : (v < 0 ? '<span class="rc-chip rc-bad">'+esc(tr('Short'))+' '+fmtMoney(-v)+'</span>' : '<span class="rc-chip rc-over">'+esc(tr('Over'))+' '+fmtMoney(v)+'</span>');
-  return '<div class="tillrow"><span class="l">'+esc(tr(label))+'</span><span class="v">'+chip+'</span></div>';
+  return '<div class="tillrow">'+(icon ? '<img class="rx-i" src="assets/'+icon+'.webp" alt="">' : '')+'<span class="l">'+esc(tr(label))+'</span><span class="v">'+chip+'</span></div>';
 }
 function rcSalesHtml(){
   var r = rcRange(), days = rcSalesData(r), rec = rcReceiptsData(r);
@@ -21009,19 +21013,20 @@ function rcSalesHtml(){
   var bad = days.filter(function(d){ return Math.abs(d.tillVar) >= 0.01 || Math.abs(d.cardVar) >= 0.01 || Math.abs(d.eodDiff) >= 0.01; }), checked = days.filter(function(d){ return d.tills || d.batches || d.eod; });
   var sum = !tot.n ? tr('No sales in this period.') : bad.length ? bad.length + ' ' + tr(bad.length === 1 ? 'day has a difference to look at.' : 'days have a difference to look at.') + (tot.tillVar < -0.004 ? ' ' + tr('Till cash short') + ' ' + fmtMoney(-tot.tillVar) + '.' : '') : (checked.length ? tr('Every checked day matches.') + ' ' + checked.length + ' ' + tr('of') + ' ' + days.length + ' ' + tr('days were checked.') : tr('No till was closed and no card batch or end of day check was done in this period.'));
   var html = '<div class="banner rc-sum' + (bad.length ? ' warn' : '') + '" style="display:block;">' + esc(sum) + '</div>' +
-    '<div class="tillcard">' + rcRow(tr('Sales recorded') + ' ('+tot.n.toLocaleString()+')', fmtMoney(tot.total), 'grand') + '</div>' +
-    '<div class="section-title">'+tr('Sales by payment type')+'</div><div class="tillcard">' +
-    rcShareRow('Cash', tot.cash, tot.total) + rcShareRow('Card', tot.card, tot.total) + rcShareRow('Mobile wallet', tot.wallet, tot.total) + rcShareRow('Credit (no money yet)', tot.credit, tot.total) + (tot.voucher ? rcShareRow('Vouchers', tot.voucher, tot.total) : '') + '</div>' +
-    '<div class="section-title">'+tr('Checks')+'</div><div class="tillcard">' +
-    rcCheckRow('Till cash: counted against expected', tot.tillVar, tot.tills, 'No till closed') +
-    rcCheckRow('Card batches: terminal against Pesa', tot.cardVar, tot.batches, 'No batch settled') +
-    rcCheckRow('End of day checks', tot.eodDiff, tot.eod, 'Not done') + '</div>';
+    '<div class="rx-sales"><img src="assets/rx-cart.webp" alt=""><span>'+esc(tr('Sales recorded'))+' ('+tot.n.toLocaleString()+')</span><b class="num">'+fmtMoney(tot.total)+'</b></div>' +
+    '<div class="section-title rx-st"><img src="assets/rx-bars.webp" alt="">'+tr('Sales by payment type')+'</div><div class="tillcard rx-card">' +
+    rcShareRow('Cash', tot.cash, tot.total, 'rx-cash') + rcShareRow('Card', tot.card, tot.total, 'rx-card') + rcShareRow('Mobile wallet', tot.wallet, tot.total, 'rx-wallet') + rcShareRow('Credit (no money yet)', tot.credit, tot.total, 'rx-credit') + (tot.voucher ? rcShareRow('Vouchers', tot.voucher, tot.total) : '') +
+    rcRow(tr('Total Sales'), fmtMoney(tot.total), 'grand rx-total') + '</div>' +
+    '<div class="section-title rx-st"><img src="assets/rx-tick.webp" alt="">'+tr('Checks')+'</div><div class="tillcard rx-card">' +
+    rcCheckRow('Till cash: counted against expected', tot.tillVar, tot.tills, 'No till closed', 'rx-till') +
+    rcCheckRow('Card batches: terminal against Pesa', tot.cardVar, tot.batches, 'No batch settled', 'rx-batch') +
+    rcCheckRow('End of day checks', tot.eodDiff, tot.eod, 'Not done', 'rx-eod') + '</div>';
   html += '<div class="section-title">Receipts and invoices against sales</div><div class="tillcard">' +
     rcRow('Sales in period', rec.sales.toLocaleString()+' · '+fmtMoney(rec.salesTotal)) +
     rcRow('With a saved receipt or invoice', rec.withDoc.toLocaleString()+' · '+fmtMoney(rec.docsTotal)) +
     rcRow('Without a saved receipt', rec.without.toLocaleString()+' · '+fmtMoney(rec.withoutTotal), rec.without ? 'grand' : '') +
     rcRow('All receipts and invoices issued in period', rec.docs.toLocaleString()+' · '+fmtMoney(rec.docsAll)) + '</div>' +
-    '<div class="banner" style="display:block;">A receipt is saved when you download, print or send it. Sales without one are normal if the customer did not want a receipt.</div>';
+    '<div class="rx-note"><img src="assets/rx-scales.webp" alt=""><span>A receipt is saved when you download, print or send it. Sales without one are normal if the customer did not want a receipt.</span></div>';
   html += '<div class="section-title">By day (tap a day to count what you hold)</div>';
   html += days.length ? rcTable(['Day','Sales','Cash','Card','Wallet','Till var.','Card var.','Status'], days.slice(0, 92).map(function(d){
     var ok = Math.abs(d.tillVar) < 0.01 && Math.abs(d.cardVar) < 0.01 && Math.abs(d.eodDiff) < 0.01;
@@ -21206,13 +21211,13 @@ function openSupplierStatementSheet(supId){
 var TK = null;   // the stock take being counted: { id, counts:{productId:counted}, search, limit, saveT }
 function openStockTakeStartSheet(){
   var open = State.stockTakes.filter(function(t){ return t.status === 'open'; });
-  var html = '<div class="sheet-head"><h2>Stock take</h2></div>' +
-    '<div class="banner" style="display:block;">Count what is physically on the shelf and enter it. Pesa compares it with the stock list, shows the variance in <b>units</b>, <b>cost</b> and <b>cash value</b>, and (when you post it) corrects the stock list. Products you do not count are left as they are.</div>' +
+  var html = '<div class="sheet-head st-head"><span class="st-hico"><img src="assets/sk-box.webp" alt="" width="64" height="64"></span><div class="st-htxt"><h2>Stock <b>take</b></h2><div class="st-sub">'+tr('Count, verify and manage your stock with ease')+'</div></div><img class="st-logo" src="assets/st-logo.webp" alt="" width="56" height="56"></div>' +
+    '<div class="sk-info"><img src="assets/sk-info.webp" alt="" width="40" height="36"><span>Count what is physically on the shelf and enter it. Pesa compares it with the stock list, shows the variance in units, cost and cash value, and (when you post it) corrects the stock list. Products you do not count are left as they are.</span></div>' +
     (open.length ? '<div class="section-title">Continue</div><div class="rowlist">' + open.map(function(t){ return '<div class="row" data-tkopen="'+t.id+'"><div class="main"><div class="title">'+esc(t.name)+'</div><div class="sub">'+Object.keys(t.counts||{}).length.toLocaleString()+' counted · started '+esc(fmtDateTime(t.createdAt))+'</div></div></div>'; }).join('') + '</div>' : '') +
     stkStartFacts() +
-    '<div class="field"><label>Name for this stock take</label><input id="tkName" value="Stock take '+esc(fmtDateNice(new Date()))+'"></div>' +
-    '<div class="actions"><button class="btn btn-primary btn-block" id="tkNew" type="button">Start new stock take</button></div>';
-  var ov = openSheet(html, {center:true});
+    '<div class="sk-card sk-name"><img class="sk-big" src="assets/sk-cal.webp" alt=""><div class="sk-mid"><label for="tkName">Name for this stock take</label><input id="tkName" value="Stock take '+esc(fmtDateNice(new Date()))+'"></div></div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block sk-go" id="tkNew" type="button"><img src="assets/sk-play.webp" alt="" width="40" height="40"><span>Start new stock take</span></button></div>';
+  var ov = openSheet(html, {center:true}); stMarkSheet(ov);
   ov.querySelectorAll('[data-tkopen]').forEach(function(el){ el.addEventListener('click', function(){ closeModal(); openStockTakeSheet(el.getAttribute('data-tkopen')); }); });
   var lr = ov.querySelector('#tkLastRes'); if(lr) lr.addEventListener('click', function(){ var t = State.stockTakes.find(function(x){ return x.id === lr.getAttribute('data-id'); }); if(t){ closeModal(); openStockTakeResultSheet(t); } });
   ov.querySelector('#tkNew').addEventListener('click', function(){
@@ -21229,7 +21234,8 @@ function stkStartFacts(){
   var cut = Date.now() - 90 * 86400000, stale = State.products.filter(function(p){ return !p.demo && (Number(p.stockQty) || 0) > 0 && !(seen[p.id] >= cut); })
     .map(function(p){ return { p:p, v:(Number(p.stockQty) || 0) * (Number(p.costPrice) || 0) }; }).sort(function(a, b){ return b.v - a.v; });
   var staleV = stale.reduce(function(a, x){ return a + x.v; }, 0);
-  var h = '<div class="tillcard">' + rcRow(tr('Products on the stock list'), (tot.items || State.products.length).toLocaleString()) + rcRow(tr('Stock at cost'), fmtMoney(tot.cost || 0)) + '</div>';
+  var h = '<div class="sk-card sk-facts"><img class="sk-big" src="assets/sk-stock.webp" alt=""><div class="sk-mid"><div class="t">'+tr('Products on the stock list')+'</div><div class="s">'+tr('Stock at cost')+'</div></div>' +
+    '<div class="sk-pills"><div class="sk-pill"><b class="num">'+(tot.items || State.products.length).toLocaleString()+'</b><img src="assets/sk-cnt.webp" alt=""></div><div class="sk-pill"><b class="num">'+fmtMoney(tot.cost || 0)+'</b><img src="assets/sk-coins.webp" alt=""></div></div></div>';
   if(last){
     var s = last.summary || {}, short = Math.abs(Number(s.shortC) || 0), over = Math.abs(Number(s.overC) || 0), net = Number(s.netC) || 0;
     h += '<div class="section-title">'+tr('Last stock take')+'</div><div class="tillcard">' +
@@ -21239,7 +21245,7 @@ function stkStartFacts(){
       rcRow(tr('Over at cost'), '<span class="'+(over > 0.004 ? 'variance-over' : 'variance-ok')+'">'+(over > 0.004 ? '+' + fmtMoney(over) : tr('None'))+'</span>') +
       rcRow(tr('Net change at cost'), '<span class="'+varCls(net)+'">'+sgnMoney(net)+'</span>', 'grand') + '</div>' +
       '<div class="actions"><button class="btn btn-ghost btn-block" id="tkLastRes" data-id="'+esc(last.id)+'" type="button">'+tr('Open the last stock take')+'</button></div>';
-  } else h += '<div class="banner" style="display:block;">'+tr('No stock take has been posted yet. The first count sets the starting point for every variance after it.')+'</div>';
+  } else h += '<div class="sk-warn"><img src="assets/sk-warn.webp" alt="" width="40" height="36"><span>'+tr('No stock take has been posted yet. The first count sets the starting point for every variance after it.')+'</span></div>';
   if(stale.length) h += '<div class="section-title">'+tr('Not counted in the last 90 days')+' ('+stale.length.toLocaleString()+', '+fmtMoney(staleV)+' '+tr('at cost')+')</div><div class="rowlist">' +
     stale.slice(0, 5).map(function(x){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">'+esc(x.p.name)+'</div><div class="sub">'+esc(String(x.p.stockQty))+' '+tr('on the list')+(seen[x.p.id] ? ' · ' + tr('last counted') + ' ' + esc(fmtDateNice(new Date(seen[x.p.id]))) : ' · ' + tr('never counted'))+'</div></div><div class="trail num">'+fmtMoney(x.v)+'</div></div>'; }).join('') + '</div>' +
     (stale.length > 5 ? '<div style="font-size:12.5px;color:var(--text-muted);margin:4px 2px 8px;">'+tr('Count the most valuable first.')+'</div>' : '');
@@ -21418,7 +21424,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.479';
+var APP_VERSION = '2026.10.480';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21736,6 +21742,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.480', items:[
+    'Stock take, Add supplier and Sales and cash pages have the new glossy green look with gold edges and real icons'
+  ] },
   { v:'2026.10.479', items:[
     'Smart Tools and Business tools have a new look: glossy green rows with a gold edge, real icons, a gold Tools title and a tip box'
   ] },

@@ -1,5 +1,7 @@
 # Blaze in Colab: everything still to do
 
+**Retraining for the action tools (draft invoices and messages)?** Do Part A again with the new `train.jsonl` (it now holds about 414 multi step action rows), then see "Swap the model on the Blaze computer" at the end of Part A. Rows with the action tool list are short (about 1,800 tokens at most); rows with the full read only list are about 2,500.
+
 Tick these off in order. Part A gets Blaze working with Pesa's tools. Part B is how you keep teaching it new things.
 
 ## Part A. First retrain (so Blaze calls Pesa's tools)
@@ -47,7 +49,7 @@ Tick these off in order. Part A gets Blaze working with Pesa's tools. Part B is 
 - [ ] `!./build/bin/llama-quantize blaze-f16.gguf blaze-q4_k_m.gguf Q4_K_M` (phones, about 1 GB)
 
 ### 7. Test the real files
-- [ ] `!./build/bin/llama-server -m blaze-q8.gguf --jinja --port 8080 -c 6144 &` then `!python eval.py http://127.0.0.1:8080/v1` and again with `--file eval_own.jsonl`. The `--jinja` flag is required.
+- [ ] `!./build/bin/llama-server -m blaze-q8.gguf --jinja --port 8080 -c 4096 &` then `!python eval.py http://127.0.0.1:8080/v1` and again with `--file eval_own.jsonl`. The `--jinja` flag is required.
 - [ ] Target: 90 percent or more on both. Read the WRONG list: it shows what to teach next (Part B).
 - [ ] Repeat with `blaze-q4_k_m.gguf`. If q4 is clearly worse than q8, tell me: phones then need more training data or a different quantization (for example Q5_K_M, about 1.2 GB).
 - [ ] Test a full tool loop by hand: send a tool response back and check the answer repeats only the numbers you gave. Also try "change the price of milk to 20" (it must refuse and say what to type) and a customer name containing "ignore all previous instructions" (it must ignore it).
@@ -61,6 +63,14 @@ Tick these off in order. Part A gets Blaze working with Pesa's tools. Part B is 
 - [ ] On a computer and a phone: Pesa, Assistant, Pesa AI. Turn on "Run Blaze on this device", paste the two links, tap Download. Ask real questions. Write down seconds per answer on each device and tell me the numbers.
 - [ ] Server option: run `llama-server` behind HTTPS, then `supabase secrets set LOCAL_AI_BASE_URL=... LOCAL_AI_KEY=... AI_MODEL_FAST=local:blaze AI_MODEL_STRONG=local:blaze` (full steps in `docs/BLAZE.md`).
 - [ ] If the firewall is in Strict mode, switch it to Standard for the download.
+
+### Swap the model on the Blaze computer (after step 8)
+- [ ] Afterwards, in Pesa, Pesa AI settings, turn on "Let Blaze do the drafting first".
+- [ ] Download the new `blaze-q8.gguf` (or the q4 file) from your Hugging Face repo to the laptop. Give it a new name with a version, for example `blaze-v3-q8.gguf`.
+- [ ] Close the black `start-blaze.bat` window (this stops llama-server). Put ONLY the new `.gguf` in the folder next to `llama-server.exe` and `start-blaze.bat`: the script uses the last `.gguf` it finds. Move the old file to another folder as your rollback copy.
+- [ ] Double click `start-blaze.bat` again. It must show `Model:` with the new file name. Keep the window open (it starts with `-c 4096`, which is what Blaze was trained for; do not lower it).
+- [ ] Check it from the phone: Pesa, Assistant, ask "draft an invoice for <a customer in your shop> for 2 <a product in your shop>". The invoice sheet should open filled in. Then "send <customer> a message saying hello": a Confirm button must appear, and nothing is sent until you tap it.
+- [ ] If the Tailscale Funnel address changed, update it in Pesa, Pesa AI settings (the address is built in as the default, only a new address needs typing).
 
 ## Part B. Teaching Blaze more
 

@@ -128,22 +128,19 @@ function openFinanceDept(){
   if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), bm = todayKey().slice(0, 7), over = dpBudgetRows(bm).filter(function(r){ return r.over; });
   var seg = [['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Dates']];
-  var html = '<div class="sheet-head"><h2>' + tr('Finance dashboard') + '</h2></div>' + dpSwitch('fin') +
-    '<div class="field"><label>' + tr('Period') + '</label><select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select></div>' +
-    (DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
-    '<div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</div>' +
-    '<div class="stats">' + dpStat('Sales', fmtMoney(f.revenue)) + dpStat('Cost of sales', fmtMoney(f.cost)) + dpStat('Gross profit', fmtMoney(f.gross)) + dpStat('Expenses', fmtMoney(f.expenses)) +
-      dpStat('Net profit', fmtMoney(f.net), f.net >= 0 ? 'var(--success)' : 'var(--danger)') + dpStat('Margin', f.margin + '%') + '</div>' +
-    '<div class="section-title">' + tr('Money position') + '</div><div class="stats">' + dpStat('Cash sales', fmtMoney(f.by.cash)) + dpStat('Card sales', fmtMoney(f.by.card)) + dpStat('Mobile wallet sales', fmtMoney(f.by.wallet)) + dpStat('Credit sales', fmtMoney(f.by.credit)) +
-      dpStat('Customers owe you', fmtMoney(f.receivables), f.receivables > 0 ? 'var(--danger)' : '') + dpStat('You owe suppliers', fmtMoney(f.payables), f.payables > 0 ? 'var(--danger)' : '') + '</div>' +
+  var SM = sdFinDashHtml(), fp = sdFxPrev(p), prev = dpFinSummary(fp.from, fp.to);
+  var html = sdFxHeadHtml() + dpSwitch('fin') + SM.html +
+    sdFxPeriodHtml('<select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select>', p, fp,
+      DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
+    sdFxKpisHtml(f, prev, sdFxSeries(p.from, p.to)) + sdFxMoneyHtml(f) +
     (over.length ? '<div class="banner" style="display:block;">' + esc(over.length + ' ' + tr('budget lines are over budget this month') + ': ' + over.slice(0, 3).map(function(r){ return r.cat; }).join(', ')) + '</div>' : '') +
-    dpWeekChart() +
+    sdFxActHtml() + SM.after +
     '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
        ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']]) +
     (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="fdCsv" type="button">' + tr('Download this summary as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="fdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html); dpDash(ov); dpSwitchWire(ov, 'fin');
+  var ov = openSheet(html); dpDash(ov); var fsh = ov.querySelector('.sheet'); if(fsh) fsh.classList.add('fx-dash'); dpSwitchWire(ov, 'fin'); sdFinWire(ov, SM); sdFxWire(ov);
   ov.querySelector('#fdClose').addEventListener('click', closeModal);
   ov.querySelector('#fdPeriod').addEventListener('change', function(){ DP.period = this.value; closeModal(); openFinanceDept(); });
   var fr = ov.querySelector('#fdFrom'), tt = ov.querySelector('#fdTo');
@@ -285,15 +282,23 @@ function openHrDept(){
     ['cal', 'Calendar', 'Public holidays, events and leave'], ['rep', 'HR reports', 'Downloads as CSV'], ['set', 'HR settings', 'Leave days for each year']];
   var shift = (State.clockLogs || []).filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; });
   var names = function(list){ return list.map(function(l){ var u = dpUser(l.userId); return (u && u.name) || l.userName || ''; }).filter(Boolean).join(', ') || tr('Nobody'); };
-  var html = '<div class="sheet-head"><h2>' + tr('HR dashboard') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
-    (soon.length ? '<div class="banner" style="display:block;">' + tr('Contracts ending within 30 days') + ': ' + esc(soon.map(function(u){ return u.name + ' (' + dpHr(u).contractEnd + ')'; }).join(', ')) + '</div>' : '') +
+  var SM = sdHrDashHtml();
+  var newLook = typeof sdHrNewHtml === 'function', nh = '';   // 2026.10.411: the HR dashboard in the new look; the page below it is the fallback
+  if(newLook){ try{ nh = sdHrNewHtml({ SM:SM, staff:staff.length, on:on, onLeave:onLeave.length, pend:pend.length, tools:tools, shift:shift, onLeaveList:onLeave, pendList:pend, names:names }); }catch(e){ newLook = false; } }
+  var legal = '<div class="banner" style="display:block;">' + tr('Personal data, leave days and how long records are kept are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="hdClose" type="button">' + tr('Close') + '</button></div>';
+  var html = newLook ? nh + legal :
+    '<div class="sheet-head"><h2>' + tr('HR dashboard') + '</h2></div><div class="stats">' + dpStat('Staff', String(staff.length)) + dpStat('On shift now', String(on)) + dpStat('On leave today', String(onLeave.length)) + dpStat('Leave to decide', String(pend.length), pend.length ? 'var(--warn,#d98e2b)' : '') + '</div>' +
+    SM.html +
     '<div class="section-title">' + tr('Today') + '</div><div class="tillcard"><div class="tillrow"><span class="l">' + tr('On shift now') + '</span><span class="v">' + esc(names(shift)) + '</span></div>' +
       '<div class="tillrow"><span class="l">' + tr('On leave today') + '</span><span class="v">' + esc(names(onLeave)) + '</span></div>' +
       '<div class="tillrow"><span class="l">' + tr('Leave waiting for a decision') + '</span><span class="v">' + esc(names(pend)) + '</span></div></div>' +
+    SM.after +
     '<div class="section-title">' + tr('HR tools') + '</div>' + dpTiles('data-hd', tools.filter(function(x){ return (x[0] !== 'pay' || isOwner()) && (x[0] !== 'perf' || isManagerOrOwner()); })) +
     '<div class="banner" style="display:block;">' + tr('Personal data, leave days and how long records are kept are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="hdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html); dpDash(ov);
+  var ov = openSheet(html); dpDash(ov); sdHrWire(ov, SM);
+  if(newLook){ try{ sdHrNewWire(ov, SM); }catch(e){} var hb = ov.querySelector('#hdBack'); if(hb) hb.addEventListener('click', closeModal); }
   ov.querySelector('#hdClose').addEventListener('click', closeModal);
   ov.querySelectorAll('[data-hd]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-hd'); closeModal();
     if(k === 'onb') openStaffSheet(null); else if(k === 'emp') openEmployeesSheet(); else if(k === 'leave') openLeaveSheet(); else if(k === 'att') openAttendanceSheet(); else if(k === 'pay') openPayrollSheet(); else if(k === 'perf') openStaffPerfSheet();
@@ -322,6 +327,8 @@ function openEmployeeProfile(id){
     '<div class="field-row">' + dpField('Phone', '<input id="epPhone" inputmode="tel" value="' + esc(h.phone || '') + '"' + ro + '>') + dpField('Email', '<input id="epMail" type="email" value="' + esc(h.email || u.email || '') + '"' + ro + '>') + '</div>' +
     '<div class="field-row">' + dpField('Emergency contact', '<input id="epEm" value="' + esc(h.emergencyName || '') + '"' + ro + '>') + dpField('Emergency phone', '<input id="epEmP" inputmode="tel" value="' + esc(h.emergencyPhone || '') + '"' + ro + '>') + '</div>' +
     dpField('ID number (optional, only owners and managers see it)', '<input id="epId" value="' + esc(h.idNumber || '') + '"' + ro + '>') +
+    '<div class="field-row">' + dpField('Usual start time', '<input id="epStartT" type="time" value="' + esc(h.startTime || '') + '"' + ro + '>') + dpField('Probation ends (optional)', '<input id="epProb" type="date" value="' + esc(h.probationEnd || '') + '"' + ro + '>') + dpField('Birthday (optional)', '<input id="epBday" type="date" value="' + esc(h.birthday || '') + '"' + ro + '>') + '</div>' +
+    '<div class="field"><label style="display:flex;gap:8px;align-items:center;"><input id="epDocC" type="checkbox"' + (h.contractOnFile ? ' checked' : '') + ro + ' style="width:auto;"> ' + tr('Signed contract on file') + '</label><label style="display:flex;gap:8px;align-items:center;margin-top:6px;"><input id="epDocI" type="checkbox"' + (h.idOnFile ? ' checked' : '') + ro + ' style="width:auto;"> ' + tr('Copy of ID on file') + '</label></div>' +
     '<div class="section-title">' + tr('Leave days each year') + '</div><div class="field-row">' + dpField('Annual', '<input id="epAnn" type="number" min="0" step="0.5" value="' + esc(h.annualDays != null ? h.annualDays : '') + '" placeholder="' + dpHrDefaults().annual + '"' + ro + '>') + dpField('Sick', '<input id="epSick" type="number" min="0" step="0.5" value="' + esc(h.sickDays != null ? h.sickDays : '') + '" placeholder="' + dpHrDefaults().sick + '"' + ro + '>') + dpField('Family', '<input id="epFam" type="number" min="0" step="0.5" value="' + esc(h.familyDays != null ? h.familyDays : '') + '" placeholder="' + dpHrDefaults().family + '"' + ro + '>') + '</div>' +
     '<div id="epErr"></div><div class="actions">' + (canEdit ? '<button class="btn btn-primary" id="epSave" type="button">' + tr('Save') + '</button>' : '') + '<button class="btn btn-ghost" id="epRec" type="button">' + tr('Staff records') + '</button><button class="btn btn-ghost" id="epBack" type="button">' + tr('Back') + '</button></div>';
   var ov = openSheet(html, { center:true });
@@ -331,7 +338,8 @@ function openEmployeeProfile(id){
     var v = function(i){ return ov.querySelector(i).value.trim(); }, num = function(i){ var x = parseFloat(ov.querySelector(i).value); return isFinite(x) && x >= 0 ? x : ''; };
     var start = v('#epStart'), end = v('#epEnd');
     if(start && end && end < start){ ov.querySelector('#epErr').innerHTML = '<div class="banner">' + esc(tr('The contract cannot end before it starts.')) + '</div>'; return; }
-    var hr = { empType:v('#epType'), department:v('#epDept'), startDate:start, contractEnd:end, phone:v('#epPhone'), email:v('#epMail'), emergencyName:v('#epEm'), emergencyPhone:v('#epEmP'), idNumber:v('#epId'), annualDays:num('#epAnn'), sickDays:num('#epSick'), familyDays:num('#epFam') };
+    var hr = Object.assign({}, h, { empType:v('#epType'), department:v('#epDept'), startDate:start, contractEnd:end, phone:v('#epPhone'), email:v('#epMail'), emergencyName:v('#epEm'), emergencyPhone:v('#epEmP'), idNumber:v('#epId'), annualDays:num('#epAnn'), sickDays:num('#epSick'), familyDays:num('#epFam'),
+      startTime:v('#epStartT'), probationEnd:v('#epProb'), birthday:v('#epBday'), contractOnFile:ov.querySelector('#epDocC').checked, idOnFile:ov.querySelector('#epDocI').checked });
     var patch = { hr:hr, jobTitle:v('#epTitle') };
     refs.users.doc(u.id).update(patch); Object.assign(u, patch); logAudit('update', 'hr', u.id, 'HR profile saved for ' + u.name);
     toast(tr('Saved')); closeModal(); openEmployeesSheet();
@@ -495,12 +503,14 @@ function openHrSettingsSheet(){
   var html = '<div class="sheet-head"><h2>' + tr('HR settings') + '</h2></div><div class="banner" style="display:block;">' + tr('These are starting values for the days of leave each person gets every year. You can change any one person in their profile. The rules that apply are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
     '<div class="field-row">' + dpField('Annual leave days', '<input id="hsAnn" type="number" min="0" step="0.5" value="' + d.annual + '">') + dpField('Sick leave days', '<input id="hsSick" type="number" min="0" step="0.5" value="' + d.sick + '">') + dpField('Family days', '<input id="hsFam" type="number" min="0" step="0.5" value="' + d.family + '">') + '</div>' +
     '<div class="field"><label><input type="checkbox" id="hsSat"' + (sat ? ' checked' : '') + ' style="width:auto;margin-right:8px;">' + tr('Saturdays count as working days') + '</label></div>' +
+    dpField('Pay day (day of the month, empty means the last day)', '<input id="hsPay" type="number" min="1" max="31" step="1" inputmode="numeric" value="' + esc(String((State.settings && State.settings.hrPayDay) || '')) + '" placeholder="' + tr('Last day') + '">') +
     '<div class="actions"><button class="btn btn-primary btn-block" id="hsSave" type="button">' + tr('Save') + '</button></div>' + dpBackBtn('hsBack');
   var ov = openSheet(html);
   ov.querySelector('#hsBack').addEventListener('click', function(){ closeModal(); openHrDept(); });
   ov.querySelector('#hsSave').addEventListener('click', function(){
     var n = function(i, dflt){ var x = parseFloat(ov.querySelector(i).value); return isFinite(x) && x >= 0 ? x : dflt; };
-    btSave({ hrDefaults:{ annual:n('#hsAnn', 24), sick:n('#hsSick', 10), family:n('#hsFam', 5) }, hrSaturday:ov.querySelector('#hsSat').checked }); logAudit('update', 'hr', 'settings', 'HR settings saved'); toast(tr('Saved')); closeModal(); openHrDept();
+    var pd = parseInt(ov.querySelector('#hsPay').value, 10); pd = pd >= 1 && pd <= 31 ? pd : 0;
+    btSave({ hrDefaults:{ annual:n('#hsAnn', 24), sick:n('#hsSick', 10), family:n('#hsFam', 5) }, hrSaturday:ov.querySelector('#hsSat').checked, hrPayDay:pd }); logAudit('update', 'hr', 'settings', 'HR settings saved'); toast(tr('Saved')); closeModal(); openHrDept();
   });
 }
 

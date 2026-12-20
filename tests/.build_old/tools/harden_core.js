@@ -119,8 +119,14 @@ function dataGuard(coll, op, id, existing, patch){
     return true;
   }
   if(coll === 'accountingPeriods'){
+    if(role === 'accountant'){ secBlocked('filing or changing a month'); return false; }
     if(op === 'delete'){ secBlocked('deleting a filed accounting period'); return false; }
     return true;
+  }
+  if(coll === 'users' && !existing && role && role !== 'owner' && patch && patch.role){
+    // only the owner creates privileged accounts; HR may only onboard cashiers and stock clerks
+    if(patch.role === 'owner' || patch.role === 'hr' || patch.role === 'finance' || patch.role === 'accountant' || (role === 'manager' ? false : patch.role !== 'cashier' && patch.role !== 'stockclerk') || (role !== 'manager' && role !== 'hr')){ secBlocked('creating this kind of account'); return false; }
+    if(role === 'manager' && patch.role === 'manager'){ secBlocked('creating a manager'); return false; }
   }
   if(coll === 'users' && existing && role){
     if(op === 'delete'){ if(role !== 'owner' || existing.role === 'owner'){ secBlocked('deleting a staff account'); return false; } return true; }
@@ -129,6 +135,11 @@ function dataGuard(coll, op, id, existing, patch){
       if('role' in patch && patch.role !== existing.role && role !== 'owner'){ secBlocked('changing a role'); return false; }
       if(existing.role === 'owner' && !isSelf && role !== 'owner'){ secBlocked('changing the owner account'); return false; }
       if(existing.role === 'manager' && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing a manager'); return false; }
+      if((existing.role === 'hr' || existing.role === 'finance' || existing.role === 'accountant') && !isSelf && role !== 'owner' && ('passHash' in patch || 'active' in patch || 'role' in patch)){ secBlocked('changing an HR, Finance or Accountant account'); return false; }
+      if((role === 'hr' || role === 'finance' || role === 'accountant') && !isSelf){
+        var invite = role === 'hr' && existing.pending && (existing.role === 'cashier' || existing.role === 'stockclerk');
+        if(Object.keys(patch).some(function(k){ return !(role === 'hr' && (k === 'hr' || k === 'jobTitle')) && !(invite && (k === 'inviteCode' || k === 'inviteExpires')); })){ secBlocked('changing a staff account'); return false; }
+      }
       var touches = ('active' in patch && patch.active !== existing.active) || ('passHash' in patch) || ('role' in patch && patch.role !== existing.role);
       if(touches && !isSelf && role !== 'owner' && role !== 'manager'){ secBlocked('changing a staff account'); return false; }
     }
@@ -147,7 +158,7 @@ function dataGuard(coll, op, id, existing, patch){
 /* ---- removal approval: important records are only removed with a manager or owner password and a reason ----
    The delete is held, one approval sheet covers everything removed together, and the originals go to the archive. */
 var REMOVAL_GATED = ['products','customers','suppliers','expenses','invoices','purchaseOrders','supplierInvoices','supplierPayments','supplierStatements','stockTakes','stockMoves','wastage','payRuns','branches','clockLogs','tips'];
-var _remOk = 0, _remQ = [], _remTimer = null;
+var _remOk = 0, _remQ = [], _remTimer = null, _bulkProducts = false;
 function removalQueue(coll, id, existing){
   if(!_remQ.some(function(x){ return x.coll === coll && x.id === id; })) _remQ.push({ coll:coll, id:id, data:existing });
   if(!_remTimer) _remTimer = setTimeout(removalFlush, 40);
@@ -172,6 +183,7 @@ var secDeleteReason = '';
 /** Run a removal with the reason the person gave, so the archive and the activity log record it. */
 function secWithReason(reason, fn){ var old = secDeleteReason; secDeleteReason = String(reason || '').slice(0, 200); try{ return fn(); } finally { secDeleteReason = old; } }
 function archiveRemoved(coll, id, existing){
+  if(_bulkProducts && coll === 'products') return;   // a very large product removal keeps ONE record instead (see removeProductsInBulk)
   try{
     var snap = JSON.parse(JSON.stringify(existing));
     var rec = { coll:coll, recId:id, data:snap, reason:secDeleteReason || '', deletedAt:new Date().toISOString(), by:State.session ? State.session.name : '', byId:State.session ? State.session.userId : '', dev:Dev.id(), hash:sha256Pure(JSON.stringify(snap)) };
@@ -263,10 +275,12 @@ function sessionTouch(){
 }
 function sessionFresh(saved){
   if(!saved || !saved.userId) return false;
+  var mins = idleMinutes();
+  if(!(mins > 0)) return true;   // automatic sign out is off: stay signed in until Log out is pressed
   var now = Date.now(), at = saved.at || 0, last = saved.last || at;
   if(!at) return true;   // a session saved before expiry existed: accept it once, it is stamped right away
   if(now - at > SESSION_MAX_AGE_MS) return false;
-  var mins = idleMinutes(), limit = (mins > 0 ? mins * 60000 : 12 * 3600000);
+  var limit = mins * 60000;
   return now - last <= Math.max(limit, 60000);
 }
 
