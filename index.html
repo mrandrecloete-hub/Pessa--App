@@ -2556,6 +2556,24 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body #posRoot .pos-lockright .pos-lock-title::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:2px; background:linear-gradient(90deg,rgba(242,194,90,0),#F2C25A 30%,rgba(242,194,90,.6) 70%,rgba(242,194,90,0)); box-shadow:0 0 8px rgba(242,194,90,.7); }
   @media (max-width:760px){ html body #posRoot .pos-lockgrid{ grid-template-columns:1fr; gap:18px; } html body #posRoot .pos-statcard{ max-width:340px; margin:0 auto; } html body #posRoot .psc-n{ font-size:52px; } html body #posRoot .psc-l{ font-size:32px; } html body #posRoot .pos-lockright .pos-lock-title{ font-size:26px; } }
 </style>
+<style id="posLockAnim">
+  /* POS closed and open padlock (owner's pictures, 2026-12-20). Moves are done in app.js with the Web Animations API. */
+  html body #posRoot .pos-lockpic{ width:min(62vw,250px); margin:2px auto -6px; }
+  html body #posRoot .pos-lockpic img{ display:block; width:100%; height:auto; filter:drop-shadow(0 8px 14px rgba(0,0,0,.45));  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 60%,transparent 100%); mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 60%,transparent 100%); }
+  html body #posRoot .pos-lockbox .pos-lock-title{ text-align:center; font-size:28px; font-weight:800; color:#fff; margin:0; }
+  html body #posRoot .pos-lock-sub{ text-align:center; color:#E4FFF3; font-size:15px; margin:4px 0 14px; }
+  html body #posRoot .pos-pwwrap{ position:relative; } html body #posRoot .pos-pwwrap input{ width:100%; padding-right:52px; min-height:52px; border-radius:999px; border:1.5px solid rgba(255,255,255,.4); color:#fff; font-size:18px; background:linear-gradient(180deg,rgba(70,225,175,.22),rgba(6,70,50,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5); }
+  html body #posRoot .pos-eye{ position:absolute; right:8px; top:50%; transform:translateY(-50%); width:40px; height:40px; border-radius:50%; border:0; background:transparent; color:#7CF0C4; display:grid; place-items:center; cursor:pointer; }
+  html body #posRoot .pos-eye.on{ color:#F2C25A; }
+  html body #posRoot .pos-lockbox #posPwOk{ min-height:54px; border-radius:999px; font-size:19px; font-weight:800; color:#fff; border:1.5px solid rgba(255,255,255,.6); background:linear-gradient(180deg,#46EDBE,#19B98B,#0E9A72); box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 0 22px rgba(52,227,176,.5); }
+  html body #posRoot .pos-err{ color:#FFB3AC; font-weight:700; text-align:center; min-height:22px; }
+  html body #posRoot .pos-unl{ position:absolute; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:radial-gradient(70% 55% at 50% 40%,rgba(34,205,146,.45),rgba(34,205,146,0) 70%),#02261A; }
+  html body #posRoot .pos-unl-stack{ position:relative; width:min(78vw,360px); aspect-ratio:780/820; }
+  html body #posRoot .pos-unl-stack img{ position:absolute; inset:0; width:100%; height:100%;  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 60%,transparent 100%); mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 60%,transparent 100%); }
+  html body #posRoot .pos-unl-stack .u-spark{ position:absolute; inset:0; pointer-events:none; }
+  html body #posRoot .pos-unl-stack .u-dot{ position:absolute; width:12px; height:12px; border-radius:50%; background:radial-gradient(circle,#FFF6C2,#F2C25A 55%,rgba(242,194,90,0) 72%); opacity:0; }
+  html body #posRoot .pos-unl-txt{ font-size:30px; font-weight:800; color:#fff; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.5); padding:0 16px; }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2627,4 +2645,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.461"></script>
+<script src="app.js?v=2026.10.462"></script>
