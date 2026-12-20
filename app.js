@@ -21102,7 +21102,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.437';
+var APP_VERSION = '2026.10.438';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21420,6 +21420,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.438', items:[
+    'Blaze page: the close X now sits above the logo layer, so it shows on every screen.'
+  ] },
   { v:'2026.10.437', items:[
     'Blaze page: the close button at the top right is now a solid, clear X that sits above the artwork.'
   ] },
@@ -30182,7 +30185,7 @@ var AGENT_SHORT = '<style>' +
   '.ag-mtx{flex:1;min-width:0;}.ag-page .ag-mtop .ag-hello,.ag-dock .ag-mtop .ag-hello{font-size:14px !important;line-height:1.2 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.ag-mtop .ag-hello br{display:none;}' +
   '.ag-mline{display:flex;align-items:center;gap:8px;margin-top:3px;min-width:0;}.ag-mline .ag-pill{flex:none;margin:0;padding:1px 8px;font-size:11px;gap:5px;}.ag-mline .ag-pill i{width:6px;height:6px;}' +
   '.ag-mline #agChatTitle{flex:1;min-width:0;font-size:11.5px;text-align:left;opacity:.85;}' +
-  '.ag-x{all:unset;box-sizing:border-box;flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#EAFBF3;border:2px solid #7CF0C4;color:#0B3D2E;margin-left:auto;box-shadow:0 1px 6px rgba(0,0,0,.45);}.ag-x:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;}' +
+  '.ag-x{all:unset;box-sizing:border-box;flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#EAFBF3;border:2px solid #7CF0C4;color:#0B3D2E;margin-left:auto;box-shadow:0 1px 6px rgba(0,0,0,.45);}.ag-page .ag-mtop{z-index:5 !important}.ag-page #agClose{position:relative;z-index:6;}.ag-x:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;}' +
   '.ag-dock .ag-page .ag-ask,.ag-dock .ag-ask{padding:4px 4px 4px 12px !important;border-radius:14px !important;}.ag-dock .ag-send{width:38px !important;height:38px !important;}.ag-page .ag-ask input{font-size:16px;padding:7px 2px;}.ag-page .ag-ask .ag-mic{width:34px;height:34px;}' +
   '.ag-tools{flex-wrap:nowrap !important;overflow-x:auto;gap:6px !important;margin:6px 0 0 !important;padding-bottom:2px;scrollbar-width:none;}.ag-tools::-webkit-scrollbar{display:none;}' +
   '.ag-tools > *{flex:none;white-space:nowrap;}.ag-tools button,.ag-tools label{all:unset;box-sizing:border-box;cursor:pointer;display:flex !important;align-items:center;gap:5px !important;padding:4px 10px !important;border-radius:999px;border:1px solid rgba(124,240,196,.35);background:rgba(255,255,255,.07);font-size:12px !important;font-weight:700;color:#DDF5EA;}' +
