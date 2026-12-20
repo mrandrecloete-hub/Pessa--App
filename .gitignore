@@ -6,3 +6,4 @@ tests/specs/tsc/
 
 !word-of-hope/**/*.png
 tools/blaze_training/train.jsonl
+tests/.build_old/
