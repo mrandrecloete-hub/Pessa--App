@@ -2045,6 +2045,124 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body input::placeholder, html body textarea::placeholder{ opacity:.55 !important; font-weight:400 !important; }
   html[data-theme="light"] .me-stat::after{ background:linear-gradient(160deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,.2) 30%, rgba(255,255,255,0) 31%); }
 </style>
+<style id="invGlass">
+  /* Invoices page glass look (owner sent a reference picture on 2026-12-20): deep emerald background with a soft glow, glass search bar and
+     buttons, glowing teal selected pill, glass client box, invoice rows as sheets of glass with a gold coin amount pill and a row of action pills.
+     Still shine layers only: no blur, no motion (Pesa stays in the simple look). */
+  html .app.inv-bg{ background:radial-gradient(75% 55% at 78% 18%,rgba(34,205,146,.42) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 45% at 8% 92%,rgba(24,170,120,.30) 0%,rgba(24,170,120,0) 60%),radial-gradient(40% 30% at 88% 55%,rgba(217,154,30,.16) 0%,rgba(217,154,30,0) 70%),linear-gradient(165deg,#04301F 0%,#02261A 45%,#011710 100%); }
+  html .app.inv-bg .app-watermark::before{ opacity:.34; }
+  html .app.inv-bg .inv-tools{ align-items:center; gap:12px; margin-top:2px; }
+  html .app.inv-bg .inv-tools .searchbar{ min-height:56px; border-radius:28px; padding:4px 22px; gap:12px; background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)); border:1px solid rgba(255,255,255,.3);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.3), 0 12px 24px -16px rgba(0,0,0,.85), 0 0 0 1px rgba(60,230,180,.12); }
+  html .app.inv-bg .inv-tools .searchbar svg{ width:26px; height:26px; color:#fff; flex:none; }
+  html .app.inv-bg .inv-tools .searchbar input{ font-size:17px; font-weight:600; color:#fff; background:none; border:0; }
+  html .app.inv-bg .inv-tools .searchbar input::placeholder{ color:rgba(234,251,243,.72); opacity:1 !important; }
+  html .app.inv-bg .inv-tools .btn, html .app.inv-bg .inv-filters .segbtn.active{ background:linear-gradient(180deg,#46EDBE 0%,#19B98B 55%,#0E9A72 100%); color:#fff; border:1.5px solid rgba(255,255,255,.75);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 0 rgba(0,70,50,.25), 0 0 20px rgba(52,227,176,.55), 0 10px 20px -12px rgba(0,0,0,.8); text-shadow:0 1px 2px rgba(0,60,40,.45); }
+  html .app.inv-bg .inv-tools .btn{ min-height:56px; border-radius:28px; padding:0 26px; font-size:17px; font-weight:800; gap:10px; }
+  html .app.inv-bg .inv-tools .btn svg{ width:26px; height:26px; }
+  html .app.inv-bg .inv-refresh{ flex:none; width:56px; height:56px; border-radius:20px; display:grid; place-items:center; cursor:pointer; color:#fff; font-family:inherit;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)); border:1px solid rgba(255,255,255,.34); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.3), 0 0 14px rgba(52,227,176,.3), 0 10px 20px -14px rgba(0,0,0,.85); }
+  html .app.inv-bg .inv-refresh:active{ background:rgba(52,227,176,.3); }
+  html .app.inv-bg .inv-filters{ margin:14px 0 10px; }
+  html .app.inv-bg .inv-filters .segbtns{ gap:12px; }
+  html .app.inv-bg .inv-filters .segbtn{ min-height:58px; border-radius:29px; gap:10px; font-size:17px; font-weight:800; color:#fff; padding:0 8px;
+    background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)); border:1px solid rgba(255,255,255,.3);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,0,0,.3), 0 10px 20px -14px rgba(0,0,0,.85); }
+  html .app.inv-bg .inv-filters .segbtn svg{ width:24px; height:24px; }
+  html .app.inv-bg .inv-sel{ position:relative; margin-top:12px; }
+  html .app.inv-bg .inv-sel .inv-sel-ic{ position:absolute; left:20px; top:50%; transform:translateY(-50%); color:#fff; pointer-events:none; }
+  html .app.inv-bg .inv-filters .inv-sel select{ -webkit-appearance:none; appearance:none; width:100%; margin:0; min-height:52px; border-radius:26px; padding:0 54px 0 58px; font-size:17px; font-weight:800; color:#fff; cursor:pointer;
+    background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)); border:1px solid rgba(255,255,255,.3);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,0,0,.3), 0 10px 20px -14px rgba(0,0,0,.85);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>"), linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03));
+    background-repeat:no-repeat; background-position:right 20px center, 0 0; }
+  html .app.inv-bg .inv-filters .inv-sel select option{ background:#06291F; color:#fff; }
+  /* the invoice rows */
+  html .app.inv-bg #invListWrap{ container-type:inline-size; }
+  html .app.inv-bg .rowlist{ gap:14px; }
+  html .app.inv-bg .inv-card{ position:relative; overflow:hidden; isolation:isolate; border-radius:28px; border:1px solid rgba(255,255,255,.36); border-left:1px solid rgba(255,255,255,.36);
+    background:linear-gradient(180deg,rgba(70,225,175,.30) 0%,rgba(20,140,100,.28) 45%,rgba(6,70,50,.50) 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -1px 0 rgba(0,0,0,.3), 0 0 0 1px rgba(52,227,176,.12), 0 0 26px -8px rgba(43,212,160,.5), 0 16px 28px -18px rgba(0,0,0,.9); }
+  html .app.inv-bg .inv-card::before{ content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+    background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.07) 42%,rgba(255,255,255,0) 43%), radial-gradient(90% 70% at 10% 0%,rgba(255,255,255,.16),rgba(255,255,255,0) 60%); }
+  html .app.inv-bg .inv-card > *{ position:relative; z-index:1; }
+  html .app.inv-bg .inv-top{ gap:16px; padding:16px 18px 12px 16px; }
+  html .app.inv-bg .inv-top:active{ background:rgba(255,255,255,.06); }
+  html .app.inv-bg .inv-ic{ width:68px; height:68px; border-radius:20px; color:#fff; background:linear-gradient(180deg,#2FC79A 0%,#0F8A68 100%); border:1px solid rgba(255,255,255,.4);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,60,40,.3), 0 8px 16px -10px rgba(0,0,0,.8); }
+  html .app.inv-bg .inv-ic svg{ width:34px; height:34px; }
+  html .app.inv-bg .inv-top .main .title{ font-size:25px; font-weight:800; color:#fff; letter-spacing:.01em; white-space:nowrap; text-shadow:0 1px 2px rgba(0,0,0,.35); }
+  html .app.inv-bg .inv-top .main .sub{ display:flex; align-items:center; gap:8px; margin-top:4px; font-size:15px; font-weight:700; color:#F1FFF8; }
+  html .app.inv-bg .inv-top .main .sub .inv-cal{ flex:none; width:18px; height:18px; color:#CFF5E3; }
+  html .app.inv-bg .inv-top .main .sub span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  html .app.inv-bg .inv-top .amt{ display:flex; align-items:center; gap:10px; flex:none; padding:8px 20px 8px 14px; border-radius:999px; font-size:23px; font-weight:800; color:#fff; white-space:nowrap;
+    background:linear-gradient(180deg,#25C497 0%,#0C7456 100%); border:1px solid rgba(255,255,255,.45); text-shadow:0 1px 2px rgba(0,50,35,.5);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,50,35,.35), 0 0 16px rgba(43,212,160,.45); }
+  html .app.inv-bg .inv-top .amt .inv-coins{ flex:none; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+  html .app.inv-bg .inv-actions{ display:flex; align-items:center; gap:12px; margin:0; padding:4px 14px 14px; border-top:0; }
+  html .app.inv-bg .inv-actions button{ position:relative; flex:1 1 0; min-height:50px; padding:0 14px; border-radius:999px; gap:9px; font-size:16px; font-weight:700; color:#fff;
+    background:linear-gradient(180deg,rgba(0,0,0,.22),rgba(0,0,0,.34)); border:1px solid rgba(255,255,255,.24); box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 6px 12px -8px rgba(0,0,0,.8); }
+  html .app.inv-bg .inv-actions button + button{ border-left:1px solid rgba(255,255,255,.24); }
+  html .app.inv-bg .inv-actions button svg{ width:22px; height:22px; color:#fff; }
+  html .app.inv-bg .inv-actions button:active{ background:rgba(52,227,176,.3); }
+  html .app.inv-bg .inv-actions button.danger{ color:#FF6B5E; background:linear-gradient(180deg,rgba(229,72,77,.22),rgba(120,20,25,.34)); border-color:rgba(255,120,110,.5); }
+  html .app.inv-bg .inv-actions button.danger svg{ color:#FF6B5E; }
+  /* wide rows (computer, 1040 px and up): the number and client, the amount and the four actions on one line, with thin dividers like the picture */
+  @container (min-width:1040px){
+    html .app.inv-bg .inv-card{ display:flex; align-items:center; }
+    html .app.inv-bg .inv-top{ flex:1 1 auto; min-width:0; padding:16px 18px 16px 16px; }
+    html .app.inv-bg .inv-top .main{ flex:1 1 auto; align-self:stretch; display:flex; flex-direction:column; justify-content:center; padding-right:18px; border-right:1px solid rgba(255,255,255,.22); }
+    html .app.inv-bg .inv-actions{ flex:none; padding:0 16px 0 18px; border-left:1px solid rgba(255,255,255,.22); gap:6px; align-self:stretch; }
+    html .app.inv-bg .inv-actions button{ flex:none; min-height:46px; padding:0 16px; background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.3)); }
+    html .app.inv-bg .inv-actions button + button{ border-left:1px solid rgba(255,255,255,.24); }
+  }
+  @container (max-width:520px){
+    html .app.inv-bg .inv-top .main .title{ font-size:21px; }
+    html .app.inv-bg .inv-top .amt{ font-size:18px; padding:6px 14px 6px 10px; }
+    html .app.inv-bg .inv-top .amt .inv-coins{ width:24px; height:24px; }
+    html .app.inv-bg .inv-ic{ width:54px; height:54px; border-radius:16px; }
+    html .app.inv-bg .inv-actions{ gap:8px; padding:2px 10px 12px; }
+    html .app.inv-bg .inv-actions button{ font-size:13.5px; padding:0 6px; gap:5px; }
+    html .app.inv-bg .inv-actions button svg{ width:18px; height:18px; }
+  }
+  /* phones: search on its own line, buttons share the next line, nothing runs past the edge */
+  @media (max-width:560px){
+    html .app.inv-bg .inv-tools{ flex-wrap:wrap; gap:10px; }
+    html .app.inv-bg .inv-tools .searchbar{ flex:1 1 100%; order:1; min-height:52px; }
+    html .app.inv-bg .inv-tools .btn{ flex:1 1 0; order:2; min-height:52px; padding:0 14px; font-size:16px; justify-content:center; }
+    html .app.inv-bg .inv-refresh{ order:3; width:52px; height:52px; }
+    html .app.inv-bg .inv-filters .segbtns{ gap:7px; }
+    html .app.inv-bg .inv-filters .segbtn{ min-width:0; min-height:50px; padding:0 4px; gap:5px; font-size:13.5px; border-radius:25px; }
+    html .app.inv-bg .inv-filters .segbtn svg{ width:18px; height:18px; flex:none; }
+    html .app.inv-bg .inv-filters .inv-sel select{ min-height:50px; font-size:16px; }
+  }
+  @container (max-width:520px){
+    html .app.inv-bg .inv-top{ gap:12px; padding:14px 12px 10px 12px; }
+    html .app.inv-bg .inv-top .main{ min-width:0; }
+    html .app.inv-bg .inv-top .main .sub{ font-size:13px; align-items:flex-start; }
+    html .app.inv-bg .inv-top .main .sub span{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+    html .app.inv-bg .inv-top .main .sub .inv-cal{ margin-top:2px; }
+    html .app.inv-bg .inv-actions button{ min-width:0; min-height:46px; overflow:hidden; }
+    html .app.inv-bg .inv-actions button + button::before{ display:none; }
+  }
+  @container (max-width:400px){
+    html .app.inv-bg .inv-top .amt{ font-size:16px; padding:5px 11px 5px 8px; gap:6px; }
+    html .app.inv-bg .inv-top .amt .inv-coins{ width:20px; height:20px; }
+    html .app.inv-bg .inv-actions button svg{ display:none; }
+    html .app.inv-bg .inv-actions button{ font-size:13px; }
+  }
+  html .app.inv-bg .empty{ color:#fff; }
+  /* footer on this page: the gold line runs through the footer behind the coat of arms, and the Blaze AI Assistant button is a glass pill with its name */
+  html .app.inv-bg .app-emblem::before{ content:''; position:absolute; left:0; right:0; top:54%; height:2px; z-index:-1; pointer-events:none;
+    background:linear-gradient(90deg,#F2C25A 0%,rgba(242,194,90,.55) 22%,rgba(52,227,176,.7) 55%,rgba(52,227,176,0) 100%); }
+  html .app.inv-bg .app-emblem span, html .app.inv-bg .app-emblem small{ letter-spacing:.24em; font-weight:700; }
+  html .app.inv-bg .ai-dock{ background:linear-gradient(180deg,rgba(70,225,175,.34),rgba(8,90,66,.85)); border:1.5px solid #F2C25A;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 0 18px rgba(52,227,176,.45), 0 8px 18px rgba(0,0,0,.55); }
+  @media (min-width:700px) and (max-width:1023px){
+    html .app.inv-bg:not(:has(#fabBtn)):not(:has(#modalRoot .overlay)) .ai-dock{ font-size:16px !important; gap:10px; padding:8px 20px 8px 9px; }
+  }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2116,4 +2234,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.447"></script>
+<script src="app.js?v=2026.10.448"></script>

@@ -12262,6 +12262,12 @@ function invFilteredList(){
     return true;
   });
 }
+var INVG_ICO = {
+  cal: '<svg class="inv-cal" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.3h.01M12 17.3h.01"/></svg>',
+  coins: '<svg class="inv-coins" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><g fill="#F7C948" stroke="#8A5A00" stroke-width="1.3"><ellipse cx="11" cy="23" rx="8" ry="3.4"/><path d="M3 23v-3.5c0 1.9 3.6 3.4 8 3.4s8-1.5 8-3.4V23" fill="#E5A92B"/><ellipse cx="11" cy="19.5" rx="8" ry="3.4"/><path d="M3 19.5V16c0 1.9 3.6 3.4 8 3.4s8-1.5 8-3.4v3.5" fill="#E5A92B"/><ellipse cx="11" cy="16" rx="8" ry="3.4"/><ellipse cx="21" cy="13" rx="8" ry="3.4"/><path d="M13 13V9.5c0 1.9 3.6 3.4 8 3.4s8-1.5 8-3.4V13" fill="#E5A92B"/><ellipse cx="21" cy="9.5" rx="8" ry="3.4"/></g><path d="M15.5 9.5c1.5.5 3.4.7 5.5.7" stroke="#FFF3B8" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>',
+  stack: '<svg class="inv-sel-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.6L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.6L20 15.5"/><path d="M20 20v-4.5h-4.5"/></svg>'
+};
 function invListHtml(){
   var list = invFilteredList();
   if(list.length === 0){
@@ -12274,8 +12280,8 @@ function invListHtml(){
       '<div class="inv-top" data-inv-act="view" role="button" tabindex="0">' +
         '<span class="inv-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg></span>' +
         '<div class="main"><div class="title"><span class="num">'+esc(r.number)+'</span>'+(r.type === 'receipt' ? '<span class="chip inv-type">'+esc(invTypeLabel(r))+'</span>' : '')+'</div>' +
-        '<div class="sub">'+esc((named ? r.billToName : tr('No client name'))+' · '+fmtDateNice(invRecordDate(r)))+'</div></div>' +
-        '<div class="amt num">'+esc(fmtMoney(r.total||0))+'</div>' +
+        '<div class="sub">'+INVG_ICO.cal+'<span>'+esc((named ? r.billToName : tr('No client name'))+' \u2022 '+fmtDateNice(invRecordDate(r)))+'</span></div></div>' +
+        '<div class="amt num">'+INVG_ICO.coins+'<span>'+esc(fmtMoney(r.total||0))+'</span></div>' +
       '</div>' +
       '<div class="inv-actions">' +
         '<button type="button" data-inv-act="share">'+INV_ICO.share+'<span>'+tr('Share')+'</span></button>' +
@@ -12291,7 +12297,8 @@ function renderInvoicesPage(){
   var f = State.invFilter || (State.invFilter = { q:'', period:'all', client:'' });
   var all = branchScoped(State.invoices);
   var html = (all.length === 0 ? '' : '<div class="inv-tools"><div class="searchbar">'+ICONS.search+'<input id="invSearchInput" placeholder="'+esc(tr('Search invoices'))+'" value="'+esc(f.q||'')+'"></div>' +
-    '<button class="btn btn-primary" id="invNewBtn" type="button">'+ICONS.plus.replace('width="22" height="22"','width="16" height="16"')+'<span>'+tr('New invoice')+'</span></button></div>');
+    '<button class="btn btn-primary" id="invNewBtn" type="button">'+ICONS.plus.replace('width="22" height="22"','width="16" height="16"')+'<span>'+tr('New invoice')+'</span></button>' +
+    '<button class="inv-refresh" id="invRefreshBtn" type="button" aria-label="'+esc(tr('Refresh'))+'" title="'+esc(tr('Refresh'))+'">'+INVG_ICO.refresh+'</button></div>');
   if(all.length === 0){
     html += '<div class="empty">'+ICONS.invoice+'<div class="t">'+tr('No invoices stored yet')+'</div>' +
       '<div class="s">'+tr('Invoices and receipts you create or send from now on are saved here, ready to share, download or print again. Ones made before this update were not saved, so they are not listed.')+'</div>' +
@@ -12305,8 +12312,8 @@ function renderInvoicesPage(){
     [['all',tr('All time'),'clock'],['month',tr('This month'),'cal'],['last',tr('Last month'),'cal']].map(function(p){
       return '<button type="button" class="segbtn'+((f.period||'all')===p[0]?' active':'')+'" data-period="'+p[0]+'">'+tkIcon(p[2], 20)+'<span>'+esc(p[1])+'</span></button>';
     }).join('') + '</div>' +
-    (clients.length > 1 ? '<select id="invClientSel" aria-label="'+esc(tr('Client'))+'"><option value="">'+esc(tr('All clients'))+'</option>' +
-      clients.map(function(c){ return '<option value="'+esc(c)+'"'+(f.client===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('') + '</select>' : '') +
+    (clients.length > 1 ? '<div class="inv-sel">'+INVG_ICO.stack+'<select id="invClientSel" aria-label="'+esc(tr('Client'))+'"><option value="">'+esc(tr('All clients'))+'</option>' +
+      clients.map(function(c){ return '<option value="'+esc(c)+'"'+(f.client===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('') + '</select></div>' : '') +
     '</div><div id="invListWrap">' + invListHtml() + '</div>';
   return html;
 }
@@ -12316,6 +12323,8 @@ function wireInvoicesPage(content){
   var eb = content.querySelector('#invEmptyNewBtn'); if(eb) eb.addEventListener('click', newInv);
   var wrap = content.querySelector('#invListWrap');
   function refreshList(){ if(wrap){ wrap.innerHTML = invListHtml(); wireInvList(wrap); } }
+  var rb = content.querySelector('#invRefreshBtn');
+  if(rb) rb.addEventListener('click', function(){ refreshList(); toast('Invoices refreshed'); });
   if(wrap) wireInvList(wrap);
   var si = content.querySelector('#invSearchInput');
   if(si) si.addEventListener('input', debounce(function(){ State.invFilter.q = si.value; refreshList(); }, 160));
@@ -21167,7 +21176,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.447';
+var APP_VERSION = '2026.10.448';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21485,6 +21494,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.448', items:[
+    'The Invoices page now has the glass look from the owner\'s picture: a glass search bar, a glowing New invoice button with a Refresh button beside it, glass period buttons with a glowing selected one, a glass client box with its stack icon, and every invoice as a sheet of glass with a document icon, a calendar line, a gold coin amount and a row of Share, Download, Print and Delete buttons (all in one line on wide screens)'
+  ] },
   { v:'2026.10.447', items:[
     'The Blaze AI Assistant button now sits down on the footer at the bottom of every page, beside the Pesa emblem, instead of floating over the page; on a phone it shows as Blaze\'s round face'
   ] },
