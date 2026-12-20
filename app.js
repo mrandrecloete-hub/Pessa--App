@@ -11937,15 +11937,24 @@ function openSendSheet(ctx){
     if(list.length > 5){ toast(tr('Send to 5 addresses or fewer at a time')); return; }
     var name = recipientName(), okN = 0, why = '', wanted = false, attachedAll = true, file = null;
     btn.disabled = true; showResult(tr('Sending…'), null, null);
-    if(ctx.buildFile && emailAttachOn()){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
-    var body = ctx.emailBody(name, !!file);
+    var needFile = !!ctx.buildFile && (emailAttachOn() || pdfLinkReady());
+    if(needFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
+    var attachPdf = !!file && emailAttachOn(), linkText = '', linkWhy = '';
+    if(file && pdfLinkReady()){
+      var lk = await pdfLinkMake(file, file.name);
+      if(lk.ok) linkText = '\n\n' + tr('Open the PDF') + ': ' + lk.link + '\n' + tr('This link works for') + ' ' + lk.days + ' ' + tr('days.');
+      else linkWhy = lk.reason;
+    }
+    var body = ctx.emailBody(name, attachPdf || !!linkText) + linkText;
     for(var i = 0; i < list.length; i++){
-      var res = await emailSendNow(list[i], ctx.subject, body, file ? { file:file } : null);
-      if(res.ok){ okN++; if(res.wanted) wanted = true; if(file && !res.attached) attachedAll = false; } else why = res.reason;
+      var res = await emailSendNow(list[i], ctx.subject, body, attachPdf ? { file:file } : null);
+      if(res.ok){ okN++; if(res.wanted) wanted = true; if(attachPdf && !res.attached) attachedAll = false; } else why = res.reason;
     }
     btn.disabled = false;
-    if(okN){ logSend('email', 'sent from Pesa through the email service to ' + okN + ' address(es)' + (file && attachedAll ? ' with the PDF' : '')); }
-    if(okN === list.length) showResult(tr('Sent to')+' '+list.join(', ')+'.' + (file ? (attachedAll ? ' '+tr('The PDF was attached.') : ' '+tr('Your EmailJS plan did not accept the PDF, so the details were sent without it. Use Email with PDF to attach it.')) : ''), null, null);
+    if(okN){ logSend('email', 'sent from Pesa through the email service to ' + okN + ' address(es)' + (attachPdf && attachedAll ? ' with the PDF' : (linkText ? ' with a PDF link' : ''))); }
+    var pdfNote = attachPdf ? (attachedAll ? tr('The PDF was attached.') : (linkText ? tr('A link to the PDF was added.') : tr('Your EmailJS plan did not accept the PDF, so the details were sent without it. Use Email with PDF to attach it.'))) : (linkText ? tr('A link to the PDF was added.') : '');
+    if(linkWhy) pdfNote += (pdfNote ? ' ' : '') + tr('No PDF link was added:') + ' ' + tr(pdfLinkReasonText(linkWhy));
+    if(okN === list.length) showResult(tr('Sent to')+' '+list.join(', ')+'.' + (pdfNote ? ' ' + pdfNote : ''), null, null);
     else showResult(why === 'daily_limit' ? tr('Today’s limit of 30 direct emails on this device is used up. Use Email with PDF instead.') : tr('The email could not be sent. Check your internet connection and the EmailJS settings, or use Email with PDF.'), null, body);
   }
   async function sendWaNow(btn){
@@ -12535,6 +12544,63 @@ function waReasonText(why){
     daily_limit:'Today’s limit of 50 WhatsApp messages on this device is used up. Use WhatsApp (the app) instead.', network:'Could not reach the sending service. Check your internet connection.'
   })[why] || 'The WhatsApp message could not be sent. Use WhatsApp (the app) instead.';
 }
+/* ---- PDF links: Send now by email puts a link to the PDF in the email, made by the shop's own Supabase function (supabase/functions/invoicelink) ---- */
+var PDFLINK_KEY = 'pesa_pdflink_v1';
+function pdfLinkCfg(){
+  var c = {}; try{ c = JSON.parse(localStorage.getItem(PDFLINK_KEY) || '{}') || {}; }catch(e){}
+  var url = String(c.url || '').trim(), key = String(c.key || '').trim();
+  return { url:url, key:key, on:c.on !== false, ready: c.on !== false && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8 };
+}
+function pdfLinkReady(){ try{ return pdfLinkCfg().ready; }catch(e){ return false; } }
+/** Uploads one PDF to the shop's own Supabase storage and returns a link that stops working after some days.
+ * Resolves { ok, link, days } or { ok:false, reason }. At most 30 a day on this device. */
+async function pdfLinkMake(file, filename){
+  var c = pdfLinkCfg(); if(!c.ready) return { ok:false, reason:'not_configured' };
+  var day = new Date().toISOString().slice(0,10), k = 'pesa_pdflink_count_v1', n = 0;
+  try{ var o = JSON.parse(localStorage.getItem(k) || '{}') || {}; n = o.day === day ? (o.n || 0) : 0; }catch(e){}
+  if(n >= 30) return { ok:false, reason:'daily_limit' };
+  try{
+    var b64 = await fileToBase64(file); if(!b64) return { ok:false, reason:'bad_pdf' };
+    var r = await fetch(c.url, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ pdf:b64, filename:filename || file.name }) });
+    var j = {}; try{ j = await r.json(); }catch(e){}
+    if(!r.ok || !j.link) return { ok:false, reason:j.error || 'failed', detail:j.detail || '' };
+    try{ localStorage.setItem(k, JSON.stringify({ day:day, n:n + 1 })); }catch(e){}
+    return { ok:true, link:j.link, days:j.days || 30 };
+  }catch(e){ return { ok:false, reason:'network' }; }
+}
+function pdfLinkReasonText(why){
+  return ({
+    bad_key:'The link key does not match. Check it under Notifications in Settings.', not_configured:'PDF links are not set up yet. See Notifications in Settings.',
+    bucket_missing:'The storage bucket is missing. Run the file 06_pdf_links.sql in your Supabase project.', pdf_too_big:'The PDF is too big to share as a link.',
+    hourly_limit:'Too many links this hour. Try again later.', daily_limit:'Today’s limit of 30 PDF links on this device is used up.',
+    network:'Could not reach the link service. Check your internet connection.'
+  })[why] || 'The PDF link could not be made.';
+}
+function pdfLinkSettingsHtml(){
+  var c = pdfLinkCfg();
+  return '<div class="section-title">'+tr('PDF links')+'</div>' +
+    '<div class="banner" id="plNote">'+(c.ready ? ICONS.check : ICONS.info)+'<span>'+tr('Send now by email can add a link to the PDF, so the customer opens it with one tap even on the free EmailJS plan. The PDF is kept in your own Supabase storage, in a private bucket, and the link stops working after 30 days. Anyone who has the link can open that one document, so send it only to the customer. It needs a small service in your own Supabase project. The steps are in docs/provisioning/PDFLINK.md.')+'</span></div>' +
+    '<div class="field"><label>'+tr('PDF links on this device')+'</label><div class="segbtns" id="plSeg"><button type="button" class="segbtn'+(c.on?'':' active')+'" data-pl="off">'+tr('Off')+'</button><button type="button" class="segbtn'+(c.on?' active':'')+'" data-pl="on">'+tr('On')+'</button></div></div>' +
+    '<div class="field"><label>'+tr('Link service address')+'</label><input id="plUrl" placeholder="https://xxxx.supabase.co/functions/v1/invoicelink" value="'+esc(c.url)+'"></div>' +
+    '<div class="field"><label>'+tr('Link key')+'</label><input id="plKey" type="password" autocomplete="off" placeholder="'+esc(tr('The same key you set as PESA_LINK_KEY'))+'" value="'+esc(c.key)+'"></div>' +
+    '<div class="actions"><button class="btn btn-ghost" id="plSave" type="button">'+tr('Save PDF link settings')+'</button><button class="btn btn-ghost" id="plTest" type="button">'+tr('Test PDF link')+'</button></div><div id="plMsg"></div>';
+}
+function wirePdfLinkSettings(ov){
+  var save = ov.querySelector('#plSave'); if(!save) return;
+  var msg = ov.querySelector('#plMsg'), on = pdfLinkCfg().on;
+  function say(t, ok){ msg.innerHTML = '<div class="banner">'+(ok?ICONS.check:ICONS.warn)+'<span>'+esc(t)+'</span></div>'; }
+  function paint(){ ov.querySelectorAll('[data-pl]').forEach(function(b){ b.classList.toggle('active', (b.getAttribute('data-pl') === 'on') === on); }); }
+  function persist(){ try{ localStorage.setItem(PDFLINK_KEY, JSON.stringify({ on:on, url:ov.querySelector('#plUrl').value.trim(), key:ov.querySelector('#plKey').value.trim() })); }catch(e){} return pdfLinkCfg(); }
+  ov.querySelectorAll('[data-pl]').forEach(function(b){ b.addEventListener('click', function(){ on = b.getAttribute('data-pl') === 'on'; paint(); persist(); }); });
+  save.addEventListener('click', function(){ var c = persist(); say(c.ready ? tr('PDF link settings saved.') : (!c.on ? tr('Saved. PDF links are switched off.') : tr('Saved, but the address must start with https and the key needs at least 8 characters.')), c.ready); });
+  ov.querySelector('#plTest').addEventListener('click', async function(){
+    var c = persist(); if(!c.ready) return say(tr('Fill in the address and the key first.'), false);
+    say(tr('Sending…'), true);
+    var tiny = new Blob(['%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF'], { type:'application/pdf' }); tiny.name = 'pesa-link-test.pdf';
+    var res = await pdfLinkMake(tiny, 'pesa-link-test.pdf');
+    say(res.ok ? tr('PDF links are working. A test link was made.') : tr(pdfLinkReasonText(res.reason)) + (res.detail ? ' (' + res.detail + ')' : ''), res.ok);
+  });
+}
 function waSettingsHtml(){
   var c = waCfg();
   return '<div class="section-title">'+tr('WhatsApp sending')+'</div>' +
@@ -12688,7 +12754,7 @@ function wireEmailAlertSettings(ov){
     }catch(e){ say(tr('The email could not be sent. Check the values and your internet connection.'), false); }
   });
 }
-function notificationSettingsHtml(){ return notifyDeviceHtml() + emailAlertSettingsHtml() + waSettingsHtml(); }
+function notificationSettingsHtml(){ return notifyDeviceHtml() + emailAlertSettingsHtml() + pdfLinkSettingsHtml() + waSettingsHtml(); }
 function notifyDeviceHtml(){
   var html = '<div class="section-title">'+tr('Notifications')+'</div>';
   if(!notifySupported()){
@@ -12706,6 +12772,7 @@ function notifyDeviceHtml(){
 function wireNotificationSettings(ov){
   try{ wireEmailAlertSettings(ov); }catch(e){}
   try{ wireWaSettings(ov); }catch(e){}
+  try{ wirePdfLinkSettings(ov); }catch(e){}
   var seg = ov.querySelector('#stNotifySeg');
   if(!seg) return;
   function paint(){
@@ -21030,7 +21097,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.425';
+var APP_VERSION = '2026.10.426';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21348,6 +21415,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.426', items:[
+    'PDF links: Send now by email can add a link to the PDF, so the customer opens it with one tap even on the free EmailJS plan. The PDF is kept in your own private Supabase storage and the link stops working after 30 days. Set it up under Notifications in Settings (steps in docs/provisioning/PDFLINK.md). If a link cannot be made, the email is still sent without it and Pesa says why'
+  ] },
   { v:'2026.10.425', items:[
     'You can keep typing while Blaze fills in a form: nothing covers the screen any more, a box you type in is left to you, and the Blaze bar stays usable',
     'If you tap a button on the form or send Blaze a new job while he is still typing, he finishes his boxes at once and then does the new job'
