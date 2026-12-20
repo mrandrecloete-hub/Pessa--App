@@ -8578,7 +8578,7 @@ function renderSell(){
       var out = (p.stockQty!=null) && p.stockQty <= 0;
       var badge = p.stockQty==null ? '' : '<div class="stockbadge '+(out?'out':(low?'low':''))+'">'+ (out?'Out':(p.stockQty+' '+(p.unit||'left'))) +'</div>';
       return '<button class="pcard" data-add="'+p.id+'" '+(out?'disabled style="opacity:.5"':'')+'>' +
-        (out ? '' : tickHtml(p.id)) + badge +
+        (out ? '' : tickHtml(p.id)) + badge + posPic(p.name) +
         '<div class="pname">'+esc(p.name)+'</div>' +
         (p.category ? '<div class="pcat">'+esc(p.category)+'</div>' : '') +
         '<div class="pprice num">'+fmtMoney(p.sellPrice)+'</div>' +
@@ -16041,7 +16041,7 @@ function render(){
     var _dk = !!State.session; document.documentElement.classList.toggle('pesa-dk', _dk);
     var _tc = document.querySelector('meta[name="theme-color"]'); if(_tc) _tc.setAttribute('content', _dk ? '#052A21' : '#0B7A5C');
   }catch(e){}
-  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('stk-bg', State.tab === 'stock'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
+  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('stk-bg', State.tab === 'stock' || State.tab === 'sell'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
   applyAppFont();
   updateHeader();
   // The hamburger lives in the persistent app-shell topbar, so it opens the
@@ -21274,7 +21274,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.458';
+var APP_VERSION = '2026.10.459';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21592,6 +21592,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.459', items:[
+    'The Sell tab now has the glass look and the product pictures, like the Point of sale page, with the stock count no longer covering the product name'
+  ] },
   { v:'2026.10.458', items:[
     'Stock page now has the same glass look as the Sell page: glass tiles with the product pictures, glass search and buttons, gold prices and a dimmed Out of stock tile'
   ] },
