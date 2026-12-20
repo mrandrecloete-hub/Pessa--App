@@ -14859,7 +14859,6 @@ var DKD_CSS = '<style>' +
   '.dkd-foot{margin:16px 0 0;padding-top:10px;border-top:1px solid rgba(124,240,196,.18);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#E8C770;text-align:center;}' +
   '</style>';
 function dashWrap(inner){
-  if(pesaClassic()) return '<div class="dk-plain">' + inner + '</div>';
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   return DKD_CSS + '<div class="dkd" style="--dkd-logo:url(\'' + logo + '\');"><h2 class="dkd-h">' + tr('Dashboard') + '</h2>' + inner +
     '<div class="dkd-foot">' + tr('Your numbers. Our focus.') + '</div></div>';
@@ -16199,72 +16198,45 @@ function updateAiDock(){
   if(show) dashGlassSize();
 }
 
-/* ---- Classic look (owner, 2026-12-20: "I want pesa dashboard and pages simple again like it was before all the changes made.
-   Like it was on the very first add. Only the tyles and dashboard and pages"). The first ad showed Pesa 2026.10.55: white pages,
-   white cards and small white tiles with the 3D icons under the green header. With html.pesa-classic (on unless switched off in
-   Text size and contrast, key pesa_look) the dashboard has no dark panel, the pages get no dark backdrop and ordinary sheets are
-   light again. A second request the same evening ("Yes make all of them. Run through all pages and return to old simple layout")
-   added every other page: classicPaint takes the dark paint (dark and glass backgrounds, white text, glows, dark theme colours)
-   out of the styles of the HR, Finance, Accounting, till, side menu, sign in and other page designs, keeping their layout and pictures.
-   Blaze, the welcome intro and the green header keep their own look.
-   The dark rules for ordinary sheets are narrowed to the sheets that keep their own dark design, and put back when switched off. */
-var PESA_CLASSIC_KEEP = '.pesa-keep-dark'; /* on 2026-12-20 the owner asked for every page simple, so no sheet keeps the dark design */
-var _classicRules = [];
+/* ---- Classic look (owner, 2026-12-20). First he asked for the pages "simple again like it was before all the changes made. Like it was on
+   the very first add" and tried a light version, chose "Dark glass look again", then sent the October ad and said "This is old pesa simple
+   pages": the dark green Pesa of 2026.10.150 to 2026.10.172 (11 October), with the Dashboard panel, the desert photo card, plain dark glass
+   cards and a small row of tiles. With html.pesa-classic (on unless switched off in Text size and contrast, key pesa_look):
+   - the dashboard keeps its October dark panel and the pages their October dark backdrop (dash-bg, inv-bg, pg-bg); the December page
+     designs (stk-bg, ex-bg, rp-bg, rc-bg) are not used;
+   - classicPaint takes the colour (backgrounds, text colour, borders, shadows, colour variables) out of every style rule that did not
+     exist in 2026.10.172, so the October colours show again; layout and pictures stay. CLASSIC_OLD lists a short fingerprint of every
+     selector that 2026.10.172 had (index.html and the styles app.js added), made with the same clNorm and clHash;
+   - Blaze, the welcome intro, the till lock, menus, pickers, charts, badges and warnings keep their own colours (CLASSIC_KEEP_SEL).
+   It is all put back when switched off. */
+var CLASSIC_OLD = '007424790074631900df843500f0e6aa010009600189ce6101adaf5401f75b130252016802cdd4aa02cde06a02d1573402ee8b2e03604440041afc530424db0c0446aae80448de31046e14d0047d0d4b048cfc1604bfe1cf04d33b5d04f89b8805241a62052beb9e0553407e0569c3be056e01e605fe030705ff9c45060feb4e067b2f650696086a06bd81c106ca429f06cfb4f20703a2530740af000769385d08019ee0080a4f840810ed66081a9ad0082edaa8086d476b086e7dff087e991208ab2d2908b83bbd08cd1cdb08cd6a0808cde9dc091b2f3109b5ea510a1037d30a14e6ab0a504e740a7800fe0b0db0ab0b0e069f0b20b5ca0b5163570b98daa00bf4178d0bf53b1f0c39394d0c7b59450cadbd100cb59cf00cbd1f370ce3c6df0ced513e0d64a1120df741970e2085e00e6ac2ed0eb535e00f1bbaf90f681af60f9cd3ab0fbd23f00ffe11120ffe604d1043054e1063b8301063cd4d10640ddc1077e9df10780a701097ffbb10dfc7ae10f68faa1153342e115dbdb51183e68811a2f7b311c45d41121b8950126b4af5127ea27c12bd28a912d0d20312dd40fa130911781326a3f8136e88ee13d1516e140132451426ce2a142887ae1440c37714523956146fe6f414841f701494556914ec3250151c856e15211332157cbd3515a6c17815b611db15d84ad0163060a81640c69d169100d616911d4d16ce468c16f300fe171abc481740c830176f20641776f2c7177970151791a6dd179d316317e1972f18620f0018787bf21911f22e192dc6c0196aefc9196b802519bba5e419ca2fe91a908cf11ab9cec71acce2531add31ce1b842a751c0ebd2f1c3c11e31c5792eb1c5ce5031cde05651d1391e11db9778e1dd2312f1dd256911de489c81deae94f1df12f251e02cbc11e0751771e0836641e5f06021eee62b71f01c1621f03ac141f0b05bb1f0b65101f18fa491f3fcce11f8cb4241f8e84d81fb7c9ad1fc04df620078fa420163eff206bb54a2098915f20d57f2120f524d52103bdef211be95e212175d6213c19c2215024ac21bb105321de97c9221ceef122408d04224c04212250814f226f810b22f13fab236a8666236bfc0823ca314a23dde49624cb206d24d87b252513df7625187d8c25411b4f25488f4425505c67257638ba25ddd49b25fe037d2601cc67263ba517269917bd26a8025c2747e3f7274c7d50275566f727686038276f88ea27ec76992820c69f28298bef28660f9a28ae4370295b0a2429b00b6629f222452a107aa32a4b80212a4e47312b37a9102b45c1cc2b4ccc742b5fb7252b761cc02b9eafbe2ba1e8fc2bd88c712be04fa02bfc1ebe2c4dac0f2c5c68ae2c82f0eb2c9c698e2cd548322cdc44ef2d0d03592d3c49f62d9522122d9a8cfe2db466742deb41a02df3f5902eb6d08b2eb860682ee493e42ef3f7232f0c9f3d2f102ae52f6d59d72f8dd1a92f97df3b2fadf4f32fb023b73087c8ea30891a1c310b9d3b312da67b3161a1e331c8ffc331f2ec423202385e320b2335323773203262346432d1edf232dd7ddd32e0406e32fddedc333e3a9c336dba8c339a7e2833c0b76233e85f29340e4c9734135da9341f1229341f129034433700344f4f19348a1c78349eb75134ff28563540c2c3354aa0083550442835e6ab4d35eb156a35f3812835f5e32435febd54365af13836b79a3636ddf6c536e484a737172db53737bbf4374ced8a376e891737cbec4737d0e6f837e0484d37e6fe8737ff5557380086033816595e38239cd9386db4b138b040e038e51db538e821b43916b60439a7679339c8cd653a33e1c23a38cdb13a3d27153aa3df043aae66b23af721f93b1ea3003ba136983baab6a23bd2f1533bd98c303be381fe3c02ba723c7bae913c9c51fc3cac5d4f3cb8595a3cbd7c363ce185063d0f6d393d5afc3d3d6367143d7377dc3d86ba7c3e30ca843e98a5b93ee9038a3efba0b63f1276b83f635c7b40192079401d510140283b9940cc829940da4ddb413e82124141e020417f1325418927b1419f95e641b04e1041bea93c41cb847441f43f30422d4294422e2f164236dbd04245482442b552bf42d7cc16433c5621435f29bd43a4485243b2747143b4fca143b970fa44042bbf44188af2441da903443293ae4457c971445f855b44b053c444b44d1644bd89284513e2c1453e8909456aaffa45a0b176462aed414644507c470dfa1d470f26fa4710679d47d4163947da9b5447f4abfe47f9f9e2480d164248356e70484fb343486602f9487b7d2148e7cea34902006b4905f68c492281d249239a9f4927c1714956f8d0495f332f4977b5b84999aed8499fd48049bbd48e49c8959d49e75a7b4a15e8b84a454cb24a52ce494a642f654a6968674a81b85d4a9c9bdf4a9d2ccf4aa72ffb4adb38fe4af614a24b0b43744b1c8f2c4b2357584b33d2f04b454e454bb27ae74bbd4c304bc9a4334bcda68a4c5ba18d4c6e46244c9054014cedaa794cf1d4434cf430da4cfd58c94d497ffa4d5a5c2c4d5b80d34d92f9ce4d979c7f4dd188f14ded62ce4e0ac9644e18646f4e2e85154e925dd34ebfde474ee14fca4f0d21474f6625644f6a6cd54f7557364f7d70f24f952cef4faf9c0c4fbec37e506d1e32509634e350d4acc050e3a7e450f6073c512e799c5149a2c95153ad985187c152518e8a115193692e52080aed52153a9c52469ced5262b9865294130c52a423ad52be7f2653047dee533b58e75355b49b5397816c539acdd053d3171b540e019f5462896754a52f5e5558d4e855c77dad55ca26cf55ff03d85623af165638f072566e1dc156826a0056b42c7e56d42dd656d73e7956db4be2579124065791e5e657ba621257d42f69582d51ea594cacfa597c52e0597ee905599e597159abd97d59ce490f59d9c49f5a23b5625a56d6a95af029745b0a4c5d5b4455795b7cf95c5bd2b8785c2f8aee5c2f9cc55c57ca7e5c6e2b475c849e505c8565f05cb71cf55cd4df1c5cfd25f15cfde97a5d1ca3d75d28edd05d684b555d9608c05da76dbe5daef3da5dbea09e5de0d5485e33b8ba5e4dee285ed322045ef582865f3ed96c5f664a035f7e57ec5fa9c2df5fdd03bc60339538608692cc6098864c61368c6e6156799861722bcf61a454cd61bc7d3961c266b261d3cd4e625ba1e262721e9162be856162fb9d6063d289416405cc0a640af4cc6423b05664407a026488ec9664cbcfd264e7452e650e1c62655462b0656551c6659d4335661be2ce66487750664893d966bdd83f66d72e3b66fd7877671a9961675844ab675a2fbe67613b0d6779af37678fe18667ab00c367ce500667ec3af6681d04886832f1f46838535d68b781f568eb606a68fa1c936933a97769343c686953c63369ccdf5b69de16076a4527806a56cf1f6a9cc4556ac28c4c6b2323e16b4f8a736b5323f36b6316066b68c9b46b69f40d6b74fbe36b92faf36ba637066bb765f36bdbf0cb6be2332c6c05e0386c1602096c2bfdf36c38fb596c3913146c3a2de66ce3acdc6d6708ed6d8fa4756da480306db77ae66ddd73156dec10de6dff85b56e5de7646e786da56e857d5a6e9752006eac6d746ece2c786f113bcb6f2981886f3d8a556f41d54c6f6654a56f66c5fc6f86e2ef6f87f09b6f8e5e37700ae7e070262040703247067064c9a470923c1a70992e4f70b618cb7139eeee71a93f5771e3e85471e7186571e8802d7269d92e72831f3f7297ab4b72ac39ec72ad9da472dc5e9873264610736cd7077377a62473b3ca1373bb4a77742b9a8b7491120e74cbaa6c74da35ec750a7d0d758c241275b7699375e3fabe75ea0643763afe7e775d781177656e1c77956c7c77e3a7dc787d7743788d19b078ab405278c1545c78c5756778f9db8379058c407914708a7914c82d7926f44c792f347b7955bb537972327d79853bbc79b758237a1c033b7a3952db7a6b41ad7a8d85337aa4e1da7aaf04c37ad65e407b37b3947b74eb4d7b88d57d7cac2f1c7cbe3f1a7d16f41e7d84cbad7dbb8f9b7ddce2717e05098a7e45c39f7e485a3f7e873bd37ea09a7b7eb8eee17ec0145f7ef82a177f09c94a7f27b45b7f6194e07fb3906e7ff77b53800cc49f80881ef080a1eada80afc4dc80cb9e6380df76d480f08e5c810c4e93814e9e8881568118816ecdff81c43bee81c7383981d5e72f820323ad82228bf9823e5ee9826daa3982f6ae0582fd06f08399a95083d38dd483fcf57a840c42ad840c6193843abe08844fd06e8496eff784c1a464852a557a856f22b0857fd09085b02a8885e25c1a86336d3d8640bf58865a8e8d86738e9786a8777a86c026b587000ba88730d58f876eb25a87c13de587c322a887e4fb26880bb7e1882124df88805ebd8887ea0288972c51889d4c8488ef095788f170ec89070125892ccc6789ddd8e589e26b7989f5cb4b8a03e9138a204d5e8a8b1bb98aa100d78b1f84858bcf7e448bdda1e58c176e458c5827c88c9be4af8cad12658d0707718d0d0b3c8d4856db8d745f7e8d7961648db0d2d88dc964328def11368e27acaf8e3174198e33511e8e6d89b88e98a3388efa54648efb9f558f71f30a8f8878da8fb67f7b8fc9f7338fcb6ea49036072d904a797d904f07c190584fba906db41a9098a65e909fb14890ab758b90ac1b1f90db2ae390fa924e917cab4b91c3b54d91deae3191f576d0923d8c7f923e93a59247e7909296d3609298a98492dfbd0d9303f73e9319451b933a80199341785e937addff938a3cff93c252ab93c3035293eb2455943f37cc94cd950894e0e69294f97f62956eed7b959d389a95b4fff795cd807595d8babe960bd5a397047a039708f61697092fba9733caa0973435ac973db82197603e9397adaeef981fa596982446e498b1e61498cc770498cd8f2e99440d599954ad6499949da8999f787b99a34b8399fea9bd9a90fbe69aa8917e9b084e789b2ca5779b33a2609b4a3c059b5545099b6e396e9b7f4dba9bb0ff0f9bd300959c0e392b9c4540109c91f0789cb3f8b29cf5b28d9cf8a6fd9d020aa59d039e229d2ff4649d327d929d3939579daf57c09e00cff99e33d5a59f43ebc79f4dc49c9f5374099f8f22be9ff7fa56a007ef17a0465f0aa097957da0b17b5aa0baa33ea0c5001fa0d1ade1a11bd35aa12bd4aba14bcd6ba1dcb579a1e6bfc0a27c8533a2b30a95a2f372faa3590576a3fc9e20a48f2f2ba49dde59a49f3282a4bf4d7ea4ed2f88a50055d5a54651f6a56a2479a59b4360a5eb4d7da6097401a6278e33a669fc37a7077cafa714c595a7234b14a758db3ca7a62872a7b9670aa80ac14da81841aca81b1415a82b8969a8b2a89fa8d92cf8a92ae80aa92d843ba936ee0aa951eed5a9b76411aa114b91aa25b618aa70dfacaa7b7a1dab4abeeaab53ed0bab8d88e5abb302a0abf126deac18e7beac8945cdacb272d7acbbdc91acd3cbf5ace4ef90acfff896ad2aa920ad834516ad8dd04ead9d22d0ae3faa1eaea5e61eaedc6d20af062d15afb3d601afb6877cb041faadb0727768b092ed4cb0acd0d7b0b72e5ab0ce9189b0f3f700b10838abb12a4e49b160dbf5b1610e5db1f158c6b2500977b29264b2b2b41b54b2db2b99b2eb9051b305bc45b30a2167b3738357b395fbabb3bdb11cb3dc03eeb45e4f3cb48f6935b4acaf0cb50c3790b53de4a6b53e1a5cb54102fbb601175ab606c506b62507b2b63cc6f6b67ca4afb6a28039b6b307c4b749c5e5b795ec0ab79e017cb7a5d4ebb7c67516b8109e05b82a2222b889dd18b89bdcdab8eecbd4b90461a9b91ca20bb974613fb98e7f6bb9bae3b9b9fc3af7ba0b36ddba0da4caba31ac9dba482367ba558bd5ba7438c3bac59d3cbb084869bb0c5e14bb66fa4abb7ba6b7bba59693bc340511bcb1012dbced746dbcefbf4bbd227badbd785ae7bd839ac3bd9ad3aebdacd0babdc6d752be3b2bc6be552c65be76cea6bed5250dbf49cfe7bf86b846c019073ac02258bdc0299492c08c1cebc0a06c19c0b1c09dc103bf94c17ecb26c1c70fddc2218baac283a2a2c2f56df7c2f962afc312d99ec3356d00c3692606c38759c9c39785f8c3be5c1bc3ebe410c3f07627c3f6e3bac3ffcb02c440159fc45a7c5ac46110f8c465150dc4ac1740c4c3993ac5a0c0a5c5b33abbc60087c3c654e8abc659df05c66a2ec3c66ecc3cc6723083c6a72e39c6a867a2c6a91d7ec6da1114c6de3285c6f645bac723e38cc73100aac734ff54c7bc54dfc7c3b0f8c7d53aadc8366a6ac85632d3c89ce27cc8a3281ec8ae7118c92d254cc9462cc5c95bc65ac96d6d90c993c56bc9970615ca1dda30ca90e293ca99901acab78257cae9c686caecf584cb04c918cb24cb5dcb76b590cc2d2d98cc324bbfcc7ec31ccca53da9ccff8ea0cd5c5ea3cd98af4ecdea1403cdefa8a4cdf3af80ce2d0a7cce4cff73ce7eb079ce81ebb3cec5aa4bcf003f69cf29299bcf76bbdccf8ea74ecf98ebf6cfaa1b54cfb35b31cfceea58d054f869d0c30a90d159517ad1981f01d245c80ed264bf5dd274f4cfd370448ed405c71ad455090bd45601a7d48bed25d4987777d4a4e5aed4aaffddd4d2c935d53eb16bd5a26f1bd5b1c398d60dcbc2d636baa5d6550c31d6a863add6a907ced6a92216d6ad4c61d6ad7ef1d6d26168d70054a8d783c2add7a27241d7bb9801d7ff1f6bd8335bdbd8a1489bd8c84e19d8d17531d8f12260d8fa7398d9015d23d94ff26fd97b9284d9f6ee13da23573fda43aaeada7f749ada800f53dab87f90db072e0ddb98337fdba72aabdba7d33cdbaa7975dc3db68fdcd4c4dcdce51e27dd4c85e9dd5d4de7dd6dcf56dd75ac01ddc61a03de104517de6987d8de885e38de9fcc46dea3207fdeb7aa1edece6c7ddecf5375ded17ea3df4472acdf8e41a2dfcd70a1e02e5ec4e0db59e4e0f130aee18d308ee19f8de9e1cf6232e1dff7d3e1e0f52be1e5e36ae21ed42fe232a5b4e23e0e45e298ecece2f37769e302f06ae36b8f7be36e3360e3a20570e3bfdc94e4422cd6e46be47de4820ba6e49d1dcee4a7fc00e5315827e588693de5a590dae5e5e9b6e6302fb3e6363c4ee650fd1fe661fe60e6a2f50ae6cb1e70e706452be7213bb8e742d28ee7a0ea0ce7c839ece7cc8a7fe804997ee832679ce871fe6ce8d7ea1ce914a3ffe933cc08e93cafdee968cb06e979ad9ae9ec12c4ea079a94ea0feb11ea1a0a51eaa1f5e8eaa338eaeac5ae82eb3b1405eb49a2eeeba97c53ebabcd93ec27cf57ec408e0bec47fceeeca6b889ecbc10baece6f3c0ed2225e1ed5c5741ed600e9bed6deb7ceda33da3edc200f0edd16246ee0d8a9bee419552ee456a71ee6e5835ee703968ee93449eeea50460eee8d2ccef22d14cef8878fbef962863f009de24f0411f86f097c54ff0a3425cf0c78370f0c87cc2f102f9bbf11264acf1445067f15380aff1720c58f172a7b2f1e1b8aef20bee4ef27de2aef2b42e73f2b55a6bf2b718e9f2f60c1bf3235978f3af73fcf3c2ca65f3c93df2f3eb0cc6f4034b02f41d2dd8f451e3c4f486ab7ff4a8fdb5f50c43eff5393440f556a4b5f5ae449df5bc4fe5f5e932dbf615ba69f619338ef6b0014cf6d00c1cf7aa6d69f7aa7582f7b899c1f8388909f8451e1df8605028f8afebe7f8bfca83f8c8205df8da3625f912ae2ff92dca0ff99ad0d4f9a08cb6f9a7f183f9d4d079fa0a9696fa0ee253fa96d72efb1a7dd9fb2f544afb4ede54fba21fd9fbae4e0ffc2bab56fc3bfed9fd50c17efd78766cfd8ae079fdc9b8eafdff203dfe01a319fe318854fe3be1a2fe99d21afeb98688fee2d2ecff0a2ef9ff236c5cff295857ff519234ff5f4734ff77687cff888cbcff943d6cffa69048ffb00e44ffbea9aeffe109f2ffe210fc';
+var CLASSIC_KEEP_SEL = /\.mm-|\.fab\b|#fabbtn|\.ag-|\.ag\b|\.bz-|#bzdock|\.ai-dock|\.pi-|#pesabootmsg|\.bm-|pos-lock|pos-pw|psc-|pos-statcard|badge|chip|\.bad\b|\.low\b|danger|warn|alert|toast|#licgate|\.lic-|scrollbar|\.cartbar|\.selectbar|\.topbar|-bar\b|\.bar\b|fill|prog|ring|dot\b|track|meter|spark|chart|\.lc|\.pk-|\.df-|\.mv-|\.pa-|tooltip|::selection|#classiclook|\.hero-live/;
+var CLASSIC_BOX = /(\.sheet|\.overlay|#posroot|\.authscreen|\.drawer|-card|-back|-panel|-menu|-pop|popup|dropdown|-picker|-modal|-dialog)([.:\[][^\s>+~]*)?$/;
+var _clOld = null, _classicPaint = [], _classicObs = null, _clNoUndo = false;
 function pesaClassic(){ try{ return document.documentElement.classList.contains('pesa-classic'); }catch(e){ return false; } }
-function classicSheetRules(on){
-  var pat = /\.sheet:not\(\.vs-dark\):not\(\.ac-dark\)/g;
-  if(!on){ _classicRules.forEach(function(x){ try{ x[0].selectorText = x[1]; }catch(e){} }); _classicRules = []; return; }
-  if(_classicRules.length) return;
-  function walk(rules){
-    for(var i = 0; i < rules.length; i++){
-      var r = rules[i];
-      if(r.selectorText){
-        var t = r.selectorText; pat.lastIndex = 0;
-        if(pat.test(t)){ pat.lastIndex = 0; var n = t.replace(pat, '.sheet' + PESA_CLASSIC_KEEP); try{ r.selectorText = n; if(r.selectorText !== t) _classicRules.push([r, t]); }catch(e){} }
-      } else if(r.cssRules){ walk(r.cssRules); }
-    }
-  }
-  Array.prototype.forEach.call(document.styleSheets, function(sh){ try{ if(sh.ownerNode && sh.ownerNode.id === 'classicLook') return; walk(sh.cssRules); }catch(e){} });
-}
-/* classicPaint: in the classic look, the page designs added after the first ad keep their layout and pictures but lose their dark paint */
-var CLASSIC_PAGE_SEL = /(\.st-page|\.pay-pg|\.lr-|\.ae-|\.xp-|\.bf-|\.rc-|\.rp-|\.ex-|\.vs-dark|\.ac-|\.dp-|\.hr-|\.fx-|\.sd-|\.sk-|\.rf-|\.st-|\.dkd|\.tk\b|\.tk-|\.drawer|#appSidebar|\.sidebar|#posRoot|\.pos-|\.authscreen|\.regpage|\.reg-|\.me-|\.dg-|\.inv-|\.tillcard|\.rep-)/;
-var CLASSIC_VARS = ['--text','--text-muted','--surface','--surface-2','--surface-3','--border','--bg','--primary','--primary-dim','--primary-contrast','--success','--danger','--accent','--shadow','--tk-card','--tk-g','--tk-y','color-scheme'];
-var _classicPaint = [], _classicObs = null, _clNoUndo = false;
-function clCols(v){
-  var out = [], re = /rgba?\(([^)]*)\)/g, m;
-  while((m = re.exec(v))){ var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(function(x){ return /%$/.test(x) ? parseFloat(x) / 100 : parseFloat(x); }); if(p.length >= 3) out.push({ r:p[0], g:p[1], b:p[2], a:p.length > 3 ? p[3] : 1 }); }
-  var hx = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi; while((m = hx.exec(v))){ var h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; out.push({ r:parseInt(h.slice(0,2),16), g:parseInt(h.slice(2,4),16), b:parseInt(h.slice(4,6),16), a:1 }); }
-  if(/\bwhite\b/i.test(v)) out.push({ r:255, g:255, b:255, a:1 });
-  if(/\bblack\b/i.test(v)) out.push({ r:0, g:0, b:0, a:1 });
-  return out;
-}
-function clLum(c){ return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255; }
-/* a background painted for a dark page: dark colours, see through white or green glass, or the green glass gradient */
-function clDarkBg(v){
-  if(/--one-g/.test(v)) return true;
-  var cs = clCols(v); if(!cs.length) return false;
-  if(cs.some(function(c){ return c.a < 0.6 && clLum(c) > 0.55; })) return true;
-  var solid = cs.filter(function(c){ return c.a >= 0.3; });
-  if(!solid.length) return false;
-  var avg = solid.reduce(function(t, c){ return t + clLum(c); }, 0) / solid.length;
-  return avg < 0.4;
-}
-function clLight(v, min){ var cs = clCols(v); return cs.length > 0 && cs.every(function(c){ return c.a > 0.35 && clLum(c) > min; }); }
-function clSet(st, prop, val){ if(!_clNoUndo) _classicPaint.push([st, prop, st.getPropertyValue(prop), st.getPropertyPriority(prop)]); if(val === null) st.removeProperty(prop); else st.setProperty(prop, val, st.getPropertyPriority(prop)); }
+function clOldSet(){ if(_clOld) return _clOld; _clOld = {}; for(var i = 0; i < CLASSIC_OLD.length; i += 8) _clOld[CLASSIC_OLD.substr(i, 8)] = 1; return _clOld; }
+function clNorm(s){ return String(s).toLowerCase().replace(/\s+/g, '').replace(/['"]/g, '').replace(/(^|[^:]):(before|after|first-line|first-letter|placeholder|selection|backdrop|marker)/g, '$1::$2'); }
+function clHash(s){ var h = 0x811c9dc5; for(var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+function clSet(st, prop, val, prio){ if(!_clNoUndo) _classicPaint.push([st, prop, st.getPropertyValue(prop), st.getPropertyPriority(prop)]); if(val === null) st.removeProperty(prop); else st.setProperty(prop, val, prio || ''); }
+function clIsColour(v){ return /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|gradient\(|\b(white|black|transparent)\b/i.test(v); }
 function clPaintRule(r){
-  var sel = r.selectorText || '';
-  if(!CLASSIC_PAGE_SEL.test(sel) && !/--one-g/.test(r.style.cssText)) return;
-  var pseudo = /::?(before|after)\b/.test(sel), st = r.style, names = [];
-  for(var i = 0; i < st.length; i++) names.push(st[i]);
-  var bgSet = false;
+  var sel = r.selectorText || '', low = sel.toLowerCase();
+  if(!sel || CLASSIC_KEEP_SEL.test(low)) return;
+  if(clOldSet()[clHash(clNorm(sel))]) return;
+  var st = r.style, names = [], i;
+  for(i = 0; i < st.length; i++) names.push(st[i]);
+  var box = sel.split(',').some(function(part){ return CLASSIC_BOX.test(part.trim().toLowerCase()); }) && !/::?(before|after)/.test(low);
+  var hadBg = false;
   names.forEach(function(n){
     var v = st.getPropertyValue(n);
-    if(CLASSIC_VARS.indexOf(n) > -1 || n === 'box-shadow' || n === 'text-shadow' || n === '-webkit-text-fill-color' || ((n === 'background-clip' || n === '-webkit-background-clip') && /text/.test(v))){ clSet(st, n, null); return; }
-    if(n === 'background-image'){ if(/gradient\(/.test(v) && clDarkBg(v)){ clSet(st, n, null); if(!pseudo && !bgSet){ bgSet = true; if(st.getPropertyValue('background-color')) clSet(st, 'background-color', 'var(--surface)'); else { if(!_clNoUndo) _classicPaint.push([st, 'background-color', '', '']); st.setProperty('background-color', 'var(--surface)', st.getPropertyPriority(n)); } } } return; }
-    if(n === 'background-color'){ if(!bgSet && clDarkBg(v)){ bgSet = true; clSet(st, n, pseudo ? null : 'var(--surface)'); } return; }
-    if(n === 'color' || n === 'fill' || n === 'stroke'){ if(/transparent/.test(v)) clSet(st, n, 'var(--text)'); else if(clLight(v, 0.72)) clSet(st, n, n === 'color' ? 'var(--text)' : 'currentColor'); return; }
-    if(/^border-(top|right|bottom|left)-color$/.test(n)){ var cs = clCols(v); if(cs.length && cs.every(function(c){ return clLum(c) > 0.7 || (c.a < 0.8 && clLum(c) > 0.5); })) clSet(st, n, 'var(--border)'); return; }
+    if(n.indexOf('--') === 0){ if(clIsColour(v)) clSet(st, n, null); return; }
+    if(n === 'background-image'){ if(/gradient\(|var\(/.test(v)){ hadBg = true; clSet(st, n, null); } return; }
+    if(n === 'background-color'){ hadBg = true; clSet(st, n, null); return; }
+    if(n === 'color' || n === 'fill' || n === '-webkit-text-fill-color' || n === 'color-scheme' || n === 'box-shadow' || n === 'text-shadow' || /^border-(top|right|bottom|left)-color$/.test(n)){ clSet(st, n, null); return; }
+    if((n === 'background-clip' || n === '-webkit-background-clip') && /text/.test(v)){ clSet(st, n, null); return; }
   });
+  /* a sheet, panel or menu that lost its colour gets the October dark green, so it never turns see through */
+  if(box && hadBg){ clSet(st, 'background-color', '#06291F'); clSet(st, 'color', '#EAFBF3'); }
 }
 function clPaintSheet(sh){
   if(!sh) return;
@@ -16299,15 +16271,13 @@ function classicPaint(on){
 function pesaSetClassic(on){
   try{ localStorage.setItem('pesa_look', on ? 'classic' : 'new'); }catch(e){}
   document.documentElement.classList.toggle('pesa-classic', !!on);
-  try{ if(!localStorage.getItem('pesa_theme')){ if(on) document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme'); } }catch(e){}
-  classicSheetRules(!!on);
   classicPaint(!!on);
   try{ render(); }catch(e){}
 }
-try{ if(pesaClassic()){ classicSheetRules(true); classicPaint(true); } }catch(e){}
+try{ if(pesaClassic()) classicPaint(true); }catch(e){}
 function classicSwitchHtml(){
-  return '<label style="display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-weight:600;"><input type="checkbox" id="uiClassic" ' + (pesaClassic() ? 'checked' : '') + ' style="width:20px;height:20px;"> ' + tr('Simple look, like the first Pesa') + '</label>' +
-    '<div style="font-size:12px;color:var(--text-muted);margin:0 0 12px 30px;line-height:1.5;">' + tr('Light pages, white cards and small white tiles. Switch this off for the dark glass look.') + '</div>';
+  return '<label style="display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-weight:600;"><input type="checkbox" id="uiClassic" ' + (pesaClassic() ? 'checked' : '') + ' style="width:20px;height:20px;"> ' + tr('Simple look, like the October Pesa') + '</label>' +
+    '<div style="font-size:12px;color:var(--text-muted);margin:0 0 12px 30px;line-height:1.5;">' + tr('The plain dark green pages and small tiles from the October ads. Switch this off for the newer glass look.') + '</div>';
 }
 function classicSwitchWire(ov){
   var c = ov.querySelector('#uiClassic');
@@ -16321,7 +16291,7 @@ function dashGlassSize(){
     if(em) ap.style.setProperty('--ft-h', em.offsetHeight + 'px');
   }catch(e){}
 }
-window.addEventListener('resize', function(){ try{ dashGlassSize(); var a = document.getElementById('app'); if(a && State.tab === 'dashboard') a.classList.toggle('pg-bg', !pesaClassic() && window.innerWidth >= 1024); }catch(e){} });
+window.addEventListener('resize', function(){ try{ dashGlassSize(); var a = document.getElementById('app'); if(a && State.tab === 'dashboard') a.classList.toggle('pg-bg', window.innerWidth >= 1024); }catch(e){} });
 window.addEventListener('orientationchange', function(){ setTimeout(function(){ try{ dashGlassSize(); }catch(e){} }, 250); });
 var _rsPending = false;
 /** Many records arriving at once (start up, sync) now cause one redraw instead of one per collection. */
@@ -16335,10 +16305,10 @@ function render(){
   _rsPending = false;
   if(State.session){ var _al = roleTabs(State.session.role); if(_al.indexOf(State.tab) === -1) State.tab = _al[0]; }
   try{
-    var _dk = !!State.session && !pesaClassic(); document.documentElement.classList.toggle('pesa-dk', _dk);
+    var _dk = !!State.session; document.documentElement.classList.toggle('pesa-dk', _dk);
     var _tc = document.querySelector('meta[name="theme-color"]'); if(_tc) _tc.setAttribute('content', _dk ? '#052A21' : '#0B7A5C');
   }catch(e){}
-  try{ var _ap = document.getElementById('app'); if(_ap){ var _cl = pesaClassic(); _ap.classList.toggle('dash-bg', !_cl && State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', !_cl && State.tab === 'invoices'); _ap.classList.toggle('rc-bg', !_cl && State.tab === 'reconcile'); _ap.classList.toggle('rp-bg', !_cl && State.tab === 'reports'); _ap.classList.toggle('ex-bg', !_cl && State.tab === 'expenses'); _ap.classList.toggle('stk-bg', !_cl && (State.tab === 'stock' || State.tab === 'sell')); _ap.classList.toggle('pg-bg', !_cl && State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
+  try{ var _ap = document.getElementById('app'); if(_ap){ var _cl = pesaClassic(); _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', !_cl && State.tab === 'reconcile'); _ap.classList.toggle('rp-bg', !_cl && State.tab === 'reports'); _ap.classList.toggle('ex-bg', !_cl && State.tab === 'expenses'); _ap.classList.toggle('stk-bg', !_cl && (State.tab === 'stock' || State.tab === 'sell')); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
   applyAppFont();
   updateHeader();
   // The hamburger lives in the persistent app-shell topbar, so it opens the
@@ -21575,7 +21545,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.502';
+var APP_VERSION = '2026.10.503';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21893,6 +21863,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.503', items:[
+    'Pesa looks like the October ads again: plain dark green pages, the Dashboard panel with the desert photo card, simple dark glass cards and small tiles. The newer bright colours, glows and glass page designs are switched off, and every feature, Blaze and your records stay as they are',
+    'Simple look, like the October Pesa, in Text size and contrast switches between this and the newer glass look'
+  ] },
   { v:'2026.10.502', items:[
     'The dark glass look is back as Pesa\'s normal look, on the dashboard and every page. The simple light look stays as a choice: switch on Simple look, like the first Pesa, in Text size and contrast'
   ] },
