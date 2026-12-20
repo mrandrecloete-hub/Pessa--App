@@ -21375,7 +21375,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.469';
+var APP_VERSION = '2026.10.470';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21693,6 +21693,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.470', items:[
+    'The Pesa logo sits faintly behind the Download window and the Loan ready report, like the other glass pages'
+  ] },
   { v:'2026.10.469', items:[
     'Messages from Blaze AI Assistant now show Blaze\'s face next to the message, in the inbox list, the conversation and its header, instead of the BA letters'
   ] },
