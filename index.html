@@ -2494,6 +2494,33 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     html body .rc-page #rcEodBtn{ font-size:15px; min-height:52px; gap:8px; }
   }
 </style>
+<style id="stkGlass">
+  /* Stock page glass look, same as the Sell page (owner, 2026-12-20). Still shine layers only: no blur, no motion. */
+  html body .app.stk-bg{ background:radial-gradient(75% 35% at 80% 6%,rgba(34,205,146,.5) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 40% at 0% 100%,rgba(217,154,30,.2) 0%,rgba(217,154,30,0) 70%),linear-gradient(rgba(2,34,24,.42),rgba(2,34,24,.42)),var(--brand-logo-img) 60% 30%/min(80%,460px) no-repeat,#02261A; color:#fff; }
+  html body .app.stk-bg .selecttoolbar .btn, html body .app.stk-bg #bulkAddBtn, html body .app.stk-bg #stockScanBtn, html body .app.stk-bg #stockVarBtn{ border-radius:999px; min-height:46px; color:#fff; font-weight:800; border:1.5px solid rgba(255,255,255,.4); background:linear-gradient(180deg,rgba(70,225,175,.22),rgba(6,70,50,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 0 16px -6px rgba(43,212,160,.6); }
+  html body .app.stk-bg .selecttoolbar .btn-primary{ background:linear-gradient(180deg,#46EDBE,#19B98B,#0E9A72); }
+  html body .app.stk-bg .searchbar{ min-height:56px; border-radius:999px; border:1.5px solid rgba(255,255,255,.4); background:linear-gradient(180deg,rgba(70,225,175,.22),rgba(6,70,50,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 0 18px -6px rgba(43,212,160,.6); color:#fff; }
+  html body .app.stk-bg .searchbar input{ color:#fff; font-size:18px; background:none; } html body .app.stk-bg .searchbar svg{ stroke:#fff; color:#fff; }
+  html body .app.stk-bg .banner{ border-radius:22px; border:1.5px solid rgba(255,255,255,.38); color:#fff; background:linear-gradient(180deg,rgba(70,225,175,.2),rgba(6,70,50,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.45); }
+  html body .app.stk-bg .rowlist.stk-list{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px; }
+  html body .app.stk-bg .stk-list .dept-h{ grid-column:1 / -1; position:static; background:none; border:0; color:#F2C25A; font-size:17px; font-weight:800; padding:4px 4px 0; }
+  html body .app.stk-bg .stk-list .row{ position:relative; display:grid; grid-template-columns:96px 1fr; grid-template-areas:'pic main' 'pic trail'; column-gap:12px; align-items:center; min-height:128px; padding:12px 14px 12px 12px; border-radius:26px; border:1.5px solid rgba(255,255,255,.4); color:#fff;
+    background:linear-gradient(180deg,rgba(70,225,175,.24),rgba(6,70,50,.52)); box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 0 20px -8px rgba(43,212,160,.6), 0 14px 22px -16px rgba(0,0,0,.9); }
+  html body .app.stk-bg .stk-list .row.checked{ border-color:#F2D13A; box-shadow:inset 0 1px 0 rgba(255,255,200,.5), 0 0 22px rgba(242,209,58,.5); }
+  html body .app.stk-bg .stk-list .row > .stk-pic, html body .app.stk-bg .stk-list .row > .avatar{ grid-area:pic; width:96px; height:96px; object-fit:contain; border-radius:18px; filter:drop-shadow(0 6px 8px rgba(0,0,0,.45)); }
+  html body .app.stk-bg .stk-list .row > .avatar{ display:grid; place-items:center; font-weight:800; font-size:26px; color:#fff; background:linear-gradient(180deg,rgba(70,225,175,.3),rgba(6,70,50,.6)); border:1.5px solid rgba(255,255,255,.35); }
+  html body .app.stk-bg .stk-list .row > .main{ grid-area:main; min-width:0; }
+  html body .app.stk-bg .stk-list .row > .trail{ grid-area:trail; display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:2px; }
+  html body .app.stk-bg .stk-list .row .title{ color:#fff; font-size:17px; font-weight:800; white-space:normal; }
+  html body .app.stk-bg .stk-list .row .sub, html body .app.stk-bg .stk-list .row .note{ color:#E4FFF3; font-size:13px; text-transform:none; }
+  html body .app.stk-bg .stk-list .row .amt{ color:#46F2B0; font-size:22px; font-weight:800; }
+  html body .app.stk-bg .stk-list .row .chip{ border-radius:999px; font-weight:800; border:1px solid rgba(255,255,255,.5); background:rgba(6,70,50,.7); color:#fff; }
+  html body .app.stk-bg .stk-list .row .chip.low{ background:linear-gradient(180deg,#FF6A5E,#D8352B); border-color:#FFB3AC; }
+  html body .app.stk-bg .stk-list .row .rowcheck{ position:absolute; left:8px; top:8px; z-index:2; width:26px; height:26px; border-radius:8px; border:2px solid rgba(255,255,255,.75); background:rgba(6,70,50,.55); }
+  html body .app.stk-bg .stk-list .row .rowcheck.checked{ background:linear-gradient(180deg,#46EDBE,#0E9A72); border-color:#fff; }
+  @media (max-width:560px){ html body .app.stk-bg .rowlist.stk-list{ grid-template-columns:1fr 1fr; gap:10px; } html body .app.stk-bg .stk-list .row{ grid-template-columns:1fr; grid-template-areas:'pic' 'main' 'trail'; justify-items:center; text-align:center; padding:12px 8px; min-height:0; }
+    html body .app.stk-bg .stk-list .row > .trail{ align-items:center; text-align:center; } html body .app.stk-bg .stk-list .row > .stk-pic, html body .app.stk-bg .stk-list .row > .avatar{ width:84px; height:84px; } html body .app.stk-bg .stk-list .row .title{ font-size:14px; } html body .app.stk-bg .stk-list .row .amt{ font-size:18px; } }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2565,4 +2592,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.457"></script>
+<script src="app.js?v=2026.10.458"></script>

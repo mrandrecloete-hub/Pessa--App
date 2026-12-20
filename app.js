@@ -9994,7 +9994,7 @@ function renderStock(){
     var checked = !!selS.ids[p.id];
     return '<div class="row'+(checked?' checked':'')+'" data-product="'+p.id+'" data-select-id="'+p.id+'">' +
       (selS.active ? rowCheckHtml('stock', p.id) : '') +
-      '<div class="avatar">'+esc(initials(p.name))+'</div>' +
+      (function(){ var pp = (typeof posPic === 'function') ? posPic(p.name) : ''; return pp ? pp.replace('class="pc-pic"', 'class="stk-pic"') : '<div class="avatar">'+esc(initials(p.name))+'</div>'; })() +
       '<div class="main">' +
         '<div class="title">'+esc(p.name)+'</div>' +
         '<div class="sub">'+esc(deptInfo(p).label)+' · cost '+fmtMoney(p.costPrice)+'</div>' +
@@ -10005,7 +10005,7 @@ function renderStock(){
       '</div>' +
     '</div>';
   }
-  html += '<div class="rowlist">';
+  html += '<div class="rowlist stk-list">';
   for(var sgi = 0; sgi < stockGroups.length && stShown < stockLimit; sgi++){
     var sg = stockGroups[sgi], sPart = sg.items.slice(0, stockLimit - stShown);
     html += '<div class="dept-h" data-dept="'+esc(sg.key)+'"><span>'+esc(tr(sg.label))+'</span><small>'+sg.items.length+'</small></div>' + sPart.map(stockRow).join('');
@@ -16041,7 +16041,7 @@ function render(){
     var _dk = !!State.session; document.documentElement.classList.toggle('pesa-dk', _dk);
     var _tc = document.querySelector('meta[name="theme-color"]'); if(_tc) _tc.setAttribute('content', _dk ? '#052A21' : '#0B7A5C');
   }catch(e){}
-  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
+  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('stk-bg', State.tab === 'stock'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
   applyAppFont();
   updateHeader();
   // The hamburger lives in the persistent app-shell topbar, so it opens the
@@ -21274,7 +21274,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.457';
+var APP_VERSION = '2026.10.458';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21592,6 +21592,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.458', items:[
+    'Stock page now has the same glass look as the Sell page: glass tiles with the product pictures, glass search and buttons, gold prices and a dimmed Out of stock tile'
+  ] },
   { v:'2026.10.457', items:[
     'Money and tax list no longer repeats Accountant, since it is already on the top bar'
   ] },
