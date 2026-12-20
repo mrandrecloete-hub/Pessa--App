@@ -2447,6 +2447,53 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     .pay-pg .row.pay-copy{ min-height:72px; } .pay-pg .pay-copy .title{ font-size:17px; } .pay-pg .pay-copy .trail b{ font-size:15px; } .pay-pg .pay-copy .btn{ font-size:15px; padding:8px 12px !important; }
   }
 </style>
+<style id="rcGlass">
+  /* Reconciliation glass look (owner's design, 2026-12-20). Still shine layers only: no blur, no motion. */
+  html body .app.rc-bg{ background:radial-gradient(80% 30% at 85% 0%,rgba(34,205,146,.5) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 40% at 0% 100%,rgba(217,154,30,.2) 0%,rgba(217,154,30,0) 70%),linear-gradient(rgba(2,34,24,.45),rgba(2,34,24,.45)),var(--brand-logo-img) 60% 35%/min(80%,460px) no-repeat,#02261A; color:#fff; }
+  html body .rc-page{ color:#fff; }
+  html body .rc-hero{ position:relative; display:flex; align-items:center; gap:14px; min-height:120px; margin:2px 0 8px; }
+  html body .rc-badge{ flex:none; width:60px; height:60px; filter:drop-shadow(0 0 12px rgba(52,227,176,.55)); }
+  html body .rc-ht{ position:relative; z-index:1; min-width:0; max-width:62%; }
+  html body .rc-hero h2{ margin:0; font-size:34px; line-height:1.1; font-weight:800; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.4); }
+  html body .rc-sub{ font-size:18px; font-style:italic; color:#fff; margin-top:4px; }
+  html body .rc-art{ position:absolute; right:0; top:-4px; width:min(26%,170px); height:auto; pointer-events:none; }
+  html body .rc-tabs .segbtn{ color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:999px; background:linear-gradient(180deg,rgba(70,225,175,.2),rgba(6,70,50,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.45); }
+  html body .rc-tabs .segbtn.active{ background:linear-gradient(180deg,#46EDBE,#19B98B,#0E9A72); color:#fff; border-color:rgba(255,255,255,.6); }
+  html body .rc-period{ gap:10px; align-items:flex-start; }
+  html body .rc-period label{ color:#fff; font-size:15px; font-weight:700; gap:6px; }
+  html body .app.rc-bg .rc-period input{ min-height:48px; padding:0 14px 0 52px; border-radius:999px; border:1.5px solid rgba(255,255,255,.4); color:#fff; font-size:17px; font-weight:700;
+    background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237CF0C4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3Cpath d='M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01' stroke-width='2.6'/%3E%3C/svg%3E") 16px center/26px 26px no-repeat, linear-gradient(180deg,rgba(70,225,175,.22),rgba(6,70,50,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5); color-scheme:dark; }
+  html body .rc-period .btn{ align-self:flex-end; min-height:48px; padding:0 20px; border-radius:999px; font-size:16px; font-weight:800; color:#fff; border:1.5px solid rgba(255,255,255,.4); background:linear-gradient(180deg,rgba(70,225,175,.2),rgba(6,70,50,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.45); }
+  html body .rc-period .btn:first-of-type{ background:linear-gradient(180deg,#46EDBE,#19B98B,#0E9A72); }
+  html body .rc-period .df-words{ color:#fff; font-size:13px; }
+  html body .rc-tile{ display:flex; align-items:flex-start; gap:18px; padding:16px 20px; margin:0 0 16px; border-radius:30px; border:1.5px solid rgba(255,255,255,.4); color:#fff;
+    background:linear-gradient(180deg,rgba(70,225,175,.22),rgba(6,70,50,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 0 24px -8px rgba(43,212,160,.6), 0 16px 26px -18px rgba(0,0,0,.9); }
+  html body .rc-tile:hover{ border-color:rgba(255,255,255,.7); }
+  html body .rc-t-stock{ border-color:#F2D13A; box-shadow:inset 0 1px 0 rgba(255,255,200,.5), 0 0 26px rgba(242,209,58,.5); background:linear-gradient(180deg,rgba(150,150,20,.2),rgba(6,70,50,.5)); }
+  html body .rc-ic{ flex:none; width:68px; height:68px; border-radius:50%; display:block; }
+  html body .rc-t-stock .rc-ic, html body .rc-t-sales .rc-ic{ border-radius:18px; }
+  html body .rc-icsvg{ display:grid; place-items:center; border:1.5px solid rgba(255,255,255,.4); background:linear-gradient(180deg,rgba(70,225,175,.3),rgba(6,70,50,.6)); border-radius:18px; }
+  html body .rc-body{ flex:1; min-width:0; }
+  html body .rc-hd{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; }
+  html body .rc-hd strong{ font-size:26px; font-weight:800; color:#fff; }
+  html body .rc-hd .chip{ border-radius:999px; padding:5px 16px; font-size:15px; font-weight:800; color:#fff; border:1.5px solid rgba(255,255,255,.5); background:linear-gradient(180deg,#25D79E,#0B8F68); }
+  html body .rc-hd .chip.low{ background:linear-gradient(180deg,#FBE14A,#E9B80F); color:#2a2300; border-color:#FFF2A0; }
+  html body .rc-tile .tillrow{ border:0; border-top:1px dashed rgba(255,255,255,.4); padding:6px 0; color:#fff; background:none; }
+  html body .rc-tile .tillrow:first-of-type{ border-top:1px dashed rgba(255,255,255,.4); }
+  html body .rc-tile .tillrow .l{ color:#fff; font-size:19px; } html body .rc-tile .tillrow .v{ color:#fff; font-size:21px; font-weight:700; }
+  html body .rc-page .actions{ margin:0; }
+  html body .rc-page #rcEodBtn{ display:flex; align-items:center; justify-content:center; gap:14px; min-height:58px; border-radius:999px; border:2px solid #F2D13A; color:#fff; font-size:20px; font-weight:800;
+    background:linear-gradient(180deg,rgba(70,225,175,.3),rgba(6,70,50,.6)); box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 0 22px rgba(242,209,58,.4); }
+  @media (max-width:560px){
+    html body .rc-hero h2{ font-size:24px; } html body .rc-sub{ font-size:14px; } html body .rc-badge{ width:46px; height:46px; } html body .rc-art{ width:34%; } html body .rc-hero{ min-height:92px; }
+    html body .rc-tile{ gap:10px; padding:12px; border-radius:24px; } html body .rc-ic{ width:48px; height:48px; }
+    html body .rc-hd strong{ font-size:19px; } html body .rc-hd .chip{ font-size:12px; padding:3px 10px; }
+    html body .rc-tile .tillrow .l{ font-size:14px; } html body .rc-tile .tillrow .v{ font-size:15px; }
+    html body .app.rc-bg .rc-period input{ min-height:44px; font-size:14px; padding-left:44px; background-size:22px 22px,auto; background-position:12px center,0 0; }
+    html body .rc-period .btn{ min-height:44px; padding:0 12px; font-size:13px; }
+    html body .rc-page #rcEodBtn{ font-size:15px; min-height:52px; gap:8px; }
+  }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2518,4 +2565,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.455"></script>
+<script src="app.js?v=2026.10.456"></script>

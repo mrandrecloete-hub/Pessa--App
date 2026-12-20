@@ -16041,7 +16041,7 @@ function render(){
     var _dk = !!State.session; document.documentElement.classList.toggle('pesa-dk', _dk);
     var _tc = document.querySelector('meta[name="theme-color"]'); if(_tc) _tc.setAttribute('content', _dk ? '#052A21' : '#0B7A5C');
   }catch(e){}
-  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
+  try{ var _ap = document.getElementById('app'); if(_ap){ _ap.classList.toggle('dash-bg', State.tab === 'dashboard'); _ap.classList.toggle('inv-bg', State.tab === 'invoices'); _ap.classList.toggle('rc-bg', State.tab === 'reconcile'); _ap.classList.toggle('pg-bg', State.tab !== 'invoices' && (State.tab !== 'dashboard' || window.innerWidth >= 1024)); dashGlassSize(); } }catch(e){}
   applyAppFont();
   updateHeader();
   // The hamburger lives in the persistent app-shell topbar, so it opens the
@@ -20660,7 +20660,8 @@ function rcStockMovement(base){
 /* ---------- main page ---------- */
 function renderReconcilePage(){
   var tab = State.rcTab || 'overview';
-  var html = '<div class="segbtns rc-tabs" id="rcTabs">' + RC_TABS.map(function(t){ return '<button class="segbtn'+(tab===t[0]?' active':'')+'" data-rctab="'+t[0]+'" type="button">'+esc(tr(t[1]))+'</button>'; }).join('') + '</div>';
+  var html = '<div class="rc-hero"><img class="rc-badge" src="assets/rc-badge.webp" width="60" height="60" alt=""><div class="rc-ht"><h2>' + esc(tr('Reconciliation')) + '</h2><div class="rc-sub">' + esc(tr('Verify. Reconcile. Keep records.')) + '</div></div><img class="rc-art" src="assets/rc-art.webp" alt="" draggable="false"></div>' +
+    '<div class="segbtns rc-tabs" id="rcTabs">' + RC_TABS.map(function(t){ return '<button class="segbtn'+(tab===t[0]?' active':'')+'" data-rctab="'+t[0]+'" type="button">'+esc(tr(t[1]))+'</button>'; }).join('') + '</div>';
   if(tab === 'overview' || tab === 'sales' || tab === 'expenses'){
     var r = rcRange();
     html += '<div class="rc-period"><label>From<input type="date" id="rcFrom" value="'+r.f+'"></label><label>To<input type="date" id="rcTo" value="'+r.t+'"></label>' +
@@ -20729,7 +20730,8 @@ function rcOverviewHtml(){
   var rec = rcReceiptsData(r);
   var ex = rcExpensesData(r);
   function tile(tabKey, title, chip, lines){
-    return '<div class="tillcard rc-tile" data-rctab="'+tabKey+'" role="button" tabindex="0"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><strong>'+esc(title)+'</strong>'+chip+'</div>' + lines + '</div>';
+    var ic = { supplier:'<img class="rc-ic" src="assets/rc-sup.webp" width="64" height="64" alt="">', stock:'<img class="rc-ic" src="assets/rc-stock.webp" width="64" height="64" alt="">', sales:'<img class="rc-ic" src="assets/rc-cash.webp" width="64" height="64" alt="">' }[tabKey] || '<span class="rc-ic rc-icsvg"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#7CF0C4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>';
+    return '<div class="tillcard rc-tile rc-t-'+tabKey+'" data-rctab="'+tabKey+'" role="button" tabindex="0">' + ic + '<div class="rc-body"><div class="rc-hd"><strong>'+esc(title)+'</strong>'+chip+'</div>' + lines + '</div></div>';
   }
   html += tile('supplier', 'Suppliers', State.suppliers.length ? rcStatusChip(supBad === 0, 'All matched', supBad+' to check') : '<span class="chip">No suppliers</span>',
     rcRow('Suppliers', String(State.suppliers.length)) + rcRow('Owed to suppliers (billed − paid)', fmtMoney(supOwed)));
@@ -20739,7 +20741,7 @@ function rcOverviewHtml(){
     rcRow('Sales in period', fmtMoney(salesTot)) + rcRow('Till cash variance', '<span class="'+varCls(tillVar)+'">'+sgnMoney(tillVar)+'</span>') + rcRow('Card batch variance', '<span class="'+varCls(cardVar)+'">'+sgnMoney(cardVar)+'</span>') + rcRow('Sales with no receipt saved', rec.without + ' ('+fmtMoney(rec.withoutTotal)+')'));
   html += tile('expenses', 'Expenses', rcStatusChip(ex.open === 0, 'All reconciled', ex.open+' to match'),
     rcRow('Expenses in period', fmtMoney(ex.total)) + rcRow('Reconciled', ex.done+' of '+ex.list.length) + rcRow('Cash drawer expenses vs till payouts', '<span class="'+varCls(ex.payouts-ex.cashExp)+'">'+sgnMoney(ex.payouts - ex.cashExp)+'</span>'));
-  html += '<div class="actions"><button class="btn btn-ghost btn-block" id="rcEodBtn" type="button">End of day check (cash, card, wallets)</button></div>';
+  html += '<div class="actions"><button class="btn btn-ghost btn-block" id="rcEodBtn" type="button"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>End of day check (cash, card, wallets)</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>';
   return html;
 }
 
@@ -21272,7 +21274,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.455';
+var APP_VERSION = '2026.10.456';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21590,6 +21592,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.456', items:[
+    'Reconciliation page now has the glass look from the owner\'s design: title with badge and VAT picture, glass tiles with their pictures, a gold edged Stock variance tile, glass date pills and a full width End of day check button'
+  ] },
   { v:'2026.10.455', items:[
     'NamRA VAT summary now looks exactly like the owner\'s picture of it: the top is that same picture with the Pesa logo, NamRA VAT summary and the VAT paper and calculator, then the notes card, the gold VAT registration warning, the VAT rate box and the From and To dates; the figures and the PDF download are unchanged'
   ] },
