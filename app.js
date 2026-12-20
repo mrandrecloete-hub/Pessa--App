@@ -11733,8 +11733,8 @@ function gmailToken(cid){
     tc.requestAccessToken({ prompt: '' });
   }); });
 }
-async function gmailDraft(cid, to, subject, body, file){
-  var tok = await gmailToken(cid), raw = await gmailMime(to, subject, body, file);
+async function gmailDraft(cid, to, subject, body, file, tokP){
+  var tok = await (tokP || gmailToken(cid)), raw = await gmailMime(to, subject, body, file);
   var rawUrl = btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   var r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', { method:'POST', headers:{ 'Authorization':'Bearer ' + tok, 'Content-Type':'application/json' }, body:JSON.stringify({ message:{ raw:rawUrl } }) });
   if(r.status === 401){ _gmTok = { v:'', exp:0 }; }
@@ -11743,6 +11743,7 @@ async function gmailDraft(cid, to, subject, body, file){
   return (j && j.message && j.message.id) || (j && j.id) || '';
 }
 function openSendSheet(ctx){
+  try{ if(gmailCid()) gmailLoadGis().catch(function(){}); }catch(e){}
   var allowC = ctx.allowCustomers !== false, allowS = ctx.allowSuppliers !== false;
   var opts = '';
   if(allowC && State.customers.length){
@@ -11893,14 +11894,16 @@ function openSendSheet(ctx){
   async function sendGmail(){
     var to = emailIn.value.trim();
     if(to && !to.split(/[;,]/).every(function(a){ a = a.trim(); return !a || looksLikeEmail(a); })){ toast(tr('Enter a valid email address')); emailIn.focus(); return; }
-    var name = recipientName(), file = null;
+    var name = recipientName(), file = null, cid0 = gmailCid(), tokP = null;
+    /* ask Google for permission straight away, on the tap, so the browser does not block its window */
+    if(cid0 && ctx.buildFile){ tokP = gmailToken(cid0); tokP.catch(function(){}); }
     if(ctx.buildFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
     var body = ctx.emailBody(name, !!file), cid = gmailCid(), why = '';
     // best way: a Gmail draft with the PDF already attached
     if(cid && file){
       showResult(tr('Preparing your Gmail draft…'), null, null);
       try{
-        var mid = await gmailDraft(cid, to, ctx.subject, body, file);
+        var mid = await gmailDraft(cid, to, ctx.subject, body, file, tokP);
         var durl = 'https://mail.google.com/mail/u/0/#drafts' + (mid ? '?compose=' + encodeURIComponent(mid) : '');
         openExternalUrl(durl);
         logSend('email', 'Gmail draft created with the PDF attached');
@@ -21097,7 +21100,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.430';
+var APP_VERSION = '2026.10.431';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21415,6 +21418,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.431', items:[
+    'Gmail draft: Pesa now asks Google for permission straight on your tap and loads Google early, so the browser no longer blocks the sign in window (popup_failed_to_open).'
+  ] },
   { v:'2026.10.430', items:[
     'Gmail draft: when the automatic draft with the PDF does not work, the reason is now shown, so it can be fixed.'
   ] },
