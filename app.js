@@ -16203,9 +16203,12 @@ function updateAiDock(){
    Like it was on the very first add. Only the tyles and dashboard and pages"). The first ad showed Pesa 2026.10.55: white pages,
    white cards and small white tiles with the 3D icons under the green header. With html.pesa-classic (on unless switched off in
    Text size and contrast, key pesa_look) the dashboard has no dark panel, the pages get no dark backdrop and ordinary sheets are
-   light again; the HR, Finance and Accounting dashboards, the till, Blaze and the sign in screens keep their own look.
+   light again. A second request the same evening ("Yes make all of them. Run through all pages and return to old simple layout")
+   added every other page: classicPaint takes the dark paint (dark and glass backgrounds, white text, glows, dark theme colours)
+   out of the styles of the HR, Finance, Accounting, till, side menu, sign in and other page designs, keeping their layout and pictures.
+   Blaze, the welcome intro and the green header keep their own look.
    The dark rules for ordinary sheets are narrowed to the sheets that keep their own dark design, and put back when switched off. */
-var PESA_CLASSIC_KEEP = ':is(.st-page,.pay-pg,.lr-sheet,.ae-sheet,.dp-dash)';
+var PESA_CLASSIC_KEEP = '.pesa-keep-dark'; /* on 2026-12-20 the owner asked for every page simple, so no sheet keeps the dark design */
 var _classicRules = [];
 function pesaClassic(){ try{ return document.documentElement.classList.contains('pesa-classic'); }catch(e){ return false; } }
 function classicSheetRules(on){
@@ -16223,14 +16226,85 @@ function classicSheetRules(on){
   }
   Array.prototype.forEach.call(document.styleSheets, function(sh){ try{ if(sh.ownerNode && sh.ownerNode.id === 'classicLook') return; walk(sh.cssRules); }catch(e){} });
 }
+/* classicPaint: in the classic look, the page designs added after the first ad keep their layout and pictures but lose their dark paint */
+var CLASSIC_PAGE_SEL = /(\.st-page|\.pay-pg|\.lr-|\.ae-|\.xp-|\.bf-|\.rc-|\.rp-|\.ex-|\.vs-dark|\.ac-|\.dp-|\.hr-|\.fx-|\.sd-|\.sk-|\.rf-|\.st-|\.dkd|\.tk\b|\.tk-|\.drawer|#appSidebar|\.sidebar|#posRoot|\.pos-|\.authscreen|\.regpage|\.reg-|\.me-|\.dg-|\.inv-|\.tillcard|\.rep-)/;
+var CLASSIC_VARS = ['--text','--text-muted','--surface','--surface-2','--surface-3','--border','--bg','--primary','--primary-dim','--primary-contrast','--success','--danger','--accent','--shadow','--tk-card','--tk-g','--tk-y','color-scheme'];
+var _classicPaint = [], _classicObs = null, _clNoUndo = false;
+function clCols(v){
+  var out = [], re = /rgba?\(([^)]*)\)/g, m;
+  while((m = re.exec(v))){ var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(function(x){ return /%$/.test(x) ? parseFloat(x) / 100 : parseFloat(x); }); if(p.length >= 3) out.push({ r:p[0], g:p[1], b:p[2], a:p.length > 3 ? p[3] : 1 }); }
+  var hx = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi; while((m = hx.exec(v))){ var h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; out.push({ r:parseInt(h.slice(0,2),16), g:parseInt(h.slice(2,4),16), b:parseInt(h.slice(4,6),16), a:1 }); }
+  if(/\bwhite\b/i.test(v)) out.push({ r:255, g:255, b:255, a:1 });
+  if(/\bblack\b/i.test(v)) out.push({ r:0, g:0, b:0, a:1 });
+  return out;
+}
+function clLum(c){ return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255; }
+/* a background painted for a dark page: dark colours, see through white or green glass, or the green glass gradient */
+function clDarkBg(v){
+  if(/--one-g/.test(v)) return true;
+  var cs = clCols(v); if(!cs.length) return false;
+  if(cs.some(function(c){ return c.a < 0.6 && clLum(c) > 0.55; })) return true;
+  var solid = cs.filter(function(c){ return c.a >= 0.3; });
+  if(!solid.length) return false;
+  var avg = solid.reduce(function(t, c){ return t + clLum(c); }, 0) / solid.length;
+  return avg < 0.4;
+}
+function clLight(v, min){ var cs = clCols(v); return cs.length > 0 && cs.every(function(c){ return c.a > 0.35 && clLum(c) > min; }); }
+function clSet(st, prop, val){ if(!_clNoUndo) _classicPaint.push([st, prop, st.getPropertyValue(prop), st.getPropertyPriority(prop)]); if(val === null) st.removeProperty(prop); else st.setProperty(prop, val, st.getPropertyPriority(prop)); }
+function clPaintRule(r){
+  var sel = r.selectorText || '';
+  if(!CLASSIC_PAGE_SEL.test(sel) && !/--one-g/.test(r.style.cssText)) return;
+  var pseudo = /::?(before|after)\b/.test(sel), st = r.style, names = [];
+  for(var i = 0; i < st.length; i++) names.push(st[i]);
+  var bgSet = false;
+  names.forEach(function(n){
+    var v = st.getPropertyValue(n);
+    if(CLASSIC_VARS.indexOf(n) > -1 || n === 'box-shadow' || n === 'text-shadow' || n === '-webkit-text-fill-color' || ((n === 'background-clip' || n === '-webkit-background-clip') && /text/.test(v))){ clSet(st, n, null); return; }
+    if(n === 'background-image'){ if(/gradient\(/.test(v) && clDarkBg(v)){ clSet(st, n, null); if(!pseudo && !bgSet){ bgSet = true; if(st.getPropertyValue('background-color')) clSet(st, 'background-color', 'var(--surface)'); else { if(!_clNoUndo) _classicPaint.push([st, 'background-color', '', '']); st.setProperty('background-color', 'var(--surface)', st.getPropertyPriority(n)); } } } return; }
+    if(n === 'background-color'){ if(!bgSet && clDarkBg(v)){ bgSet = true; clSet(st, n, pseudo ? null : 'var(--surface)'); } return; }
+    if(n === 'color' || n === 'fill' || n === 'stroke'){ if(/transparent/.test(v)) clSet(st, n, 'var(--text)'); else if(clLight(v, 0.72)) clSet(st, n, n === 'color' ? 'var(--text)' : 'currentColor'); return; }
+    if(/^border-(top|right|bottom|left)-color$/.test(n)){ var cs = clCols(v); if(cs.length && cs.every(function(c){ return clLum(c) > 0.7 || (c.a < 0.8 && clLum(c) > 0.5); })) clSet(st, n, 'var(--border)'); return; }
+  });
+}
+function clPaintSheet(sh){
+  if(!sh) return;
+  try{ if(sh.ownerNode && (sh.ownerNode.id === 'classicLook' || sh.ownerNode._clDone)) return; }catch(e){}
+  var rules; try{ rules = sh.cssRules; }catch(e){ return; }
+  /* styles that come and go with a page are not remembered for switching back: the page draws them again anyway */
+  try{ _clNoUndo = !!(sh.ownerNode && !document.head.contains(sh.ownerNode)); }catch(e){ _clNoUndo = false; }
+  (function walk(list){ for(var i = 0; i < list.length; i++){ var r = list[i]; if(r.style && r.selectorText) clPaintRule(r); else if(r.cssRules) walk(r.cssRules); } })(rules);
+  _clNoUndo = false;
+  try{ if(sh.ownerNode) sh.ownerNode._clDone = true; }catch(e){}
+}
+function classicPaint(on){
+  if(!on){
+    if(_classicObs){ try{ _classicObs.disconnect(); }catch(e){} _classicObs = null; }
+    for(var i = _classicPaint.length - 1; i >= 0; i--){ var x = _classicPaint[i]; try{ if(x[2] === '') x[0].removeProperty(x[1]); else x[0].setProperty(x[1], x[2], x[3]); }catch(e){} }
+    _classicPaint = [];
+    try{ Array.prototype.forEach.call(document.querySelectorAll('style'), function(n){ n._clDone = false; }); }catch(e){}
+    return;
+  }
+  Array.prototype.forEach.call(document.styleSheets, clPaintSheet);
+  if(!_classicObs && window.MutationObserver){
+    _classicObs = new MutationObserver(function(ms){
+      ms.forEach(function(m){ Array.prototype.forEach.call(m.addedNodes, function(n){
+        if(n.nodeType !== 1) return;
+        var list = n.tagName === 'STYLE' ? [n] : (n.querySelectorAll ? n.querySelectorAll('style') : []);
+        Array.prototype.forEach.call(list, function(sn){ setTimeout(function(){ clPaintSheet(sn.sheet); }, 0); });
+      }); });
+    });
+    try{ _classicObs.observe(document.documentElement, { childList:true, subtree:true }); }catch(e){}
+  }
+}
 function pesaSetClassic(on){
   try{ localStorage.setItem('pesa_look', on ? 'classic' : 'new'); }catch(e){}
   document.documentElement.classList.toggle('pesa-classic', !!on);
   try{ if(!localStorage.getItem('pesa_theme')){ if(on) document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme'); } }catch(e){}
   classicSheetRules(!!on);
+  classicPaint(!!on);
   try{ render(); }catch(e){}
 }
-try{ if(pesaClassic()) classicSheetRules(true); }catch(e){}
+try{ if(pesaClassic()){ classicSheetRules(true); classicPaint(true); } }catch(e){}
 function classicSwitchHtml(){
   return '<label style="display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-weight:600;"><input type="checkbox" id="uiClassic" ' + (pesaClassic() ? 'checked' : '') + ' style="width:20px;height:20px;"> ' + tr('Simple look, like the first Pesa') + '</label>' +
     '<div style="font-size:12px;color:var(--text-muted);margin:0 0 12px 30px;line-height:1.5;">' + tr('Light pages, white cards and small white tiles. Switch this off for the dark glass look.') + '</div>';
@@ -21501,7 +21575,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.500';
+var APP_VERSION = '2026.10.501';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21819,6 +21893,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.501', items:[
+    'Every page is now simple and light like the first Pesa: HR, Finance and Accounting, the side menu, the till, the sign in screens, Training, Payments, Add expense and the other forms. Their layout and pictures stay, the dark glass colours are gone',
+    'Blaze and the green header keep their own look. Switch off Simple look, like the first Pesa, in Text size and contrast to bring the dark glass look back'
+  ] },
   { v:'2026.10.500', items:[
     'Pesa looks simple again, like the very first Pesa ad: light pages, white cards and small white tiles with the 3D icons under the green header. The dashboard has no dark panel, Today\'s sales is a plain white card with the green line, and the ordinary pages and forms are light',
     'All features, Blaze and your records stay exactly as they were. The HR, Finance and Accounting dashboards, the till and the sign in screens keep their own look for now',
