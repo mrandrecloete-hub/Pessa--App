@@ -13,9 +13,11 @@
  *    amount for busy days and what is already on order. Pesa's own reorder list (alerts, daily draft, "what should I order") uses it.
  * 4. Price and margin advice: when a cost goes up, the price that gives the old margin back; products below the target margin or
  *    below cost. Prices change only after Confirm.
+ * 5. Read supplier invoices: a photo is read by the shop's own Pesa AI server, a PDF or text file on the phone; every line is
+ *    checked by the owner, then the stock, cost prices and what is owed are booked after Confirm.
  * 6. Sales and cash forecast for the next 7 days and month end, from the last 8 weeks of the shop's own sales.
  *
- * Read only apart from price changes after Confirm: nothing here records money, changes stock or sends anything. Drafts (a purchase order) open filled in, and the
+ * Read only apart from price changes and booked invoices after Confirm: nothing here records money, changes stock or sends anything. Drafts (a purchase order) open filled in, and the
  * owner saves them with the page's own button.
  */
 var SM = { due:0 };
@@ -263,7 +265,7 @@ function smRatesRaw(now){
 }
 function smLeadDays(){
   var by = {};
-  (State.purchaseOrders || []).filter(function(po){ return po.status === 'received' && po.receivedAt && po.createdAt; }).sort(function(a, b){ return String(b.receivedAt).localeCompare(String(a.receivedAt)); }).forEach(function(po){
+  (State.purchaseOrders || []).filter(function(po){ return po.status === 'received' && po.receivedAt && po.createdAt && po.source !== 'invoice'; }).sort(function(a, b){ return String(b.receivedAt).localeCompare(String(a.receivedAt)); }).forEach(function(po){
     var d = (new Date(po.receivedAt).getTime() - new Date(po.createdAt).getTime()) / SM_DAY; if(!(d >= 0)) return;
     var k = po.supplierId || '', r = by[k] || (by[k] = []); if(r.length < 5) r.push(d);
   });
@@ -514,11 +516,211 @@ function smParseMore(q){
   return null;
 }
 
+/* ============================== 5. READ SUPPLIER INVOICES ==============================
+ * A photo of a paper invoice goes to the shop's own Pesa AI server (action readinvoice), where the model reads the lines; the
+ * phone never holds a model key. A PDF or text invoice is read on the phone itself, with no server. Either way every line is
+ * matched to a product and shown on one check page, and nothing is booked until the owner taps Book it in and Confirm. Then the
+ * stock goes up, the cost prices are updated (if ticked), a received order is kept (so the price advice and the reconciliation
+ * page see it) and the invoice is added to what the shop owes the supplier (if ticked). Matches the owner makes are remembered
+ * on this device, so the same supplier wording is matched straight away next time. */
+var SM_INV_SKIP = /\b(?:sub ?total|total|vat|tax|balance|amount due|amount payable|due date|invoice|inv no|date|tel|phone|fax|e-?mail|page|account|acc no|bank|branch|reg(?:istration)?|tin|cash|change|deposit|delivery|thank|signature|received by|order no|customer)\b/i;
+function smInvMapKey(){ var ws = 'default'; try{ ws = WS.id || 'default'; }catch(e){} return 'pesa_sm_invmap_' + ws; }
+function smInvMap(){ try{ var o = JSON.parse(localStorage.getItem(smInvMapKey()) || '{}'); return o && typeof o === 'object' ? o : {}; }catch(e){ return {}; } }
+function smInvRemember(pairs){ var o = smInvMap(); pairs.forEach(function(x){ if(x.k && x.id) o[x.k] = x.id; }); var ks = Object.keys(o); if(ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(function(k){ delete o[k]; }); try{ localStorage.setItem(smInvMapKey(), JSON.stringify(o)); }catch(e){} }
+function smNorm(t){ return String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9.]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function smTokens(t){ return smNorm(t).split(' ').filter(function(w){ return w && w.length > 1 && !/^(?:the|and|of|x|ea|each|pcs?|units?)$/.test(w); }); }
+/* the products that best fit an invoice line: remembered matches, then the barcode or code, then shared words */
+function smInvCandidates(line, supId){
+  var key = (supId || '') + '|' + smNorm(line.desc), mapped = smInvMap()[key], all = (State.products || []).filter(function(p){ return !p.demo; }), out = [];
+  if(mapped){ var mp = all.find(function(p){ return p.id === mapped; }); if(mp) out.push({ p:mp, score:2 }); }
+  var code = String(line.code || '').trim();
+  if(code) all.forEach(function(p){ if(p.barcode && String(p.barcode) === code && !out.some(function(o){ return o.p.id === p.id; })) out.push({ p:p, score:1.5 }); });
+  var lt = smTokens(line.desc); if(lt.length){
+    all.forEach(function(p){
+      if(out.some(function(o){ return o.p.id === p.id; })) return;
+      var pt = smTokens(p.name); if(!pt.length) return;
+      var hit = lt.filter(function(w){ return pt.indexOf(w) > -1 || pt.some(function(x){ return x.length > 3 && (x.indexOf(w) === 0 || w.indexOf(x) === 0); }); }).length;
+      if(!hit) return;
+      var sc = 0.7 * Math.min(1, hit / pt.length) + 0.3 * Math.min(1, hit / lt.length);
+      if(sc >= 0.34) out.push({ p:p, score:Math.min(1, sc) });
+    });
+  }
+  return out.sort(function(a, b){ return b.score - a.score; }).slice(0, 8);
+}
+function smInvSupplier(name, text){
+  var sups = State.suppliers || [], n = smNorm(name), t = ' ' + smNorm(text || '') + ' ';
+  var hit = sups.filter(function(s){ var sn = smNorm(s.name); return sn && n && (n === sn || n.indexOf(sn) > -1 || sn.indexOf(n) > -1); });
+  if(!hit.length && t.trim()) hit = sups.filter(function(s){ var sn = smNorm(s.name); return sn.length > 2 && t.indexOf(' ' + sn + ' ') > -1; });
+  return hit.length === 1 ? hit[0] : null;
+}
+/* an invoice saved as a PDF or text, read on the phone: every line with a product name and two or more numbers */
+function smInvFromText(text){
+  var t = String(text || ''), lines = [], num = function(x){ return parseFloat(String(x).replace(/,/g, '')); };
+  t.split(/\r?\n/).forEach(function(raw){
+    var l = raw.replace(/\t/g, '  ').replace(/(?:n\$|nad|zar|r)\s?(?=\d)/ig, '').trim(); if(!l || SM_INV_SKIP.test(l) || !/[a-z]{3}/i.test(l)) return;
+    var nums = [], re = /(?:^|\s)(-?\d{1,3}(?:,\d{3})*(?:\.\d+)?|-?\d+(?:\.\d+)?)(?=\s|$)/g, m;
+    while((m = re.exec(l))) nums.push({ v:num(m[1]), at:m.index });
+    if(nums.length < 2) return;
+    var desc = l.replace(/(?:^|\s)(-?\d{1,3}(?:,\d{3})*(?:\.\d+)?|-?\d+(?:\.\d+)?)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').replace(/^[\s:;,.\-*#]+|[\s:;,\-*#]+$/g, '').trim();
+    if(desc.length < 2) return;
+    var v = nums.map(function(x){ return x.v; }), qty = 0, unit = 0, tot = v[v.length - 1], near = function(a, b){ return Math.abs(a - b) <= Math.max(0.05, Math.abs(b) * 0.02); };
+    if(v.length >= 3){
+      var u = v[v.length - 2];
+      for(var i = 0; i < v.length - 2 && !qty; i++){ if(v[i] > 0 && near(v[i] * u, tot)) { qty = v[i]; unit = u; } }
+      if(!qty && v[0] > 0 && v[0] <= 100000 && Math.round(v[0]) === v[0]){ qty = v[0]; unit = u; }
+    } else {
+      if(v[0] > 0 && Math.round(v[0]) === v[0] && v[0] <= 10000 && tot > 0){ qty = v[0]; unit = Math.round(tot / v[0] * 1000) / 1000; }
+    }
+    if(qty > 0 && tot > 0) lines.push({ desc:desc.slice(0, 120), code:'', qty:qty, unitCost:unit, lineTotal:tot });
+  });
+  var mN = t.match(/(?:tax\s+)?invoice\s*(?:no\.?|number|#)?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-\/]{2,20})/i), mD = t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/) || t.match(/\b(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})\b/);
+  var date = ''; if(mD){ date = mD[1].length === 4 ? mD[1] + '-' + mD[2] + '-' + mD[3] : mD[3] + '-' + String(mD[2]).padStart(2, '0') + '-' + String(mD[1]).padStart(2, '0'); }
+  var tots = t.match(/(?:grand\s+|invoice\s+)?total(?:\s+(?:due|payable|incl\.?(?:uding)?\s+vat))?[^\d\n\-]{0,20}(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})/ig), total = 0;
+  if(tots && tots.length){ var last = tots[tots.length - 1].match(/(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})$/); if(last) total = num(last[1]); }
+  var vl = t.split(/\r?\n/).filter(function(l){ return /\bvat\b/i.test(l) && !/\btotal\b|\bincl/i.test(l); }).pop() || '', vmm = vl.match(/(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?!.*\d\.\d{2})/), vm = vmm ? [vmm[0], vmm[1]] : null;
+  return { supplier:'', number:mN ? mN[1] : '', date:date, lines:lines, vat:vm ? num(vm[1]) : 0, total:total, pricesIncludeVat:false, text:t };
+}
+/* a photo, made smaller on the phone first (about 1600 pixels across), then read by the shop's own Pesa AI server */
+function smInvShrink(file){
+  return new Promise(function(ok, no){
+    var r = new FileReader(); r.onerror = function(){ no(new Error('read')); };
+    r.onload = function(){
+      var img = new Image(); img.onerror = function(){ no(new Error('image')); };
+      img.onload = function(){
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        ok(String(c.toDataURL('image/jpeg', 0.82)).split(',')[1] || '');
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+function smInvServerError(code, status){
+  if(status === 401) return tr('Your Pesa AI key on this phone is not right. Check it in Settings, Pesa AI.');
+  if(status === 501 || code === 'photos_not_supported') return tr('Your Pesa AI server has no model that reads pictures. It needs an Anthropic or Gemini key. Or choose the invoice as a PDF instead.');
+  if(status === 429) return tr('Your Pesa AI server has reached its limit for now. Try again later, or choose the invoice as a PDF.');
+  if(code === 'bad_messages' || code === 'unknown_action' || status === 404) return tr('Your Pesa AI server needs the new version to read photos. Deploy it again with: supabase functions deploy assistant. Until then, choose the invoice as a PDF.');
+  if(code === 'bad_image') return tr('That picture could not be sent. Take the photo again.');
+  return tr('I could not read that photo. Take it again in good light, flat and close up, with the whole invoice in the picture.');
+}
+function smInvReadPhoto(b64){
+  var c = {}; try{ c = aiCfg(); }catch(e){}
+  if(!c.ready) return Promise.reject(new Error(tr('Reading a photo uses your Pesa AI server. Set it up in Settings, Pesa AI, or choose the invoice as a PDF instead.')));
+  var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ctl ? setTimeout(function(){ ctl.abort(); }, 70000) : null;
+  return fetch(c.url, { method:'POST', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ action:'readinvoice', image:b64, mime:'image/jpeg' }) })
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(tm) clearTimeout(tm); if(!r.ok || !j || !j.invoice) throw new Error(smInvServerError(j && j.error, r.status)); return j.invoice; }); },
+      function(){ if(tm) clearTimeout(tm); throw new Error(tr('I could not reach your Pesa AI server. Check the internet and try again.')); });
+}
+function smInvFromFile(file){
+  if(!file) return;
+  var nm = String(file.name || ''), isPdf = /\.pdf$/i.test(nm) || file.type === 'application/pdf', isTxt = /\.(txt|csv)$/i.test(nm) || /^text\//.test(file.type || ''), isImg = /^image\//.test(file.type || '') || /\.(png|jpe?g|webp|heic)$/i.test(nm);
+  if(!isPdf && !isTxt && !isImg){ toast(tr('Choose a photo, a PDF or a text file of the invoice.')); return; }
+  if(file.size > 15000000){ toast(tr('That file is too big. Use one under 15 MB.')); return; }
+  var done = function(inv, how){ if(!inv.lines.length){ agDock(tr('I could not find any product lines on that invoice.') + ' ' + tr(how === 'photo' ? 'Take the photo again, flat and close up.' : 'If it is a scan, take a photo of it instead.')); return; } smOpenInvSheet(inv, how); };
+  var fail = function(e){ agDock(String(e && e.message || tr('I could not read that invoice.'))); };
+  if(isImg){ try{ agDockThink(); }catch(e){} toast(tr('Reading the invoice...')); smInvShrink(file).then(smInvReadPhoto).then(function(inv){ done(inv, 'photo'); }, fail); return; }
+  var r = new FileReader(); r.onerror = function(){ toast(tr('I could not read that file.')); };
+  if(isTxt){ r.onload = function(){ done(smInvFromText(String(r.result || '')), 'text'); }; r.readAsText(file); return; }
+  r.onload = function(){ toast(tr('Reading the PDF...')); autoPdfText(r.result).then(function(t){ t = String(t || '').trim(); if(!t){ fail(new Error(tr('This PDF has no text to read, it is probably a scan. Take a photo of the invoice instead.'))); return; } done(smInvFromText(t), 'pdf'); }, function(e){ fail(new Error(tr(String(e && e.message) === 'offline' ? 'Reading a PDF needs the internet the first time. Connect and try again.' : 'I could not read that PDF.'))); }); };
+  r.readAsArrayBuffer(file);
+}
+function smInvPick(){
+  var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*,application/pdf,.pdf,.txt,.csv,text/plain,text/csv'; f.style.display = 'none'; f.id = 'smInvFile';
+  f.addEventListener('change', function(){ smInvFromFile(f.files && f.files[0]); });
+  document.body.appendChild(f); f.click(); setTimeout(function(){ try{ f.remove(); }catch(e){} }, 60000);
+}
+function smOpenInvSheet(inv, how){
+  var sup = smInvSupplier(inv.supplier, inv.text), sups = (State.suppliers || []).slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+  var rows = inv.lines.map(function(l){ var c = smInvCandidates(l, sup ? sup.id : ''); return { l:l, c:c, pick:c.length && c[0].score >= 0.5 ? c[0].p.id : '' }; });
+  var lineSum = function(){ return smN(rows.reduce(function(x, r){ return x + (Number(r.l.qty) || 0) * (Number(r.l.unitCost) || 0); }, 0)); };
+  var opt = function(r){ return '<option value="">' + esc(tr('Skip this line')) + '</option>' + r.c.map(function(o){ return '<option value="' + esc(o.p.id) + '"' + (o.p.id === r.pick ? ' selected' : '') + '>' + esc(o.p.name) + '</option>'; }).join(''); };
+  var html = '<div class="sheet-head"><h2>' + tr('Check the supplier invoice') + '</h2></div>' +
+    '<div class="banner" style="display:block;">' + tr(how === 'photo' ? 'Read from your photo.' : 'Read from the file.') + ' ' + tr('Check every line against the paper. Nothing is booked until you tap Book it in and confirm.') + '</div>' +
+    '<div class="field"><label>' + tr('Supplier') + '</label><select id="smIvSup"><option value="">' + esc(tr('Choose the supplier')) + '</option>' + sups.map(function(x){ return '<option value="' + esc(x.id) + '"' + (sup && sup.id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' + (inv.supplier && !sup ? '<div class="sub" style="font-size:12px;">' + esc(tr('The invoice says')) + ': ' + esc(inv.supplier) + '</div>' : '') + '</div>' +
+    '<div class="field"><label>' + tr('Invoice number') + '</label><input id="smIvNo" value="' + esc(inv.number || '') + '"></div>' +
+    '<div class="field"><label>' + tr('Invoice date') + '</label><input id="smIvDate" type="date" value="' + esc(inv.date || todayKey()) + '"></div>' +
+    '<div class="section-title">' + tr('Lines') + ' (' + rows.length + ')</div>' +
+    rows.map(function(r, i){ return '<div class="tillcard" style="margin-bottom:8px;"><div style="font-size:12.5px;color:var(--text-muted);">' + esc(r.l.desc) + (r.l.code ? ' \u00b7 ' + esc(r.l.code) : '') + '</div>' +
+      '<div class="field"><select data-ivp="' + i + '">' + opt(r) + '</select><input data-ivf="' + i + '" placeholder="' + esc(tr('Find another product')) + '" style="margin-top:4px;"></div>' +
+      '<div style="display:flex;gap:8px;"><div class="field" style="flex:1;"><label>' + tr('Quantity') + '</label><input data-ivq="' + i + '" type="number" step="any" value="' + esc(String(r.l.qty || '')) + '"></div><div class="field" style="flex:1;"><label>' + tr('Cost of one') + '</label><input data-ivc="' + i + '" type="number" step="any" value="' + esc(String(r.l.unitCost || '')) + '"></div></div></div>'; }).join('') +
+    '<div style="display:flex;gap:8px;"><div class="field" style="flex:1;"><label>' + tr('Invoice total') + '</label><input id="smIvTot" type="number" step="any" value="' + esc(String(inv.total || lineSum())) + '"></div><div class="field" style="flex:1;"><label>' + tr('VAT on it') + '</label><input id="smIvVat" type="number" step="any" value="' + esc(String(inv.vat || 0)) + '"></div></div>' +
+    '<div id="smIvChk" class="banner" style="display:block;"></div>' +
+    '<label class="row" style="gap:8px;align-items:center;"><input type="checkbox" id="smIvStock" checked><span>' + tr('Add the quantities to stock') + '</span></label>' +
+    '<label class="row" style="gap:8px;align-items:center;"><input type="checkbox" id="smIvCost" checked><span>' + tr('Update the cost prices') + '</span></label>' +
+    '<label class="row" style="gap:8px;align-items:center;"><input type="checkbox" id="smIvOwe" checked><span>' + tr('Add the invoice to what you owe the supplier') + '</span></label>' +
+    '<div class="actions"><button class="btn btn-primary" id="smIvGo" type="button">' + tr('Book it in') + '</button><button class="btn btn-ghost" id="smIvX" type="button">' + tr('Cancel') + '</button></div>';
+  var ov = openSheet(html), q = function(s){ return ov.querySelector(s); };
+  var read = function(){ return rows.map(function(r, i){ return { r:r, id:q('[data-ivp="' + i + '"]').value, qty:parseFloat(q('[data-ivq="' + i + '"]').value) || 0, cost:parseFloat(q('[data-ivc="' + i + '"]').value) || 0 }; }); };
+  var check = function(){
+    var L = read(), sum = smN(L.reduce(function(x, l){ return x + l.qty * l.cost; }, 0)), tot = parseFloat(q('#smIvTot').value) || 0, vat = parseFloat(q('#smIvVat').value) || 0, skip = L.filter(function(l){ return !l.id; }).length, msg = [];
+    msg.push(tr('Lines add up to') + ' ' + smM(sum) + '.');
+    if(tot > 0 && Math.abs(sum - tot) > 1 && Math.abs(sum + vat - tot) > 1) msg.push(tr('The invoice total is') + ' ' + smM(tot) + ': ' + tr('check the lines, a quantity or price may be read wrong.'));
+    if(skip) msg.push(skip + ' ' + tr(skip === 1 ? 'line is not matched to a product and is skipped. Add the product on the Stock page first if it is new.' : 'lines are not matched to a product and are skipped. Add the products on the Stock page first if they are new.'));
+    q('#smIvChk').textContent = msg.join(' ');
+  };
+  ov.querySelectorAll('input,select').forEach(function(el){ el.addEventListener('input', check); el.addEventListener('change', check); });
+  ov.querySelectorAll('[data-ivf]').forEach(function(el){ el.addEventListener('change', function(){
+    var i = +el.getAttribute('data-ivf'), v = String(el.value || '').trim(); if(!v) return;
+    var found = []; try{ found = docFindProducts(v); }catch(e){ found = (State.products || []).filter(function(p){ return smNorm(p.name).indexOf(smNorm(v)) > -1; }); }
+    found = found.filter(function(p){ return !p.demo; }).slice(0, 8); if(!found.length){ toast(tr('No product matches that.')); return; }
+    var sel = q('[data-ivp="' + i + '"]'); rows[i].c = found.map(function(p){ return { p:p, score:1 }; }).concat(rows[i].c.filter(function(o){ return !found.some(function(p){ return p.id === o.p.id; }); })); rows[i].pick = found[0].id; sel.innerHTML = opt(rows[i]); check();
+  }); });
+  check();
+  q('#smIvX').addEventListener('click', closeModal);
+  q('#smIvGo').addEventListener('click', function(){
+    var L = read().filter(function(l){ return l.id && l.qty > 0; }), sid = q('#smIvSup').value, stock = q('#smIvStock').checked, cost = q('#smIvCost').checked, owe = q('#smIvOwe').checked;
+    var tot = parseFloat(q('#smIvTot').value) || 0, vat = parseFloat(q('#smIvVat').value) || 0;
+    if(!L.length && !(owe && tot > 0)){ toast(tr('Match at least one line to a product first.')); return; }
+    if(owe && !sid){ toast(tr('Choose the supplier, or untick adding it to what you owe.')); return; }
+    if(owe && !(tot > 0)){ toast(tr('Enter the invoice total.')); return; }
+    var job = { supplierId:sid, number:String(q('#smIvNo').value || '').trim().slice(0, 40), date:q('#smIvDate').value || todayKey(), lines:L.map(function(l){ var p = (State.products || []).find(function(x){ return x.id === l.id; }); return { productId:l.id, name:p ? p.name : '', qty:l.qty, cost:l.cost, key:(sid || '') + '|' + smNorm(l.r.l.desc) }; }), stock:stock, cost:cost, owe:owe, total:tot, vat:vat, how:how };
+    var units = job.lines.reduce(function(x, l){ return x + l.qty; }, 0), parts = [];
+    if(stock && job.lines.length) parts.push(tr('add') + ' ' + smN(units) + ' ' + tr('units to') + ' ' + job.lines.length + ' ' + tr(job.lines.length === 1 ? 'product' : 'products'));
+    if(cost && job.lines.length) parts.push(tr('update their cost prices'));
+    if(owe) parts.push(tr('add') + ' ' + smM(tot) + ' ' + tr('to what you owe') + ' ' + ((State.suppliers || []).find(function(x){ return x.id === sid; }) || {}).name);
+    if(!parts.length){ toast(tr('Tick what to book.')); return; }
+    confirmSheet(tr('Book in this supplier invoice?'), tr('This will') + ' ' + parts.join(', ') + '.', tr('Book it in'), function(){ var r = smInvBook(job); closeModal(); toast(r); try{ agDock(r); }catch(e){} });
+  });
+  return ov;
+}
+/* only called after the owner taps Book it in and Confirm */
+function smInvBook(job){
+  var now = new Date().toISOString(), poId = null, n = 0, mv = { q:0, c:0, r:0 };
+  if(job.stock || job.cost){
+    job.lines.forEach(function(l){
+      var p = (State.products || []).find(function(x){ return x.id === l.productId; }); if(!p) return;
+      var up = { updatedAt:now }; if(job.stock){ up.stockQty = (Number(p.stockQty) || 0) + l.qty; mv.q += l.qty; mv.c += l.qty * (job.cost && l.cost > 0 ? l.cost : (Number(p.costPrice) || 0)); mv.r += l.qty * (Number(p.sellPrice) || 0); }
+      if(job.cost && l.cost > 0) up.costPrice = smN(l.cost);
+      refs.products.doc(p.id).update(up); n++;
+    });
+    if(job.stock && job.lines.length && job.supplierId){
+      var ref = refs.purchaseOrders.doc(); poId = ref.id;
+      ref.set({ supplierId:job.supplierId, items:job.lines.map(function(l){ return { productId:l.productId, name:l.name, qty:l.qty, cost:smN(l.cost) }; }), status:'received', source:'invoice', invoiceNo:job.number, createdAt:now, receivedAt:now });
+    }
+    if(job.stock && mv.q) try{ recordStockMove('receive', mv.q, mv.c, mv.r, 'Supplier invoice ' + (job.number || '') + ' booked in by Blaze after Confirm'); }catch(e){}
+  }
+  if(job.owe && job.supplierId && job.total > 0){
+    refs.supplierInvoices.doc().set({ supplierId:job.supplierId, number:job.number, date:job.date, amount:smN(job.total), poId:poId, note:tr(job.how === 'photo' ? 'Read from a photo by Blaze' : 'Read from a file by Blaze'), vat:smN(job.vat), createdAt:now });
+  }
+  smInvRemember(job.lines.map(function(l){ return { k:l.key, id:l.productId }; }));
+  try{ logAudit('create', 'supplierInvoice', job.number || '', 'Supplier invoice ' + (job.number || '') + ' booked in after Confirm: ' + n + ' products' + (job.owe ? ', ' + fmtMoney(job.total) + ' owed' : '')); }catch(e){}
+  try{ syncNowSafe(); }catch(e){}
+  try{ smCostScan(); }catch(e){}
+  return tr('Booked in') + ': ' + (job.stock ? n + ' ' + tr(n === 1 ? 'product' : 'products') + ' ' + tr('stocked up') : tr('cost prices updated')) + (job.owe ? ', ' + smM(job.total) + ' ' + tr('added to what you owe') : '') + '. ' + tr('Say price advice to check your prices.');
+}
+function smParseInvoice(q){
+  if(!/^(?:(?:blaze|please)[\s,]+)*(?:(?:read|scan|snap|capture|book in|book|load|enter|do)\s+(?:a\s+|an\s+|the\s+|my\s+|this\s+)?(?:supplier(?:'?s)?\s+)?(?:invoice|bill|delivery note)(?:\s+(?:from\s+)?(?:a\s+)?(?:photo|picture|pic|pdf))?|(?:take\s+a\s+)?(?:photo|picture|pic)\s+of\s+(?:a\s+|an\s+|the\s+|my\s+)?(?:supplier(?:'?s)?\s+)?(?:invoice|bill|delivery note)|(?:book|receive|add)\s+(?:in\s+)?stock\s+from\s+(?:a\s+|an\s+|the\s+)?(?:supplier\s+)?(?:invoice|photo|picture|bill|delivery note))$/.test(q)) return null;
+  if(!smStaff()) return { text:tr('Only the owner or a manager can book in supplier invoices.') };
+  if(!smPro()) return smProNo();
+  return { text:tr('Take a photo of the supplier invoice, or choose it as a PDF. I read it and show you every line to check. Nothing is booked until you confirm.'), confirmLabel:'Choose the invoice', confirm:function(){ smInvPick(); return tr('Choose the photo or the PDF.'); } };
+}
+
 (function(){
   if(typeof agentTick === 'function'){ var at = agentTick; agentTick = function(){ var r = at.apply(this, arguments); try{ smJobs(); }catch(e){} try{ if(typeof smJobsMore === 'function') smJobsMore(); }catch(e){} return r; }; }
   if(typeof smartAlerts === 'function'){ var sa = smartAlerts; smartAlerts = function(){ var al = sa.apply(this, arguments); try{ al = al.concat(smAlerts()); }catch(e){} try{ if(typeof smAlertsMore === 'function') al = al.concat(smAlertsMore()); }catch(e){} return al; }; }
   if(typeof openSmartSection === 'function'){ var os = openSmartSection; openSmartSection = function(k){ if(typeof k === 'string' && k.indexOf('sm:') === 0){ smGo(k.slice(3)); return; } return os.apply(this, arguments); }; }
   if(typeof reorderSuggestions === 'function'){ var rs0 = reorderSuggestions; SM.oldReorder = rs0; reorderSuggestions = function(){ try{ return smReorder(); }catch(e){ return rs0.apply(this, arguments); } }; }
   if(typeof agentParse === 'function'){ var ap = agentParse; agentParse = function(raw){ var r = null; try{ r = smParse(raw); }catch(e){ r = null; } return r || ap.apply(this, arguments); }; }
-  try{ window.PesaSmart = { morning:smMorning, loss:smLoss, reorder:smReorder, overstock:smOverstock, prices:smPriceAdvice, forecast:smForecast, parse:smParse, jobs:smJobs, alerts:smAlerts }; }catch(e){}
+  try{ window.PesaSmart = { invoiceText:smInvFromText, invoiceBook:smInvBook, morning:smMorning, loss:smLoss, reorder:smReorder, overstock:smOverstock, prices:smPriceAdvice, forecast:smForecast, parse:smParse, jobs:smJobs, alerts:smAlerts }; }catch(e){}
 })();

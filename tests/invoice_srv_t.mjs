@@ -1,0 +1,33 @@
+// Node test of reading a supplier invoice photo on the Pesa AI server. Run: node tests/invoice_srv_t.mjs
+import { handleAssistant, cleanInvoice, invoiceJson } from '../supabase/functions/_shared/aihandler.mjs';
+let fails = 0; const ok = (c, m, x) => { if(!c){ fails++; console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } else console.log('ok  ', m); };
+let calls = [], script = [];
+const fetchStub = async (u, o) => { calls.push({ u, o }); const n = script.shift(); if(!n) throw new Error('no script'); return { ok:!(n.status >= 400), status:n.status || 200, json: async () => n.json }; };
+const deps = (x = {}) => ({ key:'k', anthropicKey:'SECRET', models:{ fast:'fast-m', strong:'strong-m' }, fetch:fetchStub, now:() => 1760000000000, hits:[], usage:{ day:'', tokens:0 }, timeoutMs:50, ...x });
+const img = 'A'.repeat(2000);
+const post = (body, key = 'k', d = deps()) => handleAssistant({ method:'POST', headers:{ 'x-pesa-key':key }, body }, d);
+const said = t => ({ json:{ content:[{ type:'text', text:t }], usage:{ input_tokens:900, output_tokens:200 } } });
+const good = '{"supplier":"Namib Mills","number":"INV 4471","date":"2026-12-19","lines":[{"desc":"Bread 700g","qty":20,"unitCost":9.5,"lineTotal":190},{"desc":"Total","qty":0,"unitCost":0,"lineTotal":0}],"vat":28.5,"total":218.5}';
+
+ok((await post({ action:'readinvoice', image:img }, 'wrong')).status === 401, 'wrong key refused');
+ok((await post({ action:'readinvoice', image:'short' })).status === 400, 'a picture that is too small is refused');
+ok((await post({ action:'readinvoice', image:img, mime:'application/pdf' })).status === 400, 'only pictures are taken');
+ok((await post({ action:'readinvoice', image:img }, 'k', deps({ anthropicKey:'', models:{ fast:'local:x' } }))).status === 501, 'without a model that reads pictures it says so');
+calls = []; script = [said('Here it is: ' + good)];
+let r = await post({ action:'readinvoice', image:img });
+ok(r.status === 200 && r.body.invoice.supplier === 'Namib Mills' && r.body.invoice.lines.length === 1 && r.body.invoice.lines[0].qty === 20, 'the lines come back as data, totals left out', r.body);
+const sent = JSON.parse(calls[0].o.body);
+ok(calls[0].u === 'https://api.anthropic.com/v1/messages' && sent.model === 'strong-m' && sent.messages[0].content[0].type === 'image' && sent.messages[0].content[0].source.data === img, 'the picture goes to the strong model first');
+ok(!JSON.stringify(r.body).includes('SECRET'), 'the provider key never comes back');
+calls = []; script = [{ status:500 }, said(good)];
+r = await post({ action:'readinvoice', image:img });
+ok(r.status === 200 && JSON.parse(calls[1].o.body).model === 'fast-m', 'when the first model fails the next one is tried');
+calls = []; script = [said('I cannot read it'), said('no')];
+ok((await post({ action:'readinvoice', image:img })).status === 502, 'an answer with no data is reported, nothing made up');
+calls = []; script = [{ json:{ candidates:[{ content:{ parts:[{ text:good }] } }], usageMetadata:{ promptTokenCount:10, candidatesTokenCount:5 } } }];
+r = await post({ action:'readinvoice', image:img, mime:'image/png' }, 'k', deps({ anthropicKey:'', geminiKey:'G', models:{ strong:'gemini:gemini-2.5-pro' } }));
+ok(r.status === 200 && /generativelanguage/.test(calls[0].u) && calls[0].o.headers['x-goog-api-key'] === 'G', 'Gemini can read it too, key in a header');
+const c = cleanInvoice({ lines:[{ desc:'X', qty:'3', unitCost:'N$ 1,200.50', lineTotal:'3601.5' }, { desc:'', qty:1 }, { desc:'Y', qty:-1, lineTotal:0 }], date:'19/12/2026', total:'-5' });
+ok(c.lines.length === 1 && c.lines[0].unitCost === 1200.5 && c.date === '' && c.total === 0, 'numbers are cleaned, a date not in the agreed form is dropped', c);
+ok(invoiceJson('x {"a":1} y').a === 1 && invoiceJson('nothing') === null, 'the JSON is found in the answer');
+console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exit(fails ? 1 : 0);

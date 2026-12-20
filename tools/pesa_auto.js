@@ -752,13 +752,13 @@ function autoPdfText(buf){
 /** the paperclip: Word, PDF, Excel, CSV and text. Word and text open for editing as before; CSV and Excel can import stock as before. */
 function autoAttachPick(done){
   var f = document.createElement('input'); f.type = 'file';
-  f.accept = '.csv,.tsv,.txt,.md,.docx,.pdf,.xlsx,text/csv,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  f.accept = '.csv,.tsv,.txt,.md,.docx,.pdf,.xlsx,image/*,text/csv,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   f.style.display = 'none'; f.id = 'aiAttachFile';
   f.addEventListener('change', function(){
     var file = f.files && f.files[0]; if(!file) return;
     var nm = String(file.name || ''), kind = /\.docx$/i.test(nm) ? 'docx' : /\.pdf$/i.test(nm) ? 'pdf' : /\.xlsx$/i.test(nm) ? 'xlsx' : /\.(txt|md)$/i.test(nm) ? 'txt' : /\.xls$|\.doc$/i.test(nm) ? 'old' : /\.(png|jpe?g|webp|heic|gif)$/i.test(nm) ? 'img' : 'csv';
     if(kind === 'old'){ toast(tr('Save it as a newer Word (.docx) or Excel (.xlsx) file, then attach it again.')); return; }
-    if(kind === 'img'){ toast(tr('A photo has no text Pesa can read. Attach the Word, PDF or Excel file instead.')); return; }
+    if(kind === 'img'){ if(typeof smInvFromFile === 'function' && typeof smStaff === 'function' && smStaff()){ smInvFromFile(file); return; } toast(tr('A photo has no text Pesa can read. Attach the Word, PDF or Excel file instead.')); return; }
     var big = kind === 'csv' || kind === 'txt' ? 400000 : 8000000;
     if(file.size > big){ toast(tr('That file is too big.') + ' ' + tr(big > 1000000 ? 'Use a file under 8 MB.' : 'Use a file under 400 KB.')); return; }
     function take(t, table){

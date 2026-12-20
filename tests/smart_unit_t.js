@@ -38,7 +38,7 @@ function makeCtx(){
     fmtMoney:v => 'N$' + Number(v).toFixed(2), fmtDay:iso => String(iso).slice(0, 10), tr:k => k, esc:s => String(s),
     licStatus:() => ({ state:'off' }), isManagerOrOwner:() => true, isRestricted:() => false, tillVarianceLimit:() => 50,
     reorderSuggestions:() => [{ product:State.products[0], stock:5, perDay:3, daysLeft:1.6, qty:40 }], lowThresholdOf:p => p.lowStock != null ? p.lowStock : 5,
-    refs:{ products:{ doc:id => ({ update:u => { const p = State.products.find(x => x.id === id); Object.assign(p, u); } }) } }, logAudit(){}, syncNowSafe(){}, confirmSheet(t, b, l, f){ f(); },
+    refs:{ products:{ doc:id => ({ update:u => { const p = State.products.find(x => x.id === id); Object.assign(p, u); } }) }, purchaseOrders:{ doc:() => ({ id:'po-new', set:d => State.purchaseOrders.push(Object.assign({ id:'po-new' }, d)) }) }, supplierInvoices:{ doc:() => ({ set:d => State.supplierInvoices.push(d) }) } }, recordStockMove(){}, logAudit(){}, syncNowSafe(){}, confirmSheet(t, b, l, f){ f(); },
     agentReady:() => true, agentCanRun:() => true,
     agentNote:(id, n) => { if(notes.some(x => x.id === id)) return false; notes.push(Object.assign({ id }, n)); return true; },
     agentTellOwner:(t, b) => told.push(t), agDock:(t, l) => docked.push({ t, l }), agDockClose:() => {},
@@ -178,4 +178,35 @@ function makeCtx(){
   const n = makeCtx(); n.State.sales = n.State.sales.filter(s => new Date(s.createdAt).getTime() > Date.now() - 6 * DAY);
   ck('with under 14 days of sales it says so and makes nothing up', !n.smForecast().ok && /at least 14 days/.test(n.smParse('forecast').text), n.smParse('forecast').text);
 }
-console.log(fail ? fail + ' FAILED' : 'ALL OK'); process.exit(fail ? 1 : 0);
+
+/* 5. supplier invoices */
+{
+  const c = makeCtx();
+  const text = ['NAMIB MILLS (PTY) LTD', 'TAX INVOICE No: INV-4471', 'Date: 19/12/2026', 'Qty  Description            Price     Amount',
+    '20   Bread white 700g        9.50     190.00', '12   Milk 1L                 15.00    180.00', '3    Brand new cereal        40.00    120.00', 'Sub total  490.00', 'VAT 15%  73.50', 'Total  563.50'].join('\n');
+  const inv = c.smInvFromText(text);
+  ck('a text invoice gives the product lines, totals and headings left out', inv.lines.length === 3 && inv.lines[0].qty === 20 && inv.lines[0].unitCost === 9.5 && inv.lines[0].lineTotal === 190, inv.lines);
+  ck('the invoice number, date, VAT and total are read', inv.number === 'INV-4471' && inv.date === '2026-12-19' && inv.vat === 73.5 && inv.total === 563.5, inv);
+  ck('two numbers: quantity and line total give the cost of one', c.smInvFromText('Soap bars 6 72.00').lines[0].unitCost === 12);
+  ck('the supplier is found in the text', c.smInvSupplier('', text) && c.smInvSupplier('', text).id === 'sup1');
+  const cb = c.smInvCandidates(inv.lines[0], 'sup1'), cm = c.smInvCandidates(inv.lines[1], 'sup1'), cn = c.smInvCandidates(inv.lines[2], 'sup1');
+  ck('lines are matched to the right products', cb[0] && cb[0].p.id === 'p1' && cm[0] && cm[0].p.id === 'p2', [cb.map(x => [x.p.name, x.score]), cm.map(x => [x.p.name, x.score])]);
+  ck('a product that is not in the shop is not matched', !cn.length || cn[0].score < 0.5, cn.map(x => [x.p.name, x.score]));
+  const before = c.State.products[0].stockQty;
+  const msg = c.smInvBook({ supplierId:'sup1', number:'INV-4471', date:'2026-12-19', lines:[{ productId:'p1', name:'Bread', qty:20, cost:9.5, key:'sup1|' + c.smNorm('Bread white 700g') }, { productId:'p2', name:'Milk', qty:12, cost:15, key:'sup1|milk 1l' }], stock:true, cost:true, owe:true, total:563.5, vat:73.5, how:'photo' });
+  ck('booking adds the stock and updates the cost', c.State.products[0].stockQty === before + 20 && c.State.products[0].costPrice === 9.5 && c.State.products[1].stockQty === 112, c.State.products.slice(0, 2));
+  ck('a received order is kept and the invoice added to what is owed, linked', c.State.purchaseOrders.some(p => p.source === 'invoice' && p.status === 'received') && c.State.supplierInvoices[0].amount === 563.5 && c.State.supplierInvoices[0].poId === 'po-new' && c.State.supplierInvoices[0].vat === 73.5, c.State.supplierInvoices);
+  ck('the booking message says what was done', /Booked in: 2 products stocked up, N\$563\.50 added to what you owe/.test(msg), msg);
+  ck('the owner\u2019s match is remembered for next time', c.smInvCandidates({ desc:'Bread white 700g' }, 'sup1')[0].score === 2);
+  ck('orders booked from an invoice do not count as delivery days', c.smLeadDays().sup1 === undefined, c.smLeadDays());
+  const p = c.smParse('read a supplier invoice');
+  ck('Blaze: "read a supplier invoice" asks for the photo first, books nothing', p && p.confirmLabel === 'Choose the invoice' && /Nothing is booked until you confirm/.test(p.text), p);
+  ck('Blaze: "take a photo of the invoice" and "book in stock from an invoice"', !!c.smParse('take a photo of the invoice') && !!c.smParse('book in stock from an invoice'));
+  const nc = makeCtx(); nc.isManagerOrOwner = () => false;
+  ck('cashiers cannot book in invoices', /Only the owner or a manager/.test(nc.smParse('scan supplier invoice').text));
+  ck('an old Pesa AI server is told to update', /needs the new version/.test(c.smInvServerError('bad_messages', 400)));
+  ck('a server with no picture model says so', /no model that reads pictures/.test(c.smInvServerError('photos_not_supported', 501)));
+  let err = ''; c.aiCfg = () => ({ ready:false }); c.smInvReadPhoto('x').catch(e => { err = e.message; });
+  setTimeout(() => ck('with no Pesa AI server set up it explains and offers the PDF way', /Set it up in Settings, Pesa AI, or choose the invoice as a PDF/.test(err), err), 0);
+}
+setTimeout(() => { console.log(fail ? fail + ' FAILED' : 'ALL OK'); process.exit(fail ? 1 : 0); }, 20);

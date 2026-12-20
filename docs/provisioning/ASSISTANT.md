@@ -44,6 +44,11 @@ Blaze is Björn's own model (Qwen2.5 1.5B Instruct, fine tuned with LoRA, export
 5. Do not turn on request logging on the model server: shop figures pass through it. Rate limits (`AI_HOURLY_LIMIT`, `AI_DAILY_TOKENS`) still apply.
 Blaze can read the same shop facts as the other models, plus the extra read only tools listed in `docs/BLAZE.md`. It cannot change anything.
 
+## Reading supplier invoice photos (Pesa Pro, from 2026.10.434)
+Pesa sends one photo of a supplier invoice (made smaller on the phone, about 1600 pixels, JPEG) with `action: "readinvoice"` and the same `x-pesa-key`. The server asks the strong model, then the fast one, to copy the lines as JSON (supplier, number, date, lines with description, code, quantity, cost of one and line total, VAT, total) and sends back only that data. It needs an Anthropic key or a Gemini key; a local or OpenAI compatible model is not used for pictures, and the app says so (501). The same hourly limit and daily token budget apply. Nothing is booked on the server: the phone shows every line for the owner to check and books only after Confirm.
+
+To switch it on, deploy the function again after updating: `supabase functions deploy assistant --no-verify-jwt`. An older server answers 400 and the app tells the owner to deploy it again. PDF and text invoices are read on the phone and need no server. Test: `node tests/invoice_srv_t.mjs`.
+
 ## Safety design
 - The key is only in server secrets. The phone sends its own access phrase, which only unlocks this function.
 - Tools are a fixed list in the server (read only phone tools, 29 shop tools, and web search). Anything else the model asks for is refused, and the arguments of every call are checked. No tool can change shop data. The same list, in the same order, is used by the app and by Blaze's training data (`node tools/blaze_training/sync_tools.mjs`).

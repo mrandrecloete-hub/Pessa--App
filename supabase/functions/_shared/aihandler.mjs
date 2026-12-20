@@ -293,6 +293,62 @@ function estCost(model, u, prices){
   return Math.round(((u.i * (p.in || 0) + u.o * (p.out || 0)) / 1e6) * 1e6) / 1e6;
 }
 
+export const INVOICE_PROMPT = 'Read this supplier invoice or delivery note. Reply with JSON only, no other words, in this shape: {"supplier":"","number":"","date":"YYYY-MM-DD","lines":[{"desc":"","code":"","qty":0,"unitCost":0,"lineTotal":0}],"vat":0,"total":0,"pricesIncludeVat":false}. Copy the product names and numbers exactly as printed. unitCost is the price of one unit as printed. Leave out lines that are not products (delivery, VAT, subtotals, totals, deposits). Use 0 or an empty string for anything you cannot read clearly. Never guess a number.';
+const INV_MIME = ['image/jpeg', 'image/png', 'image/webp'];
+const invNum = v => { const n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')); return isFinite(n) ? Math.round(n * 1000) / 1000 : 0; };
+export function cleanInvoice(j){
+  if(!j || typeof j !== 'object') return null;
+  const lines = (Array.isArray(j.lines) ? j.lines : []).slice(0, 80).map(l => ({ desc:clip(l && l.desc, 120).replace(/[\u0000-\u001f]/g, ' ').trim(), code:clip(l && l.code, 40).trim(), qty:invNum(l && l.qty), unitCost:invNum(l && l.unitCost), lineTotal:invNum(l && l.lineTotal) }))
+    .filter(l => l.desc && (l.qty > 0 || l.lineTotal > 0) && l.qty <= 100000 && Math.abs(l.unitCost) <= 1e7 && Math.abs(l.lineTotal) <= 1e8);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(j.date || '')) ? String(j.date) : '';
+  return { supplier:clip(j.supplier, 120).trim(), number:clip(j.number, 40).trim(), date, lines, vat:Math.max(0, invNum(j.vat)), total:Math.max(0, invNum(j.total)), pricesIncludeVat:j.pricesIncludeVat === true };
+}
+export function invoiceJson(text){
+  const t = String(text || ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if(a < 0 || b <= a) return null;
+  try{ return JSON.parse(t.slice(a, b + 1)); }catch(e){ return null; }
+}
+async function readInvoice(b, deps){
+  const img = String(b.image || ''), mime = String(b.mime || 'image/jpeg');
+  if(INV_MIME.indexOf(mime) < 0 || img.length < 1000 || img.length > 4500000 || !/^[A-Za-z0-9+/]+=*$/.test(img)) return { error:'bad_image', status:400 };
+  const mk = s => { if(!s) return null; const i = String(s).indexOf(':'); return i > 0 ? { provider:s.slice(0, i), id:s.slice(i + 1) } : { provider:'anthropic', id:s }; };
+  const m = deps.models || {}, list = [m.strong, m.fast].map(mk).filter(x => x && ((x.provider === 'anthropic' && deps.anthropicKey) || (x.provider === 'gemini' && deps.geminiKey)));
+  if(!list.length) return { error:'photos_not_supported', status:501 };
+  const now = deps.now ? deps.now() : Date.now(), hits = deps.hits || (deps.hits = []), usage = deps.usage || (deps.usage = { day:'', tokens:0 });
+  while(hits.length && now - hits[0] > 3600000) hits.shift();
+  if(hits.length >= (deps.hourlyLimit || 60)) return { error:'hourly_limit', status:429 };
+  const day = new Date(now).toISOString().slice(0, 10); if(usage.day !== day){ usage.day = day; usage.tokens = 0; }
+  if(usage.tokens >= (deps.dailyTokens || 200000)) return { error:'daily_budget_reached', status:429 };
+  hits.push(now);
+  for(const model of list){
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl ? setTimeout(() => ctl.abort(), Math.max(deps.timeoutMs || 25000, 45000)) : null;
+    try{
+      let text = '', used = 0;
+      if(model.provider === 'gemini'){
+        const r = await deps.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model.id) + ':generateContent', { method:'POST', signal:ctl ? ctl.signal : undefined,
+          headers:{ 'content-type':'application/json', 'x-goog-api-key':deps.geminiKey }, body:JSON.stringify({ contents:[{ role:'user', parts:[{ inline_data:{ mime_type:mime, data:img } }, { text:INVOICE_PROMPT }] }], generationConfig:{ responseMimeType:'application/json', maxOutputTokens:3000 } }) });
+        if(!r.ok) continue;
+        const j = await r.json(), c = j && j.candidates && j.candidates[0];
+        text = c && c.content && Array.isArray(c.content.parts) ? c.content.parts.map(p => p.text || '').join('') : '';
+        used = (j.usageMetadata && ((j.usageMetadata.promptTokenCount || 0) + (j.usageMetadata.candidatesTokenCount || 0))) || 0;
+      } else {
+        const r = await deps.fetch('https://api.anthropic.com/v1/messages', { method:'POST', signal:ctl ? ctl.signal : undefined,
+          headers:{ 'content-type':'application/json', 'x-api-key':deps.anthropicKey, 'anthropic-version':'2023-06-01' },
+          body:JSON.stringify({ model:model.id, max_tokens:3000, messages:[{ role:'user', content:[{ type:'image', source:{ type:'base64', media_type:mime, data:img } }, { type:'text', text:INVOICE_PROMPT }] }] }) });
+        if(!r.ok) continue;
+        const j = await r.json();
+        text = (Array.isArray(j.content) ? j.content : []).filter(x => x.type === 'text').map(x => x.text).join('');
+        used = j.usage ? (j.usage.input_tokens || 0) + (j.usage.output_tokens || 0) : 0;
+      }
+      usage.tokens += used;
+      const inv = cleanInvoice(invoiceJson(text));
+      if(inv) return { invoice:inv };
+    }catch(e){ /* try the next model */ }
+    finally{ if(timer) clearTimeout(timer); }
+  }
+  return { error:'could_not_read', status:502 };
+}
+
 export async function handleAssistant(req, deps){
   if(req.method !== 'POST') return out(405, { error:'post_only' });
   // web search only (used by Blaze, which writes the answer itself). It needs the access key and a search key, not a model key.
@@ -310,6 +366,14 @@ export async function handleAssistant(req, deps){
     }
     const s = await webSearch(q, deps);
     return s.error ? out(s.error === 'search_not_configured' ? 503 : 502, { error:s.error }) : out(200, { results:s.results });
+  }
+  // read a photo of a supplier invoice (Pesa Pro): the phone sends one picture, the model reads it and the server sends back the lines as
+  // plain data. Nothing is booked here: the phone shows the lines to the owner, who checks them and taps Confirm.
+  if(req.body && req.body.action === 'readinvoice'){
+    if(!deps.key) return out(503, { error:'not_configured' });
+    if(!same((req.headers || {})['x-pesa-key'], deps.key)) return out(401, { error:'bad_key' });
+    const r = await readInvoice(req.body, deps);
+    return r.error ? out(r.status || 502, { error:r.error }) : out(200, { invoice:r.invoice });
   }
   if(!deps.key || (!deps.anthropicKey && !deps.openaiKey && !deps.geminiKey && !deps.localBase)) return out(503, { error:'not_configured' });
   const h = req.headers || {};
