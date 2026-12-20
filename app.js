@@ -1248,7 +1248,7 @@ function renderSelectToolbar(tab){
     '<button class="btn btn-ghost" id="selectModeBtn" data-tab="'+tab+'">'+(s.active?tr('Cancel'):ICONS.check.replace(/width="24" height="24"/,'width="15" height="15"')+' '+tr('Select'))+'</button>' +
     (s.active && list.length>0 ? '<button class="btn btn-primary" id="selectAllBarBtn" data-tab="'+tab+'">'+(list.every(function(x){ return s.ids[x.id]; })?tr('Deselect all'):tr('Select all'))+'</button>' : '') +
     '<div class="spacer"></div>' +
-    (!s.active && list.length>0 ? moreMenuHtml('<button type="button" class="mm-item mm-danger" id="deleteAllBtn" data-tab="'+tab+'" role="menuitem">'+tr('Delete all')+'</button>') : '') +
+    (!s.active && list.length>0 ? (pesaClassic() ? '<button class="btn btn-ghost" id="deleteAllBtn" data-tab="'+tab+'" style="color:var(--danger);">'+tr('Delete all')+'</button>' : moreMenuHtml('<button type="button" class="mm-item mm-danger" id="deleteAllBtn" data-tab="'+tab+'" role="menuitem">'+tr('Delete all')+'</button>')) : '') +
   '</div>';
   return html;
 }
@@ -10067,7 +10067,7 @@ function renderStock(){
     '<button class="btn btn-ghost" id="bulkAddBtn" style="flex:1;">'+ICONS.stack+' '+tr('Add stock in bulk')+'</button>' +
     '<button class="btn btn-ghost" id="stockScanBtn" style="flex:1;">'+ICONS.search+' Scan barcode</button>' +
   '</div>' +
-  (isManagerOrOwner() ? '<div style="display:flex;gap:8px;margin-bottom:12px;"><button class="btn btn-ghost" id="stockVarBtn" type="button" style="flex:1;">Stock take &amp; variances</button><button class="btn btn-ghost" id="stockPicBtn" type="button" style="flex:1;">'+tr('Product pictures')+'</button></div>' : '');
+  (isManagerOrOwner() ? '<div style="display:flex;gap:8px;margin-bottom:12px;"><button class="btn btn-ghost" id="stockVarBtn" type="button" style="flex:1;">Stock take &amp; variances</button>'+(pesaClassic() ? '' : '<button class="btn btn-ghost" id="stockPicBtn" type="button" style="flex:1;">'+tr('Product pictures')+'</button>')+'</div>' : '');
   var selS = selState('stock');
   var sq = (State.stockSearch||'').trim().toLowerCase();
   var stockList = !sq ? State.products : searchProducts(State.products, State.stockSearch);
@@ -10083,7 +10083,7 @@ function renderStock(){
     var checked = !!selS.ids[p.id];
     return '<div class="row'+(checked?' checked':'')+'" data-product="'+p.id+'" data-select-id="'+p.id+'">' +
       (selS.active ? rowCheckHtml('stock', p.id) : '') +
-      (function(){ var pp = (typeof posPic === 'function') ? posPic(p.name, p) : ''; return pp ? pp.replace('class="pc-pic', 'class="stk-pic') : '<div class="avatar">'+esc(initials(p.name))+'</div>'; })() +
+      (function(){ var pp = (typeof posPic === 'function' && !pesaClassic()) ? posPic(p.name, p) : ''; return pp ? pp.replace('class="pc-pic', 'class="stk-pic') : '<div class="avatar">'+esc(initials(p.name))+'</div>'; })() +
       '<div class="main">' +
         '<div class="title">'+esc(p.name)+'</div>' +
         '<div class="sub">'+esc(deptInfo(p).label)+' · cost '+fmtMoney(p.costPrice)+'</div>' +
@@ -14246,11 +14246,16 @@ function renderReportsPage(){
   var f = State.repFilter || (State.repFilter = { year:'all', scope:'any' });
   var all = State.reports;
   function rpIc(n){ return '<img class="rp-ic" src="assets/rp-'+n+'.webp" alt="" width="34" height="34" draggable="false">'; }
-  var html = '<div class="rp-page"><div class="rp-hero"><div class="rp-ht"><h2>'+esc(tr('Reports'))+'</h2><div class="rp-sub">'+esc(tr('Use this page for your reports'))+'</div></div></div>' +
+  var cl = pesaClassic(); if(cl) rpIc = function(){ return ''; };
+  var html = (cl ? '' : '<div class="rp-page"><div class="rp-hero"><div class="rp-ht"><h2>'+esc(tr('Reports'))+'</h2><div class="rp-sub">'+esc(tr('Use this page for your reports'))+'</div></div></div>') +
     '<div class="rep-tools"><button class="btn btn-primary" id="repGenBtn" type="button">'+rpIc('chart')+'<span>'+tr('Generate this month so far')+'</span></button>' +
     '<button class="btn btn-ghost" id="repFileBtn" type="button">'+rpIc('doc')+'<span>'+tr('File a past month')+'</span></button>' +
     '<button class="btn btn-accent" id="repCustomBtn" type="button">'+rpIc('cal')+'<span>'+tr('Report for any dates')+'</span></button>' +
     (isOwner() ? '<button class="btn btn-primary" id="repLoanBtn" type="button">'+rpIc('hist')+'<span>'+tr('Loan ready report')+'</span></button>' : '') + '</div>';
+  if(all.length === 0 && cl){
+    return html + '<div class="empty">'+ICONS.chartbar.replace('width="18" height="18"','width="26" height="26"')+'<div class="t">'+tr('No reports filed yet')+'</div>' +
+      '<div class="s">'+tr('Monthly reports are saved here for your records, ready to download, print or share. The first ones are filed automatically once a month has finished and had sales or expenses.')+'</div></div>' + reportsHelpHtml();
+  }
   if(all.length === 0){
     html += '<div class="rp-stage"><img class="rp-arrow" src="assets/rp-arrow.webp" alt="" draggable="false"><div class="empty rp-empty"><img class="rp-warn" src="assets/rp-warn.webp" alt="" width="40" height="40" draggable="false"><div class="t">'+tr('No reports filed yet')+'</div>' +
       '<div class="s">'+tr('Monthly reports are saved here for your records, ready to download, print or share. The first ones are filed automatically once a month has finished and had sales or expenses.')+'</div></div></div>' + reportsHelpHtml() + '</div>';
@@ -14264,7 +14269,7 @@ function renderReportsPage(){
     years.map(function(y){ return '<option value="'+y+'"'+(f.year===y?' selected':'')+'>'+y+'</option>'; }).join('') + '</select>' +
     (scopeIds.length > 1 ? '<select id="repScopeSel" aria-label="'+esc(tr('Branch'))+'"><option value="any">'+esc(tr('All branches'))+'</option>' +
       scopeIds.map(function(id){ return '<option value="'+esc(id)+'"'+(f.scope===id?' selected':'')+'>'+esc(scopes[id])+'</option>'; }).join('') + '</select>' : '') +
-    '</div><div id="repListWrap">' + repListHtml() + '</div>' + reportsHelpHtml() + '</div>';
+    '</div><div id="repListWrap">' + repListHtml() + '</div>' + reportsHelpHtml() + (cl ? '' : '</div>');
   return html;
 }
 function wireReportsPage(content){
@@ -14760,11 +14765,15 @@ function renderExpenses(){
   if(!State.ready.expenses) return '<div class="empty">Loading…</div>';
   var todayTotal = State.expenses.filter(function(e){ return todayKey(new Date(e.createdAt)) === todayKey(); }).reduce(function(s,e){return s+e.amount;},0);
   var monthTotal = State.expenses.filter(function(e){ return new Date(e.createdAt) >= startOfMonth(new Date()); }).reduce(function(s,e){return s+e.amount;},0);
-  var html = '<div class="ex-stats">' +
+  var html = pesaClassic() ? '<div class="stats" style="margin-bottom:14px;">' +
+    '<div class="stat"><div class="lbl">'+tr('Today')+'</div><div class="v num">'+fmtMoney(todayTotal)+'</div></div>' +
+    '<div class="stat"><div class="lbl">'+tr('This month')+'</div><div class="v num">'+fmtMoney(monthTotal)+'</div></div>' +
+  '</div>' : '<div class="ex-stats">' +
     '<div class="ex-stat"><img class="ex-si" src="assets/ex-wallet.webp" alt="" draggable="false"><div><div class="lbl">'+tr('Today')+'</div><div class="v num">'+fmtMoney(todayTotal)+'</div></div></div>' +
     '<div class="ex-stat"><img class="ex-si" src="assets/ex-cal.webp" alt="" draggable="false"><div><div class="lbl">'+tr('This month')+'</div><div class="v num">'+fmtMoney(monthTotal)+'</div></div></div>' +
   '</div>';
   if(State.expenses.length === 0){
+    if(pesaClassic()){ html += '<div class="empty">'+ICONS.receipt+'<div class="t">'+tr('No expenses logged')+'</div><div class="s">'+tr('Track what goes out to see your real profit.')+'</div></div>'; return html; }
     html += '<div class="ex-empty"><img class="ex-art" src="assets/ex-art.webp" alt="" draggable="false"><div class="ex-et"><img class="ex-doc" src="assets/ex-doc.webp" alt="" draggable="false"><h3>'+(function(t){ var k = t.lastIndexOf(' '); return k < 0 ? esc(t) : esc(t.slice(0, k)) + ' <span>' + esc(t.slice(k + 1)) + '</span>'; })(tr('No expenses logged'))+'</h3><i class="ex-line"></i><p>'+tr('Track what goes out to see your real profit.')+'</p></div></div>';
     return html;
   }
@@ -16359,7 +16368,7 @@ function render(){
     var fab = document.createElement('button');
     fab.className = 'fab'; fab.id = 'fabBtn';
     fab.innerHTML = ICONS.plus;
-    if(State.tab === 'expenses'){ fab.className = 'fab fab-exp'; fab.innerHTML = '<img src="assets/ex-plus.webp" alt="" draggable="false"><span>' + esc(tr('Add Expense')) + '</span>'; fab.setAttribute('aria-label', tr('Add Expense')); }
+    if(State.tab === 'expenses' && !pesaClassic()){ fab.className = 'fab fab-exp'; fab.innerHTML = '<img src="assets/ex-plus.webp" alt="" draggable="false"><span>' + esc(tr('Add Expense')) + '</span>'; fab.setAttribute('aria-label', tr('Add Expense')); }
     fab.addEventListener('click', function(){
       if(State.tab === 'stock') openProductSheet(null);
       else if(State.tab === 'credit') openCustomerSheet(null);
@@ -21553,7 +21562,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.504';
+var APP_VERSION = '2026.10.505';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21871,6 +21880,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.505', items:[
+    'Classic look now restores the October Stock, Expenses and Reports pages: initials on stock rows, red Delete all, Stock take only, plain Today and This month tiles, plain reports buttons and the October page background'
+  ] },
   { v:'2026.10.504', items:[
     'Classic look now also brings back the October page layouts: dashboard without the top tile grid and with the small Sell, Stock, Expenses and Customer row, the Your Mula, Your Pride heading and header, and the small product cards on Sell'
   ] },
