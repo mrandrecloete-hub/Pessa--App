@@ -26,12 +26,12 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JS
  await p.click('#agHistBtn'); let rows=await p.$$eval('#agHistList .ag-hrow',r=>r.map(x=>x.innerText));
  ck('History lists both chats, newest first', rows.length===2 && /quuxly/.test(rows[0]) && /zorblax today/.test(rows[1]), rows);
  await p.fill('#agHistQ','yesterday'); rows=await p.$$eval('#agHistList .ag-hrow',r=>r.map(x=>x.innerText)); ck('search finds words inside a chat', rows.length===1 && /zorblax today/.test(rows[0]), rows);
- await p.fill('#agHistQ',''); await p.click('#agHistList .ag-hrow:nth-child(2) [data-hren]'); await p.fill('.ag-hin','Sales check'); await p.click('.ag-hsave');
+ await p.fill('#agHistQ',''); await p.click('#agHistList .ag-hrow >> nth=1 >> [data-hmore]'); await p.click('#agHistList .ag-hrow >> nth=1 >> [data-hren]'); await p.fill('.ag-hin','Sales check'); await p.click('.ag-hsave');
  ck('a chat can be renamed', /Sales check/.test(await p.textContent('#agHistList')));
- await p.click('#agHistList .ag-hrow:nth-child(2) [data-hopen]'); await p.waitForTimeout(200);
+ await p.click('#agHistList .ag-hrow >> nth=1 >> [data-hopen]'); await p.waitForTimeout(200);
  ck('opening a past chat shows its turns', (await p.$$('#agOut .ag-turn')).length===3 && (await p.textContent('#agChatTitle'))==='Sales check');
  await ask('zorblax fourth'); ck('carrying on in an old chat uses only its own turns', /zorblax third/.test(sent[4]) && !/quuxly/.test(sent[4]));
- await p.click('#agHistBtn'); await p.click('#agHistList .ag-hrow:nth-child(1) [data-hdel]');
+ await p.click('#agHistBtn'); await p.click('#agHistList .ag-hrow >> nth=0 >> [data-hmore]'); await p.click('#agHistList .ag-hrow >> nth=0 >> [data-hdel]');
  ck('Delete asks first', (await T('bzcList')).length===2 && !!(await p.$('.ag-hyes')));
  await p.click('.ag-hyes'); await p.waitForTimeout(200);
  ck('Delete removes it and the open chat empties', (await T('bzcList')).length===1 && (await p.$$('#agOut .ag-turn')).length===0);
