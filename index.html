@@ -2021,6 +2021,22 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     background:linear-gradient(160deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.13) 30%, rgba(255,255,255,0) 31%, rgba(255,255,255,0) 74%, rgba(255,255,255,.08) 100%),
       radial-gradient(120% 60% at 15% 0%, rgba(255,255,255,.18), rgba(255,255,255,0) 60%); }
   html .lt .lt-badge{ z-index:4; }
+  /* Reconciliation and other pages (2026-12-20): room under the last row for the Blaze AI Assistant button, payment shares as bars,
+     checks as coloured chips, and placeholder examples faint so they never read as filled in */
+  .rc-page{ padding-bottom:104px; }
+  .rc-sum{ font-weight:700; border-left:4px solid var(--success, #2BD4A0); }
+  .rc-sum.warn{ border-left-color:#F2B529; }
+  .rc-share .tillrow{ border-bottom:0; padding-bottom:3px; }
+  .rc-share .v i{ font-style:normal; font-size:12px; opacity:.75; margin-left:4px; }
+  .rc-bar{ height:6px; border-radius:6px; background:rgba(255,255,255,.12); margin:0 0 8px; overflow:hidden; }
+  .rc-bar b{ display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,#2BD4A0,#7CF0C4); }
+  .rc-chip{ display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:800; white-space:nowrap; }
+  .rc-chip.rc-ok{ background:rgba(43,212,160,.2); color:#7CF0C4; border:1px solid rgba(124,240,196,.5); }
+  .rc-chip.rc-bad{ background:rgba(229,72,77,.2); color:#FF9A9D; border:1px solid rgba(255,140,140,.55); }
+  .rc-chip.rc-over{ background:rgba(59,130,246,.2); color:#9CC3FF; border:1px solid rgba(140,180,255,.55); }
+  .rc-chip.rc-na{ background:rgba(255,255,255,.08); color:var(--text-muted); border:1px solid rgba(255,255,255,.2); }
+  html[data-theme="light"] .rc-chip.rc-ok{ color:#0B7A5C; } html[data-theme="light"] .rc-chip.rc-bad{ color:#B42318; } html[data-theme="light"] .rc-chip.rc-over{ color:#1D4ED8; }
+  html body input::placeholder, html body textarea::placeholder{ opacity:.55 !important; font-weight:400 !important; }
   html[data-theme="light"] .me-stat::after{ background:linear-gradient(160deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,.2) 30%, rgba(255,255,255,0) 31%); }
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
@@ -2094,4 +2110,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.445"></script>
+<script src="app.js?v=2026.10.446"></script>

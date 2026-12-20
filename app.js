@@ -16637,7 +16637,14 @@ function openSupplierFormSheet(supplier, onDone){
     '<div class="field"><label>Contact person (optional)</label><input id="supContact" value="'+esc(supplier?supplier.contact||'':'')+'"></div>' +
     '<div class="field"><label>Phone (optional)</label><input id="supPhone" type="tel" inputmode="tel" value="'+esc(supplier?supplier.phone||'':'')+'"></div>' +
     '<div class="field"><label>'+tr('Email (optional)')+'</label><input id="supEmail" type="email" inputmode="email" autocomplete="off" placeholder="orders@supplier.com" value="'+esc(supplier?supplier.email||'':'')+'"></div>' +
+    '<div class="section-title" style="margin-top:6px;">'+tr('Ordering and paying')+'</div>' +
+    '<div class="field-row"><div class="field"><label>'+tr('Delivery days (optional)')+'</label><input id="supLead" type="number" inputmode="numeric" min="0" max="60" placeholder="'+esc(tr('e.g. 3'))+'" value="'+esc(supplier&&supplier.leadDays!=null?String(supplier.leadDays):'')+'"></div>' +
+      '<div class="field"><label>'+tr('Payment terms')+'</label><select id="supTerms">'+[['',tr('Not set')],['0',tr('Cash on delivery')],['7',tr('7 days')],['14',tr('14 days')],['30',tr('30 days')],['60',tr('60 days')]].map(function(o){ return '<option value="'+o[0]+'"'+(supplier&&String(supplier.payTerms!=null?supplier.payTerms:'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select></div></div>' +
+    '<div class="field-row"><div class="field"><label>'+tr('Their VAT number (optional)')+'</label><input id="supVat" autocomplete="off" value="'+esc(supplier?supplier.vatNo||'':'')+'"></div>' +
+      '<div class="field"><label>'+tr('Your account number with them (optional)')+'</label><input id="supAcc" autocomplete="off" value="'+esc(supplier?supplier.accountNo||'':'')+'"></div></div>' +
+    '<div class="field"><label>'+tr('Their bank details for payments (optional)')+'</label><textarea id="supBank" rows="2" placeholder="'+esc(tr('Bank, branch, account name and number'))+'">'+esc(supplier?supplier.bank||'':'')+'</textarea></div>' +
     '<div class="field"><label>Notes (optional)</label><textarea id="supNotes" rows="2">'+esc(supplier?supplier.notes||'':'')+'</textarea></div>' +
+    '<div class="banner" style="display:block;font-size:12.5px;">'+tr('Delivery days help Blaze work out how much to order until your received orders show the real time. If the bank details change, check with the supplier by phone before you pay.')+'</div>' +
     '<div class="actions">' + (isEdit?'<button class="btn btn-danger" id="supDelete">Delete</button>':'') +
       '<button class="btn btn-primary btn-block" id="supSave">'+(isEdit?'Save changes':'Add supplier')+'</button></div>';
   var ov = openSheet(html, {center:true});
@@ -16647,6 +16654,11 @@ function openSupplierFormSheet(supplier, onDone){
     var supEmail = ov.querySelector('#supEmail').value.trim();
     if(supEmail && !looksLikeEmail(supEmail)){ toast(tr('Enter a valid email address')); ov.querySelector('#supEmail').focus(); return; }
     var data = { name:name, contact: ov.querySelector('#supContact').value.trim(), phone: ov.querySelector('#supPhone').value.trim(), email: supEmail, notes: ov.querySelector('#supNotes').value.trim() };
+    var ld = ov.querySelector('#supLead').value.trim(), tm = ov.querySelector('#supTerms').value;
+    data.leadDays = ld === '' ? null : Math.max(0, Math.min(60, Math.round(Number(ld) || 0)));
+    data.payTerms = tm === '' ? null : Number(tm);
+    data.vatNo = ov.querySelector('#supVat').value.trim(); data.accountNo = ov.querySelector('#supAcc').value.trim(); data.bank = ov.querySelector('#supBank').value.trim();
+    if(isEdit && String(supplier.bank || '').trim() && data.bank !== String(supplier.bank || '').trim()) logAudit('update','supplier',supplier.id,'Bank details changed for '+name);
     if(isEdit){ refs.suppliers.doc(supplier.id).update(data); logAudit('update','supplier',supplier.id,'Edited '+name); toast('Supplier updated'); }
     else { data.createdAt = new Date().toISOString(); refs.suppliers.doc().set(data); logAudit('create','supplier',null,'Added supplier '+name); toast('Supplier added'); }
     closeModal();
@@ -20554,7 +20566,7 @@ function renderReconcilePage(){
   else if(tab === 'stock') html += rcStockHtml();
   else if(tab === 'sales') html += rcSalesHtml();
   else if(tab === 'expenses') html += rcExpensesHtml();
-  return html;
+  return '<div class="rc-page">' + html + '</div>';
 }
 
 function rcSalesData(r){
@@ -20725,19 +20737,34 @@ function rcStockHtml(){
   html += takes.length ? '<div class="rowlist">' + takes.slice(0,15).map(function(t){
     var s = t.summary || {};
     return '<div class="row" data-take="'+t.id+'"><div class="avatar">'+ICONS.clipboard.replace(/width="\d+" height="\d+"/,'width="16" height="16"')+'</div><div class="main"><div class="title">'+esc(t.name||'Stock take')+'</div><div class="sub">'+(t.status==='posted'?'Posted '+esc(fmtDateTime(t.postedAt)):'In progress · '+Object.keys(t.counts||{}).length.toLocaleString()+' counted')+'</div></div>' +
-      '<div class="trail">'+(t.status==='posted' ? '<div class="amt num '+varCls(s.netCost||0)+'">'+sgnMoney(s.netCost||0)+'</div><div class="note">net at cost</div>' : '<span class="chip">Open</span>')+'</div></div>';
+      '<div class="trail">'+(t.status==='posted' ? '<div class="amt num '+varCls((s.netC!=null?s.netC:s.netCost)||0)+'">'+sgnMoney((s.netC!=null?s.netC:s.netCost)||0)+'</div><div class="note">net at cost</div>' : '<span class="chip">Open</span>')+'</div></div>';
   }).join('') + '</div>' : '<div class="empty" style="padding:10px 0;"><div class="s">No stock takes yet.</div></div>';
   return html;
 }
 
+/* a bar showing one payment type's share of the sales */
+function rcShareRow(label, v, total){
+  var pc = total > 0 ? Math.max(0, Math.min(100, v / total * 100)) : 0;
+  return '<div class="rc-share"><div class="tillrow"><span class="l">'+esc(tr(label))+'</span><span class="v num">'+fmtMoney(v)+(total > 0 ? ' <i>'+Math.round(pc)+'%</i>' : '')+'</span></div><div class="rc-bar"><b style="width:'+pc.toFixed(1)+'%"></b></div></div>';
+}
+/* a check line with a chip that says Matches, Short or Over in colour */
+function rcCheckRow(label, v, has, none){
+  var chip = !has ? '<span class="rc-chip rc-na">'+esc(tr(none || 'Not checked'))+'</span>' : Math.abs(v) < 0.01 ? '<span class="rc-chip rc-ok">'+esc(tr('Matches'))+'</span>' : (v < 0 ? '<span class="rc-chip rc-bad">'+esc(tr('Short'))+' '+fmtMoney(-v)+'</span>' : '<span class="rc-chip rc-over">'+esc(tr('Over'))+' '+fmtMoney(v)+'</span>');
+  return '<div class="tillrow"><span class="l">'+esc(tr(label))+'</span><span class="v">'+chip+'</span></div>';
+}
 function rcSalesHtml(){
   var r = rcRange(), days = rcSalesData(r), rec = rcReceiptsData(r);
-  var tot = days.reduce(function(a,d){ ['cash','card','wallet','credit','total','tillVar','cardVar','eodDiff','n'].forEach(function(k){ a[k] += d[k]||0; }); return a; }, { cash:0, card:0, wallet:0, credit:0, total:0, tillVar:0, cardVar:0, eodDiff:0, n:0 });
-  var html = '<div class="tillcard">' + rcRow('Sales recorded ('+tot.n.toLocaleString()+')', fmtMoney(tot.total), 'grand') +
-    rcRow('Cash', fmtMoney(tot.cash)) + rcRow('Card', fmtMoney(tot.card)) + rcRow('Mobile wallet', fmtMoney(tot.wallet)) + rcRow('Credit (no cash yet)', fmtMoney(tot.credit)) +
-    rcRow('Till cash variance (counted − expected)', '<span class="'+varCls(tot.tillVar)+'">'+sgnMoney(tot.tillVar)+'</span>') +
-    rcRow('Card batch variance (terminal − Pesa)', '<span class="'+varCls(tot.cardVar)+'">'+sgnMoney(tot.cardVar)+'</span>') +
-    rcRow('End of day check differences', '<span class="'+varCls(tot.eodDiff)+'">'+sgnMoney(tot.eodDiff)+'</span>') + '</div>';
+  var tot = days.reduce(function(a,d){ ['cash','card','wallet','credit','voucher','total','tillVar','cardVar','eodDiff','n','tills','batches','eod'].forEach(function(k){ a[k] += d[k]||0; }); return a; }, { cash:0, card:0, wallet:0, credit:0, voucher:0, total:0, tillVar:0, cardVar:0, eodDiff:0, n:0, tills:0, batches:0, eod:0 });
+  var bad = days.filter(function(d){ return Math.abs(d.tillVar) >= 0.01 || Math.abs(d.cardVar) >= 0.01 || Math.abs(d.eodDiff) >= 0.01; }), checked = days.filter(function(d){ return d.tills || d.batches || d.eod; });
+  var sum = !tot.n ? tr('No sales in this period.') : bad.length ? bad.length + ' ' + tr(bad.length === 1 ? 'day has a difference to look at.' : 'days have a difference to look at.') + (tot.tillVar < -0.004 ? ' ' + tr('Till cash short') + ' ' + fmtMoney(-tot.tillVar) + '.' : '') : (checked.length ? tr('Every checked day matches.') + ' ' + checked.length + ' ' + tr('of') + ' ' + days.length + ' ' + tr('days were checked.') : tr('No till was closed and no card batch or end of day check was done in this period.'));
+  var html = '<div class="banner rc-sum' + (bad.length ? ' warn' : '') + '" style="display:block;">' + esc(sum) + '</div>' +
+    '<div class="tillcard">' + rcRow(tr('Sales recorded') + ' ('+tot.n.toLocaleString()+')', fmtMoney(tot.total), 'grand') + '</div>' +
+    '<div class="section-title">'+tr('Sales by payment type')+'</div><div class="tillcard">' +
+    rcShareRow('Cash', tot.cash, tot.total) + rcShareRow('Card', tot.card, tot.total) + rcShareRow('Mobile wallet', tot.wallet, tot.total) + rcShareRow('Credit (no money yet)', tot.credit, tot.total) + (tot.voucher ? rcShareRow('Vouchers', tot.voucher, tot.total) : '') + '</div>' +
+    '<div class="section-title">'+tr('Checks')+'</div><div class="tillcard">' +
+    rcCheckRow('Till cash: counted against expected', tot.tillVar, tot.tills, 'No till closed') +
+    rcCheckRow('Card batches: terminal against Pesa', tot.cardVar, tot.batches, 'No batch settled') +
+    rcCheckRow('End of day checks', tot.eodDiff, tot.eod, 'Not done') + '</div>';
   html += '<div class="section-title">Receipts and invoices against sales</div><div class="tillcard">' +
     rcRow('Sales in period', rec.sales.toLocaleString()+' · '+fmtMoney(rec.salesTotal)) +
     rcRow('With a saved receipt or invoice', rec.withDoc.toLocaleString()+' · '+fmtMoney(rec.docsTotal)) +
@@ -20755,15 +20782,17 @@ function rcSalesHtml(){
 }
 
 function rcExpensesHtml(){
-  var r = rcRange(), e = rcExpensesData(r);
-  var html = '<div class="tillcard">' + rcRow('Expenses in period ('+e.list.length+')', fmtMoney(e.total), 'grand') +
-    rcRow('Reconciled to a receipt or payment', e.done+' · '+fmtMoney(e.doneTotal)) +
-    rcRow('Still to reconcile', e.open+' · '+fmtMoney(e.openTotal)) +
-    rcRow('Without a receipt / reference number', String(e.noRef)) +
-    Object.keys(e.byFrom).sort().map(function(k){ return rcRow('Paid from '+esc(k), fmtMoney(e.byFrom[k])); }).join('') +
-    rcRow('Cash drawer expenses recorded', fmtMoney(e.cashExp)) +
-    rcRow('Cash paid out when tills were closed', fmtMoney(e.payouts)) +
-    rcRow('Difference (till payouts − expenses)', '<span class="'+varCls(e.payouts-e.cashExp)+'">'+(Math.abs(e.payouts-e.cashExp)<0.01?'Matches':sgnMoney(e.payouts-e.cashExp))+'</span>', 'grand') + '</div>';
+  var r = rcRange(), e = rcExpensesData(r), pc = e.list.length ? Math.round(e.done / e.list.length * 100) : 0, diff = e.payouts - e.cashExp;
+  var sum = !e.list.length ? tr('No expenses in this period.') : (e.open ? e.open + ' ' + tr(e.open === 1 ? 'expense is still to match to a receipt or payment' : 'expenses are still to match to a receipt or payment') + ', ' + fmtMoney(e.openTotal) + '.' : tr('Every expense is matched to a receipt or payment.')) + (Math.abs(diff) >= 0.01 ? ' ' + tr('Cash paid out at till close and drawer expenses differ by') + ' ' + fmtMoney(Math.abs(diff)) + '.' : '');
+  var html = '<div class="banner rc-sum' + ((e.open || Math.abs(diff) >= 0.01) ? ' warn' : '') + '" style="display:block;">' + esc(sum) + '</div>' +
+    '<div class="tillcard">' + rcRow(tr('Expenses in period') + ' ('+e.list.length+')', fmtMoney(e.total), 'grand') +
+    '<div class="rc-share"><div class="tillrow"><span class="l">'+tr('Matched to a receipt or payment')+'</span><span class="v num">'+e.done+' '+tr('of')+' '+e.list.length+' <i>'+pc+'%</i></span></div><div class="rc-bar"><b style="width:'+pc+'%"></b></div></div>' +
+    rcRow(tr('Still to match'), e.open+' · '+fmtMoney(e.openTotal)) +
+    rcRow(tr('Without a receipt or reference number'), '<span class="'+(e.noRef ? 'variance-bad' : 'variance-ok')+'">'+String(e.noRef)+'</span>') + '</div>' +
+    (Object.keys(e.byFrom).length ? '<div class="section-title">'+tr('Paid from')+'</div><div class="tillcard">' + Object.keys(e.byFrom).sort().map(function(k){ return rcShareRow(k, e.byFrom[k], e.total); }).join('') + '</div>' : '') +
+    '<div class="section-title">'+tr('Cash drawer check')+'</div><div class="tillcard">' +
+    rcRow(tr('Drawer expenses recorded'), fmtMoney(e.cashExp)) + rcRow(tr('Cash paid out when tills were closed'), fmtMoney(e.payouts)) +
+    rcCheckRow('Till payouts against drawer expenses', diff, e.cashExp || e.payouts, 'Nothing paid from the drawer') + '</div>';
   html += '<div class="actions"><button class="btn btn-primary" id="rcExpAll" type="button" '+(e.open?'':'disabled')+'>Mark all shown as reconciled</button></div>';
   html += '<div class="section-title">Expenses (tick when matched to a receipt or payment)</div>';
   html += e.list.length ? '<div class="rowlist">' + e.list.map(function(x){
@@ -20929,14 +20958,41 @@ function openStockTakeStartSheet(){
   var html = '<div class="sheet-head"><h2>Stock take</h2></div>' +
     '<div class="banner" style="display:block;">Count what is physically on the shelf and enter it. Pesa compares it with the stock list, shows the variance in <b>units</b>, <b>cost</b> and <b>cash value</b>, and (when you post it) corrects the stock list. Products you do not count are left as they are.</div>' +
     (open.length ? '<div class="section-title">Continue</div><div class="rowlist">' + open.map(function(t){ return '<div class="row" data-tkopen="'+t.id+'"><div class="main"><div class="title">'+esc(t.name)+'</div><div class="sub">'+Object.keys(t.counts||{}).length.toLocaleString()+' counted · started '+esc(fmtDateTime(t.createdAt))+'</div></div></div>'; }).join('') + '</div>' : '') +
+    stkStartFacts() +
     '<div class="field"><label>Name for this stock take</label><input id="tkName" value="Stock take '+esc(fmtDateNice(new Date()))+'"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="tkNew" type="button">Start new stock take</button></div>';
   var ov = openSheet(html, {center:true});
   ov.querySelectorAll('[data-tkopen]').forEach(function(el){ el.addEventListener('click', function(){ closeModal(); openStockTakeSheet(el.getAttribute('data-tkopen')); }); });
+  var lr = ov.querySelector('#tkLastRes'); if(lr) lr.addEventListener('click', function(){ var t = State.stockTakes.find(function(x){ return x.id === lr.getAttribute('data-id'); }); if(t){ closeModal(); openStockTakeResultSheet(t); } });
   ov.querySelector('#tkNew').addEventListener('click', function(){
     var ref = refs.stockTakes.doc();
     ref.set({ name:ov.querySelector('#tkName').value.trim() || 'Stock take', status:'open', counts:{}, createdAt:new Date().toISOString(), createdBy:State.session ? State.session.name : '' }).then(function(){ closeModal(); openStockTakeSheet(ref.id); });
   });
+}
+/* the stock take start page: the stock list today, the last stock take and its variance, and the products not counted for a while
+   (owner, 2026-12-20: "enhance these pages"). Read only, from the shop's own records. */
+function stkStartFacts(){
+  var posted = State.stockTakes.filter(function(t){ return t.status === 'posted' && t.postedAt; }).sort(function(a, b){ return String(b.postedAt).localeCompare(String(a.postedAt)); });
+  var last = posted[0], tot = { items:0, qty:0, cost:0 }; try{ tot = stockTotals(); }catch(e){}
+  var seen = {}; posted.forEach(function(t){ var at = new Date(t.postedAt).getTime(); Object.keys(t.counts || {}).forEach(function(id){ if(!seen[id] || seen[id] < at) seen[id] = at; }); });
+  var cut = Date.now() - 90 * 86400000, stale = State.products.filter(function(p){ return !p.demo && (Number(p.stockQty) || 0) > 0 && !(seen[p.id] >= cut); })
+    .map(function(p){ return { p:p, v:(Number(p.stockQty) || 0) * (Number(p.costPrice) || 0) }; }).sort(function(a, b){ return b.v - a.v; });
+  var staleV = stale.reduce(function(a, x){ return a + x.v; }, 0);
+  var h = '<div class="tillcard">' + rcRow(tr('Products on the stock list'), (tot.items || State.products.length).toLocaleString()) + rcRow(tr('Stock at cost'), fmtMoney(tot.cost || 0)) + '</div>';
+  if(last){
+    var s = last.summary || {}, short = Math.abs(Number(s.shortC) || 0), over = Math.abs(Number(s.overC) || 0), net = Number(s.netC) || 0;
+    h += '<div class="section-title">'+tr('Last stock take')+'</div><div class="tillcard">' +
+      rcRow(esc(last.name || tr('Stock take')), esc(fmtDateNice(last.postedAt)) + (last.postedBy ? ' · ' + esc(last.postedBy) : '')) +
+      rcRow(tr('Products counted'), String(Object.keys(last.counts || {}).length)) +
+      rcRow(tr('Short at cost'), '<span class="'+(short > 0.004 ? 'variance-bad' : 'variance-ok')+'">'+(short > 0.004 ? '-' + fmtMoney(short) : tr('None'))+'</span>') +
+      rcRow(tr('Over at cost'), '<span class="'+(over > 0.004 ? 'variance-over' : 'variance-ok')+'">'+(over > 0.004 ? '+' + fmtMoney(over) : tr('None'))+'</span>') +
+      rcRow(tr('Net change at cost'), '<span class="'+varCls(net)+'">'+sgnMoney(net)+'</span>', 'grand') + '</div>' +
+      '<div class="actions"><button class="btn btn-ghost btn-block" id="tkLastRes" data-id="'+esc(last.id)+'" type="button">'+tr('Open the last stock take')+'</button></div>';
+  } else h += '<div class="banner" style="display:block;">'+tr('No stock take has been posted yet. The first count sets the starting point for every variance after it.')+'</div>';
+  if(stale.length) h += '<div class="section-title">'+tr('Not counted in the last 90 days')+' ('+stale.length.toLocaleString()+', '+fmtMoney(staleV)+' '+tr('at cost')+')</div><div class="rowlist">' +
+    stale.slice(0, 5).map(function(x){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">'+esc(x.p.name)+'</div><div class="sub">'+esc(String(x.p.stockQty))+' '+tr('on the list')+(seen[x.p.id] ? ' · ' + tr('last counted') + ' ' + esc(fmtDateNice(new Date(seen[x.p.id]))) : ' · ' + tr('never counted'))+'</div></div><div class="trail num">'+fmtMoney(x.v)+'</div></div>'; }).join('') + '</div>' +
+    (stale.length > 5 ? '<div style="font-size:12.5px;color:var(--text-muted);margin:4px 2px 8px;">'+tr('Count the most valuable first.')+'</div>' : '');
+  return h;
 }
 function takeCompute(counts){
   var pm = {}; State.products.forEach(function(p){ pm[p.id] = p; });
@@ -21111,7 +21167,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.445';
+var APP_VERSION = '2026.10.446';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21429,6 +21485,13 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.446', items:[
+    'Date boxes everywhere now show the date as 1 Dec 2026 while they are not being typed in, so the day and month can not be mixed up',
+    'Add supplier has delivery days, payment terms, their VAT number, your account number with them and optional bank details; Blaze uses the delivery days for reorder amounts until received orders show the real time',
+    'Stock take start shows the stock list value, the last stock take with what was short and over, and the products not counted in the last 90 days',
+    'Reconciliation Sales and cash opens with a short summary, sales by payment type with shares, and checks marked Matches, Short or Over in colour; Expenses shows how much is matched, what was paid from where and the cash drawer check',
+    'The Blaze AI Assistant button no longer covers the last rows of the reconciliation pages, and example text in empty boxes is faint'
+  ] },
   { v:'2026.10.445', items:[
     'Notices and messages from the assistant now say Blaze AI Assistant, including the ones kept before.'
   ] },
@@ -36761,13 +36824,15 @@ function smLeadDays(){
   var out = {}; Object.keys(by).forEach(function(k){ var a = by[k], avg = a.reduce(function(x, y){ return x + y; }, 0) / a.length; out[k] = Math.min(21, Math.max(1, Math.round(avg))); });
   return out;
 }
+/* the delivery days typed on the supplier's details, used until received orders show the real time */
+function smSupLead(id){ if(!id) return 0; var s = (State.suppliers || []).find(function(x){ return x.id === id; }), n = s ? Number(s.leadDays) : NaN; return s && s.leadDays != null && s.leadDays !== '' && n >= 0 ? Math.min(21, Math.max(1, Math.round(n))) : 0; }
 function smOnOrder(){ var m = {}; (State.purchaseOrders || []).forEach(function(po){ if(po.status !== 'ordered') return; (po.items || []).forEach(function(it){ if(it.productId) m[it.productId] = (m[it.productId] || 0) + (Number(it.qty) || 0); }); }); return m; }
 function smReorder(now){
   var R = smRates(now), lead = smLeadDays(), oo = smOnOrder(), cover = smCover(), out = [];
   (State.products || []).forEach(function(p){
     if(p.stockQty == null || p.demo) return;
     var r = R[p.id], rate = r ? Math.max(0, 0.6 * r.q7 / 7 + 0.4 * r.q28 / 28) : 0, stock = Number(p.stockQty) || 0, on = oo[p.id] || 0;
-    var ld = lead[p.supplierId || ''] || SM_LEAD_DEFAULT, sd = 0;
+    var supL = smSupLead(p.supplierId), ld = lead[p.supplierId || ''] || supL || SM_LEAD_DEFAULT, sd = 0;
     if(r){ var mean = r.q28 / 28; sd = Math.sqrt(r.days.reduce(function(x, q){ return x + (q - mean) * (q - mean); }, 0) / 28); }
     var safety = rate > 0 ? Math.ceil(1.65 * sd * Math.sqrt(ld)) : 0, rop = rate * ld + safety, th = 0;
     try{ th = Number(lowThresholdOf(p)) || 0; }catch(e){}
@@ -36776,7 +36841,7 @@ function smReorder(now){
     var need = Math.ceil(rate * (ld + cover) + safety - stock - on);
     if(need <= 0 && on > 0) return;
     var qty = Math.max(need, th > 0 ? Math.ceil(th * 2 - stock - on) : 0, 1);
-    var why = rate > 0 ? tr('sells about') + ' ' + (Math.round(rate * 10) / 10) + ' ' + tr('a day') + ', ' + ld + ' ' + tr(ld === 1 ? 'day' : 'days') + ' ' + tr('for delivery') + (lead[p.supplierId || ''] ? '' : ' (' + tr('until your orders show it') + ')') + (safety ? ', ' + safety + ' ' + tr('extra for busy days') : '') + (on ? ', ' + on + ' ' + tr('already on order') : '') : tr('at or below its low level, no sales in 28 days');
+    var why = rate > 0 ? tr('sells about') + ' ' + (Math.round(rate * 10) / 10) + ' ' + tr('a day') + ', ' + ld + ' ' + tr(ld === 1 ? 'day' : 'days') + ' ' + tr('for delivery') + (lead[p.supplierId || ''] ? '' : supL ? ' (' + tr('from the supplier details') + ')' : ' (' + tr('until your orders show it') + ')') + (safety ? ', ' + safety + ' ' + tr('extra for busy days') : '') + (on ? ', ' + on + ' ' + tr('already on order') : '') : tr('at or below its low level, no sales in 28 days');
     out.push({ product:p, stock:stock, perDay:rate, daysLeft:daysLeft, qty:qty, lead:ld, onOrder:on, safety:safety, cover:cover, why:why });
   });
   return out.sort(function(a, b){ return a.daysLeft - b.daysLeft; });
@@ -37224,8 +37289,35 @@ function smParseInvoice(q){
  * 2. The invoice date is today and locked. To use another date the owner taps Change date first, on purpose.
  * 3. The due date comes from the payment terms (On receipt, 7, 14 or 30 days from the invoice date), cannot be set before the
  *    invoice date, and moves with the invoice date. A saved invoice never has a due date before its date.
+ * 4. The date inside every date box is written as 20 Dec 2026 too: the box's own numbers (12/01/2026 on a PC set to American)
+ *    are hidden behind a label while the box is not being typed in (2026-12-20, owner's screenshot); tapping it still opens the
+ *    calendar, and typing in it shows the box's own figures.
  * Dates on screens, PDFs and messages are written as 20 Dec 2026 (fmtDateNice), never as numbers only.
  */
+function dfDressCss(){
+  if(document.getElementById('dfDressCss')) return;
+  var st = document.createElement('style'); st.id = 'dfDressCss';
+  st.textContent = '.df-wrap{position:relative;display:block;}html .df-wrap > input.df-dress:not(:focus){color:transparent !important;-webkit-text-fill-color:transparent !important;}' +
+    '.df-wrap > input.df-dress:not(:focus)::-webkit-datetime-edit{color:transparent !important;}' +
+    '.df-face{position:absolute;top:0;bottom:0;display:flex;align-items:center;pointer-events:none;white-space:nowrap;overflow:hidden;}' +
+    '.df-wrap > input.df-dress:focus + .df-face{display:none;}';
+  document.head.appendChild(st);
+}
+/* the label over the box: the same font, colour and inner spacing as the box, so it reads as the box's own text */
+function dfDress(el){
+  try{
+    if(el._dfFace || !el.parentNode) return;
+    dfDressCss();
+    var cs = getComputedStyle(el), wrap = document.createElement('span'); wrap.className = 'df-wrap';
+    if(cs.display === 'inline' || cs.display === 'inline-block'){ var wd = el.style.width || ''; if(!wd && el.offsetWidth && !/%/.test(cs.width)) wrap.style.width = el.offsetWidth + 'px'; }
+    el.parentNode.insertBefore(wrap, el); wrap.appendChild(el);
+    var face = document.createElement('span'); face.className = 'df-face'; face.setAttribute('aria-hidden', 'true');
+    face.style.left = (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth) || 10) + 'px'; face.style.right = '34px';
+    face.style.font = cs.font; face.style.color = cs.color; face.style.fontWeight = cs.fontWeight;
+    wrap.appendChild(face); el._dfFace = face; el._dfColor = cs.color; el.classList.add('df-dress');
+  }catch(e){}
+}
+function dfFace(el){ var f = el._dfFace; if(!f) return; var t = el.value && dfKeyOk(el.value) ? fmtDateNice(el.value) : ''; if(f.textContent !== t) f.textContent = t; f.style.display = t ? '' : 'none'; if(!t) el.classList.remove('df-dress'); else el.classList.add('df-dress'); }
 var DF = { seen:typeof WeakSet !== 'undefined' ? new WeakSet() : null, list:[], timer:0 };
 var DF_DOC_DATES = { invDate:'invoice' };
 var DF_TERMS = [[0, 'On receipt'], [7, '7 days'], [14, '14 days'], [30, '30 days']];
@@ -37253,6 +37345,7 @@ function dfLine(el){
   }
   if(el._dfNote){ txt += ' ' + el._dfNote; }
   if(w.textContent !== txt) w.textContent = txt;
+  dfFace(el);
   w.style.color = warn ? '#E0A100' : '';
 }
 function dfEnhance(el){
@@ -37260,7 +37353,8 @@ function dfEnhance(el){
   if(DF.seen){ if(DF.seen.has(el)) return; DF.seen.add(el); }
   var w = document.createElement('div'); w.className = 'df-words'; w.setAttribute('aria-live', 'polite');
   w.style.cssText = 'font-size:12px;margin-top:3px;line-height:1.35;opacity:.92;';
-  el.insertAdjacentElement('afterend', w); el._dfWords = w; el.setAttribute('lang', (function(){ try{ return uiLocale(); }catch(e){ return 'en-GB'; } })());
+  dfDress(el);
+  (el._dfFace ? el.parentNode : el).insertAdjacentElement('afterend', w); el._dfWords = w; el.setAttribute('lang', (function(){ try{ return uiLocale(); }catch(e){ return 'en-GB'; } })());
   var upd = function(){ el._dfNote = el._dfNoteKeep || ''; dfLine(el); try{ dfDueSync(); }catch(e){} };
   el.addEventListener('input', upd); el.addEventListener('change', upd);
   /* the invoice date: today, locked until the owner taps Change date */

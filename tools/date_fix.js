@@ -7,8 +7,35 @@
  * 2. The invoice date is today and locked. To use another date the owner taps Change date first, on purpose.
  * 3. The due date comes from the payment terms (On receipt, 7, 14 or 30 days from the invoice date), cannot be set before the
  *    invoice date, and moves with the invoice date. A saved invoice never has a due date before its date.
+ * 4. The date inside every date box is written as 20 Dec 2026 too: the box's own numbers (12/01/2026 on a PC set to American)
+ *    are hidden behind a label while the box is not being typed in (2026-12-20, owner's screenshot); tapping it still opens the
+ *    calendar, and typing in it shows the box's own figures.
  * Dates on screens, PDFs and messages are written as 20 Dec 2026 (fmtDateNice), never as numbers only.
  */
+function dfDressCss(){
+  if(document.getElementById('dfDressCss')) return;
+  var st = document.createElement('style'); st.id = 'dfDressCss';
+  st.textContent = '.df-wrap{position:relative;display:block;}html .df-wrap > input.df-dress:not(:focus){color:transparent !important;-webkit-text-fill-color:transparent !important;}' +
+    '.df-wrap > input.df-dress:not(:focus)::-webkit-datetime-edit{color:transparent !important;}' +
+    '.df-face{position:absolute;top:0;bottom:0;display:flex;align-items:center;pointer-events:none;white-space:nowrap;overflow:hidden;}' +
+    '.df-wrap > input.df-dress:focus + .df-face{display:none;}';
+  document.head.appendChild(st);
+}
+/* the label over the box: the same font, colour and inner spacing as the box, so it reads as the box's own text */
+function dfDress(el){
+  try{
+    if(el._dfFace || !el.parentNode) return;
+    dfDressCss();
+    var cs = getComputedStyle(el), wrap = document.createElement('span'); wrap.className = 'df-wrap';
+    if(cs.display === 'inline' || cs.display === 'inline-block'){ var wd = el.style.width || ''; if(!wd && el.offsetWidth && !/%/.test(cs.width)) wrap.style.width = el.offsetWidth + 'px'; }
+    el.parentNode.insertBefore(wrap, el); wrap.appendChild(el);
+    var face = document.createElement('span'); face.className = 'df-face'; face.setAttribute('aria-hidden', 'true');
+    face.style.left = (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth) || 10) + 'px'; face.style.right = '34px';
+    face.style.font = cs.font; face.style.color = cs.color; face.style.fontWeight = cs.fontWeight;
+    wrap.appendChild(face); el._dfFace = face; el._dfColor = cs.color; el.classList.add('df-dress');
+  }catch(e){}
+}
+function dfFace(el){ var f = el._dfFace; if(!f) return; var t = el.value && dfKeyOk(el.value) ? fmtDateNice(el.value) : ''; if(f.textContent !== t) f.textContent = t; f.style.display = t ? '' : 'none'; if(!t) el.classList.remove('df-dress'); else el.classList.add('df-dress'); }
 var DF = { seen:typeof WeakSet !== 'undefined' ? new WeakSet() : null, list:[], timer:0 };
 var DF_DOC_DATES = { invDate:'invoice' };
 var DF_TERMS = [[0, 'On receipt'], [7, '7 days'], [14, '14 days'], [30, '30 days']];
@@ -36,6 +63,7 @@ function dfLine(el){
   }
   if(el._dfNote){ txt += ' ' + el._dfNote; }
   if(w.textContent !== txt) w.textContent = txt;
+  dfFace(el);
   w.style.color = warn ? '#E0A100' : '';
 }
 function dfEnhance(el){
@@ -43,7 +71,8 @@ function dfEnhance(el){
   if(DF.seen){ if(DF.seen.has(el)) return; DF.seen.add(el); }
   var w = document.createElement('div'); w.className = 'df-words'; w.setAttribute('aria-live', 'polite');
   w.style.cssText = 'font-size:12px;margin-top:3px;line-height:1.35;opacity:.92;';
-  el.insertAdjacentElement('afterend', w); el._dfWords = w; el.setAttribute('lang', (function(){ try{ return uiLocale(); }catch(e){ return 'en-GB'; } })());
+  dfDress(el);
+  (el._dfFace ? el.parentNode : el).insertAdjacentElement('afterend', w); el._dfWords = w; el.setAttribute('lang', (function(){ try{ return uiLocale(); }catch(e){ return 'en-GB'; } })());
   var upd = function(){ el._dfNote = el._dfNoteKeep || ''; dfLine(el); try{ dfDueSync(); }catch(e){} };
   el.addEventListener('input', upd); el.addEventListener('change', upd);
   /* the invoice date: today, locked until the owner taps Change date */

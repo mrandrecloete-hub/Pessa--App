@@ -285,13 +285,15 @@ function smLeadDays(){
   var out = {}; Object.keys(by).forEach(function(k){ var a = by[k], avg = a.reduce(function(x, y){ return x + y; }, 0) / a.length; out[k] = Math.min(21, Math.max(1, Math.round(avg))); });
   return out;
 }
+/* the delivery days typed on the supplier's details, used until received orders show the real time */
+function smSupLead(id){ if(!id) return 0; var s = (State.suppliers || []).find(function(x){ return x.id === id; }), n = s ? Number(s.leadDays) : NaN; return s && s.leadDays != null && s.leadDays !== '' && n >= 0 ? Math.min(21, Math.max(1, Math.round(n))) : 0; }
 function smOnOrder(){ var m = {}; (State.purchaseOrders || []).forEach(function(po){ if(po.status !== 'ordered') return; (po.items || []).forEach(function(it){ if(it.productId) m[it.productId] = (m[it.productId] || 0) + (Number(it.qty) || 0); }); }); return m; }
 function smReorder(now){
   var R = smRates(now), lead = smLeadDays(), oo = smOnOrder(), cover = smCover(), out = [];
   (State.products || []).forEach(function(p){
     if(p.stockQty == null || p.demo) return;
     var r = R[p.id], rate = r ? Math.max(0, 0.6 * r.q7 / 7 + 0.4 * r.q28 / 28) : 0, stock = Number(p.stockQty) || 0, on = oo[p.id] || 0;
-    var ld = lead[p.supplierId || ''] || SM_LEAD_DEFAULT, sd = 0;
+    var supL = smSupLead(p.supplierId), ld = lead[p.supplierId || ''] || supL || SM_LEAD_DEFAULT, sd = 0;
     if(r){ var mean = r.q28 / 28; sd = Math.sqrt(r.days.reduce(function(x, q){ return x + (q - mean) * (q - mean); }, 0) / 28); }
     var safety = rate > 0 ? Math.ceil(1.65 * sd * Math.sqrt(ld)) : 0, rop = rate * ld + safety, th = 0;
     try{ th = Number(lowThresholdOf(p)) || 0; }catch(e){}
@@ -300,7 +302,7 @@ function smReorder(now){
     var need = Math.ceil(rate * (ld + cover) + safety - stock - on);
     if(need <= 0 && on > 0) return;
     var qty = Math.max(need, th > 0 ? Math.ceil(th * 2 - stock - on) : 0, 1);
-    var why = rate > 0 ? tr('sells about') + ' ' + (Math.round(rate * 10) / 10) + ' ' + tr('a day') + ', ' + ld + ' ' + tr(ld === 1 ? 'day' : 'days') + ' ' + tr('for delivery') + (lead[p.supplierId || ''] ? '' : ' (' + tr('until your orders show it') + ')') + (safety ? ', ' + safety + ' ' + tr('extra for busy days') : '') + (on ? ', ' + on + ' ' + tr('already on order') : '') : tr('at or below its low level, no sales in 28 days');
+    var why = rate > 0 ? tr('sells about') + ' ' + (Math.round(rate * 10) / 10) + ' ' + tr('a day') + ', ' + ld + ' ' + tr(ld === 1 ? 'day' : 'days') + ' ' + tr('for delivery') + (lead[p.supplierId || ''] ? '' : supL ? ' (' + tr('from the supplier details') + ')' : ' (' + tr('until your orders show it') + ')') + (safety ? ', ' + safety + ' ' + tr('extra for busy days') : '') + (on ? ', ' + on + ' ' + tr('already on order') : '') : tr('at or below its low level, no sales in 28 days');
     out.push({ product:p, stock:stock, perDay:rate, daysLeft:daysLeft, qty:qty, lead:ld, onOrder:on, safety:safety, cover:cover, why:why });
   });
   return out.sort(function(a, b){ return a.daysLeft - b.daysLeft; });
