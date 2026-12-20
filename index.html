@@ -2155,6 +2155,40 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     background:linear-gradient(180deg,#12A04A,#087A35 55%,#05562A); box-shadow:0 0 18px rgba(245,197,49,.55), inset 0 2px 0 rgba(255,255,255,.4); }
   html .sheet.st-page .section-title{ color:#F5C531; text-transform:uppercase; font-weight:800; }
 </style>
+<style id="stGlobal">
+  /* Same glossy emerald and gold look for the rest of the pages and sheets (owner, 2026-12-20: "improvise, check the other pages and build the same quality pages"). Still layers only, no blur, no motion. */
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .rowlist .row,
+  html .app.pg-bg .rowlist .row{ border:1.5px solid rgba(242,194,90,.65); border-radius:20px; background:linear-gradient(180deg,#0E7A38 0%,#075A2B 55%,#04401F 100%); box-shadow:0 0 10px rgba(245,197,49,.22), inset 0 1px 0 rgba(255,255,255,.3), 0 8px 14px -12px rgba(0,0,0,.8); color:#fff; }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .rowlist .row .title,
+  html .app.pg-bg .rowlist .row .title{ color:#fff; font-weight:800; }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .rowlist .row .sub,
+  html .app.pg-bg .rowlist .row .sub{ color:#EAFBF3; }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .banner, .tillcard, .card,
+  html .app.pg-bg .banner, .tillcard, .card{ border:2px solid rgba(242,194,90,.6); border-radius:20px; background:linear-gradient(180deg,rgba(20,125,62,.55),rgba(4,62,32,.8)); box-shadow:0 0 10px rgba(245,197,49,.2), inset 0 1px 0 rgba(255,255,255,.28); color:#fff; }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .btn-primary, .btn-accent,
+  html .app.pg-bg .btn-primary, .btn-accent{ border-radius:999px; border:2px solid #F2C25A; color:#fff; font-weight:800; background:linear-gradient(180deg,#12A04A,#087A35 55%,#05562A); box-shadow:0 0 10px rgba(245,197,49,.4), inset 0 1px 0 rgba(255,255,255,.4); }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .btn-ghost,
+  html .app.pg-bg .btn-ghost{ border-radius:999px; border:1.5px solid rgba(242,194,90,.7); color:#fff; font-weight:700; background:linear-gradient(180deg,rgba(20,125,62,.55),rgba(4,62,32,.8)); box-shadow:inset 0 1px 0 rgba(255,255,255,.3); }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .section-title,
+  html .app.pg-bg .section-title{ color:#F5C531; text-transform:uppercase; font-weight:800; letter-spacing:.3px; }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .sheet-head h2,
+  html .app.pg-bg .sheet-head h2{ font-weight:800; font-size:clamp(20px,5.6vw,28px); }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) input:not([type=checkbox]):not([type=radio]), select, textarea,
+  html .app.pg-bg input:not([type=checkbox]):not([type=radio]), select, textarea{ border-radius:16px; border:1.5px solid rgba(124,240,196,.55); background:linear-gradient(180deg,rgba(40,170,110,.3),rgba(10,90,55,.5)); color:#fff; }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .segbtn,
+  html .app.pg-bg .segbtn{ border-radius:999px; border:1.5px solid rgba(242,194,90,.6); color:#fff; background:linear-gradient(180deg,rgba(20,125,62,.5),rgba(4,62,32,.75)); }
+  html .overlay .sheet:not(.vs-dark):not(.ac-dark):not(.st-page) .segbtn.active,
+  html .app.pg-bg .segbtn.active{ background:linear-gradient(180deg,#F5D56A,#E0A92A); color:#3D2A02; border-color:#F2C25A; }
+  
+</style>
+<style id="stGlobal2">
+  /* the same row, button and title look on the main tab pages that have no page background class */
+  html body .app:not(.dash-bg):not(.pg-bg):not(.inv-bg):not(.rc-bg) .rowlist .row{ border:1.5px solid rgba(242,194,90,.65); border-radius:20px; background:linear-gradient(180deg,#0E7A38 0%,#075A2B 55%,#04401F 100%); box-shadow:0 0 10px rgba(245,197,49,.22), inset 0 1px 0 rgba(255,255,255,.3); color:#fff; }
+  html body .app:not(.dash-bg):not(.pg-bg):not(.inv-bg):not(.rc-bg) .rowlist .row .title{ color:#fff; font-weight:800; } html body .app:not(.dash-bg):not(.pg-bg):not(.inv-bg):not(.rc-bg) .rowlist .row .sub{ color:#EAFBF3; }
+  html body .app:not(.dash-bg):not(.pg-bg):not(.inv-bg):not(.rc-bg) .btn-primary{ border-radius:999px; border:2px solid #F2C25A; color:#fff; font-weight:800; background:linear-gradient(180deg,#12A04A,#087A35 55%,#05562A); box-shadow:0 0 10px rgba(245,197,49,.4), inset 0 1px 0 rgba(255,255,255,.4); }
+  html body .app:not(.dash-bg):not(.pg-bg):not(.inv-bg):not(.rc-bg) .btn-ghost{ border-radius:999px; border:1.5px solid rgba(242,194,90,.7); color:#fff; background:linear-gradient(180deg,rgba(20,125,62,.55),rgba(4,62,32,.8)); }
+  html body .app:not(.dash-bg):not(.pg-bg):not(.inv-bg):not(.rc-bg) .section-title{ color:#F5C531; text-transform:uppercase; font-weight:800; }
+</style>
 <style id="invGlass">
   /* Invoices page glass look (owner sent a reference picture on 2026-12-20): deep emerald background with a soft glow, glass search bar and
      buttons, glowing teal selected pill, glass client box, invoice rows as sheets of glass with a gold coin amount pill and a row of action pills.
@@ -2919,4 +2953,4 @@ html body .sheet.ae-sheet .ae-two select{padding-left:46px;padding-right:32px;fo
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.481"></script>
+<script src="app.js?v=2026.10.482"></script>

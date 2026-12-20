@@ -21427,7 +21427,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.481';
+var APP_VERSION = '2026.10.482';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21745,6 +21745,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.482', items:[
+    'All other pages and sheets now share the glossy green look with gold edges: rows, cards, banners, buttons, tabs and boxes'
+  ] },
   { v:'2026.10.481', items:[
     'Setup guide and Training pages have the new glossy green look with gold edges and icons'
   ] },
