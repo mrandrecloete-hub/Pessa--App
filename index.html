@@ -2232,6 +2232,144 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     html .app.pg-bg .tk-act{ padding:0 34px; font-size:14.5px; min-height:50px; } html .app.pg-bg .tk-act > svg:last-child{ right:12px; }
   }
 </style>
+<style id="posGlass">
+  /* Point of sale glass look (owner sent reference pictures on 2026-12-20): rich emerald screen, glass header buttons and status chips,
+     big glass tabs with icons, glass search with a barcode button, glass product tiles with gold prices, glass keypad with a gold Add to sale,
+     glass sales summary with a gold total and tile buttons. Still shine layers only: no blur, no motion. */
+  html body #posRoot{ background:radial-gradient(75% 55% at 78% 14%,rgba(34,205,146,.46) 0%,rgba(34,205,146,0) 62%),radial-gradient(60% 45% at 6% 94%,rgba(40,180,125,.30) 0%,rgba(217,154,30,.14) 45%,rgba(24,170,120,0) 70%),linear-gradient(rgba(2,34,24,.58),rgba(2,34,24,.58)),var(--brand-logo-img) center/min(80vw,520px) no-repeat,#02261A; }
+  html body #posRoot .pos-body{ max-width:1500px; padding:8px 20px 18px; }
+  html body #posRoot .pos-head{ background:none; border-bottom:0; padding:14px 20px 8px; gap:14px; position:relative; }
+  html body #posRoot .pos-head::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:2px; background:linear-gradient(90deg,#F2C25A 0%,rgba(242,194,90,.5) 28%,rgba(52,227,176,.5) 60%,rgba(52,227,176,0) 100%); }
+  html body #posRoot .pos-logo{ width:64px; height:64px; border-radius:20px; background-size:70%; background-color:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.4);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 0 18px -4px rgba(52,227,176,.5), 0 10px 18px -12px rgba(0,0,0,.9); }
+  html body #posRoot .pos-title{ font-size:clamp(20px,3.4vw,36px); font-weight:800; color:#fff; text-shadow:0 2px 4px rgba(0,0,0,.4); }
+  html body #posRoot .pos-sub{ font-size:clamp(12.5px,1.5vw,16px); font-weight:600; color:#F1FFF8; opacity:.95; }
+  html body #posRoot .pos-head .btn{ display:flex; align-items:center; gap:8px; min-height:48px; padding:0 20px; border-radius:999px; font-size:17px; font-weight:800; color:#fff;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)); border:1.5px solid rgba(255,255,255,.55);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.3), 0 0 16px rgba(52,227,176,.35), 0 8px 16px -10px rgba(0,0,0,.9); }
+  html body #posRoot .pos-chips{ gap:12px; margin:8px 0 14px; }
+  html body #posRoot .pos-chip{ display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 18px; border-radius:999px; font-size:16px; font-weight:800; background:rgba(0,0,0,.28); border:1.5px solid rgba(255,255,255,.3); box-shadow:inset 0 1px 0 rgba(255,255,255,.2); }
+  html body #posRoot .pos-chip.ok{ color:#4BE3A2; border-color:rgba(75,227,162,.8); box-shadow:inset 0 1px 0 rgba(255,255,255,.25), 0 0 14px rgba(75,227,162,.3); }
+  html body #posRoot .pos-chip.warn{ color:#FF6B5E; border-color:rgba(255,107,94,.85); background:rgba(110,10,10,.3); box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 0 14px rgba(255,90,80,.28); }
+  html body #posRoot .pos-chip svg{ flex:none; }
+  html body #posRoot .segbtns{ gap:14px; margin-bottom:14px; }
+  html body #posRoot .segbtn{ display:flex; align-items:center; justify-content:center; gap:10px; min-height:52px; border-radius:999px; font-size:17px; font-weight:800; color:#fff; padding:0 10px;
+    background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)); border:1px solid rgba(255,255,255,.3);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,0,0,.3), 0 10px 20px -14px rgba(0,0,0,.85); }
+  html body #posRoot .segbtn.pos-tab{ min-height:62px; font-size:21px; }
+  html body #posRoot .segbtn svg{ flex:none; }
+  html body #posRoot .segbtn.active{ background:linear-gradient(180deg,#46EDBE 0%,#19B98B 55%,#0E9A72 100%); color:#fff; border:1.5px solid rgba(255,255,255,.75);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 0 rgba(0,70,50,.25), 0 0 22px rgba(52,227,176,.55), 0 10px 20px -12px rgba(0,0,0,.8); text-shadow:0 1px 2px rgba(0,60,40,.45); }
+  html body #posRoot .banner{ border-radius:20px; background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04)); border:1px solid rgba(255,255,255,.28); color:#fff; font-weight:600; }
+  html body #posRoot .banner a{ color:#7CC8FF; }
+  /* search with the barcode button */
+  html body #posRoot .pos-searchrow{ display:flex; gap:12px; align-items:center; }
+  html body #posRoot .pos-searchrow .searchbar{ flex:1; min-width:0; margin:0; min-height:62px; border-radius:31px; padding:4px 24px; gap:14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)); border:1px solid rgba(255,255,255,.32);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.3), 0 12px 24px -16px rgba(0,0,0,.85), 0 0 0 1px rgba(60,230,180,.12); }
+  html body #posRoot .pos-searchrow .searchbar svg{ width:28px; height:28px; color:#fff; }
+  html body #posRoot .pos-searchrow .searchbar input{ font-size:18px; font-weight:600; color:#fff; background:none; border:0; }
+  html body #posRoot .pos-searchrow .searchbar input::placeholder{ color:rgba(234,251,243,.75); opacity:1 !important; }
+  html body #posRoot .pos-scan{ flex:none; width:62px; height:62px; border-radius:22px; display:grid; place-items:center; color:#fff; cursor:pointer;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)); border:1.5px solid rgba(255,255,255,.5);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 0 16px rgba(52,227,176,.35), 0 10px 18px -12px rgba(0,0,0,.9); }
+  html body #posRoot .pos-scan:active{ background:rgba(52,227,176,.3); }
+  /* select all bar */
+  html body #posRoot .tickbar{ margin:14px 0 10px; }
+  html body #posRoot .tickbar .tc{ display:flex; align-items:center; gap:10px; font-size:19px; font-weight:800; color:#fff; }
+  html body #posRoot .tickbar .tc::before{ content:''; width:20px; height:20px; border-radius:50%; border:3px solid #35E0AE; box-shadow:0 0 10px rgba(52,227,176,.6); flex:none; }
+  html body #posRoot .tickbar .tc b{ color:#fff; font-size:19px; margin-right:-6px; }
+  html body #posRoot .tickbar .btn{ min-height:42px; padding:0 18px; border-radius:999px; font-size:16px; font-weight:800; color:#fff;
+    background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)); border:1px solid rgba(255,255,255,.34); box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 8px 16px -12px rgba(0,0,0,.85); }
+  /* product tiles */
+  html body #posRoot .pos-grid{ grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+  html body #posRoot .pcard{ position:relative; overflow:hidden; isolation:isolate; min-height:100px; padding:14px 16px 12px 52px; border-radius:22px; gap:4px; justify-content:space-between;
+    border:1px solid rgba(255,255,255,.34); background:linear-gradient(180deg,rgba(70,225,175,.28) 0%,rgba(20,140,100,.26) 45%,rgba(6,70,50,.48) 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6), inset 0 -1px 0 rgba(0,0,0,.3), 0 0 20px -10px rgba(43,212,160,.5), 0 12px 22px -16px rgba(0,0,0,.9); color:#fff; }
+  html body #posRoot .pcard::after{ content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+    background:linear-gradient(180deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.06) 42%,rgba(255,255,255,0) 43%); }
+  html body #posRoot .pcard > *{ position:relative; z-index:1; }
+  html body #posRoot .pcard .tick{ position:absolute; top:14px; left:14px; width:26px; height:26px; border-radius:9px; border:2px solid rgba(255,255,255,.7); background:rgba(0,0,0,.25); z-index:3; }
+  html body #posRoot .pcard .tick.on{ background:#2BD4A0; border-color:#fff; color:#04251C; }
+  html body #posRoot .pcard .pname{ padding-left:0; font-size:19px; font-weight:800; line-height:1.2; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.35); }
+  html body #posRoot .pcard .pprice{ font-size:24px; font-weight:800; color:#F7C948; text-shadow:0 1px 2px rgba(0,0,0,.4); }
+  /* cart strip and tagline */
+  html body #posRoot .pos-cart{ border-top:1.5px solid rgba(242,194,90,.6); background:linear-gradient(180deg,rgba(6,70,50,.55),rgba(2,34,24,.8)); color:#fff; }
+  html body #posRoot .pos-cart-empty{ color:#CFF5E3; font-weight:700; }
+  html body #posRoot .pos-tag{ display:none; align-items:center; justify-content:center; gap:20px; padding:8px 24px 10px; background:rgba(2,34,24,.8); }
+  html body #posRoot .pos-tag i{ flex:1; max-width:34%; height:2px; background:linear-gradient(90deg,rgba(242,194,90,0),#F2C25A); }
+  html body #posRoot .pos-tag i:last-child{ background:linear-gradient(90deg,#F2C25A,rgba(242,194,90,0)); }
+  html body #posRoot .pos-tag span{ font-style:italic; font-weight:600; font-size:18px; color:#fff; white-space:nowrap; }
+  @media (min-width:700px) and (min-height:640px){ html body #posRoot .pos-tag{ display:flex; } }
+  /* amount tab */
+  html body #posRoot .pos-amtwrap{ display:grid; gap:18px; }
+  html body #posRoot .pos-amt-side{ display:none; }
+  html body #posRoot .pos-amt-main{ width:100%; max-width:760px; margin:0 auto; }
+  html body #posRoot .pos-amount{ display:flex; align-items:center; justify-content:center; gap:18px; margin:0 0 14px; padding:12px 20px; font-size:clamp(34px,6vw,52px); font-weight:800; color:#fff; border-radius:30px;
+    background:linear-gradient(180deg,rgba(70,225,175,.30),rgba(8,90,66,.5)); border:1.5px solid rgba(255,255,255,.55);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 0 24px rgba(52,227,176,.4), 0 14px 26px -16px rgba(0,0,0,.9); text-shadow:0 2px 3px rgba(0,0,0,.35); }
+  html body #posRoot .pos-amount::before{ content:''; flex:none; width:clamp(34px,5vw,50px); height:clamp(34px,5vw,50px);
+    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='%23F7C948' stroke='%238A5A00' stroke-width='1.3'><ellipse cx='11' cy='23' rx='8' ry='3.4'/><ellipse cx='11' cy='19.5' rx='8' ry='3.4'/><ellipse cx='11' cy='16' rx='8' ry='3.4'/><ellipse cx='21' cy='13' rx='8' ry='3.4'/><ellipse cx='21' cy='9.5' rx='8' ry='3.4'/></g></svg>") center/contain no-repeat; filter:drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+  html body #posRoot .pos-pad{ gap:12px; }
+  html body #posRoot .pos-key{ min-height:64px; padding:0; border-radius:22px; font-size:32px; font-weight:800; color:#fff; position:relative; overflow:hidden;
+    background:linear-gradient(180deg,rgba(70,225,175,.28) 0%,rgba(14,120,86,.34) 50%,rgba(6,70,50,.55) 100%); border:1.5px solid rgba(255,255,255,.45);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.28), 0 0 16px -6px rgba(43,212,160,.55), 0 10px 18px -12px rgba(0,0,0,.9); text-shadow:0 1px 2px rgba(0,0,0,.4); }
+  html body #posRoot .pos-key:active{ background:rgba(52,227,176,.42); }
+  html body #posRoot .pos-amt-acts{ display:grid; grid-template-columns:1fr 1.25fr; gap:14px; margin-top:16px; }
+  html body #posRoot .pos-amt-acts .btn{ display:flex; align-items:center; justify-content:center; gap:10px; min-height:58px; border-radius:999px; font-size:20px; font-weight:800; margin:0; }
+  html body #posRoot .pos-amt-acts .btn-ghost{ color:#fff; background:linear-gradient(180deg,rgba(40,50,48,.9),rgba(10,16,14,.95)); border:1.5px solid rgba(255,255,255,.3); box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 10px 18px -12px rgba(0,0,0,.9); }
+  html body #posRoot .pos-amt-acts .btn-accent{ color:#1A1000; background:linear-gradient(180deg,#FFD866 0%,#F2B724 55%,#D99A1E 100%); border:1.5px solid rgba(255,240,180,.8); box-shadow:inset 0 1px 0 rgba(255,255,255,.7), 0 0 22px rgba(242,183,36,.5), 0 10px 18px -12px rgba(0,0,0,.9); }
+  @media (min-width:1000px){
+    html body #posRoot .pos-amtwrap{ grid-template-columns:minmax(240px,320px) minmax(0,1fr); align-items:start; }
+    html body #posRoot .pos-amt-side{ display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:12px; min-height:300px; padding:26px 22px; border-radius:30px; border:1px solid rgba(255,255,255,.34);
+      background:linear-gradient(180deg,rgba(70,225,175,.28),rgba(8,80,58,.5)); box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 0 22px -8px rgba(43,212,160,.5), 0 14px 26px -16px rgba(0,0,0,.9); }
+    html body #posRoot .pos-amt-ic{ color:#35E0AE; filter:drop-shadow(0 0 10px rgba(52,227,176,.6)); }
+    html body #posRoot .pos-amt-t{ font-size:24px; font-weight:800; color:#fff; }
+    html body #posRoot .pos-amt-s{ font-size:16px; font-weight:600; color:#E6FFF4; max-width:220px; }
+  }
+  /* records */
+  html body #posRoot .section-title{ color:#fff; font-weight:800; font-size:16px; letter-spacing:.04em; }
+  html body #posRoot .rowlist .row{ border-radius:20px; border:1px solid rgba(255,255,255,.3); background:linear-gradient(180deg,rgba(70,225,175,.22),rgba(6,70,50,.45)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 10px 20px -16px rgba(0,0,0,.9); }
+  /* summary */
+  html body #posRoot .pos-sumtop{ display:block; }
+  html body #posRoot .pos-sumart{ display:none; }
+  html body #posRoot .pos-sumlines{ padding:12px 14px 14px; border-radius:24px; border:1px solid rgba(255,255,255,.3); background:linear-gradient(180deg,rgba(70,225,175,.18),rgba(6,70,50,.42)); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 14px 26px -18px rgba(0,0,0,.9); }
+  html body #posRoot .pos-sumlines .section-title{ display:flex; align-items:center; justify-content:flex-start; text-align:left; gap:10px; margin:0 0 6px; color:#fff; }
+  html body #posRoot .pos-sumlines .section-title::before{ content:''; width:5px; height:24px; border-radius:3px; background:linear-gradient(180deg,#FFD66B,#D18A12); }
+  html body #posRoot .sumline{ display:flex; align-items:center; justify-content:space-between; padding:10px 8px; font-size:17px; font-weight:700; color:#fff; border-bottom:1px solid rgba(255,255,255,.14); }
+  html body #posRoot .sumline > span:first-child{ display:flex; align-items:center; gap:12px; }
+  html body #posRoot .sumline svg{ color:#CFF5E3; flex:none; }
+  html body #posRoot .sumline .num{ font-weight:800; }
+  html body #posRoot .sumline.total{ margin-top:10px; padding:12px 16px; border-radius:18px; border:1.5px solid #F2C25A; font-size:21px; color:#fff;
+    background:linear-gradient(180deg,rgba(247,201,72,.38),rgba(120,90,10,.62)); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 0 18px rgba(242,194,90,.35); }
+  html body #posRoot .sumline.total svg{ color:#F7C948; }
+  html body #posRoot .pos-till-act .btn{ display:flex; align-items:center; justify-content:center; gap:12px; min-height:62px; border-radius:24px; font-size:21px; font-weight:800; color:#fff; width:100%;
+    background:linear-gradient(180deg,#46EDBE 0%,#19B98B 55%,#0E9A72 100%); border:1.5px solid rgba(255,255,255,.7); box-shadow:inset 0 1px 0 rgba(255,255,255,.7), 0 0 22px rgba(52,227,176,.5), 0 10px 20px -12px rgba(0,0,0,.8); text-shadow:0 1px 2px rgba(0,60,40,.45); }
+  html body #posRoot .pos-till-act .btn-ghost{ background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)); border-color:rgba(255,255,255,.4); text-shadow:none; box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 10px 20px -12px rgba(0,0,0,.8); }
+  html body #posRoot .pos-acts3{ display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin-top:12px; }
+  html body #posRoot .pos-acts3 .btn{ display:flex; align-items:center; justify-content:flex-start; gap:14px; min-height:74px; padding:10px 18px; border-radius:22px; text-align:left; font-size:17px; font-weight:800; color:#fff; margin:0;
+    background:linear-gradient(180deg,rgba(70,225,175,.22),rgba(6,70,50,.5)); border:1px solid rgba(255,255,255,.34); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 0 18px -8px rgba(43,212,160,.5), 0 12px 22px -16px rgba(0,0,0,.9); }
+  html body #posRoot .pos-acts3 .btn svg{ flex:none; color:#F7C948; }
+  html body #posRoot .actions{ gap:12px; }
+  @media (max-width:560px){
+    html body #posRoot .pos-body{ padding:6px 12px 14px; }
+    html body #posRoot .pos-head{ padding:10px 12px 6px; gap:10px; }
+    html body #posRoot .pos-logo{ width:48px; height:48px; border-radius:16px; }
+    html body #posRoot .pos-head .btn{ min-height:40px; padding:0 12px; font-size:14px; } html body #posRoot .pos-head .btn svg{ width:18px; height:18px; }
+    html body #posRoot .pos-chip{ min-height:36px; padding:0 12px; font-size:13px; gap:6px; } html body #posRoot .pos-chips{ gap:8px; }
+    html body #posRoot .segbtns{ gap:7px; }
+    html body #posRoot .segbtn.pos-tab{ flex-direction:column; gap:3px; min-height:58px; font-size:12px; padding:4px 2px; border-radius:20px; } html body #posRoot .segbtn.pos-tab svg{ width:22px; height:22px; }
+    html body #posRoot .pos-searchrow .searchbar, html body #posRoot .pos-scan{ min-height:54px; } html body #posRoot .pos-scan{ width:54px; height:54px; border-radius:18px; }
+    html body #posRoot .pos-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    html body #posRoot .pcard{ padding:12px 10px 10px 42px; min-height:92px; } html body #posRoot .pcard .tick{ left:10px; top:12px; width:24px; height:24px; }
+    html body #posRoot .pcard .pname{ font-size:15px; } html body #posRoot .pcard .pprice{ font-size:19px; }
+    html body #posRoot .tickbar .btn{ padding:0 12px; font-size:14px; }
+    html body #posRoot .pos-key{ min-height:58px; font-size:28px; }
+    html body #posRoot .pos-title{ font-size:17px; white-space:normal; line-height:1.15; }
+    html body #posRoot .pos-sub{ font-size:11.5px; }
+    html body #posRoot .pos-searchrow .searchbar{ padding:4px 16px; } html body #posRoot .pos-searchrow .searchbar input{ font-size:15px; }
+  }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -2303,4 +2441,4 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.449"></script>
+<script src="app.js?v=2026.10.450"></script>

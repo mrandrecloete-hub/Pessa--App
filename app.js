@@ -9586,11 +9586,39 @@ function posClose(){
   var r = posRootEl(); r.style.display = 'none'; r.innerHTML = '';
   closeModal(); render();
 }
+var POSG_ICO = (function(){
+  var a = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+  function mk(d, sz){ return '<svg class="pos-ic" ' + a + ' width="' + (sz||22) + '" height="' + (sz||22) + '">' + d + '</svg>'; }
+  return {
+    lock: mk('<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/>'),
+    close: mk('<path d="M6 6l12 12M18 6L6 18"/>'),
+    basket: mk('<path d="M3 10h18l-1.8 9a2 2 0 0 1-2 1.6H6.8a2 2 0 0 1-2-1.6z"/><path d="M8 10l3-6M16 10l-3-6M9 14v3M12 14v3M15 14v3"/>', 26),
+    calc: mk('<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>', 26),
+    records: mk('<path d="M6 3h9l4 4v6"/><path d="M6 3v18h6"/><path d="M9 9h5M9 13h3"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.4 1"/>', 26),
+    bars: mk('<path d="M5 20V12M10 20V6M15 20v-7M20 20V9"/><path d="M3 20h18"/>', 26),
+    wifi: mk('<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.6 16a5 5 0 0 1 6.8 0"/><path d="M12 19.5h.01"/>', 20),
+    nowifi: mk('<path d="M2.5 9a14 14 0 0 1 4-2.6M21.5 9a14 14 0 0 0-8-3.4M5.5 12.5a9.5 9.5 0 0 1 3-1.8M18.5 12.5a9.5 9.5 0 0 0-3-1.8M12 19.5h.01"/><path d="M3 3l18 18"/>', 20),
+    till: mk('<rect x="4" y="10" width="16" height="9" rx="2"/><path d="M7 10V6h6l1 4M8 14h8"/>', 20),
+    noterm: mk('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/><path d="M4 4l16 16"/>', 20),
+    term: mk('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>', 20),
+    scan: mk('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 8v8M11 8v8M14 8v8M17 8v8"/>', 28),
+    people: mk('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16.5 14.3c2.6.1 4.5 2.2 4.5 5"/>', 30),
+    card: mk('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>', 30),
+    link: mk('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 30),
+    till2: mk('<rect x="5" y="3" width="14" height="6" rx="1.5"/><rect x="3" y="9" width="18" height="11" rx="2.5"/><path d="M7 14h4M15 14h2"/>', 30),
+    cartplus: mk('<path d="M3 4h2l2.4 11h10.2L20 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/><path d="M12.5 9.5h4M14.5 7.5v4"/>', 26),
+    broom: mk('<path d="M14 4l6 6M12 8l4 4-7.5 7.5a2.8 2.8 0 0 1-4-4z"/><path d="M6 14l4 4"/>', 24),
+    cart: mk('<path d="M3 4h2l2.4 11h10.2L20 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/>', 22),
+    coin: mk('<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v4c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 10v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4M5 14v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4"/>', 22),
+    phone: mk('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>', 22),
+    calcbig: mk('<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>', 54)
+  };
+})();
 function posHead(sub){
   var d = posDevice(), co = State.company || {};
   return '<div class="pos-head"><div class="pos-logo" aria-hidden="true"></div><div style="min-width:0;flex:1;"><div class="pos-title">'+esc(co.tradingName||co.companyName||'Pesa Retail Namibia')+' · '+tr('Point of sale')+'</div>' +
     '<div class="pos-sub">'+esc(d ? d.name+(d.terminalId?' · '+d.terminalId:'') : tr('This device is not linked to a card terminal'))+(sub?' · '+esc(sub):'')+'</div></div>' +
-    '<div class="pos-head-btns">' + (POS.user ? '<button class="btn btn-ghost" id="posLockBtn">'+tr('Lock')+'</button>' : '') + '<button class="btn btn-ghost" id="posExitBtn">'+tr('Close')+'</button></div></div>';
+    '<div class="pos-head-btns">' + (POS.user ? '<button class="btn btn-ghost" id="posLockBtn">'+POSG_ICO.lock+'<span>'+tr('Lock')+'</span></button>' : '') + '<button class="btn btn-ghost" id="posExitBtn">'+POSG_ICO.close+'<span>'+tr('Close')+'</span></button></div></div>';
 }
 function posRender(){
   var r = posRootEl();
@@ -9690,11 +9718,11 @@ function posSignIn(u){
 }
 function posMainHtml(d){
   var till = State.till.current;
-  var chips = '<div class="pos-chips"><span class="pos-chip '+(till?'ok':'warn')+'">'+(till?tr('Till open'):tr('Till closed'))+'</span>' +
-    '<span class="pos-chip '+(navigator.onLine?'ok':'warn')+'">'+(navigator.onLine?tr('Online'):tr('Offline'))+'</span>' +
-    (d ? '<span class="pos-chip ok">'+tr('Card terminal linked')+'</span>' : '<span class="pos-chip warn">'+tr('No card terminal')+'</span>') + '</div>';
-  var tabs = ['sell','keypad','records','summary'].map(function(t){ return '<button class="segbtn'+(POS.tab===t?' active':'')+'" data-ptab="'+t+'" style="padding:10px 4px;">'+tr(t==='sell'?'Sell':(t==='keypad'?'Amount':(t==='records'?'Records':'Summary')))+'</button>'; }).join('');
-  return '<div class="pos-wrap">' + posHead(POS.user.name) + '<div class="pos-body">' + chips + '<div class="segbtns" style="margin-bottom:10px;">'+tabs+'</div><div id="posTabBody">'+posTabHtml(d)+'</div></div><div id="posCart" class="pos-cart"></div></div>';
+  var chips = '<div class="pos-chips"><span class="pos-chip '+(till?'ok':'warn')+'">'+POSG_ICO.till+'<span>'+(till?tr('Till open'):tr('Till closed'))+'</span></span>' +
+    '<span class="pos-chip '+(navigator.onLine?'ok':'warn')+'">'+(navigator.onLine?POSG_ICO.wifi:POSG_ICO.nowifi)+'<span>'+(navigator.onLine?tr('Online'):tr('Offline'))+'</span></span>' +
+    (d ? '<span class="pos-chip ok">'+POSG_ICO.term+'<span>'+tr('Card terminal linked')+'</span></span>' : '<span class="pos-chip warn">'+POSG_ICO.noterm+'<span>'+tr('No card terminal')+'</span></span>') + '</div>';
+  var tabs = ['sell','keypad','records','summary'].map(function(t){ return '<button class="segbtn pos-tab'+(POS.tab===t?' active':'')+'" data-ptab="'+t+'" style="padding:10px 4px;">'+(t==='sell'?POSG_ICO.basket:(t==='keypad'?POSG_ICO.calc:(t==='records'?POSG_ICO.records:POSG_ICO.bars)))+'<span>'+tr(t==='sell'?'Sell':(t==='keypad'?'Amount':(t==='records'?'Records':'Summary')))+'</span></button>'; }).join('');
+  return '<div class="pos-wrap">' + posHead(POS.user.name) + '<div class="pos-body">' + chips + '<div class="segbtns" style="margin-bottom:10px;">'+tabs+'</div><div id="posTabBody">'+posTabHtml(d)+'</div></div><div id="posCart" class="pos-cart"></div><div class="pos-tag" aria-hidden="true"><i></i><span>Smart Business. Better Control.</span><i></i></div></div>';
 }
 function posGridHtml(){
   var q = POS.search.trim().toLowerCase();
@@ -9712,13 +9740,13 @@ function posTabHtml(d){
   if(POS.tab === 'sell'){
     var h = '';
     if(!d) h += '<div class="banner">'+ICONS.info+'<span>'+tr('This device is not linked to a card terminal yet. Cash, wallet and credit sales work normally.')+' <a href="#" id="posLinkLink">'+tr('Link this device')+'</a></span></div>';
-    return h + '<div class="searchbar">'+ICONS.search+'<input id="posSearch" placeholder="'+tr('Search products or scan a barcode')+'" value="'+esc(POS.search)+'"></div><div id="posGrid" style="margin-top:10px;">'+posGridHtml()+'</div>';
+    return h + '<div class="pos-searchrow"><div class="searchbar">'+ICONS.search+'<input id="posSearch" placeholder="'+tr('Search products or scan a barcode')+'" value="'+esc(POS.search)+'"></div><button class="pos-scan" id="posScanBtn" type="button" aria-label="'+esc(tr('Scan a barcode'))+'">'+POSG_ICO.scan+'</button></div><div id="posGrid" style="margin-top:10px;">'+posGridHtml()+'</div>';
   }
   if(POS.tab === 'keypad'){
     var keys = ['1','2','3','4','5','6','7','8','9','.','0','C'];
-    return '<div class="pos-amount num" id="posAmt">'+fmtMoney(parseFloat(POS.key)||0)+'</div><div class="pos-pad" style="max-width:340px;margin:0 auto;">' +
+    return '<div class="pos-amtwrap"><div class="pos-amt-side"><span class="pos-amt-ic">'+POSG_ICO.calcbig+'</span><div class="pos-amt-t">'+tr('Enter amount')+'</div><div class="pos-amt-s">'+tr('Key in the sale amount and add to sale.')+'</div></div><div class="pos-amt-main"><div class="pos-amount num" id="posAmt">'+fmtMoney(parseFloat(POS.key)||0)+'</div><div class="pos-pad">' +
       keys.map(function(k){ return '<button class="pos-key" data-ak="'+k+'">'+(k==='C'?'⌫':k)+'</button>'; }).join('') + '</div>' +
-      '<div class="actions" style="max-width:340px;margin:12px auto 0;"><button class="btn btn-ghost btn-block" id="posAmtClear">'+tr('Clear')+'</button><button class="btn btn-accent btn-block" id="posAmtAdd">'+tr('Add to sale')+'</button></div>';
+      '<div class="actions pos-amt-acts"><button class="btn btn-ghost btn-block" id="posAmtClear">'+POSG_ICO.broom+'<span>'+tr('Clear')+'</span></button><button class="btn btn-accent btn-block" id="posAmtAdd">'+POSG_ICO.cartplus+'<span>'+tr('Add to sale')+'</span></button></div></div></div>';
   }
   if(POS.tab === 'records') return posRecordsHtml();
   // summary
@@ -9726,10 +9754,10 @@ function posTabHtml(d){
   var mine = State.sales.filter(function(s){ return todayKey(new Date(s.createdAt)) === tk && s.cashierName === POS.user.name; });
   var by = { cash:0, card:0, wallet:0, credit:0 };
   mine.forEach(function(s){ salePayParts(s).forEach(function(q){ by[q.method] = (by[q.method]||0) + q.amount; }); });
-  function line(a,b){ return '<div class="sumline"><span>'+a+'</span><span class="num">'+b+'</span></div>'; }
-  var h2 = '<div class="section-title" style="margin-top:0;">'+tr('Your sales today')+'</div>' + line(tr('Sales'), mine.length) + line(tr('Cash'), fmtMoney(by.cash)) + line(tr('Card'), fmtMoney(by.card)) + line(tr('Mobile wallet'), fmtMoney(by.wallet)) + line(tr('Credit'), fmtMoney(by.credit)) +
-    '<div class="sumline total"><span>'+tr('Total')+'</span><span class="num">'+fmtMoney(posSum(mine))+'</span></div>' +
-    '<div class="actions" style="margin-top:10px;">' + (till ? '<button class="btn btn-ghost btn-block" id="posCloseTill">'+tr('Close till')+'</button>' : '<button class="btn btn-primary btn-block" id="posOpenTill">'+tr('Open till')+'</button>') + '</div>';
+  function line(a,b,ic){ return '<div class="sumline"><span>'+(ic||'')+'<span>'+a+'</span></span><span class="num">'+b+'</span></div>'; }
+  var h2 = '<div class="pos-sumtop"><div class="pos-sumlines"><div class="section-title" style="margin-top:0;">'+tr('Your sales today')+'</div>' + line(tr('Sales'), mine.length, POSG_ICO.cart) + line(tr('Cash'), fmtMoney(by.cash), POSG_ICO.coin) + line(tr('Card'), fmtMoney(by.card), POSG_ICO.term) + line(tr('Mobile wallet'), fmtMoney(by.wallet), POSG_ICO.phone) + line(tr('Credit'), fmtMoney(by.credit), POSG_ICO.term) +
+    '<div class="sumline total"><span>'+POSG_ICO.coin+'<span>'+tr('Total')+'</span></span><span class="num">'+fmtMoney(posSum(mine))+'</span></div></div><div class="pos-sumart" aria-hidden="true"></div></div>' +
+    '<div class="actions pos-till-act" style="margin-top:10px;">' + (till ? '<button class="btn btn-ghost btn-block" id="posCloseTill">'+POSG_ICO.till2+'<span>'+tr('Close till')+'</span></button>' : '<button class="btn btn-primary btn-block" id="posOpenTill">'+POSG_ICO.till2+'<span>'+tr('Open till')+'</span></button>') + '</div>';
   if(d){
     var st = posStats(d);
     function bar(label, val, max, fmt){ if(!max) return ''; var pct = Math.min(100, Math.round(val/max*100)); return '<div style="margin:8px 0;"><div style="display:flex;justify-content:space-between;font-size:12.5px;"><span>'+label+'</span><span class="num">'+fmt(val)+' / '+fmt(max)+'</span></div><div class="pos-bar"><i style="width:'+pct+'%;'+(pct>=90?'background:var(--danger);':'')+'"></i></div></div>'; }
@@ -9742,11 +9770,11 @@ function posTabHtml(d){
       '<div class="actions" style="margin-top:10px;"><button class="btn btn-accent btn-block" id="posSettle">'+tr('Settle card batch')+'</button></div>';
   }
   if(isManagerOrOwner()){
-    h2 += '<div class="actions" style="margin-top:10px;"><button class="btn btn-ghost btn-block" id="posStaff">'+tr('Employees on this terminal')+'</button></div>' +
-      '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" id="posMgr">'+tr('Card terminals and limits')+'</button></div>' +
-      (d ? '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" id="posUnbind">'+tr('Unlink this device')+'</button></div>' : '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" id="posLinkBtn">'+tr('Link this device')+'</button></div>');
+    h2 += '<div class="pos-acts3"><button class="btn btn-ghost" id="posStaff">'+POSG_ICO.people+'<span>'+tr('Employees on this terminal')+'</span></button>' +
+      '<button class="btn btn-ghost" id="posMgr">'+POSG_ICO.card+'<span>'+tr('Card terminals and limits')+'</span></button>' +
+      (d ? '<button class="btn btn-ghost" id="posUnbind">'+POSG_ICO.link+'<span>'+tr('Unlink this device')+'</span></button>' : '<button class="btn btn-ghost" id="posLinkBtn">'+POSG_ICO.link+'<span>'+tr('Link this device')+'</span></button>') + '</div>';
   } else if(!d){
-    h2 += '<div class="actions" style="margin-top:10px;"><button class="btn btn-ghost btn-block" id="posLinkBtn">'+tr('Link this device')+'</button></div>';
+    h2 += '<div class="pos-acts3"><button class="btn btn-ghost" id="posLinkBtn">'+POSG_ICO.link+'<span>'+tr('Link this device')+'</span></button></div>';
   }
   return h2;
 }
@@ -9775,6 +9803,15 @@ function posWireMain(r, d){
     sr.addEventListener('input', debounce(function(){ POS.search = sr.value; POS.limit = 0; var g = body.querySelector('#posGrid'); if(!g) return; g.innerHTML = posGridHtml(); posWireGrid(g); }, 150));
     sr.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ var m = findProductByBarcode(sr.value); if(m){ addToCart(m.id); POS.search=''; POS.limit=0; sr.value=''; var g = body.querySelector('#posGrid'); g.innerHTML = posGridHtml(); posWireGrid(g); } } });
     posWireGrid(body.querySelector('#posGrid'));
+    var sb = body.querySelector('#posScanBtn');
+    if(sb) sb.addEventListener('click', function(){
+      openBarcodeScanSheet(function(code){
+        var m = findProductByBarcode(code), g = body.querySelector('#posGrid');
+        if(m){ addToCart(m.id); toast(m.name); POS.search = ''; sr.value = ''; }
+        else { POS.search = String(code || ''); sr.value = POS.search; }
+        POS.limit = 0; if(g){ g.innerHTML = posGridHtml(); posWireGrid(g); }
+      });
+    });
   }
   body.querySelectorAll('[data-ak]').forEach(function(b){ b.addEventListener('click', function(){
     var k = b.getAttribute('data-ak');
@@ -21176,7 +21213,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.449';
+var APP_VERSION = '2026.10.450';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21494,6 +21531,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.450', items:[
+    'Point of sale now has the glass look from the owner\'s pictures: a glass header with Lock and Close buttons, red and green status chips with icons, large glass tabs with icons (Sell, Amount, Records, Summary), a glass search bar with a new barcode button that scans a product straight into the sale, glass product tiles with gold prices, a glass keypad with a gold Add to sale button, a sales summary with a gold total and tile buttons, and the Smart Business. Better Control. line at the bottom'
+  ] },
   { v:'2026.10.449', items:[
     'Employee tracking now has the glass look from the owner\'s picture: a glass banner with a large icon tile and a round teal arrow, glowing period buttons, glass figure tiles with rounded icon tiles (white figures on the left, gold on the right, Cash and Card on one line), a green to gold Send a message button and a glass Messages button. The footer line, the Blaze AI Assistant name button and the richer green background now show on every dark page'
   ] },
