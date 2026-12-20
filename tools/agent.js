@@ -10,7 +10,7 @@
  *  - Only an owner or manager device does the work, and every note has a fixed id for its day, so two devices
  *    never create the same note twice.
  * Notes are signs worth checking, not proof that anyone did anything wrong. */
-var AGENT_ID = 'pesa-ai', AGENT_NAME = 'Pesa AI Assistant';
+var AGENT_ID = 'pesa-ai', AGENT_NAME = 'Blaze AI Assistant';
 var _agent = { say:0, busy:false, nudge:0, last:0, lastRun:{}, started:false };
 
 function agentOn(){ var s = State.settings || {}; return s.agentOff !== true; }

@@ -6682,7 +6682,7 @@ function renderMe(){
 }
 function meTopHtml(){
   var um = unreadMessages(), out = '';
-  if(um.length){ var m0 = um[0]; out += '<div class="me-msg'+(um.some(function(m){ return m.urgent; })?' urgent':'')+'" data-me="inbox"><div class="t">'+ICONS.bolt+'<span>'+um.length+' '+tr(um.length===1?'new message':'new messages')+'</span></div><div class="s">'+esc(m0.fromName)+': '+esc((m0.title||msgPreview(m0)).slice(0,90))+'</div></div>'; }
+  if(um.length){ var m0 = um[0]; out += '<div class="me-msg'+(um.some(function(m){ return m.urgent; })?' urgent':'')+'" data-me="inbox"><div class="t">'+ICONS.bolt+'<span>'+um.length+' '+tr(um.length===1?'new message':'new messages')+'</span></div><div class="s">'+esc(msgFromName(m0))+': '+esc((m0.title||msgPreview(m0)).slice(0,90))+'</div></div>'; }
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }), outN = low.filter(function(p){ return p.stockQty <= 0; }).length;
   if(low.length && State.session.role !== 'hr' && State.session.role !== 'finance' && State.session.role !== 'accountant') out += '<div class="me-msg stock" data-me="'+(State.session.role==='stockclerk'?'stock':'lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
   if(!isInstalledApp() && !(function(){ var m = State.users.find(function(x){ return x.id === (State.session||{}).userId; }); return m && m.showHints === false; })()) out += '<div class="me-msg" data-me="install"><div class="t">'+ICONS.info+'<span>'+tr('Install Pesa on this device')+'</span></div><div class="s">'+tr('Opens in its own window and works offline.')+'</div></div>';
@@ -6830,7 +6830,7 @@ var TRK = { range:'today' };
 function teamCardHtml(){
   if(!isManagerOrOwner()) return '';
   var _ur = unreadMessages().length;
-  return (_ur ? '<div class="me-msg" data-goinbox="1"><div class="t">'+ICONS.bolt+'<span>'+_ur+' '+tr(_ur===1?'new message':'new messages')+'</span></div><div class="s">'+esc(unreadMessages()[0].fromName+': '+msgPreview(unreadMessages()[0]).slice(0,90))+'</div></div>' : '');
+  return (_ur ? '<div class="me-msg" data-goinbox="1"><div class="t">'+ICONS.bolt+'<span>'+_ur+' '+tr(_ur===1?'new message':'new messages')+'</span></div><div class="s">'+esc(msgFromName(unreadMessages()[0])+': '+msgPreview(unreadMessages()[0]).slice(0,90))+'</div></div>' : '');
 }
 var TK_CSS = '<style>' +
   '.tk{--tk-g:#0B6B50;--tk-g2:#1FA97F;--tk-y:#C97A0A;--tk-card:linear-gradient(160deg,#FFFFFF 0%,#F1F8F4 100%);}' +
@@ -7279,8 +7279,8 @@ function openInboxSheet(){
     (threads.length ? '<div class="tickbar"><span class="tc"><b data-mcount>0</b> '+tr('selected')+'</span><button class="btn btn-ghost" type="button" data-mall>'+tr('Select all')+'</button><button class="btn btn-ghost" type="button" data-mnone>'+tr('Deselect all')+'</button><button class="btn btn-danger" type="button" data-mdel disabled>'+ICONS.trash+' '+tr('Delete')+'</button></div>' : '') +
     '<div class="mv-wall"><div class="mv-list">' + (threads.length ? threads.map(function(t){
       var r = t.root, l = t.last, mine = l.fromId === me;
-      var other = r.fromId === me ? (r.to === 'all' ? tr('All employees') : r.toName) : r.fromName;
-      var prev = (mine ? tr('You')+': ' : (l.fromId !== r.fromId || l.threadId ? l.fromName+': ' : '')) + msgPreview(l);
+      var other = r.fromId === me ? (r.to === 'all' ? tr('All employees') : r.toName) : msgFromName(r);
+      var prev = (mine ? tr('You')+': ' : (l.fromId !== r.fromId || l.threadId ? msgFromName(l)+': ' : '')) + msgPreview(l);
       return '<div class="mv-cardwrap"><span class="tick mv-tick" data-mtick="'+r.id+'" role="checkbox" aria-checked="false" aria-label="'+tr('Select')+'"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><button type="button" class="mv-card'+(t.unread?' unread':'')+'" data-thread="'+r.id+'">' + msgAvatar(other, r.fromId === me && r.to === 'all' ? 'all' : '') +
         '<div class="mv-main"><div class="mv-top"><span class="mv-name">'+esc(other)+'</span><span class="mv-time">'+esc(msgTime(l.createdAt))+'</span></div>' +
         '<div class="mv-title">'+(r.urgent?'<span class="mv-pill urgent">'+tr('Urgent')+'</span>':'')+(r.kind==='instruction'?'<span class="mv-pill inst">'+tr('Instruction')+'</span>':'')+esc(r.title || '')+'</div>' +
@@ -7333,15 +7333,15 @@ function openThreadSheet(rootId){
     var r = t.root, iAmSender = r.fromId === me;
     markRead(t.items);
     replyTo = null; target = null;
-    if(!iAmSender) replyTo = { id:r.fromId, name:r.fromName };
+    if(!iAmSender) replyTo = { id:r.fromId, name:msgFromName(r) };
     else if(r.to !== 'all') replyTo = { id:r.to, name:r.toName };
     else {
-      var cand = []; t.items.forEach(function(x){ if(x.fromId !== me && !cand.some(function(c){ return c.id === x.fromId; })) cand.push({ id:x.fromId, name:x.fromName }); });
+      var cand = []; t.items.forEach(function(x){ if(x.fromId !== me && !cand.some(function(c){ return c.id === x.fromId; })) cand.push({ id:x.fromId, name:msgFromName(x) }); });
       if(cand.length){ replyTo = cand.filter(function(c){ return c.id === picked; })[0] || cand[cand.length-1]; target = cand; }
     }
     otherId = iAmSender ? (r.to === 'all' ? null : r.to) : r.fromId;
     var reads = Object.keys(r.readBy||{}).length, of = r.to === 'all' ? staffN : 1;
-    var other = iAmSender ? (r.to === 'all' ? tr('All employees') : r.toName) : r.fromName;
+    var other = iAmSender ? (r.to === 'all' ? tr('All employees') : r.toName) : msgFromName(r);
     top.innerHTML = '<div class="mv-bar"><button type="button" class="mv-ib" id="mvBack" aria-label="'+tr('Back')+'">‹</button>' + msgAvatar(other, iAmSender && r.to === 'all' ? 'all' : '') +
       '<div class="mv-main"><div class="mv-name">'+esc(other)+'</div><div class="mv-sub">'+(r.urgent?'⚠ '+tr('Urgent')+' · ':'')+esc(tr(r.kind==='instruction'?'Instruction':'Message'))+(iAmSender ? ' · '+tr('Read by')+' '+reads+' / '+of : '')+'</div></div>' +
       (otherId ? '<button type="button" class="mv-ib" id="mvCall" aria-label="'+tr('Call')+'">'+MV_IC.phone+'</button>' : '') +
@@ -7353,7 +7353,7 @@ function openThreadSheet(rootId){
       var mine = x.fromId === me, day = new Date(x.createdAt).toDateString(), sep = '';
       if(day !== lastDay){ lastDay = day; sep = '<div class="mv-day">'+esc(msgDayLabel(x.createdAt))+'</div>'; }
       var media = !!(x.img || x.audio);
-      return sep + '<div class="mv-row'+(mine?' me':'')+'">'+(selMode ? '<span class="tick mv-tick'+(bsel[x.id]?' on':'')+'" data-btick="'+x.id+'" role="checkbox" aria-checked="'+(!!bsel[x.id])+'"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '')+(mine?'':msgAvatar(x.fromName))+'<div class="mv-bub'+(mine?' me':'')+(x.kind==='instruction'?' inst':'')+(media?' media':'')+'">' + (mine?'':'<div class="mv-who">'+esc(x.fromName)+'</div>') +
+      return sep + '<div class="mv-row'+(mine?' me':'')+'">'+(selMode ? '<span class="tick mv-tick'+(bsel[x.id]?' on':'')+'" data-btick="'+x.id+'" role="checkbox" aria-checked="'+(!!bsel[x.id])+'"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '')+(mine?'':msgAvatar(msgFromName(x)))+'<div class="mv-bub'+(mine?' me':'')+(x.kind==='instruction'?' inst':'')+(media?' media':'')+'">' + (mine?'':'<div class="mv-who">'+esc(msgFromName(x))+'</div>') +
         (x.img ? '<img class="mv-img" data-lb="'+x.id+'" src="'+esc(safeImg(x.img))+'" alt="'+tr('Photo')+'"'+(x.imgW && x.imgH ? ' width="'+x.imgW+'" height="'+x.imgH+'"' : '')+'>' : '') + (x.audio ? msgVoiceHtml(x) : '') + (x.mediaGone && !x.img && !x.audio ? '<div class="mv-gone">'+(/img/.test(x.mediaGone) ? '📷 '+tr('Photo removed to save space') : '🎤 '+tr('Voice note removed to save space'))+'</div>' : '') +
         (x.body ? '<div class="mv-txt">'+esc(x.body)+'</div>' : '') + '<div class="mv-meta">'+esc(msgTime(x.createdAt))+ticks(x)+'</div></div></div>';
     }).join('');
@@ -7473,8 +7473,8 @@ function onMessagesChanged(){
     var fresh = mine.filter(function(m){ return !_msgKnown[m.id] && !(m.readBy && m.readBy[State.session.userId]); });
     if(fresh.length){
       var m = fresh[0], isReply = !!m.threadId;
-      toast((m.urgent?'⚠ ':'')+tr(isReply?'New reply from':'New message from')+' '+m.fromName+': '+(m.title||msgPreview(m)).slice(0,60));
-      try{ showDeviceNotification(tr(isReply?'Reply from':'Message from')+' '+m.fromName, (m.title ? m.title+': ' : '')+msgPreview(m).slice(0,120), 'pesa-msg-'+m.id); }catch(e){}
+      toast((m.urgent?'⚠ ':'')+tr(isReply?'New reply from':'New message from')+' '+msgFromName(m)+': '+(m.title||msgPreview(m)).slice(0,60));
+      try{ showDeviceNotification(tr(isReply?'Reply from':'Message from')+' '+msgFromName(m), (m.title ? m.title+': ' : '')+msgPreview(m).slice(0,120), 'pesa-msg-'+m.id); }catch(e){}
     }
   }
   _msgKnown = ids;
@@ -21111,7 +21111,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.444';
+var APP_VERSION = '2026.10.445';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21429,6 +21429,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.445', items:[
+    'Notices and messages from the assistant now say Blaze AI Assistant, including the ones kept before.'
+  ] },
   { v:'2026.10.444', items:[
     'Blaze history now looks like Claude\'s chat list: a Chats screen with search, chats grouped by Today, Yesterday and earlier, tap one to open it and carry on, and a more button for Rename and Delete.'
   ] },
@@ -29096,7 +29099,9 @@ function docPreview(doc, label){
  *  - Only an owner or manager device does the work, and every note has a fixed id for its day, so two devices
  *    never create the same note twice.
  * Notes are signs worth checking, not proof that anyone did anything wrong. */
-var AGENT_ID = 'pesa-ai', AGENT_NAME = 'Pesa AI Assistant';
+var AGENT_ID = 'pesa-ai', AGENT_NAME = 'Blaze AI Assistant';
+/* messages from Blaze show as Blaze AI Assistant, also the ones kept before the rename (owner, 2026-12-20) */
+function msgFromName(m){ return m && m.fromId === 'pesa-ai' ? 'Blaze AI Assistant' : (m ? m.fromName : ''); }
 var _agent = { say:0, busy:false, nudge:0, last:0, lastRun:{}, started:false };
 
 function agentOn(){ var s = State.settings || {}; return s.agentOff !== true; }
