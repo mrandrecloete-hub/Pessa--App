@@ -2480,7 +2480,7 @@ document.addEventListener('visibilitychange', function(){
 
 // The Fingerprint or face page, reached from the menu under More.
 function openBioSheet(){
-  var ov = openSheet('<div class="sheet-head"><h2>'+tr('Fingerprint or face')+'</h2></div><div id="bioBox"></div>');
+  var ov = openSheet('<div class="sheet-head st-head bf-head"><span class="st-hico"><img src="assets/bf-finger.webp" alt="" width="52" height="54"></span><div class="st-htxt"><h2>Fingerprint or <b>face</b></h2></div><img class="bf-face" src="assets/bf-face.webp" alt=""></div><div id="bioBox" class="bf-box"></div>'); stMarkSheet(ov);
   wireBioBox(ov);
 }
 function wireBioBox(ov){
@@ -2491,15 +2491,15 @@ function wireBioBox(ov){
     if(!ready && !on){
       h += '<div class="banner">'+ICONS.info+'<span>'+tr('Fingerprint or face unlock is not available here. It needs Windows Hello, Touch ID, Face ID or a fingerprint reader on this computer or device, and Pesa opened from its own website or the installed app.')+'</span></div>';
     } else if(!on){
-      h += '<div class="banner">'+ICONS.info+'<span>'+tr('Use the fingerprint or face unlock of this computer or device to sign in and to approve important actions. Pesa never sees or stores your fingerprint or face.')+'</span></div>' +
-        '<div id="bioMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="bioSetup" type="button" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;">'+BIO_ICON+'<span>'+tr('Set up fingerprint or face on this device')+'</span></button></div>';
+      h += '<div class="banner bf-info"><img src="assets/bf-info.webp" alt="" width="28" height="28"><span>'+tr('Use the fingerprint or face unlock of this computer or device to sign in and to approve important actions. Pesa never sees or stores your fingerprint or face.')+'</span></div>' +
+        '<div id="bioMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="bioSetup" type="button" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;"><img src="assets/bf-btn.webp" alt="" width="30" height="30">'+'<span>'+tr('Set up fingerprint or face on this device')+'</span></button></div>';
     } else {
       h += '<div class="banner">'+ICONS.check+'<span>'+tr('Fingerprint or face is set up on this device.')+'</span></div><div id="bioMsg"></div>' +
         '<div class="field" style="margin-top:6px;"><label><input type="checkbox" id="bioLock" style="width:auto;margin-right:8px;" '+(bioLockOn(uid)?'checked':'')+'>'+tr('Ask for it when Pesa opens or after 5 minutes away')+'</label></div>' +
         '<div class="actions"><button class="btn btn-ghost" id="bioTest" type="button">'+tr('Test it')+'</button><button class="btn btn-ghost" id="bioDel" type="button">'+tr('Remove from this device')+'</button></div>';
     }
     if(isOwner()){
-      h += '<div class="field" style="margin-top:10px;"><label><input type="checkbox" id="bioApprove" style="width:auto;margin-right:8px;" '+(bioApproveOn()?'checked':'')+'>'+tr('Ask for fingerprint or face before deleting or restoring records')+'</label>' +
+      h += '<div class="field bf-ask" style="margin-top:10px;"><img class="bf-sh" src="assets/bf-shield.webp" alt="" width="28" height="28"><label><input type="checkbox" id="bioApprove" style="width:auto;margin-right:8px;" '+(bioApproveOn()?'checked':'')+'>'+tr('Ask for fingerprint or face before deleting or restoring records')+'</label>' +
         '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;line-height:1.5;">'+tr('Applies to everyone who has set it up on their device. Anyone else uses their password or PIN as before.')+'</div></div>';
     }
     box.innerHTML = h; wire();
@@ -21432,7 +21432,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.484';
+var APP_VERSION = '2026.10.487';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21750,6 +21750,15 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.487', items:[
+    'Fingerprint or face page: title spacing'
+  ] },
+  { v:'2026.10.486', items:[
+    'Fingerprint or face page: icons cached'
+  ] },
+  { v:'2026.10.485', items:[
+    'Fingerprint or face page restyled like the reference'
+  ] },
   { v:'2026.10.484', items:[
     'Add staff member and Employee email: restyled like the reference (header, icons, glossy fields)'
   ] },
