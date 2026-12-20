@@ -21097,7 +21097,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.428';
+var APP_VERSION = '2026.10.429';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -21415,6 +21415,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.429', items:[
+    'Blaze email agent: a link to the PDF is added to emails Blaze sends when PDF links are set up, the same as Send now by email.',
+  ] },
   { v:'2026.10.428', items:[
     'Send now by email: when only a link to the PDF is added, the email no longer says the PDF is attached; it says Open the PDF with the link.',
   ] },
@@ -33705,8 +33708,9 @@ function paEmailAct(text, q){
   }
   var ready = false; try{ ready = !!emailSendCfg(); }catch(e){}
   var withPdf = !!(job.ctx.buildFile && ready && emailAttachOn());
+  var withLink = !!(job.ctx.buildFile && ready && !withPdf && pdfLinkReady());
   var lines = [tr('To:') + ' ' + to, tr('Subject:') + ' ' + job.ctx.subject];
-  if(job.ctx.buildFile) lines.push(withPdf ? tr('The PDF goes with it.') : ready ? tr('The details go in the email. Attaching the PDF needs the attachment option under Notifications in Settings.') : tr('The PDF can be added in the next step.'));
+  if(job.ctx.buildFile) lines.push(withPdf ? tr('The PDF goes with it.') : withLink ? tr('A link to the PDF goes with it.') : ready ? tr('The details go in the email. Attaching the PDF needs the attachment option under Notifications in Settings.') : tr('The PDF can be added in the next step.'));
   if(job.plain) lines.push(job.ctx.emailBody('', false).split('\n')[2]);
   _paMail = null;
   function audit(how){ try{ var u = job.ctx.audit || {}; logAudit(u.action || 'other', u.entityType || 'email', u.entityId || null, (u.label || job.what) + ' ' + how + ' to ' + to + ' by the Email agent at the owner request'); }catch(e){} }
@@ -33724,12 +33728,15 @@ function paEmailAct(text, q){
     try{
       paMark(a);
       if(job.prepare) await job.prepare();
-      var file = null; if(withPdf){ try{ file = await job.ctx.buildFile(); }catch(e){ file = null; } }
-      var res = await emailSendNow(to, job.ctx.subject, job.ctx.emailBody(job.name, !!file), file ? { file:file } : null);
+      var file = null; if(withPdf || withLink){ try{ file = await job.ctx.buildFile(); }catch(e){ file = null; } }
+      var linkText = '';
+      if(file && withLink){ var lk = await pdfLinkMake(file, file.name); if(lk.ok) linkText = '\n\n' + tr('Open the PDF') + ': ' + lk.link + '\n' + tr('This link works for') + ' ' + lk.days + ' ' + tr('days.'); }
+      var attachIt = !!file && withPdf;
+      var res = await emailSendNow(to, job.ctx.subject, job.ctx.emailBody(job.name, attachIt) + linkText, attachIt ? { file:file } : null);
       if(!res.ok) return await showReady(paMailWhy(res));
       audit('emailed');
       try{ syncNowSafe(); }catch(e){}
-      return tr('Sent to') + ' ' + to + '.' + (file ? (res.attached ? ' ' + tr('The PDF was attached.') : ' ' + tr('The email service did not take the PDF, so the details went without it.')) : '') + ' ' + tr('If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
+      return tr('Sent to') + ' ' + to + '.' + (linkText ? ' ' + tr('A link to the PDF was added.') : '') + (attachIt ? (res.attached ? ' ' + tr('The PDF was attached.') : ' ' + tr('The email service did not take the PDF, so the details went without it.')) : '') + ' ' + tr('If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
     }catch(e){ return tr('The email could not be sent because of an error in Pesa:') + ' ' + String(e && e.message || e).slice(0, 120) + '. ' + tr('Nothing was sent.'); }
   } };
   return { agent:a, text:a.name + ': ' + tr('Pesa cannot send emails by itself yet, so I will get this one ready for you to send to') + ' ' + to + '. ' + tr('To let me send straight away, add your EmailJS details in Settings, Notifications and email.'), lines:lines, confirmLabel:'Get it ready', confirm:async function(){
