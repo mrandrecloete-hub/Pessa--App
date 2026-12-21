@@ -22044,7 +22044,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.512';
+var APP_VERSION = '2026.10.513';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22362,6 +22362,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.513', items:[
+    'Classic look: Finance, Accounting and HR pages plain (flat cards, no glow, shorter headers)'
+  ] },
   { v:'2026.10.512', items:[
     'Classic look: HR and Finance dashboards without the tile pictures, header photos and clock picture'
   ] },
