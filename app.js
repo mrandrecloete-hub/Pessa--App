@@ -4762,7 +4762,23 @@ function btSetupGo(k){
   else if(k === 'backups') openBackupsSheet();
   else if(k === 'account') { try{ openSettingsSheet(); }catch(e){} }
 }
+function openSetupSheet__oct(){
+  var steps = btSetupSteps(), done = steps.filter(function(x){ return x.done; }).length, pct = Math.round(done / steps.length * 100);
+  var html = '<div class="sheet-head"><h2>'+tr('Setup guide')+'</h2></div>' +
+    '<div class="banner" style="display:block;"><b>'+done+' '+tr('of')+' '+steps.length+' '+tr('steps done')+'</b>'+btBar(pct, done === steps.length ? 'var(--success)' : 'var(--primary)')+(done === steps.length ? '<div style="margin-top:6px;">'+tr('Everything is set up. Well done!')+'</div>' : '')+'</div>' +
+    '<div class="rowlist" style="margin-top:10px;">' + steps.map(function(s){
+      return '<div class="row"><div class="main"><div class="title" style="'+(s.done?'color:var(--text-muted);text-decoration:line-through;':'')+'">'+(s.done?'✓ ':'')+tr(s.t)+'</div><div class="sub">'+tr(s.d)+'</div></div>' +
+        '<div class="trail">'+(s.done ? '' : '<button class="btn btn-primary" style="padding:6px 14px;min-height:0;" data-sg="'+s.go+'" type="button">'+tr('Do this')+'</button>')+'</div></div>';
+    }).join('') + '</div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="sgHide" type="button">'+tr(State.settings.setupHidden ? 'Show this guide when I sign in' : 'Do not show this guide automatically')+'</button></div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="sgClose" type="button">'+tr('Close')+'</button></div>';
+  var ov = openSheet(html);
+  ov.querySelector('#sgClose').addEventListener('click', closeModal);
+  ov.querySelector('#sgHide').addEventListener('click', function(){ btSave({ setupHidden: !State.settings.setupHidden }); toast(tr('Saved')); closeModal(); });
+  ov.querySelectorAll('[data-sg]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); btSetupGo(b.getAttribute('data-sg')); }); });
+}
 function openSetupSheet(){
+  if(pesaClassic()) return openSetupSheet__oct.apply(this, arguments);
   var steps = btSetupSteps(), done = steps.filter(function(x){ return x.done; }).length, pct = Math.round(done / steps.length * 100);
   var RF_STEP = { co:'brief', logo:'cloud', pro:'prod', sup:'one', cus:'box', team:'group', sale:'tag', tgt:'target', bak:'cloud', bio:'shield' };
   var html = rfHead('Setup', 'guide', 'check') +
@@ -16267,7 +16283,7 @@ function clPaintSheet(sh){
   try{ if(sh.ownerNode) sh.ownerNode._clDone = true; }catch(e){}
 }
 /* the December page designs that only change layout and size (invoices list, tracking, stock, sell tab, expenses, reports): switched off in the classic look so the October layouts show; switched on again with the newer look */
-var CL_LAYOUT_STYLES = ['invGlass','trkGlass','stkGlass','sellTabGlass','exGlass','rpGlass','stTools','stGold','stPages2','stGlobal','stGlobal2','rfPages','bfPage','rcGlass','xpGlass','aeGlass','lrGlass'];
+var CL_LAYOUT_STYLES = ['invGlass','trkGlass','stkGlass','sellTabGlass','exGlass','rpGlass','stTools','stGold','stPages2','stGlobal','stGlobal2','rfPages','bfPage','rcGlass','xpGlass','aeGlass','lrGlass','posGlass'];
 function clLayoutStyles(off){ try{ CL_LAYOUT_STYLES.forEach(function(id){ var e = document.getElementById(id); if(e) e.disabled = !!off; }); }catch(e){} }
 function classicPaint(on){
   clLayoutStyles(!!on);
@@ -21989,7 +22005,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.508';
+var APP_VERSION = '2026.10.509';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22307,6 +22323,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.509', items:[
+    'Classic look restores the October Setup guide, the plain Point of sale start screen and regular text weight'
+  ] },
   { v:'2026.10.508', items:[
     'Classic look restores more October pages: VAT summary, Training, Stock take, Reconcile and the Accounting page, with the December banners and tile art switched off'
   ] },
