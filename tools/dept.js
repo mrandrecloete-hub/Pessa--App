@@ -134,7 +134,7 @@ function openFinanceDept(){
       DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
     sdFxKpisHtml(f, prev, sdFxSeries(p.from, p.to)) + sdFxMoneyHtml(f) +
     (over.length ? '<div class="banner" style="display:block;">' + esc(over.length + ' ' + tr('budget lines are over budget this month') + ': ' + over.slice(0, 3).map(function(r){ return r.cat; }).join(', ')) + '</div>' : '') +
-    sdFxActHtml() + SM.after +
+    sdFxActHtml() + pchAllHtml(f.cats, p.from + ' ' + tr('to') + ' ' + p.to) + SM.after +
     '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
        ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']]) +
     (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
