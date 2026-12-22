@@ -27334,6 +27334,33 @@ var BLAZE_TOOL_WORDS = [
   [/\b(csv|file|spreadsheet|attached|attachment|column|columns)\b/, ['analyze_csv']],
   [/\b(unusual|odd|strange|spike|spikes|dip|abnormal)\b/, ['unusual_days','alerts_and_notes']],
   [/\b(staff|cashier|cashiers|employee|employees|who sold)\b/, ['sales_by_staff']],
+  /* everyday English, short forms and Afrikaans: without these Blaze was never offered the tool he needed (10 of 12 misses in the test of 2026-12-22) */
+  [/\b(summary|opsomming|omset|verkope|verkoop|vandag|gister|hierdie (week|maand)|laas (week|maand))\b/, ['shop_summary','sales_by_period','compare_periods']],
+  [/\b(costs|koste|kostes|uitgawes?|uitgegee|spandeer)\b/, ['expenses_summary','profit_and_loss']],
+  [/\b(wins|verlies)\b/, ['profit_and_loss']],
+  [/\b(voorraad|produkte?|pryse?|laag|uitverkoop|need to buy|must (i|we) (buy|order)|should (i|we) (buy|order)|need to order|restock|moet ek (koop|bestel))\b/, ['low_stock','out_of_stock','find_product']],
+  [/\b(not selling|slow movers?|slow moving|dead stock|verkoop nie)\b/, ['slow_movers','top_products']],
+  [/\b(skuld|klante?|debiteure)\b/, ['customers_owing','customer_history']],
+  [/\bwhat (did|has|have) [a-z' ]+ (buy|bought|take|taken)\b/, ['customer_history']],
+  [/\b(verskaffers?|reconcil\w*|recon|rekonsil\w*)\b/, ['reconciliation_status','supplier_balances','supplier_reconciliation']],
+  [/\b(kasregister|kas|kontant|laai)\b/, ['till_status','payment_methods']],
+  [/\b(receivables?|books? checked|books? balanced)\b/, ['customers_owing','reconciliation_status']],
+  [/\b(best ?sellers?|sells? (the )?(most|best)|verkoop die (beste|meeste))\b/, ['top_products']],
+  [/\b(people|customers|they) pa(y|id)\b|\bpaid by\b/, ['payment_methods']],
+  [/\b(werd|worth)\b/, ['stock_value','find_product']],
+  [/\b(sold out|run out|ran out|finished|klaar|op is)\b/, ['out_of_stock','low_stock']],
+  [/\b(not moving)\b/, ['slow_movers']],
+  [/\b(supl+iers?|suppl?ier'?s?)\b/, ['supplier_balances']],
+  [/\b(show|open|see|wys) [a-z' ]+ account\b|\b(has|have|did) [a-z' ]+ (bought|buy)\b|\blast (buy|bought)\b/, ['customer_history']],
+  [/\b(expences?|expenc\w*|opex|overheads?)\b/, ['expenses_summary']],
+  [/\bterugbetaling(s|e)?\b/, ['refunds_summary']],
+  [/\bbtw\b/, ['vat_summary']],
+  [/\b(make|made|making|lose|lost|losing) money\b/, ['profit_and_loss']],
+  [/\b(will|gaan) (i|we|ek|ons) (make|sell|maak|verkoop)\b|\b(next|coming) (week|month)\b|\bvolgende (week|maand)\b/, ['forecast']],
+  [/\b(better|worse|beter|slegter) (than|as|dan)\b/, ['compare_periods']],
+  [/\b(weird|unusually|vreemde?|snaaks\w*)\b/, ['unusual_days','alerts_and_notes']],
+  [/\b(problems?|probleme?|nagaan|must (i|we) (look at|check)|needs? (my )?attention)\b/, ['alerts_and_notes']],
+  [/\b(told you|did i tell you|tell you about|you know about|onthou)\b/, ['recall_memory','remember']],
   [/\b(calculate|total|percent|percentage|markup|plus|minus|times|divided)\b|\d\s*[-+*\/x%]\s*\d|\d\s*%/, ['calc']]
 ];
 /* Asking for something to be done (draft, send, record, add) gets the short list of action tools. Same rule as the server (ACT_INTENT_SRC in aihandler.mjs), copied here by tools/blaze_training/sync_tools.mjs. */
@@ -27884,7 +27911,7 @@ function blazeRun(question, gen, via, load, opts){
     var notes = [], odd = web ? [] : aiUnverifiedAmounts(text, known);
     if(odd.length) notes.push('Check these amounts yourself, they did not come from your records or the calculator: ' + odd.slice(0, 4).join(', ') + '.');
     try{ logAudit('ai', 'assistant', null, via === 'device' ? 'AI answer on this device by Blaze, tools ' + used.join(',') : 'AI answer by Blaze on the owner\'s own Blaze server, tools ' + used.join(',')); }catch(e){}
-    return { text:String(text).trim(), lines:[], notes:notes, trace:{ model:'blaze', where:via }, via:via, pending:acts.pending, open:acts.open || acts.show };
+    return { text:String(text).trim(), lines:[], notes:notes, trace:{ model:'blaze', where:via }, via:via, used:used, pending:acts.pending, open:acts.open || acts.show };
   }, function(e){ _ai.busy = false; _ai.ctl = null; if(ctl && ctl.signal.aborted && !(e && e.message === 'slow')){ var a = new Error('cancelled'); a.name = 'AbortError'; throw a; } throw e; });
 }
 function blazeDeviceAsk(question, opts){
@@ -30954,7 +30981,7 @@ function agDockSay(text){
   if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text)){
     agDock('Let me think about that.'); openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
   }
-  agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null);
+  agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null, r.next ? [r.next.label] : null, r.next ? function(){ agDockSay(r.next.say); } : null);
   if(r.confirm) return;
   if(r.run) agWatchShow(r.run); else if(r.page && r.open !== false) handleDrawerAction(r.page); else if(r.go) openSmartSection(r.go);
 }
@@ -31936,6 +31963,7 @@ function openAgentSheet(){
       (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') +
       (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') +
       '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
+      '<div style="margin-top:6px;"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agLead" type="checkbox"' + (ldOn() ? ' checked' : '') + '> ' + tr('Blaze tells me when something needs me') + '</label></div>' +
     '<div class="ag-hist" id="agHist" hidden></div>' +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
     docChoiceHtml(DOC_QUICK) +
@@ -32008,7 +32036,7 @@ function openAgentSheet(){
     var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
       (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
       (r.confirm ? '<button class="btn btn-primary" id="agYes" type="button">' + tr(r.confirmLabel || 'Confirm') + '</button><button class="btn btn-ghost" id="agNo" type="button">' + tr('Cancel') + '</button>' : '') +
-      ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + '</div>' + (r.choices ? docChoiceHtml(r.choices) : '') + '</div>';
+      ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + (r.next ? '<button class="btn btn-ghost" data-agnext type="button">' + esc(r.next.label) + '</button>' : '') + '</div>' + (r.choices ? docChoiceHtml(r.choices) : '') + '</div>';
     box.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div>' + agThinkHtml(true);
     seeTurn(box); busy(true);
     setTimeout(function(){ if(!box.isConnected){ busy(false); return; } paint(box, h, r, q); }, 750);
@@ -32038,6 +32066,7 @@ function openAgentSheet(){
     });
     if(n) n.addEventListener('click', function(){ after(tr('Cancelled. Nothing was changed.')); });
     if(o) o.addEventListener('click', function(){ go(r); });
+    var nx = box.querySelector('[data-agnext]'); if(nx) nx.addEventListener('click', function(){ nx.remove(); ask(r.next.say); });
     if(r.open){ setTimeout(function(){ go(r); }, 350); }
     seeTurn(box);
     agSpeakAfter(r.text);
@@ -32078,6 +32107,8 @@ function openAgentSheet(){
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
       var at = bzcAdd(t, a.picOnly ? tr('Pictures from the web.') : a.text, lines.concat((a.pending || []).map(function(pd){ return pd.label + ' (' + tr('needed a Confirm tap') + ')'; }))); chatTitle();
       agentWireActs(box, a, at);
+      var nx = !a.open && !(a.pending || []).length && !a.images && typeof ldNext === 'function' ? ldNext(t, a.used) : null, nb = nx && box.querySelector('.ag-msg:last-child');
+      if(nb){ var nr = document.createElement('div'); nr.className = 'ag-btns'; nr.innerHTML = '<button class="btn btn-ghost" data-agnext type="button">' + esc(nx.label) + '</button>'; nb.appendChild(nr); nr.firstChild.addEventListener('click', function(){ nr.remove(); ask(nx.say); }); }
       if(a.images && a.images.length){      // small pictures from the web, each opens the page it came from
         var row = document.createElement('div'); row.className = 'ag-pics';
         a.images.forEach(function(im){ var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = im.title || ''; var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); row.appendChild(l); });
@@ -32147,6 +32178,7 @@ function openAgentSheet(){
   var ito = ov.querySelector('#agIntro'); if(ito) ito.addEventListener('change', function(){ try{ if(ito.checked) localStorage.removeItem('pesa_intro_off'); else localStorage.setItem('pesa_intro_off', '1'); }catch(e){} toast(tr(ito.checked ? 'The welcome intro will play before sign in.' : 'The welcome intro is off.')); });
   var elc = ov.querySelector('#agEl'); if(elc) elc.addEventListener('change', function(){ try{ if(elc.checked) localStorage.setItem('pesa_eleven_v1', '1'); else localStorage.removeItem('pesa_eleven_v1'); }catch(e){} _bv.down = 0; _bv.told = false; });
   var wt = ov.querySelector('#agWatch'); if(wt) wt.addEventListener('change', function(){ aiSave({ watch:wt.checked }); toast(tr(wt.checked ? 'Blaze will show what it is doing on the screen.' : 'Blaze will work quietly.')); });
+  var ldc = ov.querySelector('#agLead'); if(ldc) ldc.addEventListener('change', function(){ ldSet(ldc.checked); toast(tr(ldc.checked ? 'Blaze will tell you when something needs you, never during a sale.' : 'Blaze will wait until you ask.')); });
   var spk = ov.querySelector('#agSpeak'); if(spk) spk.addEventListener('change', function(){ aiSave({ speak:spk.checked }); if(!spk.checked) agSpeakStop(); else agSpeak(tr('Blaze will read answers aloud.')); });
   ov.querySelector('#agClose').addEventListener('click', agSpeakStop);
   ov.querySelectorAll('[data-ag-t]').forEach(function(b){ b.addEventListener('click', function(){ ask(AGENT_TILES[+b.getAttribute('data-ag-t')][2]); }); });
@@ -39771,6 +39803,121 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined' && !window._
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && PK.open){ e.stopPropagation(); pkClose(true); } }, true);
 }
 /*PICKPIC:END*/
+/*BZLEAD:START (generated by tools/embed_block.py from tools/blaze_lead.js, edit that file instead)*/
+/* ============================== BLAZE SPEAKS UP ==============================
+ * Owner, 2026-12-22: make Blaze more proactive with the model he has now. The model is not asked to do any of this, because tests showed
+ * it ignores such instructions (0 of 8 answers). The app does it, from the shop's own records:
+ *  1. Speaks up: the most urgent thing that needs the owner shows in the Blaze bar with one button. Each one at most once a day, at least
+ *     LD_GAP apart, never on the Sell page, on the POS, with items in the cart, with a form open or while typing, and it steps aside the
+ *     moment a sale starts. Owners and managers only. Switch in the Blaze panel, or say "stop speaking up".
+ *  2. Next step: an answer that has no button of its own gets one that fits it (ldNext), for the rules and for the model's answers.
+ *  3. A few everyday sentences the rules read wrongly or not at all are read as the command they mean (LD_SAY).
+ * Buttons only open a page or ask Blaze the next question. Nothing here sends, pays, saves or changes anything. */
+var LD = { due:0, say:'' }, LD_GAP = 30 * 60000, LD_WAIT = 6000;
+function ldStaff(){ try{ return !!(State.session && isManagerOrOwner() && !isRestricted()); }catch(e){ return false; } }
+function ldOn(){ try{ return agentOn() && localStorage.getItem('pesa_lead_off') !== '1'; }catch(e){ return true; } }
+function ldSet(on){ try{ if(on) localStorage.removeItem('pesa_lead_off'); else localStorage.setItem('pesa_lead_off', '1'); }catch(e){} }
+function ldKey(){ var ws = 'default', u = 'guest'; try{ ws = WS.id || 'default'; }catch(e){} try{ u = State.session.userId || 'guest'; }catch(e){} return 'pesa_lead_' + ws + ':' + u; }
+function ldSeen(){ var o = null; try{ o = JSON.parse(localStorage.getItem(ldKey()) || 'null'); }catch(e){} return o && o.day === todayKey() && o.ids ? o : { day:todayKey(), ids:{}, at:o && o.at || 0 }; }
+function ldMark(id){ var o = ldSeen(); o.ids[id] = 1; o.at = Date.now(); try{ localStorage.setItem(ldKey(), JSON.stringify(o)); }catch(e){} }
+function ldPro(){ try{ return smPro(); }catch(e){ return false; } }
+
+/* what needs the owner now, most urgent first. Every figure comes from the records. */
+function ldList(){
+  var L = [], add = function(id, text, lines, label, go){ L.push({ id:id, text:text, lines:lines || [], label:label, go:go }); };
+  try{ agentRiskFindings().filter(function(f){ return f.level === 'high'; }).forEach(function(f){ var till = f.key.indexOf('short|') === 0 && ldPro(); add('risk-' + f.key.split('|').slice(0, 2).join('-'), f.title + '.', [f.body], till ? 'Look at the till' : 'Open risk warnings', function(){ openSmartSection(till ? 'sm:loss' : 'risk'); }); }); }catch(e){}
+  try{
+    var re = reorderSuggestions(), out = re.filter(function(r){ return r.stock <= 0 && r.perDay > 0; }), low = re.length - out.length;
+    if(out.length) add('out', out.slice(0, 2).map(function(r){ return r.product.name; }).join(' ' + tr('and') + ' ') + ' ' + tr(out.length === 1 ? 'is out of stock and customers buy it.' : 'are out of stock and customers buy them.'), [out.length > 2 ? out.length - 2 + ' ' + tr('more are out of stock.') : '', low ? low + ' ' + tr(low === 1 ? 'more is running low.' : 'more are running low.') : ''], 'See what to order', openReorderSheet);
+  }catch(e){}
+  try{
+    var late = lateCustomers();
+    if(late.length){ var c = late[0], sum = late.reduce(function(a, x){ return a + Number(x.balance); }, 0);
+      add('late', c.name + ' ' + tr('owes') + ' ' + fmtMoney(c.balance) + ' ' + tr('and has not paid for') + ' ' + customerDaysLate(c) + ' ' + tr('days') + '.', late.length > 1 ? [late.length + ' ' + tr('customers are late') + ', ' + fmtMoney(sum) + ' ' + tr('in all') + '.'] : [], 'Write the reminder', function(){ docDebtorChaseRequest('chase debtors').confirm(); }); }
+  }catch(e){}
+  try{ if(ldPro()){ var b = smPriceAdvice().low.filter(function(x){ return x.below; }); if(b.length) add('below', b[0].product.name + ' ' + tr('sells for') + ' ' + fmtMoney(b[0].sell) + ' ' + tr('but costs you') + ' ' + fmtMoney(b[0].cost) + '.', b.length > 1 ? [b.length + ' ' + tr('products sell below cost.')] : [], 'Check the prices', function(){ openSmartSection('sm:price'); }); } }catch(e){}
+  /* the other alerts Pesa already works out: urgent ones, and the monthly jobs that are due */
+  try{ smartAlerts().filter(function(a){ return a.go && !/^(?:reorder|late|sm-|agent-|thinmargin|risk)/.test(a.id) && (a.level === 'high' || /^auto-(?:rep|sup|inv)$/.test(a.id)); }).forEach(function(a){ add('al-' + a.id, tr(a.title) + '.', a.body ? [tr(a.body)] : [], a.label || 'Open', function(){ openSmartSection(a.go); }); }); }catch(e){}
+  return L.map(function(x){ x.lines = x.lines.filter(Boolean); return x; });
+}
+/* true when nobody is busy: no sale, form, typing, other question or window */
+function ldSelling(){ try{ return State.tab === 'sell' || !!(State.cart && State.cart.length) || !!POS.open; }catch(e){ return true; } }
+function ldFree(){
+  try{
+    if(document.hidden || !ldStaff() || !agentReady() || !lkVisible() || ldSelling() || lkTyping()) return false;
+    if(document.querySelector('#modalRoot .overlay,#authModalRoot .overlay,#agentRoot > *,#pesaIntro') || document.getElementById('bzDock') || _bzJob || LINK.chain.length) return false;
+    if(!smAuto() && ldPro() && smMorningOn() && localStorage.getItem(smMorningKey()) !== todayKey()) return false;   // the morning report goes first
+    return true;
+  }catch(e){ return false; }
+}
+function ldShow(x){
+  ldMark(x.id);
+  agDock(x.text, x.lines, x.label, function(){ agDockClose(); setTimeout(x.go, 60); });
+  var d = document.getElementById('bzDock'); if(d) d.setAttribute('data-lead', x.id);
+  try{ logAudit('other', 'agent', null, 'Blaze spoke up: ' + x.text); }catch(e){}
+}
+function ldTick(){
+  try{
+    var d = document.getElementById('bzDock');
+    if(d && d.hasAttribute('data-lead') && ldSelling()){ agDockClose(); return; }   // a sale starts: Blaze steps aside
+    if((navigator.webdriver && !window.__leadForce) || !ldOn() || !ldFree()){ LD.due = 0; return; }
+    if(!LD.due){ LD.due = Date.now() + LD_WAIT; return; } if(Date.now() < LD.due) return;
+    LD.due = 0;
+    var s = ldSeen(); if(Date.now() - s.at < LD_GAP) return;
+    var x = ldList().filter(function(i){ return !s.ids[i.id]; })[0]; if(x) ldShow(x);
+  }catch(e){}
+}
+setInterval(ldTick, 2000);
+
+/* ---- the next step after an answer. q is the question, used the tools the model read (if any) ---- */
+var LD_NEXT = [
+  [/\b(?:owes?|owing|debts?|debtors?|debiteure|skuld)\b(?!.*\bdo i owe\b)/, /customers_owing/, 'Write the reminders', 'chase debtors', function(){ return State.customers.some(function(c){ return Number(c.balance) > 0; }); }],
+  [/\b(?:low|out of stock|reorder|running out|voorraad)\b/, /low_stock|out_of_stock/, 'See what to order', 'what should I order', function(){ return reorderSuggestions().length > 0; }],
+  [/\b(?:not selling|slow|dead stock)\b/, /slow_movers/, 'Check my prices', 'price advice', ldPro],
+  [/\b(?:best|top) (?:sellers?|selling|products?)\b/, /top_products/, 'Show what is not selling', 'what is not selling'],
+  [/\b(?:compare|than last|down|forecast)\b/, /compare_periods/, 'See the top sellers', 'top sellers this week'],
+  [/\b(?:profit|margin|wins)\b/, /profit_and_loss/, 'Check my prices', 'price advice', ldPro],
+  [/\b(?:till|short|kasregister)\b/, /till_status/, 'See the loss alerts', 'loss alerts', ldPro],
+  [/\b(?:sales?|sold|sell|takings|turnover|verkope)\b/, /shop_summary|sales_by_period/, 'Compare with last week', 'compare this week with last week']
+];
+function ldNext(q, used){
+  if(!ldStaff() || !ldOn()) return null;
+  q = String(q || '').toLowerCase(); used = (used || []).join(' ');
+  for(var i = 0; i < LD_NEXT.length; i++){ var n = LD_NEXT[i];
+    if(!(used ? n[1].test(used) : n[0].test(q)) || q.replace(/[?!.]+$/, '') === n[3].toLowerCase()) continue;
+    try{ if(!n[4] || n[4]()) return { label:tr(n[2]), say:n[3] }; }catch(e){}
+    return null; }
+  return null;
+}
+
+/* ---- everyday sentences, read as the command they mean ---- */
+var LD_SAY = [
+  [/^(?:my |the )?(?:business|shop|sales|trade|things) (?:is|are|has been|have been) (?:very |so |too |really )?(?:slow|quiet|down|bad|low|dropping)(?: (?:today|this week|lately|now|these days))?$|^why (?:is|are) (?:my |the )?(?:business|sales|shop) (?:so )?(?:slow|quiet|down|bad|low)$/, 'compare this week with last week'],
+  [/^what(?:'s| is| are)? (?:my |the )?(?:running )?low(?: on stock| in stock| now)?$|^wat (?:is|raak) (?:laag|min)$/, 'show low stock'],
+  [/^(?:what|wat) (?:do i need|must i|should i|do we need|must we|should we|moet ek) (?:to )?(?:buy|restock|stock up on|get|koop|bestel)(?: today| now| this week)?$/, 'what should I order']
+];
+function ldRead(t){
+  var q = String(t || '').trim().toLowerCase().replace(/^(?:(?:hi|hey|blaze|please|ok|so|eish)[\s,]+)*/, '').replace(/[?!.]+$/, '').replace(/\s+/g, ' ').replace(/ (?:please|pls|thanks|boss)$/, '');
+  for(var i = 0; i < LD_SAY.length; i++) if(LD_SAY[i][0].test(q)) return LD_SAY[i][1];
+  return '';
+}
+function ldSwitch(t){
+  var q = String(t || '').trim().toLowerCase().replace(/^(?:(?:blaze|please)[\s,]+)*/, '').replace(/[?!.]+$/, '');
+  if(/^(?:stop|do not|don'?t) (?:speak(?:ing)? up|(?:give|giving) me tips|pop(?:ping)? up)$|^turn off (?:blaze )?(?:tips|speaking up)$/.test(q)){ ldSet(false); return { text:tr('Okay. I will wait until you ask me. Say "speak up" to switch this on again.') }; }
+  if(/^(?:start )?speak(?:ing)? up(?: again)?$|^turn on (?:blaze )?(?:tips|speaking up)$/.test(q)){ ldSet(true); return { text:tr('Okay. I will tell you when something needs you, but never during a sale.') }; }
+  return null;
+}
+(function(){
+  docSmartParse = (function(orig){ return function(t){
+    var r = ldSwitch(t); if(r) return r;
+    var as = ldStaff() ? ldRead(t) : '';
+    r = orig.call(this, as || t);
+    try{ if(r && !r.confirm && !r.run && !r.page && !r.go && !r.open && !r.choices && !r.next && !/did not understand|cannot do that one|not sure/i.test(r.text)) r.next = ldNext(as || t); }catch(e){}
+    return r;
+  }; })(docSmartParse);
+  agDock = (function(orig){ return function(){ var d = document.getElementById('bzDock'); if(d) d.removeAttribute('data-lead'); return orig.apply(this, arguments); }; })(agDock);
+})();
+/*BZLEAD:END*/
 Store.ready.then(function(){
   initRefs();
   subscribeAll();
