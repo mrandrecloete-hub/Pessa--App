@@ -412,6 +412,27 @@ function shopAutoTick(){
   }catch(e){}
 }
 if(!_shopAuto){ _shopAuto = setInterval(shopAutoTick, 300000); }
+/* New online orders (2026.10.527): the app asks the shop service for orders now and then, tells the owner about new ones and counts them on the alerts. */
+var SHOP_NEW = [];
+function shopSeen(){ try{ return JSON.parse(localStorage.getItem('pesa_shop_seen') || '[]'); }catch(e){ return []; } }
+function shopMarkSeen(list){ try{ localStorage.setItem('pesa_shop_seen', JSON.stringify((list || []).map(function(o){ return o.ref; }).slice(-200))); }catch(e){} SHOP_NEW = []; }
+function shopOrderPoll(first){
+  try{
+    var c = shopCfg();
+    if(!SHOP_API || !c.published || !c.slug || !c.token || !State.session || !isManagerOrOwner() || navigator.onLine === false) return;
+    shopCall('orders', {}, function(j){
+      if(!j || !j.orders) return;
+      var seen = shopSeen(), fresh = j.orders.filter(function(o){ return o.status === 'received' && seen.indexOf(o.ref) < 0; });
+      var was = SHOP_NEW.length; SHOP_NEW = fresh;
+      if(fresh.length && fresh.length !== was){ toast(fresh.length === 1 ? tr('New online order') + ' ' + fresh[0].ref : fresh.length + ' ' + tr('new online orders')); try{ if(typeof render === 'function') render(); }catch(e){} }
+    });
+  }catch(e){}
+}
+setInterval(shopOrderPoll, 120000); setTimeout(shopOrderPoll, 20000);
+try{
+  var _smA = smartAlerts;
+  smartAlerts = function(){ var al = _smA.apply(this, arguments) || []; try{ if(SHOP_NEW.length) al.push({ id:'shopnew', level:'high', title: SHOP_NEW.length + ' ' + tr(SHOP_NEW.length === 1 ? 'new online order' : 'new online orders'), body: tr('Open Pesa Shop, Online orders and tracking, to confirm them.') }); }catch(e){} return al; };
+}catch(e){}
 function shopRows(all){
   var rows = (State.products || []).filter(function(p){ return p && p.name && !isMockId(p.id) && Number(p.sellPrice) > 0 && (all || p.stockQty == null || Number(p.stockQty) > 0); });
   rows.sort(function(a, b){ return String(a.category || '').localeCompare(String(b.category || '')) || String(a.name).localeCompare(String(b.name)); });
@@ -554,7 +575,7 @@ function openShopSheet(){
     '<div class="actions" style="display:grid;gap:8px;">' + (shopDemoItems().length ? '<button class="btn btn-ghost" id="psDemoDel" type="button">' + tr('Remove the demo products') + ' (' + shopDemoItems().length + ')</button>' : '<button class="btn btn-ghost" id="psDemoAdd" type="button">' + tr('Add demo products to try this') + '</button>') + '</div>' +
     '<div class="section-title" style="margin-top:12px;">' + tr('Orders') + '</div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="psRecv" type="button">' + tr('Receive an order') + '</button></div>' +
-    (SHOP_API && c.published ? '<div class="actions"><button class="btn btn-primary btn-block" id="psOnline" type="button" style="margin-top:8px;">' + tr('Online orders and tracking') + '</button></div>' : '') +
+    (SHOP_API && c.published ? '<div class="actions"><button class="btn btn-primary btn-block" id="psOnline" type="button" style="margin-top:8px;">' + tr('Online orders and tracking') + (SHOP_NEW.length ? ' (' + SHOP_NEW.length + ' ' + tr('new') + ')' : '') + '</button></div>' : '') +
     '<div class="actions"><button class="btn btn-ghost" id="psClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   function save(){ var cfg = { phone:ov.querySelector('#psPhone').value.trim(), intro:ov.querySelector('#psIntro').value.trim(), how:ov.querySelector('#psHow').value.trim(), fees:ov.querySelector('#psFees').value.trim().replace(/[|]/g, ' '), payUrl:(function(v){ return /^https:\/\/[^\s<>"']{4,280}$/.test(v) ? v : ''; })(ov.querySelector('#psPay').value.trim()), pics:ov.querySelector('#psPics').checked, all:ov.querySelector('#psAll').checked }; shopSave(cfg); return Object.assign(shopCfg(), cfg); }
@@ -635,7 +656,7 @@ function openShopOnlineSheet(){
       closeModal(); setTab('sell'); toast(tr('Order is in the cart. Charge it when the customer pays.') + (m.short.length ? ' ' + tr('Not enough stock') + ': ' + m.short.join(', ') : ''));
     }); });
   }
-  function load(){ shopCall('orders', {}, function(j, err){ if(!j){ box.innerHTML = '<div class="banner" style="display:block;">' + esc(shopErrorText(err)) + '</div>'; return; } paint(j.orders || []); }); }
+  function load(){ shopCall('orders', {}, function(j, err){ if(j && j.orders) shopMarkSeen(j.orders); if(!j){ box.innerHTML = '<div class="banner" style="display:block;">' + esc(shopErrorText(err)) + '</div>'; return; } paint(j.orders || []); }); }
   load();
 }
 function shopLiveHtml(c){

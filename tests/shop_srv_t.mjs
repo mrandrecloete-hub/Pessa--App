@@ -103,6 +103,10 @@ r = await ho.call('setstatus', 'POST', { slug: 'mama-ndapewa', token: TOKEN, ref
 ok(r.status === 200 && r.body.status === 'ready', 'the owner sets the status');
 r = await ho.call('track', 'GET', null, { s: 'mama-ndapewa', r: 'PSAB3K9', p: '1234' });
 ok(r.body.status === 'ready' && r.body.history.length === 2 && r.body.history[1].s === 'ready', 'the customer sees the new status and the history');
+ok((await ho.call('cancel', 'POST', { slug: 'mama-ndapewa', ref: 'PSAB3K6', p: '0000' })).status === 404, 'a customer cancel needs the right last 4 digits');
+ok((await ho.call('cancel', 'POST', { slug: 'mama-ndapewa', ref: 'PSAB3K9', p: '1234' })).status === 409, 'an order the shop already moved on cannot be cancelled by the customer');
+r = await ho.call('cancel', 'POST', { slug: 'mama-ndapewa', ref: 'PSAB3K6', p: '1234' });
+ok(r.status === 200 && r.body.status === 'cancelled' && ho.ords.get('mama-ndapewa|PSAB3K6').history.slice(-1)[0].s === 'cancelled', 'a customer can cancel an order that is still received');
 r = await ho.call('orders', 'POST', { slug: 'mama-ndapewa', token: TOKEN });
 ok(r.status === 200 && r.body.orders.length === 2 && r.body.orders.some(o => o.name === 'Anna' && o.note === 'Gate 4'), 'the owner lists the orders with the customer details');
 ok((await ho.call('orders', 'POST', { slug: 'mama-ndapewa', token: TOKEN2 })).status === 403, 'others cannot list orders');

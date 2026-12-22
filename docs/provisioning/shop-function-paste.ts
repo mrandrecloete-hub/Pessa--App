@@ -147,6 +147,15 @@ async function handleShop(req, deps){
     if(c.fails){ c.fails = 0; c.locked_until = null; await deps.db.custPut(c); }
     return res(200, { orders: (await deps.db.ordByPhone(slug, phone)).map(orderPublic) }, { 'cache-control': 'no-store' });
   }
+  if(a === 'cancel'){
+    if(req.method !== 'POST') return res(405, { error: 'post_only' });
+    const slug = slugOf(b.slug), o = SLUG_RE.test(slug) ? await deps.db.ordGet(slug, String(b.ref || '').toUpperCase()) : null;
+    if(!o || !/^\d{4}$/.test(String(b.p || '')) || o.phone.slice(-4) !== String(b.p)) return res(404, { error: 'not_found' });
+    if(o.status !== 'received') return res(409, { error: 'not_cancellable' });
+    const nowIso = new Date(deps.now()).toISOString();
+    o.status = 'cancelled'; o.history = (o.history || []).concat([{ s: 'cancelled', t: nowIso }]).slice(-20); o.updated_at = nowIso; await deps.db.ordPut(o);
+    return res(200, { ok: true, ref: o.ref, status: o.status });
+  }
   if(a === 'orders'){
     if(req.method !== 'POST') return res(405, { error: 'post_only' });
     const shop = await ownerOf(); if(!shop) return res(403, { error: 'not_owner' });
