@@ -37,6 +37,10 @@ Sell, till and cash up, point of sale terminal, branches (records belong to a br
 
 With live pages (2026.10.205, setup in `docs/provisioning/SHOP.md`) Pesa hosts the page: the owner taps Publish my page and gets a link on the Pesa website, kept in step with stock and prices. Without that, the page is a file the owner sends, or puts on any web hosting to get a link. There is no online card payment: the shop confirms the order and takes payment in the normal Charge sheet. Demo products: Pesa Shop can add 24 real products marked `demo:true` and named `(demo)` to try a page, and remove them with the removal approval. Spec: `shop_t`.
 
+## Order references, payment choice and customer messages (2026.10.520)
+
+The customer order page now gives every order a reference (`Ref: PS` and five letters or numbers), asks how the customer will pay (cash on collection or delivery, EFT or bank transfer, card when we meet) and shows the reference after the order is sent. The WhatsApp message has two new lines, `Ref:` and `Pay:`, which `shopParseOrder` reads. In Receive an order, four buttons open WhatsApp to the customer's number with a short message: order received, pay by EFT (asks them to use the reference as the payment reference and send proof), ready to collect, out for delivery (`shopStatusText`, `shopTellCustomer`). Nothing is stored on a server and nothing is charged online: the shop still confirms stock and price and charges in the normal Charge sheet. Spec: `shop_t`.
+
 ## Split payments and discounts (2026.10.203)
 
 A sale can be paid in more than one way (`sale.payments`, parts of cash, card and wallet that add up to what was paid) and can carry a discount (a negative cart line, approved by a manager or the owner). The till, reports, the books, receipts and refunds follow each part. Specs: `split_t`, `disc_t`.

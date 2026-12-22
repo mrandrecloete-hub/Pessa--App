@@ -395,13 +395,15 @@ function shopBuildHtml(cfg){
 }
 /** Reads an order message made by the page above. Prices in the message are ignored later, the shop's own price is used. */
 function shopParseOrder(text){
-  var t = String(text || ''), o = { name:'', phone:'', how:'', note:'', lines:[], total:null };
+  var t = String(text || ''), o = { name:'', phone:'', how:'', note:'', ref:'', pay:'', lines:[], total:null };
   if(!/PESA ORDER/i.test(t)) return null;
   t.split(/\r?\n/).forEach(function(line){
     var m;
     if((m = /^\s*Name:\s*(.*)$/i.exec(line))) o.name = m[1].trim();
     else if((m = /^\s*Phone:\s*(.*)$/i.exec(line))) o.phone = m[1].trim();
     else if((m = /^\s*Get it:\s*(.*)$/i.exec(line))) o.how = m[1].trim();
+    else if((m = /^\s*Ref:\s*([A-Za-z0-9-]{3,16})\s*$/i.exec(line))) o.ref = m[1].toUpperCase();
+    else if((m = /^\s*Pay:\s*(.*)$/i.exec(line))) o.pay = m[1].trim().slice(0, 60);
     else if((m = /^\s*Address or note:\s*(.*)$/i.exec(line))) o.note = m[1].trim();
     else if((m = /^\s*Total:\s*N?\$?\s*([\d.,]+)/i.exec(line))) o.total = parseFloat(m[1].replace(',', '.'));
     else if((m = /^\s*(\d+(?:[.,]\d+)?)\s*[xX*]\s*(.+?)\s*@\s*N?\$?\s*([\d.,]+)\s*(?:\[#([^\]]+)\])?\s*$/.exec(line))) o.lines.push({ qty:parseFloat(m[1].replace(',', '.')), name:m[2].trim(), price:parseFloat(m[3].replace(',', '.')), id:m[4] || '' });
@@ -542,6 +544,20 @@ function shopLiveHtml(c){
     (c.at ? '<br><span style="font-size:12.5px;color:var(--text-muted);">' + tr('Last updated') + ' ' + esc(fmtDateTime(c.at)) + '. ' + tr('Pesa keeps it in step with your stock and prices while it is open.') + '</span>' : '') + '</div>' +
     '<div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button class="btn btn-ghost" id="psLinkCopy" type="button">' + tr('Copy link') + '</button><button class="btn btn-ghost" id="psLinkWa" type="button">' + tr('Share on WhatsApp') + '</button></div>';
 }
+/** The short WhatsApp messages the shop can send a customer about an order they received (no server: opens WhatsApp to the customer's number). */
+function shopStatusText(kind, o, total){
+  var shop = btShop(), hi = tr('Hello') + (o.name ? ' ' + o.name : '') + ', ', ref = o.ref ? ' (' + tr('order') + ' ' + o.ref + ')' : '';
+  if(kind === 'got') return hi + tr('this is') + ' ' + shop + '. ' + tr('We received your order') + ref + '. ' + tr('The total at our prices is') + ' ' + shopMoney(total) + '. ' + tr('We will confirm stock and tell you how to pay.');
+  if(kind === 'eft') return hi + shop + ': ' + tr('please pay') + ' ' + shopMoney(total) + ' ' + tr('by EFT') + (o.ref ? ' ' + tr('and use') + ' ' + o.ref + ' ' + tr('as the payment reference') : '') + '. ' + tr('Send us the proof of payment here and we will prepare your order.');
+  if(kind === 'ready') return hi + shop + ': ' + tr('your order is ready to collect') + ref + '. ' + tr('Thank you.');
+  if(kind === 'out') return hi + shop + ': ' + tr('your order is on its way') + ref + '. ' + tr('Please keep your phone near you.');
+  return '';
+}
+function shopTellCustomer(kind, o, total){
+  var ph = String(normalizeNamPhone(o.phone) || '');
+  if(!ph){ toast(tr('The customer phone number in the order is not valid.')); return; }
+  window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(shopStatusText(kind, o, total)), '_blank');
+}
 function openShopReceiveSheet(){
   var html = '<div class="sheet-head"><h2>' + tr('Receive an order') + '</h2></div>' +
     '<div class="field"><label>' + tr('Paste the order message from WhatsApp') + '</label><textarea id="psText" rows="8" placeholder="PESA ORDER"></textarea></div>' +
@@ -553,17 +569,20 @@ function openShopReceiveSheet(){
     var o = shopParseOrder(ov.querySelector('#psText').value);
     if(!o || !o.lines.length){ out.innerHTML = '<div class="banner">' + ICONS.warn + '<span>' + tr('That does not look like a Pesa order. Paste the whole message, starting with PESA ORDER.') + '</span></div>'; return; }
     var m = shopMatchOrder(o), sum = 0; m.items.forEach(function(x){ sum += Math.round(Number(x.p.sellPrice) * x.qty * 100) / 100; });
-    out.innerHTML = '<div class="banner" style="display:block;"><b>' + esc(o.name || tr('Customer')) + '</b>' + (o.phone ? ' · ' + esc(o.phone) : '') + (o.how ? ' · ' + esc(o.how) : '') + (o.note ? '<br>' + esc(o.note) : '') + '</div>' +
+    out.innerHTML = '<div class="banner" style="display:block;"><b>' + esc(o.name || tr('Customer')) + '</b>' + (o.phone ? ' · ' + esc(o.phone) : '') + (o.how ? ' · ' + esc(o.how) : '') + (o.ref ? '<br>' + tr('Order') + ' ' + esc(o.ref) : '') + (o.pay ? '<br>' + tr('Pays by') + ': ' + esc(o.pay) : '') + (o.note ? '<br>' + esc(o.note) : '') + '</div>' +
       '<div class="rowlist">' + m.items.map(function(x){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + esc(x.p.name) + '</div><div class="sub">' + x.qty + ' x ' + fmtMoney(x.p.sellPrice) + '</div></div><div class="num">' + fmtMoney(x.p.sellPrice * x.qty) + '</div></div>'; }).join('') + '</div>' +
       '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Total at your prices') + '</span><span class="v num">' + fmtMoney(sum) + '</span></div></div>' +
       (m.missing.length ? '<div class="banner" style="display:block;">' + tr('Not found in your stock') + ': ' + esc(m.missing.join(', ')) + '</div>' : '') +
       (m.short.length ? '<div class="banner" style="display:block;">' + tr('Not enough stock') + ': ' + esc(m.short.join(', ')) + '</div>' : '') +
       (m.priceChanged.length ? '<div class="banner" style="display:block;">' + tr('Your prices have changed since the order page was made') + ': ' + esc(m.priceChanged.join('; ')) + '</div>' : '') +
-      (m.items.length ? '<div class="actions"><button class="btn btn-primary btn-block" id="psCart" type="button">' + tr('Put in the cart') + '</button></div>' : '');
+      (m.items.length ? '<div class="actions"><button class="btn btn-primary btn-block" id="psCart" type="button">' + tr('Put in the cart') + '</button></div>' : '') +
+      '<div class="section-title" style="margin-top:12px;">' + tr('Tell the customer on WhatsApp') + '</div>' +
+      '<div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button class="btn btn-ghost" data-psst="got" type="button">' + tr('Order received') + '</button><button class="btn btn-ghost" data-psst="eft" type="button">' + tr('Pay by EFT') + '</button><button class="btn btn-ghost" data-psst="ready" type="button">' + tr('Ready to collect') + '</button><button class="btn btn-ghost" data-psst="out" type="button">' + tr('Out for delivery') + '</button></div>';
+    [].forEach.call(out.querySelectorAll('[data-psst]'), function(b){ b.addEventListener('click', function(){ shopTellCustomer(b.getAttribute('data-psst'), o, sum); }); });
     var cb = out.querySelector('#psCart');
     if(cb) cb.addEventListener('click', function(){
       shopPutInCart(m);
-      try{ logAudit('other', 'sale', null, 'Order received from the order page: ' + (o.name || 'customer') + ', ' + m.items.length + ' item(s)'); }catch(e){}
+      try{ logAudit('other', 'sale', null, 'Order received from the order page: ' + (o.name || 'customer') + (o.ref ? ' ' + o.ref : '') + ', ' + m.items.length + ' item(s)'); }catch(e){}
       closeModal(); setTab('sell'); toast(tr('Order is in the cart. Charge it when the customer pays.'));
     });
   });
