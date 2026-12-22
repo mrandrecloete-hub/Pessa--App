@@ -574,7 +574,9 @@ var Store = (function(){
   var guardFn = null;
   function guardOk(collPath, op, id, patch){
     if(!guardFn || collPath.indexOf('/') > -1) return true;
-    try{ return guardFn(collPath, op, id, (localReadAll()[collPath] || {})[id], patch) !== false; }catch(e){ return true; }
+    // a second business on the device keeps its records under ws_<id>__sales; the rules use the plain name, so take that part off
+    var coll = WS.prefix && collPath.indexOf(WS.prefix) === 0 ? collPath.slice(WS.prefix.length) : collPath;
+    try{ return guardFn(coll, op, id, (localReadAll()[collPath] || {})[id], patch) !== false; }catch(e){ return true; }
   }
 
   function localReadAll(){ return Persist.data(); }
@@ -22058,7 +22060,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.518';
+var APP_VERSION = '2026.10.519';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22376,6 +22378,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.519', items:[
+    'More than one business on a device: every business now has the same protection. Completed sales, closed tills and the activity log cannot be changed or deleted, and important removals need a manager or owner password and a reason'
+  ] },
   { v:'2026.10.518', items:[
     'Cloud sync: a device could miss records when many were sent at once, for example after a long time offline. This is fixed, and each device downloads everything once more to fetch what it missed'
   ] },
