@@ -32,3 +32,6 @@ Edit `TOOLS` in `supabase/functions/_shared/aihandler.mjs` (an action tool has `
 
 ## Scoring (eval.py)
 `eval.py` scores single tool questions on the first reply, and the action items on the WHOLE tool sequence: it plays the shop (feeds back the scripted tool result after each call) and checks every call in order, with no extra calls, at most 6 steps and no N$ amount that a tool did not return. Free text (a note or the wording of a message) is not compared. Run it with `llama-server ... -c 4096 --jinja`.
+
+## The bigger Blaze (Qwen3 4B, for a computer with 8 GB of memory or more)
+Open `Blaze_Qwen3_4B.ipynb` in Colab and upload a zip of `train.jsonl`, `eval.jsonl`, `tools.json`, `eval.py` and `train_colab.py` named `blaze_training_files.zip`. Qwen3 4B is Apache 2.0 and uses the same ChatML markers, so the app's prompt is unchanged. It is for the Blaze computer only: the file is over the 2 GB browser limit, so phones keep the small model. Try the untrained model on the computer first to check it answers fast enough.
