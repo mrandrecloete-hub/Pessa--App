@@ -1,7 +1,7 @@
 /* ================================ REPORT CHARTS (2026-12-22) ================================
  * The owner sent three reference graphs: a yearly report (sales bars with a net profit line, growth by quarter, an expense pie
  * and a table), a stacked area chart and glowing rising arrows. These are those graphs drawn from the shop's own records, on the
- * Finance dashboard and the Reports page. Read only and still. Class names start with pchart so the classic look keeps their colours. */
+ * Finance dashboard and the Reports page. Read only. Every part carries its figure for the live charts engine (tools/live_charts.js), which grows it in and moves it when a record changes. Class names start with pchart so the classic look keeps their colours. */
 function pchStyle(){
   if(document.getElementById('pchartCss')) return;
   var c = document.createElement('style'); c.id = 'pchartCss';
@@ -18,6 +18,12 @@ function pchStyle(){
 function pchCard(title, sub, body){ return '<div class="pchart"><h3>' + esc(tr(title)) + '</h3><div class="pchart-sub">' + esc(sub) + '</div>' + body + '</div>'; }
 function pchNone(text){ return '<div class="pchart-none">' + esc(tr(text)) + '</div>'; }
 function pchText(x, y, s, size, fill, anchor){ return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + (size || 11) + '" fill="' + (fill || '#CDEFE0') + '" text-anchor="' + (anchor || 'middle') + '">' + esc(s) + '</text>'; }
+/* what the live charts engine needs: a shape that moves (attribute a, flat start z) and a figure that counts. PCH_K keeps the Finance and Reports pages apart */
+var PCH_K = 'r:';
+function pchMove(k, a, z, i){ return ' data-lcm="' + PCH_K + k + ':' + a + '" data-a="' + a + '" data-z="' + z + '" data-i="' + (i || 0) + '"'; }
+function pchBar(k, base, i, down){ return ' data-lcb="' + PCH_K + k + '" data-base="' + base + '" data-i="' + (i || 0) + '"' + (down ? ' data-dn="1"' : ''); }
+function pchFig(x, y, s, size, k, v, f, z, i){ return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + size + '" fill="#FFFFFF" text-anchor="middle"' + pchMove(k, 'y', z, i) + '><tspan data-lcn="' + PCH_K + k + '" data-v="' + v + '" data-f="' + f + '">' + esc(s) + '</tspan></text>'; }
+function pchNum(k, v){ return '<span data-lcn="' + PCH_K + k + '" data-v="' + v + '" data-f="m">' + esc(fmtMoney(v)) + '</span>'; }
 function pchSvg(w, h, inner, label){ return '<svg viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(tr(label)) + '">' + inner + '</svg>'; }
 /* the four quarters of the calendar year; a quarter that has not started is marked so */
 function pchQuarters(now){
@@ -42,12 +48,12 @@ function pchTrendSvg(Q){
     var cx = L + step * i + step / 2; s += pchText(cx, H - 6, q.name, 11);
     if(!q.started) return;
     var y0 = Y(0), y1 = Y(q.rev);
-    s += '<rect x="' + (cx - 18) + '" y="' + Math.min(y0, y1) + '" width="36" height="' + Math.abs(y0 - y1) + '" rx="4" fill="#2BC47E"/>';
-    if(q.rev) s += pchText(cx, Math.min(y0, y1) - 4, sdFxShort(q.rev), 10, '#FFFFFF');
+    s += '<rect x="' + (cx - 18) + '" y="' + Math.min(y0, y1) + '" width="36" height="' + Math.abs(y0 - y1) + '" rx="4" fill="#2BC47E"' + pchBar('q' + i, y0, i * 8, q.rev < 0) + '/>';
+    if(q.rev) s += pchFig(cx, Math.min(y0, y1) - 4, (q.rev < 0 ? '-' : '') + sdFxShort(Math.abs(q.rev)), 10, 'qv' + i, q.rev, 's', y0, i * 8);
     pts.push([cx, Y(q.net), q.net]);
   });
-  s += '<polyline points="' + pts.map(function(p){ return p[0] + ',' + p[1]; }).join(' ') + '" fill="none" stroke="#F2C25A" stroke-width="2.5"/>';
-  pts.forEach(function(p){ s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="#F2C25A"/>'; });
+  s += '<polyline points="' + pts.map(function(p){ return p[0] + ',' + p[1]; }).join(' ') + '" fill="none" stroke="#F2C25A" stroke-width="2.5"' + pchMove('net', 'points', pts.map(function(p){ return p[0] + ',' + Y(0); }).join(' '), 12) + '/>';
+  pts.forEach(function(p, i){ s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="#F2C25A"' + pchMove('nd' + i, 'cy', Y(0), 12) + '/>'; });
   return pchSvg(W, H, s, 'Sales and net profit by quarter') + '<div class="pchart-leg"><span><i style="background:#2BC47E"></i>' + esc(tr('Sales')) + '</span><span><i style="background:#F2C25A"></i>' + esc(tr('Net profit')) + '</span></div>';
 }
 function pchGrowthSvg(Q){
@@ -59,12 +65,12 @@ function pchGrowthSvg(Q){
     var cx = W / 8 + W / 4 * i; s += pchText(cx, H - 4, q.name, 11);
     if(q.growth == null) return;
     var h = Math.abs(q.growth) * room / max, up = q.growth >= 0;
-    s += '<rect x="' + (cx - 18) + '" y="' + (up ? mid - h : mid) + '" width="36" height="' + h + '" rx="4" fill="' + (up ? '#2BC47E' : '#FF6B7D') + '"/>' + pchText(cx, up ? mid - h - 4 : mid + h + 12, q.growth + '%', 11, '#FFFFFF');
+    s += '<rect x="' + (cx - 18) + '" y="' + (up ? mid - h : mid) + '" width="36" height="' + h + '" rx="4" fill="' + (up ? '#2BC47E' : '#FF6B7D') + '"' + pchBar('g' + i + (up ? 'u' : 'd'), mid, i * 8, !up) + '/>' + pchFig(cx, up ? mid - h - 4 : mid + h + 12, q.growth + '%', 11, 'gv' + i, q.growth, 'p1', mid, i * 8);
   });
   return pchSvg(W, H, s, 'Growth in sales by quarter');
 }
 function pchTableHtml(Q){
-  var line = function(name, q, tag){ return '<tr><td>' + tag + esc(name) + (tag ? '</b>' : '') + '</td>' + (q ? '<td class="num">' + esc(fmtMoney(q.rev)) + '</td><td class="num">' + esc(fmtMoney(q.cost)) + '</td><td class="num">' + esc(fmtMoney(q.net)) + '</td><td class="num">' + (q.growth == null ? '' : q.growth + '%') + '</td>' : '<td></td><td></td><td></td><td></td>') + '</tr>'; };
+  var line = function(name, q, tag){ return '<tr><td>' + tag + esc(name) + (tag ? '</b>' : '') + '</td>' + (q ? '<td class="num">' + pchNum('t:' + name + ':rev', q.rev) + '</td><td class="num">' + pchNum('t:' + name + ':cost', q.cost) + '</td><td class="num">' + pchNum('t:' + name + ':net', q.net) + '</td><td class="num">' + (q.growth == null ? '' : q.growth + '%') + '</td>' : '<td></td><td></td><td></td><td></td>') + '</tr>'; };
   var sum = function(k){ return dpNum(Q.q.reduce(function(a, q){ return a + q[k]; }, 0)); };
   return '<div class="pchart-tbl"><table><tr><th>' + esc(tr('Quarter')) + '</th><th>' + esc(tr('Sales')) + '</th><th>' + esc(tr('Costs')) + '</th><th>' + esc(tr('Net profit')) + '</th><th>' + esc(tr('Growth')) + '</th></tr>' +
     Q.q.map(function(q){ return line(q.name, q.started ? q : null, ''); }).join('') +
@@ -76,15 +82,18 @@ function pchPieHtml(cats){
   var list = Object.keys(cats).map(function(c){ return [c, cats[c]]; }).filter(function(x){ return x[1] > 0; }).sort(function(a, b){ return b[1] - a[1]; });
   if(!list.length) return pchNone('No expenses recorded for these dates.');
   if(list.length > 6) list = list.slice(0, 5).concat([['Everything else', list.slice(5).reduce(function(a, x){ return a + x[1]; }, 0)]]);
-  var total = list.reduce(function(a, x){ return a + x[1]; }, 0), at = -Math.PI / 2, s = '', leg = '';
+  var total = list.reduce(function(a, x){ return a + x[1]; }, 0), at = -Math.PI / 2, s = '', leg = '', top_ = '', show = ' data-lcf="' + PCH_K + 'pie:0" data-d="800"';
   list.forEach(function(x, i){
     var part = x[1] / total, to = at + part * Math.PI * 2, P = function(a){ return (75 + 70 * Math.cos(a)).toFixed(2) + ' ' + (75 + 70 * Math.sin(a)).toFixed(2); };
-    s += part > 0.999 ? '<circle cx="75" cy="75" r="70" fill="' + PCH_COL[i] + '"/>' : '<path d="M75 75L' + P(at) + 'A70 70 0 ' + (part > 0.5 ? 1 : 0) + ' 1 ' + P(to) + 'Z" fill="' + PCH_COL[i] + '" stroke="#05291F" stroke-width="1.5"/>';
-    if(part >= 0.08) s += pchText(75 + 44 * Math.cos((at + to) / 2), 79 + 44 * Math.sin((at + to) / 2), Math.round(part * 100) + '%', 12, '#06251B');
-    leg += '<span><i style="background:' + PCH_COL[i] + '"></i>' + esc(tr(x[0])) + ' · <b>' + esc(fmtMoney(x[1])) + '</b> · ' + Math.round(part * 100) + '%</span>';
+    // a slice is a very thick ring part, so the engine can open it like the payment ring
+    var len = part * 100, off = 25 - (at + Math.PI / 2) / (Math.PI * 2) * 100;
+    s += '<circle cx="75" cy="75" r="35" pathLength="100" fill="none" stroke-width="70" stroke="' + PCH_COL[i] + '" stroke-dasharray="' + len.toFixed(2) + ' ' + (100 - len).toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '" data-lca="' + PCH_K + 'pie:' + i + '" data-len="' + len.toFixed(4) + '" data-off="' + off.toFixed(4) + '"/>';
+    if(part <= 0.999) top_ += '<path d="M75 75L' + P(at) + '" stroke="#05291F" stroke-width="1.5"' + show + '/>';
+    if(part >= 0.08) top_ += '<g' + show + '>' + pchText(75 + 44 * Math.cos((at + to) / 2), 79 + 44 * Math.sin((at + to) / 2), Math.round(part * 100) + '%', 12, '#06251B') + '</g>';
+    leg += '<span><i style="background:' + PCH_COL[i] + '"></i>' + esc(tr(x[0])) + ' · <b>' + pchNum('piev' + i, x[1]) + '</b> · ' + Math.round(part * 100) + '%</span>';
     at = to;
   });
-  return '<div class="pchart-row">' + pchSvg(150, 150, s, 'Expenses by category') + '<div class="pchart-leg">' + leg + '</div></div>';
+  return '<div class="pchart-row">' + pchSvg(150, 150, s + top_, 'Expenses by category') + '<div class="pchart-leg">' + leg + '</div></div>';
 }
 /* the last n months, oldest first */
 function pchMonths(n, now){
@@ -105,7 +114,7 @@ function pchAreaHtml(months){
   keys.forEach(function(k){
     var low = base.slice(); base = base.map(function(b, i){ return b + val(months[i], k[0]); });
     var d = base.map(function(v, i){ return X(i).toFixed(1) + ',' + Y(v).toFixed(1); }).concat(low.map(function(v, i){ return X(i).toFixed(1) + ',' + Y(v).toFixed(1); }).reverse());
-    s += '<polygon points="' + d.join(' ') + '" fill="' + k[2] + '" opacity=".9"/>';
+    s += '<polygon points="' + d.join(' ') + '" fill="' + k[2] + '" opacity=".9"' + pchMove('area:' + k[0], 'points', d.map(function(q){ return q.split(',')[0] + ',' + Y(0).toFixed(1); }).join(' '), 0) + '/>';
   });
   months.forEach(function(m, i){ if((n - 1 - i) % 2 === 0) s += pchText(X(i), H - 5, m.label, 10); });
   return pchSvg(W, H, s, 'Sales by payment method') + '<div class="pchart-leg">' + keys.map(function(k){ return '<span><i style="background:' + k[2] + '"></i>' + esc(tr(k[1])) + '</span>'; }).join('') + '</div>';
@@ -119,25 +128,25 @@ function pchRiseHtml(months){
   s += '<line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" stroke="rgba(160,255,225,.5)"/>';
   months.forEach(function(m, i){
     var cx = W / 12 + W / 6 * i, v = Math.max(0, m.f.revenue), h = v / max * 112, y = base - h, up = i > 0 && v > Math.max(0, months[i - 1].f.revenue);
-    if(v > 0) s += up ? '<path d="M' + (cx - 11) + ' ' + base + 'V' + (y + 12) + 'H' + (cx - 18) + 'L' + cx + ' ' + (y - 4) + 'L' + (cx + 18) + ' ' + (y + 12) + 'H' + (cx + 11) + 'V' + base + 'Z" fill="#7CF0C4" fill-opacity=".55" stroke="#9FFFE0"/>'
-      : '<rect x="' + (cx - 14) + '" y="' + y + '" width="28" height="' + h + '" fill="#7CF0C4" fill-opacity=".55" stroke="#9FFFE0"/>';
-    if(v > 0) s += pchText(cx, y - 9, sdFxShort(v), 10, '#FFFFFF');
+    if(v > 0) s += up ? '<path d="M' + (cx - 11) + ' ' + base + 'V' + (y + 12) + 'H' + (cx - 18) + 'L' + cx + ' ' + (y - 4) + 'L' + (cx + 18) + ' ' + (y + 12) + 'H' + (cx + 11) + 'V' + base + 'Z" fill="#7CF0C4" fill-opacity=".55" stroke="#9FFFE0"' + pchMove('up' + i, 'd', 'M' + (cx - 11) + ' ' + base + 'V' + base + 'H' + (cx - 18) + 'L' + cx + ' ' + base + 'L' + (cx + 18) + ' ' + base + 'H' + (cx + 11) + 'V' + base + 'Z', i * 6) + '/>'
+      : '<rect x="' + (cx - 14) + '" y="' + y + '" width="28" height="' + h + '" fill="#7CF0C4" fill-opacity=".55" stroke="#9FFFE0"' + pchBar('m' + i, base, i * 6) + '/>';
+    if(v > 0) s += pchFig(cx, y - 9, sdFxShort(v), 10, 'mv' + i, v, 's', base, i * 6);
     pts.push(cx + ',' + (y + Math.min(16, h / 2)));
     s += pchText(cx, H - 6, m.label, 11);
   });
-  s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#F6D58A" stroke-width="2.5" stroke-linejoin="round"/>';
+  s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#F6D58A" stroke-width="2.5" stroke-linejoin="round"' + pchMove('rise', 'points', pts.map(function(q){ return q.split(',')[0] + ',' + base; }).join(' '), 12) + '/>';
   return pchSvg(W, H, s, 'Sales over six months');
 }
 /* every graph together; cats and range come from the page that shows them */
-function pchAllHtml(cats, range){
-  pchStyle();
+function pchAllHtml(cats, range, key){
+  pchStyle(); PCH_K = key || 'r:';
   var Q = pchQuarters(), year = String(Q.year), months = pchMonths(12);
-  return pchCard('Sales and net profit by quarter', year, pchTrendSvg(Q)) +
+  return '<div class="pchart-all">' + pchCard('Sales and net profit by quarter', year, pchTrendSvg(Q)) +
     pchCard('Quarterly growth', tr('Sales against the quarter before'), pchGrowthSvg(Q)) +
     pchCard('Expenses breakdown', range, pchPieHtml(cats)) +
     pchCard('Sales by payment method', tr('Last 12 months'), pchAreaHtml(months)) +
     pchCard('Sales growth', tr('Last 6 months'), pchRiseHtml(months.slice(-6))) +
-    pchCard('Year at a glance', year, pchTableHtml(Q));
+    pchCard('Year at a glance', year, pchTableHtml(Q)) + '</div>';
 }
 function pchReportsHtml(){
   if(!dpCanFin()) return '';

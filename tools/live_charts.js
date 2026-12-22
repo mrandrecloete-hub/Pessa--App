@@ -57,49 +57,64 @@ function lcTick(now){
 function lcFmt(v, f){
   if(f === 'm') return fmtMoney(v);
   if(f === 'p') return Math.round(v) + '%';
+  if(f === 's') return (v < 0 ? '-' : '') + sdFxShort(Math.abs(v));
   if(f === 'p1') return (Math.round(v * 10) / 10) + '%';
   return String(Math.round(v));
 }
 function lcNum(el, a){ var v = parseFloat(el.getAttribute(a)); return isFinite(v) ? v : 0; }
+/* the moving parts of a page. A report graph runs by itself when it comes into view (lcFind), so a whole page leaves those out */
+function lcParts(root, sel){
+  var own = root.classList && root.classList.contains('pchart');
+  return Array.prototype.filter.call(root.querySelectorAll(sel), function(e){ return own || !e.closest('.pchart'); });
+}
 function lcRun(root){
   if(!root) return;
   lcStyle();
   var anim = lcMotion();
   // points that show as a line reaches them: only when that line is drawn in for the first time (keyed like the reveal)
-  root.querySelectorAll('[data-lcf]').forEach(function(el){
+  lcParts(root, '[data-lcf]').forEach(function(el){
     if(!anim || lcHas(el.getAttribute('data-lcf'))) return;
     lcAdd(380, lcNum(el, 'data-d'), function(e){ el.style.opacity = e >= 1 ? '' : String(e); });
   });
   // a line drawn in from left to right when it first appears (a clip rectangle that widens)
-  root.querySelectorAll('[data-lcr]').forEach(function(el){
+  lcParts(root, '[data-lcr]').forEach(function(el){
     var k = el.getAttribute('data-lcr'), w = lcNum(el, 'data-w'), had = lcHas(k);
     LC.prev[k] = 1;
     if(!anim || had) return;
     lcAdd(1000, lcNum(el, 'data-d'), function(e){ el.setAttribute('width', (w * e).toFixed(2)); });
   });
   // counting figures: from the figure shown before (or nothing, the first time) to the real figure, ending on the page's own text
-  root.querySelectorAll('[data-lcn]').forEach(function(el){
+  lcParts(root, '[data-lcn]').forEach(function(el){
     var k = el.getAttribute('data-lcn'), to = lcNum(el, 'data-v'), f = el.getAttribute('data-f') || 'i', had = lcHas(k), from = had ? LC.prev[k] : 0, txt = el.textContent;
     LC.prev[k] = to;
     if(!anim || Math.abs(from - to) < 0.005) return;
     lcAdd(had ? 650 : 900, 0, function(e){ el.textContent = e >= 1 ? txt : lcFmt(from + (to - from) * e, f); });
   });
   // bars that grow up from the bottom line
-  root.querySelectorAll('[data-lcb]').forEach(function(el){
+  lcParts(root, '[data-lcb]').forEach(function(el){
     var k = el.getAttribute('data-lcb'), base = lcNum(el, 'data-base'), h = lcNum(el, 'height'), had = lcHas(k), from = had ? LC.prev[k] : 0;
     LC.prev[k] = h;
     if(!anim || Math.abs(from - h) < 0.01) return;
-    lcAdd(had ? 650 : 750, had ? 0 : lcNum(el, 'data-i') * 16, function(e){ var v = from + (h - from) * e; el.setAttribute('height', v.toFixed(2)); el.setAttribute('y', (base - v).toFixed(2)); });
+    lcAdd(had ? 650 : 750, had ? 0 : lcNum(el, 'data-i') * 16, function(e){ var v = from + (h - from) * e; el.setAttribute('height', v.toFixed(2)); el.setAttribute('y', (el.hasAttribute('data-dn') ? base : base - v).toFixed(2)); });
+  });
+  // any shape that moves to its new place: the attribute named in data-a goes from the picture shown before (or from data-z, the flat start) to this one
+  lcParts(root, '[data-lcm]').forEach(function(el){
+    var k = el.getAttribute('data-lcm'), a = el.getAttribute('data-a'), to = el.getAttribute(a) || '', had = lcHas(k), from = had ? LC.prev[k] : el.getAttribute('data-z');
+    LC.prev[k] = to;
+    if(!anim || from == null || from === to) return;
+    var re = /-?\d+(?:\.\d+)?/g, x = String(from).match(re) || [], y = to.match(re) || [];
+    if(x.length !== y.length) return;
+    lcAdd(had ? 650 : 900, had ? 0 : lcNum(el, 'data-i') * 16, function(e){ var i = 0; el.setAttribute(a, e >= 1 ? to : to.replace(re, function(){ var v = +x[i] + (+y[i] - +x[i]) * e; i++; return v.toFixed(2); })); });
   });
   // bars that widen (risk bars, top sellers, progress)
-  root.querySelectorAll('[data-lcw]').forEach(function(el){
+  lcParts(root, '[data-lcw]').forEach(function(el){
     var k = el.getAttribute('data-lcw'), to = lcNum(el, 'data-v'), had = lcHas(k), from = had ? LC.prev[k] : 0;
     LC.prev[k] = to;
     if(!anim || Math.abs(from - to) < 0.05) return;
     lcAdd(had ? 650 : 900, 0, function(e){ el.style.width = (from + (to - from) * e).toFixed(2) + '%'; });
   });
   // doughnut arcs: each part grows from the top of the ring or slides to its new share
-  root.querySelectorAll('[data-lca]').forEach(function(el){
+  lcParts(root, '[data-lca]').forEach(function(el){
     var k = el.getAttribute('data-lca'), len = lcNum(el, 'data-len'), off = lcNum(el, 'data-off'), had = lcHas(k), p = had ? LC.prev[k] : { l:0, o:25 };
     LC.prev[k] = { l:len, o:off };
     if(!anim || (Math.abs(p.l - len) < 0.01 && Math.abs(p.o - off) < 0.01)) return;
@@ -109,14 +124,14 @@ function lcRun(root){
     });
   });
   // a conic ring (the Finance margin)
-  root.querySelectorAll('[data-lcc]').forEach(function(el){
+  lcParts(root, '[data-lcc]').forEach(function(el){
     var k = el.getAttribute('data-lcc'), to = lcNum(el, 'data-v'), had = lcHas(k), from = had ? LC.prev[k] : 0;
     LC.prev[k] = to;
     if(!anim || Math.abs(from - to) < 0.05) return;
     lcAdd(900, 0, function(e){ el.style.background = 'conic-gradient(#3BF0B0 ' + (from + (to - from) * e).toFixed(2) + '%,rgba(255,255,255,.18) 0)'; });
   });
   // a line that moves its points to the new figures (the sales trend line)
-  root.querySelectorAll('[data-lcp]').forEach(function(el){
+  lcParts(root, '[data-lcp]').forEach(function(el){
     var k = el.getAttribute('data-lcp'), pts = String(el.getAttribute('data-pts') || '').split(' ').map(function(s){ var a = s.split(','); return [+a[0], +a[1]]; }), had = lcHas(k), old = had ? LC.prev[k] : null;
     LC.prev[k] = pts;
     if(!anim || !old || old.length !== pts.length) return;
@@ -124,7 +139,7 @@ function lcRun(root){
     lcAdd(650, 0, function(e){ el.setAttribute('d', 'M' + pts.map(function(q, i){ return q[0].toFixed(2) + ',' + (old[i][1] + (q[1] - old[i][1]) * e).toFixed(2); }).join(' L')); });
   });
   // a short highlight on today's bar when today's takings go up (one gentle pulse, never a repeating flash)
-  root.querySelectorAll('[data-lcx]').forEach(function(el){
+  lcParts(root, '[data-lcx]').forEach(function(el){
     var k = el.getAttribute('data-lcx'), v = lcNum(el, 'data-v'), had = lcHas(k), from = had ? LC.prev[k] : null;
     LC.prev[k] = v;
     if(!anim || from == null || v <= from + 0.004) return;
@@ -249,11 +264,12 @@ function lcFinLive(){
   var cf = sh.querySelector('#fdCashFlow'), card = cf && cf.closest('.fx-card');
   if(card){ card.outerHTML = P.m; var nb = sh.querySelector('#fdCashFlow'); if(nb) nb.addEventListener('click', function(){ closeModal(); openCashFlowSheet(); }); }
   var a = sh.querySelector('#fxAct'); if(a) a.innerHTML = P.a;
+  var pc = sh.querySelector('.pchart-all'), dp = dpPeriod(); if(pc) pc.outerHTML = pchAllHtml(dpFinSummary(dp.from, dp.to).cats, dp.from + ' ' + tr('to') + ' ' + dp.to, 'f:p:');
   lcRun(sh);
 }
 /* runs after every redraw of the page */
 function lcAfterRender(){
-  if(State.tab !== LC.tab){ lcForget('d:'); LC.tab = State.tab; }   // coming back to the dashboard grows it in again
+  if(State.tab !== LC.tab){ lcForget('d:'); lcForget('r:'); lcForget('x:' + State.tab + ':'); LC.tab = State.tab; }   // coming back to the dashboard grows it in again
   if(State.tab === 'dashboard'){
     var c = document.getElementById('content');
     if(c && c.querySelector('[data-lcn]')){ lcRun(c); lcDashWire(c); }
@@ -263,7 +279,7 @@ function lcAfterRender(){
 /* the switch, in Text size and contrast (it only changes this device) */
 function lcSwitchHtml(){
   var red = lcReduced(), on = lcMotion() || (!red && lcPref() !== 'off');
-  return '<label style="display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-weight:600;"><input type="checkbox" id="uiLc" ' + (on ? 'checked' : '') + (red ? ' disabled' : '') + ' style="width:20px;height:20px;"> ' + tr('Moving charts on the dashboard and Finance page') + '</label>' +
+  return '<label style="display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-weight:600;"><input type="checkbox" id="uiLc" ' + (on ? 'checked' : '') + (red ? ' disabled' : '') + ' style="width:20px;height:20px;"> ' + tr('Moving charts on every page') + '</label>' +
     '<div style="font-size:12px;color:var(--text-muted);margin:0 0 12px 30px;line-height:1.5;">' + tr(red ? 'This device asks for less motion, so the charts stay still.' : 'Charts grow in and move to the new figures after each sale, payment or stock change. Switch this off on a slow computer.') + '</div>';
 }
 function lcSwitchWire(ov){
@@ -286,7 +302,8 @@ sdFxWire = (function(orig){ return function(ov){
 function lcAmbient(){
   try{
     if(!lcMotion() || document.hidden) return;
-    var sh = document.querySelector('.overlay .sheet'); if(!sh) return;
+    var sh = document.querySelector('.overlay .sheet') || document.getElementById('content'); if(!sh) return;
+    lcWave(sh);
     sh.querySelectorAll('[data-lcr]').forEach(function(el, i){
       var w = lcNum(el, 'data-w'); if(!w) return;
       lcAdd(1500, i * 90, function(e){ el.setAttribute('width', (w * e).toFixed(2)); });
@@ -302,3 +319,56 @@ function lcAmbient(){
   }catch(e){}
 }
 setInterval(lcAmbient, 7000);
+
+/* ---- every graph on every page (owner, 2026-12-22: "make sure all graphs are alive") ----
+   Graphs are found by themselves when a page or sheet is drawn, so a new page needs nothing extra: report graphs (.pchart) and any bar
+   in LC_AUTO that has its length as a percentage in its style. A graph lower down the page waits and grows in when it is scrolled to.
+   A page that redraws with new records moves from the old figure to the new one. Same gates as the rest (lcMotion). */
+var LC_AUTO = '.lc-auto,.rc-bar>b,.gbar>i,.me-week>i,.bfill,.rf-bar>i,.pos-bar>i,.lesson-progressbar>.fill,.lc-cols>div';
+var lcEye = null;
+function lcBarRun(el, k){
+  var side = /(^|;)\s*height:\s*[\d.]+%/.test(el.getAttribute('style') || '') && !/(^|;)\s*width:/.test(el.getAttribute('style') || '') ? 'height' : 'width';
+  var to = parseFloat(el.style[side]), had = lcHas(k), from = had ? LC.prev[k] : 0;
+  if(!isFinite(to)) return;
+  LC.prev[k] = to;
+  if(Math.abs(from - to) < 0.05) return;
+  lcAdd(had ? 650 : 900, had ? 0 : (el._lcI || 0) * 18, function(e){ el.style[side] = (e >= 1 ? to : from + (to - from) * e) + '%'; });
+}
+function lcSeen(el){ var r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < (window.innerHeight || 0) && r.right > 0; }
+function lcGo(el){ try{ if(el._lcKey) lcBarRun(el, el._lcKey); else lcRun(el); }catch(e){} }
+function lcFind(host){
+  var list = [], sheet = host.id === 'modalRoot' ? host.querySelector('.sheet') : null, head = sheet && sheet.querySelector('h2');
+  if(host.id === 'modalRoot' && !sheet){ lcForget('x:s:'); return; }
+  var base = 'x:' + (sheet ? 's:' + (head ? head.textContent : '') : State.tab) + ':';
+  host.querySelectorAll('.pchart').forEach(function(el){ if(!el._lcOn){ el._lcOn = 1; list.push(el); } });
+  host.querySelectorAll(LC_AUTO).forEach(function(el, i){
+    if(el._lcOn || el.hasAttribute('data-lcw')) return;
+    el._lcOn = 1; el._lcKey = base + i; el._lcI = el.parentElement ? Math.min(30, Array.prototype.indexOf.call(el.parentElement.children, el)) : 0; list.push(el);
+  });
+  if(!list.length) return;
+  if(!lcMotion()){ return; }
+  list.forEach(function(el){
+    if(lcSeen(el) || !window.IntersectionObserver){ lcGo(el); return; }
+    if(!lcEye) lcEye = new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting){ lcEye.unobserve(x.target); lcGo(x.target); } }); });
+    lcEye.observe(el);
+  });
+}
+/* the graphs in view shimmer from left to right: only the brightness moves, so no figure or bar ever shows a wrong amount */
+function lcWave(root){
+  var n = 0;
+  root.querySelectorAll('.pchart svg [data-lcb],.pchart svg [data-lcm]:not(text),.pchart svg [data-lca],[data-lcb],[data-lca],' + LC_AUTO).forEach(function(el){
+    if(n >= 60 || !lcSeen(el)) return;
+    var i = n++;
+    lcAdd(900, i * 45, function(e){ el.style.filter = e >= 1 || e <= 0 ? '' : 'brightness(' + (1 + 0.16 * Math.sin(Math.PI * e)).toFixed(3) + ')'; });
+  });
+}
+['content', 'modalRoot'].forEach(function(id){
+  var host = document.getElementById(id); if(!host || !window.MutationObserver) return;
+  new MutationObserver(function(ms){
+    for(var i = 0; i < ms.length; i++){
+      var m = ms[i], a = m.addedNodes, any = id === 'modalRoot' && m.target === host;
+      for(var j = 0; j < a.length && !any; j++) any = a[j].nodeType === 1;
+      if(any){ try{ lcFind(host); }catch(e){} return; }
+    }
+  }).observe(host, { childList:true, subtree:true });
+});
