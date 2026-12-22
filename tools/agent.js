@@ -634,7 +634,7 @@ function agDockSay(text){
   if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text)){
     agDock('Let me think about that.'); openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
   }
-  agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null);
+  agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null, r.next ? [r.next.label] : null, r.next ? function(){ agDockSay(r.next.say); } : null);
   if(r.confirm) return;
   if(r.run) agWatchShow(r.run); else if(r.page && r.open !== false) handleDrawerAction(r.page); else if(r.go) openSmartSection(r.go);
 }
@@ -1616,6 +1616,7 @@ function openAgentSheet(){
       (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') +
       (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') +
       '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
+      '<div style="margin-top:6px;"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agLead" type="checkbox"' + (ldOn() ? ' checked' : '') + '> ' + tr('Blaze tells me when something needs me') + '</label></div>' +
     '<div class="ag-hist" id="agHist" hidden></div>' +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
     docChoiceHtml(DOC_QUICK) +
@@ -1688,7 +1689,7 @@ function openAgentSheet(){
     var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
       (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
       (r.confirm ? '<button class="btn btn-primary" id="agYes" type="button">' + tr(r.confirmLabel || 'Confirm') + '</button><button class="btn btn-ghost" id="agNo" type="button">' + tr('Cancel') + '</button>' : '') +
-      ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + '</div>' + (r.choices ? docChoiceHtml(r.choices) : '') + '</div>';
+      ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + (r.next ? '<button class="btn btn-ghost" data-agnext type="button">' + esc(r.next.label) + '</button>' : '') + '</div>' + (r.choices ? docChoiceHtml(r.choices) : '') + '</div>';
     box.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div>' + agThinkHtml(true);
     seeTurn(box); busy(true);
     setTimeout(function(){ if(!box.isConnected){ busy(false); return; } paint(box, h, r, q); }, 750);
@@ -1718,6 +1719,7 @@ function openAgentSheet(){
     });
     if(n) n.addEventListener('click', function(){ after(tr('Cancelled. Nothing was changed.')); });
     if(o) o.addEventListener('click', function(){ go(r); });
+    var nx = box.querySelector('[data-agnext]'); if(nx) nx.addEventListener('click', function(){ nx.remove(); ask(r.next.say); });
     if(r.open){ setTimeout(function(){ go(r); }, 350); }
     seeTurn(box);
     agSpeakAfter(r.text);
@@ -1758,6 +1760,8 @@ function openAgentSheet(){
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
       var at = bzcAdd(t, a.picOnly ? tr('Pictures from the web.') : a.text, lines.concat((a.pending || []).map(function(pd){ return pd.label + ' (' + tr('needed a Confirm tap') + ')'; }))); chatTitle();
       agentWireActs(box, a, at);
+      var nx = !a.open && !(a.pending || []).length && !a.images && typeof ldNext === 'function' ? ldNext(t, a.used) : null, nb = nx && box.querySelector('.ag-msg:last-child');
+      if(nb){ var nr = document.createElement('div'); nr.className = 'ag-btns'; nr.innerHTML = '<button class="btn btn-ghost" data-agnext type="button">' + esc(nx.label) + '</button>'; nb.appendChild(nr); nr.firstChild.addEventListener('click', function(){ nr.remove(); ask(nx.say); }); }
       if(a.images && a.images.length){      // small pictures from the web, each opens the page it came from
         var row = document.createElement('div'); row.className = 'ag-pics';
         a.images.forEach(function(im){ var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = im.title || ''; var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); row.appendChild(l); });
@@ -1827,6 +1831,7 @@ function openAgentSheet(){
   var ito = ov.querySelector('#agIntro'); if(ito) ito.addEventListener('change', function(){ try{ if(ito.checked) localStorage.removeItem('pesa_intro_off'); else localStorage.setItem('pesa_intro_off', '1'); }catch(e){} toast(tr(ito.checked ? 'The welcome intro will play before sign in.' : 'The welcome intro is off.')); });
   var elc = ov.querySelector('#agEl'); if(elc) elc.addEventListener('change', function(){ try{ if(elc.checked) localStorage.setItem('pesa_eleven_v1', '1'); else localStorage.removeItem('pesa_eleven_v1'); }catch(e){} _bv.down = 0; _bv.told = false; });
   var wt = ov.querySelector('#agWatch'); if(wt) wt.addEventListener('change', function(){ aiSave({ watch:wt.checked }); toast(tr(wt.checked ? 'Blaze will show what it is doing on the screen.' : 'Blaze will work quietly.')); });
+  var ldc = ov.querySelector('#agLead'); if(ldc) ldc.addEventListener('change', function(){ ldSet(ldc.checked); toast(tr(ldc.checked ? 'Blaze will tell you when something needs you, never during a sale.' : 'Blaze will wait until you ask.')); });
   var spk = ov.querySelector('#agSpeak'); if(spk) spk.addEventListener('change', function(){ aiSave({ speak:spk.checked }); if(!spk.checked) agSpeakStop(); else agSpeak(tr('Blaze will read answers aloud.')); });
   ov.querySelector('#agClose').addEventListener('click', agSpeakStop);
   ov.querySelectorAll('[data-ag-t]').forEach(function(b){ b.addEventListener('click', function(){ ask(AGENT_TILES[+b.getAttribute('data-ag-t')][2]); }); });

@@ -42,6 +42,33 @@ var BLAZE_TOOL_WORDS = [
   [/\b(csv|file|spreadsheet|attached|attachment|column|columns)\b/, ['analyze_csv']],
   [/\b(unusual|odd|strange|spike|spikes|dip|abnormal)\b/, ['unusual_days','alerts_and_notes']],
   [/\b(staff|cashier|cashiers|employee|employees|who sold)\b/, ['sales_by_staff']],
+  /* everyday English, short forms and Afrikaans: without these Blaze was never offered the tool he needed (10 of 12 misses in the test of 2026-12-22) */
+  [/\b(summary|opsomming|omset|verkope|verkoop|vandag|gister|hierdie (week|maand)|laas (week|maand))\b/, ['shop_summary','sales_by_period','compare_periods']],
+  [/\b(costs|koste|kostes|uitgawes?|uitgegee|spandeer)\b/, ['expenses_summary','profit_and_loss']],
+  [/\b(wins|verlies)\b/, ['profit_and_loss']],
+  [/\b(voorraad|produkte?|pryse?|laag|uitverkoop|need to buy|must (i|we) (buy|order)|should (i|we) (buy|order)|need to order|restock|moet ek (koop|bestel))\b/, ['low_stock','out_of_stock','find_product']],
+  [/\b(not selling|slow movers?|slow moving|dead stock|verkoop nie)\b/, ['slow_movers','top_products']],
+  [/\b(skuld|klante?|debiteure)\b/, ['customers_owing','customer_history']],
+  [/\bwhat (did|has|have) [a-z' ]+ (buy|bought|take|taken)\b/, ['customer_history']],
+  [/\b(verskaffers?|reconcil\w*|recon|rekonsil\w*)\b/, ['reconciliation_status','supplier_balances','supplier_reconciliation']],
+  [/\b(kasregister|kas|kontant|laai)\b/, ['till_status','payment_methods']],
+  [/\b(receivables?|books? checked|books? balanced)\b/, ['customers_owing','reconciliation_status']],
+  [/\b(best ?sellers?|sells? (the )?(most|best)|verkoop die (beste|meeste))\b/, ['top_products']],
+  [/\b(people|customers|they) pa(y|id)\b|\bpaid by\b/, ['payment_methods']],
+  [/\b(werd|worth)\b/, ['stock_value','find_product']],
+  [/\b(sold out|run out|ran out|finished|klaar|op is)\b/, ['out_of_stock','low_stock']],
+  [/\b(not moving)\b/, ['slow_movers']],
+  [/\b(supl+iers?|suppl?ier'?s?)\b/, ['supplier_balances']],
+  [/\b(show|open|see|wys) [a-z' ]+ account\b|\b(has|have|did) [a-z' ]+ (bought|buy)\b|\blast (buy|bought)\b/, ['customer_history']],
+  [/\b(expences?|expenc\w*|opex|overheads?)\b/, ['expenses_summary']],
+  [/\bterugbetaling(s|e)?\b/, ['refunds_summary']],
+  [/\bbtw\b/, ['vat_summary']],
+  [/\b(make|made|making|lose|lost|losing) money\b/, ['profit_and_loss']],
+  [/\b(will|gaan) (i|we|ek|ons) (make|sell|maak|verkoop)\b|\b(next|coming) (week|month)\b|\bvolgende (week|maand)\b/, ['forecast']],
+  [/\b(better|worse|beter|slegter) (than|as|dan)\b/, ['compare_periods']],
+  [/\b(weird|unusually|vreemde?|snaaks\w*)\b/, ['unusual_days','alerts_and_notes']],
+  [/\b(problems?|probleme?|nagaan|must (i|we) (look at|check)|needs? (my )?attention)\b/, ['alerts_and_notes']],
+  [/\b(told you|did i tell you|tell you about|you know about|onthou)\b/, ['recall_memory','remember']],
   [/\b(calculate|total|percent|percentage|markup|plus|minus|times|divided)\b|\d\s*[-+*\/x%]\s*\d|\d\s*%/, ['calc']]
 ];
 /* Asking for something to be done (draft, send, record, add) gets the short list of action tools. Same rule as the server (ACT_INTENT_SRC in aihandler.mjs), copied here by tools/blaze_training/sync_tools.mjs. */
@@ -592,7 +619,7 @@ function blazeRun(question, gen, via, load, opts){
     var notes = [], odd = web ? [] : aiUnverifiedAmounts(text, known);
     if(odd.length) notes.push('Check these amounts yourself, they did not come from your records or the calculator: ' + odd.slice(0, 4).join(', ') + '.');
     try{ logAudit('ai', 'assistant', null, via === 'device' ? 'AI answer on this device by Blaze, tools ' + used.join(',') : 'AI answer by Blaze on the owner\'s own Blaze server, tools ' + used.join(',')); }catch(e){}
-    return { text:String(text).trim(), lines:[], notes:notes, trace:{ model:'blaze', where:via }, via:via, pending:acts.pending, open:acts.open || acts.show };
+    return { text:String(text).trim(), lines:[], notes:notes, trace:{ model:'blaze', where:via }, via:via, used:used, pending:acts.pending, open:acts.open || acts.show };
   }, function(e){ _ai.busy = false; _ai.ctl = null; if(ctl && ctl.signal.aborted && !(e && e.message === 'slow')){ var a = new Error('cancelled'); a.name = 'AbortError'; throw a; } throw e; });
 }
 function blazeDeviceAsk(question, opts){
