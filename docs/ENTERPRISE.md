@@ -41,6 +41,10 @@ With live pages (2026.10.205, setup in `docs/provisioning/SHOP.md`) Pesa hosts t
 
 The customer order page now gives every order a reference (`Ref: PS` and five letters or numbers), asks how the customer will pay (cash on collection or delivery, EFT or bank transfer, card when we meet) and shows the reference after the order is sent. The WhatsApp message has two new lines, `Ref:` and `Pay:`, which `shopParseOrder` reads. In Receive an order, four buttons open WhatsApp to the customer's number with a short message: order received, pay by EFT (asks them to use the reference as the payment reference and send proof), ready to collect, out for delivery (`shopStatusText`, `shopTellCustomer`). Nothing is stored on a server and nothing is charged online: the shop still confirms stock and price and charges in the normal Charge sheet. Spec: `shop_t`.
 
+## Delivery fees by area (2026.10.521)
+
+In Pesa Shop the owner types delivery fees once ("Katutura 30, Khomasdal 40"). They travel with the page note in the page's one `how` line (up to 200 letters, `shopHow`: note, then ` | Fees: Katutura 30; Khomasdal 40`), so the live page service needed no change. A customer who chooses Deliver picks an area, the fee is added to the total on screen and in the order message (`Area:` and `Delivery fee:` lines, `Total:` includes it). Receive an order shows the area and the fee and the customer messages use the total with delivery. The fee is not put in the cart: add it when you charge. Collection has no fee. Spec: `shop_t`.
+
 ## Split payments and discounts (2026.10.203)
 
 A sale can be paid in more than one way (`sale.payments`, parts of cash, card and wallet that add up to what was paid) and can carry a discount (a negative cart line, approved by a manager or the owner). The till, reports, the books, receipts and refunds follow each part. Specs: `split_t`, `disc_t`.

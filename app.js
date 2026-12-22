@@ -22060,7 +22060,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.520';
+var APP_VERSION = '2026.10.521';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22378,6 +22378,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.521', items:[
+    'Pesa Shop: delivery fees by area. Type your areas and fees once (for example Katutura 30, Khomasdal 40). A customer who chooses delivery picks their area, sees the fee added to their total, and the order message carries the area and fee. When you receive it, Pesa shows the fee so you add it when you charge.'
+  ] },
   { v:'2026.10.520', items:[
     'Pesa Shop: every order now has a reference number, the customer chooses how they will pay (cash, EFT or card when you meet), and sees the reference after sending. When you receive an order, four buttons send the customer a WhatsApp message: order received, pay by EFT, ready to collect, out for delivery.'
   ] },
@@ -32149,9 +32152,12 @@ function shopPageHtml(data, api){
     'function paintChips(){var h=\'<span class="chip\'+(cat?"":" on")+\'" data-c="">All</span>\';cats().forEach(function(c){h+=\'<span class="chip\'+(cat===c?" on":"")+\'" data-c="\'+esc(c)+\'">\'+esc(c)+"</span>"});$("chips").innerHTML=h;[].forEach.call($("chips").children,function(e){e.onclick=function(){cat=e.getAttribute("data-c");paintChips();paint()}})}' +
     'function paint(){var h="";D.rows.forEach(function(r,i){if(cat&&(r.c||"Other")!==cat)return;if(q&&r.n.toLowerCase().indexOf(q)<0)return;var n=cart[r.id]||0;h+=\'<div class="it\'+(r.s===0?" out":"")+\'"><div class="t"><b>\'+esc(r.n)+"</b><small>"+esc(r.c)+(r.s===1?" · running low":"")+(r.s===0?" · out of stock":"")+\'</small></div><div class="pr">\'+m(r.p)+"</div>"+(r.s===0?"":\'<div class="q"><button data-i="\'+i+\'" data-d="-1">&minus;</button><span>\'+n+\'</span><button data-i="\'+i+\'" data-d="1">+</button></div>\')+"</div>"});$("list").innerHTML=h||\'<p class="muted">Nothing found.</p>\';[].forEach.call($("list").querySelectorAll("button"),function(b){b.onclick=function(){var r=D.rows[b.getAttribute("data-i")],d=+b.getAttribute("data-d"),n=(cart[r.id]||0)+d;if(r.m!=null&&n>r.m){n=r.m}if(n<=0)delete cart[r.id];else cart[r.id]=n;paint();bar()}});bar()}' +
     'function tot(){var t=0,c=0;D.rows.forEach(function(r){var n=cart[r.id]||0;t+=n*r.p;c+=n});return{t:t,c:c}}function bar(){var x=tot();$("bar").style.display=x.c?"block":"none";$("bt").textContent="Review order ("+x.c+" items) · "+m(x.t)}' +
-    'function review(){var h="";D.rows.forEach(function(r){var n=cart[r.id]||0;if(n)h+=\'<div class="ln"><span>\'+n+" x "+esc(r.n)+"</span><span>"+m(n*r.p)+"</span></div>"});$("rv").innerHTML=h+\'<div class="ln"><b>Total</b><b>\'+m(tot().t)+"</b></div>";$("fm").style.display="";$("sh").style.display="block"}' +
-    'function ref(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r="PS";for(var i=0;i<5;i++)r+=a.charAt(Math.floor(Math.random()*a.length));return r}function done(rf){cart={};bar();paint();$("rv").innerHTML=\'<div class="ln"><b>Order sent</b></div><p>Your order reference is <b>\'+rf+\'</b>. Keep it. If WhatsApp did not open, go back and send the order again. The shop will reply on WhatsApp to confirm the price and stock.</p>\';$("fm").style.display="none"}function send(){var x=tot();if(!x.c)return;var nm=$("nm").value.trim(),ph=$("ph").value.trim();if(!nm||!ph){alert("Please enter your name and phone number.");return}var rf=ref(),L=["PESA ORDER","Shop: "+D.shop,"Name: "+nm,"Phone: "+ph,"Ref: "+rf,"Get it: "+$("hw").value,"Pay: "+$("pw").value,"Address or note: "+$("nt").value.trim(),"Items:"];D.rows.forEach(function(r){var n=cart[r.id]||0;if(n)L.push(n+" x "+r.n+" @ "+m(r.p)+" [#"+r.id+"]")});L.push("Total: "+m(x.t));window.open("https://wa.me/"+D.phone+"?text="+encodeURIComponent(L.join("\\n")),"_blank");done(rf)}' +
-    'function start(d){D=d;document.title=D.shop+" order page";$("sn").textContent=D.shop;$("in").textContent=D.intro||"Choose what you want, then send your order on WhatsApp.";$("se").oninput=function(){q=this.value.toLowerCase();paint()};$("bt").onclick=review;$("cl").onclick=function(){$("sh").style.display="none"};$("go").onclick=send;if(D.how)$("hn").textContent=D.how;$("app").style.display="block";paintChips();paint()}' +
+    'var F=[];function fee(){if(!F.length||$("hw").value!=="Deliver")return null;var a=F[$("ar").selectedIndex]||F[0];return a}' +
+    'function paintRv(){var h="";D.rows.forEach(function(r){var n=cart[r.id]||0;if(n)h+=\'<div class="ln"><span>\'+n+" x "+esc(r.n)+"</span><span>"+m(n*r.p)+"</span></div>"});var f=fee();if(f)h+=\'<div class="ln"><span>Delivery to \'+esc(f.a)+"</span><span>"+m(f.f)+"</span></div>";$("rv").innerHTML=h+\'<div class="ln"><b>Total</b><b>\'+m(tot().t+(f?f.f:0))+"</b></div>"}' +
+    'function showAr(){var on=F.length&&$("hw").value==="Deliver";$("arl").style.display=on?"block":"none";$("ar").style.display=on?"block":"none";paintRv()}' +
+    'function review(){showAr();$("fm").style.display="";$("sh").style.display="block"}' +
+    'function ref(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r="PS";for(var i=0;i<5;i++)r+=a.charAt(Math.floor(Math.random()*a.length));return r}function done(rf){cart={};bar();paint();$("rv").innerHTML=\'<div class="ln"><b>Order sent</b></div><p>Your order reference is <b>\'+rf+\'</b>. Keep it. If WhatsApp did not open, go back and send the order again. The shop will reply on WhatsApp to confirm the price and stock.</p>\';$("fm").style.display="none"}function send(){var x=tot();if(!x.c)return;var nm=$("nm").value.trim(),ph=$("ph").value.trim();if(!nm||!ph){alert("Please enter your name and phone number.");return}var rf=ref(),L=["PESA ORDER","Shop: "+D.shop,"Name: "+nm,"Phone: "+ph,"Ref: "+rf,"Get it: "+$("hw").value,"Pay: "+$("pw").value,"Address or note: "+$("nt").value.trim(),"Items:"];var f=fee();if(f)L.splice(7,0,"Area: "+f.a,"Delivery fee: "+m(f.f));D.rows.forEach(function(r){var n=cart[r.id]||0;if(n)L.push(n+" x "+r.n+" @ "+m(r.p)+" [#"+r.id+"]")});L.push("Total: "+m(x.t+(f?f.f:0)));window.open("https://wa.me/"+D.phone+"?text="+encodeURIComponent(L.join("\\n")),"_blank");done(rf)}' +
+    'function start(d){D=d;document.title=D.shop+" order page";$("sn").textContent=D.shop;$("in").textContent=D.intro||"Choose what you want, then send your order on WhatsApp.";$("se").oninput=function(){q=this.value.toLowerCase();paint()};$("bt").onclick=review;$("cl").onclick=function(){$("sh").style.display="none"};$("go").onclick=send;var hm=/\\s*\\|\\s*Fees:\\s*(.*)$/i.exec(D.how||""),note=hm?D.how.slice(0,hm.index):D.how||"";if(hm)hm[1].split(/[;,]/).forEach(function(t){var x=/^\\s*(.*?)\\s+N?\\$?\\s*(\\d+(?:[.]\\d+)?)\\s*$/.exec(t);if(x&&x[1])F.push({a:x[1].trim(),f:parseFloat(x[2])})});F.forEach(function(o){var e=document.createElement("option");e.textContent=o.a+" "+m(o.f);$("ar").appendChild(e)});$("hw").onchange=showAr;$("ar").onchange=paintRv;if(note)$("hn").textContent=note;$("app").style.display="block";paintChips();paint()}' +
     'function fail(t,u){$("sn").textContent=t;$("in").textContent=u||""}';
   if(data) js += ';start(JSON.parse($("d").textContent));';
   else js += ';(function(){var s=(new URLSearchParams(location.search).get("s")||"").toLowerCase();if(!s){fail("This page needs a shop name","Open the link the shop sent you.");return}$("sn").textContent="Loading";fetch(' + JSON.stringify(String(api || '')) + '+"?a=get&s="+encodeURIComponent(s)).then(function(r){return r.json().then(function(j){if(r.status===404)throw 404;if(!r.ok||!j||!j.rows)throw 1;return j},function(){throw 1})}).then(start,function(c){if(c===404)fail("This shop page was not found","There is no live page called "+s+". Check the link, or ask the shop to publish its page.");else fail("Could not load this shop page","Check your internet connection and try again.")})})();';
@@ -32160,7 +32166,7 @@ function shopPageHtml(data, api){
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' + title + '</title><style>' + css + '</style></head><body>' +
     '<header><h1 id="sn"></h1><p id="in"></p></header><div id="app"' + (data ? '' : ' style="display:none"') + '><div class="w"><input id="se" placeholder="Search" aria-label="Search"><div class="chips" id="chips"></div><div id="list"></div><p class="foot">Order page made with Pesa</p></div>' +
     '<div class="bar" id="bar" style="display:none"><button id="bt"></button></div>' +
-    '<div class="sheet" id="sh"><div><h2 style="margin:0 0 6px">Your order</h2><div id="rv"></div><div id="fm"><label>Your name</label><input id="nm" autocomplete="name"><label>Your phone number</label><input id="ph" type="tel" autocomplete="tel"><label>Collect or delivery</label><select id="hw"><option>Collect</option><option>Deliver</option></select><p class="muted" id="hn"></p><label>How will you pay?</label><select id="pw"><option>Cash on collection or delivery</option><option>EFT or bank transfer</option><option>Card when we meet</option></select><label>Address or note</label><textarea id="nt" rows="2"></textarea><p class="muted">Your order opens in WhatsApp. The shop confirms the price and stock and tells you how to pay. You get an order reference to keep.</p><button class="go" id="go" type="button">Send order on WhatsApp</button></div><p style="text-align:center"><a href="#" id="cl">Back to the list</a></p></div></div></div>' +
+    '<div class="sheet" id="sh"><div><h2 style="margin:0 0 6px">Your order</h2><div id="rv"></div><div id="fm"><label>Your name</label><input id="nm" autocomplete="name"><label>Your phone number</label><input id="ph" type="tel" autocomplete="tel"><label>Collect or delivery</label><select id="hw"><option>Collect</option><option>Deliver</option></select><p class="muted" id="hn"></p><label id="arl" style="display:none">Delivery area</label><select id="ar" style="display:none"></select><label>How will you pay?</label><select id="pw"><option>Cash on collection or delivery</option><option>EFT or bank transfer</option><option>Card when we meet</option></select><label>Address or note</label><textarea id="nt" rows="2"></textarea><p class="muted">Your order opens in WhatsApp. The shop confirms the price and stock and tells you how to pay. You get an order reference to keep.</p><button class="go" id="go" type="button">Send order on WhatsApp</button></div><p style="text-align:center"><a href="#" id="cl">Back to the list</a></p></div></div></div>' +
     json + '<script>' + js + '<\/script></body></html>';
 }
 /*SHOPPAGE:END*/
@@ -32491,15 +32497,17 @@ function entToggleBreak(u){
  * the file or puts it on any web hosting. Prices are always read from Pesa again when the order is received, never from the customer's message. */
 var SHOP_API = 'https://mvdkvakzrpowhxavuqcl.supabase.co/functions/v1/shop';   // the address of the Pesa shop function (supabase/functions/shop, see docs/provisioning/SHOP.md). Blank until it is deployed: live pages are then off and the buttons say so
 var SHOP_VIEWER = 'https://pesanamibia.abrdns.com/site/shop.html';   // the live page (site/shop.html), shown as ?s=<shop name>
-function shopCfg(){ var c = (State.settings && State.settings.pesaShop) || {}; return { phone:String(c.phone || ''), intro:String(c.intro || ''), how:String(c.how || ''), all:!!c.all, slug:String(c.slug || ''), token:String(c.token || ''), published:!!c.published, sig:String(c.sig || ''), at:String(c.at || '') }; }
+function shopCfg(){ var c = (State.settings && State.settings.pesaShop) || {}; return { phone:String(c.phone || ''), intro:String(c.intro || ''), how:String(c.how || ''), fees:String(c.fees || ''), all:!!c.all, slug:String(c.slug || ''), token:String(c.token || ''), published:!!c.published, sig:String(c.sig || ''), at:String(c.at || '') }; }
 function shopSave(patch){ btSave({ pesaShop:Object.assign({}, (State.settings && State.settings.pesaShop) || {}, patch) }); }
+/** The note and the delivery fees travel together in the page's one "how" line (up to 200 characters): the note, then " | Fees: Area 30; Area 40". */
+function shopHow(cfg){ var n = String(cfg.how || '').trim(), f = String(cfg.fees || '').trim(); return (n + (f ? (n ? ' | ' : '| ') + 'Fees: ' + f : '')).slice(0, 200); }
 function shopLink(slug){ return SHOP_VIEWER + '?s=' + encodeURIComponent(slug); }
 function shopSlugFrom(name){
   var s = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 38).replace(/-+$/g, '');
   return s.length >= 3 ? s : 'shop-' + Math.random().toString(36).slice(2, 7);
 }
 function shopNewToken(){ var a = new Uint8Array(32); (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
-function shopSig(cfg){ return sha256Pure(JSON.stringify([cfg.phone, cfg.intro, cfg.how, cfg.all, btShop(), shopRows(cfg.all)])); }
+function shopSig(cfg){ return sha256Pure(JSON.stringify([cfg.phone, cfg.intro, shopHow(cfg), cfg.all, btShop(), shopRows(cfg.all)])); }
 function shopErrorText(code){
   return tr(({ name_taken:'That shop name is already used by someone else. Choose another.', bad_name:'Use 3 to 40 letters, numbers and single dashes for the shop name in the address.', bad_phone:'Enter your WhatsApp number first.',
     bad_shop:'Your shop needs a name first.', bad_products:'There are no products to publish.', too_many_products:'Too many products for one page.', too_big:'The page is too big to publish.', too_fast:'You just published. Wait a few seconds and try again.',
@@ -32510,7 +32518,7 @@ function shopErrorText(code){
 function shopPublish(cfg, cb){
   if(!SHOP_API){ cb({ ok:false, error:'off' }); return; }
   var slug = cfg.slug || shopSlugFrom(btShop()), token = cfg.token || shopNewToken();
-  var body = { slug:slug, token:token, shop:btShop(), phone:cfg.phone, intro:cfg.intro, how:cfg.how, rows:shopRows(cfg.all), licence:(typeof _licInfo !== 'undefined' && _licInfo && _licInfo.payload) ? _licInfo.rawKey : '' };
+  var body = { slug:slug, token:token, shop:btShop(), phone:cfg.phone, intro:cfg.intro, how:shopHow(cfg), rows:shopRows(cfg.all), licence:(typeof _licInfo !== 'undefined' && _licInfo && _licInfo.payload) ? _licInfo.rawKey : '' };
   fetch(SHOP_API + '?a=publish', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(body) })
     .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j || {} }; }); })
     .then(function(x){
@@ -32558,17 +32566,19 @@ function shopTextList(cfg){
   return out.join('\n');
 }
 function shopBuildHtml(cfg){
-  return shopPageHtml({ shop:btShop(), phone:String(normalizeNamPhone(cfg.phone) || ''), intro:cfg.intro, how:cfg.how, rows:shopRows(cfg.all) }, null);
+  return shopPageHtml({ shop:btShop(), phone:String(normalizeNamPhone(cfg.phone) || ''), intro:cfg.intro, how:shopHow(cfg), rows:shopRows(cfg.all) }, null);
 }
 /** Reads an order message made by the page above. Prices in the message are ignored later, the shop's own price is used. */
 function shopParseOrder(text){
-  var t = String(text || ''), o = { name:'', phone:'', how:'', note:'', ref:'', pay:'', lines:[], total:null };
+  var t = String(text || ''), o = { name:'', phone:'', how:'', note:'', ref:'', pay:'', area:'', fee:0, lines:[], total:null };
   if(!/PESA ORDER/i.test(t)) return null;
   t.split(/\r?\n/).forEach(function(line){
     var m;
     if((m = /^\s*Name:\s*(.*)$/i.exec(line))) o.name = m[1].trim();
     else if((m = /^\s*Phone:\s*(.*)$/i.exec(line))) o.phone = m[1].trim();
     else if((m = /^\s*Get it:\s*(.*)$/i.exec(line))) o.how = m[1].trim();
+    else if((m = /^\s*Area:\s*(.*)$/i.exec(line))) o.area = m[1].trim().slice(0, 60);
+    else if((m = /^\s*Delivery fee:\s*N?\$?\s*([\d.,]+)/i.exec(line))) o.fee = parseFloat(m[1].replace(',', '.'));
     else if((m = /^\s*Ref:\s*([A-Za-z0-9-]{3,16})\s*$/i.exec(line))) o.ref = m[1].toUpperCase();
     else if((m = /^\s*Pay:\s*(.*)$/i.exec(line))) o.pay = m[1].trim().slice(0, 60);
     else if((m = /^\s*Address or note:\s*(.*)$/i.exec(line))) o.note = m[1].trim();
@@ -32658,6 +32668,7 @@ function openShopSheet(){
     '<div class="field"><label>' + tr('Your WhatsApp number for orders') + '</label><input id="psPhone" type="tel" placeholder="081 234 5678" value="' + esc(c.phone) + '"></div>' +
     '<div class="field"><label>' + tr('Welcome line (optional)') + '</label><input id="psIntro" placeholder="' + esc(tr('Fresh stock every day')) + '" value="' + esc(c.intro) + '"></div>' +
     '<div class="field"><label>' + tr('Collection or delivery note (optional)') + '</label><input id="psHow" placeholder="' + esc(tr('Collect in store or delivery in town')) + '" value="' + esc(c.how) + '"></div>' +
+    '<div class="field"><label>' + tr('Delivery fees by area (optional)') + '</label><input id="psFees" placeholder="' + esc('Katutura 30, Khomasdal 40') + '" value="' + esc(c.fees) + '"><div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">' + tr('Area name then the fee in N$, separated by commas. Customers who choose delivery pick their area and the fee is added to their total. The note and the fees together can be up to 200 letters.') + '</div></div>' +
     '<div class="field"><label><input type="checkbox" id="psAll" style="width:auto;margin-right:8px;"' + (c.all ? ' checked' : '') + '>' + tr('Also list items that are out of stock') + '</label></div>' +
     (rows.length ? '<div class="banner" style="display:block;">' + rows.length + ' ' + tr('products will be on the page. Only names, prices, categories and whether an item is in stock are published. Never your costs or customers.') + '</div>'
       : '<div class="banner" style="display:block;">' + ICONS.warn + ' <b>' + tr('There is nothing to list yet.') + '</b> ' + tr('A product is listed when it has a selling price and is in stock. Items that are out of stock are left out unless you tick the box above. Test products from the sample stock are never listed. Add your real products in Stock first, or add demo products below to try Pesa Shop.') + '</div>') + live +
@@ -32671,7 +32682,7 @@ function openShopSheet(){
     '<div class="actions"><button class="btn btn-primary btn-block" id="psRecv" type="button">' + tr('Receive an order') + '</button></div>' +
     '<div class="actions"><button class="btn btn-ghost" id="psClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
-  function save(){ var cfg = { phone:ov.querySelector('#psPhone').value.trim(), intro:ov.querySelector('#psIntro').value.trim(), how:ov.querySelector('#psHow').value.trim(), all:ov.querySelector('#psAll').checked }; shopSave(cfg); return Object.assign(shopCfg(), cfg); }
+  function save(){ var cfg = { phone:ov.querySelector('#psPhone').value.trim(), intro:ov.querySelector('#psIntro').value.trim(), how:ov.querySelector('#psHow').value.trim(), fees:ov.querySelector('#psFees').value.trim().replace(/[|]/g, ' '), all:ov.querySelector('#psAll').checked }; shopSave(cfg); return Object.assign(shopCfg(), cfg); }
   ov.querySelector('#psClose').addEventListener('click', function(){ save(); closeModal(); });
   function nothing(cfg){ if(shopRows(cfg.all).length) return false; toast(tr('There is nothing to list yet. Add products with a selling price and stock first.')); return true; }
   ov.querySelector('#psFile').addEventListener('click', function(){
@@ -32736,16 +32747,17 @@ function openShopReceiveSheet(){
     var o = shopParseOrder(ov.querySelector('#psText').value);
     if(!o || !o.lines.length){ out.innerHTML = '<div class="banner">' + ICONS.warn + '<span>' + tr('That does not look like a Pesa order. Paste the whole message, starting with PESA ORDER.') + '</span></div>'; return; }
     var m = shopMatchOrder(o), sum = 0; m.items.forEach(function(x){ sum += Math.round(Number(x.p.sellPrice) * x.qty * 100) / 100; });
-    out.innerHTML = '<div class="banner" style="display:block;"><b>' + esc(o.name || tr('Customer')) + '</b>' + (o.phone ? ' · ' + esc(o.phone) : '') + (o.how ? ' · ' + esc(o.how) : '') + (o.ref ? '<br>' + tr('Order') + ' ' + esc(o.ref) : '') + (o.pay ? '<br>' + tr('Pays by') + ': ' + esc(o.pay) : '') + (o.note ? '<br>' + esc(o.note) : '') + '</div>' +
+    out.innerHTML = '<div class="banner" style="display:block;"><b>' + esc(o.name || tr('Customer')) + '</b>' + (o.phone ? ' · ' + esc(o.phone) : '') + (o.how ? ' · ' + esc(o.how) : '') + (o.area ? '<br>' + tr('Delivery to') + ': ' + esc(o.area) : '') + (o.ref ? '<br>' + tr('Order') + ' ' + esc(o.ref) : '') + (o.pay ? '<br>' + tr('Pays by') + ': ' + esc(o.pay) : '') + (o.note ? '<br>' + esc(o.note) : '') + '</div>' +
       '<div class="rowlist">' + m.items.map(function(x){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + esc(x.p.name) + '</div><div class="sub">' + x.qty + ' x ' + fmtMoney(x.p.sellPrice) + '</div></div><div class="num">' + fmtMoney(x.p.sellPrice * x.qty) + '</div></div>'; }).join('') + '</div>' +
       '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Total at your prices') + '</span><span class="v num">' + fmtMoney(sum) + '</span></div></div>' +
+      (o.fee > 0 ? '<div class="banner" style="display:block;">' + tr('The customer was shown a delivery fee of') + ' <b>' + fmtMoney(o.fee) + '</b>. ' + tr('It is not in the cart. Add it when you charge. Total with delivery') + ': <b>' + fmtMoney(sum + o.fee) + '</b></div>' : '') +
       (m.missing.length ? '<div class="banner" style="display:block;">' + tr('Not found in your stock') + ': ' + esc(m.missing.join(', ')) + '</div>' : '') +
       (m.short.length ? '<div class="banner" style="display:block;">' + tr('Not enough stock') + ': ' + esc(m.short.join(', ')) + '</div>' : '') +
       (m.priceChanged.length ? '<div class="banner" style="display:block;">' + tr('Your prices have changed since the order page was made') + ': ' + esc(m.priceChanged.join('; ')) + '</div>' : '') +
       (m.items.length ? '<div class="actions"><button class="btn btn-primary btn-block" id="psCart" type="button">' + tr('Put in the cart') + '</button></div>' : '') +
       '<div class="section-title" style="margin-top:12px;">' + tr('Tell the customer on WhatsApp') + '</div>' +
       '<div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button class="btn btn-ghost" data-psst="got" type="button">' + tr('Order received') + '</button><button class="btn btn-ghost" data-psst="eft" type="button">' + tr('Pay by EFT') + '</button><button class="btn btn-ghost" data-psst="ready" type="button">' + tr('Ready to collect') + '</button><button class="btn btn-ghost" data-psst="out" type="button">' + tr('Out for delivery') + '</button></div>';
-    [].forEach.call(out.querySelectorAll('[data-psst]'), function(b){ b.addEventListener('click', function(){ shopTellCustomer(b.getAttribute('data-psst'), o, sum); }); });
+    [].forEach.call(out.querySelectorAll('[data-psst]'), function(b){ b.addEventListener('click', function(){ shopTellCustomer(b.getAttribute('data-psst'), o, sum + (o.fee > 0 ? o.fee : 0)); }); });
     var cb = out.querySelector('#psCart');
     if(cb) cb.addEventListener('click', function(){
       shopPutInCart(m);

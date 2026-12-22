@@ -18,6 +18,25 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('"also list out of stock" adds it', /Brown/.test(withAll));
   ck('the shop number is in international form', /"phone":"264812345678"/.test(html), html.match(/"phone":"[^"]*"/));
   ck('it asks for no outside files', !/<link |src="http|href="http/i.test(html));
+  // delivery fees by area travel in the page's "how" line and are added to the customer's total
+  const feeHtml = await p.evaluate(() => window.__t.shopBuildHtml({ phone: '0812345678', intro: '', how: 'Collect free', fees: 'Katutura 30, Khomasdal 40.50', all: false }));
+  const fp = await ctx.newPage(); const ferrs = []; fp.on('pageerror', e => ferrs.push(e.message)); await fp.setContent(feeHtml);
+  await fp.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; });
+  await fp.waitForSelector('.it'); await fp.locator('.it button[data-d="1"]').first().click(); await fp.click('#bt');
+  ck('the area list is hidden for collection', await fp.locator('#ar').isHidden());
+  await fp.selectOption('#hw', 'Deliver');
+  ck('choosing delivery shows the areas with their fees', (await fp.locator('#ar').isVisible()) && /Katutura N\$30\.00/.test(await fp.locator('#ar').innerText()) && /Khomasdal N\$40\.50/.test(await fp.locator('#ar').innerText()));
+  await fp.selectOption('#ar', { index: 1 });
+  ck('the fee is added to the total on screen', /Delivery to Khomasdal/.test(await fp.innerText('#rv')) && /N\$40\.50/.test(await fp.innerText('#rv')), await fp.innerText('#rv'));
+  await fp.selectOption('#hw', 'Collect');
+  ck('with collection there is no fee in the total', !/Delivery to/.test(await fp.innerText('#rv')) && (await fp.locator('#ar').isHidden()));
+  await fp.selectOption('#hw', 'Deliver'); await fp.selectOption('#ar', { index: 1 });
+  await fp.fill('#nm', 'Ben'); await fp.fill('#ph', '0822222222'); await fp.click('#go');
+  const fmsg = decodeURIComponent((await fp.evaluate(() => window.__opened[0])).split('?text=')[1]);
+  const fo = await p.evaluate(m => { const o = window.__t.shopParseOrder(m); return { area: o.area, fee: o.fee, total: o.total, lines: o.lines.length }; }, fmsg);
+  ck('the message names the area and the fee and the total includes it', /\nArea: Khomasdal\n/.test(fmsg) && /\nDelivery fee: N\$40\.50\n/.test(fmsg) && fo.area === 'Khomasdal' && fo.fee === 40.5 && fo.lines === 1 && fo.total === 60 + 40.5, [fmsg, fo]);
+  ck('the note and fees are published together in one line under 200 letters', await p.evaluate(() => { const h = window.__t.shopHow({ how: 'Collect free', fees: 'A 5, B 6' }); return h === 'Collect free | Fees: A 5, B 6' && window.__t.shopHow({ how: '', fees: 'A 5' }) === '| Fees: A 5' && window.__t.shopHow({ how: 'x'.repeat(300), fees: '' }).length === 200; }));
+  ck('the fee page had no errors', ferrs.length === 0, ferrs);
   const cp = await ctx.newPage(); const cerrs = []; cp.on('pageerror', e => cerrs.push(e.message));
   await cp.setContent(html);
   await cp.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; });
