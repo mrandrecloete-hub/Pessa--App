@@ -17502,7 +17502,10 @@ function acctSaleJournal(s, ctx){
   var debit = method === 'card' ? '1030' : method === 'wallet' ? '1010' : method === 'credit' ? '1300' : '1000';
   var vOff = s.voucher ? Math.min(T, Math.abs(acctC(s.voucher.amount))) : 0;   // the part a platform will pay the shop later
   var payAcct = function(m){ return m === 'card' ? '1030' : m === 'wallet' ? '1010' : m === 'credit' ? '1300' : '1000'; };
-  var payLines = saleIsSplit(s) ? salePayParts(s).map(function(q){ return acctLine(payAcct(q.method), Math.abs(acctC(q.amount)), 0); }) : [acctLine(debit, T - vOff + (method === 'card' ? cb : 0), 0)];
+  var parts = saleIsSplit(s) && !cb ? salePayParts(s) : null, pc = parts ? parts.map(function(q){ return Math.abs(acctC(q.amount)); }) : [], pSum = pc.reduce(function(a, x){ return a + x; }, 0);
+  // refunds of voucher and split sales saved before 2026.10.526 gave back more than was paid: their parts are scaled to the sale, so the books still balance
+  if(parts && pSum !== T - vOff){ flags.push('PAYMENTS_DIFFER_FROM_TOTAL'); pc = acctAllocate(T - vOff, pc); }
+  var payLines = parts ? parts.map(function(q, i){ return acctLine(payAcct(q.method), pc[i], 0); }) : [acctLine(debit, T - vOff + (method === 'card' ? cb : 0), 0)];
   var lines = acctKeep(payLines.concat([
     acctLine('1350', vOff, 0),
     acctLine('4000', 0, std - vat), acctLine('4010', 0, zero), acctLine('4020', 0, ex), acctLine('4030', 0, non), acctLine('2150', 0, vat),
@@ -17628,7 +17631,7 @@ function acctBuild(G){
       return { name:it.name, lineTotal:it.lineTotal, qty:it.qty, unitPrice:it.unitPrice, taxCategory:it.taxCategory || (p && p.taxCategory) || 'STANDARD' };
     });
     // the sale as it was recorded: its receipt number, customer, items and, for a refund or void, the receipt it reverses
-    add(acctSaleJournal({ id:s.id, createdAt:s.createdAt, total:s.total, cost:s.cost, paymentMethod:s.paymentMethod, cashBack:s.cashBack, items:items,
+    add(acctSaleJournal({ id:s.id, createdAt:s.createdAt, total:s.total, cost:s.cost, paymentMethod:s.paymentMethod, payments:s.payments || null, cashBack:s.cashBack, items:items,
       type:s.type, voucher:s.voucher || null, tax:s.tax, receiptNo:s.receiptNo, refundOfReceipt:s.refundOfReceipt, reason:s.reason, walletProvider:s.walletProvider,
       customerName:s.customerName || (s.customerId && G.custName && G.custName[s.customerId]) || '' }, ctx));
   });
@@ -17708,6 +17711,7 @@ function acctChecks(G, B, v){
   var inPeriod = function(j){ return j.date >= v.from && j.date <= v.to; };
   var fc = {}; B.journals.forEach(function(j){ if(inPeriod(j)) (j.flags || []).forEach(function(f){ fc[f] = (fc[f] || 0) + 1; }); });
   if(fc.NO_COST_RECORDED) add('warn', fc.NO_COST_RECORDED + ' sale(s) have no cost price, so cost of goods sold and profit for them are not reliable. Add cost prices to your products.');
+  if(fc.PAYMENTS_DIFFER_FROM_TOTAL) add('warn', fc.PAYMENTS_DIFFER_FROM_TOTAL + ' split sale(s) or refund(s) have payment parts that do not add up to what was due. Refunds of voucher and split sales made before version 2026.10.526 gave back too much. Check the money given back on them.');
   if(fc.ITEMS_DIFFER_FROM_TOTAL) add('info', fc.ITEMS_DIFFER_FROM_TOTAL + ' sale(s) were charged a different amount from their item lines (a discount or loyalty points). The difference was spread over the VAT categories in proportion.');
   if(fc.WASTAGE_COST_ESTIMATED) add('warn', fc.WASTAGE_COST_ESTIMATED + ' wastage entr' + (fc.WASTAGE_COST_ESTIMATED === 1 ? 'y was' : 'ies were') + ' valued at the product’s current cost because the cost was not saved with them.');
   if(fc.CATEGORY_UNKNOWN) add('warn', fc.CATEGORY_UNKNOWN + ' expense(s) have an unknown category and were put under Other operating expenses.');
@@ -22060,7 +22064,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.525';
+var APP_VERSION = '2026.10.526';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22378,6 +22382,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.526', items:[
+    'Split sales: the accounting books now put each part where it was paid (cash, card or mobile wallet), the same as the till',
+    'Refund or void of a sale paid with a voucher and a split payment gives back only what the customer paid. The accounting checks point out older refunds that gave back too much'
+  ] },
   { v:'2026.10.525', items:[
     'Pesa Shop: customers who order on your live page get a tracking link that shows Received, Ready, On its way and more, and can see and repeat their orders with their phone and a PIN. You set each order status in Online orders. You can also add your own payment link for Pay online.'
   ] },
@@ -25361,6 +25369,10 @@ function refundBuild(sale, picks, reason, kind, approver){
     approvedBy:approver ? approver.name : '', approvedById:approver ? approver.id : '', approvedAt:new Date().toISOString(),
     tax:taxNegate(taxSnap(tx)), createdAt:new Date().toISOString(), deviceId:Dev.id(), syncStatus:'pending'
   };
+  if(sale.voucher && Number(sale.total) > 0){   // the voucher part is taken back in the same proportion as the sale. It is set before the split below, which only gives back what the customer paid
+    var vr = Math.min(1, Math.abs(total / 100) / Number(sale.total)), vFull = Math.abs(Number(sale.voucher.amount) || 0);
+    rec.voucher = { platform:sale.voucher.platform, code:sale.voucher.code, amount:-(vr >= 0.9999 ? vFull : mRound2(vFull * vr)) };
+  }
   if(saleIsSplit(sale)){   // money goes back the way it came, in the same shares
     var parts = salePayParts(sale), paidT = parts.reduce(function(a, q){ return a + q.amount; }, 0), back = Math.abs(rec.total) - Math.abs(saleVoucherAmt(rec));
     var left = mRound2(back), pays = parts.map(function(q, i){
@@ -25368,10 +25380,6 @@ function refundBuild(sale, picks, reason, kind, approver){
       return { method:q.method, amount:-v, walletProvider:q.walletProvider };
     });
     rec.payments = pays;
-  }
-  if(sale.voucher && Number(sale.total) > 0){   // the voucher part is taken back in the same proportion as the sale
-    var vr = Math.min(1, Math.abs(total / 100) / Number(sale.total)), vFull = Math.abs(Number(sale.voucher.amount) || 0);
-    rec.voucher = { platform:sale.voucher.platform, code:sale.voucher.code, amount:-(vr >= 0.9999 ? vFull : mRound2(vFull * vr)) };
   }
   rec.profit = mF(total + cost);   // negative total plus positive cost: the profit that is taken back
   return rec;
@@ -25447,7 +25455,9 @@ function openRefundSheet(saleId, kind){
     var p = picks(), box = ov.querySelector('#rfSum');
     if(!p.length){ box.innerHTML = ''; return; }
     var rec = refundBuild(sale, p, '', kind, null);
-    box.innerHTML = '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Money back to the customer') + '</span><span class="v num">' + fmtMoney(Math.abs(rec.total)) + '</span></div>' +
+    box.innerHTML = '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Money back to the customer') + '</span><span class="v num">' + fmtMoney(Math.abs(salePaidAmt(rec))) + '</span></div>' +
+      (saleIsSplit(rec) ? salePayParts(rec).map(function(q){ return '<div class="tillrow"><span class="l">' + esc(tr(PAY_LABELS[q.method] || q.method)) + '</span><span class="v num">' + fmtMoney(Math.abs(q.amount)) + '</span></div>'; }).join('') : '') +
+      (rec.voucher ? '<div class="tillrow"><span class="l">' + tr('Voucher part, not paid out') + '</span><span class="v num">' + fmtMoney(Math.abs(rec.voucher.amount)) + '</span></div>' : '') +
       (rec.tax && rec.tax.registered && rec.tax.vat ? '<div class="tillrow"><span class="l">' + tr('VAT reversed') + '</span><span class="v num">' + fmtMoney(Math.abs(rec.tax.vat)) + '</span></div>' : '') +
       '<div class="tillrow"><span class="l">' + tr('Paid back by') + '</span><span class="v">' + (saleIsSplit(sale) ? esc(tr('The same ways it was paid')) : '') + (saleIsSplit(sale) ? '' : esc(tr({ cash:'Cash', card:'Card', wallet:'Wallet', voucher:'Voucher', credit:'Reduces what they owe' }[sale.paymentMethod] || sale.paymentMethod))) + '</span></div></div>';
   }
@@ -25460,14 +25470,14 @@ function openRefundSheet(saleId, kind){
     var why = ov.querySelector('#rfWhy').value, note = ov.querySelector('#rfNote').value.trim();
     if(/Other/.test(why) && !note) return bad(tr('Write the reason in the note.'));
     var reason = why + (note ? ': ' + note : '');
-    var total = refundBuild(sale, p, reason, kind, null).total;
+    var plan = refundBuild(sale, p, reason, kind, null), total = plan.total, backTxt = plan.voucher ? tr('Money back to the customer') + ': ' + fmtMoney(Math.abs(salePaidAmt(plan))) + '. ' : '';
     if(isVoid && !secVoidAllowed(sale)) return bad(tr('A sale can only be voided on the day it was made and before its till is closed. Use Refund instead.'));
-    confirmSheet((isVoid ? tr('Void') : tr('Refund')) + ' ' + fmtMoney(Math.abs(total)) + '?', tr('This adds a reversing record and cannot be undone. A manager or the owner must approve it.'), isVoid ? tr('Void sale') : tr('Refund'), function(){
+    confirmSheet((isVoid ? tr('Void') : tr('Refund')) + ' ' + fmtMoney(Math.abs(total)) + '?', backTxt + tr('This adds a reversing record and cannot be undone. A manager or the owner must approve it.'), isVoid ? tr('Void sale') : tr('Refund'), function(){
       askApprovalSheet(isVoid ? tr('Approve void') : tr('Approve refund'), function(approver){
         if(!uiOnce('refund:' + saleId, 3000)) return;
         try{
           var res = refundSale(sale, p, reason, kind, approver);
-          toast((isVoid ? tr('Sale voided') : tr('Refund recorded')) + ', ' + fmtMoney(Math.abs(res.rec.total)));
+          toast((isVoid ? tr('Sale voided') : tr('Refund recorded')) + ', ' + fmtMoney(Math.abs(res.rec.total)) + (backTxt ? '. ' + backTxt : ''));
           closeModal(); render();
         }catch(e){ toast(tr('Could not record that. Check the amounts and try again.')); }
       });
