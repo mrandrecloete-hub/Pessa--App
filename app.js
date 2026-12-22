@@ -12033,6 +12033,7 @@ function openSendSheet(ctx){
     if(ctx.buildFile){
       file = (readyFile !== undefined) ? readyFile : await filePromise;
       if(!file) toast(tr('Couldn’t prepare the PDF, opening the message without it'));
+      if(file && !(await docPreviewFile(file, 'Send'))) return;
     }
     var body = ctx.emailBody(name, !!file);
     var canShareFile = false;
@@ -12073,6 +12074,7 @@ function openSendSheet(ctx){
     /* ask Google for permission straight away, on the tap, so the browser does not block its window */
     if(cid0 && ctx.buildFile){ tokP = gmailToken(cid0); tokP.catch(function(){}); }
     if(ctx.buildFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
+    if(file && !(await docPreviewFile(file, 'Send'))) return;
     var body = ctx.emailBody(name, !!file), cid = gmailCid(), why = '';
     // best way: a Gmail draft with the PDF already attached
     if(cid && file){
@@ -12142,6 +12144,7 @@ function openSendSheet(ctx){
     var name = recipientName(), file = null;
     btn.disabled = true; showResult(tr('Sending…'), null, null);
     if(ctx.buildFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
+    if(file && !(await docPreviewFile(file, 'Send'))) { btn.disabled = false; showResult('', null, null); return; }
     var res = await waSendNow(phone, name, ctx.shortText(name, 'whatsapp'), file, file && file.name);
     btn.disabled = false;
     if(res.ok){
@@ -12169,6 +12172,7 @@ function openSendSheet(ctx){
     if(phone && n.length < 8){ toast(tr('Check the mobile number')); phoneIn.focus(); return; }
     var name = recipientName(), text = ctx.shortText(name, 'whatsapp'), file = null;
     if(ctx.buildFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
+    if(file && !(await docPreviewFile(file, 'Send'))) return;
     try{
       if(file && navigator.share && navigator.canShare && navigator.canShare({ files:[file] })){
         await navigator.share({ files:[file], text:text, title:ctx.subject });
@@ -22064,7 +22068,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.530';
+var APP_VERSION = '2026.10.531';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22382,6 +22386,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.531', items:[
+    'Every document now shows a small preview window before it is downloaded, printed or sent by email or WhatsApp, so you can look at it first.',
+  ]},
   { v:'2026.10.530', items:[
     'Every graph is alive: the report graphs on Reports and Finance, the bars on Money reconciliation, end of day, budgets and staff pages grow in when you reach them and move by themselves when a sale, expense or payment is saved',
     'Graphs in view shimmer softly every few seconds. Switch it off in Text size and contrast'
@@ -30282,39 +30289,66 @@ function pcHtml(rows, who){
     '<div style="font-size:11.5px;opacity:.7;text-align:left;margin-top:4px;">' + esc(tr('These checks look at the arithmetic and consistency of your records. Tax and legal wording is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.')) + '</div>';
 }
 
-function docPreview(doc, label){
-  try{ if(localStorage.getItem('pesaNoPreview')) return Promise.resolve(true); }catch(e){}
-  if(!doc || !doc.__cap) return Promise.resolve(true);
+/** The small pop up window every document shows before it is downloaded, printed or sent (owner, 2026-12-22). */
+function pvPopup(label, fill, checksFor){
   return new Promise(function(resolve){
-    var back = document.createElement('div'), url = '', done = false;
+    var back = document.createElement('div'), done = false, cleanup = null;
     back.id = 'pvBack'; back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true'); back.setAttribute('aria-label', tr('Preview'));
-    back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:#0B1F18;display:flex;flex-direction:column;';
-    back.innerHTML = '<div style="padding:10px 14px;color:#fff;font-weight:800;">' + esc(tr('Preview')) + '</div>' +
-      '<div id="pvBody" style="flex:1;overflow:auto;padding:0 10px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
-      '<div id="pvChecks" style="padding:8px 14px;color:#CDEFE0;background:#0F2A21;max-height:30vh;overflow:auto;">' + esc(tr('Checking the figures')) + '</div>' +
-      '<div style="display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#fff;background:transparent;border:1px solid #6FBFA2;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div>';
+    back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:rgba(2,18,13,.72);display:flex;align-items:center;justify-content:center;padding:14px;';
+    back.innerHTML = '<div id="pvCard" style="width:100%;max-width:380px;max-height:86vh;display:flex;flex-direction:column;background:linear-gradient(160deg,#0F6B4C 0%,#0A4A36 55%,#06291F 100%);border:1.5px solid #E5B454;border-radius:20px;box-shadow:0 14px 34px rgba(0,0,0,.55);overflow:hidden;">' +
+      '<div style="padding:12px 16px 8px;color:#F2C25A;font-weight:800;font-size:16px;">' + esc(tr('Preview')) + '</div>' +
+      '<div id="pvBody" style="flex:1;min-height:120px;max-height:46vh;overflow:auto;padding:0 12px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
+      '<div id="pvChecks" style="padding:6px 14px;color:#CDEFE0;background:rgba(0,0,0,.2);max-height:18vh;overflow:auto;font-size:12.5px;"></div>' +
+      '<div style="display:flex;gap:10px;padding:10px 14px 14px;"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#EAFBF3 !important;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div></div>';
     document.body.appendChild(back);
-    function finish(v){ if(done) return; done = true; document.removeEventListener('keydown', onKey, true); if(url) URL.revokeObjectURL(url); back.remove(); resolve(v); }
+    function finish(v){ if(done) return; done = true; document.removeEventListener('keydown', onKey, true); try{ if(cleanup) cleanup(); }catch(e){} back.remove(); resolve(v); }
     function onKey(e){ if(e.key === 'Escape'){ e.stopPropagation(); finish(false); } }
     document.addEventListener('keydown', onKey, true);
     back.querySelector('#pvNo').addEventListener('click', function(){ finish(false); });
     back.querySelector('#pvGo').addEventListener('click', function(){ finish(true); });
+    back.addEventListener('mousedown', function(e){ if(e.target === back) finish(false); });
     var body = back.querySelector('#pvBody'), cbox = back.querySelector('#pvChecks'), go = back.querySelector('#pvGo');
-    (async function(){
+    function failed(){ if(!done) body.textContent = tr('The preview could not be drawn. You can still carry on.'); }
+    function isDone(){ return done; }
+    if(checksFor) (async function(){
       var rows = [];
-      try{ rows = doc.__draft ? pcDraft(doc.__draft) : []; rows = rows.concat(await pcBooks()); }catch(e){ rows = [{ level:'warn', name:'The check could not finish' }]; }
+      try{ rows = await checksFor(); }catch(e){ rows = [{ level:'warn', name:'The check could not finish' }]; }
       if(done) return; cbox.innerHTML = pcHtml(rows);
       if(rows.some(function(x){ return x.level === 'fail'; })){ go.textContent = tr('Confirm anyway'); go.style.background = '#B03A2E'; }
-      try{ logAudit('other', 'check', null, 'Pesa and Blaze checked a document before preview: ' + rows.filter(function(x){ return x.level === 'fail'; }).length + ' problems, ' + rows.filter(function(x){ return x.level === 'warn'; }).length + ' to review'); }catch(e){}
-    })();
-    function failed(){ if(!done) body.textContent = tr('The preview could not be drawn. You can still carry on.'); }
+      try{ logAudit('other', 'check', null, 'Pesa and Blaze checked a document before preview: ' + rows.filter(function(x){ return x.level === 'fail'; }).length + ' problems, ' + rows.filter(function(x){ return x.level === 'warn'; }).length + ' warnings'); }catch(e){}
+    })(); else cbox.style.display = 'none';
+    try{ fill(body, failed, isDone, function(fn){ cleanup = fn; }); }catch(e){ failed(); }
+  });
+}
+function docPreview(doc, label){
+  try{ if(localStorage.getItem('pesaNoPreview')) return Promise.resolve(true); }catch(e){}
+  if(!doc || !doc.__cap) return Promise.resolve(true);
+  return pvPopup(label, function(body, failed, isDone, setClean){
     xpPicture(doc, 'png').then(function(blob){
-      if(done) return; if(!blob) return failed();
-      url = URL.createObjectURL(blob);
-      body.innerHTML = '<img id="pvImg" alt="" style="width:100%;max-width:760px;height:auto;background:#fff;">';
+      if(isDone()) return; if(!blob) return failed();
+      var url = URL.createObjectURL(blob); setClean(function(){ URL.revokeObjectURL(url); });
+      body.innerHTML = '<img id="pvImg" alt="" style="width:100%;height:auto;background:#fff;border-radius:6px;">';
       body.firstChild.src = url;
     }, failed);
-  });
+  }, async function(){ var rows = doc.__draft ? pcDraft(doc.__draft) : []; return rows.concat(await pcBooks()); });
+}
+/** The same small window for a PDF file that is about to be sent (email, WhatsApp, share list): the first pages are drawn from the file itself. */
+function docPreviewFile(file, label){
+  try{ if(localStorage.getItem('pesaNoPreview')) return Promise.resolve(true); }catch(e){}
+  if(!file) return Promise.resolve(true);
+  return pvPopup(label, function(body, failed, isDone){
+    if(!/pdf/i.test(file.type || '') || typeof autoPdfLib !== 'function'){ body.textContent = tr('No preview for this file. You can still carry on.'); return; }
+    autoPdfLib().then(function(lib){ return file.arrayBuffer().then(function(buf){ return lib.getDocument({ data:buf }).promise; }); }).then(async function(pdf){
+      if(isDone()) return; body.innerHTML = '';
+      for(var n = 1; n <= Math.min(pdf.numPages, 4); n++){
+        var pg = await pdf.getPage(n), vp = pg.getViewport({ scale:1.4 }), cv = document.createElement('canvas');
+        cv.width = vp.width; cv.height = vp.height; cv.style.cssText = 'width:100%;height:auto;background:#fff;border-radius:6px;margin-bottom:6px;';
+        await pg.render({ canvasContext:cv.getContext('2d'), viewport:vp }).promise;
+        if(isDone()) return; body.appendChild(cv);
+      }
+      if(pdf.numPages > 4){ var m = document.createElement('div'); m.style.cssText = 'font-size:12px;opacity:.8;padding:4px 0 8px;'; m.textContent = tr('Showing the first 4 pages'); body.appendChild(m); }
+    }).catch(function(){ if(!isDone()) body.textContent = tr('The preview could not be drawn. You can still carry on.'); });
+  }, null);
 }
 /*DOCSAI:END*/
 /*AGENT:START (generated by tools/embed_block.py from tools/agent.js, edit that file instead)*/
