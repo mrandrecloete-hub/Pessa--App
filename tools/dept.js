@@ -140,7 +140,7 @@ function openFinanceDept(){
     (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="fdCsv" type="button">' + tr('Download this summary as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="fdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html); dpDash(ov); var fsh = ov.querySelector('.sheet'); if(fsh) fsh.classList.add('fx-dash'); dpSwitchWire(ov, 'fin'); sdFinWire(ov, SM); sdFxWire(ov);
+  var ov = openSheet(html); dpDash(ov); var fsh = ov.querySelector('.sheet'); if(fsh) fsh.classList.add('fx-dash', 'fin-pride'); dpSwitchWire(ov, 'fin'); sdFinWire(ov, SM); sdFxWire(ov);
   ov.querySelector('#fdClose').addEventListener('click', closeModal);
   ov.querySelector('#fdPeriod').addEventListener('change', function(){ DP.period = this.value; closeModal(); openFinanceDept(); });
   var fr = ov.querySelector('#fdFrom'), tt = ov.querySelector('#fdTo');
@@ -297,7 +297,7 @@ function openHrDept(){
     '<div class="section-title">' + tr('HR tools') + '</div>' + dpTiles('data-hd', tools.filter(function(x){ return (x[0] !== 'pay' || isOwner()) && (x[0] !== 'perf' || isManagerOrOwner()); })) +
     '<div class="banner" style="display:block;">' + tr('Personal data, leave days and how long records are kept are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="hdClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html); dpDash(ov); sdHrWire(ov, SM);
+  var ov = openSheet(html); dpDash(ov); var hsh = ov.querySelector('.sheet'); if(hsh) hsh.classList.add('fin-pride', 'hr-pride'); sdHrWire(ov, SM);
   if(newLook){ try{ sdHrNewWire(ov, SM); }catch(e){} var hb = ov.querySelector('#hdBack'); if(hb) hb.addEventListener('click', closeModal); }
   ov.querySelector('#hdClose').addEventListener('click', closeModal);
   ov.querySelectorAll('[data-hd]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-hd'); closeModal();
