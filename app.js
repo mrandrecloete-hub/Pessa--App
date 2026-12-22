@@ -22060,7 +22060,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.522';
+var APP_VERSION = '2026.10.523';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22378,6 +22378,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.523', items:[
+    'Pesa Shop: live order pages now run from the Pesa shop service, so Publish online works and product pictures can show.'
+  ] },
   { v:'2026.10.522', items:[
     'Pesa Shop: product pictures on the order page. Small pictures made from your product pictures show beside each item (about 400 on a downloaded page, about 100 on a live page, with a switch in Pesa Shop). Items without a picture show none.'
   ] },
@@ -32499,7 +32502,7 @@ function entToggleBreak(u){
  * taps Send order on WhatsApp, which opens a message to the shop in a fixed format. The owner pastes that message into Receive an order and Pesa
  * puts the same items in the cart at the shop's current prices, to be charged like any other sale. Pesa does not host the page: the owner sends
  * the file or puts it on any web hosting. Prices are always read from Pesa again when the order is received, never from the customer's message. */
-var SHOP_API = 'https://mvdkvakzrpowhxavuqcl.supabase.co/functions/v1/shop';   // the address of the Pesa shop function (supabase/functions/shop, see docs/provisioning/SHOP.md). Blank until it is deployed: live pages are then off and the buttons say so
+var SHOP_API = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/shop';   // the address of the Pesa shop function (supabase/functions/shop, see docs/provisioning/SHOP.md). Blank until it is deployed: live pages are then off and the buttons say so
 var SHOP_VIEWER = 'https://pesanamibia.abrdns.com/site/shop.html';   // the live page (site/shop.html), shown as ?s=<shop name>
 function shopCfg(){ var c = (State.settings && State.settings.pesaShop) || {}; return { phone:String(c.phone || ''), intro:String(c.intro || ''), how:String(c.how || ''), fees:String(c.fees || ''), pics:c.pics !== false, all:!!c.all, slug:String(c.slug || ''), token:String(c.token || ''), published:!!c.published, sig:String(c.sig || ''), at:String(c.at || '') }; }
 function shopSave(patch){ btSave({ pesaShop:Object.assign({}, (State.settings && State.settings.pesaShop) || {}, patch) }); }

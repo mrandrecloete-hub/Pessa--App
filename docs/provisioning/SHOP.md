@@ -40,3 +40,6 @@ The pasted version does not check licence keys. To require them later, use the c
 - Public pages need privacy wording: the shop's WhatsApp number is published. Tax, privacy and records wording is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.
 
 Tests: `node tests/shop_srv_t.mjs` (the service logic), specs `shop_t` and `shoplive_t` (the app, the page and the whole order loop).
+
+## Where it runs now
+The `shop` function is deployed in the Pesa Supabase project (`trinqddnhirohnqotbax`), with the `pesa_shops` table, Verify JWT off, no ADMIN_TOKEN yet (set it before using list, disable or enable). The older address in earlier versions no longer connected.
