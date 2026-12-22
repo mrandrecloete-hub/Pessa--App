@@ -22060,7 +22060,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.525';
+var APP_VERSION = '2026.10.526';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22378,6 +22378,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.526', items:[
+    'The Pay for Pesa page now has the same look as the rest of the app: the same header card, gold section titles, cards and buttons. Nothing on it was removed.',
+  ]},
   { v:'2026.10.525', items:[
     'Pesa Shop: customers who order on your live page get a tracking link that shows Received, Ready, On its way and more, and can see and repeat their orders with their phone and a PIN. You set each order status in Online orders. You can also add your own payment link for Pay online.'
   ] },

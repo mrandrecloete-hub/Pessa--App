@@ -3061,6 +3061,40 @@ html body #modalRoot .overlay .sheet.sheet.fx-dash.fx-dash.fin-pride .fx-k .top>
 html body #modalRoot .overlay .sheet.sheet.fx-dash.fx-dash.fin-pride .fx-k .v{font-size:22px !important;color:#FFFFFF !important;}
 html body #modalRoot .overlay .sheet.sheet.fx-dash.fx-dash.fin-pride .fx-m>.ic,html body #modalRoot .overlay .sheet.sheet.fx-dash.fx-dash.fin-pride .fx-sec .ic,html body #modalRoot .overlay .sheet.sheet.fx-dash.fx-dash.fin-pride .fx-per>.ic{color:#F2C25A !important;}
 </style>
+<style id="payLook">
+/* Pay for Pesa in the same look as every other page (owner, 2026-12-22): the page keeps its layout and every button, but uses the same header card, sizes, cards, buttons and gold titles as the other pages. */
+html.pesa-pride.pesa-pride body .sheet.pay-pg .sheet-backrow{border-radius:12px !important;padding:8px 14px 8px 10px !important;font-size:14px !important;font-weight:700 !important;box-shadow:none !important;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-hero{position:relative;gap:14px;margin:0 0 12px;padding:14px 16px;border-radius:20px;background:linear-gradient(115deg,#0F6B4C 0%,#0A4A36 55%,#06291F 100%);border:1px solid rgba(242,194,90,.55);box-shadow:0 8px 24px rgba(0,0,0,.35);}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-hero img{width:56px;height:56px;border-radius:50%;border:2px solid #F2C25A;box-shadow:0 0 0 4px rgba(242,194,90,.14);}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-hero h2{font-size:22px;line-height:1.15;font-weight:800;color:#FFFFFF;font-family:'Pesa Playfair',Georgia,serif;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-tag{font-size:13.5px;font-weight:600;color:#FFE3A3;margin-top:2px;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-per{gap:10px;margin:0 0 12px;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-per .btn{min-height:46px;border-radius:14px !important;font-size:15px;font-weight:700;gap:8px;padding:0 10px;box-shadow:none;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-per .btn:not(.btn-primary){background:linear-gradient(180deg,#125F46,#0A4030) !important;border:1px solid rgba(150,255,214,.3) !important;color:#EAFBF3;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-per .btn-primary{border:1px solid transparent !important;color:#022015;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-per .btn em{color:#FFD983;} html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-per .btn-primary em{color:#022015;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .rowlist{gap:10px;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .rowlist .row[data-payplan]{min-height:76px;padding:12px 14px;gap:12px;border-radius:16px !important;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .rowlist .row[data-payplan][style*="primary"]{border:1.5px solid #F2C25A !important;box-shadow:0 0 0 1px rgba(242,194,90,.3),0 6px 16px rgba(0,0,0,.26) !important;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-planic{width:48px;height:48px;border-radius:14px;} html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-planic svg{width:32px;height:32px;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .row[data-payplan] .title{font-size:17px;font-weight:800;color:#EAFBF3;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .row[data-payplan] .sub{font-size:12.5px;color:#BFEBD6;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .row[data-payplan] .trail{padding:6px 12px;border-radius:14px;border:1px solid rgba(130,235,190,.3);background:rgba(0,0,0,.18);}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .row[data-payplan] .trail b{font-size:18px !important;color:#FFF6DE;} html.pesa-pride.pesa-pride body .sheet.pay-pg .row[data-payplan] .trail .sub{font-size:12px;font-weight:600;color:#BFEBD6;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-ribbon{font-size:10.5px;padding:2px 20px;box-shadow:none;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .small{font-size:13px !important;color:#BFEBD6 !important;line-height:1.45;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .section-title{display:block;margin:14px 0 8px;font-size:13px;font-weight:800;color:#F2C25A !important;letter-spacing:.07em;text-transform:uppercase;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .section-title::before,html.pesa-pride.pesa-pride body .sheet.pay-pg .section-title::after{content:none;display:none;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .banner{gap:12px;border-radius:16px !important;font-size:14px;padding:12px 14px;color:#EAFBF3;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-amt{min-height:72px;} html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-amtic{width:52px;height:52px;border-radius:14px;} html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-amtic svg{width:34px;height:34px;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-amt .num{font-size:28px !important;font-weight:800;color:#FFF6DE;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-amt div[style*="text-muted"]{font-size:13px !important;font-weight:600;color:#BFEBD6 !important;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-go{width:38px;height:38px;border:1px solid rgba(150,255,214,.4);background:#0B4A35;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .row.pay-copy{min-height:64px;gap:12px;padding:10px 14px;border-radius:16px !important;color:#EAFBF3;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-copy .title{font-size:15px;font-weight:700;color:#EAFBF3;} html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-copy .trail b{font-size:15px;color:#FFF6DE;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-copy .btn{padding:8px 14px !important;font-size:14px;font-weight:700;border-radius:12px;color:#EAFBF3;border:1px solid rgba(150,255,214,.3);background:linear-gradient(180deg,#125F46,#0A4030);}
+@media (max-width:480px){ html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-hero h2{font-size:20px;} html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-hero img{width:48px;height:48px;} html.pesa-pride.pesa-pride body .sheet.pay-pg .row[data-payplan] .title{font-size:16px;} html.pesa-pride.pesa-pride body .sheet.pay-pg .row[data-payplan] .trail b{font-size:16px !important;} }
+</style>
 <style id="pridePages">
 /* One Pesa look on every page, sheet and tab (owner, 2026-12-22): calm green backdrop, one kind of card, gold for headings, one kind of button and tab. The till screen and sign in keep their own design. */
 html.pesa-pride.pesa-pride body .app,html.pesa-pride.pesa-pride body .overlay .sheet{background:radial-gradient(90% 40% at 100% 0%,rgba(38,190,130,.26),rgba(38,190,130,0) 70%),radial-gradient(80% 35% at 0% 100%,rgba(232,170,50,.13),rgba(232,170,50,0) 70%),linear-gradient(170deg,#063326 0%,#04241B 55%,#031A14 100%) !important;}
@@ -3184,4 +3218,4 @@ html.pesa-pride.pesa-pride body #app.app .grid .pcard .pname{padding-right:52px;
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.525"></script>
+<script src="app.js?v=2026.10.526"></script>
