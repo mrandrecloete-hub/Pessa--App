@@ -22060,7 +22060,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.519';
+var APP_VERSION = '2026.10.520';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22378,6 +22378,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.520', items:[
+    'A richer Pesa look on every page, in the same green and gold: dune lines, gold edges, deeper cards and new page titles. It switches on by itself',
+    'Phones: the assistant button no longer covers the checkout when there is something in the cart, and long product names no longer run behind the stock number'
+  ] },
   { v:'2026.10.519', items:[
     'More than one business on a device: every business now has the same protection. Completed sales, closed tills and the activity log cannot be changed or deleted, and important removals need a manager or owner password and a reason'
   ] },
