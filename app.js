@@ -22060,7 +22060,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.522';
+var APP_VERSION = '2026.10.523';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22378,6 +22378,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.523', items:[
+    'A richer Pesa look on every page, in the same green and gold: dune lines, gold edges, deeper cards and new page titles. It switches on by itself',
+    'Phones: the assistant button no longer covers the checkout when there is something in the cart, and long product names no longer run behind the stock number'
+  ] },
   { v:'2026.10.522', items:[
     'Pesa Shop: product pictures on the order page. Small pictures made from your product pictures show beside each item (about 400 on a downloaded page, about 100 on a live page, with a switch in Pesa Shop). Items without a picture show none.'
   ] },
