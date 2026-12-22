@@ -135,7 +135,7 @@ function openFinanceDept(){
     sdFxKpisHtml(f, prev, sdFxSeries(p.from, p.to)) + sdFxMoneyHtml(f) +
     (over.length ? '<div class="banner" style="display:block;">' + esc(over.length + ' ' + tr('budget lines are over budget this month') + ': ' + over.slice(0, 3).map(function(r){ return r.cat; }).join(', ')) + '</div>' : '') +
     sdFxActHtml() + pchAllHtml(f.cats, p.from + ' ' + tr('to') + ' ' + p.to) + SM.after +
-    '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
+    '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['mcal', 'Money calendar', 'Sales, expenses and what is due, day by day'], ['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
        ['pay', 'Suppliers and ageing', 'What you owe, and how old it is'], ['rec', 'Customers who owe you', 'Balances and credit limits']]) +
     (isManagerOrOwner() ? '<div class="section-title">' + tr('Open another finance page') + '</div>' + dpTiles('data-fg', DP_FIN_LINKS.filter(function(x){ return x[0] !== 'payroll' || isOwner(); })) : '') +
     '<div class="banner" style="display:block;">' + tr('Figures come from the sales, expenses and supplier records saved in the app. They are a working summary, not tax advice. Tax treatment is to be confirmed with the relevant authorities and your accountant.') + '</div>' +
@@ -147,7 +147,7 @@ function openFinanceDept(){
   if(fr) fr.addEventListener('change', function(){ if(this.value){ DP.from = this.value; closeModal(); openFinanceDept(); } });
   if(tt) tt.addEventListener('change', function(){ if(this.value){ DP.to = this.value; closeModal(); openFinanceDept(); } });
   ov.querySelectorAll('[data-fd]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-fd'); closeModal();
-    if(k === 'bud') openBudgetSheet(); else if(k === 'cash') openCashFlowSheet(); else if(k === 'cat') openExpenseCatSheet(); else if(k === 'pay') openPayablesSheet(); else openReceivablesSheet(); }); });
+    if(k === 'mcal') openMoneyCalendar(); else if(k === 'bud') openBudgetSheet(); else if(k === 'cash') openCashFlowSheet(); else if(k === 'cat') openExpenseCatSheet(); else if(k === 'pay') openPayablesSheet(); else openReceivablesSheet(); }); });
   ov.querySelectorAll('[data-fg]').forEach(function(b){ b.addEventListener('click', function(){ dpGo(b.getAttribute('data-fg')); }); });
   ov.querySelector('#fdCsv').addEventListener('click', function(){
     var rows = [['Finance summary', f.from + ' to ' + f.to], ['Sales', f.revenue], ['Cost of sales', f.cost], ['Gross profit', f.gross], ['Expenses', f.expenses], ['Net profit', f.net], ['Margin percent', f.margin],
