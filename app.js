@@ -863,7 +863,7 @@ var Sync = (function(){
   function cfg(){
     var c = readJson(CFG_KEY)[WS.id] || {};
     var v2 = c.v === 2 && !!c.wsid;
-    return { url:String(c.url || SYNC_DEFAULTS.url || '').replace(/\/+$/, ''), key:c.key || SYNC_DEFAULTS.key || '', code:c.code || '', on:!!c.on, last:c.last || '', v:v2 ? 2 : 1, ws:v2 ? c.wsid : (c.code || '') };
+    return { url:String(c.url || SYNC_DEFAULTS.url || '').replace(/\/+$/, ''), key:c.key || SYNC_DEFAULTS.key || '', code:c.code || '', on:!!c.on, last:c.last || '', pv:c.pv || 0, v:v2 ? 2 : 1, ws:v2 ? c.wsid : (c.code || '') };
   }
   function saveCfg(patch){ var all = readJson(CFG_KEY); all[WS.id] = Object.assign({}, all[WS.id], patch); writeJson(CFG_KEY, all); }
   function outbox(){ var all = Persist.kvGet(OUT_KEY) || {}; return all[WS.id] || {}; }
@@ -946,10 +946,20 @@ var Sync = (function(){
     return n;
   }
   async function pull(){
-    var c = cfg(), cursor = c.last || '', maxSeen = cursor, total = 0;
+    // pv 2: this device has downloaded everything once since 2026.10.518. Before that a download could skip records, so the first one starts from the beginning.
+    var c = cfg(), cursor = c.pv === 2 ? (c.last || '') : '', maxSeen = cursor, total = 0, full = false, whole = '';
     for(;;){
       var q = c.url+'/rest/v1/pesa_docs?select=coll,id,data,deleted,updated_at&ws=eq.'+encodeURIComponent(c.ws)+(cursor ? '&updated_at=gt.'+encodeURIComponent(cursor) : '')+'&order=updated_at.asc&limit='+PULL_PAGE;
       var rows = await fetchJson(q, { method:'GET', headers:headers(c) }) || [];
+      full = rows.length === PULL_PAGE;
+      if(full){   // every record of one upload has the same time, so the page may have ended in the middle of an upload: get all the records with that last time
+        var lastAt = rows[rows.length-1].updated_at;
+        if(!(c.last && st.whole === c.ws+'|'+lastAt)){   // an upload already fetched whole is not fetched again every few seconds
+          whole = c.ws+'|'+lastAt;
+          var same = await fetchJson(c.url+'/rest/v1/pesa_docs?select=coll,id,data,deleted,updated_at&ws=eq.'+encodeURIComponent(c.ws)+'&updated_at=eq.'+encodeURIComponent(lastAt)+'&limit=1000', { method:'GET', headers:headers(c) }) || [];
+          rows = rows.filter(function(x){ return x.updated_at !== lastAt; }).concat(same);
+        }
+      }
       var shown = rows;
       if(c.v === 2){
         shown = [];
@@ -963,11 +973,12 @@ var Sync = (function(){
       }
       total += applyRemote(shown);
       if(rows.length){ maxSeen = rows[rows.length-1].updated_at; cursor = maxSeen; }
-      if(rows.length < PULL_PAGE) break;
+      if(!full) break;
     }
-    if(maxSeen && maxSeen !== c.last){
+    if(whole && !st.undecodable) st.whole = whole;
+    if(maxSeen && (maxSeen !== c.last || c.pv !== 2)){
       var t = Date.parse(maxSeen);
-      saveCfg({ last: isNaN(t) ? maxSeen : new Date(t - OVERLAP_MS).toISOString() });
+      saveCfg({ pv:2, last: isNaN(t) ? maxSeen : new Date(t - OVERLAP_MS).toISOString() });
     }
     return total;
   }
@@ -22047,7 +22058,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.517';
+var APP_VERSION = '2026.10.518';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22365,6 +22376,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.518', items:[
+    'Cloud sync: a device could miss records when many were sent at once, for example after a long time offline. This is fixed, and each device downloads everything once more to fetch what it missed'
+  ] },
   { v:'2026.10.517', items:[
     'One Pesa look on every page and tab: the same header, cards, buttons, tabs and gold headings'
   ] },
