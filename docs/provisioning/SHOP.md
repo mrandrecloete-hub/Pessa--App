@@ -36,7 +36,7 @@ The pasted version does not check licence keys. To require them later, use the c
 ## Honest limits
 - Anyone with the link can read a published page. Tell shops that what they publish is public.
 - The page is drawn in the browser, so it shows no preview picture when shared and Google does not list it. Pretty addresses and previews need a custom domain and a server that draws the page, which is a later step.
-- There are no product photos yet and no online card payment.
+- Product pictures are small thumbnails (about 100 per live page). They show only after the `shop` function is redeployed with the current `docs/provisioning/shop-function-paste.ts` (2026.10.522); before that the page works without them. There is no online card payment.
 - Public pages need privacy wording: the shop's WhatsApp number is published. Tax, privacy and records wording is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.
 
 Tests: `node tests/shop_srv_t.mjs` (the service logic), specs `shop_t` and `shoplive_t` (the app, the page and the whole order loop).

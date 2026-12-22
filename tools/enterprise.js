@@ -324,17 +324,51 @@ function entToggleBreak(u){
  * the file or puts it on any web hosting. Prices are always read from Pesa again when the order is received, never from the customer's message. */
 var SHOP_API = 'https://mvdkvakzrpowhxavuqcl.supabase.co/functions/v1/shop';   // the address of the Pesa shop function (supabase/functions/shop, see docs/provisioning/SHOP.md). Blank until it is deployed: live pages are then off and the buttons say so
 var SHOP_VIEWER = 'https://pesanamibia.abrdns.com/site/shop.html';   // the live page (site/shop.html), shown as ?s=<shop name>
-function shopCfg(){ var c = (State.settings && State.settings.pesaShop) || {}; return { phone:String(c.phone || ''), intro:String(c.intro || ''), how:String(c.how || ''), fees:String(c.fees || ''), all:!!c.all, slug:String(c.slug || ''), token:String(c.token || ''), published:!!c.published, sig:String(c.sig || ''), at:String(c.at || '') }; }
+function shopCfg(){ var c = (State.settings && State.settings.pesaShop) || {}; return { phone:String(c.phone || ''), intro:String(c.intro || ''), how:String(c.how || ''), fees:String(c.fees || ''), pics:c.pics !== false, all:!!c.all, slug:String(c.slug || ''), token:String(c.token || ''), published:!!c.published, sig:String(c.sig || ''), at:String(c.at || '') }; }
 function shopSave(patch){ btSave({ pesaShop:Object.assign({}, (State.settings && State.settings.pesaShop) || {}, patch) }); }
 /** The note and the delivery fees travel together in the page's one "how" line (up to 200 characters): the note, then " | Fees: Area 30; Area 40". */
 function shopHow(cfg){ var n = String(cfg.how || '').trim(), f = String(cfg.fees || '').trim(); return (n + (f ? (n ? ' | ' : '| ') + 'Fees: ' + f : '')).slice(0, 200); }
+/** Small pictures for the order page. Each product picture (saved on the product) is made into a 96 pixel thumbnail of about 3 KB and kept for this session.
+ *  The page service rejects pages over 700 KB, so pictures are added only while the whole request stays under shopPicBudget; the page always works without them. */
+var _shopThumbs = {};
+function shopHasPic(p){ return !!(p && typeof p.pic === 'string' && p.pic.indexOf('data:image/') === 0 && !p.picOff); }
+function shopThumbOf(p){
+  return new Promise(function(done){
+    var key = p.id + ':' + (p.picAt || '') + ':' + String(p.pic).length, h = _shopThumbs[p.id];
+    if(h && h.key === key){ done(h.url); return; }
+    var im = new Image();
+    im.onload = function(){
+      try{
+        var w0 = im.naturalWidth || im.width, h0 = im.naturalHeight || im.height, f = Math.min(1, 96 / Math.max(w0, h0, 1));
+        var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w0 * f)); cv.height = Math.max(1, Math.round(h0 * f));
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        var u = cv.toDataURL('image/webp', 0.7); if(u.indexOf('data:image/webp') !== 0) u = cv.toDataURL('image/jpeg', 0.7);
+        if(u.length > 6500) u = '';
+        _shopThumbs[p.id] = { key:key, url:u }; done(u);
+      }catch(e){ done(''); }
+    };
+    im.onerror = function(){ done(''); };
+    im.src = p.pic;
+  });
+}
+/** rows -> the same rows with a picture (i) where there is one and it fits in budget (characters). cb(rows) */
+function shopAddPics(rows, budget, cb){
+  var out = rows.map(function(r){ return Object.assign({}, r); }), want = [];
+  out.forEach(function(r){ var p = State.products.find(function(x){ return x.id === r.id; }); if(shopHasPic(p) && want.length < 400) want.push({ r:r, p:p }); });
+  Promise.all(want.map(function(w){ return shopThumbOf(w.p); })).then(function(urls){
+    var used = 0;
+    want.forEach(function(w, k){ var u = urls[k]; if(u && used + u.length + 6 <= budget){ w.r.i = u; used += u.length + 6; } });
+    cb(out);
+  }, function(){ cb(out); });
+}
+function shopPicKey(rows){ var k = []; rows.forEach(function(r){ var p = State.products.find(function(x){ return x.id === r.id; }); if(shopHasPic(p)) k.push(p.id + ':' + (p.picAt || '') + ':' + String(p.pic).length); }); return k.join('|'); }
 function shopLink(slug){ return SHOP_VIEWER + '?s=' + encodeURIComponent(slug); }
 function shopSlugFrom(name){
   var s = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 38).replace(/-+$/g, '');
   return s.length >= 3 ? s : 'shop-' + Math.random().toString(36).slice(2, 7);
 }
 function shopNewToken(){ var a = new Uint8Array(32); (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
-function shopSig(cfg){ return sha256Pure(JSON.stringify([cfg.phone, cfg.intro, shopHow(cfg), cfg.all, btShop(), shopRows(cfg.all)])); }
+function shopSig(cfg){ return sha256Pure(JSON.stringify([cfg.phone, cfg.intro, shopHow(cfg), cfg.all, btShop(), shopRows(cfg.all), cfg.pics ? shopPicKey(shopRows(cfg.all)) : ''])); }
 function shopErrorText(code){
   return tr(({ name_taken:'That shop name is already used by someone else. Choose another.', bad_name:'Use 3 to 40 letters, numbers and single dashes for the shop name in the address.', bad_phone:'Enter your WhatsApp number first.',
     bad_shop:'Your shop needs a name first.', bad_products:'There are no products to publish.', too_many_products:'Too many products for one page.', too_big:'The page is too big to publish.', too_fast:'You just published. Wait a few seconds and try again.',
@@ -346,14 +380,20 @@ function shopPublish(cfg, cb){
   if(!SHOP_API){ cb({ ok:false, error:'off' }); return; }
   var slug = cfg.slug || shopSlugFrom(btShop()), token = cfg.token || shopNewToken();
   var body = { slug:slug, token:token, shop:btShop(), phone:cfg.phone, intro:cfg.intro, how:shopHow(cfg), rows:shopRows(cfg.all), licence:(typeof _licInfo !== 'undefined' && _licInfo && _licInfo.payload) ? _licInfo.rawKey : '' };
-  fetch(SHOP_API + '?a=publish', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(body) })
-    .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j || {} }; }); })
-    .then(function(x){
-      if(!x.ok || !x.j.ok){ cb({ ok:false, error:x.j.error || 'network' }); return; }
-      shopSave({ slug:slug, token:token, published:true, sig:shopSig(cfg), at:new Date().toISOString() });
-      try{ logAudit('other', 'shop', null, 'Published the Pesa Shop page ' + slug + ' with ' + x.j.products + ' products'); }catch(e){}
-      cb({ ok:true, slug:slug, products:x.j.products });
-    }, function(){ cb({ ok:false, error:'network' }); });
+  function send(b){
+    fetch(SHOP_API + '?a=publish', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(b) })
+      .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j || {} }; }); })
+      .then(function(x){
+        if(!x.ok || !x.j.ok){ cb({ ok:false, error:x.j.error || 'network' }); return; }
+        shopSave({ slug:slug, token:token, published:true, sig:shopSig(cfg), at:new Date().toISOString() });
+        try{ logAudit('other', 'shop', null, 'Published the Pesa Shop page ' + slug + ' with ' + x.j.products + ' products'); }catch(e){}
+        cb({ ok:true, slug:slug, products:x.j.products });
+      }, function(){ cb({ ok:false, error:'network' }); });
+  }
+  if(cfg.pics === false){ send(body); return; }
+  var budget = 640000 - JSON.stringify(body).length;   // the page service refuses requests over 700 KB, so pictures only fill what is left
+  if(budget < 4000){ send(body); return; }
+  shopAddPics(body.rows, budget, function(rows){ body.rows = rows; send(body); });
 }
 function shopUnpublish(cfg, cb){
   if(!SHOP_API || !cfg.slug || !cfg.token){ cb({ ok:false, error:'network' }); return; }
@@ -391,6 +431,11 @@ function shopTextList(cfg){
   if(cfg.intro) out.push('', cfg.intro);
   out.push('', tr('To order, reply with what you want and the amounts.'));
   return out.join('\n');
+}
+/** Like shopBuildHtml, with small product pictures added (a file has no size limit from the page service, so up to about 2 MB of pictures). cb(html) */
+function shopBuildHtmlPics(cfg, cb){
+  var rows = shopRows(cfg.all), mk = function(r){ cb(shopPageHtml({ shop:btShop(), phone:String(normalizeNamPhone(cfg.phone) || ''), intro:cfg.intro, how:shopHow(cfg), rows:r }, null)); };
+  if(cfg.pics === false) mk(rows); else shopAddPics(rows, 2000000, mk);
 }
 function shopBuildHtml(cfg){
   return shopPageHtml({ shop:btShop(), phone:String(normalizeNamPhone(cfg.phone) || ''), intro:cfg.intro, how:shopHow(cfg), rows:shopRows(cfg.all) }, null);
@@ -497,6 +542,7 @@ function openShopSheet(){
     '<div class="field"><label>' + tr('Collection or delivery note (optional)') + '</label><input id="psHow" placeholder="' + esc(tr('Collect in store or delivery in town')) + '" value="' + esc(c.how) + '"></div>' +
     '<div class="field"><label>' + tr('Delivery fees by area (optional)') + '</label><input id="psFees" placeholder="' + esc('Katutura 30, Khomasdal 40') + '" value="' + esc(c.fees) + '"><div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">' + tr('Area name then the fee in N$, separated by commas. Customers who choose delivery pick their area and the fee is added to their total. The note and the fees together can be up to 200 letters.') + '</div></div>' +
     '<div class="field"><label><input type="checkbox" id="psAll" style="width:auto;margin-right:8px;"' + (c.all ? ' checked' : '') + '>' + tr('Also list items that are out of stock') + '</label></div>' +
+    '<div class="field"><label><input type="checkbox" id="psPics" style="width:auto;margin-right:8px;"' + (c.pics ? ' checked' : '') + '>' + tr('Show product pictures on the page') + '</label><div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">' + tr('Small pictures come from your product pictures. A live page has room for about 100 of them, the downloaded page for about 400. Items without a picture show no picture.') + '</div></div>' +
     (rows.length ? '<div class="banner" style="display:block;">' + rows.length + ' ' + tr('products will be on the page. Only names, prices, categories and whether an item is in stock are published. Never your costs or customers.') + '</div>'
       : '<div class="banner" style="display:block;">' + ICONS.warn + ' <b>' + tr('There is nothing to list yet.') + '</b> ' + tr('A product is listed when it has a selling price and is in stock. Items that are out of stock are left out unless you tick the box above. Test products from the sample stock are never listed. Add your real products in Stock first, or add demo products below to try Pesa Shop.') + '</div>') + live +
     '<div class="section-title" style="margin-top:12px;">' + tr('Share without a live page') + '</div>' +
@@ -509,15 +555,17 @@ function openShopSheet(){
     '<div class="actions"><button class="btn btn-primary btn-block" id="psRecv" type="button">' + tr('Receive an order') + '</button></div>' +
     '<div class="actions"><button class="btn btn-ghost" id="psClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
-  function save(){ var cfg = { phone:ov.querySelector('#psPhone').value.trim(), intro:ov.querySelector('#psIntro').value.trim(), how:ov.querySelector('#psHow').value.trim(), fees:ov.querySelector('#psFees').value.trim().replace(/[|]/g, ' '), all:ov.querySelector('#psAll').checked }; shopSave(cfg); return Object.assign(shopCfg(), cfg); }
+  function save(){ var cfg = { phone:ov.querySelector('#psPhone').value.trim(), intro:ov.querySelector('#psIntro').value.trim(), how:ov.querySelector('#psHow').value.trim(), fees:ov.querySelector('#psFees').value.trim().replace(/[|]/g, ' '), pics:ov.querySelector('#psPics').checked, all:ov.querySelector('#psAll').checked }; shopSave(cfg); return Object.assign(shopCfg(), cfg); }
   ov.querySelector('#psClose').addEventListener('click', function(){ save(); closeModal(); });
   function nothing(cfg){ if(shopRows(cfg.all).length) return false; toast(tr('There is nothing to list yet. Add products with a selling price and stock first.')); return true; }
   ov.querySelector('#psFile').addEventListener('click', function(){
     var cfg = save(); if(nothing(cfg)) return;
     if(!normalizeNamPhone(cfg.phone)){ toast(tr('Enter your WhatsApp number first')); return; }
     var name = 'pesa-order-page-' + todayKey() + '.html';
-    if(browserDownload(name, new Blob([shopBuildHtml(cfg)], { type:'text/html;charset=utf-8' }))) toast(tr('Order page downloaded'));
-    else toast(tr('Could not save the file here'));
+    shopBuildHtmlPics(cfg, function(html){
+      if(browserDownload(name, new Blob([html], { type:'text/html;charset=utf-8' }))) toast(tr('Order page downloaded'));
+      else toast(tr('Could not save the file here'));
+    });
   });
   ov.querySelector('#psWa').addEventListener('click', function(){ var cfg = save(); if(nothing(cfg)) return; window.open('https://wa.me/?text=' + encodeURIComponent(shopTextList(cfg)), '_blank'); });
   ov.querySelector('#psCopy').addEventListener('click', function(){ var cfg = save(); if(nothing(cfg)) return; copyText(shopTextList(cfg), tr('Price list copied')); });

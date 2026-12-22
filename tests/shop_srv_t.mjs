@@ -36,6 +36,9 @@ ok((await h.call('publish', 'POST', pub({ slug: 'admin', token: TOKEN2 }))).stat
 ok((await h.call('publish', 'POST', pub({ slug: 'short-token', token: 'abc' }))).status === 400, 'a short token is refused');
 ok((await h.call('publish', 'POST', pub({ slug: 'no-phone', phone: '12' }))).status === 400, 'a bad phone number is refused');
 ok((await h.call('publish', 'POST', pub({ slug: 'no-name', shop: '   ' }))).status === 400, 'an empty shop name is refused');
+{ const good = 'data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', bad = 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', big = 'data:image/webp;base64,' + 'A'.repeat(7000);
+  const c = cleanRows([{ id: 'a', n: 'A', p: 1, i: good }, { id: 'b', n: 'B', p: 1, i: bad }, { id: 'c', n: 'C', p: 1, i: big }, { id: 'd', n: 'D', p: 1, i: '<script>' }, { id: 'e', n: 'E', p: 1 }]).rows;
+  ok(c[0].i === good && c[1].i === undefined && c[2].i === undefined && c[3].i === undefined && c[4].i === undefined, 'only a small webp, png or jpeg data picture is kept; svg, huge and text pictures are dropped'); }
 ok((await h.call('publish', 'POST', pub({ slug: 'no-rows', rows: [] }))).status === 400, 'no products is refused');
 ok((await h.call('publish', 'POST', pub({ slug: 'too-many', rows: Array.from({ length: LIMITS.rows + 1 }, (_, i) => ({ id: 'x' + i, n: 'n', p: 1 })) }))).status === 413, 'too many products is refused');
 ok((await h.call('publish', 'POST', pub({ slug: 'too-big', intro: 'x'.repeat(800000) }))).status === 413, 'an oversize request is refused');

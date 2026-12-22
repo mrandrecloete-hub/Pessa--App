@@ -37,6 +37,27 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('the message names the area and the fee and the total includes it', /\nArea: Khomasdal\n/.test(fmsg) && /\nDelivery fee: N\$40\.50\n/.test(fmsg) && fo.area === 'Khomasdal' && fo.fee === 40.5 && fo.lines === 1 && fo.total === 60 + 40.5, [fmsg, fo]);
   ck('the note and fees are published together in one line under 200 letters', await p.evaluate(() => { const h = window.__t.shopHow({ how: 'Collect free', fees: 'A 5, B 6' }); return h === 'Collect free | Fees: A 5, B 6' && window.__t.shopHow({ how: '', fees: 'A 5' }) === '| Fees: A 5' && window.__t.shopHow({ how: 'x'.repeat(300), fees: '' }).length === 200; }));
   ck('the fee page had no errors', ferrs.length === 0, ferrs);
+  // product pictures: small thumbnails on the page and in the published data, within the size limit
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  await p.evaluate(async png => { await window.__t.refs.products.doc('p1').update({ pic: png, picAt: '2026-12-22T10:00:00Z' }); }, PNG); await p.waitForTimeout(300);
+  const ph = await p.evaluate(() => new Promise(r => window.__t.shopBuildHtmlPics({ phone: '0812345678', intro: '', how: '', all: false }, r)));
+  ck('the downloaded page carries a small picture for the product that has one', /"i":"data:image\/(webp|jpeg);base64,/.test(ph) && (ph.match(/"i":"data:image/g) || []).length === 1, (ph.match(/"i":"data:image/g) || []).length);
+  const ph2 = await p.evaluate(() => new Promise(r => window.__t.shopBuildHtmlPics({ phone: '0812345678', intro: '', how: '', all: false, pics: false }, r)));
+  ck('with pictures switched off none is added', !/"i":"data:image/.test(ph2));
+  const pp = await ctx.newPage(); const perrs = []; pp.on('pageerror', e => perrs.push(e.message)); await pp.setContent(ph); await pp.waitForSelector('.it');
+  ck('the customer sees one picture, only beside that product, and the picture credit', (await pp.locator('.it img.pi').count()) === 1 && (await pp.locator('.it').first().locator('img.pi').count() + await pp.locator('.it').nth(1).locator('img.pi').count() + await pp.locator('.it').nth(2).locator('img.pi').count()) === 1 && /Open Food Facts/.test(await pp.innerText('#pc')) && (await pp.locator('#pc').isVisible()), perrs);
+  ck('a page with no pictures shows no credit line', await (async () => { const q = await ctx.newPage(); await q.setContent(ph2); await q.waitForSelector('.it'); const hidden = await q.locator('#pc').isHidden(); await q.close(); return hidden; })());
+  const bad = ph.replace(/"i":"data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]+"/, '"i":"javascript:alert(1)"');
+  const qb = await ctx.newPage(); await qb.setContent(bad); await qb.waitForSelector('.it');
+  ck('a picture that is not a small data picture is never shown', (await qb.locator('.it img.pi').count()) === 0 && await qb.locator('#pc').isHidden());
+  const pub = await p.evaluate(async () => { const T = window.__t; let body = null; const of = window.fetch;
+    window.fetch = (u, o) => { body = o && o.body; return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, products: 3 }) }); };
+    const run = cfg => new Promise(r => T.shopPublish(cfg, r));
+    const on = await run({ phone: '0812345678', intro: '', how: '', all: false, slug: 'tst-shop', token: 'x'.repeat(40), pics: true }); const b1 = body;
+    const off = await run({ phone: '0812345678', intro: '', how: '', all: false, slug: 'tst-shop', token: 'x'.repeat(40), pics: false }); const b2 = body;
+    window.fetch = of; return { on: on.ok, off: off.ok, withPic: /"i":"data:image/.test(b1), noPic: !/"i":"data:image/.test(b2), size: b1.length }; });
+  ck('publishing adds the picture only when the switch is on, and stays far below the 700 KB limit', pub.on && pub.off && pub.withPic && pub.noPic && pub.size < 650000, pub);
+  ck('the picture settings are in the sheet', await (async () => { await p.evaluate(() => window.__t.openShopSheet()); await p.waitForSelector('#psPics'); const v = await p.locator('#psPics').isChecked(); await p.evaluate(() => window.__t.closeModal()); return v; })());
   const cp = await ctx.newPage(); const cerrs = []; cp.on('pageerror', e => cerrs.push(e.message));
   await cp.setContent(html);
   await cp.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; });

@@ -28,7 +28,9 @@ export function cleanRows(list){
     if(!/^[A-Za-z0-9_-]{1,60}$/.test(id) || !n || !(p > 0) || !(p < 10000000) || seen.has(id)){ dropped++; continue; }
     seen.add(id);
     const s = Number(r.s), m = r.m == null ? null : Number(r.m);
-    out.push({ id, n, c: clip(r.c, 60), p, u: clip(r.u, 20), s: s === 0 || s === 1 ? s : 2, m: m != null && isFinite(m) && m >= 0 && m < 10000000 ? Math.round(m * 1000) / 1000 : null });
+    const row = { id, n, c: clip(r.c, 60), p, u: clip(r.u, 20), s: s === 0 || s === 1 ? s : 2, m: m != null && isFinite(m) && m >= 0 && m < 10000000 ? Math.round(m * 1000) / 1000 : null };
+    if(typeof r.i === 'string' && r.i.length < 7000 && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(r.i)) row.i = r.i;   // an optional small picture, as data only
+    out.push(row);
   }
   return { rows: out, dropped };
 }
