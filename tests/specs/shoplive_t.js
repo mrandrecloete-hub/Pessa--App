@@ -5,8 +5,11 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
 (async () => {
   const { handleShop } = await import('../../supabase/functions/_shared/shophandler.mjs');
   const { createHash } = require('crypto');
-  const store = new Map(); let offset = 0;
-  const db = { get: async s => store.get(s) || null, put: async r => { store.set(r.slug, JSON.parse(JSON.stringify(r))); }, remove: async s => { store.delete(s); }, list: async () => [...store.values()], newFromIpSince: async () => 0 };
+  const store = new Map(), ords = new Map(), custs = new Map(); let offset = 0;
+  const db = { get: async s => store.get(s) || null, put: async r => { store.set(r.slug, JSON.parse(JSON.stringify(r))); }, remove: async s => { store.delete(s); }, list: async () => [...store.values()], newFromIpSince: async () => 0,
+    ordGet: async (sl, ref) => JSON.parse(JSON.stringify(ords.get(sl + '|' + ref) || null)), ordPut: async r => { ords.set(r.slug + '|' + r.ref, JSON.parse(JSON.stringify(r))); },
+    ordList: async sl => [...ords.values()].filter(o => o.slug === sl).reverse(), ordByPhone: async (sl, ph) => [...ords.values()].filter(o => o.slug === sl && o.phone === ph).reverse(),
+    ordRecent: async () => 0, custGet: async (sl, ph) => custs.get(sl + '|' + ph) || null, custPut: async c => { custs.set(c.slug + '|' + c.phone, JSON.parse(JSON.stringify(c))); } };
   const deps = { db, now: () => Date.now() + offset, sha256: async t => createHash('sha256').update(t).digest('hex'), ipHash: 'ip', adminToken: 'a', requireLicence: false, verifyLicence: async () => null };
   const calls = [];
   const api = async (route) => {
@@ -57,6 +60,31 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   const got = await p.evaluate(m => { const T = window.__t; const mt = T.shopMatchOrder(T.shopParseOrder(m)); return mt.items.map(x => x.p.name + ' x' + x.qty).join(); }, msg);
   ck('the shop reads the live order back', got === 'Milk 1L x2', got);
   ck('the live page had no errors', cerrs.length === 0, cerrs);
+  // online order saved, tracking, status from Pesa, PIN account
+  await cp.waitForTimeout(500);
+  const rf = /Ref: (PS[A-Z0-9]{5})/.exec(msg)[1];
+  ck('the order was also saved on the page service as received', ords.get('mama-ndapewa-shop|' + rf) && ords.get('mama-ndapewa-shop|' + rf).status === 'received', [...ords.keys()]);
+  ck('the confirmation shows a tracking link', /o=PS/.test(await cp.innerText('#rv')) && /Track this order/.test(await cp.innerText('#rv')), await cp.innerText('#rv'));
+  await p.evaluate(() => { window.__t.closeModal(); window.__t.openShopSheet(); }); await p.waitForSelector('#psOnline');
+  await p.click('#psOnline'); await p.waitForSelector('[data-st="ready"]', { timeout: 8000 });
+  ck('Pesa lists the online order with the customer name', /Anna/.test(await p.innerText('#psOl')) && new RegExp(rf).test(await p.innerText('#psOl')));
+  await p.click('[data-st="ready"]'); await p.waitForTimeout(600);
+  ck('the owner sets the order to ready and Pesa shows it', ords.get('mama-ndapewa-shop|' + rf).status === 'ready' && /Ready/.test(await p.innerText('#psOl')));
+  const tp = await ctx.newPage(); await tp.goto('https://viewer.test/shop.html?s=mama-ndapewa-shop&o=' + rf + '&p=1111'); await tp.waitForSelector('#tkb .ln', { timeout: 8000 });
+  ck('the customer tracking page shows the new status and items', /Ready/.test(await tp.innerText('#tkb')) && /2 x Milk 1L/.test(await tp.innerText('#tkb')), await tp.innerText('#tkb'));
+  const tp2 = await ctx.newPage(); await tp2.goto('https://viewer.test/shop.html?s=mama-ndapewa-shop&o=' + rf + '&p=9999'); await tp2.waitForSelector('#tkb p', { timeout: 8000 });
+  ck('a wrong phone ending shows nothing about the order', /could not find/.test(await tp2.innerText('#tkb')) && !/Milk/.test(await tp2.innerText('#tkb')));
+  const ap = await ctx.newPage(); await ap.goto('https://viewer.test/shop.html?s=mama-ndapewa-shop'); await ap.waitForSelector('.it');
+  await ap.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; });
+  await ap.locator('.it').nth(0).locator('button[data-d="1"]').click(); await ap.click('#bt'); await ap.fill('#nm', 'Ben'); await ap.fill('#ph', '0812220000'); await ap.fill('#pn', '4821'); await ap.click('#go'); await ap.waitForTimeout(600);
+  ck('a PIN creates the customer account', /PIN is saved/.test(await ap.innerText('#rv')), await ap.innerText('#rv'));
+  await ap.click('#sh a#cl').catch(() => {}); await ap.evaluate(() => { document.getElementById('sh').style.display = 'none'; });
+  await ap.click('#mo'); await ap.fill('#mph', '0812220000'); await ap.fill('#mpn', '1234'); await ap.click('#mgo'); await ap.waitForTimeout(500);
+  ck('a wrong PIN shows no orders', /not right/.test(await ap.innerText('#myr')) && !/PS[A-Z0-9]{5}/.test(await ap.innerText('#myr')));
+  await ap.fill('#mpn', '4821'); await ap.click('#mgo'); await ap.waitForTimeout(500);
+  ck('the right PIN lists the customer orders with Track and Again', /PS[A-Z0-9]{5}/.test(await ap.innerText('#myr')) && (await ap.locator('#myr [data-a]').count()) === 1);
+  await ap.click('#myr [data-a]'); await ap.waitForTimeout(300);
+  ck('Order again puts the items back in the basket', /Review order \(1 items\)/.test(await ap.innerText('#bt')), await ap.innerText('#bt'));
   // stock and price changes are sent on by themselves, and only when something changed
   const before = calls.filter(c => c === 'publish').length;
   await p.evaluate(() => window.__t.shopAutoTick()); await p.waitForTimeout(400);

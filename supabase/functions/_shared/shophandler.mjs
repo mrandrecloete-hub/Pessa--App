@@ -44,7 +44,7 @@ export async function handleShop(req, deps){
     if(req.method !== 'GET') return res(405, { error: 'get_only' });
     const slug = slugOf(q.s), row = SLUG_RE.test(slug) ? await deps.db.get(slug) : null;
     if(!row || !row.published || row.disabled) return res(404, { error: 'not_found' });
-    return res(200, { shop: row.shop, phone: row.phone, intro: row.intro, how: row.how, rows: row.rows, updated: row.updated_at }, { 'cache-control': 'public, max-age=30' });
+    return res(200, { shop: row.shop, phone: row.phone, intro: row.intro, how: row.how, pay: row.payurl || '', rows: row.rows, updated: row.updated_at }, { 'cache-control': 'public, max-age=30' });
   }
 
   if(a === 'list' || a === 'disable' || a === 'enable'){
@@ -83,10 +83,79 @@ export async function handleShop(req, deps){
     if(!Array.isArray(b.rows) || b.rows.length > LIMITS.rows) return res(413, { error: 'too_many_products' });
     const { rows, dropped } = cleanRows(b.rows);
     if(!rows.length || dropped > rows.length) return res(400, { error: 'bad_products' });
-    const row = { slug, token_hash: hash, ref, shop, phone, intro: clip(b.intro, 200), how: clip(b.how, 200), rows, published: true, disabled: false,
+    const payurl = /^https:\/\/[^\s<>"']{4,280}$/.test(String(b.payurl || '').trim()) ? String(b.payurl).trim() : '';
+    const row = { slug, token_hash: hash, ref, shop, phone, intro: clip(b.intro, 200), how: clip(b.how, 200), payurl, rows, published: true, disabled: false,
       created_at: existing ? existing.created_at : nowIso, updated_at: nowIso, ip_hash: existing ? existing.ip_hash : (deps.ipHash || '') };
     await deps.db.put(row);
     return res(200, { ok: true, slug, products: rows.length, skipped: dropped, updated: nowIso });
+  }
+  /* Orders, tracking and customer accounts (2026.10.524). Orders are plain data. The customer tracks with the reference and the last 4 digits of the phone, or with phone and PIN. */
+  const STATUSES = ['received', 'confirmed', 'paid', 'ready', 'out', 'done', 'cancelled'];
+  const orderPublic = o => ({ ref: o.ref, status: o.status, history: o.history, items: o.items, total: o.total, get: o.get_how, pay: o.pay, area: o.area, fee: o.fee, created_at: o.created_at, updated_at: o.updated_at });
+  const ownerOf = async () => {
+    const slug = slugOf(b.slug), token = String(b.token || ''), shop = SLUG_RE.test(slug) ? await deps.db.get(slug) : null;
+    if(!shop || token.length < 32 || !sameText(shop.token_hash, await deps.sha256(token))) return null;
+    return shop;
+  };
+  if(a === 'order'){
+    if(req.method !== 'POST') return res(405, { error: 'post_only' });
+    const slug = slugOf(b.slug), shop = SLUG_RE.test(slug) ? await deps.db.get(slug) : null;
+    if(!shop || !shop.published || shop.disabled) return res(404, { error: 'not_found' });
+    const ref = String(b.ref || '').toUpperCase(); if(!/^PS[A-HJ-NP-Z2-9]{5}$/.test(ref)) return res(400, { error: 'bad_ref' });
+    const phone = normPhone(b.phone); if(!/^\d{9,15}$/.test(phone)) return res(400, { error: 'bad_phone' });
+    const name = clip(b.name, 80); if(!name) return res(400, { error: 'bad_name_customer' });
+    if(!Array.isArray(b.items) || !b.items.length || b.items.length > 80) return res(400, { error: 'bad_items' });
+    const items = []; let sum = 0;
+    for(const x of b.items){ const q = Math.floor(Number(x && x.q)), p = Math.round(Number(x && x.p) * 100) / 100, n = clip(x && x.n, 120); if(!n || !(q > 0) || q > 9999 || !(p > 0) || !(p < 10000000)) return res(400, { error: 'bad_items' }); items.push({ i: clip(x.i, 60), n, q, p }); sum += q * p; }
+    const fee = Math.max(0, Math.min(100000, Math.round(Number(b.fee || 0) * 100) / 100)) || 0;
+    if(await deps.db.ordGet(slug, ref)) return res(409, { error: 'ref_used' });
+    const nowMs = deps.now(), nowIso = new Date(nowMs).toISOString();
+    if((await deps.db.ordRecent(slug, phone, new Date(nowMs - 3600000).toISOString())) >= 10) return res(429, { error: 'too_many_orders' });
+    const row = { slug, ref, name, phone, items, total: Math.round((sum + fee) * 100) / 100, get_how: clip(b.get, 20), pay: clip(b.pay, 40), area: clip(b.area, 60), fee, note: clip(b.note, 300), status: 'received', history: [{ s: 'received', t: nowIso }], created_at: nowIso, updated_at: nowIso };
+    await deps.db.ordPut(row);
+    let account = '';
+    const pin = String(b.pin || '');
+    if(/^\d{4,6}$/.test(pin)){
+      const ph = await deps.sha256('pin:' + slug + ':' + phone + ':' + pin), c = await deps.db.custGet(slug, phone);
+      if(!c){ await deps.db.custPut({ slug, phone, pin_hash: ph, fails: 0, locked_until: null, created_at: nowIso }); account = 'created'; }
+      else account = c.pin_hash === ph ? 'ok' : 'wrong_pin';
+    }
+    return res(200, { ok: true, ref, total: row.total, account, pay: shop.payurl || '' });
+  }
+  if(a === 'track'){
+    if(req.method !== 'GET') return res(405, { error: 'get_only' });
+    const slug = slugOf(q.s), o = SLUG_RE.test(slug) ? await deps.db.ordGet(slug, String(q.r || '').toUpperCase()) : null;
+    if(!o || !/^\d{4}$/.test(String(q.p || '')) || o.phone.slice(-4) !== String(q.p)) return res(404, { error: 'not_found' });
+    const shop = await deps.db.get(slug);
+    return res(200, Object.assign(orderPublic(o), { shop: shop ? shop.shop : '', shop_phone: shop ? shop.phone : '', pay_url: shop && shop.payurl ? shop.payurl : '' }), { 'cache-control': 'no-store' });
+  }
+  if(a === 'mine'){
+    if(req.method !== 'POST') return res(405, { error: 'post_only' });
+    const slug = slugOf(b.slug), phone = normPhone(b.phone), pin = String(b.pin || '');
+    if(!SLUG_RE.test(slug) || !/^\d{9,15}$/.test(phone) || !/^\d{4,6}$/.test(pin)) return res(400, { error: 'bad_login' });
+    const c = await deps.db.custGet(slug, phone), nowMs = deps.now();
+    if(!c) return res(403, { error: 'wrong_pin' });
+    if(c.locked_until && new Date(c.locked_until).getTime() > nowMs) return res(429, { error: 'locked' });
+    if(c.pin_hash !== await deps.sha256('pin:' + slug + ':' + phone + ':' + pin)){
+      const fails = (c.fails || 0) + 1; c.fails = fails >= 5 ? 0 : fails; c.locked_until = fails >= 5 ? new Date(nowMs + 15 * 60000).toISOString() : null; await deps.db.custPut(c);
+      return res(403, { error: 'wrong_pin' });
+    }
+    if(c.fails){ c.fails = 0; c.locked_until = null; await deps.db.custPut(c); }
+    return res(200, { orders: (await deps.db.ordByPhone(slug, phone)).map(orderPublic) }, { 'cache-control': 'no-store' });
+  }
+  if(a === 'orders'){
+    if(req.method !== 'POST') return res(405, { error: 'post_only' });
+    const shop = await ownerOf(); if(!shop) return res(403, { error: 'not_owner' });
+    return res(200, { orders: (await deps.db.ordList(shop.slug)).map(o => Object.assign(orderPublic(o), { name: o.name, phone: o.phone, note: o.note })) }, { 'cache-control': 'no-store' });
+  }
+  if(a === 'setstatus'){
+    if(req.method !== 'POST') return res(405, { error: 'post_only' });
+    const shop = await ownerOf(); if(!shop) return res(403, { error: 'not_owner' });
+    const st = String(b.status || ''); if(STATUSES.indexOf(st) < 0) return res(400, { error: 'bad_status' });
+    const o = await deps.db.ordGet(shop.slug, String(b.ref || '').toUpperCase()); if(!o) return res(404, { error: 'not_found' });
+    const nowIso = new Date(deps.now()).toISOString();
+    if(o.status !== st){ o.status = st; o.history = (o.history || []).concat([{ s: st, t: nowIso }]).slice(-20); o.updated_at = nowIso; await deps.db.ordPut(o); }
+    return res(200, { ok: true, ref: o.ref, status: o.status });
   }
   return res(400, { error: 'unknown_action' });
 }

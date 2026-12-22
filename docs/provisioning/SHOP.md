@@ -41,5 +41,5 @@ The pasted version does not check licence keys. To require them later, use the c
 
 Tests: `node tests/shop_srv_t.mjs` (the service logic), specs `shop_t` and `shoplive_t` (the app, the page and the whole order loop).
 
-## Where it runs now
+## Where it runs now (also run 07_pesa_orders.sql for orders, tracking and accounts)
 The `shop` function is deployed in the Pesa Supabase project (`trinqddnhirohnqotbax`), with the `pesa_shops` table, Verify JWT off, no ADMIN_TOKEN yet (set it before using list, disable or enable). The older address in earlier versions no longer connected.

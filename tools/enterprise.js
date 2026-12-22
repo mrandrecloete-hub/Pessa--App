@@ -324,7 +324,7 @@ function entToggleBreak(u){
  * the file or puts it on any web hosting. Prices are always read from Pesa again when the order is received, never from the customer's message. */
 var SHOP_API = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/shop';   // the address of the Pesa shop function (supabase/functions/shop, see docs/provisioning/SHOP.md). Blank until it is deployed: live pages are then off and the buttons say so
 var SHOP_VIEWER = 'https://pesanamibia.abrdns.com/site/shop.html';   // the live page (site/shop.html), shown as ?s=<shop name>
-function shopCfg(){ var c = (State.settings && State.settings.pesaShop) || {}; return { phone:String(c.phone || ''), intro:String(c.intro || ''), how:String(c.how || ''), fees:String(c.fees || ''), pics:c.pics !== false, all:!!c.all, slug:String(c.slug || ''), token:String(c.token || ''), published:!!c.published, sig:String(c.sig || ''), at:String(c.at || '') }; }
+function shopCfg(){ var c = (State.settings && State.settings.pesaShop) || {}; return { phone:String(c.phone || ''), intro:String(c.intro || ''), how:String(c.how || ''), fees:String(c.fees || ''), payUrl:String(c.payUrl || ''), pics:c.pics !== false, all:!!c.all, slug:String(c.slug || ''), token:String(c.token || ''), published:!!c.published, sig:String(c.sig || ''), at:String(c.at || '') }; }
 function shopSave(patch){ btSave({ pesaShop:Object.assign({}, (State.settings && State.settings.pesaShop) || {}, patch) }); }
 /** The note and the delivery fees travel together in the page's one "how" line (up to 200 characters): the note, then " | Fees: Area 30; Area 40". */
 function shopHow(cfg){ var n = String(cfg.how || '').trim(), f = String(cfg.fees || '').trim(); return (n + (f ? (n ? ' | ' : '| ') + 'Fees: ' + f : '')).slice(0, 200); }
@@ -368,18 +368,18 @@ function shopSlugFrom(name){
   return s.length >= 3 ? s : 'shop-' + Math.random().toString(36).slice(2, 7);
 }
 function shopNewToken(){ var a = new Uint8Array(32); (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
-function shopSig(cfg){ return sha256Pure(JSON.stringify([cfg.phone, cfg.intro, shopHow(cfg), cfg.all, btShop(), shopRows(cfg.all), cfg.pics ? shopPicKey(shopRows(cfg.all)) : ''])); }
+function shopSig(cfg){ return sha256Pure(JSON.stringify([cfg.phone, cfg.intro, shopHow(cfg), cfg.payUrl || '', cfg.all, btShop(), shopRows(cfg.all), cfg.pics ? shopPicKey(shopRows(cfg.all)) : ''])); }
 function shopErrorText(code){
   return tr(({ name_taken:'That shop name is already used by someone else. Choose another.', bad_name:'Use 3 to 40 letters, numbers and single dashes for the shop name in the address.', bad_phone:'Enter your WhatsApp number first.',
     bad_shop:'Your shop needs a name first.', bad_products:'There are no products to publish.', too_many_products:'Too many products for one page.', too_big:'The page is too big to publish.', too_fast:'You just published. Wait a few seconds and try again.',
     too_many_shops:'Too many new pages from this connection today. Try again tomorrow.', licence_needed:'A valid Pesa licence is needed to publish a page.', licence_expired:'Your Pesa licence has ended. Renew it to publish.',
-    disabled:'This page was switched off. Contact Pesa support.', not_found:'This page was not found.' })[code] || 'Could not reach the Pesa page service. Check your connection and try again.');
+    disabled:'This page was switched off. Contact Pesa support.', not_found:'This page was not found.', not_owner:'This page belongs to another Pesa. Publish your page again.', bad_status:'That status is not allowed.' })[code] || 'Could not reach the Pesa page service. Check your connection and try again.');
 }
 /** Sends the shop's products to the Pesa page service. cb({ ok, error, slug }) */
 function shopPublish(cfg, cb){
   if(!SHOP_API){ cb({ ok:false, error:'off' }); return; }
   var slug = cfg.slug || shopSlugFrom(btShop()), token = cfg.token || shopNewToken();
-  var body = { slug:slug, token:token, shop:btShop(), phone:cfg.phone, intro:cfg.intro, how:shopHow(cfg), rows:shopRows(cfg.all), licence:(typeof _licInfo !== 'undefined' && _licInfo && _licInfo.payload) ? _licInfo.rawKey : '' };
+  var body = { slug:slug, token:token, shop:btShop(), phone:cfg.phone, intro:cfg.intro, how:shopHow(cfg), payurl:/^https:\/\//.test(cfg.payUrl || '') ? cfg.payUrl : '', rows:shopRows(cfg.all), licence:(typeof _licInfo !== 'undefined' && _licInfo && _licInfo.payload) ? _licInfo.rawKey : '' };
   function send(b){
     fetch(SHOP_API + '?a=publish', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(b) })
       .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j || {} }; }); })
@@ -541,6 +541,7 @@ function openShopSheet(){
     '<div class="field"><label>' + tr('Welcome line (optional)') + '</label><input id="psIntro" placeholder="' + esc(tr('Fresh stock every day')) + '" value="' + esc(c.intro) + '"></div>' +
     '<div class="field"><label>' + tr('Collection or delivery note (optional)') + '</label><input id="psHow" placeholder="' + esc(tr('Collect in store or delivery in town')) + '" value="' + esc(c.how) + '"></div>' +
     '<div class="field"><label>' + tr('Delivery fees by area (optional)') + '</label><input id="psFees" placeholder="' + esc('Katutura 30, Khomasdal 40') + '" value="' + esc(c.fees) + '"><div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">' + tr('Area name then the fee in N$, separated by commas. Customers who choose delivery pick their area and the fee is added to their total. The note and the fees together can be up to 200 letters.') + '</div></div>' +
+    '<div class="field"><label>' + tr('Online payment link (optional)') + '</label><input id="psPay" type="url" placeholder="https://" autocomplete="off" value="' + esc(c.payUrl) + '"><div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">' + tr('A payment link from your own bank or card provider. Customers who choose Pay online get a button that opens it. Pesa does not take or hold the money. Mark an order as paid yourself when you see the payment.') + '</div></div>' +
     '<div class="field"><label><input type="checkbox" id="psAll" style="width:auto;margin-right:8px;"' + (c.all ? ' checked' : '') + '>' + tr('Also list items that are out of stock') + '</label></div>' +
     '<div class="field"><label><input type="checkbox" id="psPics" style="width:auto;margin-right:8px;"' + (c.pics ? ' checked' : '') + '>' + tr('Show product pictures on the page') + '</label><div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">' + tr('Small pictures come from your product pictures. A live page has room for about 100 of them, the downloaded page for about 400. Items without a picture show no picture.') + '</div></div>' +
     (rows.length ? '<div class="banner" style="display:block;">' + rows.length + ' ' + tr('products will be on the page. Only names, prices, categories and whether an item is in stock are published. Never your costs or customers.') + '</div>'
@@ -553,10 +554,12 @@ function openShopSheet(){
     '<div class="actions" style="display:grid;gap:8px;">' + (shopDemoItems().length ? '<button class="btn btn-ghost" id="psDemoDel" type="button">' + tr('Remove the demo products') + ' (' + shopDemoItems().length + ')</button>' : '<button class="btn btn-ghost" id="psDemoAdd" type="button">' + tr('Add demo products to try this') + '</button>') + '</div>' +
     '<div class="section-title" style="margin-top:12px;">' + tr('Orders') + '</div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="psRecv" type="button">' + tr('Receive an order') + '</button></div>' +
+    (SHOP_API && c.published ? '<div class="actions"><button class="btn btn-primary btn-block" id="psOnline" type="button" style="margin-top:8px;">' + tr('Online orders and tracking') + '</button></div>' : '') +
     '<div class="actions"><button class="btn btn-ghost" id="psClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
-  function save(){ var cfg = { phone:ov.querySelector('#psPhone').value.trim(), intro:ov.querySelector('#psIntro').value.trim(), how:ov.querySelector('#psHow').value.trim(), fees:ov.querySelector('#psFees').value.trim().replace(/[|]/g, ' '), pics:ov.querySelector('#psPics').checked, all:ov.querySelector('#psAll').checked }; shopSave(cfg); return Object.assign(shopCfg(), cfg); }
+  function save(){ var cfg = { phone:ov.querySelector('#psPhone').value.trim(), intro:ov.querySelector('#psIntro').value.trim(), how:ov.querySelector('#psHow').value.trim(), fees:ov.querySelector('#psFees').value.trim().replace(/[|]/g, ' '), payUrl:(function(v){ return /^https:\/\/[^\s<>"']{4,280}$/.test(v) ? v : ''; })(ov.querySelector('#psPay').value.trim()), pics:ov.querySelector('#psPics').checked, all:ov.querySelector('#psAll').checked }; shopSave(cfg); return Object.assign(shopCfg(), cfg); }
   ov.querySelector('#psClose').addEventListener('click', function(){ save(); closeModal(); });
+  var onl = ov.querySelector('#psOnline'); if(onl) onl.addEventListener('click', function(){ save(); closeModal(); openShopOnlineSheet(); });
   function nothing(cfg){ if(shopRows(cfg.all).length) return false; toast(tr('There is nothing to list yet. Add products with a selling price and stock first.')); return true; }
   ov.querySelector('#psFile').addEventListener('click', function(){
     var cfg = save(); if(nothing(cfg)) return;
@@ -591,6 +594,49 @@ function openShopSheet(){
   });
   var cp = ov.querySelector('#psLinkCopy'); if(cp) cp.addEventListener('click', function(){ copyText(shopLink(shopCfg().slug), tr('Link copied')); });
   var lw = ov.querySelector('#psLinkWa'); if(lw) lw.addEventListener('click', function(){ var cf = shopCfg(); window.open('https://wa.me/?text=' + encodeURIComponent(btShop() + ': ' + tr('order from our page') + '\n' + shopLink(cf.slug)), '_blank'); });
+}
+/* Online orders (2026.10.524): orders customers placed on the live page, with tracking. The owner sets the status and the customer sees it on their tracking link. */
+var SHOP_STATUS = [['confirmed', 'Confirm'], ['paid', 'Paid'], ['ready', 'Ready'], ['out', 'On its way'], ['done', 'Done'], ['cancelled', 'Cancel']];
+function shopStatusName(k){ return tr(({ received:'Order received', confirmed:'Confirmed', paid:'Paid', ready:'Ready', out:'On its way', done:'Completed', cancelled:'Cancelled' })[k] || k); }
+function shopCall(action, extra, cb){
+  var c = shopCfg();
+  if(!SHOP_API || !c.slug || !c.token){ cb(null, 'network'); return; }
+  fetch(SHOP_API + '?a=' + action, { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(Object.assign({ slug:c.slug, token:c.token }, extra || {})) })
+    .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j || {} }; }); })
+    .then(function(x){ if(x.ok) cb(x.j); else cb(null, x.j.error || 'network'); }, function(){ cb(null, 'network'); });
+}
+function shopOrderToMatch(o){
+  return shopMatchOrder({ lines:(o.items || []).map(function(x){ return { qty:x.q, name:x.n, price:x.p, id:x.i }; }) });
+}
+function openShopOnlineSheet(){
+  if(entNeedManager()) return;
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Online orders') + '</h2></div><div id="psOl"><div class="banner" style="display:block;">' + tr('Loading') + '</div></div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="psOlBack" type="button">' + tr('Back') + '</button></div>');
+  ov.querySelector('#psOlBack').addEventListener('click', function(){ closeModal(); openShopSheet(); });
+  var box = ov.querySelector('#psOl');
+  function paint(list){
+    if(!list.length){ box.innerHTML = '<div class="banner" style="display:block;">' + tr('No online orders yet. When a customer sends an order from your live page, it shows here and they can track it.') + '</div>'; return; }
+    box.innerHTML = list.map(function(o, i){
+      var items = (o.items || []).map(function(x){ return x.q + ' x ' + esc(x.n); }).join(', ');
+      return '<div class="banner" style="display:block;margin-bottom:8px;"><b>' + esc(o.ref) + '</b> · ' + esc(o.name) + ' · ' + esc(o.phone) + '<br>' + shopStatusName(o.status) + ' · ' + shopMoney(o.total) + ' · ' + esc(o.get || '') + (o.area ? ' ' + esc(o.area) : '') + ' · ' + esc(o.pay || '') +
+        '<br><span style="font-size:12.5px;">' + items + '</span>' + (o.note ? '<br><span style="font-size:12.5px;">' + esc(o.note) + '</span>' : '') +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' + SHOP_STATUS.filter(function(st){ return st[0] !== o.status; }).map(function(st){ return '<button class="btn btn-ghost" style="padding:6px 10px;" data-i="' + i + '" data-st="' + st[0] + '" type="button">' + tr(st[1]) + '</button>'; }).join('') +
+        '<button class="btn btn-primary" style="padding:6px 10px;" data-i="' + i + '" data-cart="1" type="button">' + tr('Put in the cart') + '</button></div></div>';
+    }).join('');
+    [].forEach.call(box.querySelectorAll('[data-st]'), function(b){ b.addEventListener('click', function(){
+      var o = list[+b.getAttribute('data-i')]; b.disabled = true;
+      shopCall('setstatus', { ref:o.ref, status:b.getAttribute('data-st') }, function(j, err){ if(!j){ toast(shopErrorText(err)); b.disabled = false; return; } try{ logAudit('other', 'shop', null, 'Online order ' + o.ref + ' set to ' + j.status); }catch(e){} load(); });
+    }); });
+    [].forEach.call(box.querySelectorAll('[data-cart]'), function(b){ b.addEventListener('click', function(){
+      var o = list[+b.getAttribute('data-i')], m = shopOrderToMatch(o);
+      if(!m.items.length){ toast(tr('None of these items could be found in your stock.')); return; }
+      shopPutInCart(m);
+      try{ logAudit('other', 'sale', null, 'Online order ' + o.ref + ' put in the cart'); }catch(e){}
+      closeModal(); setTab('sell'); toast(tr('Order is in the cart. Charge it when the customer pays.') + (m.short.length ? ' ' + tr('Not enough stock') + ': ' + m.short.join(', ') : ''));
+    }); });
+  }
+  function load(){ shopCall('orders', {}, function(j, err){ if(!j){ box.innerHTML = '<div class="banner" style="display:block;">' + esc(shopErrorText(err)) + '</div>'; return; } paint(j.orders || []); }); }
+  load();
 }
 function shopLiveHtml(c){
   return '<div class="banner" style="display:block;"><b>' + tr('Your page is live') + '</b><br><span style="word-break:break-all;">' + esc(shopLink(c.slug)) + '</span>' +
