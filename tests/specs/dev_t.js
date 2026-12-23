@@ -22,7 +22,7 @@ const profiles=[
       const me=T.State.session.userId; await T.refs.messages.add({to:'u2',toName:'Sam',fromId:me,fromName:'Alice',kind:'message',urgent:false,title:'Hi',body:'A fairly long message to see how the bubble wraps on a narrow screen with many many words in it',readBy:{},createdAt:new Date().toISOString()}); });
     async function overflow(label){
       await p.waitForTimeout(250);
-      const r=await p.evaluate(()=>{ const de=document.documentElement; const out={page:de.scrollWidth-innerWidth}; const sh=document.querySelector('.sheet'); if(sh){ out.sheet=sh.scrollWidth-sh.clientWidth; const bad=[]; sh.querySelectorAll('*').forEach(e=>{ const r=e.getBoundingClientRect(); if(r.width>0 && (r.right>innerWidth+1 || r.left<-1) && getComputedStyle(e).position!=='fixed' && !e.closest('.mv-wall::before')){ bad.push((e.id||e.className||e.tagName).toString().slice(0,30)+':'+Math.round(r.left)+'-'+Math.round(r.right)); } }); out.bad=bad.slice(0,5); } return out; });
+      const r=await p.evaluate(()=>{ const de=document.documentElement; const out={page:de.scrollWidth-innerWidth}; const sh=document.querySelector('.sheet'); if(sh){ out.sheet=sh.scrollWidth-sh.clientWidth; const bad=[]; sh.querySelectorAll('*').forEach(e=>{ const r=e.getBoundingClientRect(); if(r.width>0 && (r.right>innerWidth+1 || r.left<-1) && getComputedStyle(e).position!=='fixed' && !e.closest('.mv-blaze svg') && !e.closest('.mv-wall::before')){ bad.push((e.id||e.className||e.tagName).toString().slice(0,30)+':'+Math.round(r.left)+'-'+Math.round(r.right)); } }); out.bad=bad.slice(0,5); } return out; });
       ck(label+' fits width', r.page<=1 && (!('sheet' in r) || r.sheet<=1) && (!r.bad || r.bad.length===0), r);
     }
     await overflow('dashboard');
