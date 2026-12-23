@@ -1,0 +1,36 @@
+// Blaze is set up once: the owner's device gives the connection to the shop, a new device has it after joining, a changed key and a removal reach all, and the keys are never in a backup or readable in the cloud.
+const { chromium } = require('playwright'); let fail = 0; const ck = (n, c, d) => { console.log((c ? 'ok   ' : 'FAIL ') + n, c || d === undefined ? '' : JSON.stringify(d).slice(0, 400)); if (!c) fail++; };
+const store = new Map(); let tick = 0; const CODE = 'ABCD-EFGH-JKMN-PQRS-TUVW', K1 = 'server-key-one-1', K2 = 'blaze-key-two-22', K3 = 'changed-key-333';
+async function handler(r) {
+  const q = r.request(), u = new URL(q.url()), hdr = q.headers()['x-pesa-code'] || '';
+  if (q.method() === 'POST') { tick++; const at = new Date(1790000000000 + tick * 60000).toISOString(); JSON.parse(q.postData()).forEach(w => store.set(w.ws + '|' + w.coll + '|' + w.id, Object.assign({}, w, { updated_at: at }))); return r.fulfill({ status: 201, body: '' }); }
+  const ws = (u.searchParams.get('ws') || '').slice(3), f = u.searchParams.get('updated_at') || '', lim = +u.searchParams.get('limit') || 1000;
+  return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([...store.values()].filter(x => x.ws === ws && ws === hdr && (!f || (f.startsWith('eq.') ? x.updated_at === f.slice(3) : x.updated_at > f.slice(3)))).sort((a, b) => a.updated_at < b.updated_at ? -1 : 1).slice(0, lim)) });
+}
+const settle = p => p.evaluate(async () => { const S = window.__t.Sync; for (let i = 0; i < 60; i++) { await S.syncNow(); await new Promise(r => setTimeout(r, 150)); if (S.status().state === 'ok') return; } });
+const cfg = p => p.evaluate(() => { const T = window.__t, c = T.aiCfg(); return { key: c.key, sk: c.bzSrvKey, srv: c.bzSrv, on: T.aiBlazeSrvOn(), shop: T.aiShopUsed(), only: c.deviceOnly }; });
+(async () => {
+  const b = await chromium.launch(), errs = [];
+  const dev = async () => { const x = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); await x.route('https://mock.test/**', handler); const p = await x.newPage(); p.on('pageerror', e => errs.push(e.message)); return p; };
+  const A = await dev(); await require('./biz_boot.js')(A, { demo: true }); ck('nothing is set up at first', !(await cfg(A)).on);
+  await A.evaluate(() => window.__t.openAiSettingsSheet()); await A.fill('#aiKey', K1); await A.fill('#aiSrv', 'https://blaze.test'); await A.fill('#aiSrvKey', K2); ck('typed keys can be tested before saving', (await cfg(A)).sk !== undefined);
+  await A.click('#aiSave'); await A.waitForTimeout(300); ck('saved for the shop, even before the connection is on', /Saved for the shop/.test(await A.innerText('#aiMsg')) && (await cfg(A)).shop, await A.innerText('#aiMsg'));
+  await A.evaluate(() => window.__t.closeModal()); await A.evaluate(c => window.__t.Sync.enable('https://mock.test', 'k', c), CODE); await settle(A);
+  const cloud = JSON.stringify([...store.values()]); ck('the cloud never sees the keys', store.size > 3 && !cloud.includes(K1) && !cloud.includes(K2) && !cloud.includes('blaze.test'), store.size);
+  const bk = await A.evaluate(() => JSON.stringify(window.__t.backupPayload())); ck('a backup file never holds the keys', !bk.includes(K1) && !bk.includes(K2));
+  const B = await dev(); await B.goto('http://localhost:8933/index.html'); await B.waitForFunction(() => window.__t && window.__t.Sync); await B.evaluate(c => window.__t.Sync.join('https://mock.test', 'k', c), CODE); await settle(B);
+  let c = await cfg(B); ck('a new device has Blaze after joining, with nothing typed', c.on && c.shop && c.sk === K2 && c.key === K1 && c.srv === 'https://blaze.test', c);
+  let asked = null; await B.route('https://blaze.test/**', r => { asked = r.request().headers().authorization; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: 'Hello from Blaze.' }) }); }); const ans = await B.evaluate(() => window.__t.blazeServerAsk('hello there my friend').then(a => a.text, e => 'ERR ' + e.message)); ck('and Blaze answers on it', ans === 'Hello from Blaze.' && asked === 'Bearer ' + K2, ans);
+  await B.reload(); await B.waitForFunction(() => window.__t && window.__t.aiShopUsed && window.__t.aiShopUsed()); ck('still there after closing and opening Pesa', (await cfg(B)).sk === K2);
+  await A.evaluate(() => window.__t.openAiSettingsSheet()); await A.fill('#aiSrvKey', K3); await A.click('#aiSave'); await A.waitForTimeout(300); ck('the owner is told it went to every device', /every device/.test(await A.innerText('#aiMsg'))); await settle(A); await settle(B); c = await cfg(B); ck('a changed key reaches the other device', c.sk === K3 && c.key === K1, c);
+  await B.evaluate(() => window.__t.aiSave({ deviceOnly: true })); c = await cfg(B); ck('a device set to never send shop data keeps that choice', c.only && c.shop); await B.evaluate(() => window.__t.aiSave({ deviceOnly: false }));
+  ck('only the owner can change it', await A.evaluate(() => { const T = window.__t, r = T.State.session.role; T.State.session.role = 'manager'; const x = T.aiShopSave(); T.State.session.role = r; return x === 'owner'; }));
+  await A.click('#aiShopOff'); ck('one tap does not remove it', (await cfg(A)).on); await A.click('#aiShopOff'); await A.waitForTimeout(200); await settle(A); await settle(B); ck('removed from all devices', !(await cfg(A)).on && !(await cfg(B)).on && !(await cfg(B)).key, await cfg(B));
+  await A.evaluate(() => { window.__t.closeModal(); window.__t.aiShopTick(); }); ck('and it does not come back by itself', !(await cfg(A)).on);
+  // a shop set up before this release: the keys are only on the owner's device
+  const C = await dev(); await require('./biz_boot.js')(C, { demo: true }); await C.evaluate(([a, s]) => { localStorage.setItem('pesa_ai_v1', JSON.stringify({ key: a, bzSrv: 'https://old.test', bzSrvKey: s })); window.__t.aiShopTick(); }, [K1, K2]); await C.waitForTimeout(200); c = await cfg(C); ck('a shop that was already set up is shared by itself', c.shop && c.sk === K2 && c.srv === 'https://old.test', c);
+  ck('keys are never given by themselves to a second business on the device', await C.evaluate(() => { const T = window.__t, l = T.WS.list; T.WS.list = () => [{ id: 'default' }, { id: 'x2' }]; T.aiShopGot(null); T.aiShopTick(); const no = !T.aiShopUsed(); T.WS.list = l; T.aiShopTick(); return no && T.aiShopUsed(); }));
+  ck('keys changed in another business do not replace this shop\'s keys', await C.evaluate(() => { const T = window.__t, was = T.aiCfg().bzSrvKey, o = JSON.parse(localStorage.getItem('pesa_ai_v1')); localStorage.setItem('pesa_ai_v1', JSON.stringify(Object.assign({}, o, { bzSrvKey: 'other-shop-key', linkAt: Date.now() + 9e6, linkWs: 'x2' }))); return T.aiCfg().bzSrvKey === was; }));
+  const D = await dev(); await require('./biz_boot.js')(D, { demo: true }); ck('an unencrypted cloud copy never gets the keys', await D.evaluate(k => { const T = window.__t; T.Sync.saveCfg({ url: 'https://mock.test', key: 'k', code: 'ABCD-EFGH-JKMN-PQRS-ZZZZ', on: true, v: 1 }); T.aiSave({ bzSrvKey: k }); return T.aiShopSave() === 'open' && !T.aiShopUsed() && T.aiBlazeSrvOn(); }, K2));
+  ck('no page errors', errs.length === 0, errs); await b.close(); console.log(fail ? 'FAILED ' + fail : 'ALL OK'); process.exit(fail ? 1 : 0);
+})();

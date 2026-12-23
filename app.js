@@ -1289,6 +1289,7 @@ function initRefs(){
   refs.expenses = Store.collection('expenses');
   refs.settings = Store.collection('settings').doc('shop');
   refs.company = Store.collection('settings').doc('company');
+  refs.blaze = Store.collection('settings').doc('blaze');   // Blaze's connection for every device of the shop (tools/smartai.js); kept out of State.settings so it is never in a backup file
   refs.users = Store.collection('users');
   refs.tills = Store.collection('tillSessions');
   refs.branches = Store.collection('branches');
@@ -1401,6 +1402,7 @@ function subscribeAll(){
     State.ready.settings = true;
     renderSoon();
   });
+  refs.blaze.onSnapshot(function(data){ try{ aiShopGot(data); }catch(e){} });
   refs.company.onSnapshot(function(data){
     State.company = data || null;
     if(State.company) WS.rename(State.company.tradingName || State.company.companyName || '');
@@ -26852,15 +26854,56 @@ function localAnswer(raw){
 var AI_DEFAULT_URL = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/assistant';
 var AI_KEY = 'pesa_ai_v1', AI_MEMKEY = 'pesa_ai_mem_v1', AI_MAX_NOTES = 60, AI_NOTE_DAYS = 180, AI_MAX_ROUNDS = 6, AI_MAX_TOOLS = 10, AI_TOTAL_MS = 70000;
 var _ai = { doc:null, docName:'', ctl:null, busy:false, tools:0, phase:'', t0:0, rej:null };
+/* ---- set up once for the whole shop (owner, 2026-12-22: "make blaze set up once and forever") ----
+ * The connection (two addresses and two keys) is one record of the shop, settings/blaze, so every device that joins the shop has it, and a
+ * changed key reaches them all. It is its own record, not part of State.settings, so it is never in a backup file or an export. In the cloud
+ * it only travels locked (encrypted sync). The newest one wins: linkAt is when this device's own boxes were last changed, at is the shop's. */
+var AI_LINK = ['url', 'key', 'bzSrv', 'bzSrvKey'], _aiShop = { ready:false, d:null, told:false };
+function aiShopOn(c){ var d = _aiShop.d; return !!d && (Number(d.at) || 0) >= (c.linkWs && c.linkWs !== WS.id ? 0 : Number(c.linkAt) || 0); }   // boxes changed in another business on this device do not count here
+function aiShopSafe(){ try{ return !Sync.usable() || Sync.secure(); }catch(e){ return false; } }
+function aiShopUsed(){ var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){} return aiShopOn(c) && !_aiShop.d.off; }
+/* saves this device's connection for every device of the shop, or takes it away from all of them (off). Owner only. */
+function aiShopSave(off){
+  if(!State.session || State.session.role !== 'owner' || !refs.blaze) return 'owner';
+  if(!off && !aiShopSafe()) return 'open';
+  var c = aiCfg(), d = { at:Math.max(Date.now(), (_aiShop.d && Number(_aiShop.d.at) || 0) + 1) };
+  if(off) d.off = true; else AI_LINK.forEach(function(k){ d[k] = c[k]; });
+  if(!off && !(c.key.length >= 8 || c.bzSrvKey.length >= 8)) return 'empty';
+  _aiShop.d = d; refs.blaze.set(d);
+  try{ logAudit('other', 'settings', null, off ? 'Blaze connection removed from all devices of the shop' : 'Blaze connection saved for all devices of the shop'); }catch(e){}
+  return '';
+}
+function aiShopGot(data){
+  var was = _aiShop.d; _aiShop.d = data && Number(data.at) > 0 ? data : null; _aiShop.ready = true;
+  if(!was && _aiShop.d && !_aiShop.d.off && _aiShop.live && !_aiShop.told){ _aiShop.told = true; try{ if(isManagerOrOwner()) toast(tr('Blaze is set up on this device.')); }catch(e){} }
+  _aiShop.live = true;
+}
+/* a shop that was set up before this existed: the owner's device that has the keys gives them to the shop once, after it has seen the shop's newest records */
+function aiShopTick(){
+  try{
+    if(!_aiShop.ready || _aiShop.d || !State.session || State.session.role !== 'owner' || !aiShopSafe()) return;
+    if(Sync.usable() && Sync.status().state !== 'ok') return;
+    if(WS.list().length > 1) return;   // more than one business on this device: the keys may belong to another one, so the owner taps Save in the right one
+    var c = aiCfg(); if(c.deviceOnly || !(c.key.length >= 8 || c.bzSrvKey.length >= 8)) return;
+    if(!aiShopSave()) toast(tr('Blaze is now set up for every device of this shop.'));
+  }catch(e){}
+}
+setInterval(aiShopTick, 15000);
 function aiCfg(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
+  if(aiShopOn(c)){ c = Object.assign({}, c); AI_LINK.forEach(function(k){ c[k] = _aiShop.d.off ? '' : _aiShop.d[k] || ''; }); }
   var url = String(c.url || '').trim() || AI_DEFAULT_URL, key = String(c.key || '').trim(), on = c.on !== false;
   return { url:url, key:key, on:on, memory:c.memory !== false, web:c.web !== false, first:c.first === true, ready:on && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8,
     bzSrv:String(c.bzSrv || '').trim() || BLAZE_DEFAULT_SRV, bzSrvKey:String(c.bzSrvKey || '').trim(), srvReady:false, device:c.device === true, deviceOnly:c.deviceOnly === true, blazeQ4:String(c.blazeQ4 || '').trim() || BLAZE_DEFAULT_Q4, blazeQ8:String(c.blazeQ8 || '').trim() || BLAZE_DEFAULT_Q8 };
 }
 /* Blaze on the owner's own computer or server is switched on when both its address and key are filled in */
 function aiBlazeSrvOn(){ try{ return blazeSrvCfg().ready; }catch(e){ return false; } }
-function aiSave(patch){ var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){} try{ localStorage.setItem(AI_KEY, JSON.stringify(Object.assign(c, patch))); }catch(e){} }
+function aiSave(patch){ var c = {}; try{ c = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
+  /* the connection boxes only become this device's own when they really changed; otherwise the shop's stay in use */
+  if(AI_LINK.some(function(k){ return k in patch; })){ var cur = aiCfg(), own = {}; patch = Object.assign({}, patch);
+    if(AI_LINK.some(function(k){ return k in patch && String(patch[k] || '') !== String(cur[k] || ''); })){ AI_LINK.forEach(function(k){ own[k] = k in patch ? patch[k] : cur[k]; }); own.linkAt = Math.max(Date.now(), (_aiShop.d && Number(_aiShop.d.at) || 0) + 1); own.linkWs = WS.id; }
+    AI_LINK.forEach(function(k){ delete patch[k]; }); Object.assign(patch, own); }
+  try{ localStorage.setItem(AI_KEY, JSON.stringify(Object.assign(c, patch))); }catch(e){} }
 /* ---- set up another device: a link (or QR code) that carries the address and both keys after the # sign, which browsers never send to any server ---- */
 function aiB64(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function aiUnB64(t){ t = String(t || '').replace(/-/g, '+').replace(/_/g, '/'); while(t.length % 4) t += '='; return JSON.parse(decodeURIComponent(escape(atob(t)))); }
@@ -27156,6 +27199,7 @@ function openAiSettingsSheet(){
   var c = aiCfg();
   var html = '<div class="sheet-head"><h2>' + tr('Pesa AI') + '</h2></div>' +
     '<div class="banner" style="display:block;">' + tr('When this is on, questions the assistant does not already know are sent to your own Pesa AI server, together with small facts it asks for from your shop, like totals. The server passes them to an AI service to write the answer. Passwords are never sent. The AI cannot change, send or remove anything. It can make mistakes, so check important figures.') + '</div>' +
+    '<div class="banner" id="aiShopNow" style="display:block;border-left:4px solid var(--success);"></div>' +
     '<div class="field"><label>' + tr('Server address') + '</label><input id="aiUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://yourproject.supabase.co/functions/v1/assistant" value="' + esc(c.url) + '"></div>' +
     '<div class="field"><label>' + tr('Access key') + '</label><input id="aiKey" type="password" autocomplete="off" value="' + esc(c.key) + '"></div>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiOn" type="checkbox"' + (c.on ? ' checked' : '') + '> ' + tr('Use the AI for questions the assistant does not know') + '</label>' +
@@ -27181,11 +27225,22 @@ function openAiSettingsSheet(){
     '<div id="aiLinkBox" style="display:none;"><div id="aiLinkQr" style="max-width:220px;margin:8px auto;background:#fff;padding:6px;border-radius:8px;"></div><textarea id="aiLinkTxt" readonly rows="3" style="width:100%;font-size:12px;"></textarea><div class="actions"><button class="btn btn-ghost btn-block" id="aiLinkCopy" type="button">' + tr('Copy link') + '</button></div></div>' +
     '<div class="field"><label>' + tr('Paste a setup link') + '</label><input id="aiLinkIn" type="text" autocomplete="off" placeholder="https://...#pesaai=..."></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="aiLinkApply" type="button">' + tr('Apply setup link') + '</button></div>' +
+    (State.session && State.session.role === 'owner' ? '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiShop" type="checkbox" checked> ' + tr('Use this on every device of this shop. Set up once, new devices get it by themselves') + '</label>' +
+      '<div class="note">' + tr('Staff devices that are connected to the shop hold the keys too, but only owners and managers can use the AI. If a device is lost, change the keys here and on the server.') + '</div>' +
+      '<div class="actions"><button class="btn btn-ghost btn-block" id="aiShopOff" type="button">' + tr('Remove the connection from all devices') + '</button></div>' : '') +
     '<div id="aiMsg" class="note" style="min-height:20px;"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="aiSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost btn-block" id="aiTest" type="button">' + tr('Test the connection') + '</button><button class="btn btn-ghost btn-block" id="aiNotes" type="button">' + tr('My saved notes') + '</button><button class="btn btn-ghost btn-block" id="aiClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html), msg = ov.querySelector('#aiMsg');
   function read(){ return { url:ov.querySelector('#aiUrl').value.trim(), key:ov.querySelector('#aiKey').value.trim(), on:ov.querySelector('#aiOn').checked, memory:ov.querySelector('#aiMem').checked, web:ov.querySelector('#aiWeb').checked, first:ov.querySelector('#aiFirst').checked,
     bzSrv:ov.querySelector('#aiSrv').value.trim(), bzSrvKey:ov.querySelector('#aiSrvKey').value.trim(), device:ov.querySelector('#aiDev').checked, deviceOnly:ov.querySelector('#aiOnly').checked, blazeQ4:ov.querySelector('#aiQ4').value.trim(), blazeQ8:ov.querySelector('#aiQ8').value.trim() }; }
+  /* the shop wide set up: says where this device's connection comes from, and saves it for all devices */
+  function shopLine(){ var el = ov.querySelector('#aiShopNow'); if(!el) return; var c1 = aiCfg(), has = c1.key.length >= 8 || c1.bzSrvKey.length >= 8;
+    el.textContent = tr(aiShopUsed() ? 'Blaze is set up for the whole shop. Every device that joins this shop gets it by itself.' : has ? 'This connection is only on this device. Tap Save to give it to every device of the shop.' : 'Not set up yet. Fill in the keys once on the owner’s device and tap Save.'); }
+  function shopSave(){ var sh = ov.querySelector('#aiShop'); if(!sh || !sh.checked) return ''; var c1 = aiCfg(); if(!(c1.key.length >= 8 || c1.bzSrvKey.length >= 8)) return '';
+    var why = aiShopSave(), on = false; try{ on = Sync.usable(); }catch(e){} shopLine();
+    return why === 'open' ? tr('Saved on this device only. Your cloud copy is not encrypted, so the keys were not sent. Upgrade to encrypted sync first.') : why ? '' : tr(on ? 'Saved for every device of this shop.' : 'Saved for the shop. Your other devices get it when Advanced Pesa Connection is on.'); }
+  shopLine();
+  var shOff = ov.querySelector('#aiShopOff'); if(shOff) shOff.addEventListener('click', function(){ if(shOff._sure){ aiShopSave(true); ['#aiKey', '#aiSrvKey'].forEach(function(id){ ov.querySelector(id).value = ''; }); aiSave(read()); aiShopSave(true); shOff._sure = 0; shOff.textContent = tr('Remove the connection from all devices'); shopLine(); msg.textContent = tr('Removed. Blaze still answers with his built in commands.'); return; } shOff._sure = 1; shOff.textContent = tr('Tap again to remove it from all devices'); });
   var bzSt = ov.querySelector('#aiBzStatus'), bzBar = ov.querySelector('#aiBzBar'), bzFill = ov.querySelector('#aiBzFill'), bzGo = ov.querySelector('#aiBzGo'), bzStop = ov.querySelector('#aiBzStop'), bzCtl = null;
   function bzPaint(){ aiSave(read()); bzSt.textContent = tr(blazeStatusText()); bzGo.disabled = !ov.querySelector('#aiDev').checked; }
   ['#aiDev', '#aiOnly', '#aiQ4', '#aiQ8', '#aiSrv', '#aiSrvKey'].forEach(function(id){ ov.querySelector(id).addEventListener('change', bzPaint); });
@@ -27209,7 +27264,7 @@ function openAiSettingsSheet(){
   });
   bzStop.addEventListener('click', function(){ if(bzCtl) bzCtl.stop(); });
   ov.querySelector('#aiBzDel').addEventListener('click', function(){ blazeForget().then(function(){ bzPaint(); bzSt.textContent = tr('Blaze was removed from this device.'); }); });
-  ov.querySelector('#aiSave').addEventListener('click', function(){ var v = read(); if(v.url && !/^https:\/\/[^\s]+$/i.test(v.url)){ msg.textContent = tr('The address must start with https://'); return; } aiSave(v); msg.textContent = tr('Saved'); });
+  ov.querySelector('#aiSave').addEventListener('click', function(){ var v = read(); if(v.url && !/^https:\/\/[^\s]+$/i.test(v.url)){ msg.textContent = tr('The address must start with https://'); return; } aiSave(v); msg.textContent = shopSave() || tr('Saved'); });
   ov.querySelector('#aiLinkShow').addEventListener('click', function(){
     aiSave(read()); var c2 = aiCfg();
     if(!c2.url || c2.key.length < 8){ msg.textContent = tr('Enter the address and the access key first'); return; }
@@ -27225,7 +27280,7 @@ function openAiSettingsSheet(){
     if(!ok){ msg.textContent = tr('That setup link is not valid.'); return; }
     inp.value = ''; var c3 = aiCfg();
     ov.querySelector('#aiUrl').value = c3.url; ov.querySelector('#aiKey').value = c3.key; ov.querySelector('#aiSrv').value = c3.bzSrv; ov.querySelector('#aiSrvKey').value = c3.bzSrvKey; ov.querySelector('#aiWeb').checked = c3.web; ov.querySelector('#aiOn').checked = c3.on;
-    msg.textContent = tr('Pesa AI is set up on this device.');
+    msg.textContent = tr('Pesa AI is set up on this device.') + ' ' + shopSave();
   });
   ov.querySelector('#aiTest').addEventListener('click', function(){
     var v = read(); if(!/^https:\/\/[^\s]+$/i.test(v.url) || v.key.length < 8){ msg.textContent = tr('Enter the address and the access key first'); return; }
