@@ -15040,7 +15040,14 @@ var PDG_CSS = '<style>.dg-grid.pdg-grid{grid-template-columns:1fr;gap:12px;align
   '.pdg .dg-risk>img{width:clamp(28px,6cqw,44px);height:auto;}.pdg-rm{flex:1;min-width:0;font-size:clamp(12px,2.4cqw,16px);font-weight:700;}.pdg-bar{height:8px;border-radius:5px;background:rgba(180,210,195,.28);margin-top:6px;overflow:hidden;}.pdg-bar div{height:100%;border-radius:5px;}' +
   '.pdg-pill{white-space:nowrap;border-radius:999px;background:rgba(190,220,205,.2);padding:5px 12px;font-size:clamp(11px,2cqw,14px);font-weight:700;}' +
   '.pdg-extra{display:none;width:100%;}.pdg.open .pdg-extra{display:block;}.pdg:not(.open) .dg-risk.pdg-later{display:none;}.pdg-foot{height:16px;}' +
-  '.pdg-tip{position:relative;z-index:1;display:flex;align-items:center;gap:8px;width:fit-content;max-width:calc(100% - 20px);margin:0 auto 14px;padding:7px 16px;border-radius:999px;border:1px solid rgba(190,255,210,.25);background:rgba(0,28,16,.75);color:#ffd600;font-size:clamp(11px,2.2cqw,15px);font-weight:700;}.pdg-tip img{width:22px;height:auto;}</style>';
+  '.pdg-tip{position:relative;z-index:1;display:flex;align-items:center;gap:8px;width:fit-content;max-width:calc(100% - 20px);margin:0 auto 14px;padding:7px 16px;border-radius:999px;border:1px solid rgba(190,255,210,.25);background:rgba(0,28,16,.75);color:#ffd600;font-size:clamp(11px,2.2cqw,15px);font-weight:700;}.pdg-tip img{width:22px;height:auto;}' +
+  '.dg-grid.pdg-grid{max-width:860px;margin-left:auto;margin-right:auto;gap:8px;margin-top:8px;}.pdg,.pdg:after{border-radius:13px;}.pdg:after{height:14px;}' +
+  '.pdg-hd{padding:5px 8px;gap:6px;}.pdg-hd>img{width:24px;}.pdg-t{font-size:clamp(10.5px,2.8cqw,13px);}.pdg-btn{font-size:10.5px;padding:3px 8px;}' +
+  '.pdg-body{grid-template-columns:27% 27% 1fr;gap:6px;padding:6px 8px 10px;}.pdg-art{max-width:112px;margin:0 auto;}.pdg-body>.dg-ring svg{max-width:104px;}' +
+  '.pdg-info{grid-column:auto;border-left:1px solid rgba(160,255,190,.18);padding-left:8px;}.pdg-info .dg-leg{font-size:11.5px;}.pdg .dg-sub{font-size:11px;}.pdg-info .dg-leg div{padding:1px 0;}' +
+  '.pdg-none{font-size:10.5px;line-height:1.35;}.pdg-none b{font-size:12.5px;margin-bottom:2px;}.pdg-none img{width:20px;margin-bottom:3px;}.pdg .dg-crit{margin-top:5px;padding:4px 7px;font-size:11px;}' +
+  '.pdg-big{font-size:18px;gap:7px;padding:5px 10px 2px;}.pdg-big img{width:28px;}.pdg .dg-risk{margin:3px 8px 0;padding:3px 8px;gap:7px;border-radius:9px;}.pdg .dg-risk>img{width:21px;}.pdg-rm{font-size:11.5px;line-height:1.25;}' +
+  '.pdg-bar{height:4px;margin-top:3px;}.pdg-pill{font-size:10px;padding:2px 8px;}.pdg-foot{height:9px;}.pdg-tip{font-size:10.5px;padding:3px 12px;margin-bottom:8px;gap:6px;}.pdg-tip img{width:15px;}</style>';
 var PDG_OPEN = {};
 function pdgImg(n, cls){ return '<img src="assets/dg2-' + n + '.webp" alt=""' + (cls ? ' class="' + cls + '"' : '') + '>'; }
 function pdgHead(icon, title, right){ return '<div class="pdg-hd">' + pdgImg(icon) + '<div class="pdg-t">' + tr(title) + '</div>' + right + '</div>'; }
@@ -22169,7 +22176,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.542';
+var APP_VERSION = '2026.10.543';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22487,6 +22494,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.543', items:[
+    'The four dashboard cards are smaller, with the same pictures'
+  ] },
   { v:'2026.10.542', items:[
     'Specials and combos: 2 for one price, buy 2 get 1 free, price specials and combos that start and stop by themselves and show on the receipt',
     'Wholesale prices: a lower price from a set number, or switched on for one customer',
