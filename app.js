@@ -22070,7 +22070,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.532';
+var APP_VERSION = '2026.10.533';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22388,6 +22388,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.533', items:[
+    'Set Blaze up once for the whole shop: the owner saves the connection in Pesa AI settings and every device connected to the shop gets it by itself. A changed key reaches them all, and one button removes it from all devices',
+    'The keys only travel with encrypted sync and are never in a backup file'
+  ] },
   { v:'2026.10.532', items:[
     'Blaze speaks up: he shows the most urgent thing that needs you in the Blaze bar, with one button. Never during a sale, each thing at most once a day, owners and managers only. Say "stop speaking up" or use the switch in the Blaze panel to turn it off',
     'Blaze offers a next step after an answer, for example writing the reminders after "who owes us"',
