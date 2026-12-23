@@ -22176,7 +22176,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.544';
+var APP_VERSION = '2026.10.545';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22494,6 +22494,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.545', items:[
+    'Pesa Chat opens with the typing box ready on a computer, and tells a shop with no employees how to add one or ask Blaze'
+  ] },
   { v:'2026.10.544', items:[
     'Pesa Chat: the message page is now a real chat, with one chat for each person, a team chat and Blaze, and on a computer the list and the chat side by side',
     'Reply to one message, react, star, forward, search, send later, and see who has read it',
@@ -41298,7 +41301,10 @@ function pcOpen(cid, focus){
   PC.ov.querySelector('.mv-c-wrap').classList.toggle('open', !!PC.conv); pcPaintList();
   if(PC.conv) pcThread(PC.conv); else { _openThread = null; msgCleanup(); PC.ov.querySelector('#mvThread').innerHTML = '<div class="mv-wall"><div class="mv-chat"><div class="mv-c-none">💬<br>' + tr('Choose a chat to start') + '</div></div></div>'; }
 }
-openInboxSheet = function(){ if(PC.ov && !document.body.contains(PC.ov)) PC.ov = null; pcOpen(null); };
+openInboxSheet = function(){ if(PC.ov && !document.body.contains(PC.ov)) PC.ov = null; var c = window.innerWidth >= 900 ? pcConvs().find(function(x){ return !x.unread; }) : null; pcOpen(c ? c.id : null); };   /* on a computer a chat is always open, so the typing box is in view. Never one with unread messages, or they would count as read. */
+/* a shop with no employees yet: say so, and offer the two things that can be done */
+function pcAlone(){ return isManagerOrOwner() && !pcPeople().length; }
+function pcAddStaff(){ closeModal(); openStaffSheet(null); }
 openThreadSheet = function(id){ var m = pcNew(id); if(m) pcOpen(pcConvOf(m), m.id); };
 openMessageSheet = openThreadSheet;
 
@@ -41309,7 +41315,7 @@ function pcListShell(){
     '<div class="mv-c-find"><input id="pcFind" type="search" autocomplete="off" placeholder="' + tr('Search people and messages') + '"></div><div class="mv-c-tabs" id="pcTabs"></div><div id="pcSelBar"></div><div class="mv-wall"><div class="mv-list" id="pcList"></div></div>' +
     (boss ? '<div class="mv-foot"><span>' + tr('Photos and voice notes use') + ' <b>' + msgMb(msgMediaBytes()) + '</b>. ' + tr('Keep them for') + '</span><select id="mvKeep"' + (isOwner() ? '' : ' disabled') + '>' + [30, 60, 90, 180, 0].map(function(d){ return '<option value="' + d + '"' + (msgMediaDays() === d ? ' selected' : '') + '>' + (d ? d + ' ' + tr('days') : tr('Always')) + '</option>'; }).join('') + '</select>' + (isOwner() ? '<label style="display:flex;gap:7px;align-items:center;width:100%;"><input type="checkbox" id="pcTalk" style="width:auto;"' + (pcStaffTalk() ? ' checked' : '') + '>' + tr('Staff can write to each other and in the team chat') + '</label>' : '') + '</div>' : '');
   box.querySelector('#mvX').addEventListener('click', closeModal);
-  box.querySelector('#mvNew').addEventListener('click', function(){ pcWho(tr('New message'), function(u){ pcOpen(u.id); }); });
+  box.querySelector('#mvNew').addEventListener('click', function(){ if(pcAlone()){ pcPop(tr('New message'), '<div style="line-height:1.5;margin-bottom:8px;">' + tr('You have no employees in Pesa yet') + '</div><button type="button" class="o" data-a>➕ ' + tr('Add an employee') + '</button><button type="button" class="o" data-b>🤖 ' + tr('Ask Blaze') + '</button>', function(o, close){ o.querySelector('[data-a]').addEventListener('click', pcAddStaff); o.querySelector('[data-b]').addEventListener('click', function(){ close(); pcOpen(PC_BZ); }); }); return; } pcWho(tr('New message'), function(u){ pcOpen(u.id); }); });
   box.querySelector('#mvSel').addEventListener('click', function(){ PC.sel = PC.sel ? null : {}; pcPaintList(); });
   box.querySelector('#pcFind').addEventListener('input', debounce(function(e){ PC.find = e.target.value; pcPaintList(); }, 120));
   var k = box.querySelector('#mvKeep'); if(k) k.addEventListener('change', function(){ btSave({ msgMediaDays:parseInt(k.value, 10) }); var n = msgSweepMedia(true); toast(n ? n + ' ' + tr('old photos and voice notes removed') : tr('Saved')); });
@@ -41339,7 +41345,9 @@ function pcPaintList(){
     if(q){ var hits = []; all.forEach(function(c){ c.items.forEach(function(m){ if(((m.body || '') + ' ' + (m.title || '') + ' ' + (m.poll ? m.poll.q : '') + ' ' + (m.card ? pcCardName(m.card) : '')).toLowerCase().indexOf(q) > -1) hits.push(m); }); }); hits.sort(function(a, b){ return tms(b.createdAt) - tms(a.createdAt); }); h += hits.slice(0, 60).map(function(m){ return hitRow(m); }).join(''); }
     if(!h) h = '<div class="mv-c-none">' + tr(q ? 'Nothing found' : f === 'unread' ? 'You have read everything' : 'No messages yet.') + '</div>';
   }
+  if(!q && f === 'all' && pcAlone()) h += '<div class="mv-c-brief"><b>' + tr('You have no employees in Pesa yet') + '</b><br>' + tr('Add an employee and you can write to them here. Until then you can ask Blaze.') + '<button type="button" data-pcadd>➕ <b>' + tr('Add an employee') + '</b></button><button type="button" data-pcblaze>🤖 <b>' + tr('Ask Blaze') + '</b></button></div>';
   var top = list.scrollTop; list.innerHTML = h; list.scrollTop = top;
+  var ad = list.querySelector('[data-pcadd]'), ab = list.querySelector('[data-pcblaze]'); if(ad) ad.addEventListener('click', pcAddStaff); if(ab) ab.addEventListener('click', function(){ pcOpen(PC_BZ); });
   var bar = box.querySelector('#pcSelBar'), n = PC.sel ? Object.keys(PC.sel).length : 0;
   bar.innerHTML = PC.sel ? '<div class="tickbar"><span class="tc"><b data-mcount>' + n + '</b> ' + tr('selected') + '</span><button class="btn btn-ghost" type="button" data-mall>' + tr('Select all') + '</button><button class="btn btn-ghost" type="button" data-mnone>' + tr('Deselect all') + '</button><button class="btn btn-danger" type="button" data-mdel' + (n ? '' : ' disabled') + '>' + ICONS.trash + ' ' + tr('Delete') + '</button></div>' : '';
   if(PC.sel){
