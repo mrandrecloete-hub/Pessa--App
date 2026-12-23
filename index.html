@@ -1685,6 +1685,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   @keyframes mvpulse{ 50%{ opacity:.25; transform:scale(.8); } } @media (prefers-reduced-motion:reduce){ .mv-dot{ animation:none; } }
   .mv-pend{ display:flex; align-items:center; gap:10px; background:var(--surface-2); border-radius:14px; padding:6px; margin-bottom:8px; font-size:12.5px; font-weight:600; color:var(--text-muted); } .mv-pend img{ width:54px; height:54px; object-fit:cover; border-radius:10px; } .mv-pend span{ flex:1; min-width:0; }
   .mv-emo{ display:grid; grid-template-columns:repeat(8,1fr); gap:2px; max-height:132px; overflow:auto; background:var(--surface-2); border-radius:14px; padding:6px; margin-bottom:8px; } .mv-emo button{ border:0; background:transparent; font-size:24px; line-height:1; padding:6px 0; border-radius:10px; cursor:pointer; } .mv-emo button:hover{ background:var(--surface-3); }
+  .mv-emowrap{ position:relative; } .mv-emowrap .mv-emo{ padding-right:34px; } .mv-emox{ position:absolute; top:5px; right:5px; z-index:2; width:26px; height:26px; padding:0; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.35); border-radius:50%; background:rgba(0,0,0,.45); color:#fff; cursor:pointer; } .mv-emox svg{ width:14px; height:14px; }
   .mv-attm{ display:flex; gap:10px; margin-bottom:8px; } .mv-attm button{ flex:1; display:flex; align-items:center; justify-content:center; gap:8px; border:1.5px solid var(--border); background:var(--surface-2); color:var(--text); font:inherit; font-weight:700; border-radius:14px; padding:12px; cursor:pointer; } .mv-attm button svg{ color:var(--primary); }
   .mv-wait{ background:var(--surface); }
   .mv-callm{ position:absolute; right:10px; top:calc(100% + 4px); z-index:8; background:var(--surface); color:var(--text); border-radius:16px; box-shadow:0 10px 30px -8px rgba(0,0,0,.4); padding:14px; width:min(300px,88%); border:1.5px solid var(--border); }
@@ -3218,4 +3219,4 @@ html.pesa-pride.pesa-pride body #app.app .grid .pcard .pname{padding-right:52px;
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.546"></script>
+<script src="app.js?v=2026.10.547"></script>
