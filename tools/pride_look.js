@@ -19,3 +19,23 @@ function ppHead(){
 document.documentElement.classList.add('pesa-pride');
 var _ppRender = render;
 render = function(){ var r = _ppRender.apply(this, arguments); try{ ppHead(); }catch(e){} return r; };
+/* The round Pesa logo on every page header turns slowly (owner, 2026-12-23: "this logo with round frame must spin slowly"): one turn in 24 seconds, the logo and its gold frame together. Web Animations API on the ::after badge, so it also plays in the simple look. Still for reduced motion and in automated browsers unless window.__spinForce is set. */
+var PP_SPIN_SEL = '.pp-hd, .hr-hd, .fx-head', _ppSpinQ = false;
+function ppSpinOn(){
+  try{ if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false; }catch(e){}
+  try{ if(navigator.webdriver && !window.__spinForce) return false; }catch(e){}
+  return true;
+}
+function ppSpinAll(){
+  _ppSpinQ = false;
+  if(!ppSpinOn()) return;
+  var els = document.querySelectorAll(PP_SPIN_SEL);
+  for(var i = 0; i < els.length; i++){
+    var el = els[i]; if(el.__ppSpin || !el.animate) continue;
+    try{
+      el.__ppSpin = el.animate([{ transform:'translateY(-50%) rotate(0deg)' }, { transform:'translateY(-50%) rotate(360deg)' }], { duration:24000, iterations:Infinity, easing:'linear', pseudoElement:'::after' });
+    }catch(e){ el.__ppSpin = true; }
+  }
+}
+function ppSpinQueue(){ if(_ppSpinQ) return; _ppSpinQ = true; (window.requestAnimationFrame || setTimeout)(ppSpinAll); }
+try{ new MutationObserver(ppSpinQueue).observe(document.body, { childList:true, subtree:true }); ppSpinQueue(); }catch(e){}
