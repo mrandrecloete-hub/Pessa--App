@@ -39,3 +39,15 @@ function ppSpinAll(){
 }
 function ppSpinQueue(){ if(_ppSpinQ) return; _ppSpinQ = true; (window.requestAnimationFrame || setTimeout)(ppSpinAll); }
 try{ new MutationObserver(ppSpinQueue).observe(document.body, { childList:true, subtree:true }); ppSpinQueue(); }catch(e){}
+/* The gold wave lines move like waves (owner, 2026-12-23): the lines on the page background and on each page header are now one wave that repeats sideways, and its position (--ppw) glides along slowly, left to right. Same rules as the spinning logo: still for reduced motion and in automated browsers unless window.__spinForce is set. */
+try{ if(window.CSS && CSS.registerProperty) CSS.registerProperty({ name:'--ppw', syntax:'<length>', inherits:false, initialValue:'0px' }); }catch(e){}
+function ppWaveAll(){
+  if(!ppSpinOn()) return;
+  var els = document.querySelectorAll('.app, .pp-hd');
+  for(var i = 0; i < els.length; i++){
+    var el = els[i]; if(el.__ppWave || !el.animate) continue;
+    var tile = el.classList.contains('pp-hd') ? 300 : 420;
+    try{ el.__ppWave = el.animate([{ '--ppw':'0px' }, { '--ppw':tile + 'px' }], { duration:tile * 55, iterations:Infinity, easing:'linear' }); }catch(e){ el.__ppWave = true; }
+  }
+}
+try{ new MutationObserver(function(){ (window.requestAnimationFrame || setTimeout)(ppWaveAll); }).observe(document.body, { childList:true, subtree:true }); ppWaveAll(); }catch(e){}
