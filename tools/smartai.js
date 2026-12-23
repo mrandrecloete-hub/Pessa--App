@@ -35,11 +35,13 @@ function aiShopGot(data){
 /* a shop that was set up before this existed: the owner's device that has the keys gives them to the shop once, after it has seen the shop's newest records */
 function aiShopTick(){
   try{
-    if(!_aiShop.ready || _aiShop.d || !State.session || State.session.role !== 'owner' || !aiShopSafe()) return;
+    var own = {}; try{ own = JSON.parse(localStorage.getItem(AI_KEY) || '{}') || {}; }catch(e){}
+    var fresh = own.share && own.linkWs === WS.id && !aiShopOn(own);      // just set up here with a link or a Blaze key page
+    if(!_aiShop.ready || (_aiShop.d && !fresh) || !State.session || State.session.role !== 'owner' || !aiShopSafe()) return;
     if(Sync.usable() && Sync.status().state !== 'ok') return;
     if(WS.list().length > 1) return;   // more than one business on this device: the keys may belong to another one, so the owner taps Save in the right one
     var c = aiCfg(); if(c.deviceOnly || !(c.key.length >= 8 || c.bzSrvKey.length >= 8)) return;
-    if(!aiShopSave()) toast(tr('Blaze is now set up for every device of this shop.'));
+    if(!aiShopSave()){ aiSave({ share:0 }); toast(tr('Blaze is now set up for every device of this shop.')); }
   }catch(e){}
 }
 setInterval(aiShopTick, 15000);
@@ -65,15 +67,46 @@ function aiSetupLink(){
   var c = aiCfg(), o = { u:c.url, k:c.key, s:c.bzSrv, sk:c.bzSrvKey, w:c.web ? 1 : 0 };
   return location.origin + location.pathname + '#pesaai=' + aiB64(o);
 }
+/* ---- the Blaze key page (owner, 2026-12-23: "give me the blaze key in pdf to give to all owners"): one A4 page with the address, the key and a code to
+   scan. It is made on this device from the saved key. It carries only the Blaze computer, never the Pesa AI server's own key. ---- */
+function aiKeyLink(){ var c = aiCfg(); return location.origin + location.pathname + '#pesaai=' + aiB64({ s:c.bzSrv, sk:c.bzSrvKey }); }
+async function aiKeyPdf(){
+  if(!(await ensureJsPDF())){ toast(tr('Couldn’t load the PDF engine, check your connection and try again')); return null; }
+  var c = aiCfg(), doc = newPdfDoc(getJsPDF(), { unit:'mm', format:'a4' }), y = 22, L = 18, W = 174;
+  function text(t, size, bold, gap, col){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor.apply(doc, col || [20, 40, 34]); var ls = doc.splitTextToSize(tr(t), W); doc.text(ls, L, y); y += ls.length * size * .43 + gap; }
+  function box(label, v){ doc.setFillColor(236, 247, 242); doc.setDrawColor(11, 122, 92); doc.roundedRect(L, y, W, 17, 2, 2, 'FD'); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(60, 90, 80); doc.text(tr(label), L + 4, y + 5.5);
+    var fs = 13; doc.setFont('courier', 'bold'); doc.setFontSize(fs); while(fs > 5 && doc.getTextWidth(v) > W - 8){ fs -= .5; doc.setFontSize(fs); } doc.setTextColor(0, 0, 0); doc.text(v, L + 4, y + 12.8); y += 21; }
+  doc.setFillColor(11, 61, 46); doc.rect(0, 0, 210, 14, 'F'); doc.setFillColor(242, 181, 41); doc.rect(0, 14, 210, 1.2, 'F'); y = 27;
+  text('Blaze key for Pesa owners', 20, true, 3); text('Treat this page like a password. Give it only to business owners you trust, in person or in a private message.', 10.5, true, 5, [178, 40, 30]);
+  box('Blaze computer address', c.bzSrv); box('Blaze computer key', c.bzSrvKey);
+  var q = qrcode(0, 'M'); q.addData(aiKeyLink(), 'Byte'); q.make(); var n = q.getModuleCount(), side = 62, m = side / n; y += 2; doc.setFillColor(0, 0, 0);
+  for(var r = 0; r < n; r++) for(var k = 0; k < n; k++) if(q.isDark(r, k)) doc.rect(L + k * m, y + r * m, m + .03, m + .03, 'F');
+  var qy = y, w0 = W; L = 90; W = 102; y += 5; text('Quick way', 13, true, 2); text('On the owner’s phone, scan this code with the camera and open the link. Then sign in to Pesa as the owner.', 11, false, 3); text('If Pesa is installed on the home screen of an iPhone, use the other way below, because the camera opens Safari.', 9.5, false, 0, [70, 90, 82]);
+  L = 18; W = w0; y = qy + side + 10; text('Other way', 13, true, 2);
+  ['1. Sign in to Pesa as the owner and open the Blaze assistant.', '2. Tap More, then Settings, then Pesa AI.', '3. Type the Blaze computer address and the Blaze computer key from this page.', '4. Tap Test Blaze computer, then Save.'].forEach(function(s){ text(s, 11, false, 1.6); });
+  y += 3; text('This is needed once per business. The other devices of that business get it by themselves when Advanced Pesa Connection is on with encrypted sync.', 11, false, 4);
+  text('Good to know', 13, true, 2); ['Blaze answers only while the Blaze computer is on and online.', 'Questions and the small shop facts Blaze needs pass through that computer.', 'If this page is lost, change the key on the Blaze computer and make a new page. The old key then stops working for everyone.'].forEach(function(s){ text('• ' + tr(s), 10.5, false, 1.4); });
+  y += 2; text(tr('Made on') + ' ' + fmtDateTime(new Date().toISOString()), 9, false, 0, [90, 110, 102]);
+  return doc;
+}
+function aiKeyPdfAsk(){
+  if(!State.session || State.session.role !== 'owner') return tr('Only the owner can do this.');
+  if(!aiBlazeSrvOn()) return tr('Enter the Blaze computer address and a key of at least 8 characters first');
+  confirmSheet(tr('Make the Blaze key page?'), tr('Everyone who has this page can use your Blaze computer, and their questions run on it. Give it only to owners you trust. If it gets out, change the key.'), tr('Make PDF'), function(){
+    aiKeyPdf().then(function(doc){ if(!doc) return; try{ logAudit('other', 'settings', null, 'Blaze key page made'); }catch(e){} return saveGeneratedPdf(doc, 'blaze-key.pdf'); }).catch(function(){ toast(tr('Could not make the PDF')); });
+  }, false, true);
+  return '';
+}
 /* accepts the whole link or just the part after pesaai=; returns true when it was valid and was saved */
 function aiApplySetup(text){
   try{
     var t = String(text || '').trim(), i = t.indexOf('pesaai='); if(i >= 0) t = t.slice(i + 7);
     var o = aiUnB64(t.replace(/[^A-Za-z0-9_\-]/g, ''));
     var okUrl = function(x){ return typeof x === 'string' && /^https:\/\/[^\s]+$/i.test(x) && x.length < 300; }, okKey = function(x){ return typeof x === 'string' && x.length >= 8 && x.length < 200 && !/\s/.test(x); };
-    if(!o || !okUrl(o.u) || !okKey(o.k)) return false;
-    var patch = { url:o.u, key:o.k, on:true, web:o.w !== 0 };
-    if(okUrl(o.s) && okKey(o.sk)){ patch.bzSrv = o.s; patch.bzSrvKey = o.sk; }
+    if(!o) return false; var ai = okUrl(o.u) && okKey(o.k), bz = okUrl(o.s) && okKey(o.sk);
+    if(!ai && (!bz || o.u || o.k)) return false;                 // a Blaze key page carries only the Blaze computer, never the Pesa AI server's key
+    var patch = ai ? { url:o.u, key:o.k, on:true, web:o.w !== 0 } : {};
+    if(bz){ patch.bzSrv = o.s; patch.bzSrvKey = o.sk; } patch.share = 1;   // the owner's device hands it to the whole shop (aiShopTick)
     aiSave(patch); return true;
   }catch(e){ return false; }
 }
@@ -379,7 +412,7 @@ function openAiSettingsSheet(){
     '<div id="aiLinkBox" style="display:none;"><div id="aiLinkQr" style="max-width:220px;margin:8px auto;background:#fff;padding:6px;border-radius:8px;"></div><textarea id="aiLinkTxt" readonly rows="3" style="width:100%;font-size:12px;"></textarea><div class="actions"><button class="btn btn-ghost btn-block" id="aiLinkCopy" type="button">' + tr('Copy link') + '</button></div></div>' +
     '<div class="field"><label>' + tr('Paste a setup link') + '</label><input id="aiLinkIn" type="text" autocomplete="off" placeholder="https://...#pesaai=..."></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="aiLinkApply" type="button">' + tr('Apply setup link') + '</button></div>' +
-    (State.session && State.session.role === 'owner' ? '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiShop" type="checkbox" checked> ' + tr('Use this on every device of this shop. Set up once, new devices get it by themselves') + '</label>' +
+    (State.session && State.session.role === 'owner' ? '<div class="actions"><button class="btn btn-ghost btn-block" id="aiKeyPdf" type="button">' + tr('Blaze key page for owners (PDF)') + '</button></div><label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiShop" type="checkbox" checked> ' + tr('Use this on every device of this shop. Set up once, new devices get it by themselves') + '</label>' +
       '<div class="note">' + tr('Staff devices that are connected to the shop hold the keys too, but only owners and managers can use the AI. If a device is lost, change the keys here and on the server.') + '</div>' +
       '<div class="actions"><button class="btn btn-ghost btn-block" id="aiShopOff" type="button">' + tr('Remove the connection from all devices') + '</button></div>' : '') +
     '<div id="aiMsg" class="note" style="min-height:20px;"></div>' +
@@ -394,6 +427,7 @@ function openAiSettingsSheet(){
     var why = aiShopSave(), on = false; try{ on = Sync.usable(); }catch(e){} shopLine();
     return why === 'open' ? tr('Saved on this device only. Your cloud copy is not encrypted, so the keys were not sent. Upgrade to encrypted sync first.') : why ? '' : tr(on ? 'Saved for every device of this shop.' : 'Saved for the shop. Your other devices get it when Advanced Pesa Connection is on.'); }
   shopLine();
+  var kp = ov.querySelector('#aiKeyPdf'); if(kp) kp.addEventListener('click', function(){ aiSave(read()); var why = aiKeyPdfAsk(); if(why) msg.textContent = why; });
   var shOff = ov.querySelector('#aiShopOff'); if(shOff) shOff.addEventListener('click', function(){ if(shOff._sure){ aiShopSave(true); ['#aiKey', '#aiSrvKey'].forEach(function(id){ ov.querySelector(id).value = ''; }); aiSave(read()); aiShopSave(true); shOff._sure = 0; shOff.textContent = tr('Remove the connection from all devices'); shopLine(); msg.textContent = tr('Removed. Blaze still answers with his built in commands.'); return; } shOff._sure = 1; shOff.textContent = tr('Tap again to remove it from all devices'); });
   var bzSt = ov.querySelector('#aiBzStatus'), bzBar = ov.querySelector('#aiBzBar'), bzFill = ov.querySelector('#aiBzFill'), bzGo = ov.querySelector('#aiBzGo'), bzStop = ov.querySelector('#aiBzStop'), bzCtl = null;
   function bzPaint(){ aiSave(read()); bzSt.textContent = tr(blazeStatusText()); bzGo.disabled = !ov.querySelector('#aiDev').checked; }
