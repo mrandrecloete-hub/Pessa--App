@@ -89,6 +89,12 @@ The connection (Pesa AI address and key, Blaze computer address and key) is one 
 - Staff devices hold the keys too. Only owners and managers can use the AI, but someone skilled could read the keys on such a device. If one is lost, change the keys on the server and in Pesa.
 - The Blaze computer must be on. The model on the device (about 1 GB) and the switches stay per device.
 
+## Blaze key page for other owners
+Pesa AI settings, "Blaze key page for owners (PDF)" (`aiKeyPdf`, owner only): one A4 page made on the device from the saved address and key, with a code to scan. It carries only the Blaze computer, never the Pesa AI server's own key. An owner who opens the code, or types the two values and taps Save, sets up their whole business (`share` in `aiApplySetup`, `aiShopTick`). Everyone uses the same key, so a lost page means a new key for all. Never put the key in the app's code: anyone can read that. Test: keypage_t.js.
+
+## Blaze alive
+`tools/blaze_alive.js` (BZALIVE block): Blaze is cut from his own picture (`AGENT_ART`) into parts and drawn on one canvas (`#bzAlive`) on the top edge of the Blaze page and bar. Joints are springs moved by uneven noise plus random gestures (`AL_G`); he thinks, talks, and watches typing and touches. Taps go through him. Still with reduced motion or with the graphs set to off; still in automated browsers unless `window.__alForce`. Test: alive_t.js.
+
 ## Set up another device (2026.10.327)
 Pesa AI settings, "Set up another device": shows a setup link and QR code carrying the Pesa AI server address, its access key, the Blaze computer address and key, and the web switch. The data sits after `#pesaai=` so browsers never send it to a server. Opening the link applies it and clears the address bar; a "Paste a setup link" box does the same where there is no address bar. The link works like a password: send it only to your own devices. The Pesa AI server address is built in (`AI_DEFAULT_URL`); the keys are never built in. To cut off a leaked link, change `PESA_AI_KEY` on the server and the laptop key, then set up devices again.
 
