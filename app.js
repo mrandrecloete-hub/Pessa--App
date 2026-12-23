@@ -10335,6 +10335,14 @@ function parseCsvText(text, map){
 
 function handleCsvImport(file, statusEl){
   statusEl.innerHTML = '<div class="banner">Reading file…</div>';
+  if(/\.xlsx$/i.test(file.name || '') && typeof autoXlsxText === 'function'){   // an Excel file: read the first sheet as tab separated text, then the same check as a .csv
+    var xr = new FileReader();
+    xr.onload = function(){
+      autoXlsxText(xr.result).then(function(txt){ bulkLoadCsvText(String(txt || ''), statusEl); }, function(){ statusEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>'+tr('Could not read that Excel file. Save it as .csv or .xlsx from Excel and try again.')+'</span></div>'; });
+    };
+    xr.onerror = function(){ statusEl.innerHTML = '<div class="banner">'+ICONS.warn+'<span>Couldn’t read that file.</span></div>'; };
+    xr.readAsArrayBuffer(file); return;
+  }
   var reader = new FileReader();
   reader.onload = function(){
     try{ bulkLoadCsvText(String(reader.result||''), statusEl); }
@@ -10559,8 +10567,8 @@ function openBulkAddSheet(){
     '<button class="btn btn-ghost btn-block" id="bulkSampleBtn" type="button" style="margin-top:8px;">Load sample test stock (37 items)</button>';
 
   var csvHtml =
-    '<label class="btn btn-ghost btn-block" for="bulkCsvInput" style="cursor:pointer;">'+ICONS.fileup+' Choose a .csv file</label>' +
-    '<input type="file" id="bulkCsvInput" accept=".csv,text/csv" style="display:none;">' +
+    '<label class="btn btn-ghost btn-block" for="bulkCsvInput" style="cursor:pointer;">'+ICONS.fileup+' Choose a .csv or Excel (.xlsx) file</label>' +
+    '<input type="file" id="bulkCsvInput" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">' +
     '<div class="banner">Columns can be in any order: name, category, unit, cost, sell price, quantity, low stock, barcode. A header row is optional. There is no limit on rows: 30,000+ products upload in one go.</div>' +
     '<button class="btn btn-ghost btn-block" id="bulkCsvTemplateBtn" type="button" style="margin-bottom:10px;">'+INV_ICO.download+' Download CSV template</button>' +
     '<div id="bulkCsvStatus"></div>';
@@ -22070,7 +22078,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.538';
+var APP_VERSION = '2026.10.539';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22388,6 +22396,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.539', items:[
+    'Add stock in bulk now also reads Excel (.xlsx) files: the first sheet goes through the same check and preview as a .csv before anything is saved'
+  ] },
   { v:'2026.10.538', items:[
     'Online orders hold stock: when you confirm an online order its items are held, so your order page and the next order only see what is free. The hold ends when the order is booked as a sale, cancelled or completed, or after 14 days',
     'Paid or Done on an online order now offers to book it as a sale: it goes in the cart, and the sale is recorded and stock goes down only when you charge it. The sale keeps the order reference'
