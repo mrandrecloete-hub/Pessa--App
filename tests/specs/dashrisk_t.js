@@ -10,6 +10,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('six risk areas are listed', r.length === 6, r);
   ck('stock is rated from the products', r.some(x => x[0] === 'stock' && x[1] !== 'none'), r);
   ck('areas without records are not rated', r.some(x => x[0] === 'till' && x[1] === 'none'), r);
+  await p.click('[data-pdgopen="dgManage"]');
   const m = await p.innerText('#dgManage');
   ck('a response is suggested and it is not called advice', /Accept and watch|Reduce/.test(m) && /not professional advice/.test(m), m);
   ck('the cards fit the phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

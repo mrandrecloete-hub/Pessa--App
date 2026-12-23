@@ -1994,8 +1994,8 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
     html body #content .dkd .paysplit .pt .v, html body #content .dkd .stats .stat .v{ font-size:15px; margin-top:1px; }
     html body #content .dkd #dgRisk .dg-big{ font-size:17px; }
     html body #content .dkd #dgRisk .dg-risk{ margin-top:7px !important; }
-    html body #content .dkd #dgRisk .dg-risk > div:first-child{ font-size:11.5px !important; }
-    html body #content .dkd #dgRisk .dg-risk > div:nth-child(2){ height:5px !important; margin:3px 0 2px !important; }
+    html body #content .dkd #dgRisk:not(.pdg) .dg-risk > div:first-child{ font-size:11.5px !important; }
+    html body #content .dkd #dgRisk:not(.pdg) .dg-risk > div:nth-child(2){ height:5px !important; margin:3px 0 2px !important; }
     html body #content .dkd #dgRisk .dg-sub{ font-size:10.5px; }
     html body #content .dkd #dgTrend .dg-trend{ height:58px; }
   }
@@ -3218,4 +3218,4 @@ html.pesa-pride.pesa-pride body #app.app .grid .pcard .pname{padding-right:52px;
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.540"></script>
+<script src="app.js?v=2026.10.541"></script>
