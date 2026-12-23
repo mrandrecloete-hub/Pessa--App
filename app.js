@@ -15234,6 +15234,9 @@ function renderDashboard(){
     '<button class="qa-btn" data-qa="customer"><span class="qa-ico i3d">'+ico3('credit')+'</span><span class="qa-lbl">'+tr('Customer')+'</span></button>' +
   '</div>';
 
+  /* ---- today's actions ---- */
+  try{ html += ldTodayHtml(); }catch(e){}
+
   /* ---- stat grid ---- */
   html += tmDashHtml();
   html += '<div class="section-title">'+tr('Overview')+'</div><div class="stats">' +
@@ -22078,7 +22081,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.539';
+var APP_VERSION = '2026.10.540';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22396,6 +22399,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.540', items:[
+    'Today’s actions on the dashboard: the three most important jobs for today, each with the reason and one button. The buttons only open the page, nothing is sent or changed'
+  ] },
   { v:'2026.10.539', items:[
     'Add stock in bulk now also reads Excel (.xlsx) files: the first sheet goes through the same check and preview as a .csv before anything is saved'
   ] },
@@ -40076,6 +40082,37 @@ function ldList(){
   try{ smartAlerts().filter(function(a){ return a.go && !/^(?:reorder|late|sm-|agent-|thinmargin|risk)/.test(a.id) && (a.level === 'high' || /^auto-(?:rep|sup|inv)$/.test(a.id)); }).forEach(function(a){ add('al-' + a.id, tr(a.title) + '.', a.body ? [tr(a.body)] : [], a.label || 'Open', function(){ openSmartSection(a.go); }); }); }catch(e){}
   return L.map(function(x){ x.lines = x.lines.filter(Boolean); return x; });
 }
+/* Today's 3 actions on the dashboard (owner, 2026-12-23): the same list, most urgent first, topped up with quieter jobs. Buttons only open. */
+var LD_TODAY = { at:0, key:'', list:[] };
+function ldTodayBuild(){
+  var L = ldList(), add = function(id, text, why, label, go){ L.push({ id:id, text:text, lines:[why], label:label, go:go }); };
+  var products = (State.products || []).filter(function(p){ return !p.demo; });
+  if(!products.length) add('start', tr('Add your products.'), tr('Pesa needs them to watch stock and prices.'), 'Add products', function(){ setTab('stock'); });
+  else if(!(State.sales || []).length) add('sale', tr('Record your first sale.'), tr('Pesa learns what sells from your sales.'), 'Open the till', function(){ setTab('sell'); });
+  if(L.length < 3 && !L.some(function(x){ return x.id === 'out'; })) try{ var re = reorderSuggestions(); if(re.length) add('low', tr('Order') + ' ' + re[0].product.name + '.', re[0].stock + ' ' + tr('left') + (re.length > 1 ? ', ' + (re.length - 1) + ' ' + tr('more to order') : '') + '.', 'See what to order', openReorderSheet); }catch(e){}
+  if(L.length < 3 && ldPro()) try{ var dead = smSlow(60), tied = dead.reduce(function(a, x){ return a + x.tied; }, 0); if(tied > 0) add('dead', fmtMoney(tied) + ' ' + tr('is tied up in stock that does not sell.'), dead.length + ' ' + tr(dead.length === 1 ? 'product' : 'products') + ' ' + tr('not sold in 60 days') + '.', 'Check the prices', function(){ openSmartSection('sm:price'); }); }catch(e){}
+  return L.slice(0, 3);
+}
+function ldToday(){
+  var key = [ldKey(), (State.products || []).length, (State.sales || []).length, (State.customers || []).length, (State.tillSessions || []).length, (State.expenses || []).length].join('|');
+  if(LD_TODAY.key !== key || Date.now() - LD_TODAY.at > 20000) LD_TODAY = { at:Date.now(), key:key, list:ldTodayBuild() };
+  return LD_TODAY.list;
+}
+function ldTodayHtml(){
+  if(!ldStaff()) return '';
+  var L = []; try{ L = ldToday(); }catch(e){ return ''; }
+  var h = '<div class="section-title">' + tr('Today’s actions') + '</div><div class="card pad" id="ldToday">';
+  if(!L.length) return h + '<div class="all-clear">' + ICONS.check + '<span>' + tr('Nothing needs you right now.') + '</span></div></div>';
+  return h + L.map(function(x, i){ return '<div class="att-row" data-ta="' + i + '" role="button" tabindex="0"><div class="att-main"><div class="att-title" style="white-space:normal;">' + (i + 1) + '. ' + esc(x.text) + '</div>' +
+    (x.lines[0] ? '<div class="att-sub" style="white-space:normal;">' + esc(x.lines[0]) + '</div>' : '') + '</div><span class="btn btn-ghost" style="flex:none;">' + esc(tr(x.label)) + '</span></div>'; }).join('') + '</div>';
+}
+function ldTodayOpen(e){
+  var row = e.target && e.target.closest && e.target.closest('[data-ta]');
+  if(!row || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); var x = LD_TODAY.list[Number(row.getAttribute('data-ta'))]; if(x){ LD_TODAY.at = 0; x.go(); }
+}
+document.addEventListener('click', ldTodayOpen);
+document.addEventListener('keydown', ldTodayOpen);
 /* true when nobody is busy: no sale, form, typing, other question or window */
 function ldSelling(){ try{ return State.tab === 'sell' || !!(State.cart && State.cart.length) || !!POS.open; }catch(e){ return true; } }
 function ldFree(){
