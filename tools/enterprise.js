@@ -297,8 +297,15 @@ function openChannelsSheet(){
 /* an online order recorded through the Charge sheet: the sale carries the order number and platform, and the log entry is closed once the sale is saved */
 function entSaleMeta(){
   var ch = (State.cart || []).find(function(i){ return i.channelLogId; });
-  if(!ch) return null;
-  return { extra:{ channelOrderId:ch.channelOrderId, channel:ch.channel }, after:function(sale){ entPatch('channelLogs', ch.channelLogId, { status:'recorded', recordedAt:entNow(), receiptNo:sale.receiptNo || '' }); } };
+  var sh = (State.cart || []).find(function(i){ return i.shopRef; });
+  if(!ch && !sh) return null;
+  var extra = {};
+  if(ch){ extra.channelOrderId = ch.channelOrderId; extra.channel = ch.channel; }
+  if(sh) extra.shopRef = sh.shopRef;
+  return { extra:extra, after:function(sale){
+    if(ch) entPatch('channelLogs', ch.channelLogId, { status:'recorded', recordedAt:entNow(), receiptNo:sale.receiptNo || '' });
+    if(sh){ shopHoldRelease(sh.shopRef); try{ logAudit('other', 'shop', null, 'Online order ' + sh.shopRef + ' booked as sale ' + (sale.receiptNo || '')); }catch(e){} }
+  } };
 }
 
 /* ---------------- shift breaks ---------------- */
@@ -433,11 +440,33 @@ try{
   var _smA = smartAlerts;
   smartAlerts = function(){ var al = _smA.apply(this, arguments) || []; try{ if(SHOP_NEW.length) al.push({ id:'shopnew', level:'high', title: SHOP_NEW.length + ' ' + tr(SHOP_NEW.length === 1 ? 'new online order' : 'new online orders'), body: tr('Open Pesa Shop, Online orders and tracking, to confirm them.') }); }catch(e){} return al; };
 }catch(e){}
+/* Stock held for online orders (2026.10.538): when the owner confirms an online order, its items are held so the page and later orders do not sell them twice. The hold ends when the order is booked as a sale, cancelled or completed, or after 14 days. Held stock is not removed from the shelf: the sale does that. */
+var SHOP_HOLD_ST = ['confirmed', 'paid', 'ready', 'out'], SHOP_HOLD_DAYS = 14;
+function shopHolds(){ return (State.settings && State.settings.shopHold) || {}; }
+function shopHeldQty(pid, exceptRef){
+  var h = shopHolds(), t = 0, now = Date.now();
+  Object.keys(h).forEach(function(r){
+    if(r === exceptRef || !h[r]) return;
+    if(now - new Date(h[r].at).getTime() > SHOP_HOLD_DAYS * 86400000) return;
+    (h[r].items || []).forEach(function(x){ if(x.i === pid) t += Number(x.q) || 0; });
+  });
+  return t;
+}
+function shopHoldSave(h){ State.settings = Object.assign({}, State.settings, { shopHold:h }); try{ refs.settings.set(State.settings); }catch(e){} }
+function shopHoldSet(o){
+  var m = shopMatchOrder({ lines:(o.items || []).map(function(x){ return { qty:x.q, name:x.n, price:x.p, id:x.i }; }) }, o.ref), h = Object.assign({}, shopHolds());
+  if(!m.items.length){ delete h[o.ref]; shopHoldSave(h); return 0; }
+  h[o.ref] = { at:new Date().toISOString(), items:m.items.map(function(x){ return { i:x.p.id, q:x.qty }; }) };
+  shopHoldSave(h); return m.items.length;
+}
+function shopHoldRelease(ref){ var h = Object.assign({}, shopHolds()); if(!h[ref]) return; delete h[ref]; shopHoldSave(h); }
+function shopSaleBooked(ref){ return (State.sales || []).some(function(x){ return x && x.shopRef === ref; }); }
+function shopHoldOn(ref){ var h = shopHolds()[ref]; return !!(h && Date.now() - new Date(h.at).getTime() <= SHOP_HOLD_DAYS * 86400000); }
 function shopRows(all){
-  var rows = (State.products || []).filter(function(p){ return p && p.name && !isMockId(p.id) && Number(p.sellPrice) > 0 && (all || p.stockQty == null || Number(p.stockQty) > 0); });
+  var rows = (State.products || []).filter(function(p){ return p && p.name && !isMockId(p.id) && Number(p.sellPrice) > 0 && (all || p.stockQty == null || Number(p.stockQty) - shopHeldQty(p.id) > 0); });
   rows.sort(function(a, b){ return String(a.category || '').localeCompare(String(b.category || '')) || String(a.name).localeCompare(String(b.name)); });
   return rows.map(function(p){
-    var q = p.stockQty == null ? null : Number(p.stockQty), low = p.lowStock != null ? Number(p.lowStock) : Number(State.settings.lowStockDefault || 0);
+    var q = p.stockQty == null ? null : Math.max(0, Number(p.stockQty) - shopHeldQty(p.id)), low = p.lowStock != null ? Number(p.lowStock) : Number(State.settings.lowStockDefault || 0);
     return { id:p.id, n:String(p.name), c:String(p.category || ''), p:Math.round(Number(p.sellPrice) * 100) / 100, u:String(p.unit || ''), s:(q != null && q <= 0) ? 0 : ((q != null && q <= low) ? 1 : 2), m:q };
   });
 }
@@ -481,12 +510,12 @@ function shopParseOrder(text){
   return o;
 }
 /** Matches each line to a product (by id, then exact name) and works out what can be put in the cart now. */
-function shopMatchOrder(o){
+function shopMatchOrder(o, selfRef){
   var res = { items:[], missing:[], short:[], priceChanged:[] };
   (o.lines || []).forEach(function(l){
     var p = (l.id && State.products.find(function(x){ return x.id === l.id; })) || State.products.find(function(x){ return String(x.name).trim().toLowerCase() === String(l.name).trim().toLowerCase(); });
     if(!p || isMockId(p.id)){ res.missing.push(l.name); return; }
-    var have = p.stockQty == null ? Infinity : Number(p.stockQty), q = Math.min(l.qty, have);
+    var have = p.stockQty == null ? Infinity : Math.max(0, Number(p.stockQty) - shopHeldQty(p.id, selfRef)), q = Math.min(l.qty, have);
     if(q <= 0){ res.short.push(l.name + ' (' + tr('out of stock') + ')'); return; }
     if(q < l.qty) res.short.push(l.name + ' (' + tr('only') + ' ' + have + ')');
     if(Math.abs(Number(p.sellPrice) - l.price) > 0.004) res.priceChanged.push(p.name + ': ' + shopMoney(l.price) + ' ' + tr('is now') + ' ' + shopMoney(p.sellPrice));
@@ -627,7 +656,7 @@ function shopCall(action, extra, cb){
     .then(function(x){ if(x.ok) cb(x.j); else cb(null, x.j.error || 'network'); }, function(){ cb(null, 'network'); });
 }
 function shopOrderToMatch(o){
-  return shopMatchOrder({ lines:(o.items || []).map(function(x){ return { qty:x.q, name:x.n, price:x.p, id:x.i }; }) });
+  return shopMatchOrder({ lines:(o.items || []).map(function(x){ return { qty:x.q, name:x.n, price:x.p, id:x.i }; }) }, o.ref);
 }
 function openShopOnlineSheet(){
   if(entNeedManager()) return;
@@ -640,21 +669,33 @@ function openShopOnlineSheet(){
     box.innerHTML = list.map(function(o, i){
       var items = (o.items || []).map(function(x){ return x.q + ' x ' + esc(x.n); }).join(', ');
       return '<div class="banner" style="display:block;margin-bottom:8px;"><b>' + esc(o.ref) + '</b> · ' + esc(o.name) + ' · ' + esc(o.phone) + '<br>' + shopStatusName(o.status) + ' · ' + shopMoney(o.total) + ' · ' + esc(o.get || '') + (o.area ? ' ' + esc(o.area) : '') + ' · ' + esc(o.pay || '') +
-        '<br><span style="font-size:12.5px;">' + items + '</span>' + (o.note ? '<br><span style="font-size:12.5px;">' + esc(o.note) + '</span>' : '') +
+        '<br><span style="font-size:12.5px;">' + items + '</span>' + (o.note ? '<br><span style="font-size:12.5px;">' + esc(o.note) + '</span>' : '') + (shopHoldOn(o.ref) ? '<br><span style="font-size:12.5px;">' + tr('Stock held for this order') + '</span>' : '') +
         '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' + SHOP_STATUS.filter(function(st){ return st[0] !== o.status; }).map(function(st){ return '<button class="btn btn-ghost" style="padding:6px 10px;" data-i="' + i + '" data-st="' + st[0] + '" type="button">' + tr(st[1]) + '</button>'; }).join('') +
         '<button class="btn btn-primary" style="padding:6px 10px;" data-i="' + i + '" data-cart="1" type="button">' + tr('Put in the cart') + '</button></div></div>';
     }).join('');
     [].forEach.call(box.querySelectorAll('[data-st]'), function(b){ b.addEventListener('click', function(){
       var o = list[+b.getAttribute('data-i')]; b.disabled = true;
-      shopCall('setstatus', { ref:o.ref, status:b.getAttribute('data-st') }, function(j, err){ if(!j){ toast(shopErrorText(err)); b.disabled = false; return; } try{ logAudit('other', 'shop', null, 'Online order ' + o.ref + ' set to ' + j.status); }catch(e){} load(); });
+      shopCall('setstatus', { ref:o.ref, status:b.getAttribute('data-st') }, function(j, err){
+        if(!j){ toast(shopErrorText(err)); b.disabled = false; return; }
+        try{ logAudit('other', 'shop', null, 'Online order ' + o.ref + ' set to ' + j.status); }catch(e){}
+        var st = j.status || b.getAttribute('data-st');
+        if(SHOP_HOLD_ST.indexOf(st) >= 0){ try{ shopHoldSet(o); }catch(e){} }
+        else if(st === 'cancelled' || st === 'done'){ try{ shopHoldRelease(o.ref); }catch(e){} }
+        load();
+        if((st === 'paid' || st === 'done') && !shopSaleBooked(o.ref)){
+          confirmSheet(tr('Book this order as a sale?'), tr('This puts the order in the cart so you can charge it. Stock goes down and the sale is recorded when you charge it.'), tr('Book the sale'), function(){ putOrderInCart(o); });
+        }
+      });
     }); });
-    [].forEach.call(box.querySelectorAll('[data-cart]'), function(b){ b.addEventListener('click', function(){
-      var o = list[+b.getAttribute('data-i')], m = shopOrderToMatch(o);
-      if(!m.items.length){ toast(tr('None of these items could be found in your stock.')); return; }
-      shopPutInCart(m);
-      try{ logAudit('other', 'sale', null, 'Online order ' + o.ref + ' put in the cart'); }catch(e){}
-      closeModal(); setTab('sell'); toast(tr('Order is in the cart. Charge it when the customer pays.') + (m.short.length ? ' ' + tr('Not enough stock') + ': ' + m.short.join(', ') : ''));
-    }); });
+    [].forEach.call(box.querySelectorAll('[data-cart]'), function(b){ b.addEventListener('click', function(){ putOrderInCart(list[+b.getAttribute('data-i')]); }); });
+  }
+  function putOrderInCart(o){
+    var m = shopOrderToMatch(o);
+    if(!m.items.length){ toast(tr('None of these items could be found in your stock.')); return; }
+    shopPutInCart(m);
+    m.items.forEach(function(x){ var ln = State.cart.find(function(i){ return i.productId === x.p.id; }); if(ln) ln.shopRef = o.ref; });
+    try{ logAudit('other', 'sale', null, 'Online order ' + o.ref + ' put in the cart'); }catch(e){}
+    closeModal(); setTab('sell'); toast(tr('Order is in the cart. Charge it when the customer pays.') + (m.short.length ? ' ' + tr('Not enough stock') + ': ' + m.short.join(', ') : ''));
   }
   function load(){ shopCall('orders', {}, function(j, err){ if(j && j.orders) shopMarkSeen(j.orders); if(!j){ box.innerHTML = '<div class="banner" style="display:block;">' + esc(shopErrorText(err)) + '</div>'; return; } paint(j.orders || []); }); }
   load();

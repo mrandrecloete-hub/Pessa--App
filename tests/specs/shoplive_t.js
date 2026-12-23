@@ -86,6 +86,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await ap.click('#myr [data-a]'); await ap.waitForTimeout(300);
   ck('Order again puts the items back in the basket', /Review order \(1 items\)/.test(await ap.innerText('#bt')), await ap.innerText('#bt'));
   // stock and price changes are sent on by themselves, and only when something changed
+  // marking the order Ready held its stock, so the page is sent on once with the free stock; let that settle first
+  offset += 120000; await p.evaluate(() => window.__t.shopAutoTick()); await p.waitForTimeout(600);
   const before = calls.filter(c => c === 'publish').length;
   await p.evaluate(() => window.__t.shopAutoTick()); await p.waitForTimeout(400);
   ck('nothing changed so nothing is sent', calls.filter(c => c === 'publish').length === before);
