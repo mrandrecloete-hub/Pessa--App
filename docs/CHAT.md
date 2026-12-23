@@ -1,0 +1,12 @@
+# Pesa Chat (2026-12-23)
+Edited in `tools/pesa_chat.js` (CHAT block, `python3 tools/embed_block.py CHAT pesa_chat.js 'Store.ready.then(function(){'`). It replaces `openInboxSheet`, `openThreadSheet` and `openMessageSheet`; the Send a message form (`openComposeMessageSheet`) is unchanged.
+
+- One chat for each person, the Whole team chat (messages with `to:'all'`) and Blaze (`pesa-ai`). Older thread replies show in the person's chat with the message they answered.
+- `kind:'sig'` records hold reactions, votes and task steps: one record for each person and message with a fixed id (`sg-type-message-user`), so two devices never overwrite each other. `msgVisible` hides them from every count.
+- New fields on a message: `re` (what it answers), `card` (product, sale, cust, today, low), `task:{due}`, `poll:{q,o}`, `sendAt`, `fwd`. An instruction is shown as a task. Cards store only the id; price and stock are read when drawn and follow the stock while the chat is open.
+- `sendAt`: the reader's device hides the message until that time (`pcLater`), so nothing has to be open to send it. The message is already on the other device before then.
+- Smart parts, all on the device: `pcProducts` (products named in a message), `pcAnswer` (stock and price answers), `pcWhen` (times, English and some Afrikaans), `pcReplies`, `pcBrief` (catch up). `pcBlaze` only answers; anything that needs Confirm is sent to Blaze's own page.
+- Who may write: staff to the owner and managers. The owner's switch `teamChat` lets staff write to each other and in the team chat (off at first).
+- Drafts, stars, pins (hold a chat) and reminders stay on that device (`pesa_chat_<user>`). Reminders need Pesa to be open.
+
+Tests: `pesachat_t`, `mv_t`, `md_t`, `chat_t`, `chat_off_t`, `media_t`.

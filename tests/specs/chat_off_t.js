@@ -11,7 +11,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
   await p.fill('#rcOwnerPassword','aaaa1111'); await p.fill('#rcOwnerPassword2','aaaa1111'); await p.click('#rcSubmit');
   await p.waitForSelector('#cnAgree'); await p.click('#cnAgree'); await p.click('#cnAccept'); await p.waitForSelector('.hero-card'); await p.evaluate(()=>{ try{ window.__t.btSave({ setupHidden:true }); window.__t.pfSave({ remindAt:Date.now() }); }catch(e){} });
   await p.evaluate(()=>window.__t.openStaffSheet(null)); await p.waitForSelector('#sfName');
-  await p.fill('#sfName','Sam'); await p.selectOption('#sfRole','cashier'); await p.fill('#sfJob','Till'); await p.click('#sfSave'); await p.waitForSelector('#invWa'); await p.evaluate(()=>window.__t.closeModal());
+  await p.fill('#sfName','Sam'); await p.selectOption('#sfRole','cashier'); await p.fill('#sfJob','Till'); await p.click('[data-sfmode="invite"]'); await p.click('#sfSave'); await p.waitForSelector('#invWa'); await p.evaluate(()=>window.__t.closeModal());
   const sam = await p.evaluate(async()=>{ const T=window.__t; const u=T.State.users.find(x=>x.name==='Sam'); await T.refs.users.doc(u.id).update({pending:false,active:true}); return u.id; });
   // chat without sync: strip says it stays on the device
   await p.evaluate(async(s)=>{ await window.__t.refs.messages.add({to:s,toName:'Sam',fromId:window.__t.State.session.userId,fromName:'Alice',kind:'message',urgent:false,title:'',body:'Hello Sam',readBy:{},createdAt:new Date().toISOString()}); },sam);

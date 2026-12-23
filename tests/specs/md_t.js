@@ -1,22 +1,18 @@
+// Deleting in Pesa Chat: tick chats or single messages, delete for me, and delete for everyone only for a manager's own messages.
 const { chromium } = require('playwright');
-const D=(process.env.PESA_OUT||require('os').tmpdir()+'/pesa-tests/');
-(async()=>{ const b=await chromium.launch(); const p=await (await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'})).newPage(); const e=[]; p.on('pageerror',x=>e.push(x.message));
- await p.goto('http://localhost:8933/index.html'); await p.waitForSelector('#rcCompanyName');
- await p.fill('#rcCompanyName','D'); await p.fill('#rcOwnerPassword','aaaa1111'); await p.fill('#rcOwnerPassword2','aaaa1111'); await p.click('#rcSubmit');
- await p.waitForSelector('#cnAgree'); await p.click('#cnAgree'); await p.click('#cnAccept'); await p.waitForSelector('.hero-card'); await p.evaluate(()=>{ try{ window.__t.btSave({ setupHidden:true }); window.__t.pfSave({ remindAt:Date.now() }); }catch(e){} });
- await p.evaluate(async()=>{const T=window.__t; await T.refs.users.doc().set({name:'Sam',role:'cashier',passHash:'x',active:true});});
- await p.waitForTimeout(300);
- await p.evaluate(async()=>{const T=window.__t,o=T.State.users.find(x=>x.role==='owner'),s=T.State.users.find(x=>x.name==='Sam');T.State.session={userId:o.id,name:o.name,role:'owner'};
-   for(const t of ['One','Two','Three']){ const r=await T.refs.messages.add({to:s.id,toName:'Sam',fromId:o.id,fromName:'Alice',kind:'message',title:t,body:'Body '+t,readBy:{},createdAt:new Date().toISOString()}); if(t==='One'){ await T.refs.messages.add({to:o.id,toName:'Alice',fromId:s.id,fromName:'Sam',kind:'reply',threadId:r.id,body:'Reply A',readBy:{},createdAt:new Date().toISOString()}); await T.refs.messages.add({to:o.id,toName:'Alice',fromId:s.id,fromName:'Sam',kind:'reply',threadId:r.id,body:'Reply B',readBy:{},createdAt:new Date().toISOString()}); } } });
- await p.waitForTimeout(300);
- await p.evaluate(()=>{window.__t.setTab('team');}); await p.waitForTimeout(300); await p.click('[data-trklog]'); await p.waitForSelector('[data-mtick]');
- await p.screenshot({path:D+'md1_inbox.png'});
- const n=()=>p.evaluate(()=>[document.querySelectorAll('[data-thread]').length, document.querySelector('[data-mcount]')?.textContent, document.querySelector('[data-mdel]')?.disabled]);
- console.log('start', await n());
- await p.click('[data-mtick]'); console.log('one ticked', await n()); await p.click('[data-mall]'); console.log('all', await n()); await p.click('[data-mnone]'); console.log('none', await n());
- await p.click('[data-mtick] >> nth=0'); await p.click('[data-mdel]'); await p.waitForSelector('#dmMe'); await p.screenshot({path:D+'md2_confirm.png'}); console.log('has everyone', await p.$('#dmAll')!==null); await p.click('#dmMe'); await p.waitForTimeout(300); console.log('after delete one', await n());
- // thread bubbles
- await p.click('[data-thread] >> nth=1'); await p.waitForSelector('#mvTrash'); await p.click('#mvTrash'); await p.waitForSelector('[data-btick]'); console.log('bubble ticks', await p.$$eval('[data-btick]',x=>x.length));
- await p.click('[data-btick] >> nth=1'); await p.screenshot({path:D+'md3_thread_sel.png'}); await p.click('#mvDelSel'); await p.waitForSelector('#dmMe'); console.log('everyone offered for others replies', await p.$('#dmAll')!==null); await p.click('#dmMe'); await p.waitForTimeout(400);
- console.log('messages left', await p.evaluate(()=>window.__t.State.messages.map(m=>m.body)));
- console.log(e); await b.close(); })();
+let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') + n + (c ? '' : '  -> ' + JSON.stringify(x))); if (!c) fail++; };
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })).newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  await require('./biz_boot.js')(p); const ev = (f, a) => p.evaluate(f, a);
+  await ev(async () => { const T = window.__t, me = T.State.session.userId, r = T.refs; for (const n of ['Sam', 'Ann', 'Tim']) await r.users.doc(n).set({ name: n, role: 'cashier', passHash: 'x', active: true });
+    let t = Date.now() - 60000; const add = (f, to, body) => r.messages.add({ to, toName: to, fromId: f, fromName: f === me ? 'Owner' : f, kind: 'message', title: '', body, readBy: {}, createdAt: new Date(t += 1000).toISOString() });
+    await add(me, 'Sam', 'One'); await add('Sam', me, 'Two'); await add(me, 'Ann', 'Three'); await add('Tim', me, 'Four'); });
+  await p.waitForTimeout(300); await ev(() => window.__t.setTab('team')); await p.waitForTimeout(300); await p.click('[data-trklog]'); await p.waitForSelector('[data-thread]');
+  ck('ticks are hidden until asked for', !(await p.$('[data-mtick]'))); await p.click('#mvSel'); await p.click('[data-mall]'); ck('all three chats are ticked', (await p.innerText('[data-mcount]')) === '3'); await p.click('[data-mnone]'); ck('none ticked, delete is off', await p.isDisabled('[data-mdel]'));
+  await p.click('[data-mtick="Tim"]'); await p.click('[data-mdel]'); await p.waitForSelector('#dmMe'); ck('a chat Tim started cannot be removed for him', !(await p.$('#dmAll'))); await p.click('#dmMe'); await p.waitForTimeout(300);
+  ck('it is gone for me and kept in the records', !(await p.$('[data-thread="Tim"]')) && await ev(() => window.__t.State.messages.some(m => m.body === 'Four')));
+  await p.click('#mvSel'); await p.click('[data-mtick="Ann"]'); await p.click('[data-mdel]'); await p.click('#dmAll'); await p.waitForTimeout(300); ck('my own message can be removed for everyone', await ev(() => !window.__t.State.messages.some(m => m.body === 'Three')));
+  await p.click('[data-thread="Sam"]'); await p.click('#mvTrash'); await p.click('[data-btick] >> nth=1'); await p.click('#mvDelSel'); await p.waitForSelector('#dmMe'); ck('a message from Sam can only be removed for me', !(await p.$('#dmAll'))); await p.click('#dmMe'); await p.waitForTimeout(300);
+  ck('the rest of the chat stays', (await p.innerText('#mvChat')).includes('One') && !(await p.innerText('#mvChat')).includes('Two')); ck('no page errors', !errs.length, errs);
+  await b.close(); process.exit(fail ? 1 : 0);
+})();

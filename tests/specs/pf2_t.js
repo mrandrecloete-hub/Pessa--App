@@ -15,7 +15,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
   const t1=await p.innerText('.sheet'); ck('48 hour clock started and shown', /The pilot ends in 48 hours/.test(t1)); await p.screenshot({path:D+'pf2_owner_sheet.png'});
   await p.evaluate(()=>window.__t.closeModal());
   // invite cashier + sign up
-  await p.evaluate(()=>window.__t.openStaffSheet(null)); await p.waitForSelector('#sfName'); await p.fill('#sfName','Sam'); await p.selectOption('#sfRole','cashier'); await p.fill('#sfJob','Front till'); await p.click('#sfSave'); await p.waitForSelector('#invWa'); await p.evaluate(()=>window.__t.closeModal());
+  await p.evaluate(()=>window.__t.openStaffSheet(null)); await p.waitForSelector('#sfName'); await p.fill('#sfName','Sam'); await p.selectOption('#sfRole','cashier'); await p.fill('#sfJob','Front till'); await p.click('[data-sfmode="invite"]'); await p.click('#sfSave'); await p.waitForSelector('#invWa'); await p.evaluate(()=>window.__t.closeModal());
   const code=await p.evaluate(()=>window.__t.State.users.find(u=>u.name==='Sam').inviteCode);
   await p.evaluate(()=>{ localStorage.removeItem('pesa_session_v2'); window.__t.State.session=null; window.__t.showAuthScreen('login'); }); await p.waitForTimeout(300);
   await p.click('#empSignupBtn'); await p.fill('#empCode',code); await p.click('#empNext'); await p.waitForSelector('#empPw');

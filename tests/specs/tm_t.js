@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const D=(process.env.PESA_OUT||require('os').tmpdir()+'/pesa-tests/');
 (async()=>{
-  const b = await chromium.launch(); const ctx = await b.newContext({viewport:{width:390,height:844}, serviceWorkers:'block', acceptDownloads:true});
+  const b = await chromium.launch(); const ctx = await b.newContext({viewport:{width:390,height:844}, serviceWorkers:'block', acceptDownloads:true}); await ctx.addInitScript(()=>{ try{ localStorage.setItem('pesaNoPreview','1'); }catch(e){} });
   const p = await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await p.goto('http://localhost:8933/index.html'); await p.waitForSelector('#rcCompanyName');
   await p.fill('#rcCompanyName','Dinner'); 
@@ -9,7 +9,7 @@ const D=(process.env.PESA_OUT||require('os').tmpdir()+'/pesa-tests/');
   await p.waitForSelector('#cnAgree'); await p.click('#cnAgree'); await p.click('#cnAccept'); await p.waitForSelector('.hero-card'); await p.evaluate(()=>{ try{ window.__t.btSave({ setupHidden:true }); window.__t.pfSave({ remindAt:Date.now() }); }catch(e){} });
   await p.evaluate(async()=>{ const r=window.__t.refs; await r.products.doc().set({name:'Bread',sellPrice:17.99,costPrice:13,stockQty:2,createdAt:new Date().toISOString()}); await r.products.doc().set({name:'Milk',sellPrice:20,costPrice:12,stockQty:0,createdAt:new Date().toISOString()}); });
   await p.evaluate(()=>window.__t.openStaffSheet(null)); await p.waitForSelector('#sfName');
-  await p.fill('#sfName','Sam'); await p.selectOption('#sfRole','cashier'); await p.fill('#sfJob','Front till'); await p.click('#sfSave'); await p.waitForSelector('#invWa');
+  await p.fill('#sfName','Sam'); await p.selectOption('#sfRole','cashier'); await p.fill('#sfJob','Front till'); await p.click('[data-sfmode="invite"]'); await p.click('#sfSave'); await p.waitForSelector('#invWa');
   await p.evaluate(()=>window.__t.closeModal());
   const code = await p.evaluate(()=>window.__t.State.users.find(u=>u.name==='Sam').inviteCode);
   console.log('approvedBy', await p.evaluate(()=>{const u=window.__t.State.users.find(u=>u.name==='Sam');return u.approvedBy+' pos:'+u.posAccess;}));

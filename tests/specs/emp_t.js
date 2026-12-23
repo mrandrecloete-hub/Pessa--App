@@ -11,7 +11,7 @@ const D=(process.env.PESA_OUT||require('os').tmpdir()+'/pesa-tests/');
   // owner invites two employees via UI
   async function invite(name, role, job){
     await p.evaluate(()=>window.__t.openStaffSheet(null)); await p.waitForSelector('#sfName');
-    await p.fill('#sfName',name); await p.selectOption('#sfRole',role); await p.fill('#sfJob',job); await p.click('#sfSave'); await p.waitForSelector('#invWa');
+    await p.fill('#sfName',name); await p.selectOption('#sfRole',role); await p.fill('#sfJob',job); await p.click('[data-sfmode="invite"]'); await p.click('#sfSave'); await p.waitForSelector('#invWa');
     if(name==='Sam') await p.screenshot({path:D+'emp1_invite.png'});
     await p.evaluate(()=>window.__t.closeModal());
     return p.evaluate((n)=>window.__t.State.users.find(u=>u.name===n).inviteCode, name);

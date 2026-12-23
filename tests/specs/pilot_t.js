@@ -19,7 +19,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
   // invite cashier
   async function invite(name, role, job){
     await p.evaluate(()=>window.__t.openStaffSheet(null)); await p.waitForSelector('#sfName');
-    await p.fill('#sfName',name); await p.selectOption('#sfRole',role); await p.fill('#sfJob',job); await p.click('#sfSave'); await p.waitForSelector('#invWa');
+    await p.fill('#sfName',name); await p.selectOption('#sfRole',role); await p.fill('#sfJob',job); await p.click('[data-sfmode="invite"]'); await p.click('#sfSave'); await p.waitForSelector('#invWa');
     await p.evaluate(()=>window.__t.closeModal());
     return p.evaluate((n)=>window.__t.State.users.find(u=>u.name===n).inviteCode, name);
   }
