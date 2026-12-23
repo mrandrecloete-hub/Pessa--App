@@ -113,6 +113,7 @@ export async function handleShop(req, deps){
     if((await deps.db.ordRecent(slug, phone, new Date(nowMs - 3600000).toISOString())) >= 10) return res(429, { error: 'too_many_orders' });
     const row = { slug, ref, name, phone, items, total: Math.round((sum + fee) * 100) / 100, get_how: clip(b.get, 20), pay: clip(b.pay, 40), area: clip(b.area, 60), fee, note: clip(b.note, 300), status: 'received', history: [{ s: 'received', t: nowIso }], created_at: nowIso, updated_at: nowIso };
     await deps.db.ordPut(row);
+    if(deps.push) try{ await deps.push(slug, { title: 'New online order ' + ref, text: 'N$ ' + row.total.toFixed(2) + '. Open Pesa to confirm it.', tag: ref }); }catch(e){}   // never stops the order
     let account = '';
     const pin = String(b.pin || '');
     if(/^\d{4,6}$/.test(pin)){
@@ -165,6 +166,24 @@ export async function handleShop(req, deps){
     const nowIso = new Date(deps.now()).toISOString();
     if(o.status !== st){ o.status = st; o.history = (o.history || []).concat([{ s: st, t: nowIso }]).slice(-20); o.updated_at = nowIso; await deps.db.ordPut(o); }
     return res(200, { ok: true, ref: o.ref, status: o.status });
+  }
+  /* Phone alerts (2026.10.542). Only the shop itself, with its private token, can add a phone or send a message to its own phones. */
+  if(a === 'pushkey' || a === 'pushsub' || a === 'pushunsub' || a === 'pushsend'){
+    if(req.method !== 'POST') return res(405, { error: 'post_only' });
+    const shop = await ownerOf(); if(!shop) return res(403, { error: 'not_owner' });
+    if(!deps.push) return res(503, { error: 'push_off' });
+    if(a === 'pushkey') return res(200, { key: await deps.pushKey() }, { 'cache-control': 'no-store' });
+    if(a === 'pushunsub'){ await deps.db.pushDel(shop.slug, String(b.endpoint || '')); return res(200, { ok: true }); }
+    if(a === 'pushsub'){
+      const s = b.sub || {}, k = s.keys || {}, ep = String(s.endpoint || '');
+      if(ep.length > 1000 || !deps.pushHostOk(ep) || !/^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh || '')) || !/^[A-Za-z0-9_-]{16,40}$/.test(String(k.auth || ''))) return res(400, { error: 'bad_phone_key' });
+      if((await deps.db.pushList(shop.slug)).filter(x => x.endpoint !== ep).length >= 10) return res(429, { error: 'too_many_phones' });
+      await deps.db.pushPut({ slug: shop.slug, endpoint: ep, p256dh: k.p256dh, auth: k.auth, created_at: new Date(deps.now()).toISOString() });
+      return res(200, { ok: true });
+    }
+    const title = clip(b.title, 80); if(!title) return res(400, { error: 'bad_message' });
+    if(!(await deps.pushAllow(shop.slug))) return res(429, { error: 'too_many_messages' });
+    return res(200, { ok: true, sent: await deps.push(shop.slug, { title, text: clip(b.text, 160) }) });
   }
   return res(400, { error: 'unknown_action' });
 }

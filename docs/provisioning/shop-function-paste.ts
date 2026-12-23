@@ -117,6 +117,7 @@ async function handleShop(req, deps){
     if((await deps.db.ordRecent(slug, phone, new Date(nowMs - 3600000).toISOString())) >= 10) return res(429, { error: 'too_many_orders' });
     const row = { slug, ref, name, phone, items, total: Math.round((sum + fee) * 100) / 100, get_how: clip(b.get, 20), pay: clip(b.pay, 40), area: clip(b.area, 60), fee, note: clip(b.note, 300), status: 'received', history: [{ s: 'received', t: nowIso }], created_at: nowIso, updated_at: nowIso };
     await deps.db.ordPut(row);
+    if(deps.push) try{ await deps.push(slug, { title: 'New online order ' + ref, text: 'N$ ' + row.total.toFixed(2) + '. Open Pesa to confirm it.', tag: ref }); }catch(e){}   // never stops the order
     let account = '';
     const pin = String(b.pin || '');
     if(/^\d{4,6}$/.test(pin)){
@@ -170,13 +171,59 @@ async function handleShop(req, deps){
     if(o.status !== st){ o.status = st; o.history = (o.history || []).concat([{ s: st, t: nowIso }]).slice(-20); o.updated_at = nowIso; await deps.db.ordPut(o); }
     return res(200, { ok: true, ref: o.ref, status: o.status });
   }
+  /* Phone alerts (2026.10.542). Only the shop itself, with its private token, can add a phone or send a message to its own phones. */
+  if(a === 'pushkey' || a === 'pushsub' || a === 'pushunsub' || a === 'pushsend'){
+    if(req.method !== 'POST') return res(405, { error: 'post_only' });
+    const shop = await ownerOf(); if(!shop) return res(403, { error: 'not_owner' });
+    if(!deps.push) return res(503, { error: 'push_off' });
+    if(a === 'pushkey') return res(200, { key: await deps.pushKey() }, { 'cache-control': 'no-store' });
+    if(a === 'pushunsub'){ await deps.db.pushDel(shop.slug, String(b.endpoint || '')); return res(200, { ok: true }); }
+    if(a === 'pushsub'){
+      const s = b.sub || {}, k = s.keys || {}, ep = String(s.endpoint || '');
+      if(ep.length > 1000 || !deps.pushHostOk(ep) || !/^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh || '')) || !/^[A-Za-z0-9_-]{16,40}$/.test(String(k.auth || ''))) return res(400, { error: 'bad_phone_key' });
+      if((await deps.db.pushList(shop.slug)).filter(x => x.endpoint !== ep).length >= 10) return res(429, { error: 'too_many_phones' });
+      await deps.db.pushPut({ slug: shop.slug, endpoint: ep, p256dh: k.p256dh, auth: k.auth, created_at: new Date(deps.now()).toISOString() });
+      return res(200, { ok: true });
+    }
+    const title = clip(b.title, 80); if(!title) return res(400, { error: 'bad_message' });
+    if(!(await deps.pushAllow(shop.slug))) return res(429, { error: 'too_many_messages' });
+    return res(200, { ok: true, sent: await deps.push(shop.slug, { title, text: clip(b.text, 160) }) });
+  }
   return res(400, { error: 'unknown_action' });
+}
+
+/* Web push with nothing but Web Crypto (RFC 8291 aes128gcm, RFC 8292 VAPID), so it runs in Supabase and can be tested in Node. */
+const te = new TextEncoder(), S = () => globalThis.crypto.subtle;
+const b64u = b => { let s = ''; for(const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = t => { const s = atob(String(t).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+const cat = (...l) => { const o = new Uint8Array(l.reduce((a, x) => a + x.length, 0)); let p = 0; for(const x of l){ o.set(x, p); p += x.length; } return o; };
+const hkdf = async (salt, ikm, info, n) => new Uint8Array(await S().deriveBits({ name:'HKDF', hash:'SHA-256', salt, info }, await S().importKey('raw', ikm, 'HKDF', false, ['deriveBits']), n * 8));
+/* only the message services browsers really use, so the server can never be told to call another address */
+function pushHostOk(url){ try{ const u = new URL(url); return u.protocol === 'https:' && !u.port && !u.username && /^(fcm\.googleapis\.com|android\.googleapis\.com|web\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9-]+\.push\.apple\.com)$/.test(u.hostname); }catch(e){ return false; } }
+async function newVapid(){ const k = await S().generateKey({ name:'ECDSA', namedCurve:'P-256' }, true, ['sign', 'verify']); return { pub:b64u(await S().exportKey('raw', k.publicKey)), jwk:await S().exportKey('jwk', k.privateKey) }; }
+async function vapidAuth(endpoint, v, nowMs, contact){
+  const h = b64u(te.encode(JSON.stringify({ typ:'JWT', alg:'ES256' }))), c = b64u(te.encode(JSON.stringify({ aud:new URL(endpoint).origin, exp:Math.floor(nowMs / 1000) + 12 * 3600, sub:contact })));
+  const key = await S().importKey('jwk', v.jwk, { name:'ECDSA', namedCurve:'P-256' }, false, ['sign']);
+  return 'vapid t=' + h + '.' + c + '.' + b64u(await S().sign({ name:'ECDSA', hash:'SHA-256' }, key, te.encode(h + '.' + c))) + ', k=' + v.pub;
+}
+async function encryptPush(sub, text){
+  const ua = unb64u(sub.p256dh), auth = unb64u(sub.auth), salt = globalThis.crypto.getRandomValues(new Uint8Array(16)), me = await S().generateKey({ name:'ECDH', namedCurve:'P-256' }, true, ['deriveBits']), pub = new Uint8Array(await S().exportKey('raw', me.publicKey));
+  const shared = new Uint8Array(await S().deriveBits({ name:'ECDH', public:await S().importKey('raw', ua, { name:'ECDH', namedCurve:'P-256' }, false, []) }, me.privateKey, 256));
+  const ikm = await hkdf(auth, shared, cat(te.encode('WebPush: info\0'), ua, pub), 32), cek = await hkdf(salt, ikm, te.encode('Content-Encoding: aes128gcm\0'), 16), nonce = await hkdf(salt, ikm, te.encode('Content-Encoding: nonce\0'), 12);
+  const body = new Uint8Array(await S().encrypt({ name:'AES-GCM', iv:nonce }, await S().importKey('raw', cek, 'AES-GCM', false, ['encrypt']), cat(te.encode(text), new Uint8Array([2]))));
+  return cat(salt, new Uint8Array([0, 0, 16, 0, pub.length]), pub, body);
+}
+/** Sends one message. Returns 'ok', 'gone' (that phone no longer listens) or 'fail'. */
+async function sendPush(sub, msg, v, nowMs, contact, fetcher){
+  if(!pushHostOk(sub.endpoint)) return 'gone';
+  const r = await (fetcher || fetch)(sub.endpoint, { method:'POST', redirect:'error', headers:{ Authorization:await vapidAuth(sub.endpoint, v, nowMs, contact), 'Content-Encoding':'aes128gcm', 'Content-Type':'application/octet-stream', TTL:'43200', Urgency:'high' }, body:await encryptPush(sub, JSON.stringify(msg)) });
+  return r.status === 404 || r.status === 410 ? 'gone' : r.status >= 200 && r.status < 300 ? 'ok' : 'fail';
 }
 
 const CORS = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'content-type, x-admin-token, authorization, apikey', 'access-control-allow-methods':'GET, POST, OPTIONS' };
 const URL_ = Deno.env.get('SUPABASE_URL'), SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const H = { apikey:SRK, Authorization:'Bearer ' + SRK, 'Content-Type':'application/json' };
-const T = URL_ + '/rest/v1/pesa_shops', TO = URL_ + '/rest/v1/pesa_orders', TC = URL_ + '/rest/v1/pesa_customers';
+const T = URL_ + '/rest/v1/pesa_shops', TO = URL_ + '/rest/v1/pesa_orders', TC = URL_ + '/rest/v1/pesa_customers', TP = URL_ + '/rest/v1/pesa_push', TS = URL_ + '/rest/v1/pesa_push_state';
 const j = async r => { if(!r.ok) throw new Error('db ' + r.status + ' ' + (await r.text()).slice(0, 120)); const t = await r.text(); return t ? JSON.parse(t) : null; };
 const db = {
   get: async slug => (await fetch(T + '?slug=eq.' + encodeURIComponent(slug), { headers:H }).then(j))[0] || null,
@@ -190,9 +237,32 @@ const db = {
   ordByPhone: (slug, phone) => fetch(TO + '?slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone) + '&order=created_at.desc&limit=30', { headers:H }).then(j),
   ordRecent: async (slug, phone, since) => (await fetch(TO + '?select=ref&slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone) + '&created_at=gte.' + encodeURIComponent(since), { headers:H }).then(j)).length,
   custGet: async (slug, phone) => (await fetch(TC + '?slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone), { headers:H }).then(j))[0] || null,
+  pushList: slug => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&limit=20', { headers:H }).then(j),
+  pushPut: row => fetch(TP + '?on_conflict=slug,endpoint', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify(row) }).then(j),
+  pushDel: (slug, ep) => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&endpoint=eq.' + encodeURIComponent(ep), { method:'DELETE', headers:H }).then(j),
   custPut: row => fetch(TC + '?on_conflict=slug,phone', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify(row) }).then(j),
 };
 const sha256 = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(x => x.toString(16).padStart(2, '0')).join('');
+
+/* the key pair is made once and kept in the database; two first calls at the same moment still end with the same pair */
+const stGet = async k => (await fetch(TS + '?k=eq.' + encodeURIComponent(k), { headers:H }).then(j))[0] || null;
+let VAP = null;
+const vapid = async () => {
+  if(VAP) return VAP;
+  let r = await stGet('vapid');
+  if(!r){ await fetch(TS + '?on_conflict=k', { method:'POST', headers:Object.assign({ Prefer:'resolution=ignore-duplicates,return=minimal' }, H), body:JSON.stringify({ k:'vapid', v:await newVapid() }) }).then(j); r = await stGet('vapid'); }
+  return VAP = r.v;
+};
+const push = async (slug, msg) => {
+  const subs = await db.pushList(slug); if(!subs.length) return 0; const v = await vapid();
+  const done = await Promise.all(subs.map(async s => { let x = 'fail'; try{ x = await sendPush(s, msg, v, Date.now(), 'https://pesanamibia.abrdns.com', (u, o) => fetch(u, Object.assign({ signal:AbortSignal.timeout(5000) }, o))); }catch(e){} if(x === 'gone') await db.pushDel(slug, s.endpoint).catch(() => {}); return x === 'ok' ? 1 : 0; }));
+  return done.reduce((a, b) => a + b, 0);
+};
+/* at most 30 messages an hour for each shop */
+const pushAllow = async slug => {
+  const k = 'n:' + slug, h = new Date().toISOString().slice(0, 13), r = await stGet(k), n = r && r.v.h === h ? r.v.n : 0; if(n >= 30) return false;
+  await fetch(TS + '?on_conflict=k', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify({ k, v:{ h, n:n + 1 }, updated_at:new Date().toISOString() }) }).then(j); return true;
+};
 
 Deno.serve(async (request) => {
   if(request.method === 'OPTIONS') return new Response(null, { status:204, headers:CORS });
@@ -203,7 +273,7 @@ Deno.serve(async (request) => {
   let out;
   try{
     out = await handleShop({ method:request.method, action, query:Object.fromEntries(u.searchParams), headers, body }, {
-      db, now:() => Date.now(), sha256, ipHash: ip ? await sha256('pesa-shop-ip:' + ip) : '', adminToken:Deno.env.get('ADMIN_TOKEN') || '',
+      db, now:() => Date.now(), sha256, ipHash: ip ? await sha256('pesa-shop-ip:' + ip) : '', adminToken:Deno.env.get('ADMIN_TOKEN') || '', push, pushAllow, pushHostOk, pushKey: async () => (await vapid()).pub,
       requireLicence: false, verifyLicence: () => Promise.resolve(null),
     });
   }catch(e){ out = { status:500, body:{ error:'server_error' }, headers:{} }; console.error(e); }

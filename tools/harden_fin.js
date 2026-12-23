@@ -105,6 +105,7 @@ function refundBuild(sale, picks, reason, kind, approver){
   if(sale.voucher && Number(sale.total) > 0){   // the voucher part is taken back in the same proportion as the sale. It is set before the split below, which only gives back what the customer paid
     var vr = Math.min(1, Math.abs(total / 100) / Number(sale.total)), vFull = Math.abs(Number(sale.voucher.amount) || 0);
     rec.voucher = { platform:sale.voucher.platform, code:sale.voucher.code, amount:-(vr >= 0.9999 ? vFull : mRound2(vFull * vr)) };
+    if(sale.voucher.kind) rec.voucher.kind = sale.voucher.kind;
   }
   if(saleIsSplit(sale)){   // money goes back the way it came, in the same shares
     var parts = salePayParts(sale), paidT = parts.reduce(function(a, q){ return a + q.amount; }, 0), back = Math.abs(rec.total) - Math.abs(saleVoucherAmt(rec));
@@ -126,7 +127,7 @@ function refundSale(sale, picks, reason, kind, approver){
   rec.items.forEach(function(it){
     if(it.restock === false) return;
     var p = State.products.find(function(x){ return x.id === it.productId; });
-    if(p && p.stockQty != null) refs.products.doc(p.id).update({ stockQty:mRound2(Number(p.stockQty) + Math.abs(it.qty)) });
+    if(p && p.stockQty != null) refs.products.doc(p.id).update({ stockQty:Math.round((Number(p.stockQty) + Math.abs(it.qty)) * 1000) / 1000 });
   });
   if(sale.paymentMethod === 'credit' && sale.customerId){
     var c = State.customers.find(function(x){ return x.id === sale.customerId; });
@@ -176,6 +177,7 @@ function openRefundSheet(saleId, kind){
     '<div class="banner" style="display:block;">' + (isVoid ? tr('A void cancels the whole sale with a reversing record. The original sale stays in the history.') : tr('A refund adds a reversing record. The original sale stays in the history and is never edited.')) + '</div>' +
     '<div class="rowlist">' + rows.map(function(r){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + esc(r.item.name) + '</div><div class="sub">' + fmtMoney(r.item.unitPrice) + ' · ' + tr('left to refund') + ': ' + r.left + '</div></div><div class="trail"><input type="number" data-rq="' + r.idx + '" min="0" max="' + r.left + '" step="any" value="' + (isVoid ? r.left : 0) + '" ' + (isVoid ? 'readonly' : '') + ' style="width:70px;text-align:right;"></div></div>'; }).join('') + '</div>' +
     '<div class="field" style="margin-top:8px;"><label><input type="checkbox" id="rfRestock" checked style="width:auto;margin-right:8px;">' + tr('Put the items back in stock') + '</label></div>' +
+    pwrRefundHtml(sale, isVoid) +
     '<div class="field"><label>' + tr('Reason (required)') + '</label><select id="rfWhy">' + REFUND_REASONS.map(function(x){ return '<option>' + esc(tr(x)) + '</option>'; }).join('') + '</select></div>' +
     '<div class="field"><label>' + tr('Note') + '</label><input id="rfNote" maxlength="200" placeholder="' + esc(tr('Optional detail')) + '"></div>' +
     '<div id="rfSum"></div><div id="rfErr"></div>' +
@@ -190,10 +192,11 @@ function openRefundSheet(saleId, kind){
     var rec = refundBuild(sale, p, '', kind, null);
     box.innerHTML = '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Money back to the customer') + '</span><span class="v num">' + fmtMoney(Math.abs(salePaidAmt(rec))) + '</span></div>' +
       (saleIsSplit(rec) ? salePayParts(rec).map(function(q){ return '<div class="tillrow"><span class="l">' + esc(tr(PAY_LABELS[q.method] || q.method)) + '</span><span class="v num">' + fmtMoney(Math.abs(q.amount)) + '</span></div>'; }).join('') : '') +
-      (rec.voucher ? '<div class="tillrow"><span class="l">' + tr('Voucher part, not paid out') + '</span><span class="v num">' + fmtMoney(Math.abs(rec.voucher.amount)) + '</span></div>' : '') +
+      (rec.voucher ? '<div class="tillrow"><span class="l">' + tr(rec.voucher.kind ? 'Goes to store credit' : 'Voucher part, not paid out') + '</span><span class="v num">' + fmtMoney(Math.abs(rec.voucher.amount)) + '</span></div>' : '') +
       (rec.tax && rec.tax.registered && rec.tax.vat ? '<div class="tillrow"><span class="l">' + tr('VAT reversed') + '</span><span class="v num">' + fmtMoney(Math.abs(rec.tax.vat)) + '</span></div>' : '') +
-      '<div class="tillrow"><span class="l">' + tr('Paid back by') + '</span><span class="v">' + (saleIsSplit(sale) ? esc(tr('The same ways it was paid')) : '') + (saleIsSplit(sale) ? '' : esc(tr({ cash:'Cash', card:'Card', wallet:'Wallet', voucher:'Voucher', credit:'Reduces what they owe' }[sale.paymentMethod] || sale.paymentMethod))) + '</span></div></div>';
+      '<div class="tillrow"><span class="l">' + tr('Paid back by') + '</span><span class="v">' + (saleIsSplit(rec) ? esc(tr('The same ways it was paid')) : '') + (saleIsSplit(rec) ? '' : rec.voucher && rec.voucher.kind && rec.paymentMethod === 'voucher' ? esc(tr('Store credit')) : esc(tr({ cash:'Cash', card:'Card', wallet:'Wallet', voucher:'Voucher', credit:'Reduces what they owe' }[sale.paymentMethod] || sale.paymentMethod))) + '</span></div></div>';
   }
+  var rfC = ov.querySelector('#rfCredit'); PWR.refCredit = false; if(rfC) rfC.addEventListener('change', function(){ PWR.refCredit = rfC.checked; sum(); });
   ov.querySelectorAll('[data-rq]').forEach(function(e){ e.addEventListener('input', sum); }); sum();
   ov.querySelector('#rfNo').addEventListener('click', closeModal);
   ov.querySelector('#rfGo').addEventListener('click', function(){
@@ -209,9 +212,10 @@ function openRefundSheet(saleId, kind){
       askApprovalSheet(isVoid ? tr('Approve void') : tr('Approve refund'), function(approver){
         if(!uiOnce('refund:' + saleId, 3000)) return;
         try{
-          var res = refundSale(sale, p, reason, kind, approver);
+          PWR.refCredit = !!(rfC && rfC.checked);
+          var res = refundSale(sale, p, reason, kind, approver); PWR.refCredit = false;
           toast((isVoid ? tr('Sale voided') : tr('Refund recorded')) + ', ' + fmtMoney(Math.abs(res.rec.total)) + (backTxt ? '. ' + backTxt : ''));
-          closeModal(); render();
+          closeModal(); render(); if(res.gift) pwrGiftSlip(res.gift.id, true);
         }catch(e){ toast(tr('Could not record that. Check the amounts and try again.')); }
       });
     }, true);

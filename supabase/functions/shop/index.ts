@@ -4,11 +4,12 @@
 // @ts-nocheck
 import { handleShop } from '../_shared/shophandler.mjs';
 import { verifyLicence } from '../_shared/sign.mjs';
+import { newVapid, sendPush, pushHostOk } from '../_shared/webpush.mjs';
 
 const CORS = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'content-type, x-admin-token, authorization, apikey', 'access-control-allow-methods':'GET, POST, OPTIONS' };
 const URL_ = Deno.env.get('SUPABASE_URL'), SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const H = { apikey:SRK, Authorization:'Bearer ' + SRK, 'Content-Type':'application/json' };
-const T = URL_ + '/rest/v1/pesa_shops', TO = URL_ + '/rest/v1/pesa_orders', TC = URL_ + '/rest/v1/pesa_customers';
+const T = URL_ + '/rest/v1/pesa_shops', TO = URL_ + '/rest/v1/pesa_orders', TC = URL_ + '/rest/v1/pesa_customers', TP = URL_ + '/rest/v1/pesa_push', TS = URL_ + '/rest/v1/pesa_push_state';
 const j = async r => { if(!r.ok) throw new Error('db ' + r.status + ' ' + (await r.text()).slice(0, 120)); const t = await r.text(); return t ? JSON.parse(t) : null; };
 const db = {
   get: async slug => (await fetch(T + '?slug=eq.' + encodeURIComponent(slug), { headers:H }).then(j))[0] || null,
@@ -22,10 +23,33 @@ const db = {
   ordByPhone: (slug, phone) => fetch(TO + '?slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone) + '&order=created_at.desc&limit=30', { headers:H }).then(j),
   ordRecent: async (slug, phone, since) => (await fetch(TO + '?select=ref&slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone) + '&created_at=gte.' + encodeURIComponent(since), { headers:H }).then(j)).length,
   custGet: async (slug, phone) => (await fetch(TC + '?slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone), { headers:H }).then(j))[0] || null,
+  pushList: slug => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&limit=20', { headers:H }).then(j),
+  pushPut: row => fetch(TP + '?on_conflict=slug,endpoint', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify(row) }).then(j),
+  pushDel: (slug, ep) => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&endpoint=eq.' + encodeURIComponent(ep), { method:'DELETE', headers:H }).then(j),
   custPut: row => fetch(TC + '?on_conflict=slug,phone', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify(row) }).then(j),
 };
 const sha256 = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(x => x.toString(16).padStart(2, '0')).join('');
 const PUB = (() => { try{ return JSON.parse(Deno.env.get('LICENCE_PUBLIC_JWK') || 'null'); }catch(e){ return null; } })();
+
+/* the key pair is made once and kept in the database; two first calls at the same moment still end with the same pair */
+const stGet = async k => (await fetch(TS + '?k=eq.' + encodeURIComponent(k), { headers:H }).then(j))[0] || null;
+let VAP = null;
+const vapid = async () => {
+  if(VAP) return VAP;
+  let r = await stGet('vapid');
+  if(!r){ await fetch(TS + '?on_conflict=k', { method:'POST', headers:Object.assign({ Prefer:'resolution=ignore-duplicates,return=minimal' }, H), body:JSON.stringify({ k:'vapid', v:await newVapid() }) }).then(j); r = await stGet('vapid'); }
+  return VAP = r.v;
+};
+const push = async (slug, msg) => {
+  const subs = await db.pushList(slug); if(!subs.length) return 0; const v = await vapid();
+  const done = await Promise.all(subs.map(async s => { let x = 'fail'; try{ x = await sendPush(s, msg, v, Date.now(), 'https://pesanamibia.abrdns.com', (u, o) => fetch(u, Object.assign({ signal:AbortSignal.timeout(5000) }, o))); }catch(e){} if(x === 'gone') await db.pushDel(slug, s.endpoint).catch(() => {}); return x === 'ok' ? 1 : 0; }));
+  return done.reduce((a, b) => a + b, 0);
+};
+/* at most 30 messages an hour for each shop */
+const pushAllow = async slug => {
+  const k = 'n:' + slug, h = new Date().toISOString().slice(0, 13), r = await stGet(k), n = r && r.v.h === h ? r.v.n : 0; if(n >= 30) return false;
+  await fetch(TS + '?on_conflict=k', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify({ k, v:{ h, n:n + 1 }, updated_at:new Date().toISOString() }) }).then(j); return true;
+};
 
 Deno.serve(async (request) => {
   if(request.method === 'OPTIONS') return new Response(null, { status:204, headers:CORS });
@@ -36,7 +60,7 @@ Deno.serve(async (request) => {
   let out;
   try{
     out = await handleShop({ method:request.method, action, query:Object.fromEntries(u.searchParams), headers, body }, {
-      db, now:() => Date.now(), sha256, ipHash: ip ? await sha256('pesa-shop-ip:' + ip) : '', adminToken:Deno.env.get('ADMIN_TOKEN') || '',
+      db, now:() => Date.now(), sha256, ipHash: ip ? await sha256('pesa-shop-ip:' + ip) : '', adminToken:Deno.env.get('ADMIN_TOKEN') || '', push, pushAllow, pushHostOk, pushKey: async () => (await vapid()).pub,
       requireLicence: Deno.env.get('REQUIRE_LICENCE') === '1', verifyLicence: key => PUB ? verifyLicence(PUB, key) : Promise.resolve(null),
     });
   }catch(e){ out = { status:500, body:{ error:'server_error' }, headers:{} }; console.error(e); }

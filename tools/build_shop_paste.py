@@ -3,6 +3,7 @@
 import re
 h = open('supabase/functions/_shared/shophandler.mjs', encoding='utf-8').read()
 h = re.sub(r'^export ', '', h, flags=re.M)
+w = re.sub(r'^export ', '', open('supabase/functions/_shared/webpush.mjs', encoding='utf-8').read(), flags=re.M)
 i = open('supabase/functions/shop/index.ts', encoding='utf-8').read()
 tail = i[i.index('const CORS'):]
 tail = re.sub(r"const PUB = .*?\n", '', tail)
@@ -13,5 +14,5 @@ head = """// Pesa Shop host, in ONE file so it can be pasted into the Supabase d
 // @ts-nocheck
 """
 # drop the handler's own leading comment line that starts a file header, keep the rest
-open('docs/provisioning/shop-function-paste.ts', 'w', encoding='utf-8').write(head + h.rstrip('\n') + '\n\n' + tail)
+open('docs/provisioning/shop-function-paste.ts', 'w', encoding='utf-8').write(head + h.rstrip('\n') + '\n\n' + w.rstrip('\n') + '\n\n' + tail)
 print('wrote shop-function-paste.ts')

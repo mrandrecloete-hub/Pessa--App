@@ -100,7 +100,7 @@ var SALE_OPEN_KEYS = ['fiscalId', 'fiscalKey', 'receiptSentAt', 'receiptSent'];
 function dataGuard(coll, op, id, existing, patch){
   if(_guardPass) return true;
   var role = secRoleNow();
-  if(coll === 'auditLog' || coll === 'deletedRecords' || coll === 'syncLog'){
+  if(coll === 'auditLog' || coll === 'deletedRecords' || coll === 'syncLog' || coll === 'depositLog'){
     if(op === 'set' && !existing) return true;
     secBlocked('changing the ' + coll + ' (it can only be added to)'); return false;
   }

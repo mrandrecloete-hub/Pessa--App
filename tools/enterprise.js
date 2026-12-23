@@ -467,7 +467,7 @@ function shopRows(all){
   rows.sort(function(a, b){ return String(a.category || '').localeCompare(String(b.category || '')) || String(a.name).localeCompare(String(b.name)); });
   return rows.map(function(p){
     var q = p.stockQty == null ? null : Math.max(0, Number(p.stockQty) - shopHeldQty(p.id)), low = p.lowStock != null ? Number(p.lowStock) : Number(State.settings.lowStockDefault || 0);
-    return { id:p.id, n:String(p.name), c:String(p.category || ''), p:Math.round(Number(p.sellPrice) * 100) / 100, u:String(p.unit || ''), s:(q != null && q <= 0) ? 0 : ((q != null && q <= low) ? 1 : 2), m:q };
+    return { id:p.id, n:String(p.name), c:String(p.category || ''), p:Math.round(pwrShelfPrice(p) * 100) / 100, u:String(p.unit || ''), s:(q != null && q <= 0) ? 0 : ((q != null && q <= low) ? 1 : 2), m:q };
   });
 }
 function shopMoney(n){ return 'N$' + (Math.round(Number(n) * 100) / 100).toFixed(2); }
