@@ -9,4 +9,6 @@ Edited in `tools/pesa_chat.js` (CHAT block, `python3 tools/embed_block.py CHAT p
 - Who may write: staff to the owner and managers. The owner's switch `teamChat` lets staff write to each other and in the team chat (off at first).
 - Drafts, stars, pins (hold a chat) and reminders stay on that device (`pesa_chat_<user>`). Reminders need Pesa to be open.
 
-Tests: `pesachat_t`, `mv_t`, `md_t`, `chat_t`, `chat_off_t`, `media_t`.
+- Alerts when Pesa is closed (bell in the chat list): `pcPing` calls the shop service's `pushchat`, which reaches only the phones linked to the people the message is for (`who` on `pesa_push`) and says who wrote, never the words. One a minute for each chat, urgent always. Owner and manager alerts (orders, refunds, tills) go only to phones with `boss`. Needs the two columns in `08_pesa_push.sql` and the new `shop-function-paste.ts`; until then `pushchat` is unknown to the server and nothing is sent. A message for later is only announced when Pesa is open on the sender's device at that time.
+
+Tests: `pesachat_t`, `pesachat_alone_t`, `node tests/push_t.mjs`, `mv_t`, `md_t`, `chat_t`, `chat_off_t`, `media_t`.

@@ -23,7 +23,7 @@ const db = {
   ordByPhone: (slug, phone) => fetch(TO + '?slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone) + '&order=created_at.desc&limit=30', { headers:H }).then(j),
   ordRecent: async (slug, phone, since) => (await fetch(TO + '?select=ref&slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone) + '&created_at=gte.' + encodeURIComponent(since), { headers:H }).then(j)).length,
   custGet: async (slug, phone) => (await fetch(TC + '?slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone), { headers:H }).then(j))[0] || null,
-  pushList: slug => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&limit=20', { headers:H }).then(j),
+  pushList: slug => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&limit=40', { headers:H }).then(j),
   pushPut: row => fetch(TP + '?on_conflict=slug,endpoint', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify(row) }).then(j),
   pushDel: (slug, ep) => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&endpoint=eq.' + encodeURIComponent(ep), { method:'DELETE', headers:H }).then(j),
   custPut: row => fetch(TC + '?on_conflict=slug,phone', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify(row) }).then(j),
@@ -40,14 +40,15 @@ const vapid = async () => {
   if(!r){ await fetch(TS + '?on_conflict=k', { method:'POST', headers:Object.assign({ Prefer:'resolution=ignore-duplicates,return=minimal' }, H), body:JSON.stringify({ k:'vapid', v:await newVapid() }) }).then(j); r = await stGet('vapid'); }
   return VAP = r.v;
 };
-const push = async (slug, msg) => {
-  const subs = await db.pushList(slug); if(!subs.length) return 0; const v = await vapid();
+/* order, refund and till alerts go to the owner's and managers' phones only; pick chooses the phones for a chat message */
+const push = async (slug, msg, pick) => {
+  const subs = (await db.pushList(slug)).filter(pick || (s => s.boss !== false)); if(!subs.length) return 0; const v = await vapid();
   const done = await Promise.all(subs.map(async s => { let x = 'fail'; try{ x = await sendPush(s, msg, v, Date.now(), 'https://pesanamibia.abrdns.com', (u, o) => fetch(u, Object.assign({ signal:AbortSignal.timeout(5000) }, o))); }catch(e){} if(x === 'gone') await db.pushDel(slug, s.endpoint).catch(() => {}); return x === 'ok' ? 1 : 0; }));
   return done.reduce((a, b) => a + b, 0);
 };
-/* at most 30 messages an hour for each shop */
-const pushAllow = async slug => {
-  const k = 'n:' + slug, h = new Date().toISOString().slice(0, 13), r = await stGet(k), n = r && r.v.h === h ? r.v.n : 0; if(n >= 30) return false;
+/* at most 30 alerts and 300 chat messages an hour for each shop */
+const pushAllow = async (slug, kind) => {
+  const max = kind === 'chat' ? 300 : 30, k = (kind === 'chat' ? 'c:' : 'n:') + slug, h = new Date().toISOString().slice(0, 13), r = await stGet(k), n = r && r.v.h === h ? r.v.n : 0; if(n >= max) return false;
   await fetch(TS + '?on_conflict=k', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify({ k, v:{ h, n:n + 1 }, updated_at:new Date().toISOString() }) }).then(j); return true;
 };
 

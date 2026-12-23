@@ -8,6 +8,9 @@ create table if not exists public.pesa_push (
   created_at timestamptz not null default now(),
   primary key (slug, endpoint)
 );
+-- who: the person signed in on that phone (chat alerts). boss: owner or manager, who also get order, refund and till alerts.
+alter table public.pesa_push add column if not exists who text not null default '';
+alter table public.pesa_push add column if not exists boss boolean not null default true;
 create table if not exists public.pesa_push_state (
   k          text primary key,
   v          jsonb not null,

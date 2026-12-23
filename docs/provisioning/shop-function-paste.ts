@@ -172,7 +172,7 @@ async function handleShop(req, deps){
     return res(200, { ok: true, ref: o.ref, status: o.status });
   }
   /* Phone alerts (2026.10.542). Only the shop itself, with its private token, can add a phone or send a message to its own phones. */
-  if(a === 'pushkey' || a === 'pushsub' || a === 'pushunsub' || a === 'pushsend'){
+  if(a === 'pushkey' || a === 'pushsub' || a === 'pushunsub' || a === 'pushsend' || a === 'pushchat'){
     if(req.method !== 'POST') return res(405, { error: 'post_only' });
     const shop = await ownerOf(); if(!shop) return res(403, { error: 'not_owner' });
     if(!deps.push) return res(503, { error: 'push_off' });
@@ -181,9 +181,16 @@ async function handleShop(req, deps){
     if(a === 'pushsub'){
       const s = b.sub || {}, k = s.keys || {}, ep = String(s.endpoint || '');
       if(ep.length > 1000 || !deps.pushHostOk(ep) || !/^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh || '')) || !/^[A-Za-z0-9_-]{16,40}$/.test(String(k.auth || ''))) return res(400, { error: 'bad_phone_key' });
-      if((await deps.db.pushList(shop.slug)).filter(x => x.endpoint !== ep).length >= 10) return res(429, { error: 'too_many_phones' });
-      await deps.db.pushPut({ slug: shop.slug, endpoint: ep, p256dh: k.p256dh, auth: k.auth, created_at: new Date(deps.now()).toISOString() });
-      return res(200, { ok: true });
+      if((await deps.db.pushList(shop.slug)).filter(x => x.endpoint !== ep).length >= 30) return res(429, { error: 'too_many_phones' });
+      await deps.db.pushPut({ slug: shop.slug, endpoint: ep, p256dh: k.p256dh, auth: k.auth, who: clip(b.who, 60), boss: b.boss !== false, created_at: new Date(deps.now()).toISOString() });
+      return res(200, { ok: true, v: 2 });
+    }
+    /* a chat message: only the phones of the people it is for, and only who wrote, never the words */
+    if(a === 'pushchat'){
+      const to = (Array.isArray(b.to) ? b.to : []).slice(0, 200).map(x => clip(x, 60)).filter(Boolean), from = clip(b.from, 60), name = clip(b.name, 60);
+      if(!to.length || !name) return res(400, { error: 'bad_message' });
+      if(!(await deps.pushAllow(shop.slug, 'chat'))) return res(429, { error: 'too_many_messages' });
+      return res(200, { ok: true, sent: await deps.push(shop.slug, { title: (b.urgent ? 'Urgent message from ' : 'New message from ') + name, text: b.team ? 'In the team chat. Open Pesa to read it.' : 'Open Pesa to read it.', tag: 'chat-' + (b.team ? 'team' : from), open: 'chat' }, s => !!s.who && s.who !== from && to.indexOf(s.who) > -1) });
     }
     const title = clip(b.title, 80); if(!title) return res(400, { error: 'bad_message' });
     if(!(await deps.pushAllow(shop.slug))) return res(429, { error: 'too_many_messages' });
@@ -237,7 +244,7 @@ const db = {
   ordByPhone: (slug, phone) => fetch(TO + '?slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone) + '&order=created_at.desc&limit=30', { headers:H }).then(j),
   ordRecent: async (slug, phone, since) => (await fetch(TO + '?select=ref&slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone) + '&created_at=gte.' + encodeURIComponent(since), { headers:H }).then(j)).length,
   custGet: async (slug, phone) => (await fetch(TC + '?slug=eq.' + encodeURIComponent(slug) + '&phone=eq.' + encodeURIComponent(phone), { headers:H }).then(j))[0] || null,
-  pushList: slug => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&limit=20', { headers:H }).then(j),
+  pushList: slug => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&limit=40', { headers:H }).then(j),
   pushPut: row => fetch(TP + '?on_conflict=slug,endpoint', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify(row) }).then(j),
   pushDel: (slug, ep) => fetch(TP + '?slug=eq.' + encodeURIComponent(slug) + '&endpoint=eq.' + encodeURIComponent(ep), { method:'DELETE', headers:H }).then(j),
   custPut: row => fetch(TC + '?on_conflict=slug,phone', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify(row) }).then(j),
@@ -253,14 +260,15 @@ const vapid = async () => {
   if(!r){ await fetch(TS + '?on_conflict=k', { method:'POST', headers:Object.assign({ Prefer:'resolution=ignore-duplicates,return=minimal' }, H), body:JSON.stringify({ k:'vapid', v:await newVapid() }) }).then(j); r = await stGet('vapid'); }
   return VAP = r.v;
 };
-const push = async (slug, msg) => {
-  const subs = await db.pushList(slug); if(!subs.length) return 0; const v = await vapid();
+/* order, refund and till alerts go to the owner's and managers' phones only; pick chooses the phones for a chat message */
+const push = async (slug, msg, pick) => {
+  const subs = (await db.pushList(slug)).filter(pick || (s => s.boss !== false)); if(!subs.length) return 0; const v = await vapid();
   const done = await Promise.all(subs.map(async s => { let x = 'fail'; try{ x = await sendPush(s, msg, v, Date.now(), 'https://pesanamibia.abrdns.com', (u, o) => fetch(u, Object.assign({ signal:AbortSignal.timeout(5000) }, o))); }catch(e){} if(x === 'gone') await db.pushDel(slug, s.endpoint).catch(() => {}); return x === 'ok' ? 1 : 0; }));
   return done.reduce((a, b) => a + b, 0);
 };
-/* at most 30 messages an hour for each shop */
-const pushAllow = async slug => {
-  const k = 'n:' + slug, h = new Date().toISOString().slice(0, 13), r = await stGet(k), n = r && r.v.h === h ? r.v.n : 0; if(n >= 30) return false;
+/* at most 30 alerts and 300 chat messages an hour for each shop */
+const pushAllow = async (slug, kind) => {
+  const max = kind === 'chat' ? 300 : 30, k = (kind === 'chat' ? 'c:' : 'n:') + slug, h = new Date().toISOString().slice(0, 13), r = await stGet(k), n = r && r.v.h === h ? r.v.n : 0; if(n >= max) return false;
   await fetch(TS + '?on_conflict=k', { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates,return=minimal' }, H), body:JSON.stringify({ k, v:{ h, n:n + 1 }, updated_at:new Date().toISOString() }) }).then(j); return true;
 };
 

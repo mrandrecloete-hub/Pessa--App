@@ -7292,7 +7292,7 @@ function openComposeMessageSheet(to){
       title:ov.querySelector('#cmTitle').value.trim(), body:body, readBy:{}, createdAt:new Date().toISOString() };
     if(img){ doc.img = img.dataUrl; doc.imgW = img.w; doc.imgH = img.h; }
     if(aud){ doc.audio = aud.url; doc.dur = aud.dur; }
-    refs.messages.add(doc);
+    refs.messages.add(doc); try{ pcPing(doc); }catch(e){}
     logAudit('other','message',null,(kind==='instruction'?'Instruction':'Message')+' sent to '+(tu?tu.name:'all employees'));
     syncNowSafe(); closeModal(); toast(tr('Message sent'));
   });
@@ -22176,7 +22176,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.545';
+var APP_VERSION = '2026.10.546';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22494,6 +22494,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.546', items:[
+    'Phone alerts for Pesa Chat: tap the bell in the chat list and your phone tells you when somebody writes, also when Pesa is closed. It says who wrote, not what',
+    'Alerts belong to the person signed in on the phone, so staff never get the order, refund and till alerts'
+  ] },
   { v:'2026.10.545', items:[
     'Pesa Chat opens with the typing box ready on a computer, and tells a shop with no employees how to add one or ask Blaze'
   ] },
@@ -41077,11 +41081,17 @@ function pwrPushOk(){ return 'serviceWorker' in navigator && 'PushManager' in wi
 function pwrPush(title, body){ try{ var c = shopCfg(); if(!SHOP_API || !c.slug || !c.token || navigator.onLine === false || navigator.webdriver && !window.__pushForce) return; shopCall('pushsend', { title:String(title).slice(0, 80), text:String(body).slice(0, 160) }, function(){}); }catch(e){} }
 function pwrB64(s){ s = s.replace(/-/g, '+').replace(/_/g, '/'); var b = atob(s + '==='.slice((s.length + 3) % 4)), a = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
 if(typeof blazeTillClosed === 'function'){ var pwrBTC = blazeTillClosed; blazeTillClosed = function(v){ try{ if(v <= -pwrAlertCfg().short) pwrPush(tr('Till closed short by') + ' ' + fmtMoney(-v), pwrMe()); }catch(e){} return pwrBTC.apply(this, arguments); }; }
+/* the phone is linked to the person signed in on it, so a private message only reaches that person's phone */
+function pwrPushTag(){ return State.session ? State.session.userId + ':' + (isManagerOrOwner() ? 1 : 0) : ''; }
+function pwrPushSave(x, cb){ var w = pwrPushTag(); shopCall('pushsub', { sub:x.toJSON(), who:State.session.userId, boss:isManagerOrOwner() }, function(j, e){ if(j) try{ localStorage.setItem('pesa_push_who', j.v === 2 ? w : 'old'); }catch(x2){} cb(j, e); }); }
+/* somebody else signed in on this phone: its alerts move to them */
+function pwrPushRelink(){ var w = ''; try{ w = localStorage.getItem('pesa_push_who') || ''; }catch(e){} if(!State.session || !pwrPushOk() || w === pwrPushTag() || Notification.permission !== 'granted' || navigator.onLine === false || !shopCfg().token) return; navigator.serviceWorker.getRegistration().then(function(r){ return r && r.pushManager.getSubscription(); }).then(function(x){ if(x) pwrPushSave(x, function(){}); }).catch(function(){}); }
+setInterval(pwrPushRelink, 300000); setTimeout(pwrPushRelink, 15000);
 function pwrOpenAlerts(){
-  if(!isManagerOrOwner()) return; var c = pwrAlertCfg(), s = shopCfg(), live = !!(SHOP_API && s.slug && s.token && s.published);
-  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Phone alerts') + '</h2></div><div class="banner" style="display:block;">' + tr('This phone shows a message for a new online order, a big refund or a till that is short, also when Pesa is closed. The message goes through the Pesa Shop service and your browser’s message service. On an iPhone, add Pesa to the Home Screen first.') + '</div>' +
-    (!live ? '<div class="banner" style="display:block;">' + tr('Publish your Pesa Shop order page first. Phone alerts use the same service.') + '</div>' : !pwrPushOk() ? '<div class="banner" style="display:block;">' + tr('This browser cannot show messages when Pesa is closed.') + '</div>' : '') + '<div id="paState" style="font-weight:700;margin:8px 2px;"></div>' +
-    '<div class="field-row"><div class="field"><label>' + tr('Refunds from') + '</label><input id="paR" type="number" min="1" step="1" value="' + c.refund + '"></div><div class="field"><label>' + tr('Till short by') + '</label><input id="paS" type="number" min="1" step="1" value="' + c.short + '"></div></div>' + pwrActions([['paSave', 'Save amounts']].concat(live && pwrPushOk() ? [['paOn', 'Switch on for this phone', 'btn-primary'], ['paOff', 'Switch off for this phone'], ['paTest', 'Send a test message']] : [])) + btBack());
+  var boss = isManagerOrOwner(), c = pwrAlertCfg(), s = shopCfg(), live = !!(SHOP_API && s.slug && s.token && s.published);
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Phone alerts') + '</h2></div><div class="banner" style="display:block;">' + tr(boss ? 'This phone shows a message for a new chat message, a new online order, a big refund or a till that is short, also when Pesa is closed. A chat alert says who wrote, not what.' : 'This phone shows a message when somebody writes to you, also when Pesa is closed. It says who wrote, not what.') + ' ' + tr('Alerts are for the person signed in on this phone. The message goes through the Pesa Shop service and your browser’s message service. On an iPhone, add Pesa to the Home Screen first.') + '</div>' +
+    (!live ? '<div class="banner" style="display:block;">' + tr(boss ? 'Publish your Pesa Shop order page first. Phone alerts use the same service.' : 'The owner must publish the Pesa Shop order page first. Phone alerts use the same service.') + '</div>' : !pwrPushOk() ? '<div class="banner" style="display:block;">' + tr('This browser cannot show messages when Pesa is closed.') + '</div>' : '') + '<div id="paState" style="font-weight:700;margin:8px 2px;"></div>' +
+    '<div class="field-row"' + (boss ? '' : ' style="display:none;"') + '><div class="field"><label>' + tr('Refunds from') + '</label><input id="paR" type="number" min="1" step="1" value="' + c.refund + '"></div><div class="field"><label>' + tr('Till short by') + '</label><input id="paS" type="number" min="1" step="1" value="' + c.short + '"></div></div>' + pwrActions((boss ? [['paSave', 'Save amounts']] : []).concat(live && pwrPushOk() ? [['paOn', 'Switch on for this phone', 'btn-primary'], ['paOff', 'Switch off for this phone']].concat(boss ? [['paTest', 'Send a test message']] : []) : [])) + btBack());
   btWireBack(ov); var st = ov.querySelector('#paState'), say = function(t){ st.textContent = tr(t); };
   pwrOn(ov, 'paSave', function(){ btSave({ phoneAlerts:{ refund:pwrNum(ov.querySelector('#paR').value), short:pwrNum(ov.querySelector('#paS').value) } }); toast(tr('Saved')); });
   if(!live || !pwrPushOk()) return;
@@ -41089,9 +41099,9 @@ function pwrOpenAlerts(){
   sub().then(function(x){ say(x && Notification.permission === 'granted' ? 'On for this phone' : 'Off for this phone'); }).catch(function(){});
   pwrOn(ov, 'paOn', function(){ Notification.requestPermission().then(function(p){
     if(p !== 'granted'){ say('Messages are blocked for Pesa. Allow them in your browser settings.'); return; } say('Switching on');
-    shopCall('pushkey', {}, function(j, e){ if(!j || !j.key) return why(e); navigator.serviceWorker.ready.then(function(r){ return r.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:pwrB64(j.key) }); }).then(function(x){ shopCall('pushsub', { sub:x.toJSON() }, function(k, e2){ if(k){ say('On for this phone'); pwrLog('alerts', null, 'Phone alerts switched on for a phone'); } else why(e2); }); }).catch(function(){ why(''); }); });
+    shopCall('pushkey', {}, function(j, e){ if(!j || !j.key) return why(e); navigator.serviceWorker.ready.then(function(r){ return r.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:pwrB64(j.key) }); }).then(function(x){ pwrPushSave(x, function(k, e2){ if(k){ say('On for this phone'); pwrLog('alerts', null, 'Phone alerts switched on for a phone'); } else why(e2); }); }).catch(function(){ why(''); }); });
   }); });
-  pwrOn(ov, 'paOff', function(){ sub().then(function(x){ if(!x){ say('Off for this phone'); return; } shopCall('pushunsub', { endpoint:x.endpoint }, function(){}); return x.unsubscribe().then(function(){ say('Off for this phone'); }); }).catch(function(){ why(''); }); });
+  pwrOn(ov, 'paOff', function(){ sub().then(function(x){ if(!x){ say('Off for this phone'); return; } shopCall('pushunsub', { endpoint:x.endpoint }, function(){}); try{ localStorage.removeItem('pesa_push_who'); }catch(e){} return x.unsubscribe().then(function(){ say('Off for this phone'); }); }).catch(function(){ why(''); }); });
   pwrOn(ov, 'paTest', function(){ shopCall('pushsend', { title:tr('Pesa test message'), text:tr('Phone alerts work on this phone.') }, function(j, e){ if(!j) return why(e); say(j.sent ? 'Sent' : 'No phone has alerts switched on yet'); }); });
 }
 
@@ -41311,10 +41321,10 @@ openMessageSheet = openThreadSheet;
 /* ---- the list of chats ---- */
 function pcListShell(){
   var box = PC.ov.querySelector('#mvInbox'), boss = isManagerOrOwner();
-  box.innerHTML = '<div class="mv-bar"><div class="mv-main"><h2>' + tr('Pesa Chat') + '</h2><div class="mv-sub" id="pcSub"></div></div><button type="button" class="mv-ib" id="mvSel" aria-label="' + tr('Select chats to delete') + '">' + ICONS.trash + '</button><button type="button" class="mv-ib" id="mvNew" aria-label="' + tr('New message') + '">+</button><button type="button" class="mv-ib" id="mvX" aria-label="' + tr('Close') + '">' + MV_IC.x + '</button></div>' +
+  box.innerHTML = '<div class="mv-bar"><div class="mv-main"><h2>' + tr('Pesa Chat') + '</h2><div class="mv-sub" id="pcSub"></div></div><button type="button" class="mv-ib" id="pcBell" style="font-size:18px;" aria-label="' + tr('Phone alerts') + '">🔔</button><button type="button" class="mv-ib" id="mvSel" aria-label="' + tr('Select chats to delete') + '">' + ICONS.trash + '</button><button type="button" class="mv-ib" id="mvNew" aria-label="' + tr('New message') + '">+</button><button type="button" class="mv-ib" id="mvX" aria-label="' + tr('Close') + '">' + MV_IC.x + '</button></div>' +
     '<div class="mv-c-find"><input id="pcFind" type="search" autocomplete="off" placeholder="' + tr('Search people and messages') + '"></div><div class="mv-c-tabs" id="pcTabs"></div><div id="pcSelBar"></div><div class="mv-wall"><div class="mv-list" id="pcList"></div></div>' +
     (boss ? '<div class="mv-foot"><span>' + tr('Photos and voice notes use') + ' <b>' + msgMb(msgMediaBytes()) + '</b>. ' + tr('Keep them for') + '</span><select id="mvKeep"' + (isOwner() ? '' : ' disabled') + '>' + [30, 60, 90, 180, 0].map(function(d){ return '<option value="' + d + '"' + (msgMediaDays() === d ? ' selected' : '') + '>' + (d ? d + ' ' + tr('days') : tr('Always')) + '</option>'; }).join('') + '</select>' + (isOwner() ? '<label style="display:flex;gap:7px;align-items:center;width:100%;"><input type="checkbox" id="pcTalk" style="width:auto;"' + (pcStaffTalk() ? ' checked' : '') + '>' + tr('Staff can write to each other and in the team chat') + '</label>' : '') + '</div>' : '');
-  box.querySelector('#mvX').addEventListener('click', closeModal);
+  box.querySelector('#mvX').addEventListener('click', closeModal); box.querySelector('#pcBell').addEventListener('click', function(){ closeModal(); pwrOpenAlerts(); });
   box.querySelector('#mvNew').addEventListener('click', function(){ if(pcAlone()){ pcPop(tr('New message'), '<div style="line-height:1.5;margin-bottom:8px;">' + tr('You have no employees in Pesa yet') + '</div><button type="button" class="o" data-a>➕ ' + tr('Add an employee') + '</button><button type="button" class="o" data-b>🤖 ' + tr('Ask Blaze') + '</button>', function(o, close){ o.querySelector('[data-a]').addEventListener('click', pcAddStaff); o.querySelector('[data-b]').addEventListener('click', function(){ close(); pcOpen(PC_BZ); }); }); return; } pcWho(tr('New message'), function(u){ pcOpen(u.id); }); });
   box.querySelector('#mvSel').addEventListener('click', function(){ PC.sel = PC.sel ? null : {}; pcPaintList(); });
   box.querySelector('#pcFind').addEventListener('input', debounce(function(e){ PC.find = e.target.value; pcPaintList(); }, 120));
@@ -41536,7 +41546,18 @@ function pcReaders(m){ return m.to === 'all' ? (State.users || []).filter(functi
 function pcSend(to, d){
   var u = to === PC_TEAM ? { name:'All employees' } : pcUser(to) || { name:pcName(to) };
   var doc = Object.assign({ to:to, toName:u.name, fromId:pcMe(), fromName:State.session.name, kind:'message', urgent:false, title:'', body:'', readBy:{}, createdAt:d.sendAt || new Date().toISOString() }, d);
-  refs.messages.add(doc); syncNowSafe(); try{ touchUserActive(true); }catch(e){}
+  refs.messages.add(doc); syncNowSafe(); try{ touchUserActive(true); }catch(e){} pcPing(doc);
+}
+/* an alert on the phone of the person it is for (docs/CHAT.md). At most one a minute to the same chat, urgent ones always. A message for later is announced when its time comes, if Pesa is open here. */
+var PC_PING = {};
+function pcPing(m){
+  try{
+    if(!m || m.fromId !== pcMe() || pcLater(m) || m.to === PC_BZ) return; var k = m.to, now = Date.now(); if(!m.urgent && now - (PC_PING[k] || 0) < 60000) return;
+    var c = shopCfg(), team = m.to === 'all', to = team ? (State.users || []).filter(function(u){ return u.id !== m.fromId && u.active !== false && !u.pending; }).map(function(u){ return u.id; }) : [m.to];
+    if(!to.length || !SHOP_API || !c.slug || !c.token || navigator.onLine === false || (navigator.webdriver && !window.__pushForce)) return; PC_PING[k] = now;
+    var on = false; try{ on = Sync.usable(); }catch(e){} if(!on && !window.__pushForce) return;   // without the connection the message does not leave this device, so nobody is told about it
+    shopCall('pushchat', { to:to, from:m.fromId, name:State.session.name, team:team, urgent:!!m.urgent }, function(){});
+  }catch(e){}
 }
 /* Blaze in the chat only answers. Anything that would change records is done on his own page, with its Confirm. */
 function pcBlaze(q){
@@ -41549,12 +41570,16 @@ function pcBlaze(q){
 var _pcDue = Date.now();
 function pcTick(){
   if(!State.session) return; var was = _pcDue, now = Date.now(); _pcDue = now;
-  if((State.messages || []).some(function(m){ var t = m.sendAt ? new Date(m.sendAt).getTime() : 0; return t > was && t <= now; })){ onMessagesChanged(); pcRepaint(); renderSoon(); }
+  if((State.messages || []).some(function(m){ var t = m.sendAt ? new Date(m.sendAt).getTime() : 0; return t > was && t <= now; })){ State.messages.forEach(function(m){ var t = m.sendAt ? new Date(m.sendAt).getTime() : 0; if(t > was && t <= now) pcPing(m); }); onMessagesChanged(); pcRepaint(); renderSoon(); }
   var rem = pcPref().rem; Object.keys(rem).forEach(function(id){ if(new Date(rem[id]).getTime() > now) return; pcPrefSet(function(p){ delete p.rem[id]; }); var m = pcNew(id); if(!m) return; toast('⏰ ' + tr('Reminder') + ': ' + msgPreview(m).slice(0, 80)); try{ showDeviceNotification(tr('Reminder') + ': ' + msgFromName(m), msgPreview(m).slice(0, 120), 'pesa-rem-' + id); }catch(e){} });
 }
 setInterval(pcTick, 20000);
 /* the cards in an open chat follow the stock while somebody is looking at them */
 setInterval(function(){ if(PC.stock === State.products) return; PC.stock = State.products; if(document.querySelector('#mvChat .mv-c-card, #mvChat .mv-c-smart') && !document.querySelector('.mv-c-pop') && _openThread && _openThread.paint) try{ _openThread.paint(); }catch(e){} }, 1500);
+/* tapping a chat alert opens the chat */
+try{ navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', function(e){ if(e.data && e.data.pesaOpen === 'chat' && State.session && !document.querySelector('#modalRoot .overlay')) openInboxSheet(); }); }catch(e){}
+/* a phone with alerts on already gets one for each chat, so Pesa does not add a second one */
+var pcSDN = showDeviceNotification; showDeviceNotification = function(t, b, tag){ var w = ''; try{ w = localStorage.getItem('pesa_push_who') || ''; }catch(e){} if(/^pesa-msg-/.test(tag || '') && w && w !== 'old') return; return pcSDN.apply(this, arguments); };
 var pcOMC = onMessagesChanged; onMessagesChanged = function(){ try{ if(_msgKnown && PC.conv && PC.ov && document.body.contains(PC.ov) && document.visibilityState === 'visible') myMessages().forEach(function(m){ if(pcConvOf(m) === PC.conv) _msgKnown[m.id] = 1; }); }catch(e){}   /* no pop up for the chat that is being read */
   var r = pcOMC.apply(this, arguments); try{ if(PC.ov && document.body.contains(PC.ov)) pcPaintList(); }catch(e){} return r; };
 /*CHAT:END*/

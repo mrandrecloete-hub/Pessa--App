@@ -208,10 +208,10 @@ openMessageSheet = openThreadSheet;
 /* ---- the list of chats ---- */
 function pcListShell(){
   var box = PC.ov.querySelector('#mvInbox'), boss = isManagerOrOwner();
-  box.innerHTML = '<div class="mv-bar"><div class="mv-main"><h2>' + tr('Pesa Chat') + '</h2><div class="mv-sub" id="pcSub"></div></div><button type="button" class="mv-ib" id="mvSel" aria-label="' + tr('Select chats to delete') + '">' + ICONS.trash + '</button><button type="button" class="mv-ib" id="mvNew" aria-label="' + tr('New message') + '">+</button><button type="button" class="mv-ib" id="mvX" aria-label="' + tr('Close') + '">' + MV_IC.x + '</button></div>' +
+  box.innerHTML = '<div class="mv-bar"><div class="mv-main"><h2>' + tr('Pesa Chat') + '</h2><div class="mv-sub" id="pcSub"></div></div><button type="button" class="mv-ib" id="pcBell" style="font-size:18px;" aria-label="' + tr('Phone alerts') + '">🔔</button><button type="button" class="mv-ib" id="mvSel" aria-label="' + tr('Select chats to delete') + '">' + ICONS.trash + '</button><button type="button" class="mv-ib" id="mvNew" aria-label="' + tr('New message') + '">+</button><button type="button" class="mv-ib" id="mvX" aria-label="' + tr('Close') + '">' + MV_IC.x + '</button></div>' +
     '<div class="mv-c-find"><input id="pcFind" type="search" autocomplete="off" placeholder="' + tr('Search people and messages') + '"></div><div class="mv-c-tabs" id="pcTabs"></div><div id="pcSelBar"></div><div class="mv-wall"><div class="mv-list" id="pcList"></div></div>' +
     (boss ? '<div class="mv-foot"><span>' + tr('Photos and voice notes use') + ' <b>' + msgMb(msgMediaBytes()) + '</b>. ' + tr('Keep them for') + '</span><select id="mvKeep"' + (isOwner() ? '' : ' disabled') + '>' + [30, 60, 90, 180, 0].map(function(d){ return '<option value="' + d + '"' + (msgMediaDays() === d ? ' selected' : '') + '>' + (d ? d + ' ' + tr('days') : tr('Always')) + '</option>'; }).join('') + '</select>' + (isOwner() ? '<label style="display:flex;gap:7px;align-items:center;width:100%;"><input type="checkbox" id="pcTalk" style="width:auto;"' + (pcStaffTalk() ? ' checked' : '') + '>' + tr('Staff can write to each other and in the team chat') + '</label>' : '') + '</div>' : '');
-  box.querySelector('#mvX').addEventListener('click', closeModal);
+  box.querySelector('#mvX').addEventListener('click', closeModal); box.querySelector('#pcBell').addEventListener('click', function(){ closeModal(); pwrOpenAlerts(); });
   box.querySelector('#mvNew').addEventListener('click', function(){ if(pcAlone()){ pcPop(tr('New message'), '<div style="line-height:1.5;margin-bottom:8px;">' + tr('You have no employees in Pesa yet') + '</div><button type="button" class="o" data-a>➕ ' + tr('Add an employee') + '</button><button type="button" class="o" data-b>🤖 ' + tr('Ask Blaze') + '</button>', function(o, close){ o.querySelector('[data-a]').addEventListener('click', pcAddStaff); o.querySelector('[data-b]').addEventListener('click', function(){ close(); pcOpen(PC_BZ); }); }); return; } pcWho(tr('New message'), function(u){ pcOpen(u.id); }); });
   box.querySelector('#mvSel').addEventListener('click', function(){ PC.sel = PC.sel ? null : {}; pcPaintList(); });
   box.querySelector('#pcFind').addEventListener('input', debounce(function(e){ PC.find = e.target.value; pcPaintList(); }, 120));
@@ -433,7 +433,18 @@ function pcReaders(m){ return m.to === 'all' ? (State.users || []).filter(functi
 function pcSend(to, d){
   var u = to === PC_TEAM ? { name:'All employees' } : pcUser(to) || { name:pcName(to) };
   var doc = Object.assign({ to:to, toName:u.name, fromId:pcMe(), fromName:State.session.name, kind:'message', urgent:false, title:'', body:'', readBy:{}, createdAt:d.sendAt || new Date().toISOString() }, d);
-  refs.messages.add(doc); syncNowSafe(); try{ touchUserActive(true); }catch(e){}
+  refs.messages.add(doc); syncNowSafe(); try{ touchUserActive(true); }catch(e){} pcPing(doc);
+}
+/* an alert on the phone of the person it is for (docs/CHAT.md). At most one a minute to the same chat, urgent ones always. A message for later is announced when its time comes, if Pesa is open here. */
+var PC_PING = {};
+function pcPing(m){
+  try{
+    if(!m || m.fromId !== pcMe() || pcLater(m) || m.to === PC_BZ) return; var k = m.to, now = Date.now(); if(!m.urgent && now - (PC_PING[k] || 0) < 60000) return;
+    var c = shopCfg(), team = m.to === 'all', to = team ? (State.users || []).filter(function(u){ return u.id !== m.fromId && u.active !== false && !u.pending; }).map(function(u){ return u.id; }) : [m.to];
+    if(!to.length || !SHOP_API || !c.slug || !c.token || navigator.onLine === false || (navigator.webdriver && !window.__pushForce)) return; PC_PING[k] = now;
+    var on = false; try{ on = Sync.usable(); }catch(e){} if(!on && !window.__pushForce) return;   // without the connection the message does not leave this device, so nobody is told about it
+    shopCall('pushchat', { to:to, from:m.fromId, name:State.session.name, team:team, urgent:!!m.urgent }, function(){});
+  }catch(e){}
 }
 /* Blaze in the chat only answers. Anything that would change records is done on his own page, with its Confirm. */
 function pcBlaze(q){
@@ -446,11 +457,15 @@ function pcBlaze(q){
 var _pcDue = Date.now();
 function pcTick(){
   if(!State.session) return; var was = _pcDue, now = Date.now(); _pcDue = now;
-  if((State.messages || []).some(function(m){ var t = m.sendAt ? new Date(m.sendAt).getTime() : 0; return t > was && t <= now; })){ onMessagesChanged(); pcRepaint(); renderSoon(); }
+  if((State.messages || []).some(function(m){ var t = m.sendAt ? new Date(m.sendAt).getTime() : 0; return t > was && t <= now; })){ State.messages.forEach(function(m){ var t = m.sendAt ? new Date(m.sendAt).getTime() : 0; if(t > was && t <= now) pcPing(m); }); onMessagesChanged(); pcRepaint(); renderSoon(); }
   var rem = pcPref().rem; Object.keys(rem).forEach(function(id){ if(new Date(rem[id]).getTime() > now) return; pcPrefSet(function(p){ delete p.rem[id]; }); var m = pcNew(id); if(!m) return; toast('⏰ ' + tr('Reminder') + ': ' + msgPreview(m).slice(0, 80)); try{ showDeviceNotification(tr('Reminder') + ': ' + msgFromName(m), msgPreview(m).slice(0, 120), 'pesa-rem-' + id); }catch(e){} });
 }
 setInterval(pcTick, 20000);
 /* the cards in an open chat follow the stock while somebody is looking at them */
 setInterval(function(){ if(PC.stock === State.products) return; PC.stock = State.products; if(document.querySelector('#mvChat .mv-c-card, #mvChat .mv-c-smart') && !document.querySelector('.mv-c-pop') && _openThread && _openThread.paint) try{ _openThread.paint(); }catch(e){} }, 1500);
+/* tapping a chat alert opens the chat */
+try{ navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', function(e){ if(e.data && e.data.pesaOpen === 'chat' && State.session && !document.querySelector('#modalRoot .overlay')) openInboxSheet(); }); }catch(e){}
+/* a phone with alerts on already gets one for each chat, so Pesa does not add a second one */
+var pcSDN = showDeviceNotification; showDeviceNotification = function(t, b, tag){ var w = ''; try{ w = localStorage.getItem('pesa_push_who') || ''; }catch(e){} if(/^pesa-msg-/.test(tag || '') && w && w !== 'old') return; return pcSDN.apply(this, arguments); };
 var pcOMC = onMessagesChanged; onMessagesChanged = function(){ try{ if(_msgKnown && PC.conv && PC.ov && document.body.contains(PC.ov) && document.visibilityState === 'visible') myMessages().forEach(function(m){ if(pcConvOf(m) === PC.conv) _msgKnown[m.id] = 1; }); }catch(e){}   /* no pop up for the chat that is being read */
   var r = pcOMC.apply(this, arguments); try{ if(PC.ov && document.body.contains(PC.ov)) pcPaintList(); }catch(e){} return r; };
