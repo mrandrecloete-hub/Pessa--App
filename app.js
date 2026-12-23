@@ -22070,7 +22070,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.536';
+var APP_VERSION = '2026.10.537';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22388,6 +22388,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.537', items:[
+    'Blaze moves freely: he sits on the edge of the Blaze page and bar, breathes, turns his head, moves his arms, thinks while he works and talks while he answers. Taps go through him, and he stands still when the device asks for less motion',
+    'Blaze key page for owners: in Pesa AI settings the owner can make a PDF with the Blaze computer address, the key and a code to scan, to set up another business'
+  ] },
   { v:'2026.10.536', items:[
     'The gold wave lines on the page background and on the page headers now move slowly like waves. They stay still if your device asks for reduced motion.',
   ]},
