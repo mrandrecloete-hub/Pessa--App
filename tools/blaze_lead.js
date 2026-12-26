@@ -41,12 +41,12 @@ function ldTodayBuild(){
   var products = (State.products || []).filter(function(p){ return !p.demo; });
   if(!products.length) add('start', tr('Add your products.'), tr('Pesa needs them to watch stock and prices.'), 'Add products', function(){ setTab('stock'); });
   else if(!(State.sales || []).length) add('sale', tr('Record your first sale.'), tr('Pesa learns what sells from your sales.'), 'Open the till', function(){ setTab('sell'); });
-  if(L.length < 3 && !L.some(function(x){ return x.id === 'out'; })) try{ var re = reorderSuggestions(); if(re.length) add('low', tr('Order') + ' ' + re[0].product.name + '.', re[0].stock + ' ' + tr('left') + (re.length > 1 ? ', ' + (re.length - 1) + ' ' + tr('more to order') : '') + '.', 'See what to order', openReorderSheet); }catch(e){}
+  if(L.length < 3 && !L.some(function(x){ return x.id === 'out'; })) try{ var re = reorderSuggestions(); if(re.length) add('low', tr('Order {0}.').replace('{0}', function(){ return re[0].product.name; }), re[0].stock + ' ' + tr('left') + (re.length > 1 ? ', ' + (re.length - 1) + ' ' + tr('more to order') : '') + '.', 'See what to order', openReorderSheet); }catch(e){}
   if(L.length < 3 && ldPro()) try{ var dead = smSlow(60), tied = dead.reduce(function(a, x){ return a + x.tied; }, 0); if(tied > 0) add('dead', fmtMoney(tied) + ' ' + tr('is tied up in stock that does not sell.'), dead.length + ' ' + tr(dead.length === 1 ? 'product' : 'products') + ' ' + tr('not sold in 60 days') + '.', 'Check the prices', function(){ openSmartSection('sm:price'); }); }catch(e){}
   return L.slice(0, 3);
 }
 function ldToday(){
-  var key = [ldKey(), (State.products || []).length, (State.sales || []).length, (State.customers || []).length, (State.tillSessions || []).length, (State.expenses || []).length].join('|');
+  var key = [ldKey(), tr('Record your first sale.'), (State.products || []).length, (State.sales || []).length, (State.customers || []).length, (State.tillSessions || []).length, (State.expenses || []).length].join('|');
   if(LD_TODAY.key !== key || Date.now() - LD_TODAY.at > 20000) LD_TODAY = { at:Date.now(), key:key, list:ldTodayBuild() };
   return LD_TODAY.list;
 }
