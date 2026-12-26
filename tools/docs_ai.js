@@ -475,7 +475,8 @@ function dgPeriod(q){
   if(/\btoday\b/.test(q)) return { a:dgDay(0), b:dgDay(1), label:'today' };
   return { a:dgDay(-29), b:dgDay(1), label:'the last 30 days' };
 }
-function dgSales(a, b){ return (State.sales || []).filter(function(s){ if(s.type === 'void') return false; var d = new Date(s.createdAt).getTime(); return d >= a.getTime() && d < b.getTime(); }); }
+/* a voided sale never happened: the sale and the void that cancels it are both left out */
+function dgSales(a, b){ var gone = {}; (State.sales || []).forEach(function(s){ if(s.type === 'void' && s.refundOf) gone[s.refundOf] = 1; }); return (State.sales || []).filter(function(s){ if(s.type === 'void' || gone[s.id]) return false; var d = new Date(s.createdAt).getTime(); return d >= a.getTime() && d < b.getTime(); }); }
 function dgSum(list){ return list.reduce(function(x, s){ return x + (Number(s.total) || 0); }, 0); }
 function dgTop(list){
   var by = {}; list.forEach(function(s){ if(s.type === 'refund') return; (s.items || []).forEach(function(i){ var k = i.productId || i.name; if(!k) return; var r = by[k] || (by[k] = { name:i.name || '', qty:0, rev:0 }); r.qty += Number(i.qty) || 0; r.rev += (i.lineTotal != null ? Number(i.lineTotal) : (Number(i.qty) || 0) * (Number(i.unitPrice) || 0)); }); });
@@ -826,8 +827,8 @@ function docCustomerMessageRequest(raw){
 
 function docEndDayRequest(raw){
   var q = dmQ(raw); if(!/^(?:please\s+)?(?:end of (?:the )?day|close (?:the |my )?(?:day|shop|books)|closing (?:report|summary|time)|day end|how did (?:we|i) do today|today'?s? (?:report|summary|takings)|end[- ]of[- ]day (?:report|summary))$/.test(q)) return null;
-  var td = dgSales(dgDay(0), dgDay(1)).filter(function(s){ return !s.refundOf; }), pay = {}, tot = 0, prof = 0;
-  td.forEach(function(s){ tot += Number(s.total) || 0; prof += Number(s.profit) || 0; salePayParts(s).forEach(function(x){ pay[x.method] = (pay[x.method] || 0) + x.amount; }); });
+  /* the same figures as the End of day page, so refunds and voids are always taken off */
+  var fig = btEodFigures(todayKey()), pay = fig.by, tot = mRound2(fig.revenue), prof = mRound2(fig.gross), td = dgSales(dgDay(0), dgDay(1)).filter(function(s){ return !s.refundOf; });
   var ex = (State.expenses || []).filter(function(e){ return String(e.createdAt || '').slice(0, 10) === todayKey(); }), et = ex.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0);
   var lines = ['Sales today: ' + td.length + ', ' + dgMoney(tot) + '. Gross profit: ' + dgMoney(prof) + '.'];
   var pk = Object.keys(pay).filter(function(k){ return pay[k] > 0; }); if(pk.length) lines.push('By payment: ' + pk.map(function(k){ return k + ' ' + dgMoney(pay[k]); }).join(', ') + '.');
@@ -840,7 +841,7 @@ function docEndDayRequest(raw){
 
 /* ---- Blaze: cash up the till, birthdays and loyalty, and the profit and loss in plain words ---- */
 function dtTill(){ try{ return State.till && State.till.current; }catch(e){ return null; } }
-function dtExpected(session, payout){ var t = tillTotals(session.id); return mRound2((session.openingFloat || 0) + t.totals.cash - (t.cashBack || 0) - (payout || 0)); }
+function dtExpected(session, payout){ var t = tillTotals(session.id); var now = (State.tillSessions || []).find(function(x){ return x.id === session.id; }) || session; return mRound2(tillExpected(now, t) - (payout || 0)); }
 function docTillRequest(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = t.toLowerCase(), m;
   var asks = /^(?:please\s+)?(?:close|cash up|count|close up|do)(?: (?:my|the|our))?(?: (?:till|drawer|register|cash up|cash-up|cashup))?$|^(?:cash[- ]?up|closing the till|close the till|how much (?:cash )?should (?:be )?(?:is )?in (?:the |my )?(?:till|drawer))$/.test(q);
@@ -1116,7 +1117,7 @@ function docBooksQuestionRequest(raw){
   }
   if((m = q.match(/^how many sales (?:did|have) (?:i|we) (?:make|made|do|done|have)(?: .*)?$/))){
     var sc = dgSales(per.a, per.b).filter(function(s){ return !s.refundOf && s.type !== 'refund'; });
-    return { text:'You made ' + sc.length + ' sale' + (sc.length === 1 ? '' : 's') + ' in ' + per.label + ', worth ' + dgMoney(dgSum(sc)) + '.' };
+    return { text:'You made ' + sc.length + ' sale' + (sc.length === 1 ? '' : 's') + ' in ' + per.label + ', worth ' + dgMoney(dgSum(dgSales(per.a, per.b))) + (dgSales(per.a, per.b).length > sc.length ? ' after refunds' : '') + '.' };
   }
   // how much did I sell / make from a product
   if((m = q.match(/^how (?:much|many) (?:did|have) (?:i|we) (?:sell|sold|make|made|earn|earned|get|got)(?: from| on| of| in)?\s+(.+)$/))){
@@ -1474,6 +1475,7 @@ function docsAiParse(raw, depth){
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   var dm = docDemoStockRequest(t); if(dm) return dm;
   var sl = docSellManyRequest(t); if(sl) return sl;
+  var fst = docFinStatementsRequest(t); if(fst) return fst;
   var br = docBriefRequest(t); if(br) return br;
   var rm = docRemindRequest(t); if(rm) return rm;
   var eos = docEodSpeakRequest(t); if(eos) return eos;

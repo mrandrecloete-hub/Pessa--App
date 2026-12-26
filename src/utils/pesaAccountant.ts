@@ -200,13 +200,13 @@ export function wastageJournal(w: WastageIn, fallbackUnitCost: number, ctx: Ctx)
     memo: 'Wastage ' + (w.productName || '') + (w.reason ? ' (' + w.reason + ')' : ''),
     lines: keep([D('5050', value), C('1200', value)]), flags: known ? [] : ['WASTAGE_COST_ESTIMATED'] };
 }
-export interface CustomerEntryIn { id: string; customerId: string; createdAt: string; type: string; amount: number; note?: string; customerName?: string; }
+export interface CustomerEntryIn { id: string; customerId: string; createdAt: string; type: string; amount: number; note?: string; kind?: string; items?: unknown[]; customerName?: string; }
 /** A customer ledger payment, or an opening balance charge. Sales on credit are already posted by the sale, so they are skipped (null). */
 export function customerEntryJournal(c: CustomerEntryIn, ctx: Ctx): Journal | null {
   const A = toCents(c.amount);
   if (c.type === 'payment') return { id: 'CPAY-' + c.customerId + '-' + c.id, date: ctx.dateKey(c.createdAt), kind: 'CUSTPAY', ref: c.id,
     memo: 'Payment received' + (c.customerName ? ' from ' + c.customerName : ''), lines: keep([D('1040', A), C('1300', A)]), flags: [] };
-  if (c.type === 'charge' && c.note !== 'Sale on credit') return { id: 'COPEN-' + c.customerId + '-' + c.id, date: ctx.dateKey(c.createdAt), kind: 'CUSTOPEN', ref: c.id,
+  if (c.type === 'charge' && c.kind !== 'sale' && !(c.items && c.items.length) && c.note !== 'Sale on credit') return { id: 'COPEN-' + c.customerId + '-' + c.id, date: ctx.dateKey(c.createdAt), kind: 'CUSTOPEN', ref: c.id,
     memo: 'Customer balance brought forward' + (c.customerName ? ': ' + c.customerName : ''), lines: keep([D('1300', A), C('3000', A)]), flags: [] };
   return null;
 }

@@ -6890,7 +6890,7 @@ function staffStats(u, from, to){
   var closed = tills.filter(function(t){ return t.status === 'closed'; });
   var variance = closed.reduce(function(a,t){ return a + (t.variance||0); }, 0);
   var openTill = State.tillSessions.find(function(t){ return t.cashierId === u.id && t.status === 'open'; });
-  var expected = 0; if(openTill){ var tt = tillTotals(openTill.id); expected = (openTill.openingFloat||0) + tt.totals.cash - (tt.cashBack||0); }
+  var expected = 0; if(openTill){ var tt = tillTotals(openTill.id); expected = tillExpected(openTill, tt); }
   var waste = State.wastage.filter(function(w){ return w.recordedBy === u.name && inRange(w.createdAt, from, to); });
   var acts = State.auditLog.filter(function(a){ return a.userId === u.id; });
   return { sales:sales, count:sales.length, total:total, avg: sales.length ? total/sales.length : 0, by:by, items:items, cashBack:cashBack, pos:pos,
@@ -8198,6 +8198,12 @@ function tillTotals(tillId){
   return { totals:totals, items:items, saleCount:sales.length, itemTotal:itemTotal, cashBack:cashBack };
 }
 
+/** The cash a till should hold now: float, cash sales, less cash back, plus cash customers paid in that was not a sale. Every screen reads this one figure. */
+function tillExpected(session, t){
+  t = t || tillTotals(session.id);
+  return mRound2((Number(session.openingFloat)||0) + (t.totals.cash||0) - (t.cashBack||0) + (Number(session.customerCashIn)||0));
+}
+
 function renderTill(){
   var drawerBtn = '<button class="btn btn-primary btn-block" id="openDrawerBtn" type="button" style="margin-bottom:14px;">'+tr('Open drawer')+'</button>';
   return drawerBtn + tillConnSelectHtml('tillConnSel') + (isCashier() ? renderTillCashierView() : renderTillOverviewView());
@@ -8238,7 +8244,7 @@ function renderTillOverviewView(){
     html += '<div class="section-title" style="margin-top:0;">'+tr('Currently open')+' ('+openOnes.length+')</div>';
     html += '<div class="rowlist">' + openOnes.map(function(t){
       var tt = tillTotals(t.id);
-      var cashExpected = (t.openingFloat||0) + tt.totals.cash - (tt.cashBack||0);
+      var cashExpected = tillExpected(t, tt);
       return '<div class="row" data-till="'+t.id+'">' +
         '<div class="avatar">'+esc(initials(t.cashierName))+'</div>' +
         '<div class="main"><div class="title">'+esc(t.cashierName)+'</div><div class="sub">'+tr('Open since')+' '+fmtDateTime(t.openedAt)+'</div></div>' +
@@ -8288,9 +8294,18 @@ function openStartTillSheet(){
 
 function openCloseTillSheet(session){
   var t = tillTotals(session.id);
-  var expectedFloat = mRound2((session.openingFloat||0) + t.totals.cash - (t.cashBack||0) + (Number(session.customerCashIn)||0));
+  var expectedFloat = tillExpected(session, t);
+  // a sale or a payment can still arrive from another device while the cash is being counted, so the figures are read again
+  function fresh(){
+    var now = State.tillSessions.find(function(x){ return x.id === session.id; }) || session;
+    t = tillTotals(session.id);
+    var e = tillExpected(now, t), moved = Math.abs(e - expectedFloat) >= 0.005;
+    expectedFloat = e;
+    if(moved){ var sb = ov.querySelector('#tcSummary'); if(sb) sb.innerHTML = tillSummaryCardHtml(now, t); }
+    return moved;
+  }
   var html = '<div class="sheet-head"><h2>'+tr('Close till')+'</h2></div>' +
-    tillSummaryCardHtml(session, t) +
+    '<div id="tcSummary">' + tillSummaryCardHtml(session, t) + '</div>' +
     '<div class="field"><label>'+tr('Cash paid out during shift (expenses paid from the drawer, if any)')+'</label><input id="tcPayout" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
     '<div class="field"><label>'+tr('Cash counted in drawer now')+'</label><input id="tcCounted" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
     '<div id="tcResult"></div>' +
@@ -8299,6 +8314,7 @@ function openCloseTillSheet(session){
     '<div class="actions"><button class="btn btn-danger btn-block" id="tcCloseBtn">'+tr('Confirm cash-up')+'</button></div>';
   var ov = openSheet(html, {center:true});
   function recalc(){
+    fresh();
     var payout = parseFloat(ov.querySelector('#tcPayout').value) || 0;
     var counted = parseFloat(ov.querySelector('#tcCounted').value);
     var expected = mRound2(expectedFloat - payout);
@@ -8321,6 +8337,7 @@ function openCloseTillSheet(session){
     var payout = parseFloat(ov.querySelector('#tcPayout').value) || 0;
     var counted = parseFloat(ov.querySelector('#tcCounted').value);
     if(isNaN(counted)){ toast(tr('Enter the cash counted in the drawer')); return; }
+    if(fresh() && Math.abs(mRound2(counted - mRound2(expectedFloat - payout))) >= 0.01){ recalc(); toast(tr('A sale or payment came in while you were counting. Check the new figures, then confirm again.'), 5000); return; }
     var expected = mRound2(expectedFloat - payout);
     var variance = mRound2(counted - expected);
     var why = (ov.querySelector('#tcWhy').value || '').trim();
@@ -9230,6 +9247,18 @@ function confirmOverLimit(cust, addAmount, proceed){
     if(isRestricted()) askApprovalSheet(tr('Approve selling over the credit limit'), go); else go(null);
   }, true);
 }
+/** When more is sold than the stock count holds, the line keeps how many were not on the count, so a refund never puts back more than was taken off. */
+function stockShortMark(items){
+  var left = {};
+  (items || []).forEach(function(it){
+    var p = it.productId ? State.products.find(function(x){ return x.id === it.productId; }) : null;
+    if(!p || p.stockQty == null || !(it.qty > 0)) return;
+    var have = left[p.id] != null ? left[p.id] : Math.max(0, Number(p.stockQty) || 0), took = Math.min(have, it.qty);
+    left[p.id] = have - took;
+    var gap = Math.round((it.qty - took) * 1000) / 1000;
+    if(gap > 0) it.stockShort = gap;
+  });
+}
 function finalizeSale(method, customer, extra){
   if(!State.cart.length || !uiOnce('finalizeSale', 900)) return;   // a second tap on Complete sale does nothing
   if(cartHasMock()){ toast(tr('Test products cannot be sold. Remove them from the cart first.')); return; }
@@ -9237,6 +9266,7 @@ function finalizeSale(method, customer, extra){
   var items = State.cart.map(function(i){ var tp = State.products.find(function(x){ return x.id===i.productId; }); return { productId:i.productId, name:i.name, qty:i.qty, unitPrice:i.unitPrice, cost:i.cost||0, lineTotal:mMul(i.unitPrice, i.qty) / 100, taxCategory:(tp && tp.taxCategory) || i.taxCategory || 'STANDARD' }; });
   try{ State.cart.forEach(function(i, n){ Object.assign(items[n], pwrItemExtra(i, tp0(i))); }); }catch(e){}
   function tp0(i){ return State.products.find(function(x){ return x.id === i.productId; }) || null; }
+  stockShortMark(items);
   var total = cartTotal();
   var cost = cartCost();
   var dscL = cartDiscountLine();
@@ -14581,6 +14611,7 @@ function openCreditSaleSheet(preCustomer){
     '<div class="field-row">' +
       '<div class="field"><label>'+tr('Older balance already owed (optional)')+'</label><input id="csOlder" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
       '<div class="field"><label>'+tr('Paid now (optional)')+'</label><input id="csPaid" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
+      '<div class="field" id="csPayHowBox" style="display:none;"><label>'+tr('How was it paid?')+'</label><select id="csPayHow">'+LK_PAY_METHODS.filter(function(m){ return m[0]; }).map(function(m){ return '<option value="'+m[0]+'">'+esc(tr(m[1]))+'</option>'; }).join('')+'</select></div>' +
     '</div>' +
     '<div class="field"><label>'+tr('Note (optional)')+'</label><input id="csNote" placeholder="'+esc(tr('e.g. Pay on the 25th'))+'"></div></details>' +
     '<div class="cs-sum cs2-sum" id="csSum"></div>' +
@@ -14643,7 +14674,7 @@ function openCreditSaleSheet(preCustomer){
   $('#csAddLine').addEventListener('click', function(){ lines.push({ productId:'', name:'', qty:1, price:0 }); renderLines(); updateSummary(); });
   $('#csCust').addEventListener('change', function(){ $('#csNewBox').style.display = $('#csCust').value === '__new__' ? 'block' : 'none'; updateSummary(); });
   $('#csOlder').addEventListener('input', updateSummary);
-  $('#csPaid').addEventListener('input', updateSummary);
+  $('#csPaid').addEventListener('input', function(){ $('#csPayHowBox').style.display = parseFloat($('#csPaid').value) > 0 ? '' : 'none'; updateSummary(); });
 
   var csOverride = false;
   $('#csSave').addEventListener('click', function(){
@@ -14699,6 +14730,7 @@ function openCreditSaleSheet(preCustomer){
     var sale = null;
     if(items.length){
       var cost = items.reduce(function(s,it){ return s + (it.cost||0)*it.qty; }, 0);
+      stockShortMark(items);
       sale = { items:items, total:total, cost:cost, profit:total-cost, paymentMethod:'credit', customerId:custRef.id, customerName:custName,
         tillId: State.till.current ? State.till.current.id : null, cashierName: State.session ? State.session.name : null,
         branchId: (State.settings.currentBranchId && State.settings.currentBranchId!=='all') ? State.settings.currentBranchId : null, stock: stockSnapshot(), createdAt:now };
@@ -14715,9 +14747,14 @@ function openCreditSaleSheet(preCustomer){
     }
     // 3) the customer's balance and ledger
     var led = custRef.collection('ledger');
-    if(items.length){ balance += total; led.add({ type:'charge', amount:total, note:note || 'Sale on credit', items:items.map(function(it){ return { name:it.name, qty:it.qty, unitPrice:it.unitPrice, lineTotal:it.lineTotal }; }), createdAt:now, balanceAfter:balance }); }
+    if(items.length){ balance += total; led.add({ type:'charge', kind:'sale', amount:total, note:note || 'Sale on credit', items:items.map(function(it){ return { name:it.name, qty:it.qty, unitPrice:it.unitPrice, lineTotal:it.lineTotal }; }), createdAt:now, balanceAfter:balance }); }
     if(older > 0){ balance += older; led.add({ type:'charge', amount:older, note:'Previous balance', createdAt:new Date(Date.now()+1).toISOString(), balanceAfter:balance }); }
-    if(paid > 0){ balance -= paid; led.add({ type:'payment', amount:paid, note:'Paid at time of sale', createdAt:new Date(Date.now()+2).toISOString(), balanceAfter:balance }); }
+    if(paid > 0){
+      balance -= paid;
+      var pe = { type:'payment', amount:paid, note:'Paid at time of sale', method:$('#csPayHow').value, createdAt:new Date(Date.now()+2).toISOString(), balanceAfter:balance };
+      if(pe.method === 'Cash'){ try{ if(linkCashIntoTill(paid)) pe.tillId = State.till.current.id; }catch(e){} }   // the cash is in the drawer, so the open till expects it
+      led.add(pe);
+    }
     if(isNew) custRef.set(Object.assign({}, custData, { balance:balance }));
     else custRef.update({ balance:balance });
     saved = Object.assign({}, saved, { balance:balance });
@@ -17657,7 +17694,8 @@ function acctCustJournal(c, ctx){
   if(c.type === 'charge' && c.kind === 'invoice') return acctInvAccountJournal(c, ctx);
   if(c.type === 'payment') return { id:'CPAY-' + c.customerId + '-' + c.id, date:ctx.dateKey(c.createdAt), kind:'CUSTPAY', ref:c.id, memo:'Payment received' + (c.customerName ? ' from ' + c.customerName : ''),
     lines:acctKeep([acctLine(c.method ? acctSrc(c.method) : '1040', A, 0), acctLine('1300', 0, A)]), flags:[] };
-  if(c.type === 'charge' && c.note !== 'Sale on credit') return { id:'COPEN-' + c.customerId + '-' + c.id, date:ctx.dateKey(c.createdAt), kind:'CUSTOPEN', ref:c.id, memo:'Customer balance brought forward' + (c.customerName ? ': ' + c.customerName : ''),
+  // a charge with its own item lines came from a sale, whatever the note says: the sale itself already books it
+  if(c.type === 'charge' && c.kind !== 'sale' && !(c.items && c.items.length) && c.note !== 'Sale on credit') return { id:'COPEN-' + c.customerId + '-' + c.id, date:ctx.dateKey(c.createdAt), kind:'CUSTOPEN', ref:c.id, memo:'Customer balance brought forward' + (c.customerName ? ': ' + c.customerName : ''),
     lines:acctKeep([acctLine('1300', A, 0), acctLine('3000', 0, A)]), flags:[] };
   return null;
 }
@@ -18401,6 +18439,7 @@ function acctPeriodChoices(){
     { k:'last', t:'Last month', from:prev + '-01', to:acctMonthEnd(prev) },
     { k:'quarter', t:'This quarter', from:now.getFullYear() + '-' + String(q).padStart(2, '0') + '-01', to:today },
     { k:'year', t:'This year', from:now.getFullYear() + '-01-01', to:today },
+    { k:'lastyear', t:'Last year', from:(now.getFullYear() - 1) + '-01-01', to:(now.getFullYear() - 1) + '-12-31' },
     { k:'custom', t:'Pick dates' }
   ];
 }
@@ -18673,11 +18712,12 @@ var ACCT_CSS2 = '<style>' +
   '.ac-safe{border:1px dashed var(--border);border-radius:14px;padding:12px 13px;margin:8px 0;font-size:12.5px;line-height:1.5;color:var(--text-muted);}' +
   '</style>';
 
-/* ---- Accounting hub: five tiles, each opening a view of the figures with a download button ---- */
+/* ---- Accounting hub: six tiles, each opening a view of the figures with a download button ---- */
 var ACCT_TILES = [
   { k:'tb', t:'Trial Balance', d:'View your account balances and check that your books are in balance.' },
   { k:'bs', t:'Balance Sheet', d:'See your assets, liabilities and equity at a glance.' },
   { k:'pl', t:'Profit and Loss', d:'Track your income, expenses and net profit.' },
+  { k:'fs', t:'Financial Statements', d:'The full set in one page: profit, position, equity, cash flow and notes.' },
   { k:'gl', t:'General Ledger', d:'View all transactions across all accounts in one place.' },
   { k:'jr', t:'Journal', d:'See every accounting entry made from your sales, expenses and payments.' }
 ];
@@ -18718,7 +18758,7 @@ function acctBsViewHtml(v){
   }
   return '<div class="ac-badge ' + (ok ? 'ok' : 'bad') + '">' + (ok ? tr('Assets equal liabilities plus equity') : tr('Assets do not equal liabilities plus equity')) + '</div>' +
     part('Assets', b.assets, b.totalAssets, 'Total assets') + part('Liabilities', b.liabilities, b.totalLiabilities, 'Total liabilities') + part('Equity', b.equity, b.totalEquity, 'Total equity') +
-    '<div class="ac-help">' + tr('Pesa does not see your bank, fixed assets, loans or owner drawings, so this is a working view from the records in Pesa, not a full set of financial statements.') + '</div>';
+    '<div class="ac-help">' + tr('Pesa does not see your bank, fixed assets, loans or owner drawings, so this is a working view from the records in Pesa. The full set is under Financial Statements.') + '</div>';
 }
 /** Every account with its opening balance, each posting in order with a running balance, and its closing balance. */
 function acctLedger(B, from, to){
@@ -18805,7 +18845,7 @@ var ACCT_CSS3 = '<style>' +
   '.ac-pill{margin-left:auto;border:1px solid rgba(124,240,196,.35);border-radius:999px;padding:7px 12px;font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;line-height:1.45;color:#CFF5E4;text-align:left;white-space:nowrap;}@media (min-width:600px){.ac-pill{font-size:9.5px;letter-spacing:.14em;}}' +
   '.ac-gold{width:54px;height:3px;border-radius:3px;background:linear-gradient(90deg,#F2C25A,#D99A1E);margin:6px 0 12px;}' +
   '.ac-h{font-family:Inter,system-ui,sans-serif;margin:0;font-size:40px;line-height:1.05;font-weight:800;color:#fff;letter-spacing:-.01em;}.ac-tag{margin:10px 0 16px;font-size:16px;line-height:1.45;color:#8FF0C8;}' +
-  '.ac-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 16px;}@media (min-width:760px){.ac-tiles{grid-template-columns:repeat(5,minmax(0,1fr));}}' +
+  '.ac-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 16px;}@media (min-width:760px){.ac-tiles{grid-template-columns:repeat(3,minmax(0,1fr));}}@media (min-width:1000px){.ac-tiles{grid-template-columns:repeat(6,minmax(0,1fr));}}' +
   '.ac-hubtile{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:236px;padding:16px 14px 52px;border-radius:24px;border:1px solid rgba(150,255,214,.30);background:linear-gradient(165deg,rgba(60,210,160,.22),rgba(8,60,44,.62));box-shadow:0 14px 30px -16px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.14);color:#fff;font:inherit;cursor:pointer;transition:transform .08s ease-out,border-color .15s;}' +
   '.ac-hubtile:hover,.ac-hubtile:focus-visible{border-color:#F2C25A;}.ac-hubtile:active{transform:scale(.98);}' +
   '.ac-hubtile .ic{display:block;margin:2px 0 14px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45));}.ac-hubtile .nm{font-size:19px;font-weight:800;line-height:1.15;}' +
@@ -18824,6 +18864,7 @@ var ACCT_CSS3 = '<style>' +
   '.ac-hubtile[data-actile="tb"]{border-color:#36e8a0;background:linear-gradient(180deg,#001f11 0,#003a21 42%,#006b3a 100%);}.ac-hubtile[data-actile="tb"]::before{background-image:url(assets/acct-tile-tb.webp);}' +
   '.ac-hubtile[data-actile="bs"]{border-color:#3aa8ff;background:linear-gradient(180deg,#001629 0,#00304f 42%,#006a9a 100%);}.ac-hubtile[data-actile="bs"]::before{background-image:url(assets/acct-tile-bs.webp);}' +
   '.ac-hubtile[data-actile="pl"]{border-color:#ffc548;background:linear-gradient(180deg,#281b03 0,#4d3508 42%,#a8741a 100%);}.ac-hubtile[data-actile="pl"]::before{background-image:url(assets/acct-tile-pl.webp);}' +
+  '.ac-hubtile[data-actile="fs"]{border-color:#ff6d8d;background:linear-gradient(180deg,#2a0510 0,#570f24 42%,#8f1838 100%);}.ac-hubtile[data-actile="fs"]::before{background-image:url(assets/acct-tile-fs.webp);}' +
   '.ac-hubtile[data-actile="gl"]{border-color:#2fe0c0;background:linear-gradient(180deg,#00211a 0,#00392f 42%,#00604f 100%);}.ac-hubtile[data-actile="gl"]::before{background-image:url(assets/acct-tile-gl.webp);}' +
   '.ac-hubtile[data-actile="jr"]{border-color:#a56bff;background:linear-gradient(180deg,#11072b 0,#231555 42%,#3a2c78 100%);}.ac-hubtile[data-actile="jr"]::before{background-image:url(assets/acct-tile-jr.webp);}' +
   '.ac-hubtile[data-actile]:hover,.ac-hubtile[data-actile]:focus-visible{border-color:#F2C25A;}' +
@@ -18914,22 +18955,24 @@ function openAccountantSheet__oct(){
       $('#acPlPdf').disabled = true; $('#acPlPrint').disabled = true;
     }
   }
-  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', gl:'General Ledger', jr:'Journal' };
+  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', fs:'Financial Statements', gl:'General Ledger', jr:'Journal' };
   function paintOther(){
     var box = $('#acViewOther'), v = S.v, k = S.view;
     if(!S.G || !v){ box.innerHTML = '<div class="ac-help">' + tr('Working out your figures…') + '</div>'; return; }
     var h = '';
     if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
     else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
+    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to); h = fsViewHtml(S.F); }
     else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
     else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
-    box.innerHTML = h;
+    box.innerHTML = h; if(k === 'fs') fsWire(box);
     var b = box.querySelector('#acViewDl');
     if(b) b.addEventListener('click', function(){
       if(!acctGuard()) return;
       var rec = acctFiledFor(v.from, v.to);
       if(k === 'tb') (rec ? acctDownloadTb(rec) : acctDownloadTbLive(v.from, v.to));
       else if(k === 'bs') acctDownloadBs(v, S.G);
+      else if(k === 'fs') fsDownload(S.F, S.G, S.B);
       else if(k === 'gl') acctDownloadGl(v.from, v.to);
       else if(k === 'jr') acctDownloadJournal(v.from, v.to, rec);
     });
@@ -19149,22 +19192,24 @@ function openAccountantSheet(){
       $('#acPlPdf').disabled = true; $('#acPlPrint').disabled = true;
     }
   }
-  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', gl:'General Ledger', jr:'Journal' };
+  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', fs:'Financial Statements', gl:'General Ledger', jr:'Journal' };
   function paintOther(){
     var box = $('#acViewOther'), v = S.v, k = S.view;
     if(!S.G || !v){ box.innerHTML = '<div class="ac-help">' + tr('Working out your figures…') + '</div>'; return; }
     var h = '';
     if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
     else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
+    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to); h = fsViewHtml(S.F); }
     else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
     else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
-    box.innerHTML = h;
+    box.innerHTML = h; if(k === 'fs') fsWire(box);
     var b = box.querySelector('#acViewDl');
     if(b) b.addEventListener('click', function(){
       if(!acctGuard()) return;
       var rec = acctFiledFor(v.from, v.to);
       if(k === 'tb') (rec ? acctDownloadTb(rec) : acctDownloadTbLive(v.from, v.to));
       else if(k === 'bs') acctDownloadBs(v, S.G);
+      else if(k === 'fs') fsDownload(S.F, S.G, S.B);
       else if(k === 'gl') acctDownloadGl(v.from, v.to);
       else if(k === 'jr') acctDownloadJournal(v.from, v.to, rec);
     });
@@ -22177,7 +22222,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.548';
+var APP_VERSION = '2026.10.549';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22495,6 +22540,16 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.549', items:[
+    'New Financial Statements page under Accounting: profit or loss, financial position, changes in equity, cash flows, notes and the trial balance in one place, next to the same figures for the period before',
+    'Pesa works the main totals out a second way and tells you if anything does not agree. Download the set as PDF, Excel or another format, or ask Blaze: show my financial statements',
+    'Refunding a sale in parts now gives back exactly what was paid, with the exact VAT',
+    'Refunds take back the points the sale earned and return the points that were used',
+    'Refunding a sale that was bigger than the stock count no longer adds extra stock',
+    'The till shows the same cash everywhere, and a sale that comes in while you count is included',
+    'Paid now on a credit sale asks how it was paid, and cash goes into the till. A note on a credit sale no longer changes your books',
+    'Blaze takes refunds and voided sales off the figures for the day'
+  ] },
   { v:'2026.10.548', items:[
     'Pesa Chat has every phone emoji now, with search, skin tones and the ones you used last',
     'GIFs and stickers: add GIFs from your phone, and make your own stickers from a photo with words and the background taken away',
@@ -25541,6 +25596,14 @@ function saleRefundable(sale){
     return { idx:i, item:it, left:left };
   }).filter(function(x){ return x.left > 0 && !(Number(x.item.unitPrice) < 0); });
 }
+/** True when these picks take back the last of everything that can be refunded on the sale. */
+function refundIsLast(sale, picks){
+  var now = {}, left = {};
+  picks.forEach(function(p){ var k = p.item.productId || p.item.name; now[k] = (now[k] || 0) + (Number(p.qty) || 0); });
+  var done = saleRefundedQty(sale.id);
+  (sale.items || []).forEach(function(it){ if(Number(it.unitPrice) < 0) return; var k = it.productId || it.name; left[k] = (left[k] || 0) + (Number(it.qty) || 0); });
+  return Object.keys(left).every(function(k){ return left[k] - (done[k] || 0) - (now[k] || 0) < 0.0005; });
+}
 function refundBuild(sale, picks, reason, kind, approver){
   var items = [], cost = 0, lines = [];
   // a sale that had a discount or loyalty points taken off gives back the same share of each item, never more than was paid
@@ -25554,11 +25617,33 @@ function refundBuild(sale, picks, reason, kind, approver){
     cost += mMul(it.cost || 0, q);
     lines.push({ gross:gross / 100, cat:it.taxCategory || taxItemCat(it) });
   });
+  /* Refunding in parts rounds each part to a cent. The last part gives back exactly what is left, and no part gives back
+     more than is left, so the money, the VAT and each payment method all end on zero. */
+  var before = saleRefunds(sale.id), last = refundIsLast(sale, picks), slack = 1 + items.length;
+  before.forEach(function(r){ slack += (r.items || []).length; });
+  function rest(orig, used, now){   // cents still to give back: orig on the sale, used by earlier refunds, now worked out for this one
+    var l = Math.max(0, orig - used);
+    return now > l ? l : (last && l - now <= slack ? l : now);
+  }
+  function used(f){ return before.reduce(function(a, r){ return a + Math.abs(mC(f(r))); }, 0); }
+  var calc = 0; lines.forEach(function(l){ calc += mC(l.gross); });
+  var paidC = Math.abs(mC(sale.total) - mC(allSum)) <= slack ? mC(sale.total) : mC(allSum);
+  var gap = rest(paidC, used(function(r){ return r.total; }), calc) - calc;
+  if(gap) lines.map(function(l, i){ return i; }).sort(function(a, b){ return lines[b].gross - lines[a].gross; }).forEach(function(i){
+    var was = mC(lines[i].gross), to = Math.max(0, was + gap); gap -= to - was;
+    lines[i].gross = to / 100; items[i].lineTotal = to ? -to / 100 : 0;
+  });
+  cost = rest(mC(sale.cost), used(function(r){ return r.cost; }), cost);
   var total = 0; items.forEach(function(i){ total += mC(i.lineTotal); });
   var orig = sale.tax && sale.tax.v != null ? sale.tax : null;
   var rt = orig ? { bp:Math.round(Number(orig.rate) * 100), v:orig.v, effective:orig.effective } : taxRateAt(taxDayOf(sale.createdAt));
   var reg = orig ? !!orig.registered : taxRegisteredOn(taxDayOf(sale.createdAt));
   var tx = taxDoc(lines, { dateKey:taxDayOf(sale.createdAt), rate:rt, registered:reg });
+  if(orig && before.every(function(r){ return r.tax && r.tax.vat != null; })){
+    var tk = ['stdGross', 'zero', 'exempt', 'non'], tn = tk.map(function(k){ return rest(mC(orig[k]), used(function(r){ return r.tax[k]; }), tx[k]); });
+    if(tn.reduce(function(a, v){ return a + v; }, 0) === Math.abs(total)) tk.forEach(function(k, i){ tx[k] = tn[i]; });
+    tx.vat = Math.min(tx.stdGross, rest(mC(orig.vat), used(function(r){ return r.tax.vat; }), tx.vat)); tx.stdNet = tx.stdGross - tx.vat;
+  }
   var rec = {
     type:kind === 'void' ? 'void' : 'refund', refundOf:sale.id, refundOfReceipt:sale.receiptNo || '',
     items:items, total:total / 100, cost:-cost / 100, profit:0,
@@ -25572,6 +25657,7 @@ function refundBuild(sale, picks, reason, kind, approver){
   if(sale.voucher && Number(sale.total) > 0){   // the voucher part is taken back in the same proportion as the sale. It is set before the split below, which only gives back what the customer paid
     var vr = Math.min(1, Math.abs(total / 100) / Number(sale.total)), vFull = Math.abs(Number(sale.voucher.amount) || 0);
     rec.voucher = { platform:sale.voucher.platform, code:sale.voucher.code, amount:-(vr >= 0.9999 ? vFull : mRound2(vFull * vr)) };
+    rec.voucher.amount = -rest(mC(vFull), used(function(r){ return r.voucher ? r.voucher.amount : 0; }), Math.abs(mC(rec.voucher.amount))) / 100;
     if(sale.voucher.kind) rec.voucher.kind = sale.voucher.kind;
   }
   if(saleIsSplit(sale)){   // money goes back the way it came, in the same shares
@@ -25580,21 +25666,52 @@ function refundBuild(sale, picks, reason, kind, approver){
       var v = i === parts.length - 1 ? left : mRound2(paidT > 0 ? back * q.amount / paidT : 0); left = mRound2(left - v);
       return { method:q.method, amount:-v, walletProvider:q.walletProvider };
     });
+    if(last && before.length && before.every(saleIsSplit)){   // the last part clears what is left on each way of paying
+      var lp = parts.map(function(q, i){ return mC(q.amount) - used(function(r){ var x = salePayParts(r)[i]; return x ? x.amount : 0; }); });
+      if(lp.every(function(v){ return v >= 0; }) && lp.reduce(function(a, v){ return a + v; }, 0) === mC(back)) pays.forEach(function(p, i){ p.amount = lp[i] ? -lp[i] / 100 : 0; });
+    }
     rec.payments = pays;
   }
   rec.profit = mF(total + cost);   // negative total plus positive cost: the profit that is taken back
   return rec;
 }
+/** How many of a refunded item go back on the count: never more than the sale really took off it. */
+function refundStockBack(sale, before, it){
+  var q = Math.abs(it.qty), same = function(x){ return x.productId === it.productId; };
+  var short = (sale.items || []).filter(same).reduce(function(a, x){ return a + (Number(x.stockShort) || 0); }, 0);
+  if(!(short > 0)) return q;
+  var sold = (sale.items || []).filter(same).reduce(function(a, x){ return a + (Number(x.qty) || 0); }, 0), back = 0;
+  before.forEach(function(r){ (r.items || []).filter(same).forEach(function(x){ if(x.restock !== false) back += x.stockBack != null ? Number(x.stockBack) : Math.abs(Number(x.qty) || 0); }); });
+  return Math.max(0, Math.min(q, Math.round((sold - short - back) * 1000) / 1000));
+}
+/** Loyalty points follow the refund: the points the sale earned are taken back and the points spent on it are returned, in the share refunded. */
+function refundPoints(sale, before, rec){
+  var e = Number(sale.pointsEarned) || 0, u = Number(sale.pointsRedeemed) || 0; if(!sale.loyaltyCustomerId || !(e || u)) return null;
+  var val = function(list){ return (list || []).reduce(function(a, x){ var p = Number(x.unitPrice) || 0; return p > 0 ? a + p * Math.abs(Number(x.qty) || 0) : a; }, 0); };
+  var all = val(sale.items), done = val(rec.items); before.forEach(function(r){ done += val(r.items); });
+  var share = all > 0 ? Math.min(1, done / all) : 1; if(share > 0.99999) share = 1;
+  var had = function(k){ return before.reduce(function(a, r){ return a + (Number(r[k]) || 0); }, 0); };
+  return { taken:Math.max(0, Math.round(e * share) - had('pointsTakenBack')), returned:Math.max(0, Math.round(u * share) - had('pointsReturned')) };
+}
 function refundSale(sale, picks, reason, kind, approver){
   var rec = refundBuild(sale, picks, reason, kind, approver);
   if(!rec.items.length) throw new Error('NOTHING_TO_REFUND');
   rec.receiptNo = docNumberNext('RC');
+  var before = saleRefunds(sale.id), pts = refundPoints(sale, before, rec);
+  rec.items.forEach(function(it){ if(it.restock === false || !it.productId) return; var b = refundStockBack(sale, before, it); if(b !== Math.abs(it.qty)) it.stockBack = b; });
+  if(pts){ rec.loyaltyCustomerId = sale.loyaltyCustomerId; rec.pointsTakenBack = pts.taken; rec.pointsReturned = pts.returned; }
   var ref = refs.sales.doc();
   ref.set(rec);
+  var lc = pts && (pts.taken || pts.returned) ? State.customers.find(function(x){ return x.id === sale.loyaltyCustomerId; }) : null;
+  if(lc){
+    var had = loyPoints(lc), now = Math.max(0, had - pts.taken + pts.returned);
+    refs.customers.doc(lc.id).update({ points:now, pointsEarnedTotal:Math.max(0, (Number(lc.pointsEarnedTotal) || 0) - pts.taken) });
+    refs.loyaltyLog.doc().set({ customerId:lc.id, customerName:lc.name, type:'adjust', points:now - had, amount:0, note:(kind === 'void' ? 'Void of ' : 'Refund of ') + (sale.receiptNo || 'sale'), createdAt:new Date().toISOString() });
+  }
   rec.items.forEach(function(it){
     if(it.restock === false) return;
     var p = State.products.find(function(x){ return x.id === it.productId; });
-    if(p && p.stockQty != null) refs.products.doc(p.id).update({ stockQty:Math.round((Number(p.stockQty) + Math.abs(it.qty)) * 1000) / 1000 });
+    if(p && p.stockQty != null) refs.products.doc(p.id).update({ stockQty:Math.round((Number(p.stockQty) + (it.stockBack != null ? it.stockBack : Math.abs(it.qty))) * 1000) / 1000 });
   });
   if(sale.paymentMethod === 'credit' && sale.customerId){
     var c = State.customers.find(function(x){ return x.id === sale.customerId; });
@@ -28818,6 +28935,219 @@ function docAdRequest(t){
   return { text:(vid ? 'The Ad Maker makes a silent slideshow video of the app screens. Tap Make a video there. ' : '') + (pic ? 'Tap Add my picture there and I will put it in every advert. ' : '') + 'Opening the Pesa Ad Maker: ' + ST_AD_FORMATS[fmt].name + (screen ? ' about the ' + ST_AD_SCREENS.filter(function(s){ return s[0] === screen; })[0][1].toLowerCase() + ' screen' : '') + '. Change any word, pick another screen or size, then download or share it. A caption is ready to copy.', open:true, run:function(){ openAdSheet({ fmt:fmt, screen:screen }); } };
 }
 /*STUDIO:END*/
+/*FINSTMT:START (generated by tools/embed_block.py from tools/fin_statements.js, edit that file instead)*/
+/* ============================== FINANCIAL STATEMENTS ==============================
+ * The full set in one page: profit or loss, financial position, changes in equity, cash flows and notes, with the trial balance
+ * they are made from and the same figures for the period before (the set named in the IFRS for SMEs, paragraph 3.17).
+ *  - Nothing is typed in or stored. Every figure is added up from the same journals as the Trial Balance and Balance Sheet pages.
+ *  - Every amount is a whole number of cents. fsBuild makes one list of rows; the screen, the PDF, Excel and CSV all read that list.
+ *  - fsChecks works the important totals out a second way and says so in plain words when anything does not agree. */
+function fsShift(key, n){ var p = key.split('-'), d = new Date(+p[0], +p[1] - 1 + n, 1), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return todayKey(new Date(d.getFullYear(), d.getMonth(), Math.min(+p[2], last))); }
+/** The period to compare with: whole months move back by the same number of months, any other dates by the same number of days. */
+function fsPrevRange(from, to){
+  if(from.slice(8) !== '01') return acctPrevRange(from, to);
+  var a = from.split('-'), b = to.split('-'), n = (+b[0] - +a[0]) * 12 + (+b[1] - +a[1]) + 1, whole = acctMonthEnd(to.slice(0, 7)) === to;
+  var pf = fsShift(from, -n), pt = fsShift(to.slice(0, 7) + '-01', -n);
+  return { from:pf, to:whole ? acctMonthEnd(pt.slice(0, 7)) : fsShift(to, -n) };
+}
+function fsSpan(from, to){ var a = acctDateText(from); return (from.slice(0, 4) === to.slice(0, 4) ? a.replace(/\s*,?\s*\d{4}$/, '') : a) + ' ' + tr('to') + ' ' + acctDateText(to); }
+var FS_CASH = ACCT_CHART.filter(function(a){ return a.group === 'CASH'; }).map(function(a){ return a.code; });
+/** Cash in and out for the dates, worked out twice: from the cash accounts themselves, and from profit and the changes in the other accounts. */
+function fsCash(B, from, to, net, wastage){
+  var open = 0, start = 0, close = 0, d = {}, by = { customers:0, stock:0, wages:0, other:0 };
+  B.journals.forEach(function(j){
+    if(j.date > to) return;
+    var cash = 0; j.lines.forEach(function(l){ if(FS_CASH.indexOf(l.account) > -1) cash += l.dr - l.cr; });
+    close += cash;
+    if(j.date < from){ open += cash; return; }
+    if(j.kind === 'OPEN'){ start += cash; return; }
+    if(j.kind !== 'CUSTOPEN') j.lines.forEach(function(l){ if(FS_CASH.indexOf(l.account) < 0) d[l.account] = (d[l.account] || 0) + l.dr - l.cr; });
+    if(!cash) return;
+    var has = function(re){ return j.lines.some(function(l){ return re.test(l.account); }); };
+    if(j.kind === 'SUPPAY' || (j.kind === 'EXPENSE' && has(/^1200$/))) by.stock += cash;
+    else if(j.kind === 'EXPENSE') by[has(/^(5130|2160)$/) ? 'wages' : 'other'] += cash;
+    else by.customers += cash;
+  });
+  function ch(c){ return -(d[c] || 0); }
+  var adj = [['Stock wastage (no cash was paid out)', wastage], ['Change in inventories', ch('1200') - wastage], ['Change in trade receivables', ch('1300')], ['Change in vouchers due from platforms', ch('1350')], ['Change in VAT claimable', ch('1400')],
+    ['Change in trade payables', ch('2000')], ['Change in VAT payable', ch('2150')], ['Change in wage deductions owed', ch('2160')], ['Change in customer deposits and vouchers held', ch('2200') + ch('2210')]];
+  var operating = adj.reduce(function(a, x){ return a + x[1]; }, net), direct = by.customers + by.stock + by.wages + by.other;
+  return { open:open, start:start, close:close, adj:adj, operating:operating, direct:direct, by:by };
+}
+/** Owner's equity and kept profit at the start and end of the dates. */
+function fsEquity(v){
+  var r = v.tb.rows.find(function(x){ return x.code === '3000'; }) || { open:0, close:0 }, bf = v.bs.equity.find(function(x){ return x.code === 'RE'; }).amount;
+  return { o0:-r.open, o1:-r.close, r0:bf, r1:bf + v.pl.net, added:r.open - r.close, net:v.pl.net };
+}
+function fsBuild(G, B, from, to){
+  var v = acctView(G, B, from, to), pr = fsPrevRange(from, to), pv = B.first && pr.to >= B.first ? acctView(G, B, pr.from, pr.to) : null;
+  var F = { from:from, to:to, prev:pv ? pr : null, v:v, pv:pv, cash:fsCash(B, from, to, v.pl.net, v.pl.wastage), pcash:pv ? fsCash(B, pr.from, pr.to, pv.pl.net, pv.pl.wastage) : null, eq:fsEquity(v), peq:pv ? fsEquity(pv) : null };
+  function close(x, codes){ return x ? x.tb.rows.reduce(function(a, r){ return codes.indexOf(r.code) > -1 ? a + r.close : a; }, 0) : null; }
+  function H(t){ return { l:t, h:true, a:[] }; }
+  function R(t, a, b, o){ return Object.assign({ l:t, a:pv ? [a, b == null ? 0 : b] : [a] }, o || {}); }
+  function T(t, a, b){ return R(t, a, b, { b:true }); }
+  function keep(rows){ return rows.filter(function(r){ return r.h || r.b || r.k || r.a.some(function(x){ return x !== 0; }); }); }
+  var P = v.pl, Q = pv ? pv.pl : { salesStandard:0, salesZero:0, salesExempt:0, salesNonVat:0, revenue:0, cogs:0, wastage:0, grossProfit:0, opex:0, net:0, expenses:[] };
+  var span = [fsSpan(from, to)].concat(pv ? [fsSpan(pr.from, pr.to)] : []), asAt = [acctDateText(to)].concat(pv ? [acctDateText(pr.to)] : []);
+  function expOf(X, c){ var e = X.expenses.find(function(r){ return r.code === c; }); return e ? e.amount : 0; }
+  var pl = keep([H('Revenue'), R('Sales, standard rated', P.salesStandard, Q.salesStandard), R('Sales, zero rated (0%)', P.salesZero, Q.salesZero), R('Sales, VAT exempt', P.salesExempt, Q.salesExempt), R('Sales, outside VAT', P.salesNonVat, Q.salesNonVat), T('Total revenue (excluding VAT)', P.revenue, Q.revenue),
+    H('Cost of sales'), R('Cost of goods sold', -P.cogs, -Q.cogs, { k:1 }), R('Stock wastage and shrinkage', -P.wastage, -Q.wastage), T('Gross profit', P.grossProfit, Q.grossProfit), H('Running costs')]
+    .concat(ACCT_CHART.filter(function(a){ return a.group === 'OPEX'; }).map(function(a){ return R(a.name, -expOf(P, a.code), -expOf(Q, a.code)); }))
+    .concat([T('Total running costs', -P.opex, -Q.opex), T('Profit or loss for the period, before income tax', P.net, Q.net)]));
+  function A(t, c, sign){ var a = close(v, c), b = close(pv, c); return R(t, sign * a, b == null ? null : sign * b); }
+  var E = F.eq, Z = F.peq || { o0:0, o1:0, r0:0, r1:0, added:0, net:0 }, bs = v.bs, bp = pv ? pv.bs : { totalAssets:0, totalLiabilities:0, totalEquity:0 };
+  var sfp = keep([H('Current assets'), A('Inventories (at cost)', ['1200'], 1), A('Trade receivables (customers on credit)', ['1300'], 1), A('Vouchers due from platforms', ['1350'], 1), A('VAT claimable from NamRA', ['1400'], 1), Object.assign(A('Cash and cash equivalents', FS_CASH, 1), { k:1 }), T('Total assets', bs.totalAssets, bp.totalAssets),
+    H('Equity'), R('Owner’s equity and opening balances', E.o1, Z.o1), R('Accumulated profit or loss', E.r1, Z.r1, { k:1 }), T('Total equity', bs.totalEquity, bp.totalEquity),
+    H('Current liabilities'), A('Trade payables (suppliers)', ['2000'], -1), A('VAT payable to NamRA', ['2150'], -1), A('Wage deductions owed (PAYE, social security)', ['2160'], -1), A('Customer deposits held (lay by)', ['2200'], -1), A('Gift vouchers and store credit not yet used', ['2210'], -1), T('Total liabilities', bs.totalLiabilities, bp.totalLiabilities),
+    T('Total equity and liabilities', bs.totalEquity + bs.totalLiabilities, bp.totalEquity + bp.totalLiabilities)]);
+  function eqRows(e, f, t){ return [{ l:tr('Balance at the start of') + ' ' + acctDateText(f), a:[e.o0, e.r0, e.o0 + e.r0], b:true, raw:1 }, { l:'Opening balances recorded in the period', a:[e.added, 0, e.added] }, { l:'Profit or loss for the period', a:[0, e.net, e.net] }, { l:tr('Balance at') + ' ' + acctDateText(t), a:[e.o1, e.r1, e.o1 + e.r1], b:true, raw:1 }]; }
+  var eq = (F.peq ? eqRows(F.peq, pr.from, pr.to) : []).concat(eqRows(E, from, to));
+  var C = F.cash, D = F.pcash || { open:0, start:0, close:0, operating:0, adj:C.adj.map(function(x){ return [x[0], 0]; }), by:{ customers:0, stock:0, wages:0, other:0 } };
+  var cf = keep([H('Operating activities'), R('Profit or loss for the period', P.net, Q.net, { k:1 })].concat(C.adj.map(function(x, i){ return R(x[0], x[1], D.adj[i][1]); }))
+    .concat([T('Net cash from operating activities', C.operating, D.operating), H('Investing activities'), R('None recorded in Pesa', 0, 0, { k:1 }), H('Financing activities'), R('None recorded in Pesa', 0, 0, { k:1 }),
+      T('Change in cash for the period', C.operating, D.operating), R('Cash at the start of the period', C.open, D.open, { k:1 }), R('Opening cash entered when the books started', C.start, D.start), T('Cash at the end of the period', C.open + C.start + C.operating, D.open + D.start + D.operating)]));
+  var cd = keep([R('Received from customers, less refunds', C.by.customers, D.by.customers, { k:1 }), R('Paid for stock and to suppliers', C.by.stock, D.by.stock), R('Paid for wages and wage deductions', C.by.wages, D.by.wages), R('Paid for other running costs', C.by.other, D.by.other), T('Net cash from operating activities', C.direct, D.by.customers + D.by.stock + D.by.wages + D.by.other)]);
+  var cb = FS_CASH.map(function(c){ var x = A(ACCT_BY[c].name, [c], 1); return x; }), ce = keep(cb.concat([T('Cash and cash equivalents', close(v, FS_CASH), close(pv, FS_CASH))]));
+  var tb = v.tb.rows.map(function(r){ return { l:r.code + '  ' + r.name, a:[r.close > 0 ? r.close : 0, r.close < 0 ? -r.close : 0], raw:1 }; });
+  tb.push({ l:'Totals', b:true, a:[tb.reduce(function(a, r){ return a + r.a[0]; }, 0), tb.reduce(function(a, r){ return a + r.a[1]; }, 0)] });
+  F.parts = [
+    { k:'pl', t:'Statement of profit or loss', cols:span, rows:pl },
+    { k:'fp', t:'Statement of financial position', cols:asAt, rows:sfp },
+    { k:'eq', t:'Statement of changes in equity', cols:['Owner’s equity', 'Accumulated profit', 'Total'], rows:eq },
+    { k:'cf', t:'Statement of cash flows', cols:span, rows:cf },
+    { k:'nt', t:'Notes', notes:fsNotes(G, B, F), tables:[{ t:'What makes up cash and cash equivalents', cols:asAt, rows:ce }, { t:'Where the cash came from and went', cols:span, rows:cd }] },
+    { k:'tb', t:'Trial balance', cols:['Debit', 'Credit'], rows:tb }
+  ];
+  F.checks = fsChecks(G, B, F);
+  F.fails = F.checks.filter(function(c){ return c.level === 'fail'; }).length;
+  F.warns = F.checks.filter(function(c){ return c.level === 'warn'; }).length;
+  return F;
+}
+function fsNotes(G, B, F){
+  var reg = taxRegisteredOn(F.to), n = [
+    'Basis: made by Pesa from the sales, expenses, supplier invoices and payments, wastage, pay runs and customer payments recorded in it. Income and costs are counted when they happen, not when the money moves (accrual basis), at the amounts recorded, in Namibia Dollars (N$) to the cent.',
+    'Layout: follows the parts of a full set of financial statements in the IFRS for SMEs. It does not claim that these statements comply with that standard, because Pesa does not hold everything the standard asks for.',
+    'Revenue: sales are shown after discounts, refunds and voids, and without VAT.',
+    'Inventories and cost of goods sold: use the cost price saved on each sale. Stock bought is added at the amount paid or invoiced, without VAT that can be claimed.',
+    reg ? 'VAT: the business is marked as registered for VAT on the end date. VAT on sales is owed to NamRA and VAT recorded on supplier invoices and expenses is claimable. Neither is part of revenue or costs.' : 'VAT: the business is not marked as registered for VAT on the end date, so no VAT is taken out of sales at that date.',
+    'Cash and cash equivalents: cash, bank, wallets and card takings not yet settled to the bank, as recorded in Pesa. Pesa does not see your bank account, so compare these with your bank and wallet statements.',
+    'Not in these statements: equipment, vehicles and other fixed assets, depreciation, loans, owner drawings and money put in by the owner after the start, income tax, and anything not recorded in Pesa. Your accountant must add these before the statements are used for a bank, NamRA, BIPA or an annual filing.',
+    'These statements are not audited or reviewed. They are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and your accountant.'
+  ];
+  if(G.opening) n.splice(1, 0, tr('Books start') + ': ' + acctDateText(G.opening.date) + '. ' + (B.beforeStart ? B.beforeStart + ' ' + tr('older record(s) are left out because they are from before that date.') : ''));
+  else n.splice(1, 0, 'No opening balances have been entered, so stock and money the business had before it started using Pesa are not included. Enter them under Accounting, Settings, Opening balances.');
+  if(F.prev && acctAddDays(F.prev.to, 1) !== F.from) n.push(tr('The figures to compare with stop on') + ' ' + acctDateText(F.prev.to) + ' ' + tr('so that the same number of days is compared. Their closing balances can differ from the opening balances of this period.'));
+  if(!F.prev) n.push('There are no records for the period before, so there are no figures to compare with.');
+  return n;
+}
+/** Each total worked out again another way. A fail means the statements must not be used. */
+function fsChecks(G, B, F){
+  var out = [];
+  function ck(ok, good, bad){ out.push({ level:ok ? 'ok' : 'fail', text:ok ? good : bad }); }
+  function each(fn){ return fn(F.v, F.cash, F.eq, F.from, F.to) && (!F.pv || fn(F.pv, F.pcash, F.peq, F.prev.from, F.prev.to)); }
+  ck(each(function(v){ return v.tb.totalDr === v.tb.totalCr && v.tb.closeNet === 0 && v.tb.openNet === 0; }), 'The trial balance agrees: debits equal credits to the cent.', 'The trial balance does not agree.');
+  ck(each(function(v){ return v.bs.totalAssets === v.bs.totalLiabilities + v.bs.totalEquity; }), 'Total assets equal total equity and liabilities.', 'Total assets do not equal total equity and liabilities.');
+  ck(each(function(v, c, e, f, t){ // profit again, straight from the general ledger
+    return acctLedger(B, f, t).filter(function(a){ return a.type === 'REVENUE' || a.type === 'EXPENSE'; }).reduce(function(s, a){ return s - (a.close - a.open); }, 0) === v.pl.net; }), 'The profit or loss agrees with the general ledger.', 'The profit or loss does not agree with the general ledger.');
+  ck(each(function(v, c, e, f, t){ var L = {}; acctLedger(B, f, t).forEach(function(a){ L[a.code] = a.close; }); return v.tb.rows.every(function(r){ return (L[r.code] || 0) === r.close; }); }), 'Every account in the trial balance agrees with the general ledger.', 'An account in the trial balance does not agree with the general ledger.');
+  ck(each(function(v, c, e){ return e.o1 + e.r1 === v.bs.totalEquity && e.o0 + e.added === e.o1; }), 'Changes in equity end on the equity in the financial position.', 'Changes in equity do not end on the equity in the financial position.');
+  ck(each(function(v, c){ return c.operating === c.direct; }), 'Cash from operations is the same worked out from profit and from the cash accounts.', 'Cash from operations differs between the two ways of working it out.');
+  ck(each(function(v, c){ return c.open + c.start + c.operating === c.close && c.close === v.tb.rows.reduce(function(a, r){ return FS_CASH.indexOf(r.code) > -1 ? a + r.close : a; }, 0); }), 'The cash flow ends on the cash in the financial position.', 'The cash flow does not end on the cash in the financial position.');
+  if(B.skipped) out.push({ level:'warn', text:B.skipped + ' ' + tr('record(s) have no usable date and are left out of the books.') });
+  return out.concat(F.v.checks.filter(function(c, i){ return i > 1; }));   // the first two are the trial balance and balance sheet checks, already above
+}
+function fsN(c){ if(!c) return '-'; var a = acctNum(Math.abs(c)).replace(/\B(?=(\d{3})+(?=\.))/g, ' '); return c < 0 ? '(' + a + ')' : a; }
+function fsL(r){ return r.raw ? r.l : tr(r.l); }
+function fsTableHtml(p){
+  return '<div class="ac-tw"><table class="ac-t fs-t"><thead><tr><th>' + esc(tr('In N$')) + '</th>' + p.cols.map(function(c){ return '<th class="r">' + esc(tr(c)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    p.rows.map(function(r){ return r.h ? '<tr class="h"><td colspan="' + (p.cols.length + 1) + '">' + esc(fsL(r)) + '</td></tr>' : '<tr' + (r.b ? ' class="b"' : '') + '><td>' + esc(fsL(r)) + '</td>' + r.a.map(function(x){ return '<td class="r num">' + esc(fsN(x)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+}
+var FS_CSS = '<style>.fs-t{min-width:0!important;}.fs-t td:nth-child(2){min-width:0;}.fs-t td{overflow-wrap:anywhere;}.fs-t .r{white-space:nowrap;}.fs-t th.r{white-space:normal;}.fs-t tr.h td{font-weight:800;color:#8FF0C8;padding-top:12px;}' +
+  '.fs-sec{margin:18px 0 0;}.fs-sec h3{margin:0 0 4px;font-size:18px;color:#fff;}.fs-n{margin:0;padding-left:20px;font-size:13px;line-height:1.5;}.fs-n li{margin-bottom:8px;}.fs-ck summary{cursor:pointer;font-weight:700;padding:8px 0;font-size:13.5px;}' +
+  '@media (max-width:480px){.fs-t th,.fs-t td{padding-left:7px;padding-right:7px;font-size:11.5px;}.fs-t th{font-size:9.5px;letter-spacing:.02em;}}</style>';
+var FS_VIEW = 'all';
+function fsViewHtml(F){
+  var none = !F.v.tb.rows.length && !F.pv;
+  if(none) return '<div class="ac-help">' + tr('No entries for these dates yet.') + '</div>';
+  var tabs = [['all', 'All']].concat(F.parts.map(function(p){ return [p.k, { pl:'Profit or loss', fp:'Financial position', eq:'Equity', cf:'Cash flows', nt:'Notes', tb:'Trial balance' }[p.k]]; }));
+  return FS_CSS + '<div class="ac-badge ' + (F.fails ? 'bad' : 'ok') + '" id="fsBadge">' + (F.fails ? tr('These statements do not agree. Do not use them until this is fixed.') : tr('All the statements agree with each other and with the general ledger, to the cent')) + '</div>' +
+    '<details class="fs-ck"' + (F.fails ? ' open' : '') + '><summary>' + tr('What was checked') + (F.warns ? ' · ' + F.warns + ' ' + tr('to review') : '') + '</summary><div class="tillcard" style="padding:6px 14px;">' + F.checks.map(acctCheckHtml).join('') + '</div></details>' +
+    '<div class="ac-per" id="fsTabs" role="group" aria-label="' + esc(tr('Choose a statement')) + '">' + tabs.map(function(t){ return '<button type="button" data-fs="' + t[0] + '" aria-pressed="' + (FS_VIEW === t[0]) + '">' + esc(tr(t[1])) + '</button>'; }).join('') + '</div>' +
+    F.parts.map(function(p){ return '<section class="fs-sec" data-fssec="' + p.k + '"' + (FS_VIEW === 'all' || FS_VIEW === p.k ? '' : ' style="display:none;"') + '><h3>' + esc(tr(p.t)) + '</h3>' +
+      (p.notes ? '<ol class="fs-n">' + p.notes.map(function(n){ return '<li>' + esc(tr(n)) + '</li>'; }).join('') + '</ol>' + p.tables.map(function(t){ return '<div class="section-title"><span>' + esc(tr(t.t)) + '</span></div>' + fsTableHtml(t); }).join('') : fsTableHtml(p)) + '</section>'; }).join('') +
+    acctDlHtml('Download financial statements');
+}
+function fsWire(box){
+  box.querySelectorAll('[data-fs]').forEach(function(b){ b.addEventListener('click', function(){
+    FS_VIEW = b.getAttribute('data-fs');
+    box.querySelectorAll('[data-fs]').forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    box.querySelectorAll('[data-fssec]').forEach(function(s){ s.style.display = FS_VIEW === 'all' || s.getAttribute('data-fssec') === FS_VIEW ? '' : 'none'; });
+  }); });
+}
+function fsFlat(F){   // every table in the order it is shown
+  var out = []; F.parts.forEach(function(p){ if(p.notes) p.tables.forEach(function(t){ out.push(t); }); else out.push(p); }); return out;
+}
+function fsDrawPdf(F, G, print){
+  var ctor = getJsPDF(); if(!ctor) return null;
+  var doc = newPdfDoc(ctor, { unit:'mm', format:'a4' }), head = drawDocHeader(doc), pal = head.pal, m = head.margin, W = head.contentW, y = head.y;
+  function need(h){ if(y + h > head.limit){ doc.addPage(); y = pdTop(doc, 16); } }
+  function sect(t, h){ need(h || 34); pdSection(doc, pal, m, y + 3, W, tr(t)); y += 7; }
+  function note(t){ doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); pdSet(doc, 't', pal.muted); doc.splitTextToSize(String(t), W).forEach(function(l){ need(4.5); doc.text(l, m, y); y += 3.9; }); y += 2; }
+  function table(t){
+    var n = t.cols.length, w = n > 2 ? 33 : t.cols[0].length > 16 ? 48 : 40, cols = [{ label:tr('In N$'), width:W - w * n, wrap:true }].concat(t.cols.map(function(c){ var h = String(tr(c)); return { label:h + ' '.repeat(Math.round(h.length / 2)), width:w, align:'right' }; }))   /* the header letters are spaced out, so a long date would run over the edge */ , bold = [];
+    var rows = t.rows.map(function(r, i){ if(r.h || r.b) bold.push(i); return [fsL(r)].concat(r.h ? t.cols.map(function(){ return ''; }) : r.a.map(fsN)); });
+    y = pdfTable(doc, { x:m, y:y, width:W, columns:cols, rows:rows, boldRows:bold }) + 6;
+  }
+  function tall(t){ return Math.min(200, 18 + t.rows.length * 6.3); }   // a statement that fits on one page is never split over two
+  function approval(){
+    sect('Approval', 40); note(tr('Approved by the owner, member or director after checking the figures.')); y += 8;
+    pdSet(doc, 'd', pal.muted); doc.setLineWidth(0.2); doc.line(m, y, m + 80, y); doc.line(m + 100, y, m + W, y); y += 4;
+    doc.setFontSize(7.8); doc.text(tr('Name and signature'), m, y); doc.text(tr('Date'), m + 100, y); y += 10;
+  }
+  y = pdTitle(doc, pal, m, y, tr('Financial statements'));
+  pdPill(doc, pal, m + W, doc.__titleY + 4, F.fails ? tr('DOES NOT AGREE') : tr('Unaudited'));
+  var gen = new Date();
+  y += pdStrip(doc, pal, m, y, W, tr('Document details'), [[tr('Business'), G.shopName], [tr('Period'), acctRangeText(F.from, F.to)], [tr('Prepared'), fmtDateNice(gen)], [tr('Amounts in'), 'NAD']]) + 5;
+  var ids = [G.tin ? tr('TIN') + ' ' + G.tin : '', G.vatNumber ? tr('VAT number') + ' ' + G.vatNumber : ''].filter(Boolean).join('   |   '); if(ids) note(ids);
+  note(F.fails ? tr('These statements do not agree. Do not use them until this is fixed.') : tr('Made from the records in Pesa. Figures in brackets are negative. Read them with the notes.'));
+  F.parts.forEach(function(p){
+    if(!p.notes){ sect(p.t, tall(p)); table(p); return; }
+    sect(p.t, 60);
+    p.notes.forEach(function(n, i){ note((i + 1) + '. ' + tr(n)); });
+    p.tables.forEach(function(t){ sect(t.t, tall(t)); table(t); });
+    approval();
+  });
+  sect('Checks on these figures', 24);
+  y = pdfTable(doc, { x:m, y:y, width:W, columns:[{ label:tr('Result'), width:22 }, { label:tr('Check'), width:W - 22, wrap:true }], rows:F.checks.map(function(c){ return [c.level === 'ok' ? tr('Passed') : c.level === 'fail' ? tr('FAILED') : c.level === 'warn' ? tr('Review') : tr('Note'), tr(c.text)]; }) }) + 6;
+  if(print) note(tr('Records fingerprint') + ' (SHA-256): ' + print);
+  var pages = doc.getNumberOfPages();
+  for(var pg = 1; pg <= pages; pg++){ doc.setPage(pg); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); pdSet(doc, 't', pal.muted); doc.text(tr('Financial statements') + '  |  ' + (G.shopName || '') + '  |  ' + acctRangeText(F.from, F.to) + '  |  ' + tr('Page') + ' ' + pg + ' ' + tr('of') + ' ' + pages, m, 271.8); }
+  return doc;
+}
+async function fsDownload(F, G, B){
+  if(!acctGuard()) return;
+  var ready = await ensureJsPDF(); if(!ready){ toast(tr('Couldn’t load the PDF engine. Check your connection and try again')); return; }
+  var doc = fsDrawPdf(F, G, await acctFingerprint(B, F.from, F.to)); if(!doc) return;
+  var safe = function(s){ s = String(s); return /^[=+@\t\r-]/.test(s) ? "'" + s : s; };   // a name can never run as a formula in a spreadsheet
+  var xb = [{ k:'p', c:{ t:tr('Financial statements'), b:true, fs:16 }, lv:'title' }], csv = [[tr('Business'), safe(G.shopName)], [tr('Period'), F.from + ' to ' + F.to], [tr('Amounts in'), 'NAD']];
+  csv.forEach(function(r){ xb.push({ k:'p', c:{ t:r[0] + ': ' + r[1], b:false, fs:9 }, lv:'p' }); });
+  fsFlat(F).forEach(function(t){
+    var bold = [], rows = t.rows.map(function(r, i){ if(r.h || r.b) bold.push(i); return [safe(fsL(r))].concat(r.h ? t.cols.map(function(){ return ''; }) : r.a.map(acctNum)); }), cols = [{ label:tr(t.t), align:'left' }].concat(t.cols.map(function(c){ return { label:tr(c), align:'right' }; }));
+    xb.push({ k:'p', c:{ t:tr(t.t), b:true, fs:12 }, lv:'p' }, { k:'table', cols:cols, rows:rows, bold:bold });
+    csv.push([], cols.map(function(c){ return c.label; })); csv = csv.concat(rows);
+  });
+  csv.push([], [tr('Notes')]); F.parts.find(function(p){ return p.notes; }).notes.forEach(function(n, i){ csv.push([(i + 1) + '. ' + tr(n)]); xb.push({ k:'p', c:{ t:(i + 1) + '. ' + tr(n), b:false, fs:9 }, lv:'p' }); });
+  var ok = await saveGeneratedPdf(doc, 'financial-statements-' + F.from + '-to-' + F.to + '.pdf', { csv:'\ufeff' + csv.map(function(r){ return r.map(acctCsvQ).join(','); }).join('\r\n') + '\r\n', xlsxBlocks:xb, maxPicturePages:8 });
+  if(ok){ logAudit('accounts_downloaded', 'accounting', null, 'Downloaded financial statements ' + F.from + ' to ' + F.to); toast(tr('Financial statements downloaded')); }
+}
+function openFinancialStatements(){ openAccountantSheet(); var t = document.querySelector('[data-actile="fs"]'); if(t) t.click(); }
+/** Blaze: "show my financial statements" gives the main figures for the year so far and opens the page. */
+function docFinStatementsRequest(raw){
+  var q = dmQ(raw); if(!/^(?:please\s+)?(?:(?:show|open|get|give|make|prepare|see|view|download|print|do)(?: me)? )?(?:my |our |the |a )?(?:full )?(?:set of )?(?:annual )?financial statements?(?: please)?$/.test(q)) return null;
+  if(!acctCanView()) return { text:'Accounting is for owners, managers and the accountant.' };
+  return { text:'I can open your Financial Statements: profit or loss, financial position, changes in equity, cash flows, notes and the trial balance. Choose the dates at the top, then tap Download.', confirmLabel:'Open Financial Statements', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(openFinancialStatements, 250); }, 300); return 'Opening the Financial Statements.'; } };
+}
+/*FINSTMT:END*/
 /*DOCSAI:START (generated by tools/embed_block.py from tools/docs_ai.js, edit that file instead)*/
 /* ============================== DOCUMENTS FROM THE ASSISTANT ==============================
  * "quote 5 sugar and 2 bread for Maria", "invoice for Maria: 3 milk", "sales report for last month",
@@ -29296,7 +29626,8 @@ function dgPeriod(q){
   if(/\btoday\b/.test(q)) return { a:dgDay(0), b:dgDay(1), label:'today' };
   return { a:dgDay(-29), b:dgDay(1), label:'the last 30 days' };
 }
-function dgSales(a, b){ return (State.sales || []).filter(function(s){ if(s.type === 'void') return false; var d = new Date(s.createdAt).getTime(); return d >= a.getTime() && d < b.getTime(); }); }
+/* a voided sale never happened: the sale and the void that cancels it are both left out */
+function dgSales(a, b){ var gone = {}; (State.sales || []).forEach(function(s){ if(s.type === 'void' && s.refundOf) gone[s.refundOf] = 1; }); return (State.sales || []).filter(function(s){ if(s.type === 'void' || gone[s.id]) return false; var d = new Date(s.createdAt).getTime(); return d >= a.getTime() && d < b.getTime(); }); }
 function dgSum(list){ return list.reduce(function(x, s){ return x + (Number(s.total) || 0); }, 0); }
 function dgTop(list){
   var by = {}; list.forEach(function(s){ if(s.type === 'refund') return; (s.items || []).forEach(function(i){ var k = i.productId || i.name; if(!k) return; var r = by[k] || (by[k] = { name:i.name || '', qty:0, rev:0 }); r.qty += Number(i.qty) || 0; r.rev += (i.lineTotal != null ? Number(i.lineTotal) : (Number(i.qty) || 0) * (Number(i.unitPrice) || 0)); }); });
@@ -29647,8 +29978,8 @@ function docCustomerMessageRequest(raw){
 
 function docEndDayRequest(raw){
   var q = dmQ(raw); if(!/^(?:please\s+)?(?:end of (?:the )?day|close (?:the |my )?(?:day|shop|books)|closing (?:report|summary|time)|day end|how did (?:we|i) do today|today'?s? (?:report|summary|takings)|end[- ]of[- ]day (?:report|summary))$/.test(q)) return null;
-  var td = dgSales(dgDay(0), dgDay(1)).filter(function(s){ return !s.refundOf; }), pay = {}, tot = 0, prof = 0;
-  td.forEach(function(s){ tot += Number(s.total) || 0; prof += Number(s.profit) || 0; salePayParts(s).forEach(function(x){ pay[x.method] = (pay[x.method] || 0) + x.amount; }); });
+  /* the same figures as the End of day page, so refunds and voids are always taken off */
+  var fig = btEodFigures(todayKey()), pay = fig.by, tot = mRound2(fig.revenue), prof = mRound2(fig.gross), td = dgSales(dgDay(0), dgDay(1)).filter(function(s){ return !s.refundOf; });
   var ex = (State.expenses || []).filter(function(e){ return String(e.createdAt || '').slice(0, 10) === todayKey(); }), et = ex.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0);
   var lines = ['Sales today: ' + td.length + ', ' + dgMoney(tot) + '. Gross profit: ' + dgMoney(prof) + '.'];
   var pk = Object.keys(pay).filter(function(k){ return pay[k] > 0; }); if(pk.length) lines.push('By payment: ' + pk.map(function(k){ return k + ' ' + dgMoney(pay[k]); }).join(', ') + '.');
@@ -29661,7 +29992,7 @@ function docEndDayRequest(raw){
 
 /* ---- Blaze: cash up the till, birthdays and loyalty, and the profit and loss in plain words ---- */
 function dtTill(){ try{ return State.till && State.till.current; }catch(e){ return null; } }
-function dtExpected(session, payout){ var t = tillTotals(session.id); return mRound2((session.openingFloat || 0) + t.totals.cash - (t.cashBack || 0) - (payout || 0)); }
+function dtExpected(session, payout){ var t = tillTotals(session.id); var now = (State.tillSessions || []).find(function(x){ return x.id === session.id; }) || session; return mRound2(tillExpected(now, t) - (payout || 0)); }
 function docTillRequest(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = t.toLowerCase(), m;
   var asks = /^(?:please\s+)?(?:close|cash up|count|close up|do)(?: (?:my|the|our))?(?: (?:till|drawer|register|cash up|cash-up|cashup))?$|^(?:cash[- ]?up|closing the till|close the till|how much (?:cash )?should (?:be )?(?:is )?in (?:the |my )?(?:till|drawer))$/.test(q);
@@ -29937,7 +30268,7 @@ function docBooksQuestionRequest(raw){
   }
   if((m = q.match(/^how many sales (?:did|have) (?:i|we) (?:make|made|do|done|have)(?: .*)?$/))){
     var sc = dgSales(per.a, per.b).filter(function(s){ return !s.refundOf && s.type !== 'refund'; });
-    return { text:'You made ' + sc.length + ' sale' + (sc.length === 1 ? '' : 's') + ' in ' + per.label + ', worth ' + dgMoney(dgSum(sc)) + '.' };
+    return { text:'You made ' + sc.length + ' sale' + (sc.length === 1 ? '' : 's') + ' in ' + per.label + ', worth ' + dgMoney(dgSum(dgSales(per.a, per.b))) + (dgSales(per.a, per.b).length > sc.length ? ' after refunds' : '') + '.' };
   }
   // how much did I sell / make from a product
   if((m = q.match(/^how (?:much|many) (?:did|have) (?:i|we) (?:sell|sold|make|made|earn|earned|get|got)(?: from| on| of| in)?\s+(.+)$/))){
@@ -30295,6 +30626,7 @@ function docsAiParse(raw, depth){
     return { text:'I am Blaze, the assistant in Pesa, built by Mula Pride Technologies.' };
   var dm = docDemoStockRequest(t); if(dm) return dm;
   var sl = docSellManyRequest(t); if(sl) return sl;
+  var fst = docFinStatementsRequest(t); if(fst) return fst;
   var br = docBriefRequest(t); if(br) return br;
   var rm = docRemindRequest(t); if(rm) return rm;
   var eos = docEodSpeakRequest(t); if(eos) return eos;
@@ -37618,7 +37950,6 @@ function lkChainPick(o){
     };
   }
   if(typeof openSmartSection === 'function'){ var os = openSmartSection; openSmartSection = function(k){ if(k === 'link:bill'){ lkOpenBill(); return; } return os.apply(this, arguments); }; }
-  if(typeof dtExpected === 'function'){ var dx = dtExpected; dtExpected = function(session){ var v = dx.apply(this, arguments); return mRound2(v + lkTillCashIn(session)); }; }
 
   /* commands every agent understands */
   function own(raw){

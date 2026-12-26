@@ -1,4 +1,4 @@
-// The Accounting hub: five tiles, each opens a view of the figures with a download button, dark theme with the Pesa logo watermark.
+// The Accounting hub: six tiles, each opens a view of the figures with a download button, dark theme with the Pesa logo watermark.
 const { chromium } = require('playwright'); const fs = require('fs');
 let fail = 0; const ck = (n, c, extra) => { console.log((c ? '  ok   ' : '  FAIL ') + n + (c ? '' : (extra !== undefined ? '  -> ' + JSON.stringify(extra) : ''))); if (!c) fail++; };
 (async () => {
@@ -10,7 +10,7 @@ let fail = 0; const ck = (n, c, extra) => { console.log((c ? '  ok   ' : '  FAIL
     for (let i = 0; i < 12; i++) S.sales.push({ id: 'sx' + i, items: [{ productId: pr.id, name: pr.name, qty: 2, unitPrice: 30, cost: 18, lineTotal: 60 }], total: 60, cost: 36, profit: 24, paymentMethod: 'cash', cashierName: 'Owner', createdAt: new Date(now - i * 3600000).toISOString() });
     T.openAccountantSheet(); });
   await p.waitForFunction(() => /✓|!|✗/.test(document.querySelector('#acDot') ? document.querySelector('#acDot').textContent : ''), null, { timeout: 15000 });
-  ck('five tiles', (await p.$$('[data-actile]')).length === 5);
+  ck('six tiles', (await p.$$('[data-actile]')).length === 6);
   ck('dark theme with the Pesa logo watermark', await p.evaluate(() => !!document.querySelector('.sheet.ac-dark') && !!document.querySelector('.ac-wm img') && document.querySelector('.ac-wm img').src.startsWith('data:image')));
   ck('title and tagline', /Accounting Dashboard/.test(await p.textContent('.ac-h')) && /Smart\. Automated\. Accurate\./.test(await p.textContent('.ac-tag')));
   await p.waitForFunction(() => !!document.querySelector('#acSmart .ac-bk'), null, { timeout: 15000 });

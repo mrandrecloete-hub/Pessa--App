@@ -273,7 +273,6 @@ function lkChainPick(o){
     };
   }
   if(typeof openSmartSection === 'function'){ var os = openSmartSection; openSmartSection = function(k){ if(k === 'link:bill'){ lkOpenBill(); return; } return os.apply(this, arguments); }; }
-  if(typeof dtExpected === 'function'){ var dx = dtExpected; dtExpected = function(session){ var v = dx.apply(this, arguments); return mRound2(v + lkTillCashIn(session)); }; }
 
   /* commands every agent understands */
   function own(raw){

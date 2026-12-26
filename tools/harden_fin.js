@@ -74,6 +74,14 @@ function saleRefundable(sale){
     return { idx:i, item:it, left:left };
   }).filter(function(x){ return x.left > 0 && !(Number(x.item.unitPrice) < 0); });
 }
+/** True when these picks take back the last of everything that can be refunded on the sale. */
+function refundIsLast(sale, picks){
+  var now = {}, left = {};
+  picks.forEach(function(p){ var k = p.item.productId || p.item.name; now[k] = (now[k] || 0) + (Number(p.qty) || 0); });
+  var done = saleRefundedQty(sale.id);
+  (sale.items || []).forEach(function(it){ if(Number(it.unitPrice) < 0) return; var k = it.productId || it.name; left[k] = (left[k] || 0) + (Number(it.qty) || 0); });
+  return Object.keys(left).every(function(k){ return left[k] - (done[k] || 0) - (now[k] || 0) < 0.0005; });
+}
 function refundBuild(sale, picks, reason, kind, approver){
   var items = [], cost = 0, lines = [];
   // a sale that had a discount or loyalty points taken off gives back the same share of each item, never more than was paid
@@ -87,11 +95,33 @@ function refundBuild(sale, picks, reason, kind, approver){
     cost += mMul(it.cost || 0, q);
     lines.push({ gross:gross / 100, cat:it.taxCategory || taxItemCat(it) });
   });
+  /* Refunding in parts rounds each part to a cent. The last part gives back exactly what is left, and no part gives back
+     more than is left, so the money, the VAT and each payment method all end on zero. */
+  var before = saleRefunds(sale.id), last = refundIsLast(sale, picks), slack = 1 + items.length;
+  before.forEach(function(r){ slack += (r.items || []).length; });
+  function rest(orig, used, now){   // cents still to give back: orig on the sale, used by earlier refunds, now worked out for this one
+    var l = Math.max(0, orig - used);
+    return now > l ? l : (last && l - now <= slack ? l : now);
+  }
+  function used(f){ return before.reduce(function(a, r){ return a + Math.abs(mC(f(r))); }, 0); }
+  var calc = 0; lines.forEach(function(l){ calc += mC(l.gross); });
+  var paidC = Math.abs(mC(sale.total) - mC(allSum)) <= slack ? mC(sale.total) : mC(allSum);
+  var gap = rest(paidC, used(function(r){ return r.total; }), calc) - calc;
+  if(gap) lines.map(function(l, i){ return i; }).sort(function(a, b){ return lines[b].gross - lines[a].gross; }).forEach(function(i){
+    var was = mC(lines[i].gross), to = Math.max(0, was + gap); gap -= to - was;
+    lines[i].gross = to / 100; items[i].lineTotal = to ? -to / 100 : 0;
+  });
+  cost = rest(mC(sale.cost), used(function(r){ return r.cost; }), cost);
   var total = 0; items.forEach(function(i){ total += mC(i.lineTotal); });
   var orig = sale.tax && sale.tax.v != null ? sale.tax : null;
   var rt = orig ? { bp:Math.round(Number(orig.rate) * 100), v:orig.v, effective:orig.effective } : taxRateAt(taxDayOf(sale.createdAt));
   var reg = orig ? !!orig.registered : taxRegisteredOn(taxDayOf(sale.createdAt));
   var tx = taxDoc(lines, { dateKey:taxDayOf(sale.createdAt), rate:rt, registered:reg });
+  if(orig && before.every(function(r){ return r.tax && r.tax.vat != null; })){
+    var tk = ['stdGross', 'zero', 'exempt', 'non'], tn = tk.map(function(k){ return rest(mC(orig[k]), used(function(r){ return r.tax[k]; }), tx[k]); });
+    if(tn.reduce(function(a, v){ return a + v; }, 0) === Math.abs(total)) tk.forEach(function(k, i){ tx[k] = tn[i]; });
+    tx.vat = Math.min(tx.stdGross, rest(mC(orig.vat), used(function(r){ return r.tax.vat; }), tx.vat)); tx.stdNet = tx.stdGross - tx.vat;
+  }
   var rec = {
     type:kind === 'void' ? 'void' : 'refund', refundOf:sale.id, refundOfReceipt:sale.receiptNo || '',
     items:items, total:total / 100, cost:-cost / 100, profit:0,
@@ -105,6 +135,7 @@ function refundBuild(sale, picks, reason, kind, approver){
   if(sale.voucher && Number(sale.total) > 0){   // the voucher part is taken back in the same proportion as the sale. It is set before the split below, which only gives back what the customer paid
     var vr = Math.min(1, Math.abs(total / 100) / Number(sale.total)), vFull = Math.abs(Number(sale.voucher.amount) || 0);
     rec.voucher = { platform:sale.voucher.platform, code:sale.voucher.code, amount:-(vr >= 0.9999 ? vFull : mRound2(vFull * vr)) };
+    rec.voucher.amount = -rest(mC(vFull), used(function(r){ return r.voucher ? r.voucher.amount : 0; }), Math.abs(mC(rec.voucher.amount))) / 100;
     if(sale.voucher.kind) rec.voucher.kind = sale.voucher.kind;
   }
   if(saleIsSplit(sale)){   // money goes back the way it came, in the same shares
@@ -113,21 +144,52 @@ function refundBuild(sale, picks, reason, kind, approver){
       var v = i === parts.length - 1 ? left : mRound2(paidT > 0 ? back * q.amount / paidT : 0); left = mRound2(left - v);
       return { method:q.method, amount:-v, walletProvider:q.walletProvider };
     });
+    if(last && before.length && before.every(saleIsSplit)){   // the last part clears what is left on each way of paying
+      var lp = parts.map(function(q, i){ return mC(q.amount) - used(function(r){ var x = salePayParts(r)[i]; return x ? x.amount : 0; }); });
+      if(lp.every(function(v){ return v >= 0; }) && lp.reduce(function(a, v){ return a + v; }, 0) === mC(back)) pays.forEach(function(p, i){ p.amount = lp[i] ? -lp[i] / 100 : 0; });
+    }
     rec.payments = pays;
   }
   rec.profit = mF(total + cost);   // negative total plus positive cost: the profit that is taken back
   return rec;
 }
+/** How many of a refunded item go back on the count: never more than the sale really took off it. */
+function refundStockBack(sale, before, it){
+  var q = Math.abs(it.qty), same = function(x){ return x.productId === it.productId; };
+  var short = (sale.items || []).filter(same).reduce(function(a, x){ return a + (Number(x.stockShort) || 0); }, 0);
+  if(!(short > 0)) return q;
+  var sold = (sale.items || []).filter(same).reduce(function(a, x){ return a + (Number(x.qty) || 0); }, 0), back = 0;
+  before.forEach(function(r){ (r.items || []).filter(same).forEach(function(x){ if(x.restock !== false) back += x.stockBack != null ? Number(x.stockBack) : Math.abs(Number(x.qty) || 0); }); });
+  return Math.max(0, Math.min(q, Math.round((sold - short - back) * 1000) / 1000));
+}
+/** Loyalty points follow the refund: the points the sale earned are taken back and the points spent on it are returned, in the share refunded. */
+function refundPoints(sale, before, rec){
+  var e = Number(sale.pointsEarned) || 0, u = Number(sale.pointsRedeemed) || 0; if(!sale.loyaltyCustomerId || !(e || u)) return null;
+  var val = function(list){ return (list || []).reduce(function(a, x){ var p = Number(x.unitPrice) || 0; return p > 0 ? a + p * Math.abs(Number(x.qty) || 0) : a; }, 0); };
+  var all = val(sale.items), done = val(rec.items); before.forEach(function(r){ done += val(r.items); });
+  var share = all > 0 ? Math.min(1, done / all) : 1; if(share > 0.99999) share = 1;
+  var had = function(k){ return before.reduce(function(a, r){ return a + (Number(r[k]) || 0); }, 0); };
+  return { taken:Math.max(0, Math.round(e * share) - had('pointsTakenBack')), returned:Math.max(0, Math.round(u * share) - had('pointsReturned')) };
+}
 function refundSale(sale, picks, reason, kind, approver){
   var rec = refundBuild(sale, picks, reason, kind, approver);
   if(!rec.items.length) throw new Error('NOTHING_TO_REFUND');
   rec.receiptNo = docNumberNext('RC');
+  var before = saleRefunds(sale.id), pts = refundPoints(sale, before, rec);
+  rec.items.forEach(function(it){ if(it.restock === false || !it.productId) return; var b = refundStockBack(sale, before, it); if(b !== Math.abs(it.qty)) it.stockBack = b; });
+  if(pts){ rec.loyaltyCustomerId = sale.loyaltyCustomerId; rec.pointsTakenBack = pts.taken; rec.pointsReturned = pts.returned; }
   var ref = refs.sales.doc();
   ref.set(rec);
+  var lc = pts && (pts.taken || pts.returned) ? State.customers.find(function(x){ return x.id === sale.loyaltyCustomerId; }) : null;
+  if(lc){
+    var had = loyPoints(lc), now = Math.max(0, had - pts.taken + pts.returned);
+    refs.customers.doc(lc.id).update({ points:now, pointsEarnedTotal:Math.max(0, (Number(lc.pointsEarnedTotal) || 0) - pts.taken) });
+    refs.loyaltyLog.doc().set({ customerId:lc.id, customerName:lc.name, type:'adjust', points:now - had, amount:0, note:(kind === 'void' ? 'Void of ' : 'Refund of ') + (sale.receiptNo || 'sale'), createdAt:new Date().toISOString() });
+  }
   rec.items.forEach(function(it){
     if(it.restock === false) return;
     var p = State.products.find(function(x){ return x.id === it.productId; });
-    if(p && p.stockQty != null) refs.products.doc(p.id).update({ stockQty:Math.round((Number(p.stockQty) + Math.abs(it.qty)) * 1000) / 1000 });
+    if(p && p.stockQty != null) refs.products.doc(p.id).update({ stockQty:Math.round((Number(p.stockQty) + (it.stockBack != null ? it.stockBack : Math.abs(it.qty))) * 1000) / 1000 });
   });
   if(sale.paymentMethod === 'credit' && sale.customerId){
     var c = State.customers.find(function(x){ return x.id === sale.customerId; });

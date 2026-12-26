@@ -39,6 +39,7 @@ function acctPeriodChoices(){
     { k:'last', t:'Last month', from:prev + '-01', to:acctMonthEnd(prev) },
     { k:'quarter', t:'This quarter', from:now.getFullYear() + '-' + String(q).padStart(2, '0') + '-01', to:today },
     { k:'year', t:'This year', from:now.getFullYear() + '-01-01', to:today },
+    { k:'lastyear', t:'Last year', from:(now.getFullYear() - 1) + '-01-01', to:(now.getFullYear() - 1) + '-12-31' },
     { k:'custom', t:'Pick dates' }
   ];
 }
@@ -311,11 +312,12 @@ var ACCT_CSS2 = '<style>' +
   '.ac-safe{border:1px dashed var(--border);border-radius:14px;padding:12px 13px;margin:8px 0;font-size:12.5px;line-height:1.5;color:var(--text-muted);}' +
   '</style>';
 
-/* ---- Accounting hub: five tiles, each opening a view of the figures with a download button ---- */
+/* ---- Accounting hub: six tiles, each opening a view of the figures with a download button ---- */
 var ACCT_TILES = [
   { k:'tb', t:'Trial Balance', d:'View your account balances and check that your books are in balance.' },
   { k:'bs', t:'Balance Sheet', d:'See your assets, liabilities and equity at a glance.' },
   { k:'pl', t:'Profit and Loss', d:'Track your income, expenses and net profit.' },
+  { k:'fs', t:'Financial Statements', d:'The full set in one page: profit, position, equity, cash flow and notes.' },
   { k:'gl', t:'General Ledger', d:'View all transactions across all accounts in one place.' },
   { k:'jr', t:'Journal', d:'See every accounting entry made from your sales, expenses and payments.' }
 ];
@@ -356,7 +358,7 @@ function acctBsViewHtml(v){
   }
   return '<div class="ac-badge ' + (ok ? 'ok' : 'bad') + '">' + (ok ? tr('Assets equal liabilities plus equity') : tr('Assets do not equal liabilities plus equity')) + '</div>' +
     part('Assets', b.assets, b.totalAssets, 'Total assets') + part('Liabilities', b.liabilities, b.totalLiabilities, 'Total liabilities') + part('Equity', b.equity, b.totalEquity, 'Total equity') +
-    '<div class="ac-help">' + tr('Pesa does not see your bank, fixed assets, loans or owner drawings, so this is a working view from the records in Pesa, not a full set of financial statements.') + '</div>';
+    '<div class="ac-help">' + tr('Pesa does not see your bank, fixed assets, loans or owner drawings, so this is a working view from the records in Pesa. The full set is under Financial Statements.') + '</div>';
 }
 /** Every account with its opening balance, each posting in order with a running balance, and its closing balance. */
 function acctLedger(B, from, to){
@@ -443,7 +445,7 @@ var ACCT_CSS3 = '<style>' +
   '.ac-pill{margin-left:auto;border:1px solid rgba(124,240,196,.35);border-radius:999px;padding:7px 12px;font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;line-height:1.45;color:#CFF5E4;text-align:left;white-space:nowrap;}@media (min-width:600px){.ac-pill{font-size:9.5px;letter-spacing:.14em;}}' +
   '.ac-gold{width:54px;height:3px;border-radius:3px;background:linear-gradient(90deg,#F2C25A,#D99A1E);margin:6px 0 12px;}' +
   '.ac-h{font-family:Inter,system-ui,sans-serif;margin:0;font-size:40px;line-height:1.05;font-weight:800;color:#fff;letter-spacing:-.01em;}.ac-tag{margin:10px 0 16px;font-size:16px;line-height:1.45;color:#8FF0C8;}' +
-  '.ac-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 16px;}@media (min-width:760px){.ac-tiles{grid-template-columns:repeat(5,minmax(0,1fr));}}' +
+  '.ac-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 16px;}@media (min-width:760px){.ac-tiles{grid-template-columns:repeat(3,minmax(0,1fr));}}@media (min-width:1000px){.ac-tiles{grid-template-columns:repeat(6,minmax(0,1fr));}}' +
   '.ac-hubtile{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:236px;padding:16px 14px 52px;border-radius:24px;border:1px solid rgba(150,255,214,.30);background:linear-gradient(165deg,rgba(60,210,160,.22),rgba(8,60,44,.62));box-shadow:0 14px 30px -16px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.14);color:#fff;font:inherit;cursor:pointer;transition:transform .08s ease-out,border-color .15s;}' +
   '.ac-hubtile:hover,.ac-hubtile:focus-visible{border-color:#F2C25A;}.ac-hubtile:active{transform:scale(.98);}' +
   '.ac-hubtile .ic{display:block;margin:2px 0 14px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45));}.ac-hubtile .nm{font-size:19px;font-weight:800;line-height:1.15;}' +
@@ -462,6 +464,7 @@ var ACCT_CSS3 = '<style>' +
   '.ac-hubtile[data-actile="tb"]{border-color:#36e8a0;background:linear-gradient(180deg,#001f11 0,#003a21 42%,#006b3a 100%);}.ac-hubtile[data-actile="tb"]::before{background-image:url(assets/acct-tile-tb.webp);}' +
   '.ac-hubtile[data-actile="bs"]{border-color:#3aa8ff;background:linear-gradient(180deg,#001629 0,#00304f 42%,#006a9a 100%);}.ac-hubtile[data-actile="bs"]::before{background-image:url(assets/acct-tile-bs.webp);}' +
   '.ac-hubtile[data-actile="pl"]{border-color:#ffc548;background:linear-gradient(180deg,#281b03 0,#4d3508 42%,#a8741a 100%);}.ac-hubtile[data-actile="pl"]::before{background-image:url(assets/acct-tile-pl.webp);}' +
+  '.ac-hubtile[data-actile="fs"]{border-color:#ff6d8d;background:linear-gradient(180deg,#2a0510 0,#570f24 42%,#8f1838 100%);}.ac-hubtile[data-actile="fs"]::before{background-image:url(assets/acct-tile-fs.webp);}' +
   '.ac-hubtile[data-actile="gl"]{border-color:#2fe0c0;background:linear-gradient(180deg,#00211a 0,#00392f 42%,#00604f 100%);}.ac-hubtile[data-actile="gl"]::before{background-image:url(assets/acct-tile-gl.webp);}' +
   '.ac-hubtile[data-actile="jr"]{border-color:#a56bff;background:linear-gradient(180deg,#11072b 0,#231555 42%,#3a2c78 100%);}.ac-hubtile[data-actile="jr"]::before{background-image:url(assets/acct-tile-jr.webp);}' +
   '.ac-hubtile[data-actile]:hover,.ac-hubtile[data-actile]:focus-visible{border-color:#F2C25A;}' +
@@ -552,22 +555,24 @@ function openAccountantSheet__oct(){
       $('#acPlPdf').disabled = true; $('#acPlPrint').disabled = true;
     }
   }
-  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', gl:'General Ledger', jr:'Journal' };
+  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', fs:'Financial Statements', gl:'General Ledger', jr:'Journal' };
   function paintOther(){
     var box = $('#acViewOther'), v = S.v, k = S.view;
     if(!S.G || !v){ box.innerHTML = '<div class="ac-help">' + tr('Working out your figures…') + '</div>'; return; }
     var h = '';
     if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
     else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
+    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to); h = fsViewHtml(S.F); }
     else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
     else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
-    box.innerHTML = h;
+    box.innerHTML = h; if(k === 'fs') fsWire(box);
     var b = box.querySelector('#acViewDl');
     if(b) b.addEventListener('click', function(){
       if(!acctGuard()) return;
       var rec = acctFiledFor(v.from, v.to);
       if(k === 'tb') (rec ? acctDownloadTb(rec) : acctDownloadTbLive(v.from, v.to));
       else if(k === 'bs') acctDownloadBs(v, S.G);
+      else if(k === 'fs') fsDownload(S.F, S.G, S.B);
       else if(k === 'gl') acctDownloadGl(v.from, v.to);
       else if(k === 'jr') acctDownloadJournal(v.from, v.to, rec);
     });
@@ -787,22 +792,24 @@ function openAccountantSheet(){
       $('#acPlPdf').disabled = true; $('#acPlPrint').disabled = true;
     }
   }
-  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', gl:'General Ledger', jr:'Journal' };
+  var VIEW_TITLE = { tb:'Trial Balance', bs:'Balance Sheet', pl:'Profit and Loss', fs:'Financial Statements', gl:'General Ledger', jr:'Journal' };
   function paintOther(){
     var box = $('#acViewOther'), v = S.v, k = S.view;
     if(!S.G || !v){ box.innerHTML = '<div class="ac-help">' + tr('Working out your figures…') + '</div>'; return; }
     var h = '';
     if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
     else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
+    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to); h = fsViewHtml(S.F); }
     else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
     else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
-    box.innerHTML = h;
+    box.innerHTML = h; if(k === 'fs') fsWire(box);
     var b = box.querySelector('#acViewDl');
     if(b) b.addEventListener('click', function(){
       if(!acctGuard()) return;
       var rec = acctFiledFor(v.from, v.to);
       if(k === 'tb') (rec ? acctDownloadTb(rec) : acctDownloadTbLive(v.from, v.to));
       else if(k === 'bs') acctDownloadBs(v, S.G);
+      else if(k === 'fs') fsDownload(S.F, S.G, S.B);
       else if(k === 'gl') acctDownloadGl(v.from, v.to);
       else if(k === 'jr') acctDownloadJournal(v.from, v.to, rec);
     });
