@@ -35,7 +35,7 @@ function makeCtx(){
   const ls = {};
   const ctx = { console, Math, JSON, Date, Number, String, Object, Array, isFinite, isNaN, Error, Infinity, RegExp, parseFloat, parseInt,
     State, todayKey, saleMs:s => new Date(s.createdAt).getTime(),
-    fmtMoney:v => 'N$' + Number(v).toFixed(2), fmtDay:iso => String(iso).slice(0, 10), tr:k => k, esc:s => String(s),
+    fmtMoney:v => 'N$' + Number(v).toFixed(2), fmtDay:iso => String(iso).slice(0, 10), tr:k => k, uiLocale:() => 'en-GB', esc:s => String(s),
     licStatus:() => ({ state:'off' }), isManagerOrOwner:() => true, isRestricted:() => false, tillVarianceLimit:() => 50,
     reorderSuggestions:() => [{ product:State.products[0], stock:5, perDay:3, daysLeft:1.6, qty:40 }], lowThresholdOf:p => p.lowStock != null ? p.lowStock : 5,
     refs:{ products:{ doc:id => ({ update:u => { const p = State.products.find(x => x.id === id); Object.assign(p, u); } }) }, purchaseOrders:{ doc:() => ({ id:'po-new', set:d => State.purchaseOrders.push(Object.assign({ id:'po-new' }, d)) }) }, supplierInvoices:{ doc:() => ({ set:d => State.supplierInvoices.push(d) }) } }, recordStockMove(){}, logAudit(){}, syncNowSafe(){}, confirmSheet(t, b, l, f){ f(); },

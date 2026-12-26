@@ -1759,7 +1759,7 @@ function openAgentSheet(){
     if(stop) stop.addEventListener('click', function(){ stop.disabled = true; aiCancel(); });
     ((aiWebOn() && (aiWebWanted(t) || aiWebSoft(t))) ? aiWebAsk(t).catch(function(e){ if(e && e.name === 'AbortError') throw e; return { text:tr(aiErrorText(e)), lines:[], notes:[], links:[aiWebUrl(t) ? { title:aiWebUrl(t), url:aiWebUrl(t) } : aiGoogleLink(t)], via:'web', plain:true }; }) : aiAsk(docLearnPrefix() + t, hist.length ? { history:hist } : undefined)).then(function(a){
       clearInterval(tk); busy(false); if(token !== _agent.say){ box.remove(); return; }
-      var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
+      var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return tr('Note') + ': ' + n; }));
       if(!a.picOnly) agSpeakAfter(a.text); else _agent.byVoice = false;
       if(a.picOnly){ box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
       else box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +

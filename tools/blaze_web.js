@@ -173,7 +173,7 @@ function aiRateAnswer(r){
   return aiRates().then(function(x){
     var a = x.rates[r.from], b = x.rates[r.to]; if(!(a > 0 && b > 0)) throw new Error('search_failed');
     function num(v){ return v.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:Math.abs(v) < 1 ? 4 : 2 }); }
-    var one = b / a, day = new Date(x.when), D = day.getUTCDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][day.getUTCMonth()] + ' ' + day.getUTCFullYear();
+    var one = b / a, day = new Date(x.when), D = day.getUTCDate() + ' ' + tr(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][day.getUTCMonth()]) + ' ' + day.getUTCFullYear();
     var lines = []; if(r.amount !== 1) lines.push('1 ' + r.from + ' = ' + num(one) + ' ' + r.to); lines.push('1 ' + r.to + ' = ' + num(a / b) + ' ' + r.from);
     return { text:num(r.amount) + ' ' + r.from + ' = ' + num(r.amount * one) + ' ' + r.to, lines:lines, notes:[tr('This is the middle market rate of') + ' ' + D + '. ' + tr('A bank or exchange office gives a different rate and may add a fee.')], links:[{ title:'Rates By Exchange Rate API', url:'https://www.exchangerate-api.com' }], via:'web', web:true, plain:true };
   });

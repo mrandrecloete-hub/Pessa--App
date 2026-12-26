@@ -28195,7 +28195,7 @@ function aiRateAnswer(r){
   return aiRates().then(function(x){
     var a = x.rates[r.from], b = x.rates[r.to]; if(!(a > 0 && b > 0)) throw new Error('search_failed');
     function num(v){ return v.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:Math.abs(v) < 1 ? 4 : 2 }); }
-    var one = b / a, day = new Date(x.when), D = day.getUTCDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][day.getUTCMonth()] + ' ' + day.getUTCFullYear();
+    var one = b / a, day = new Date(x.when), D = day.getUTCDate() + ' ' + tr(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][day.getUTCMonth()]) + ' ' + day.getUTCFullYear();
     var lines = []; if(r.amount !== 1) lines.push('1 ' + r.from + ' = ' + num(one) + ' ' + r.to); lines.push('1 ' + r.to + ' = ' + num(a / b) + ' ' + r.from);
     return { text:num(r.amount) + ' ' + r.from + ' = ' + num(r.amount * one) + ' ' + r.to, lines:lines, notes:[tr('This is the middle market rate of') + ' ' + D + '. ' + tr('A bank or exchange office gives a different rate and may add a fee.')], links:[{ title:'Rates By Exchange Rate API', url:'https://www.exchangerate-api.com' }], via:'web', web:true, plain:true };
   });
@@ -33382,7 +33382,7 @@ function openAgentSheet(){
     if(stop) stop.addEventListener('click', function(){ stop.disabled = true; aiCancel(); });
     ((aiWebOn() && (aiWebWanted(t) || aiWebSoft(t))) ? aiWebAsk(t).catch(function(e){ if(e && e.name === 'AbortError') throw e; return { text:tr(aiErrorText(e)), lines:[], notes:[], links:[aiWebUrl(t) ? { title:aiWebUrl(t), url:aiWebUrl(t) } : aiGoogleLink(t)], via:'web', plain:true }; }) : aiAsk(docLearnPrefix() + t, hist.length ? { history:hist } : undefined)).then(function(a){
       clearInterval(tk); busy(false); if(token !== _agent.say){ box.remove(); return; }
-      var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
+      var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return tr('Note') + ': ' + n; }));
       if(!a.picOnly) agSpeakAfter(a.text); else _agent.byVoice = false;
       if(a.picOnly){ box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
       else box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
