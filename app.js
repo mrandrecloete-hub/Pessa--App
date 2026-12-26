@@ -4838,26 +4838,27 @@ function btMaybeSetupPrompt(){
 
 /* ---- end of day summary ---- */
 function btEodFigures(day){
-  var sales = btSalesBetween(day, day), exps = btExpensesBetween(day, day);
-  var by = { cash:0, card:0, wallet:0, credit:0, voucher:0 }, revenue = 0, cost = 0, items = {};
+  var sales = btSalesBetween(day, day);
+  var by = { cash:0, card:0, wallet:0, credit:0, voucher:0 }, revenue = 0, items = {};
   sales.forEach(function(s){
-    var t = Number(s.total)||0; revenue += t; cost += Number(s.cost)||0;
+    revenue += Number(s.total)||0;
     var vA = saleVoucherAmt(s); salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'cash'] += q.amount; }); by.voucher += vA;
     (s.items||[]).forEach(function(it){ var k = it.productId || it.name; var m = items[k] || (items[k] = { name:it.name, qty:0, revenue:0 }); m.qty += it.qty||0; m.revenue += it.lineTotal||0; });
   });
-  var expTotal = exps.reduce(function(a,x){ return a + (Number(x.amount)||0); }, 0);
+  var F = dpFinSummary(day, day);   // profit follows Profit and Loss; revenue stays what the tills took
   var top = Object.keys(items).map(function(k){ return items[k]; }).filter(function(x){ return x.revenue > 0; }).sort(function(a,b){ return b.revenue - a.revenue; }).slice(0,5);
   var tills = State.tillSessions.filter(function(t){ return t.closedAt && todayKey(new Date(t.closedAt)) === day; });
   var openTills = State.tillSessions.filter(function(t){ return t.status === 'open'; });
   var variance = tills.reduce(function(a,t){ return a + (Number(t.variance)||0); }, 0);
-  return { day:day, count:sales.length, revenue:revenue, cost:cost, gross:revenue-cost, by:by, expenses:expTotal, net:revenue-cost-expTotal, top:top, tills:tills, openTills:openTills, variance:variance };
+  return { day:day, count:sales.length, revenue:revenue, cost:F.cost, gross:F.gross, by:by, expenses:F.expenses, spent:F.spent, net:F.net, vat:F.vat, takings:F.takings, invoiced:F.invoiced, wastage:F.wastage, cats:F.cats, top:top, tills:tills, openTills:openTills, variance:variance };
 }
 function btEodText(f){
   var d = new Date(f.day+'T12:00:00').toLocaleDateString(uiLocale(), { weekday:'long', day:'numeric', month:'long' });
   var owed = State.customers.reduce(function(a,c){ return a + (c.balance > 0 ? c.balance : 0); }, 0);
   return btShop()+' end of day, '+d+'\n' +
     'Sales: '+fmtMoney(f.revenue)+' ('+f.count+')\nCash: '+fmtMoney(f.by.cash)+'\nCard: '+fmtMoney(f.by.card)+'\nWallet: '+fmtMoney(f.by.wallet)+'\nCredit: '+fmtMoney(f.by.credit)+(f.by.voucher ? '\nVouchers: '+fmtMoney(f.by.voucher) : '')+'\n' +
-    'Profit on sales: '+fmtMoney(f.gross)+'\nExpenses: '+fmtMoney(f.expenses)+'\nProfit after expenses: '+fmtMoney(f.net)+'\n' +
+    (f.invoiced ? 'Invoices put on accounts: '+fmtMoney(f.invoiced)+'\n' : '') +
+    'Profit on sales'+(f.vat ? ' (without VAT)' : '')+': '+fmtMoney(f.gross)+'\nRunning costs: '+fmtMoney(f.expenses)+(Math.abs(f.spent - f.expenses) > 0.004 ? '\nAll expenses recorded: '+fmtMoney(f.spent) : '')+'\nProfit after expenses: '+fmtMoney(f.net)+'\n' +
     (f.tills.length ? 'Cash up variance: '+fmtMoney(f.variance)+'\n' : '') +
     (f.top.length ? 'Top sellers: '+f.top.slice(0,3).map(function(t){ return t.name+' ('+t.qty+')'; }).join(', ')+'\n' : '') +
     'Still owed by customers: '+fmtMoney(owed)+'\nStock needing attention: '+btStockAttention();
@@ -4891,13 +4892,14 @@ function openEodSheet(day0){
   var maxM = Math.max.apply(null, methods.map(function(m){ return m[1]; })) || 1;
   var html = '<div class="sheet-head"><h2>'+tr('End of day summary')+'</h2></div>' +
     '<div class="field"><label>'+tr('Date')+'</label><input id="eodDay" type="date" value="'+day+'"></div>' +
-    (f.count === 0 && f.expenses === 0 ? '<div class="empty"><div class="t">'+tr('Nothing was recorded on this day')+'</div></div>' :
+    (f.count === 0 && !f.spent && !f.takings && !f.cost && !f.expenses ? '<div class="empty"><div class="t">'+tr('Nothing was recorded on this day')+'</div></div>' :
       '<div class="banner" style="display:block;text-align:center;"><div style="font-size:12px;color:var(--text-muted);">'+tr('Total sales')+' · '+f.count+' '+tr(f.count===1?'sale':'sales')+'</div><div class="num" style="font-size:28px;font-weight:800;">'+fmtMoney(f.revenue)+'</div></div>' +
       '<div class="section-title">'+tr('How customers paid')+'</div>' + methods.map(function(m){ return btRow(tr(m[0]), fmtMoney(m[1]), m[1]/maxM*100); }).join('') +
       '<div class="section-title">'+tr('Profit')+'</div><div class="rowlist">' +
         '<div class="row"><div class="main"><div class="title">'+tr('Profit on sales')+'</div></div><div class="trail num">'+fmtMoney(f.gross)+'</div></div>' +
-        '<div class="row"><div class="main"><div class="title">'+tr('Expenses')+'</div></div><div class="trail num">'+fmtMoney(f.expenses)+'</div></div>' +
-        '<div class="row"><div class="main"><div class="title"><b>'+tr('Profit after expenses')+'</b></div></div><div class="trail num"><b style="color:'+(f.net<0?'var(--danger)':'var(--success)')+';">'+fmtMoney(f.net)+'</b></div></div></div>' +
+        '<div class="row"><div class="main"><div class="title">'+tr('Running costs')+'</div></div><div class="trail num">'+fmtMoney(f.expenses)+'</div></div>' +
+        '<div class="row"><div class="main"><div class="title"><b>'+tr('Profit after expenses')+'</b></div></div><div class="trail num"><b style="color:'+(f.net<0?'var(--danger)':'var(--success)')+';">'+fmtMoney(f.net)+'</b></div></div></div>' + dpPlNoteHtml(f) +
+      (f.invoiced || Math.abs(f.spent - f.expenses) > 0.004 ? '<div class="section-title">'+tr('Also on this day')+'</div><div class="rowlist">' + (f.invoiced ? '<div class="row"><div class="main"><div class="title">'+tr('Invoices put on accounts')+'</div></div><div class="trail num">'+fmtMoney(f.invoiced)+'</div></div>' : '') + (Math.abs(f.spent - f.expenses) > 0.004 ? '<div class="row"><div class="main"><div class="title">'+tr('All expenses recorded')+'</div></div><div class="trail num">'+fmtMoney(f.spent)+'</div></div>' : '') + '</div>' : '') +
       (f.tills.length ? '<div class="section-title">'+tr('Cash up')+'</div><div class="rowlist">'+f.tills.map(function(t){ return '<div class="row"><div class="main"><div class="title">'+esc(t.cashierName||tr('Cashier'))+'</div><div class="sub">'+tr('Counted')+' '+fmtMoney(t.countedCash||0)+'</div></div><div class="trail num" style="color:'+(Math.abs(t.variance||0)<0.01?'var(--success)':'var(--danger)')+';">'+(Math.abs(t.variance||0)<0.01?tr('Balanced'):fmtMoney(t.variance))+'</div></div>'; }).join('')+'</div>' : '') +
       (f.top.length ? '<div class="section-title">'+tr('Top sellers')+'</div>' + f.top.map(function(t){ return btRow(t.name+' ('+t.qty+')', fmtMoney(t.revenue), t.revenue/f.top[0].revenue*100); }).join('') : '')) +
     (day === todayKey() && f.openTills.length ? '<div class="banner" style="display:block;margin-top:8px;">'+ICONS.warn+' '+f.openTills.length+' '+tr(f.openTills.length===1?'till is still open. Close it and count the cash before you leave.':'tills are still open. Close them and count the cash before you leave.')+'</div>' : '') +
@@ -13573,22 +13575,23 @@ function computeReportFigures(start, end, opts){
 
   var salesIn = State.sales.filter(function(s){ var d=new Date(s.createdAt); return d>=start && d<end && inScope(s); });
   var expensesIn = State.expenses.filter(function(e){ var d=new Date(e.createdAt); return d>=start && d<end && inScope(e); });
-  var revenue = mSum(salesIn, function(x){ return x.total; });
-  var cogs = mSum(salesIn, function(x){ return x.cost || 0; });
-  var grossProfit = mRound2(revenue-cogs);
+  // the same rules as Profit and Loss: VAT left out, stock a cost when sold, wasted stock included (2026.10.553)
+  var F = dpFinSummary(todayKey(start), todayKey(new Date(end.getTime() - 43200000)), scope);
+  var revenue = F.revenue, cogs = F.cost, grossProfit = F.gross;
   var expByCat = {};
   expensesIn.forEach(function(e){ expByCat[e.category]=mRound2((expByCat[e.category]||0)+e.amount); });
-  var expensesTotal = mSum(expensesIn, function(e){ return e.amount; });
-  var netProfit = mRound2(grossProfit-expensesTotal);
+  var expensesTotal = F.expenses, netProfit = F.net;
   var totalOwed = State.customers.reduce(function(s,c){return s+(c.balance||0);},0);
 
   var byProduct = {};
-  salesIn.forEach(function(s){ (s.items||[]).forEach(function(it){
+  var pId = {}, pNm = {}; State.products.forEach(function(p){ pId[p.id] = p; pNm[String(p.name || '').trim().toLowerCase()] = p; });
+  var prodOf = function(it){ return pId[it.productId] || pNm[String(it.name || '').trim().toLowerCase()]; };
+  salesIn.forEach(function(s){ var lv = dpLineVat(s, prodOf); (s.items||[]).forEach(function(it, ix){
     var k = it.name;
     if(!byProduct[k]) byProduct[k] = {qty:0, revenue:0, cost:0};
-    byProduct[k].qty += it.qty; byProduct[k].revenue += it.lineTotal; byProduct[k].cost += (it.cost||0)*it.qty;
+    byProduct[k].qty += it.qty; byProduct[k].revenue += it.lineTotal - lv[ix]; byProduct[k].cost += (it.cost||0)*it.qty;
   }); });
-  var productRows = Object.keys(byProduct).map(function(k){ var p=byProduct[k]; return {name:k, qty:p.qty, revenue:p.revenue, profit:p.revenue-p.cost}; })
+  var productRows = Object.keys(byProduct).map(function(k){ var p=byProduct[k]; return {name:k, qty:p.qty, revenue:mRound2(p.revenue), profit:mRound2(p.revenue-p.cost)}; })
     .sort(function(a,b){ return b.revenue-a.revenue; });
 
   var totalStockValue = State.products.reduce(function(s,p){ return s+(p.costPrice||0)*(p.stockQty||0); }, 0);
@@ -13599,7 +13602,8 @@ function computeReportFigures(start, end, opts){
 
   var stT = stockTotals();
   var fig = {
-    revenue:revenue, cogs:cogs, grossProfit:grossProfit, expensesTotal:expensesTotal, netProfit:netProfit,
+    basis:2, revenue:revenue, cogs:cogs, grossProfit:grossProfit, expensesTotal:expensesTotal, netProfit:netProfit,
+    takings:F.takings, vatOnSales:F.vat, wasteCost:F.wastage, spent:F.spent, invoiced:F.invoiced,
     expenseRows:expenseRows, productRows:productRows, totalOwed:totalOwed, totalStockValue:totalStockValue, stockRows:stockRows,
     totalStockRetail:stT.retail, totalStockQty:stT.qty, stockCount:stT.items, stockOutCount:stT.out
   };
@@ -13617,19 +13621,17 @@ function computeReportFigures(start, end, opts){
   fig.refundCount = salesIn.length - fig.salesCount;
   var pay = { cash:0, card:0, wallet:0, credit:0 };
   salesIn.forEach(function(s){ var m = s.paymentMethod || 'cash'; salePayParts(s).forEach(function(q){ pay[q.method] = mRound2((pay[q.method]||0) + q.amount); }); var vA = saleVoucherAmt(s); if(vA && m !== 'voucher') pay.voucher = mRound2((pay.voucher||0) + vA); });
+  if(F.invoiced) pay.credit = mRound2(pay.credit + F.invoiced);   // invoices put on a customer's account
   fig.payments = pay;
   var taxP = taxPeriod(salesIn), rateNow = taxRateAt(todayKey());
-  fig.vat = { rate:rateNow.rate, version:rateNow.v, output: taxP.vat, input: taxInputVat(expensesIn), zero:taxP.zero, exempt:taxP.exempt, nonVat:taxP.non, registered:taxRegisteredOn(todayKey()) };
+  fig.vat = { rate:rateNow.rate, version:rateNow.v, output: F.vat, input: taxInputVat(expensesIn), zero:taxP.zero, exempt:taxP.exempt, nonVat:taxP.non, registered:taxRegisteredOn(todayKey()) };
   fig.vat.net = mRound2(fig.vat.output - fig.vat.input);
   fig.productsOmitted = Math.max(0, productRows.length - PRODUCT_CAP);
   fig.productRows = productRows.slice(0, PRODUCT_CAP);
   if(scope === 'all'){
     var wIn = State.wastage.filter(function(w){ var d=new Date(w.createdAt); return d>=start && d<end; });
     fig.wastageCount = wIn.length;
-    fig.wastageValue = wIn.reduce(function(s,w){
-      var p = State.products.find(function(x){ return x.id===w.productId; });
-      return s + (w.qty||0) * (p ? p.costPrice||0 : 0);
-    }, 0);
+    fig.wastageValue = F.wastage;
     var tIn = State.tillSessions.filter(function(t){ if(t.status!=='closed' || !t.closedAt) return false; var d=new Date(t.closedAt); return d>=start && d<end; });
     fig.tills = { closedCount:tIn.length,
       cashCounted: tIn.reduce(function(s,t){ return s + (Number(t.closingCash)||0); }, 0),
@@ -13643,6 +13645,15 @@ function computeReportFigures(start, end, opts){
     fig.totalOwed = null; fig.totalStockValue = null; fig.totalStockRetail = null; fig.stockRows = null;
   }
   return JSON.parse(JSON.stringify(fig));
+}
+
+/* the words for a report's figures. A copy saved before 2026.10.553 has no basis and keeps the words and figures it was saved with */
+function repSalesWord(f){ return f.basis && f.vatOnSales ? 'Sales, excluding VAT' : 'Sales revenue'; }
+function repNoteText(f){
+  if(f.basis){ var cats = {}; (f.expenseRows || []).forEach(function(r){ cats[r.category] = r.amount; }); return dpPlNoteText({ cats:cats, vat:f.vatOnSales, takings:f.takings, wastage:f.wasteCost }); }
+  var cat = (f.expenseRows || []).some(function(r){ return r.category === 'Stock purchase' || r.category === 'PAYE and deductions paid'; });
+  if(!((f.vat && f.vat.output) || cat || f.wastageValue)) return '';
+  return tr('This copy was saved before Pesa left VAT out of profit, so its profit can differ from Profit and Loss. The saved figures were not changed. For the new figures use Report for any dates.');
 }
 
 /** Draw the report PDF from a figures object. With no meta it is the live
@@ -13697,13 +13708,14 @@ function drawReportPdf(fig, monthLabel, meta){
   // summary: four key figures and the net result
   sect('Summary', 60);
   var kw = (W - 12) / 4;
-  kpi(m, kw, 'Sales revenue', fmtMoney(fig.revenue));
-  kpi(m + (kw+4), kw, 'Cost of goods sold', (fig.cogs ? MINUS : '') + fmtMoney(fig.cogs));
+  kpi(m, kw, repSalesWord(fig), fmtMoney(fig.revenue));
+  kpi(m + (kw+4), kw, fig.basis ? 'Cost of sales' : 'Cost of goods sold', (fig.cogs ? MINUS : '') + fmtMoney(fig.cogs));
   kpi(m + (kw+4)*2, kw, 'Gross profit', fmtMoney(fig.grossProfit));
-  kpi(m + (kw+4)*3, kw, 'Operating expenses', (fig.expensesTotal ? MINUS : '') + fmtMoney(fig.expensesTotal));
+  kpi(m + (kw+4)*3, kw, fig.basis ? 'Running costs' : 'Operating expenses', (fig.expensesTotal ? MINUS : '') + fmtMoney(fig.expensesTotal));
   y += 19 + 5;
   var netProfit = fig.netProfit;
   y += pdTotalBar(doc, pal, m, y, W, netProfit >= 0 ? 'Net profit' : 'Net loss', fmtMoney(Math.abs(netProfit)), 13) + 8;
+  var how = repNoteText(fig); if(how){ y -= 1; note(how); }
 
   if(fig.totalOwed != null){
     var asAt = arch ? tr('as at')+' '+fmtDateNice(gen) : tr('as of today');
@@ -13718,12 +13730,12 @@ function drawReportPdf(fig, monthLabel, meta){
     sect('Credit and stock', 40);
     kv(pos, 'Item', 'Value');
   } else if(arch){
-    note('Customer credit and stock are shop wide, so they appear only on the whole shop report.');
+    note(fig.basis ? 'Customer credit, stock, wastage and deductions held back from wages are shop wide, so they appear only on the whole shop report.' : 'Customer credit and stock are shop wide, so they appear only on the whole shop report.');
   }
 
   if(arch){
     sect('Sales and payment methods', 46);
-    kv([[tr('Number of sales'), String(fig.salesCount||0)], [tr('Average sale'), fmtMoney(fig.salesCount ? fig.revenue/fig.salesCount : 0)]], 'Measure', 'Value');
+    kv([[tr('Number of sales'), String(fig.salesCount||0)], [tr('Average sale'), fmtMoney(fig.salesCount ? (fig.basis ? fig.takings - fig.invoiced : fig.revenue)/fig.salesCount : 0)]], 'Measure', 'Value');
     var pay = fig.payments || {};
     var payNames = { cash:'Cash', card:'Card', wallet:'Mobile wallet', credit:'Credit' };
     var payKeys = Object.keys(pay);
@@ -13731,7 +13743,7 @@ function drawReportPdf(fig, monthLabel, meta){
       need(12 + payKeys.length*7.6);
       y = pdfTable(doc, { x:m, y:y, width:W,
         columns:[{label:'Payment method', width:W-70},{label:'Amount', width:40, align:'right'},{label:'Share', width:30, align:'right'}],
-        rows: payKeys.map(function(k){ return [tr(payNames[k]||k), fmtMoney(pay[k]), (fig.revenue ? Math.round(pay[k]/fig.revenue*1000)/10 : 0)+'%']; })
+        rows: payKeys.map(function(k){ return [tr(payNames[k]||k), fmtMoney(pay[k]), ((fig.basis ? fig.takings : fig.revenue) ? Math.round(pay[k]/(fig.basis ? fig.takings : fig.revenue)*1000)/10 : 0)+'%']; })
       });
       y += 8;
     }
@@ -13766,7 +13778,7 @@ function drawReportPdf(fig, monthLabel, meta){
   }
 
   if(fig.productRows.length){
-    sect('Product performance', 40);
+    sect(fig.basis && fig.vatOnSales ? 'Product performance, excluding VAT' : 'Product performance', 40);
     y = pdfTable(doc, { x:m, y:y, width:W,
       columns:[{label:'Product', width:W-90},{label:'Qty sold', width:30, align:'right'},{label:'Revenue', width:30, align:'right'},{label:'Profit', width:30, align:'right'}],
       rows: fig.productRows.map(function(p){ return [p.name, String(p.qty), fmtMoney(p.revenue), fmtMoney(p.profit)]; })
@@ -13886,11 +13898,12 @@ function openCustomReportSheet(){
     if(e){ pv.innerHTML = ''; return; }
     var f = customReportFigures(v.from, v.to, v.scope);
     pv.innerHTML = '<div class="rowlist">' +
-      '<div class="row"><div class="main"><div class="title">'+tr('Sales')+'</div><div class="sub">'+f.salesCount+' '+tr('sales')+'</div></div><div class="trail num">'+fmtMoney(f.revenue)+'</div></div>' +
-      '<div class="row"><div class="main"><div class="title">'+tr('Expenses')+'</div></div><div class="trail num">'+fmtMoney(f.expensesTotal)+'</div></div>' +
+      '<div class="row"><div class="main"><div class="title">'+tr(f.vatOnSales ? 'Sales, excluding VAT' : 'Sales')+'</div><div class="sub">'+f.salesCount+' '+tr('sales')+'</div></div><div class="trail num">'+fmtMoney(f.revenue)+'</div></div>' +
+      '<div class="row"><div class="main"><div class="title">'+tr('Cost of sales')+'</div></div><div class="trail num">'+fmtMoney(f.cogs)+'</div></div>' +
+      '<div class="row"><div class="main"><div class="title">'+tr('Running costs')+'</div></div><div class="trail num">'+fmtMoney(f.expensesTotal)+'</div></div>' +
       '<div class="row"><div class="main"><div class="title">'+tr('Profit after expenses')+'</div></div><div class="trail num"><b>'+fmtMoney(f.netProfit)+'</b></div></div>' +
-      (f.vat ? '<div class="row"><div class="main"><div class="title">'+tr('Net VAT')+' ('+f.vat.rate+'%)</div></div><div class="trail num">'+fmtMoney(f.vat.net)+'</div></div>' : '') + '</div>' +
-      (f.salesCount === 0 && f.expensesTotal === 0 ? '<div class="banner" style="display:block;margin-top:8px;">'+tr('Nothing was recorded on those dates.')+'</div>' : '');
+      (f.vat ? '<div class="row"><div class="main"><div class="title">'+tr('Net VAT')+' ('+f.vat.rate+'%)</div></div><div class="trail num">'+fmtMoney(f.vat.net)+'</div></div>' : '') + '</div>' + dpPlNoteHtml({ cats:(f.expenseRows || []).reduce(function(o, r){ o[r.category] = r.amount; return o; }, {}), vat:f.vatOnSales, takings:f.takings, wastage:f.wasteCost }) +
+      (f.salesCount === 0 && !f.spent && !f.takings && !f.expensesTotal ? '<div class="banner" style="display:block;margin-top:8px;">'+tr('Nothing was recorded on those dates.')+'</div>' : '');
   }
   ov.querySelectorAll('[data-rp]').forEach(function(b){ b.addEventListener('click', function(){ var r = reportPresetRange(b.getAttribute('data-rp')); ov.querySelector('#crFrom').value = r.from; ov.querySelector('#crTo').value = r.to; paint(); }); });
   ov.querySelector('#crFrom').addEventListener('change', paint); ov.querySelector('#crTo').addEventListener('change', paint);
@@ -14108,9 +14121,10 @@ function reportCsv(rec){
   add('Generated', rec.generatedAt); add('Generated by', rec.generatedBy || '');
   add('Amounts in', 'N$'); add();
   add('Summary', 'Amount');
-  add('Sales revenue', m(f.revenue)); add('Number of sales', f.salesCount||0);
-  add('Cost of goods sold', m(f.cogs)); add('Gross profit', m(f.grossProfit));
-  add('Operating expenses', m(f.expensesTotal)); add('Net profit (loss)', m(f.netProfit));
+  add(repSalesWord(f), m(f.revenue)); if(f.basis){ add('Sales with VAT', m(f.takings)); add('VAT on sales', m(f.vatOnSales)); } add('Number of sales', f.salesCount||0);
+  add(f.basis ? 'Cost of sales' : 'Cost of goods sold', m(f.cogs)); add('Gross profit', m(f.grossProfit));
+  add(f.basis ? 'Running costs' : 'Operating expenses', m(f.expensesTotal)); add('Net profit (loss)', m(f.netProfit));
+  var how = repNoteText(f); if(how) add('Note', how);
   if(f.totalOwed != null){ add('Outstanding customer credit when filed', m(f.totalOwed)); add('Stock on hand at cost when filed', m(f.totalStockValue)); if(f.totalStockRetail != null){ add('Stock on hand at selling price when filed', m(f.totalStockRetail)); add('Units on hand when filed', String(f.totalStockQty||0)); } }
   add();
   add('Payment method', 'Amount');
@@ -14123,7 +14137,7 @@ function reportCsv(rec){
   add('Expense category', 'Amount');
   (f.expenseRows||[]).forEach(function(r){ add(r.category, m(r.amount)); });
   add();
-  add('Product', 'Quantity sold', 'Revenue', 'Profit');
+  add('Product', 'Quantity sold', f.basis && f.vatOnSales ? 'Revenue, excluding VAT' : 'Revenue', 'Profit');
   (f.productRows||[]).forEach(function(p){ add(p.name, p.qty, m(p.revenue), m(p.profit)); });
   if(f.productsOmitted) add('(' + f.productsOmitted + ' smaller products not listed)');
   return '﻿' + rows.join('\r\n') + '\r\n';
@@ -14145,14 +14159,15 @@ function reportSendCtx(rec){
     emailBody: function(name, hasPdf){
       var lines = ['Dear ' + (name || 'Sir/Madam') + ',', ''];
       lines.push((hasPdf ? 'Please find attached' : 'Here is') + ' the monthly report for ' + title + ' from ' + me.name + '.', '');
-      lines.push('Sales: ' + fmtMoney(f.revenue || 0), 'Expenses: ' + fmtMoney(f.expensesTotal || 0), net, '');
+      lines.push('Sales' + (f.basis && f.vatOnSales ? ' (without VAT)' : '') + ': ' + fmtMoney(f.revenue || 0)); if(f.basis) lines.push('Cost of sales: ' + fmtMoney(f.cogs || 0));
+      lines.push((f.basis ? 'Running costs: ' : 'Expenses: ') + fmtMoney(f.expensesTotal || 0), net, '');
       if(hasPdf) lines.push('The report is attached as a PDF (' + reportFilename(rec, 'pdf') + ').', '');
       lines.push(contactLine ? 'If you have any questions, please contact us on ' + contactLine + '.' : 'If you have any questions, simply reply to this message.', '');
       lines.push('Kind regards,', me.name);
       return lines.join('\n');
     },
     shortText: function(name){
-      return 'Hello' + (name ? ' ' + name : '') + ', monthly report for ' + title + ' from ' + me.name + '. Sales ' + fmtMoney(f.revenue || 0) + ', expenses ' + fmtMoney(f.expensesTotal || 0) + ', ' + net.toLowerCase() + '.' + (contactLine ? ' Questions? ' + contactLine : '');
+      return 'Hello' + (name ? ' ' + name : '') + ', monthly report for ' + title + ' from ' + me.name + '. Sales ' + (f.basis && f.vatOnSales ? 'without VAT ' : '') + fmtMoney(f.revenue || 0) + (f.basis ? ', cost of sales ' + fmtMoney(f.cogs || 0) + ', running costs ' : ', expenses ') + fmtMoney(f.expensesTotal || 0) + ', ' + net.charAt(0).toLowerCase() + net.slice(1) + '.' + (contactLine ? ' Questions? ' + contactLine : '');
     },
     buildFile: async function(){
       var doc = await reportRecordPdf(rec);
@@ -14219,8 +14234,8 @@ function repRowHtml(r){
     '<div class="inv-top" data-rep-act="view" role="button" tabindex="0">' +
       '<div class="main"><div class="title"><span>'+esc(r.label)+'</span><span class="chip inv-type">'+esc(r.interim ? tr('Interim') : tr('Final'))+'</span></div>' +
       '<div class="sub">'+esc(reportScopeLabel(r)+' · '+tr('Generated')+' '+fmtDateNice(r.generatedAt))+'</div>' +
-      '<div class="sub rep-figs">'+esc(tr('Expenses')+' '+fmtMoney(fig.expensesTotal||0))+' · '+repProfitHtml(fig)+'</div></div>' +
-      '<div class="rep-sales"><div class="amt num">'+esc(fmtMoney(fig.revenue||0))+'</div><div class="rep-cap">'+esc(tr('Sales'))+'</div></div>' +
+      '<div class="sub rep-figs">'+esc(tr(fig.basis ? 'Running costs' : 'Expenses')+' '+fmtMoney(fig.expensesTotal||0))+' · '+repProfitHtml(fig)+'</div></div>' +
+      '<div class="rep-sales"><div class="amt num">'+esc(fmtMoney(fig.revenue||0))+'</div><div class="rep-cap">'+esc(tr(fig.basis && fig.vatOnSales ? 'Sales, excluding VAT' : 'Sales'))+'</div></div>' +
     '</div>' +
     '<div class="inv-actions">' +
       '<button type="button" data-rep-act="share">'+INV_ICO.share+'<span>'+tr('Share')+'</span></button>' +
@@ -14415,11 +14430,11 @@ function openReportDetailSheet(rec){
     '</div>' +
     (rec.interim ? '<div class="banner">'+tr('Figures so far. The final report is filed automatically after the month ends.')+'</div>' : '') +
     '<div class="tillcard">' +
-      row(tr('Sales revenue'), fmtMoney(f.revenue||0)) + row(tr('Number of sales'), String(f.salesCount||0)) +
-      row(tr('Cost of goods sold'), fmtMoney(f.cogs||0)) + row(tr('Gross profit'), fmtMoney(f.grossProfit||0)) +
-      row(tr('Operating expenses'), fmtMoney(f.expensesTotal||0)) +
+      row(tr(repSalesWord(f)), fmtMoney(f.revenue||0)) + row(tr('Number of sales'), String(f.salesCount||0)) +
+      row(tr(f.basis ? 'Cost of sales' : 'Cost of goods sold'), fmtMoney(f.cogs||0)) + row(tr('Gross profit'), fmtMoney(f.grossProfit||0)) +
+      row(tr(f.basis ? 'Running costs' : 'Operating expenses'), fmtMoney(f.expensesTotal||0)) +
       row(net >= 0 ? tr('Net profit') : tr('Net loss'), fmtMoney(Math.abs(net)), 'grand') +
-    '</div>' +
+    '</div>' + (repNoteText(f) ? '<div class="fx-pnote" style="font-size:12px;line-height:1.5;margin:0 2px 12px;opacity:.9;">' + esc(repNoteText(f)) + '</div>' : '') +
     '<div class="section-title" style="margin-top:0;">'+tr('Payment methods')+'</div><div class="tillcard">' +
       Object.keys(f.payments||{}).map(function(k){ return row(pn[k]||k, fmtMoney(f.payments[k])); }).join('') + '</div>' +
     (f.vat ? '<div class="section-title" style="margin-top:0;">'+tr('VAT (working figures)')+'</div><div class="tillcard">' +
@@ -22239,7 +22254,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.552';
+var APP_VERSION = '2026.10.553';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22557,6 +22572,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.553', items:[
+    'End of day, the monthly report, the report for any dates and the dashboard report now give the same profit as Profit and Loss: VAT is left out, stock you buy counts as a cost when it is sold, and wasted stock is included. Profit by product in the reports leaves VAT out too.',
+    'Total sales on End of day is still what your tills took, with VAT, so it matches your cash up. Monthly reports you already saved keep their figures and say so.'
+  ]},
   { v:'2026.10.552', items:[
     'Finance dashboard: the profit is now the same as in Profit and Loss. VAT is no longer counted as income, stock you buy counts as a cost when it is sold, PAYE you pay over is not counted twice, and wasted stock is included. The graphs by quarter and Blaze use the same figures.',
     'A line under the tiles shows the sales with VAT, the VAT in them and the stock you bought, so you can see where each figure comes from. Expenses by category still shows everything you spent.'
@@ -30056,7 +30075,7 @@ function docEndDayRequest(raw){
   /* the same figures as the End of day page, so refunds and voids are always taken off */
   var fig = btEodFigures(todayKey()), pay = fig.by, tot = mRound2(fig.revenue), prof = mRound2(fig.gross), td = dgSales(dgDay(0), dgDay(1)).filter(function(s){ return !s.refundOf; });
   var ex = (State.expenses || []).filter(function(e){ return String(e.createdAt || '').slice(0, 10) === todayKey(); }), et = ex.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0);
-  var lines = ['Sales today: ' + td.length + ', ' + dgMoney(tot) + '. Gross profit: ' + dgMoney(prof) + '.'];
+  var lines = ['Sales today: ' + td.length + ', ' + dgMoney(tot) + '. Gross profit' + (fig.vat ? ' without VAT' : '') + ': ' + dgMoney(prof) + '.'];
   var pk = Object.keys(pay).filter(function(k){ return pay[k] > 0; }); if(pk.length) lines.push('By payment: ' + pk.map(function(k){ return k + ' ' + dgMoney(pay[k]); }).join(', ') + '.');
   lines.push('Expenses recorded today: ' + dgMoney(et) + '.');
   try{ if(State.till && State.till.current) lines.push('Your till is still open. Count the cash and close it on the Till page.'); }catch(e){}
@@ -33809,41 +33828,57 @@ function dpPlOf(rec, make){
   r.total = r.rev + r.vat; DP_PL.of.set(rec, r); return r;
 }
 /* one entry for each record that changes profit between two days: { k:day, r:its amounts } */
-function dpPlEntries(from, to){
+function dpPlEntries(from, to, scope){   // scope: one branch only; wastage and pay runs are kept for the whole shop
+  var one = scope && scope !== 'all', mine = function(x){ return !one || x.branchId === scope; };
   var ctx = { dateKey:acctDK }, out = [], byId = null, byName = {}, inR = function(k){ return k >= from && k <= to; };
   var cat = function(it){
     if(!byId){ byId = {}; (State.products || []).forEach(function(p){ if(p.isMock) return; byId[p.id] = p; byName[String(p.name || '').trim().toLowerCase()] = p; }); }
     var p = (it.productId && byId[it.productId]) || byName[String(it.name || '').trim().toLowerCase()]; return (p && p.taxCategory) || 'STANDARD';
   };
-  btSalesBetween(from, to).forEach(function(s){ out.push({ k:acctDK(s.createdAt), r:dpPlOf(s, function(){
+  btSalesBetween(from, to).filter(mine).forEach(function(s){ out.push({ k:acctDK(s.createdAt), r:dpPlOf(s, function(){
     return acctSaleJournal(Object.assign({}, s, { items:(s.items || []).map(function(it){ return Object.assign({}, it, { taxCategory:it.taxCategory || cat(it) }); }) }), ctx); }) }); });
-  btExpensesBetween(from, to).forEach(function(e){ out.push({ k:acctDK(e.createdAt), r:dpPlOf(e, function(){ return acctExpenseJournal(e, ctx); }) }); });
-  (State.wastage || []).forEach(function(w){ var k = acctDK(w.createdAt); if(k && inR(k)) out.push({ k:k, r:dpPlOf(w, function(){ var p = (State.products || []).find(function(x){ return x.id === w.productId; }); return acctWasteJournal(w, p ? Number(p.costPrice) || 0 : 0, ctx); }) }); });
+  btExpensesBetween(from, to).filter(mine).forEach(function(e){ out.push({ k:acctDK(e.createdAt), r:dpPlOf(e, function(){ return acctExpenseJournal(e, ctx); }) }); });
+  if(!one) (State.wastage || []).forEach(function(w){ var k = acctDK(w.createdAt); if(k && inR(k)) out.push({ k:k, r:dpPlOf(w, function(){ var p = (State.products || []).find(function(x){ return x.id === w.productId; }); return acctWasteJournal(w, p ? Number(p.costPrice) || 0 : 0, ctx); }) }); });
   // invoices put on a customer's account are sales too; the invoice keeps the day it was put there
-  (State.invoices || []).forEach(function(i){ var k = i && i.onAccountAt ? acctDK(i.onAccountAt) : ''; if(!k || !inR(k)) return; out.push({ k:k, inv:true, r:dpPlOf(i, function(){ var t = autoInvTax(i); return acctInvAccountJournal({ id:i.id, amount:i.onAccountAmount || t.amount, tax:t.tax, createdAt:i.onAccountAt }, ctx); }) }); });
-  (State.payRuns || []).forEach(function(r){ if(!r || r.status !== 'paid' || r.booksDed !== true) return; var j = acctPayDedJournal(r, ctx); if(j && inR(j.date)) out.push({ k:j.date, r:dpPlOf(r, function(){ return j; }) }); });
+  (State.invoices || []).forEach(function(i){ var k = i && i.onAccountAt ? acctDK(i.onAccountAt) : ''; if(!k || !inR(k) || !mine(i)) return; out.push({ k:k, inv:true, r:dpPlOf(i, function(){ var t = autoInvTax(i); return acctInvAccountJournal({ id:i.id, amount:i.onAccountAmount || t.amount, tax:t.tax, createdAt:i.onAccountAt }, ctx); }) }); });
+  if(!one) (State.payRuns || []).forEach(function(r){ if(!r || r.status !== 'paid' || r.booksDed !== true) return; var j = acctPayDedJournal(r, ctx); if(j && inR(j.date)) out.push({ k:j.date, r:dpPlOf(r, function(){ return j; }) }); });
   return out;
 }
-/* the line under the tiles that says how profit is worked out */
-function dpPlNoteHtml(f){
+/* the VAT inside each line of a sale, in dollars. A discount line carries the rest, so the lines add up to the VAT of the sale */
+function dpLineVat(s, prodOf){
+  var its = s.items || [], sg = Number(s.total) < 0 ? -1 : 1, dk = acctDK(s.createdAt), snap = s.tax && s.tax.v != null ? s.tax : null;
+  if(snap ? !snap.registered : !taxRegisteredOn(dk)) return its.map(function(){ return 0; });
+  var bp = snap ? Math.round(Number(snap.rate) * 100) : taxRateAt(dk).bp, tot = snap ? Number(snap.vat) || 0 : dpPlEntriesOf(s).vat / 100, sum = 0, off = 0;
+  var out = its.map(function(it){
+    var g = Number(it.lineTotal) || 0, c = it.taxCategory || (prodOf(it) || {}).taxCategory || 'STANDARD';
+    if(g * sg < 0){ off += g; return null; }
+    var v = c === 'STANDARD' ? g * bp / (10000 + bp) : 0; sum += v; return v;
+  });
+  return out.map(function(v, i){ return v == null ? (off ? (tot - sum) * (Number(its[i].lineTotal) || 0) / off : 0) : v; });
+}
+function dpPlEntriesOf(s){ var k = acctDK(s.createdAt), e = dpPlEntries(k, k).filter(function(x){ return x.r === DP_PL.of.get(s); })[0]; return e ? e.r : { vat:0 }; }
+/* the words that say how profit is worked out: under the tiles, on End of day and in the reports */
+function dpPlNoteText(f){
   var stock = Number(f.cats['Stock purchase']) || 0, t = [];
   if(f.vat) t.push(tr('Sales with VAT') + ': ' + fmtMoney(f.takings) + '. ' + tr('VAT in it, which is not your money') + ': ' + fmtMoney(f.vat) + '.');
   if(stock) t.push(tr('Stock you bought') + ': ' + fmtMoney(stock) + '. ' + tr('It counts as a cost when it is sold, not when it is bought.'));
   if(f.wastage) t.push(tr('Cost of sales includes stock lost or wasted') + ': ' + fmtMoney(f.wastage) + '.');
   t.push(tr('Profit is worked out the same way as in Profit and Loss.'));
-  return '<div class="fx-pnote" style="font-size:12px;line-height:1.5;margin:0 2px 12px;opacity:.9;">' + esc(t.join(' ')) + '</div>';
+  return t.join(' ');
 }
-function dpFinSummary(from, to){
-  var sales = btSalesBetween(from, to), exps = btExpensesBetween(from, to), by = { cash:0, card:0, wallet:0, credit:0 }, c = { total:0, rev:0, vat:0, cogs:0, waste:0, run:0 };
+function dpPlNoteHtml(f){ return '<div class="fx-pnote" style="font-size:12px;line-height:1.5;margin:0 2px 12px;opacity:.9;">' + esc(dpPlNoteText(f)) + '</div>'; }
+function dpFinSummary(from, to, scope){
+  var mine = function(x){ return !scope || scope === 'all' || x.branchId === scope; }, sales = btSalesBetween(from, to).filter(mine), exps = btExpensesBetween(from, to).filter(mine), by = { cash:0, card:0, wallet:0, credit:0 }, c = { total:0, rev:0, vat:0, cogs:0, waste:0, run:0 };
+  var inv = 0;
   sales.forEach(function(s){ salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'cash'] += q.amount; }); });
-  dpPlEntries(from, to).forEach(function(x){ for(var k in c) c[k] += x.r[k]; if(x.inv) by.credit += x.r.total / 100; });
+  dpPlEntries(from, to, scope).forEach(function(x){ for(var k in c) c[k] += x.r[k]; if(x.inv){ by.credit += x.r.total / 100; inv += x.r.total / 100; } });
   var rev = c.rev / 100, cost = (c.cogs + c.waste) / 100, run = c.run / 100, net = (c.rev - c.cogs - c.waste - c.run) / 100;
   var expTotal = exps.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0), cats = {}, wages = 0;
   exps.forEach(function(e){ var c = e.category || 'Other'; cats[c] = (cats[c] || 0) + (Number(e.amount) || 0); if(c === 'Wages') wages += Number(e.amount) || 0; });
   var recv = (State.customers || []).reduce(function(a, c){ return a + Math.max(0, Number(c.balance) || 0); }, 0), pay = 0;
   try{ (State.suppliers || []).forEach(function(s){ var o = rcSupplierData(s.id).owed; if(o > 0) pay += o; }); }catch(e){}
   // revenue leaves VAT out; takings is what customers paid. expenses are the running costs; spent is every expense recorded, stock purchases too
-  return { from:from, to:to, salesCount:sales.length, takings:dpNum(c.total / 100), vat:dpNum(c.vat / 100), revenue:dpNum(rev), cost:dpNum(cost), wastage:dpNum(c.waste / 100), gross:dpNum(rev - cost), expenses:dpNum(run), spent:dpNum(expTotal), net:dpNum(net),
+  return { from:from, to:to, salesCount:sales.length, takings:dpNum(c.total / 100), invoiced:dpNum(inv), vat:dpNum(c.vat / 100), revenue:dpNum(rev), cost:dpNum(cost), wastage:dpNum(c.waste / 100), gross:dpNum(rev - cost), expenses:dpNum(run), spent:dpNum(expTotal), net:dpNum(net),
     margin:rev ? Math.round(net * 1000 / rev) / 10 : 0, avgSale:sales.length ? dpNum(c.total / 100 / sales.length) : 0, by:by, cats:cats, wages:dpNum(wages), receivables:dpNum(recv), payables:dpNum(pay) };
 }
 function dpCategories(extra){

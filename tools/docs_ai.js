@@ -830,7 +830,7 @@ function docEndDayRequest(raw){
   /* the same figures as the End of day page, so refunds and voids are always taken off */
   var fig = btEodFigures(todayKey()), pay = fig.by, tot = mRound2(fig.revenue), prof = mRound2(fig.gross), td = dgSales(dgDay(0), dgDay(1)).filter(function(s){ return !s.refundOf; });
   var ex = (State.expenses || []).filter(function(e){ return String(e.createdAt || '').slice(0, 10) === todayKey(); }), et = ex.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0);
-  var lines = ['Sales today: ' + td.length + ', ' + dgMoney(tot) + '. Gross profit: ' + dgMoney(prof) + '.'];
+  var lines = ['Sales today: ' + td.length + ', ' + dgMoney(tot) + '. Gross profit' + (fig.vat ? ' without VAT' : '') + ': ' + dgMoney(prof) + '.'];
   var pk = Object.keys(pay).filter(function(k){ return pay[k] > 0; }); if(pk.length) lines.push('By payment: ' + pk.map(function(k){ return k + ' ' + dgMoney(pay[k]); }).join(', ') + '.');
   lines.push('Expenses recorded today: ' + dgMoney(et) + '.');
   try{ if(State.till && State.till.current) lines.push('Your till is still open. Count the cash and close it on the Till page.'); }catch(e){}

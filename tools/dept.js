@@ -90,41 +90,57 @@ function dpPlOf(rec, make){
   r.total = r.rev + r.vat; DP_PL.of.set(rec, r); return r;
 }
 /* one entry for each record that changes profit between two days: { k:day, r:its amounts } */
-function dpPlEntries(from, to){
+function dpPlEntries(from, to, scope){   // scope: one branch only; wastage and pay runs are kept for the whole shop
+  var one = scope && scope !== 'all', mine = function(x){ return !one || x.branchId === scope; };
   var ctx = { dateKey:acctDK }, out = [], byId = null, byName = {}, inR = function(k){ return k >= from && k <= to; };
   var cat = function(it){
     if(!byId){ byId = {}; (State.products || []).forEach(function(p){ if(p.isMock) return; byId[p.id] = p; byName[String(p.name || '').trim().toLowerCase()] = p; }); }
     var p = (it.productId && byId[it.productId]) || byName[String(it.name || '').trim().toLowerCase()]; return (p && p.taxCategory) || 'STANDARD';
   };
-  btSalesBetween(from, to).forEach(function(s){ out.push({ k:acctDK(s.createdAt), r:dpPlOf(s, function(){
+  btSalesBetween(from, to).filter(mine).forEach(function(s){ out.push({ k:acctDK(s.createdAt), r:dpPlOf(s, function(){
     return acctSaleJournal(Object.assign({}, s, { items:(s.items || []).map(function(it){ return Object.assign({}, it, { taxCategory:it.taxCategory || cat(it) }); }) }), ctx); }) }); });
-  btExpensesBetween(from, to).forEach(function(e){ out.push({ k:acctDK(e.createdAt), r:dpPlOf(e, function(){ return acctExpenseJournal(e, ctx); }) }); });
-  (State.wastage || []).forEach(function(w){ var k = acctDK(w.createdAt); if(k && inR(k)) out.push({ k:k, r:dpPlOf(w, function(){ var p = (State.products || []).find(function(x){ return x.id === w.productId; }); return acctWasteJournal(w, p ? Number(p.costPrice) || 0 : 0, ctx); }) }); });
+  btExpensesBetween(from, to).filter(mine).forEach(function(e){ out.push({ k:acctDK(e.createdAt), r:dpPlOf(e, function(){ return acctExpenseJournal(e, ctx); }) }); });
+  if(!one) (State.wastage || []).forEach(function(w){ var k = acctDK(w.createdAt); if(k && inR(k)) out.push({ k:k, r:dpPlOf(w, function(){ var p = (State.products || []).find(function(x){ return x.id === w.productId; }); return acctWasteJournal(w, p ? Number(p.costPrice) || 0 : 0, ctx); }) }); });
   // invoices put on a customer's account are sales too; the invoice keeps the day it was put there
-  (State.invoices || []).forEach(function(i){ var k = i && i.onAccountAt ? acctDK(i.onAccountAt) : ''; if(!k || !inR(k)) return; out.push({ k:k, inv:true, r:dpPlOf(i, function(){ var t = autoInvTax(i); return acctInvAccountJournal({ id:i.id, amount:i.onAccountAmount || t.amount, tax:t.tax, createdAt:i.onAccountAt }, ctx); }) }); });
-  (State.payRuns || []).forEach(function(r){ if(!r || r.status !== 'paid' || r.booksDed !== true) return; var j = acctPayDedJournal(r, ctx); if(j && inR(j.date)) out.push({ k:j.date, r:dpPlOf(r, function(){ return j; }) }); });
+  (State.invoices || []).forEach(function(i){ var k = i && i.onAccountAt ? acctDK(i.onAccountAt) : ''; if(!k || !inR(k) || !mine(i)) return; out.push({ k:k, inv:true, r:dpPlOf(i, function(){ var t = autoInvTax(i); return acctInvAccountJournal({ id:i.id, amount:i.onAccountAmount || t.amount, tax:t.tax, createdAt:i.onAccountAt }, ctx); }) }); });
+  if(!one) (State.payRuns || []).forEach(function(r){ if(!r || r.status !== 'paid' || r.booksDed !== true) return; var j = acctPayDedJournal(r, ctx); if(j && inR(j.date)) out.push({ k:j.date, r:dpPlOf(r, function(){ return j; }) }); });
   return out;
 }
-/* the line under the tiles that says how profit is worked out */
-function dpPlNoteHtml(f){
+/* the VAT inside each line of a sale, in dollars. A discount line carries the rest, so the lines add up to the VAT of the sale */
+function dpLineVat(s, prodOf){
+  var its = s.items || [], sg = Number(s.total) < 0 ? -1 : 1, dk = acctDK(s.createdAt), snap = s.tax && s.tax.v != null ? s.tax : null;
+  if(snap ? !snap.registered : !taxRegisteredOn(dk)) return its.map(function(){ return 0; });
+  var bp = snap ? Math.round(Number(snap.rate) * 100) : taxRateAt(dk).bp, tot = snap ? Number(snap.vat) || 0 : dpPlEntriesOf(s).vat / 100, sum = 0, off = 0;
+  var out = its.map(function(it){
+    var g = Number(it.lineTotal) || 0, c = it.taxCategory || (prodOf(it) || {}).taxCategory || 'STANDARD';
+    if(g * sg < 0){ off += g; return null; }
+    var v = c === 'STANDARD' ? g * bp / (10000 + bp) : 0; sum += v; return v;
+  });
+  return out.map(function(v, i){ return v == null ? (off ? (tot - sum) * (Number(its[i].lineTotal) || 0) / off : 0) : v; });
+}
+function dpPlEntriesOf(s){ var k = acctDK(s.createdAt), e = dpPlEntries(k, k).filter(function(x){ return x.r === DP_PL.of.get(s); })[0]; return e ? e.r : { vat:0 }; }
+/* the words that say how profit is worked out: under the tiles, on End of day and in the reports */
+function dpPlNoteText(f){
   var stock = Number(f.cats['Stock purchase']) || 0, t = [];
   if(f.vat) t.push(tr('Sales with VAT') + ': ' + fmtMoney(f.takings) + '. ' + tr('VAT in it, which is not your money') + ': ' + fmtMoney(f.vat) + '.');
   if(stock) t.push(tr('Stock you bought') + ': ' + fmtMoney(stock) + '. ' + tr('It counts as a cost when it is sold, not when it is bought.'));
   if(f.wastage) t.push(tr('Cost of sales includes stock lost or wasted') + ': ' + fmtMoney(f.wastage) + '.');
   t.push(tr('Profit is worked out the same way as in Profit and Loss.'));
-  return '<div class="fx-pnote" style="font-size:12px;line-height:1.5;margin:0 2px 12px;opacity:.9;">' + esc(t.join(' ')) + '</div>';
+  return t.join(' ');
 }
-function dpFinSummary(from, to){
-  var sales = btSalesBetween(from, to), exps = btExpensesBetween(from, to), by = { cash:0, card:0, wallet:0, credit:0 }, c = { total:0, rev:0, vat:0, cogs:0, waste:0, run:0 };
+function dpPlNoteHtml(f){ return '<div class="fx-pnote" style="font-size:12px;line-height:1.5;margin:0 2px 12px;opacity:.9;">' + esc(dpPlNoteText(f)) + '</div>'; }
+function dpFinSummary(from, to, scope){
+  var mine = function(x){ return !scope || scope === 'all' || x.branchId === scope; }, sales = btSalesBetween(from, to).filter(mine), exps = btExpensesBetween(from, to).filter(mine), by = { cash:0, card:0, wallet:0, credit:0 }, c = { total:0, rev:0, vat:0, cogs:0, waste:0, run:0 };
+  var inv = 0;
   sales.forEach(function(s){ salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'cash'] += q.amount; }); });
-  dpPlEntries(from, to).forEach(function(x){ for(var k in c) c[k] += x.r[k]; if(x.inv) by.credit += x.r.total / 100; });
+  dpPlEntries(from, to, scope).forEach(function(x){ for(var k in c) c[k] += x.r[k]; if(x.inv){ by.credit += x.r.total / 100; inv += x.r.total / 100; } });
   var rev = c.rev / 100, cost = (c.cogs + c.waste) / 100, run = c.run / 100, net = (c.rev - c.cogs - c.waste - c.run) / 100;
   var expTotal = exps.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0), cats = {}, wages = 0;
   exps.forEach(function(e){ var c = e.category || 'Other'; cats[c] = (cats[c] || 0) + (Number(e.amount) || 0); if(c === 'Wages') wages += Number(e.amount) || 0; });
   var recv = (State.customers || []).reduce(function(a, c){ return a + Math.max(0, Number(c.balance) || 0); }, 0), pay = 0;
   try{ (State.suppliers || []).forEach(function(s){ var o = rcSupplierData(s.id).owed; if(o > 0) pay += o; }); }catch(e){}
   // revenue leaves VAT out; takings is what customers paid. expenses are the running costs; spent is every expense recorded, stock purchases too
-  return { from:from, to:to, salesCount:sales.length, takings:dpNum(c.total / 100), vat:dpNum(c.vat / 100), revenue:dpNum(rev), cost:dpNum(cost), wastage:dpNum(c.waste / 100), gross:dpNum(rev - cost), expenses:dpNum(run), spent:dpNum(expTotal), net:dpNum(net),
+  return { from:from, to:to, salesCount:sales.length, takings:dpNum(c.total / 100), invoiced:dpNum(inv), vat:dpNum(c.vat / 100), revenue:dpNum(rev), cost:dpNum(cost), wastage:dpNum(c.waste / 100), gross:dpNum(rev - cost), expenses:dpNum(run), spent:dpNum(expTotal), net:dpNum(net),
     margin:rev ? Math.round(net * 1000 / rev) / 10 : 0, avgSale:sales.length ? dpNum(c.total / 100 / sales.length) : 0, by:by, cats:cats, wages:dpNum(wages), receivables:dpNum(recv), payables:dpNum(pay) };
 }
 function dpCategories(extra){
