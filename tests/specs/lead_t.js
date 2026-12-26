@@ -22,7 +22,7 @@ const ck = (n, c, d) => { console.log((c ? 'ok   ' : 'FAIL ') + n, c || d === un
   await p.evaluate(() => window.__t.setTab('sell')); await p.waitForTimeout(2600); ck('he steps aside when a sale starts', !(await dock()));
   await p.evaluate(() => window.__t.setTab('dashboard')); ck('he waits half an hour before the next one', !(await wait(9500)));
   await again(); d = await wait(11000); ck('then the next problem, not the same one again', d && d.id === 'out', d);
-  const before = await p.evaluate(() => JSON.stringify([window.__t.State.purchaseOrders, window.__t.State.products, window.__t.State.sales.length])); await p.click('#bzYes'); await p.waitForTimeout(700);
+  const before = await p.evaluate(() => JSON.stringify([window.__t.State.purchaseOrders, window.__t.State.products, window.__t.State.sales.length])); await p.click('#bzYes'); await p.waitForSelector('#modalRoot .overlay', { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(700);
   ck('the button opens the order list and changes nothing', await p.evaluate(() => !!document.querySelector('#modalRoot .overlay')) && before === await p.evaluate(() => JSON.stringify([window.__t.State.purchaseOrders, window.__t.State.products, window.__t.State.sales.length])));
   await again(); ck('silent while a window is open', !(await wait(9000)));
   await p.evaluate(() => window.__t.closeModal()); d = await wait(11000); ck('then Maria', d && d.id === 'late' && /850/.test(d.t), d);
