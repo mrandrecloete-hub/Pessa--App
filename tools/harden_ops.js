@@ -1,5 +1,5 @@
 /* ===== Pesa hardening part 4: backup checks, recovery page, integrity report, privacy controls ===== */
-var BACKUP_ARRAYS = ['laybys','giftCards','depositLog','bankLines','channelLogs','entTransfers','hrLeave','hrNotes','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
+var BACKUP_ARRAYS = ['users','auditLog','laybys','giftCards','depositLog','bankLines','channelLogs','entTransfers','hrLeave','hrNotes','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
 /** Checks a backup before anything is restored from it. Returns { ok, problems, counts }. */
 function backupCheck(data){
   var problems = [], counts = {};
@@ -12,7 +12,7 @@ function backupCheck(data){
     counts[k] = rows.length;
     var seen = {}, bad = 0;
     rows.forEach(function(r){
-      if(!r || typeof r !== 'object' || Array.isArray(r) || !r.id || typeof r.id !== 'string' || r.id.indexOf('/') >= 0 || r.id === '__proto__' || r.id === 'constructor'){ bad++; return; }
+      if(!r || typeof r !== 'object' || Array.isArray(r) || !r.id || !safeId(r.id) || r.id.indexOf('/') >= 0){ bad++; return; }
       if(seen[r.id]) bad++; seen[r.id] = 1;
     });
     if(bad) problems.push(k + ': ' + bad + ' record(s) are damaged or duplicated.');
@@ -110,16 +110,16 @@ async function integrityChecks(){
     var over = 0, noRef = 0, dupNo = {}, dups = 0, tot = 0;
     State.sales.forEach(function(s){
       if(s.refundOf || s.isRefund) return;
-      try{ if(saleRefunds(s).reduce(function(a, x){ return a + Math.abs(Number(x.total) || 0); }, 0) > (Number(s.total) || 0) + 0.005) over++; }catch(e){}
+      try{ if(saleRefunds(s.id).reduce(function(a, x){ return a + Math.abs(Number(x.total) || 0); }, 0) > (Number(s.total) || 0) + 0.005) over++; }catch(e){}
     });
     State.invoices.forEach(function(i){ var n = i.number || i.invoiceNumber; if(!n) return; if(dupNo[n]) dups++; dupNo[n] = 1; tot++; });
     add('Documents', 'No sale is refunded for more than it was sold for', over === 0, over ? over + ' sale(s) have refunds above the sale total.' : '');
     add('Documents', 'Invoice numbers are unique (' + tot + ' checked)', dups === 0, dups ? dups + ' duplicate number(s). Check the invoice list.' : '');
   }catch(e){}
   try{
-    var neg = State.products.filter(function(p){ return !p.isMock && p.stock !== undefined && p.stock !== null && Number(p.stock) < 0; }).length;
+    var neg = State.products.filter(function(p){ return !p.isMock && p.stockQty != null && Number(p.stockQty) < 0; }).length;
     add('Stock', 'No product has negative stock', neg === 0, neg ? neg + ' product(s) are below zero. Do a stock take or record the missing purchase.' : '', neg ? 'warn' : 'ok');
-    var nocost = State.products.filter(function(p){ return !p.isMock && !(Number(p.cost) > 0); }).length;
+    var nocost = State.products.filter(function(p){ return !p.isMock && !p.isService && !(Number(p.costPrice) > 0); }).length;
     add('Stock', 'Every product has a cost price', nocost === 0, nocost ? nocost + ' product(s) have none, so profit on them is not reliable.' : '', nocost ? 'warn' : 'ok');
   }catch(e){}
   try{

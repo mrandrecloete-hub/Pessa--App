@@ -1,17 +1,7 @@
 const { chromium } = require('playwright');
 let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,300):'')); if(!c){fail++;} };
 const store=new Map(); let tick=0;
-function handler(r){
-  const q=r.request(), u=new URL(q.url()); const hdr=q.headers()['x-pesa-code']||'';
-  if(q.method()==='POST'){
-    const rows=JSON.parse(q.postData()); let bad=false;
-    rows.forEach(row=>{ if(row.ws!==hdr){ bad=true; return; } tick++; store.set(row.ws+'|'+row.coll+'|'+row.id, Object.assign({},row,{updated_at:new Date(1790000000000+tick*1000).toISOString()})); });
-    return r.fulfill({status:bad?401:201,body:''});
-  }
-  const ws=(u.searchParams.get('ws')||'').replace(/^eq\./,''); const gt=(u.searchParams.get('updated_at')||'').replace(/^gt\./,''); const lim=+u.searchParams.get('limit')||1000;
-  let rows=[...store.values()].filter(x=>x.ws===ws && ws===hdr && (!gt||x.updated_at>gt)).sort((a,b)=>a.updated_at<b.updated_at?-1:1).slice(0,lim);
-  return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(rows)});
-}
+const handler = require('./cloud_mock.js')({ store, step: 1000 }).handler;
 async function newDevice(b){ const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}); await ctx.route('https://mock.test/**',handler); const p=await ctx.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message)); await p.goto('http://localhost:8933/index.html'); return p; }
 (async()=>{
   const b=await chromium.launch(); const A=await newDevice(b);

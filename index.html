@@ -1,5 +1,7 @@
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
+<script>/* always the secure address: offline use and the locked cloud copy only work there. Not when records were already kept on the plain address, so they never seem to be gone */
+try{ if(location.protocol === 'http:' && /[a-z]\.[a-z]{2,}$/i.test(location.hostname) && !/\.(local|lan|test|internal)$/i.test(location.hostname) && !localStorage.getItem('pesa_workspaces_v1')) location.replace('https:' + location.href.slice(5)); }catch(e){}</script>
 <script>/* the shop app is installed as the page /index.html (its own area), so the bare address goes to that page and the browser always sees the page inside the app's area */
 try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') location.replace('/index.html' + location.search + location.hash); }catch(e){}</script>
 <script>

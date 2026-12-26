@@ -41,7 +41,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('archived originals cannot be removed', await ev(()=>window.__t.State.deletedRecords.length===1));
  // sessions
  const now=Date.now();
- ck('automatic sign out is off by default', await ev(()=>window.__t.idleMinutes()===0));
+ ck('automatic sign out is on by default (30 minutes), and Off stays off', await ev(()=>{ const s=window.__t.State.settings; delete s.autoLogoutMin; const a=window.__t.idleMinutes(); s.autoLogoutMin=0; return a===30 && window.__t.idleMinutes()===0; }));
  const off=await ev((n)=>window.__t.sessionFresh({userId:'u',at:n-30*86400000,last:n-20*86400000}),now);
  ck('with it off a saved sign in never expires', off===true);
  await ev(()=>{ window.__t.State.settings=Object.assign({},window.__t.State.settings,{autoLogoutMin:30}); });

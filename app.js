@@ -436,6 +436,50 @@ var WS = (function(){
    Browser localStorage holds only ~5 MB, which is full at roughly 10,000 products. All shop data therefore lives
    in IndexedDB (hundreds of MB, one small record per document), with a full in-memory copy so the app stays
    fast and synchronous. Only the records that changed are written back. Old localStorage data is migrated once. */
+/* ---- one window at a time ----
+   Every Pesa window keeps its own copy of the shop in memory, so a second window could save its old copy over a new sale.
+   Only one window is in charge of the records; another one waits and shows a page with a button to take over. The window that
+   hands over saves everything first, and the one that takes over reads the records fresh. */
+var OneWindow = (function(){
+  var NAME = 'pesa_one_window', let_go = null, passive = false, ch = null, cover = null;
+  function t(s){ try{ return tr(s); }catch(e){ return s; } }
+  function say(m){ try{ if(ch) ch.postMessage(m); }catch(e){} }
+  function show(){
+    if(cover) return;
+    cover = document.createElement('div'); cover.id = 'pesaOneWin';
+    cover.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#063B2D;color:#fff;font:500 16px/1.5 Inter,system-ui,sans-serif;text-align:center;');
+    cover.innerHTML = '<div style="max-width:380px;"><div style="font:700 24px/1.3 Inter,system-ui,sans-serif;margin-bottom:10px;">' + t('Pesa is open in another window') + '</div><div style="margin-bottom:20px;">' + t('Pesa works in one window at a time, so a sale is never overwritten by an older copy.') + '</div><button type="button" id="pesaOneGo" style="border:0;border-radius:14px;padding:14px 22px;font:700 16px Inter,system-ui,sans-serif;background:#F2B53A;color:#3D2A02;cursor:pointer;">' + t('Use Pesa here') + '</button></div>';
+    (document.body || document.documentElement).appendChild(cover);
+    cover.querySelector('#pesaOneGo').addEventListener('click', function(){
+      if(passive){ try{ sessionStorage.setItem('pesa_one_take', '1'); }catch(e){} location.reload(); return; }
+      this.disabled = true; say({ t:'want', force:1 });
+      setTimeout(function(){ if(!let_go) steal(); }, 6000);   // the other window does not answer
+    });
+  }
+  function hold(res){ return function(){ if(cover){ cover.remove(); cover = null; } res(); return new Promise(function(r){ let_go = r; }); }; }
+  function lost(){ if(!passive){ passive = true; show(); } }
+  var steal = function(){}, ready = new Promise(function(res){
+    var L = null; try{ L = window.isSecureContext && window.self === window.top && navigator.locks; }catch(e){}
+    if(!L || !L.request){ res(); return; }   // an old browser: as before
+    try{ ch = new BroadcastChannel(NAME); }catch(e){}
+    if(ch) ch.onmessage = async function(e){
+      if(!e.data || e.data.t !== 'want' || !let_go || passive) return;
+      var busy = true; try{ busy = !document.hidden || (State.cart && State.cart.length > 0); }catch(x){}
+      if(busy && !e.data.force) return;      // someone is working here: the other window asks first
+      try{ pesaKeepForReload(); }catch(x){}
+      try{ await Promise.race([Persist.saved(), new Promise(function(r){ setTimeout(r, 5000); })]); }catch(x){}
+      passive = true; show(); let_go();
+    };
+    var ctl = null; try{ ctl = new AbortController(); }catch(e){}
+    steal = function(){ if(ctl) ctl.abort(); L.request(NAME, { steal:true }, hold(res)).catch(lost); };
+    L.request(NAME, ctl ? { signal:ctl.signal } : {}, hold(res)).catch(function(e){ if(let_go) lost(); else if(!ctl || !ctl.signal.aborted) res(); });
+    var take = 0; try{ take = sessionStorage.getItem('pesa_one_take') ? 1 : 0; sessionStorage.removeItem('pesa_one_take'); }catch(e){}
+    say({ t:'want', force:take });
+    setTimeout(function(){ if(!let_go) show(); }, 900);
+  });
+  return { ready:ready, passive:function(){ return passive; } };
+})();
+
 var Persist = (function(){
   var DB_NAME = 'pesa_store_v1', SEP = '\u0001', LKEY = 'otengu_shop_local_v1';
   var db = null, MEM = {}, KVMEM = {}, mode = 'ls';          // 'idb' | 'ls'
@@ -458,6 +502,7 @@ var Persist = (function(){
     try{ if(typeof toast === 'function') toast('Storage is full on this device, export your data and free some space'); }catch(e){}
   }
   var ready = (async function(){
+    await OneWindow.ready;
     db = await open();
     var legacy = lsRead(LKEY);
     if(db){
@@ -490,6 +535,7 @@ var Persist = (function(){
   // A record stays marked as unsaved until the database confirms it, so closing the page mid-save loses nothing:
   // the next visit still has the unsaved ones in memory only if it is the same session, and the saved ones on disk.
   async function flushNow(){
+    if(OneWindow.passive()) return;   // another window is in charge now
     if(flushing){ schedule(); return; }
     clearTimeout(flushTimer); flushTimer = null;
     if(mode !== 'idb'){
@@ -547,7 +593,7 @@ var Persist = (function(){
     // resolves once everything changed so far is safely written to the device database
     saved: async function(){
       var guard = 0;
-      while(waiting() && guard++ < 4000){
+      while(waiting() && guard++ < 4000 && !OneWindow.passive()){
         if(!flushing) await flushNow();
         await new Promise(function(r){ setTimeout(r, 40); });
       }
@@ -562,6 +608,28 @@ var Persist = (function(){
 })();
 
 /* ============================== store (db capability, with local fallback) ============================== */
+/* Record ids are used inside the page, so an id that could carry a script is never stored, wherever it comes from. */
+function safeId(id){ return typeof id === 'string' && id.length > 0 && id.length < 400 && !/[<>"`\u0000-\u001f]/.test(id) && id !== '__proto__' && id !== 'constructor'; }
+var CLEAN_NUM = /(price|cost|qty|quantity|total|amount|balance|stock|points|rate|pct|percent|count|vat|tendered|paid|limit|float|hours|days)$/i, CLEAN_REF = /(^id|Id|Ids|At|Date|Day|Month|Key|Color|Colour|Status|Type|Role|Code|No|Number)$|^(status|type|role|kind|color|date|day|month|barcode|code|number)$/;
+/** Records that come from a file or another device: ids, dates, codes and amounts cannot carry page code. Names and notes stay exactly as typed. */
+function cleanRecord(v, key, depth){
+  depth = depth || 0; if(depth > 12) return null;
+  if(typeof v === 'string'){
+    if(!/[<>"`]/.test(v)) return v;
+    if(key && CLEAN_NUM.test(key)) return Number(v) || 0;
+    if(key && CLEAN_REF.test(key)) return v.replace(/[<>"`]/g, '');
+    if(/^data:|^blob:|^https?:/i.test(v)) return /^data:text\/html/i.test(v) ? '' : v.replace(/[<>"`]/g, '');
+    return v;
+  }
+  if(!v || typeof v !== 'object') return v;
+  if(Array.isArray(v)){ var same = true, a = v.map(function(x){ var y = cleanRecord(x, key, depth + 1); if(y !== x) same = false; return y; }); return same ? v : a; }
+  var out = null;
+  Object.keys(v).forEach(function(k){
+    var bad = /[<>"`]/.test(k) || k === '__proto__', y = bad ? undefined : cleanRecord(v[k], k, depth + 1);
+    if(y !== v[k] || bad){ if(!out) out = Object.assign({}, v); if(bad) delete out[k]; else out[k] = y; }
+  });
+  return out || v;
+}
 var Store = (function(){
   var mode = 'pending'; // 'db' | 'local'
   var dbNs = null;
@@ -569,10 +637,11 @@ var Store = (function(){
   var LKEY = 'otengu_shop_local_v1';
   var subs = {}; // path -> {cb, list}
   var writeHook = null; // set by the Sync engine: called after every local write
-  function fireWrite(collPath, id, data){ if(writeHook){ try{ writeHook(collPath, id, data); }catch(e){} } }
+  function fireWrite(collPath, id, data, prev){ if(writeHook){ try{ writeHook(collPath, id, data, prev); }catch(e){} } }
   // data layer protection: set once by the app (dataGuard). Returns false to refuse a write.
   var guardFn = null;
   function guardOk(collPath, op, id, patch){
+    if(OneWindow.passive() || (op !== 'delete' && !safeId(id))) return false;
     if(!guardFn || collPath.indexOf('/') > -1) return true;
     // a second business on the device keeps its records under ws_<id>__sales; the rules use the plain name, so take that part off
     var coll = WS.prefix && collPath.indexOf(WS.prefix) === 0 ? collPath.slice(WS.prefix.length) : collPath;
@@ -652,11 +721,11 @@ var Store = (function(){
         list = list.filter(function(e){ return guardOk(collPath, 'set', e.id, e.data); });
         var all = localReadAll();
         var coll = (all[collPath] = all[collPath] || {});
-        var touched = [];
-        list.forEach(function(e){ coll[e.id] = Object.assign({}, e.data); touched.push([collPath, e.id]); });
+        var touched = [], was = {};
+        list.forEach(function(e){ if(!(e.id in was)) was[e.id] = coll[e.id]; coll[e.id] = Object.assign({}, e.data); touched.push([collPath, e.id]); });
         localWriteAll(all, touched);
         localNotify(collPath);
-        list.forEach(function(e){ fireWrite(collPath, e.id, coll[e.id]); });
+        list.forEach(function(e){ fireWrite(collPath, e.id, coll[e.id], was[e.id]); was[e.id] = coll[e.id]; });
         return Promise.resolve();
       },
       // delete many records at once: [id, ...]
@@ -680,20 +749,22 @@ var Store = (function(){
             if(!guardOk(collPath, 'set', id, data)) return Promise.resolve();
             var all = localReadAll();
             all[collPath] = all[collPath] || {};
+            var was = all[collPath][id];
             all[collPath][id] = Object.assign({}, data);
             localWriteAll(all, [[collPath, id]]);
             localNotify(collPath, [id]); localNotifyDoc(path);
-            fireWrite(collPath, id, all[collPath][id]);
+            fireWrite(collPath, id, all[collPath][id], was);
             return Promise.resolve();
           },
           update: function(patch){
             if(!guardOk(collPath, 'update', id, patch)) return Promise.resolve();
             var all = localReadAll();
             all[collPath] = all[collPath] || {};
-            all[collPath][id] = Object.assign({}, all[collPath][id]||{}, patch);
+            var was = all[collPath][id];
+            all[collPath][id] = Object.assign({}, was || {}, patch);
             localWriteAll(all, [[collPath, id]]);
             localNotify(collPath, [id]); localNotifyDoc(path);
-            fireWrite(collPath, id, all[collPath][id]);
+            fireWrite(collPath, id, all[collPath][id], was);
             return Promise.resolve();
           },
           delete: function(){
@@ -809,11 +880,12 @@ var Store = (function(){
     // save several records (possibly in different collections) in ONE write, then tell the Sync engine about each. Local mode only.
     batchSet: function(list){
       if(mode !== 'local') return Promise.reject(new Error('NOT_LOCAL'));
-      var all = localReadAll(), touched = [], seen = {};
+      list = list.filter(function(e){ return safeId(e.id) && !OneWindow.passive(); });
+      var all = localReadAll(), touched = [], seen = {}, was = list.map(function(e){ return (all[WS.prefix + e.coll] || {})[e.id]; });
       list.forEach(function(e){ var cp = WS.prefix + e.coll; all[cp] = all[cp] || {}; all[cp][e.id] = Object.assign({}, e.data); touched.push([cp, e.id]); seen[cp] = 1; });
       localWriteAll(all, touched);
       Object.keys(seen).forEach(function(cp){ localNotify(cp); });
-      list.forEach(function(e){ var cp = WS.prefix + e.coll; fireWrite(cp, e.id, all[cp][e.id]); });
+      list.forEach(function(e, i){ var cp = WS.prefix + e.coll; fireWrite(cp, e.id, all[cp][e.id], was[i]); });
       return Promise.resolve();
     },
     setGuard: function(fn){ guardFn = fn; },
@@ -827,7 +899,9 @@ var Store = (function(){
    pull it. Everything is automatic: after each change, every 15 seconds while
    the app is open, when the phone comes back online, and when you return to
    the app. Devices share one business through a private SYNC CODE.
-   Conflicts: the most recent save wins (per record). */
+   Conflicts: a change to an existing record is put on top of the newest cloud copy. Only the fields that were changed are
+   sent, and stock, customer balances and points travel as differences (10 sold), so two devices that sold offline both count.
+   The cloud copy is only replaced when it is still the one that was read; otherwise Pesa reads again. */
 var SYNC_DEFAULTS = { url:'', key:'' };   // paste your Supabase URL + anon key here to bake them into the app
 /* ---- end to end encryption for cloud sync (version 2) ----
  * Records are locked with AES-GCM on the device before they leave it. The key comes from the sync code
@@ -886,15 +960,55 @@ var Sync = (function(){
   }
   function refresh(){ try{ updateSyncBadge(); }catch(e){} try{ if(typeof msgSyncChanged === 'function') msgSyncChanged(); }catch(e){} try{ if(typeof syncSettingsRefresh === 'function') syncSettingsRefresh(); }catch(e){} }
 
-  function queue(collPath, id, data){
+  var NUMS = { products:['stockQty'], customers:['balance','points','pointsEarnedTotal'] }, FLOOR0 = { stockQty:1, points:1 }, SV_KEEP = 12;
+  function r6(v){ return Math.round(v * 1e6) / 1e6; }
+  function same(a, b){ if(a === b) return typeof a !== 'object' || a === null; try{ return JSON.stringify(a) === JSON.stringify(b); }catch(e){ return false; } }   // the same object may have been changed inside, so it counts as changed
+  /* One waiting change: d = the record here now, nw = made here, full = replaces the cloud copy, f = fields changed, n = differences, s = what was sent and not yet confirmed */
+  function track(e, coll, prev, data, noNums){
+    var nums = NUMS[coll] || [];
+    Object.keys(Object.assign({}, prev, data)).forEach(function(k){
+      if(same(prev[k], data[k])) return;
+      if(nums.indexOf(k) >= 0 && typeof prev[k] === 'number' && typeof data[k] === 'number' && !e.f[k]){ if(!noNums) e.n[k] = r6((e.n[k] || 0) + data[k] - prev[k]); return; }
+      e.f[k] = 1; delete e.n[k];
+    });
+  }
+  function queue(collPath, id, data, prev, opts){
     if(!usable()) return;
-    var o = outbox(), c = toColl(collPath);
-    o[c+'|'+id] = { c:c, i:id, d:(data === null ? null : data), t:Date.now() };
+    var o = outbox(), c = toColl(collPath), k = c+'|'+id, e = o[k], t = Math.max(Date.now(), e ? e.t + 1 : 0);
+    if(data === null) o[k] = { c:c, i:id, d:null, t:t };
+    else {
+      if(!e) e = { c:c, i:id, f:{}, n:{} }, e[prev === undefined ? 'nw' : 'ch'] = 1;
+      else if(e.d === null || (!e.nw && !e.ch)) e = { c:c, i:id, full:1 };
+      if(e.f && prev) track(e, c, prev, data, opts && opts.noNums);
+      e.d = data; e.t = t; o[k] = e;
+    }
     saveOutbox(o);
     clearTimeout(st.debounce);
     st.debounce = setTimeout(syncNow, 1500);
     if(!st.refreshSoon){ st.refreshSoon = setTimeout(function(){ st.refreshSoon = null; refresh(); }, 400); }
   }
+  /** The newest cloud copy with this device's waiting change put on top of it. */
+  function putOn(cloud, e){
+    var out = Object.assign({}, cloud);
+    Object.keys(e.f || {}).forEach(function(k){ if(e.d && k in e.d) out[k] = e.d[k]; else delete out[k]; });
+    Object.keys(e.n || {}).forEach(function(k){
+      if(typeof cloud[k] !== 'number'){ out[k] = e.d[k]; return; }
+      var v = r6(cloud[k] + e.n[k]); out[k] = FLOOR0[k] && v < 0 && cloud[k] >= 0 ? 0 : v;
+    });
+    return out;
+  }
+  /** What was sent but never confirmed goes back to the waiting change, unless the cloud copy shows that it did arrive. */
+  function settleSent(e, sv){
+    var s = e.s; if(!s) return;
+    if(!(sv && sv[Dev.id()] >= s.q)){
+      Object.keys(s.f).forEach(function(k){ e.f[k] = 1; delete e.n[k]; });
+      Object.keys(s.n).forEach(function(k){ if(!e.f[k]) e.n[k] = r6((e.n[k] || 0) + s.n[k]); });
+    } else delete e.nw, e.ch = 1;
+    delete e.s;
+  }
+  function nextQ(){ var q = Math.max(Date.now(), (Number(Persist.kvGet('pesa_sync_seq')) || 0) + 1); Persist.kvSet('pesa_sync_seq', q); return q; }
+  function withSv(data, sv, q){ var m = Object.assign({}, sv); m[Dev.id()] = q; var ks = Object.keys(m).sort(function(a, b){ return m[b] - m[a]; }).slice(0, SV_KEEP), v = {}; ks.forEach(function(k){ v[k] = m[k]; }); return Object.assign({}, data, { _sv:v }); }
+  function noSv(data){ if(data && data._sv){ data = Object.assign({}, data); delete data._sv; } return data; }
   function fetchJson(url, opts){
     var ctl = ('AbortController' in window) ? new AbortController() : null;
     var to = setTimeout(function(){ try{ ctl && ctl.abort(); }catch(e){} }, 20000);
@@ -904,40 +1018,105 @@ var Sync = (function(){
       return r.status === 204 ? null : r.text().then(function(t){ return t ? JSON.parse(t) : null; });
     }, function(e){ clearTimeout(to); throw e; });
   }
+  var REST = '/rest/v1/pesa_docs';
+  async function sealRow(c, coll, id, data){
+    if(c.v === 2) data = await E2E.seal(c.code, coll, id, data === null ? { _del:1 } : data);   // a deletion is signed with the sync code too
+    return data;
+  }
+  /** Opens a row from the cloud. In the locked version only what was locked with the sync code is accepted. Returns { data, deleted } or null. */
+  async function openRow(c, r, oldDeletes){
+    if(c.v !== 2) return { data:noSv(r.data), deleted:!!r.deleted, sv:r.data && r.data._sv };
+    if(!(r.data && r.data.e === 2)){ if(r.deleted && oldDeletes) return { data:null, deleted:true }; st.refused++; return null; }
+    var d = await E2E.open(c.code, r.coll, r.id, r.data);
+    if(!!(d && d._del) !== !!r.deleted){ st.refused++; return null; }
+    return r.deleted ? { data:null, deleted:true } : { data:noSv(d), deleted:false, sv:d && d._sv };
+  }
+  function done(k, sentT){ var o = outbox(), e = o[k]; if(!e) return; if(e.t === sentT) delete o[k]; else { delete e.s; delete e.nw; if(!e.full && e.d !== null) e.ch = 1; } saveOutbox(o); }
+  function isNums(coll){ return !!NUMS[coll]; }
+  function uuidLike(id){ return /[0-9a-f]{8}-[0-9a-f]{4}-|[a-z0-9]{18,}$/i.test(id); }
   async function push(){
-    var c = cfg(), o = Object.assign({}, outbox()), keys = Object.keys(o);
+    var c = cfg(), o = outbox(), keys = Object.keys(o), plain = [], care = [];
+    keys.forEach(function(k){ var e = o[k]; (e.d === null || !(e.nw || e.ch) || (e.nw && !e.s && !isNums(e.c) && uuidLike(e.i)) ? plain : care).push(k); });
+    await pushPlain(c, plain);
+    if(care.length) await pushCare(c, care);
+  }
+  /* records made here, deletions and full uploads: many at a time */
+  async function pushPlain(c, keys){
+    var o = Object.assign({}, outbox());
     // batches stop at 200 records or about 1.5 MB, so photos and voice notes never make one huge request
     var batches = [], cur = [], sz = 0;
     keys.forEach(function(k){ var len = Math.round(JSON.stringify(o[k].d === null ? '' : o[k].d).length * (c.v === 2 ? 1.4 : 1)); if(cur.length && (cur.length >= PUSH_CHUNK || sz + len > PUSH_BYTES)){ batches.push(cur); cur = []; sz = 0; } cur.push(k); sz += len; });
     if(cur.length) batches.push(cur);
     for(var bi=0; bi<batches.length; bi++){
-      var chunk = batches[bi];
-      var rows = await Promise.all(chunk.map(async function(k){
-        var e = o[k], data = e.d;
-        if(c.v === 2 && data !== null) data = await E2E.seal(c.code, e.c, e.i, data);
-        return { ws:c.ws, coll:e.c, id:e.i, data:data, deleted:e.d === null };
-      }));
-      await fetchJson(c.url+'/rest/v1/pesa_docs?on_conflict=ws,coll,id', { method:'POST', headers:Object.assign(headers(c), { 'Prefer':'resolution=merge-duplicates,return=minimal' }), body:JSON.stringify(rows) });
-      // clear what we sent, unless the record changed again meanwhile
-      var now = outbox();
-      chunk.forEach(function(k){ if(now[k] && now[k].t === o[k].t) delete now[k]; });
-      saveOutbox(now);
+      var chunk = batches[bi], ts = {}, now = outbox();
+      chunk.forEach(function(k){ var e = now[k]; ts[k] = o[k].t; if(e && e.nw) e.s = { q:0, f:e.f, n:e.n }, e.f = {}, e.n = {}; });
+      saveOutbox(now); await Persist.flush();
+      var rows = await Promise.all(chunk.map(async function(k){ var e = o[k]; return { ws:c.ws, coll:e.c, id:e.i, data:await sealRow(c, e.c, e.i, e.d), deleted:e.d === null }; }));
+      await fetchJson(c.url+REST+'?on_conflict=ws,coll,id', { method:'POST', headers:Object.assign(headers(c), { 'Prefer':'resolution=merge-duplicates,return=minimal' }), body:JSON.stringify(rows) });
+      chunk.forEach(function(k){ done(k, ts[k]); });   // unless the record changed again meanwhile
     }
+  }
+  /* changes to records that other devices may have changed too: read the newest copy, put the change on top, and save it only if nobody was faster */
+  async function pushCare(c, keys){
+    var by = {}, jobs = [];
+    keys.forEach(function(k){ var x = outbox()[k]; if(x) (by[x.c] = by[x.c] || []).push(k); });
+    Object.keys(by).forEach(function(coll){ for(var i = 0; i < by[coll].length; i += 80) jobs.push([coll, by[coll].slice(i, i + 80)]); });
+    for(var j = 0; j < jobs.length; j++){
+      var coll = jobs[j][0], list = jobs[j][1], ids = list.map(function(k){ return outbox()[k].i; });
+      var rows = await fetchJson(c.url+REST+'?select=coll,id,data,deleted,updated_at&ws=eq.'+encodeURIComponent(c.ws)+'&coll=eq.'+encodeURIComponent(coll)+'&id=in.('+ids.map(function(i){ return encodeURIComponent('"'+i.replace(/\\/g, '\\\\')+'"'); }).join(',')+')', { method:'GET', headers:headers(c) }) || [];
+      var at = {}; rows.forEach(function(r){ at[r.id] = r; });
+      var fresh = [], change = [], o = outbox(), gone = [];
+      for(var i = 0; i < list.length; i++){
+        var k = list[i], e = o[k], r = e && at[e.i], cl = null; if(!e || e.d === null) continue;
+        if(r){ try{ cl = await openRow(c, r, true); }catch(err){ st.undecodable++; continue; } }
+        var live = cl && !cl.deleted ? cl.data : null;
+        e = o[k]; if(!e || e.d === null) continue;
+        if(e.s && !e.s.q && live) delete e.s, delete e.nw, e.ch = 1;   // a record made here that did arrive
+        settleSent(e, live && cl.sv);
+        // removed on another device, and only counted here: it stays removed
+        if(cl && cl.deleted && !e.nw && !Object.keys(e.f).some(function(f){ return f !== 'updatedAt'; })){ delete o[k]; gone.push({ coll:coll, id:e.i, deleted:true }); continue; }
+        var merged = !live ? e.d : (e.nw && !uuidLike(e.i) ? Object.assign({}, live, e.d) : putOn(live, e)), q = nextQ();
+        var job = { k:k, t:e.t, id:e.i, q:q, m:cleanRecord(merged), sv:live ? cl.sv : null, r:r };
+        e.s = { q:q, f:e.f, n:e.n }; e.f = {}; e.n = {};
+        (r ? change : fresh).push(job);
+      }
+      saveOutbox(o); await Persist.flush();   // kept on the device before it leaves, so a lost answer is never counted twice
+      if(gone.length) applyRemote(gone);
+      if(fresh.length){
+        var body = await Promise.all(fresh.map(async function(x){ return { ws:c.ws, coll:coll, id:x.id, data:await sealRow(c, coll, x.id, withSv(x.m, x.sv, x.q)), deleted:false }; }));
+        var ok = await fetchJson(c.url+REST+'?on_conflict=ws,coll,id&select=id', { method:'POST', headers:Object.assign(headers(c), { 'Prefer':'resolution=ignore-duplicates,return=representation' }), body:JSON.stringify(body) }), got = {};
+        if(ok === null) fresh.forEach(function(x){ got[x.id] = 1; }); else ok.forEach(function(x){ got[x.id] = 1; });
+        fresh.forEach(function(x){ if(got[x.id]) landed(coll, x); else st.again = true; });
+      }
+      for(var p = 0; p < change.length; p += 8) await Promise.all(change.slice(p, p + 8).map(async function(x){
+        var res = await fetchJson(c.url+REST+'?ws=eq.'+encodeURIComponent(c.ws)+'&coll=eq.'+encodeURIComponent(coll)+'&id=eq.'+encodeURIComponent(x.id)+'&updated_at=eq.'+encodeURIComponent(x.r.updated_at)+'&select=id', { method:'PATCH', headers:Object.assign(headers(c), { 'Prefer':'return=representation' }), body:JSON.stringify({ data:await sealRow(c, coll, x.id, withSv(x.m, x.sv, x.q)), deleted:false }) });
+        if(res && res.length) landed(coll, x); else st.again = true;   // another device was faster: read again
+      }));
+    }
+  }
+  /* the cloud has it: show the joined record here too, with anything changed here while it was on its way */
+  function landed(coll, x){
+    var o = outbox(), e = o[x.k], rec = x.m; if(e && e.d === null) return;
+    if(e && e.t !== x.t){ rec = putOn(x.m, e); e.d = rec; saveOutbox(o); }
+    done(x.k, x.t);
+    var all = Store.raw.read(), cp = WS.prefix + coll, cur = (all[cp] || {})[x.id];
+    if(cur && JSON.stringify(cur) !== JSON.stringify(rec)){ all[cp][x.id] = rec; Store.raw.write(all, [[cp, x.id]]); Store.raw.notify(cp, [x.id]); Store.raw.notifyDoc(cp + '/' + x.id); }
   }
   function applyRemote(rows){
     if(!rows.length) return 0;
     var all = Store.raw.read(), pend = outbox(), touchedColl = {}, touchedDoc = [], touchedPairs = [], n = 0;
     rows.forEach(function(r){
       if(pend[r.coll+'|'+r.id]) return;                 // we have a newer unsent local change, ours wins and will be pushed
+      if(!r.deleted && (!safeId(r.id) || !r.data)) return;
       var cp = WS.prefix + r.coll;
       all[cp] = all[cp] || {};
       if(r.deleted){
         if(!(r.id in all[cp])) return;
         delete all[cp][r.id];
       } else {
-        var cur = all[cp][r.id];
-        if(cur && JSON.stringify(cur) === JSON.stringify(r.data)) return;   // already identical (e.g. our own push coming back)
-        all[cp][r.id] = r.data;
+        var cur = all[cp][r.id], got = cleanRecord(r.data);
+        if(cur && JSON.stringify(cur) === JSON.stringify(got)) return;   // already identical (e.g. our own push coming back)
+        all[cp][r.id] = got;
       }
       touchedColl[cp] = 1; touchedDoc.push(cp+'/'+r.id); touchedPairs.push([cp, r.id]); n++;
     });
@@ -948,8 +1127,8 @@ var Sync = (function(){
     return n;
   }
   async function pull(){
-    // pv 2: this device has downloaded everything once since 2026.10.518. Before that a download could skip records, so the first one starts from the beginning.
-    var c = cfg(), cursor = c.pv === 2 ? (c.last || '') : '', maxSeen = cursor, total = 0, full = false, whole = '';
+    // pv 2 or later: this device has downloaded everything once since 2026.10.518. Before that a download could skip records, so the first one starts from the beginning.
+    var c = cfg(), cursor = c.pv >= 2 ? (c.last || '') : '', maxSeen = cursor, total = 0, full = false, whole = '';
     for(;;){
       var q = c.url+'/rest/v1/pesa_docs?select=coll,id,data,deleted,updated_at&ws=eq.'+encodeURIComponent(c.ws)+(cursor ? '&updated_at=gt.'+encodeURIComponent(cursor) : '')+'&order=updated_at.asc&limit='+PULL_PAGE;
       var rows = await fetchJson(q, { method:'GET', headers:headers(c) }) || [];
@@ -962,33 +1141,40 @@ var Sync = (function(){
           rows = rows.filter(function(x){ return x.updated_at !== lastAt; }).concat(same);
         }
       }
-      var shown = rows;
-      if(c.v === 2){
-        shown = [];
-        for(var ri = 0; ri < rows.length; ri++){
-          var r = rows[ri];
-          if(r.data && r.data.e === 2){
-            try{ shown.push(Object.assign({}, r, { data:await E2E.open(c.code, r.coll, r.id, r.data) })); }
-            catch(err){ st.undecodable++; }
-          } else shown.push(r);
-        }
+      var shown = [];
+      for(var ri = 0; ri < rows.length; ri++){
+        try{ var op = await openRow(c, rows[ri], (c.pv || 0) < 3); if(op) shown.push(Object.assign({}, rows[ri], { data:op.data, deleted:op.deleted })); }
+        catch(err){ st.undecodable++; }
       }
       total += applyRemote(shown);
       if(rows.length){ maxSeen = rows[rows.length-1].updated_at; cursor = maxSeen; }
       if(!full) break;
     }
     if(whole && !st.undecodable) st.whole = whole;
-    if(maxSeen && (maxSeen !== c.last || c.pv !== 2)){
+    if(c.pv < 3 && !st.undecodable && await signOldDeletes(c)) saveCfg({ pv:3 });
+    if(maxSeen && (maxSeen !== c.last || c.pv < 2)){
       var t = Date.parse(maxSeen);
-      saveCfg({ pv:2, last: isNaN(t) ? maxSeen : new Date(t - OVERLAP_MS).toISOString() });
+      saveCfg({ pv:Math.max(2, cfg().pv), last: isNaN(t) ? maxSeen : new Date(t - OVERLAP_MS).toISOString() });
     }
     return total;
   }
+  /* Deletions made before 2026.10.557 were not signed. A device that already had them signs them again, once, so every device accepts them. */
+  async function signOldDeletes(c){
+    if(c.v !== 2 || !c.last) return true;
+    var all = Store.raw.read(), o = outbox(), n = 0;
+    for(var off = 0;; off += 1000){
+      var rows = await fetchJson(c.url+REST+'?select=coll,id,data,deleted&ws=eq.'+encodeURIComponent(c.ws)+'&deleted=is.true&order=coll.asc,id.asc&limit=1000&offset='+off, { method:'GET', headers:headers(c) }) || [];
+      rows.forEach(function(r){ if(r.deleted && !(r.data && r.data.e === 2) && !((all[WS.prefix + r.coll] || {})[r.id]) && !o[r.coll+'|'+r.id]){ o[r.coll+'|'+r.id] = { c:r.coll, i:r.id, d:null, t:Date.now() }; n++; } });
+      if(rows.length < 1000) break;
+    }
+    if(n){ saveOutbox(o); st.again = true; }
+    return true;
+  }
   async function syncNow(){
-    if(!usable()) return refresh();
+    if(OneWindow.passive() || !usable()) return refresh();
     if(!navigator.onLine){ return refresh(); }
     if(st.syncing){ st.again = true; return; }
-    st.syncing = true; st.error = ''; st.undecodable = 0; refresh();
+    st.syncing = true; st.error = ''; st.undecodable = 0; st.refused = 0; refresh();
     try{
       await push();
       await pull();
@@ -1003,7 +1189,7 @@ var Sync = (function(){
     Object.keys(all).forEach(function(cp){
       if(WS.prefix ? cp.indexOf(WS.prefix) !== 0 : cp.indexOf('ws_') === 0) return;   // only THIS business's collections
       var coll = toColl(cp);
-      Object.keys(all[cp] || {}).forEach(function(id){ o[coll+'|'+id] = { c:coll, i:id, d:all[cp][id], t:t }; });
+      Object.keys(all[cp] || {}).forEach(function(id){ o[coll+'|'+id] = { c:coll, i:id, d:all[cp][id], full:1, t:t }; });
     });
     saveOutbox(o);
   }
@@ -1016,7 +1202,7 @@ var Sync = (function(){
   function normCode(v){ return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-'); }
   function start(){
     if(st.started) return; st.started = true;
-    Store.setWriteHook(function(c, i, d){ queue(c, i, d); try{ nearbyNote(c, i, d); }catch(e){} });
+    Store.setWriteHook(function(c, i, d, was){ queue(c, i, d, was); try{ nearbyNote(c, i, d); }catch(e){} });
     window.addEventListener('online', function(){ refresh(); syncNow(); });
     window.addEventListener('offline', refresh);
     document.addEventListener('visibilitychange', function(){ if(!document.hidden) syncNow(); });
@@ -1025,7 +1211,7 @@ var Sync = (function(){
   }
   return {
     start:start, syncNow:syncNow, status:status, queue:queue, isPending:function(coll, id){ return usable() && !!outbox()[coll+'|'+id]; }, cfg:cfg, saveCfg:saveCfg, pendingCount:pendingCount, genCode:genCode, normCode:normCode, usable:usable,
-    lastError:function(){ return st.error; },
+    lastError:function(){ return st.error; }, refused:function(){ return st.refused || 0; },
     // Owner: turn sync on for this business (uploads everything already here)
     enable:async function(url, key, code, opts){
       var nc = normCode(code), v = (opts && opts.v) || (E2E.ok() ? 2 : 1);
@@ -1634,6 +1820,11 @@ function auditVerify(){
       prev = a;
     });
   });
+  // this device remembers the last entry it wrote, so removing the newest ones shows too
+  try{
+    var tail = JSON.parse(localStorage.getItem(AUDIT_TAIL_KEY) || 'null'), mine = tail && by[tail.dev];
+    if(tail && tail.seq){ var top = (mine || []).reduce(function(m, a){ return Math.max(m, a.seq); }, 0); if(top < tail.seq) problems.push((tail.seq - top) + ' of the newest entries from device ' + String(tail.dev).slice(2, 6) + ' are missing'); }
+  }catch(e){}
   return { ok:problems.length === 0, checked:checked, legacy:legacy, problems:problems };
 }
 
@@ -1808,7 +1999,7 @@ logoLoadCanvas = secWrapImageFn(logoLoadCanvas);
 /* ---- spreadsheet formula injection: a cell that starts with = + - @ is stored as text ---- */
 function secCell(v){
   if(typeof v !== 'string') return v;
-  return /^[=+\-@\t\r]/.test(v) && !/^[-+]?\d+([.,]\d+)?$/.test(v) ? "'" + v : v;
+  return /^[\s\u00a0\ufeff]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r]/.test(v) && !/^[-+]?\d+([.,]\d+)?$/.test(v) ? "'" + v : v;
 }
 
 /* ---- sign in sessions: expiry and inactivity ---- */
@@ -2593,7 +2784,8 @@ function authLockText(uid){ var s = authLeft(uid); return s ? tr('Too many wrong
 
 // Automatic sign out when nobody uses Pesa for a while (the owner chooses how long in Security check).
 var _lastActive = Date.now(), _idleStarted = false;
-function idleMinutes(){ var raw = State.settings && State.settings.autoLogoutMin; if(raw === undefined || raw === null || raw === '') return 0; var m = Number(raw); return m > 0 ? m : 0; }
+var IDLE_DEFAULT = 30;   // until the owner chooses; 0 (Off) stays off
+function idleMinutes(){ var raw = State.settings && State.settings.autoLogoutMin; if(raw === undefined || raw === null || raw === '') return IDLE_DEFAULT; var m = Number(raw); return m > 0 ? m : 0; }
 function startIdleWatch(){
   if(_idleStarted) return; _idleStarted = true;
   ['pointerdown','keydown','touchstart','wheel'].forEach(function(ev){ document.addEventListener(ev, function(){ _lastActive = Date.now(); sessionTouch(); }, { capture:true, passive:true }); });
@@ -2743,7 +2935,7 @@ function btExpensesBetween(fromKey, toKey){
 function csvGuard(v){
   var t = String(v == null ? '' : v);
   if(typeof v === 'number' || /^[-+]?\d+([.,]\d+)?$/.test(t)) return t;
-  return /^[=+\-@\t\r]/.test(t) ? "'" + t : t;
+  return /^[\s\u00a0\ufeff]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r]/.test(t) ? "'" + t : t;
 }
 function btCsvCell(v){ var s = csvGuard(v); return /[",\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
 function btSaveCsv(filename, rows){
@@ -6012,7 +6204,8 @@ var BackupFolder = (function(){
   async function forget(){ await setH(null); }
   return { supported:supported, choose:choose, status:status, renew:renew, forget:forget, writeJson:writeJson, lastAt:lastAt };
 })();
-function btShareBackup(){
+function btShareBackup(){ secReauth(tr('Share a backup'), btShareBackupNow); }
+function btShareBackupNow(){
   (async function(){
     try{
       var data = backupPayload(); data.ledgers = await gatherLedgers();
@@ -9317,7 +9510,8 @@ function finalizeSale(method, customer, extra){
   // credit ledger
   if(method === 'credit' && customer){
     var owedNow = salePaidAmt(sale);
-    var newBal = (customer.balance||0) + owedNow;
+    var nowC = State.customers.find(function(x){ return x.id === customer.id; }) || customer;   // another device may have changed it while the checkout was open
+    var newBal = mRound2((Number(nowC.balance)||0) + owedNow);
     refs.customers.doc(customer.id).update({ balance: newBal });
     refs.customers.doc(customer.id).collection('ledger').add({ type:'charge', amount: owedNow, note:'Sale on credit', createdAt:new Date().toISOString(), balanceAfter:newBal });
   }
@@ -10269,6 +10463,10 @@ function openProductSheet(product, prefillBarcode){
       var oldC = (Number(product.costPrice)||0)*oldQ, newC = (Number(data.costPrice)||0)*newQ;
       var oldR = (Number(product.sellPrice)||0)*oldQ, newR = (Number(data.sellPrice)||0)*newQ;
       if(Math.abs(newQ-oldQ) > 0 || Math.abs(newC-oldC) > 0.004 || Math.abs(newR-oldR) > 0.004) recordStockMove('manual', newQ-oldQ, newC-oldC, newR-oldR, 'Edited '+name);
+      // only what was changed on this form is saved, so a sale on another device while the form was open keeps its stock
+      var nowP = State.products.find(function(x){ return x.id === product.id; }) || product;
+      Object.keys(data).forEach(function(k){ if(k === 'updatedAt') return; if(JSON.stringify(data[k]) === JSON.stringify(product[k]) || (k === 'stockQty' && newQ === oldQ)) delete data[k]; });
+      if('stockQty' in data && typeof nowP.stockQty === 'number') data.stockQty = Math.max(0, Math.round((nowP.stockQty + newQ - oldQ) * 1000) / 1000);
       refs.products.doc(product.id).update(data);
       logAudit('update','product',product.id,'Edited '+name);
       toast('Product updated');
@@ -15744,7 +15942,7 @@ function lxKey(code){ return 'pesa_lang_extra_' + code; }
 function lxLoad(code){ try{ return JSON.parse(localStorage.getItem(lxKey(code)) || '{}') || {}; }catch(e){ return {}; } }
 function lxApplyAll(){ ['osh','her','naq'].forEach(function(c){ var x = lxLoad(c); if(LANGS[c] && Object.keys(x).length){ Object.assign(LANGS[c].strings, x); if(LANGS[c].confidence === 'unverified') LANGS[c].confidence = 'partial'; } }); }
 try{ lxApplyAll(); }catch(e){}
-function lxCsv(rows){ return rows.map(function(r){ return r.map(function(c){ c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n'); }
+function lxCsv(rows){ return rows.map(function(r){ return r.map(function(c){ c = csvGuard(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n'); }
 function lxParse(text){
   var rows = [], row = [], cur = '', q = false, t = String(text || '').replace(/^﻿/, '');
   for(var i = 0; i < t.length; i++){ var ch = t[i];
@@ -15754,7 +15952,7 @@ function lxParse(text){
     else if(ch === '\n' || ch === '\r'){ if(ch === '\r' && t[i+1] === '\n') i++; row.push(cur); cur = ''; if(row.length > 1 || row[0] !== '') rows.push(row); row = []; }
     else cur += ch; }
   if(cur !== '' || row.length){ row.push(cur); rows.push(row); }
-  return rows;
+  return rows.map(function(r){ return r.map(function(c){ return c.replace(/^'(?=\s*[=+\-@])/, ''); }); });   // the mark that keeps a spreadsheet from running a cell
 }
 function lxExport(code){
   langEnsure('af');
@@ -16169,10 +16367,10 @@ function openSettingsSheet(){
   wireNotificationSettings(ov);
   wireEmailServiceSettings(ov);
   wireSyncSettings(ov);
-  ov.querySelector('#stExportBtn').addEventListener('click', exportData);
+  ov.querySelector('#stExportBtn').addEventListener('click', function(){ secReauth(tr('Export all data (.json)'), exportData); });
   [['#stPrivX', function(){ openPrivacyControlsSheet(); }],['#stTaxX', function(){ openTaxSettingsSheet(); }],['#stIntX', function(){ openIntegritySheet(); }],['#stRecX', function(){ openRecoverySheet(); }]].forEach(function(x){ var el = ov.querySelector(x[0]); if(el) el.addEventListener('click', x[1]); });
   ov.querySelector('#stImportBtn').addEventListener('click', function(){
-    ov.querySelector('#stImportInput').click();
+    ov.querySelector('#stImportInput').click();   // the password is asked once the file is chosen
   });
   ov.querySelector('#stImportInput').addEventListener('change', function(e){
     var file = e.target.files && e.target.files[0];
@@ -16182,18 +16380,19 @@ function openSettingsSheet(){
   var pvb = ov.querySelector('#stPrivacyBtn'); if(pvb) pvb.addEventListener('click', function(){ closeModal(); openPrivacySheet(); });
 }
 
-function importDataFromFile(file){
+function importDataFromFile(file){ secReauth(tr('Restore from backup'), function(){ importDataNow(file); }); }
+function importDataNow(file){
   var reader = new FileReader();
   reader.onload = function(){
     var data;
     try{ data = JSON.parse(reader.result); }catch(e){ toast('That file isn’t a valid Pesa backup'); return; }
-    confirmSheet('Restore backup?', 'This replaces your shop settings, products, customers, sales, expenses, stored invoices and saved monthly reports with the contents of this file. This cannot be undone.', 'Restore', function(){
+    confirmSheet('Restore backup?', 'This puts the records in this file back into Pesa: company details, settings, products, customers, sales, expenses, invoices and reports. A record that is in both takes the version in the file. Completed sales and records that are only in Pesa now are kept. Pesa saves a safety copy first.', 'Restore', function(){
       (async function(){
         try{
-          await restoreBackupData(data);
-          toast('Backup restored');
+          var n = await restoreBackupData(data);
           closeModal();
-        }catch(err){ toast(/refused/.test(String(err && err.message)) ? String(err.message) : 'Restore failed, the backup file may be corrupted'); }
+          toast(tr('Backup restored') + backupStaffNote(n));
+        }catch(err){ toast(/refused|safety copy/.test(String(err && err.message)) ? String(err.message) : 'Restore failed, the backup file may be corrupted'); }
       })();
     }, true, true);
   };
@@ -18103,7 +18302,7 @@ async function acctRunLive(from, to, custom){
   var ok = await saveGeneratedPdf(doc, 'accounting-pack-' + from + '-to-' + to + '.pdf');
   if(ok){ logAudit('accounts_generated', 'accounting', null, 'Generated accounting pack ' + from + ' to ' + to); toast(tr('Accounting pack downloaded')); }
 }
-function acctCsvQ(v){ v = String(v == null ? '' : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function acctCsvQ(v){ v = csvGuard(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 /** Line by line journal for a period, built from the records in Pesa now. It says whether it still matches the filed copy. */
 async function acctJournalCsv(from, to, rec){
   var G = await acctGather(), B = acctBuild(G), fp = await acctFingerprint(B, from, to);
@@ -22379,10 +22578,29 @@ function pesaForceRefresh(){
     return reg.then(function(rg){ try{ return rg && rg.update().catch(function(){}); }catch(e){} }).catch(function(){});
   }).then(go, function(){ try{ toast(tr('Could not download the update. Try again when the connection is better.')); }catch(e){} });
 }
+/** Staff for a backup: everything about the account except what opens it. A PIN can be guessed from its stored check, so passwords, PINs and invite codes never go into a file. */
+function backupStaff(){
+  return (State.users || []).map(function(u){ var o = {}; Object.keys(u).forEach(function(k){ if(!/pass|hash|secret|token|invite|pin$|temp|bio|cred/i.test(k)) o[k] = u[k]; }); return o; });
+}
+/** Accounts in the file that are missing here come back without a password. An owner account comes back switched off, so a file can never open the shop. */
+async function restoreStaff(list){
+  if(!Array.isArray(list) || !(State.session && State.session.role === 'owner')) return 0;
+  var n = 0;
+  for(var i = 0; i < list.length; i++){
+    var u = Object.assign({}, list[i]), id = u.id; delete u.id;
+    if(State.users.some(function(x){ return x.id === id || (u.role === 'owner' && x.role === 'owner' && ((u.email && x.email === u.email) || x.name === u.name)); })) continue;
+    Object.keys(u).forEach(function(k){ if(/pass|hash|secret|token|invite|pin$|temp|bio|cred/i.test(k)) delete u[k]; });
+    u.passHash = ''; u.pending = false; if(u.role === 'owner') u.active = false;
+    (function(){ guardRun(function(){ refs.users.doc(id).set(u); }); })(); n++;
+  }
+  return n;
+}
+function backupStaffNote(n){ return n > 0 ? '. ' + n + ' ' + tr('staff account(s) came back. Give each one a new password or PIN on the Team page.') : ''; }
 function backupPayload(){
   return {
     exportedAt: new Date().toISOString(),
     appVersion: APP_VERSION,
+    company: State.company || null, users: backupStaff(), auditLog: State.auditLog || [],
     shop: State.settings,
     products: State.products.filter(function(p){ return !p.isMock; }), customers: State.customers, sales: State.sales, expenses: State.expenses,
     invoices: State.invoices, reports: State.reports, suppliers: State.suppliers, purchaseOrders: State.purchaseOrders,
@@ -22412,9 +22630,12 @@ async function restoreBackupData(data){
   var chk = backupCheck(data);
   if(!chk.ok) throw new Error('Backup refused: ' + chk.problems.join(' '));
   if((await backupSealOk(data)) === false) throw new Error('Backup refused: the file was changed or cut off after it was saved.');
-  try{ await Backups.make('before restore'); }catch(e){}
+  data = cleanRecord(data);
+  var kept = null; try{ kept = await Backups.make('before restore'); if(!kept){ await new Promise(function(r){ setTimeout(r, 1500); }); kept = await Backups.make('before restore'); } }catch(e){}
+  if(!kept && (State.sales.length || State.products.some(function(p){ return !p.isMock; }))) throw new Error('Nothing was restored: Pesa could not save a safety copy of the records you have now. Free some space on this device and try again.');
   delete data.integrity; if(data.shop){ delete data.shop.syncServiceKey; }
   if(data.shop){ State.settings = Object.assign({}, State.settings, data.shop); refs.settings.set(State.settings); }
+  if(data.company && typeof data.company === 'object' && !Array.isArray(data.company) && State.session && State.session.role === 'owner') await refs.company.set(Object.assign({}, State.company, data.company));
   var put = async function(colRef, rows){
     if(!Array.isArray(rows)) return;
     for(var i=0;i<rows.length;i++){ var row = Object.assign({}, rows[i]); var id = row.id; delete row.id; await colRef.doc(id).set(row); }
@@ -22428,8 +22649,11 @@ async function restoreBackupData(data){
   await put(refs.supplierPayments, data.supplierPayments); await put(refs.supplierStatements, data.supplierStatements); await put(refs.channelLogs, data.channelLogs); await put(refs.entTransfers, data.entTransfers); await put(refs.hrLeave, data.hrLeave); await put(refs.hrNotes, data.hrNotes); await put(refs.laybys, data.laybys); await put(refs.giftCards, data.giftCards); await put(refs.depositLog, data.depositLog); await put(refs.bankLines, data.bankLines);
   await put(refs.quotes, data.quotes); await put(refs.recurring, data.recurring); await put(refs.loyaltyLog, data.loyaltyLog); await put(refs.accountingPeriods, data.accountingPeriods); await put(refs.payRuns, data.payRuns); await put(refs.courseProgress, data.courseProgress); await put(refs.deletedRecords, data.deletedRecords); await put(refs.clockLogs, data.clockLogs); await put(refs.tips, data.tips); await put(refs.calEvents, data.calEvents);
   if(data.ledgers){
-    for(var cid in data.ledgers){ await put(refs.customers.doc(cid).collection('ledger'), data.ledgers[cid]); }
+    for(var cid in data.ledgers){ if(safeId(cid)) await put(refs.customers.doc(cid).collection('ledger'), data.ledgers[cid]); }
   }
+  // the activity log can only be added to: entries that are already here stay as they are
+  if(Array.isArray(data.auditLog)){ var haveA = {}; State.auditLog.forEach(function(a){ haveA[a.id] = 1; }); await put(refs.auditLog, data.auditLog.filter(function(a){ return !haveA[a.id]; })); }
+  return restoreStaff(data.users);
 }
 var Backups = (function(){
   var DB = 'pesa_backups_v1', STORE = 'snaps', KEEP = 7, running = false;
@@ -22497,13 +22721,13 @@ function openBackupsSheet(){
           '<div class="trail" style="display:flex;gap:6px;"><button class="btn btn-ghost" data-bk-dl="'+r.key+'" type="button">'+tr('Download')+'</button><button class="btn btn-ghost" data-bk-rs="'+r.key+'" type="button">'+tr('Restore')+'</button></div></div>';
       }).join('') + '</div>' : '<div class="empty"><div class="t">'+tr('No backups yet')+'</div></div>';
       ov.querySelectorAll('[data-bk-dl]').forEach(function(b){ b.addEventListener('click', function(){
-        Backups.get(b.getAttribute('data-bk-dl')).then(function(r){ if(r){ downloadTextFile('pesa-backup-'+todayKey(new Date(r.at))+'.json', r.json); bkMarkOutside(); } });
+        secReauth(tr('Download'), function(){ Backups.get(b.getAttribute('data-bk-dl')).then(function(r){ if(r){ downloadTextFile('pesa-backup-'+todayKey(new Date(r.at))+'.json', r.json); bkMarkOutside(); } }); });
       }); });
       ov.querySelectorAll('[data-bk-rs]').forEach(function(b){ b.addEventListener('click', function(){
         Backups.get(b.getAttribute('data-bk-rs')).then(function(r){
           if(!r) return;
           confirmSheet(tr('Restore this backup?'), tr('This puts the records from this backup back into Pesa (products, customers and their ledgers, sales, expenses, invoices, reports, suppliers, purchase orders, branches, wastage and tills). Records made after the backup are kept.'), tr('Restore'), function(){
-            restoreBackupData(JSON.parse(r.json)).then(function(){ toast(tr('Backup restored')); }, function(){ toast(tr('Restore failed')); });
+            secReauth(tr('Restore'), function(){ restoreBackupData(JSON.parse(r.json)).then(function(n){ toast(tr('Backup restored') + backupStaffNote(n)); }, function(e){ toast(/refused|safety copy/.test(String(e && e.message)) ? String(e.message) : tr('Restore failed')); }); });
           }, true, true);
         });
       }); });
@@ -24450,15 +24674,16 @@ function nbLocalSet(){
 function nbApply(list){
   var all = Store.raw.read(), m = nbMt(), touchedColl = {}, touchedDoc = [], touchedPairs = [], n = 0;
   list.forEach(function(r){
-    var k = r.c+'|'+r.i, cp = WS.prefix + r.c;
+    if(r.d !== null && !safeId(r.i)) return;
+    var k = r.c+'|'+r.i, cp = WS.prefix + r.c, was = (all[cp] || {})[r.i];
     all[cp] = all[cp] || {};
     var exists = r.i in all[cp];
     var curT = m[k] ? m[k].t : (exists ? 0 : -1);
     if(!(r.t > curT)) return;
     if(r.d === null){ if(exists) delete all[cp][r.i]; m[k] = { t:r.t, del:1 }; }
-    else { all[cp][r.i] = r.d; m[k] = { t:r.t }; }
+    else { all[cp][r.i] = cleanRecord(r.d); m[k] = { t:r.t }; }
     touchedColl[cp] = 1; touchedDoc.push(cp+'/'+r.i); touchedPairs.push([cp, r.i]); n++;
-    try{ Sync.queue(cp, r.i, r.d); }catch(e){}   // if cloud connection is on, pass the change on
+    try{ Sync.queue(cp, r.i, r.d === null ? null : all[cp][r.i], was, { noNums:true }); }catch(e){}   // if cloud connection is on, pass the change on. Stock and balances are counted by the device that changed them
   });
   if(n){
     Store.raw.write(all, touchedPairs); nbPersist();
@@ -25933,7 +26158,7 @@ function tillVarianceLimit(){ var v = Number(State.settings && State.settings.ti
 /*HARDEN3:END*/
 /*HARDEN4:START (generated by tools/embed_block.py from tools/harden_ops.js, edit that file instead)*/
 /* ===== Pesa hardening part 4: backup checks, recovery page, integrity report, privacy controls ===== */
-var BACKUP_ARRAYS = ['laybys','giftCards','depositLog','bankLines','channelLogs','entTransfers','hrLeave','hrNotes','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
+var BACKUP_ARRAYS = ['users','auditLog','laybys','giftCards','depositLog','bankLines','channelLogs','entTransfers','hrLeave','hrNotes','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
 /** Checks a backup before anything is restored from it. Returns { ok, problems, counts }. */
 function backupCheck(data){
   var problems = [], counts = {};
@@ -25946,7 +26171,7 @@ function backupCheck(data){
     counts[k] = rows.length;
     var seen = {}, bad = 0;
     rows.forEach(function(r){
-      if(!r || typeof r !== 'object' || Array.isArray(r) || !r.id || typeof r.id !== 'string' || r.id.indexOf('/') >= 0 || r.id === '__proto__' || r.id === 'constructor'){ bad++; return; }
+      if(!r || typeof r !== 'object' || Array.isArray(r) || !r.id || !safeId(r.id) || r.id.indexOf('/') >= 0){ bad++; return; }
       if(seen[r.id]) bad++; seen[r.id] = 1;
     });
     if(bad) problems.push(k + ': ' + bad + ' record(s) are damaged or duplicated.');
@@ -26044,16 +26269,16 @@ async function integrityChecks(){
     var over = 0, noRef = 0, dupNo = {}, dups = 0, tot = 0;
     State.sales.forEach(function(s){
       if(s.refundOf || s.isRefund) return;
-      try{ if(saleRefunds(s).reduce(function(a, x){ return a + Math.abs(Number(x.total) || 0); }, 0) > (Number(s.total) || 0) + 0.005) over++; }catch(e){}
+      try{ if(saleRefunds(s.id).reduce(function(a, x){ return a + Math.abs(Number(x.total) || 0); }, 0) > (Number(s.total) || 0) + 0.005) over++; }catch(e){}
     });
     State.invoices.forEach(function(i){ var n = i.number || i.invoiceNumber; if(!n) return; if(dupNo[n]) dups++; dupNo[n] = 1; tot++; });
     add('Documents', 'No sale is refunded for more than it was sold for', over === 0, over ? over + ' sale(s) have refunds above the sale total.' : '');
     add('Documents', 'Invoice numbers are unique (' + tot + ' checked)', dups === 0, dups ? dups + ' duplicate number(s). Check the invoice list.' : '');
   }catch(e){}
   try{
-    var neg = State.products.filter(function(p){ return !p.isMock && p.stock !== undefined && p.stock !== null && Number(p.stock) < 0; }).length;
+    var neg = State.products.filter(function(p){ return !p.isMock && p.stockQty != null && Number(p.stockQty) < 0; }).length;
     add('Stock', 'No product has negative stock', neg === 0, neg ? neg + ' product(s) are below zero. Do a stock take or record the missing purchase.' : '', neg ? 'warn' : 'ok');
-    var nocost = State.products.filter(function(p){ return !p.isMock && !(Number(p.cost) > 0); }).length;
+    var nocost = State.products.filter(function(p){ return !p.isMock && !p.isService && !(Number(p.costPrice) > 0); }).length;
     add('Stock', 'Every product has a cost price', nocost === 0, nocost ? nocost + ' product(s) have none, so profit on them is not reliable.' : '', nocost ? 'warn' : 'ok');
   }catch(e){}
   try{

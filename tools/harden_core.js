@@ -86,6 +86,11 @@ function auditVerify(){
       prev = a;
     });
   });
+  // this device remembers the last entry it wrote, so removing the newest ones shows too
+  try{
+    var tail = JSON.parse(localStorage.getItem(AUDIT_TAIL_KEY) || 'null'), mine = tail && by[tail.dev];
+    if(tail && tail.seq){ var top = (mine || []).reduce(function(m, a){ return Math.max(m, a.seq); }, 0); if(top < tail.seq) problems.push((tail.seq - top) + ' of the newest entries from device ' + String(tail.dev).slice(2, 6) + ' are missing'); }
+  }catch(e){}
   return { ok:problems.length === 0, checked:checked, legacy:legacy, problems:problems };
 }
 
@@ -260,7 +265,7 @@ logoLoadCanvas = secWrapImageFn(logoLoadCanvas);
 /* ---- spreadsheet formula injection: a cell that starts with = + - @ is stored as text ---- */
 function secCell(v){
   if(typeof v !== 'string') return v;
-  return /^[=+\-@\t\r]/.test(v) && !/^[-+]?\d+([.,]\d+)?$/.test(v) ? "'" + v : v;
+  return /^[\s\u00a0\ufeff]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r]/.test(v) && !/^[-+]?\d+([.,]\d+)?$/.test(v) ? "'" + v : v;
 }
 
 /* ---- sign in sessions: expiry and inactivity ---- */

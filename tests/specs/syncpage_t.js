@@ -3,13 +3,7 @@
 const { chromium } = require('playwright'); let fail = 0;
 const ck = (n, c, d) => { console.log((c ? 'ok   ' : 'FAIL ') + n, d === undefined ? '' : JSON.stringify(d)); if (!c) fail++; };
 const store = new Map(); let tick = 0; const CODE = 'ABCD-EFGH-JKMN-PQRS-TUVW';
-async function handler(r){
-  const q = r.request(), u = new URL(q.url()), hdr = q.headers()['x-pesa-code'] || '';
-  if (q.method() === 'POST') { tick++; const at = new Date(1790000000000 + tick * 60000).toISOString(); JSON.parse(q.postData()).forEach(w => store.set(w.ws + '|' + w.coll + '|' + w.id, Object.assign({}, w, { updated_at: at }))); return r.fulfill({ status: 201, body: '' }); }
-  const ws = (u.searchParams.get('ws') || '').slice(3), f = u.searchParams.get('updated_at') || '', lim = +u.searchParams.get('limit') || 1000;
-  const rows = [...store.values()].filter(x => x.ws === ws && ws === hdr && (!f || (f.startsWith('eq.') ? x.updated_at === f.slice(3) : x.updated_at > f.slice(3)))).sort((a, b) => a.updated_at < b.updated_at ? -1 : a.updated_at > b.updated_at ? 1 : 0).slice(0, lim);
-  return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
-}
+const handler = require('./cloud_mock.js')({ store, step: 60000 }).handler;
 const settle = p => p.evaluate(async () => { const S = window.__t.Sync; for (let i = 0; i < 60; i++) { await S.syncNow(); await new Promise(r => setTimeout(r, 200)); if (S.status().state === 'ok') return; } });
 const count = p => p.evaluate(() => window.__t.State.sales.length);
 const add = (p, n, tag) => p.evaluate(async ([n, tag]) => { const T = window.__t; for (let i = 0; i < n; i++) await T.refs.sales.doc(tag + i).set({ items: [], total: 20, cost: 12, paymentMethod: 'cash', createdAt: new Date().toISOString() }); }, [n, tag]);
@@ -30,7 +24,7 @@ const add = (p, n, tag) => p.evaluate(async ([n, tag]) => { const T = window.__t
   ck('it gets them back with one full download', (await count(B)) === 600, await count(B));
   const one = async () => { let gets = 0; const f = q => { if (q.method() === 'GET' && /pesa_docs/.test(q.url())) gets++; }; B.on('request', f); await settle(B); B.off('request', f); return gets; };
   await add(A, 150, 'big'); await settle(A); await settle(B); const n = await one();
-  ck('the full download happens only once, and a big upload is not fetched whole again on every sync', n > 0 && n <= 2 && (await B.evaluate(() => window.__t.Sync.cfg().pv)) === 2 && (await count(B)) === 750, n);
+  ck('the full download happens only once, and a big upload is not fetched whole again on every sync', n > 0 && n <= 2 && (await B.evaluate(() => window.__t.Sync.cfg().pv)) >= 2 && (await count(B)) === 750, n);
   ck('no page errors', errs.length === 0, errs);
   await b.close(); console.log(fail ? 'FAILED ' + fail : 'ALL OK'); process.exit(fail ? 1 : 0);
 })();

@@ -1,12 +1,7 @@
 // Blaze is set up once: the owner's device gives the connection to the shop, a new device has it after joining, a changed key and a removal reach all, and the keys are never in a backup or readable in the cloud.
 const { chromium } = require('playwright'); let fail = 0; const ck = (n, c, d) => { console.log((c ? 'ok   ' : 'FAIL ') + n, c || d === undefined ? '' : JSON.stringify(d).slice(0, 400)); if (!c) fail++; };
 const store = new Map(); let tick = 0; const CODE = 'ABCD-EFGH-JKMN-PQRS-TUVW', K1 = 'server-key-one-1', K2 = 'blaze-key-two-22', K3 = 'changed-key-333';
-async function handler(r) {
-  const q = r.request(), u = new URL(q.url()), hdr = q.headers()['x-pesa-code'] || '';
-  if (q.method() === 'POST') { tick++; const at = new Date(1790000000000 + tick * 60000).toISOString(); JSON.parse(q.postData()).forEach(w => store.set(w.ws + '|' + w.coll + '|' + w.id, Object.assign({}, w, { updated_at: at }))); return r.fulfill({ status: 201, body: '' }); }
-  const ws = (u.searchParams.get('ws') || '').slice(3), f = u.searchParams.get('updated_at') || '', lim = +u.searchParams.get('limit') || 1000;
-  return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([...store.values()].filter(x => x.ws === ws && ws === hdr && (!f || (f.startsWith('eq.') ? x.updated_at === f.slice(3) : x.updated_at > f.slice(3)))).sort((a, b) => a.updated_at < b.updated_at ? -1 : 1).slice(0, lim)) });
-}
+const handler = require('./cloud_mock.js')({ store, step: 60000 }).handler;
 const settle = p => p.evaluate(async () => { const S = window.__t.Sync; for (let i = 0; i < 60; i++) { await S.syncNow(); await new Promise(r => setTimeout(r, 150)); if (S.status().state === 'ok') return; } });
 const cfg = p => p.evaluate(() => { const T = window.__t, c = T.aiCfg(); return { key: c.key, sk: c.bzSrvKey, srv: c.bzSrv, on: T.aiBlazeSrvOn(), shop: T.aiShopUsed(), only: c.deviceOnly }; });
 (async () => {
