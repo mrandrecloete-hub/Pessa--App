@@ -40,7 +40,8 @@ function acctPeriodChoices(){
     { k:'quarter', t:'This quarter', from:now.getFullYear() + '-' + String(q).padStart(2, '0') + '-01', to:today },
     { k:'year', t:'This year', from:now.getFullYear() + '-01-01', to:today },
     { k:'lastyear', t:'Last year', from:(now.getFullYear() - 1) + '-01-01', to:(now.getFullYear() - 1) + '-12-31' },
-    { k:'custom', t:'Pick dates' }
+    { k:'fy', t:'Financial year' },
+    { k:'custom', t:'Custom dates' }
   ];
 }
 
@@ -514,6 +515,7 @@ function openAccountantSheet__oct(){
       '<button type="button" class="ac-back" id="acBack">&larr; ' + tr('Back to Accounting') + '</button>' +
       '<h2 class="ac-h" id="acVTitle" style="font-size:30px;"></h2><div class="ac-gold"></div>' +
       '<div class="ac-per" id="acPer" role="group" aria-label="' + esc(tr('Choose the period')) + '">' + choices.map(function(c){ return '<button type="button" data-acper="' + c.k + '" aria-pressed="false">' + esc(tr(c.t)) + '</button>'; }).join('') + '</div>' +
+      '<div id="acFy" style="display:none;">' + fyBoxHtml() + '</div>' +
       '<div id="acCustom" style="display:none;"><div class="field-row"><div class="field"><label>' + tr('From') + '</label><input id="acFrom" type="date" max="' + todayKey() + '" value="' + cur + '-01"></div><div class="field"><label>' + tr('To') + '</label><input id="acTo" type="date" max="' + todayKey() + '" value="' + todayKey() + '"></div><button class="btn btn-accent" id="acShow" type="button" style="align-self:flex-end;">' + tr('Show') + '</button></div></div>' +
       '<div id="acViewPl">' +
         '<div id="acHero"><div class="ac-hero"><div class="ac-hero-s">' + tr('Working out your figures…') + '</div></div></div>' +
@@ -562,7 +564,7 @@ function openAccountantSheet__oct(){
     var h = '';
     if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
     else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
-    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to); h = fsViewHtml(S.F); }
+    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to, /^(year|lastyear|fy)$/.test(S.per) ? 12 : 0); h = fsViewHtml(S.F); }
     else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
     else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
     box.innerHTML = h; if(k === 'fs') fsWire(box);
@@ -595,8 +597,12 @@ function openAccountantSheet__oct(){
     S.per = k;
     ov.querySelectorAll('[data-acper]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-acper') === k ? 'true' : 'false'); });
     $('#acCustom').style.display = k === 'custom' ? 'block' : 'none';
+    $('#acFy').style.display = k === 'fy' ? 'block' : 'none';
+    if(k === 'fy'){ fyFill(ov, S.B && S.B.first); fyShow(); return; }
     if(k !== 'custom'){ S.from = c.from; S.to = c.to; paintPeriod(); }
   }
+  function fyShow(){ var f = fyChosen(ov); if(f){ S.from = f.from; S.to = f.to; paintPeriod(); } }
+  fyWire(ov, function(){ return S.B && S.B.first; }, fyShow);
   ov.querySelectorAll('[data-acper]').forEach(function(b){ b.addEventListener('click', function(){ setPer(b.getAttribute('data-acper')); }); });
   $('#acShow').addEventListener('click', function(){
     var f = $('#acFrom').value, t = $('#acTo').value;
@@ -647,6 +653,7 @@ function openAccountantSheet__oct(){
       else if(x.act === 'products'){ closeModal(); setTab('stock'); }
       else if(x.act === 'vatdone'){ var m = Object.assign({}, State.settings.vatDone || {}); m[x.ref] = todayKey(); btSave({ vatDone:m }); toast(tr('Marked as submitted')); closeModal(); openAccountantSheet(); }
     }); });
+    if(S.per === 'fy') fyFill(ov, S.B.first);
     paintList(); paintPeriod();
   }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
 
@@ -748,6 +755,7 @@ function openAccountantSheet(){
       '<button type="button" class="ac-back" id="acBack">&larr; ' + tr('Back to Accounting') + '</button>' +
       '<h2 class="ac-h" id="acVTitle" style="font-size:30px;"></h2><div class="ac-gold"></div>' +
       '<div class="ac-per" id="acPer" role="group" aria-label="' + esc(tr('Choose the period')) + '">' + choices.map(function(c){ return '<button type="button" data-acper="' + c.k + '" aria-pressed="false">' + esc(tr(c.t)) + '</button>'; }).join('') + '</div>' +
+      '<div id="acFy" style="display:none;">' + fyBoxHtml() + '</div>' +
       '<div id="acCustom" style="display:none;"><div class="field-row"><div class="field"><label>' + tr('From') + '</label><input id="acFrom" type="date" max="' + todayKey() + '" value="' + cur + '-01"></div><div class="field"><label>' + tr('To') + '</label><input id="acTo" type="date" max="' + todayKey() + '" value="' + todayKey() + '"></div><button class="btn btn-accent" id="acShow" type="button" style="align-self:flex-end;">' + tr('Show') + '</button></div></div>' +
       '<div id="acViewPl">' +
         '<div id="acHero"><div class="ac-hero"><div class="ac-hero-s">' + tr('Working out your figures…') + '</div></div></div>' +
@@ -799,7 +807,7 @@ function openAccountantSheet(){
     var h = '';
     if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
     else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
-    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to); h = fsViewHtml(S.F); }
+    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to, /^(year|lastyear|fy)$/.test(S.per) ? 12 : 0); h = fsViewHtml(S.F); }
     else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
     else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
     box.innerHTML = h; if(k === 'fs') fsWire(box);
@@ -832,8 +840,12 @@ function openAccountantSheet(){
     S.per = k;
     ov.querySelectorAll('[data-acper]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-acper') === k ? 'true' : 'false'); });
     $('#acCustom').style.display = k === 'custom' ? 'block' : 'none';
+    $('#acFy').style.display = k === 'fy' ? 'block' : 'none';
+    if(k === 'fy'){ fyFill(ov, S.B && S.B.first); fyShow(); return; }
     if(k !== 'custom'){ S.from = c.from; S.to = c.to; paintPeriod(); }
   }
+  function fyShow(){ var f = fyChosen(ov); if(f){ S.from = f.from; S.to = f.to; paintPeriod(); } }
+  fyWire(ov, function(){ return S.B && S.B.first; }, fyShow);
   ov.querySelectorAll('[data-acper]').forEach(function(b){ b.addEventListener('click', function(){ setPer(b.getAttribute('data-acper')); }); });
   $('#acShow').addEventListener('click', function(){
     var f = $('#acFrom').value, t = $('#acTo').value;
@@ -889,6 +901,7 @@ function openAccountantSheet(){
       else if(x.act === 'vatdone'){ var m = Object.assign({}, State.settings.vatDone || {}); m[x.ref] = todayKey(); btSave({ vatDone:m }); toast(tr('Marked as submitted')); closeModal(); openAccountantSheet(); }
     }); });
     if(newLook && typeof sdAcctDashWire === 'function') sdAcctDashWire(ov, r.G, r.B);
+    if(S.per === 'fy') fyFill(ov, S.B.first);
     paintList(); paintPeriod();
   }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
 

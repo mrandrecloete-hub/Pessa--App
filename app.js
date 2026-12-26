@@ -18440,7 +18440,8 @@ function acctPeriodChoices(){
     { k:'quarter', t:'This quarter', from:now.getFullYear() + '-' + String(q).padStart(2, '0') + '-01', to:today },
     { k:'year', t:'This year', from:now.getFullYear() + '-01-01', to:today },
     { k:'lastyear', t:'Last year', from:(now.getFullYear() - 1) + '-01-01', to:(now.getFullYear() - 1) + '-12-31' },
-    { k:'custom', t:'Pick dates' }
+    { k:'fy', t:'Financial year' },
+    { k:'custom', t:'Custom dates' }
   ];
 }
 
@@ -18914,6 +18915,7 @@ function openAccountantSheet__oct(){
       '<button type="button" class="ac-back" id="acBack">&larr; ' + tr('Back to Accounting') + '</button>' +
       '<h2 class="ac-h" id="acVTitle" style="font-size:30px;"></h2><div class="ac-gold"></div>' +
       '<div class="ac-per" id="acPer" role="group" aria-label="' + esc(tr('Choose the period')) + '">' + choices.map(function(c){ return '<button type="button" data-acper="' + c.k + '" aria-pressed="false">' + esc(tr(c.t)) + '</button>'; }).join('') + '</div>' +
+      '<div id="acFy" style="display:none;">' + fyBoxHtml() + '</div>' +
       '<div id="acCustom" style="display:none;"><div class="field-row"><div class="field"><label>' + tr('From') + '</label><input id="acFrom" type="date" max="' + todayKey() + '" value="' + cur + '-01"></div><div class="field"><label>' + tr('To') + '</label><input id="acTo" type="date" max="' + todayKey() + '" value="' + todayKey() + '"></div><button class="btn btn-accent" id="acShow" type="button" style="align-self:flex-end;">' + tr('Show') + '</button></div></div>' +
       '<div id="acViewPl">' +
         '<div id="acHero"><div class="ac-hero"><div class="ac-hero-s">' + tr('Working out your figures…') + '</div></div></div>' +
@@ -18962,7 +18964,7 @@ function openAccountantSheet__oct(){
     var h = '';
     if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
     else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
-    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to); h = fsViewHtml(S.F); }
+    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to, /^(year|lastyear|fy)$/.test(S.per) ? 12 : 0); h = fsViewHtml(S.F); }
     else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
     else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
     box.innerHTML = h; if(k === 'fs') fsWire(box);
@@ -18995,8 +18997,12 @@ function openAccountantSheet__oct(){
     S.per = k;
     ov.querySelectorAll('[data-acper]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-acper') === k ? 'true' : 'false'); });
     $('#acCustom').style.display = k === 'custom' ? 'block' : 'none';
+    $('#acFy').style.display = k === 'fy' ? 'block' : 'none';
+    if(k === 'fy'){ fyFill(ov, S.B && S.B.first); fyShow(); return; }
     if(k !== 'custom'){ S.from = c.from; S.to = c.to; paintPeriod(); }
   }
+  function fyShow(){ var f = fyChosen(ov); if(f){ S.from = f.from; S.to = f.to; paintPeriod(); } }
+  fyWire(ov, function(){ return S.B && S.B.first; }, fyShow);
   ov.querySelectorAll('[data-acper]').forEach(function(b){ b.addEventListener('click', function(){ setPer(b.getAttribute('data-acper')); }); });
   $('#acShow').addEventListener('click', function(){
     var f = $('#acFrom').value, t = $('#acTo').value;
@@ -19047,6 +19053,7 @@ function openAccountantSheet__oct(){
       else if(x.act === 'products'){ closeModal(); setTab('stock'); }
       else if(x.act === 'vatdone'){ var m = Object.assign({}, State.settings.vatDone || {}); m[x.ref] = todayKey(); btSave({ vatDone:m }); toast(tr('Marked as submitted')); closeModal(); openAccountantSheet(); }
     }); });
+    if(S.per === 'fy') fyFill(ov, S.B.first);
     paintList(); paintPeriod();
   }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
 
@@ -19148,6 +19155,7 @@ function openAccountantSheet(){
       '<button type="button" class="ac-back" id="acBack">&larr; ' + tr('Back to Accounting') + '</button>' +
       '<h2 class="ac-h" id="acVTitle" style="font-size:30px;"></h2><div class="ac-gold"></div>' +
       '<div class="ac-per" id="acPer" role="group" aria-label="' + esc(tr('Choose the period')) + '">' + choices.map(function(c){ return '<button type="button" data-acper="' + c.k + '" aria-pressed="false">' + esc(tr(c.t)) + '</button>'; }).join('') + '</div>' +
+      '<div id="acFy" style="display:none;">' + fyBoxHtml() + '</div>' +
       '<div id="acCustom" style="display:none;"><div class="field-row"><div class="field"><label>' + tr('From') + '</label><input id="acFrom" type="date" max="' + todayKey() + '" value="' + cur + '-01"></div><div class="field"><label>' + tr('To') + '</label><input id="acTo" type="date" max="' + todayKey() + '" value="' + todayKey() + '"></div><button class="btn btn-accent" id="acShow" type="button" style="align-self:flex-end;">' + tr('Show') + '</button></div></div>' +
       '<div id="acViewPl">' +
         '<div id="acHero"><div class="ac-hero"><div class="ac-hero-s">' + tr('Working out your figures…') + '</div></div></div>' +
@@ -19199,7 +19207,7 @@ function openAccountantSheet(){
     var h = '';
     if(k === 'tb') h = acctTbViewHtml(v) + acctDlHtml('Download trial balance');
     else if(k === 'bs') h = acctBsViewHtml(v) + acctDlHtml('Download balance sheet');
-    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to); h = fsViewHtml(S.F); }
+    else if(k === 'fs'){ S.F = fsBuild(S.G, S.B, v.from, v.to, /^(year|lastyear|fy)$/.test(S.per) ? 12 : 0); h = fsViewHtml(S.F); }
     else if(k === 'gl') h = acctGlViewHtml(S.B, v.from, v.to) + acctDlHtml('Download general ledger');
     else if(k === 'jr') h = acctJrViewHtml(S.B, v.from, v.to) + acctDlHtml('Download journal');
     box.innerHTML = h; if(k === 'fs') fsWire(box);
@@ -19232,8 +19240,12 @@ function openAccountantSheet(){
     S.per = k;
     ov.querySelectorAll('[data-acper]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-acper') === k ? 'true' : 'false'); });
     $('#acCustom').style.display = k === 'custom' ? 'block' : 'none';
+    $('#acFy').style.display = k === 'fy' ? 'block' : 'none';
+    if(k === 'fy'){ fyFill(ov, S.B && S.B.first); fyShow(); return; }
     if(k !== 'custom'){ S.from = c.from; S.to = c.to; paintPeriod(); }
   }
+  function fyShow(){ var f = fyChosen(ov); if(f){ S.from = f.from; S.to = f.to; paintPeriod(); } }
+  fyWire(ov, function(){ return S.B && S.B.first; }, fyShow);
   ov.querySelectorAll('[data-acper]').forEach(function(b){ b.addEventListener('click', function(){ setPer(b.getAttribute('data-acper')); }); });
   $('#acShow').addEventListener('click', function(){
     var f = $('#acFrom').value, t = $('#acTo').value;
@@ -19289,6 +19301,7 @@ function openAccountantSheet(){
       else if(x.act === 'vatdone'){ var m = Object.assign({}, State.settings.vatDone || {}); m[x.ref] = todayKey(); btSave({ vatDone:m }); toast(tr('Marked as submitted')); closeModal(); openAccountantSheet(); }
     }); });
     if(newLook && typeof sdAcctDashWire === 'function') sdAcctDashWire(ov, r.G, r.B);
+    if(S.per === 'fy') fyFill(ov, S.B.first);
     paintList(); paintPeriod();
   }, function(){ if(!alive()) return; $('#acStatus').textContent = tr('Could not check'); $('#acHero').innerHTML = '<div class="ac-hero"><div class="ac-hero-s">' + tr('Could not work out the figures. Your records are safe.') + '</div></div>'; });
 
@@ -19353,6 +19366,7 @@ function openAcctDocSheet(kind){
       '<button class="btn btn-ghost btn-block" id="adPrev" type="button">'+tr('Last month')+' ('+esc(acctLabelOf(prevKey))+')</button></div>' +
     '<div class="ac-or">'+tr('or pick a month')+'</div>' +
     '<div class="field-row"><div class="field"><input id="adPick" type="month" max="'+cur+'" value="'+prevKey+'" aria-label="'+tr('Month')+'"></div><button class="btn btn-accent" id="adPickGo" type="button" style="align-self:flex-start;">'+tr('Get')+'</button></div>' +
+    '<div class="ac-or">'+tr('or a financial year')+'</div>' + fyBoxHtml() + '<div class="actions"><button class="btn btn-accent btn-block" id="adFy" type="button">'+tr('Get this financial year')+'</button></div>' +
     '<div class="ac-or">'+tr('or choose your own dates')+'</div>' +
     '<div class="field-row"><div class="field"><label>'+tr('From')+'</label><input id="adFrom" type="date" value="'+cur+'-01"></div><div class="field"><label>'+tr('To')+'</label><input id="adTo" type="date" value="'+todayKey(now)+'"></div></div>' +
     '<div class="actions"><button class="btn btn-accent btn-block" id="adCustom" type="button">'+tr('Get for these dates')+'</button></div>';
@@ -19368,6 +19382,8 @@ function openAcctDocSheet(kind){
   ov.querySelector('#adMonth').addEventListener('click', function(){ month(cur); });
   ov.querySelector('#adPrev').addEventListener('click', function(){ month(prevKey); });
   ov.querySelector('#adPickGo').addEventListener('click', function(){ var k = ov.querySelector('#adPick').value; if(!/^\d{4}-\d{2}$/.test(k)){ toast(tr('Choose a month')); return; } month(k); });
+  fyFill(ov, fyFirstRecord()); fyWire(ov, fyFirstRecord, function(){});
+  ov.querySelector('#adFy').addEventListener('click', function(){ var f = fyChosen(ov); if(!f){ toast(tr('Choose the month your financial year ends in')); return; } go(f.from, f.to, null); });
   ov.querySelector('#adCustom').addEventListener('click', function(){
     var f = ov.querySelector('#adFrom').value, t = ov.querySelector('#adTo').value;
     if(!f || !t || f > t){ toast(tr('Choose a start date on or before the end date')); return; }
@@ -22542,6 +22558,7 @@ function openHealthSheet(){
 var CHANGELOG = [
   { v:'2026.10.549', items:[
     'New Financial Statements page under Accounting: profit or loss, financial position, changes in equity, cash flows, notes and the trial balance in one place, next to the same figures for the period before',
+    'Choose a financial year on every accounting page and document: set the month your year ends in once, then pick the year. Custom dates work everywhere too',
     'Pesa works the main totals out a second way and tells you if anything does not agree. Download the set as PDF, Excel or another format, or ask Blaze: show my financial statements',
     'Refunding a sale in parts now gives back exactly what was paid, with the exact VAT',
     'Refunds take back the points the sale earned and return the points that were used',
@@ -28944,7 +28961,8 @@ function docAdRequest(t){
  *  - fsChecks works the important totals out a second way and says so in plain words when anything does not agree. */
 function fsShift(key, n){ var p = key.split('-'), d = new Date(+p[0], +p[1] - 1 + n, 1), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return todayKey(new Date(d.getFullYear(), d.getMonth(), Math.min(+p[2], last))); }
 /** The period to compare with: whole months move back by the same number of months, any other dates by the same number of days. */
-function fsPrevRange(from, to){
+function fsPrevRange(from, to, back){
+  if(back) return { from:fsShift(from, -back), to:acctMonthEnd(to.slice(0, 7)) === to ? acctMonthEnd(fsShift(to.slice(0, 7) + '-01', -back).slice(0, 7)) : fsShift(to, -back) };   // a year is compared with the same days one year earlier
   if(from.slice(8) !== '01') return acctPrevRange(from, to);
   var a = from.split('-'), b = to.split('-'), n = (+b[0] - +a[0]) * 12 + (+b[1] - +a[1]) + 1, whole = acctMonthEnd(to.slice(0, 7)) === to;
   var pf = fsShift(from, -n), pt = fsShift(to.slice(0, 7) + '-01', -n);
@@ -28979,8 +28997,8 @@ function fsEquity(v){
   var r = v.tb.rows.find(function(x){ return x.code === '3000'; }) || { open:0, close:0 }, bf = v.bs.equity.find(function(x){ return x.code === 'RE'; }).amount;
   return { o0:-r.open, o1:-r.close, r0:bf, r1:bf + v.pl.net, added:r.open - r.close, net:v.pl.net };
 }
-function fsBuild(G, B, from, to){
-  var v = acctView(G, B, from, to), pr = fsPrevRange(from, to), pv = B.first && pr.to >= B.first ? acctView(G, B, pr.from, pr.to) : null;
+function fsBuild(G, B, from, to, back){
+  var v = acctView(G, B, from, to), pr = fsPrevRange(from, to, back), pv = B.first && pr.to >= B.first ? acctView(G, B, pr.from, pr.to) : null;
   var F = { from:from, to:to, prev:pv ? pr : null, v:v, pv:pv, cash:fsCash(B, from, to, v.pl.net, v.pl.wastage), pcash:pv ? fsCash(B, pr.from, pr.to, pv.pl.net, pv.pl.wastage) : null, eq:fsEquity(v), peq:pv ? fsEquity(pv) : null };
   function close(x, codes){ return x ? x.tb.rows.reduce(function(a, r){ return codes.indexOf(r.code) > -1 ? a + r.close : a; }, 0) : null; }
   function H(t){ return { l:t, h:true, a:[] }; }
@@ -29066,6 +29084,48 @@ var FS_CSS = '<style>.fs-t{min-width:0!important;}.fs-t td:nth-child(2){min-widt
   '.fs-sec{margin:18px 0 0;}.fs-sec h3{margin:0 0 4px;font-size:18px;color:#fff;}.fs-n{margin:0;padding-left:20px;font-size:13px;line-height:1.5;}.fs-n li{margin-bottom:8px;}.fs-ck summary{cursor:pointer;font-weight:700;padding:8px 0;font-size:13.5px;}' +
   '@media (max-width:480px){.fs-t th,.fs-t td{padding-left:7px;padding-right:7px;font-size:11.5px;}.fs-t th{font-size:9.5px;letter-spacing:.02em;}}</style>';
 var FS_VIEW = 'all';
+
+/* ---- financial years: the month the year ends in is set once (State.settings.yearEndMonth, 1 to 12) and shared by every accounting page ---- */
+function fyMonth(){ var m = Number(State.settings.yearEndMonth); return m >= 1 && m <= 12 && Math.floor(m) === m ? m : 0; }
+/** The financial year that ends in the given calendar year. The year still running stops today. */
+function fyRange(y, m){
+  var end = acctMonthEnd(y + '-' + String(m).padStart(2, '0')), from = m === 12 ? y + '-01-01' : (y - 1) + '-' + String(m + 1).padStart(2, '0') + '-01', today = todayKey();
+  return { y:y, from:from, to:end > today ? today : end, end:end, open:end > today };
+}
+function fyOf(key, m){ var y = +key.slice(0, 4); return +key.slice(5, 7) > m ? y + 1 : y; }
+/** Newest first: every year from the first record on, and always this year and the one before. */
+function fyList(first){
+  var m = fyMonth(); if(!m) return [];
+  var y = fyOf(todayKey(), m), low = Math.max(y - 14, Math.min(y - 1, first ? fyOf(first, m) : y - 1)), out = [];
+  for(; y >= low; y--) out.push(fyRange(y, m));
+  return out;
+}
+function fyFirstRecord(){
+  var a = [], o = State.settings.acctOpening; if(o && o.date) a.push(o.date);
+  [State.sales, State.expenses, State.supplierInvoices, State.supplierPayments].forEach(function(l){ (l || []).forEach(function(r){ var k = r.date || acctDK(r.createdAt); if(k) a.push(k); }); });
+  return a.sort()[0] || '';
+}
+function fyBoxHtml(){
+  var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return '<div class="field-row fy-box"><div class="field"><label>' + tr('Financial year') + '</label><select data-fysel></select></div><div class="field"><label>' + tr('Your year ends in') + '</label><select data-fymonth' + (acctCanWrite() ? '' : ' disabled') + '><option value="">' + tr('Choose') + '</option>' +
+    names.map(function(n, i){ return '<option value="' + (i + 1) + '"' + (fyMonth() === i + 1 ? ' selected' : '') + '>' + esc(tr(n)) + '</option>'; }).join('') + '</select></div></div><div class="ac-help" data-fyhelp></div>';
+}
+function fyFill(ov, first){
+  var sel = ov.querySelector('[data-fysel]'), help = ov.querySelector('[data-fyhelp]'), list = fyList(first), was = +sel.value;
+  sel.disabled = !list.length;
+  sel.innerHTML = list.length ? list.map(function(f){ return '<option value="' + f.y + '"' + (f.y === was ? ' selected' : '') + '>' + f.y + ' (' + esc(fsSpan(f.from, f.end)) + ')</option>'; }).join('') : '<option value="">' + tr('Choose the end month first') + '</option>';
+  function say(){ var f = fyChosen(ov); help.textContent = !f ? tr('Choose the month your financial year ends in. You do this once. If you are not sure, ask your accountant.') : f.open ? tr('This financial year is still running, so the figures go up to today.') : tr('The whole financial year.'); }
+  say(); sel.onchange = say;
+}
+function fyChosen(ov){ var y = +ov.querySelector('[data-fysel]').value, m = fyMonth(); return y && m ? fyRange(y, m) : null; }
+function fyWire(ov, first, onPick){
+  ov.querySelector('[data-fysel]').addEventListener('change', onPick);
+  ov.querySelector('[data-fymonth]').addEventListener('change', function(){
+    if(!acctWriteGuard()) return;
+    btSave({ yearEndMonth:+this.value || null }); logAudit('update', 'accounting', null, 'Financial year end month set to ' + (this.value || 'none'));
+    ov.querySelector('[data-fysel]').value = ''; fyFill(ov, first()); onPick();
+  });
+}
 function fsViewHtml(F){
   var none = !F.v.tb.rows.length && !F.pv;
   if(none) return '<div class="ac-help">' + tr('No entries for these dates yet.') + '</div>';
@@ -29140,12 +29200,13 @@ async function fsDownload(F, G, B){
   var ok = await saveGeneratedPdf(doc, 'financial-statements-' + F.from + '-to-' + F.to + '.pdf', { csv:'\ufeff' + csv.map(function(r){ return r.map(acctCsvQ).join(','); }).join('\r\n') + '\r\n', xlsxBlocks:xb, maxPicturePages:8 });
   if(ok){ logAudit('accounts_downloaded', 'accounting', null, 'Downloaded financial statements ' + F.from + ' to ' + F.to); toast(tr('Financial statements downloaded')); }
 }
-function openFinancialStatements(){ openAccountantSheet(); var t = document.querySelector('[data-actile="fs"]'); if(t) t.click(); }
+function openFinancialStatements(per){ openAccountantSheet(); var t = document.querySelector('[data-actile="fs"]'), b = per && document.querySelector('[data-acper="' + per + '"]'); if(t) t.click(); if(b) b.click(); }
 /** Blaze: "show my financial statements" gives the main figures for the year so far and opens the page. */
 function docFinStatementsRequest(raw){
-  var q = dmQ(raw); if(!/^(?:please\s+)?(?:(?:show|open|get|give|make|prepare|see|view|download|print|do)(?: me)? )?(?:my |our |the |a )?(?:full )?(?:set of )?(?:annual )?financial statements?(?: please)?$/.test(q)) return null;
+  var q = dmQ(raw), m = /^(?:please\s+)?(?:(?:show|open|get|give|make|prepare|see|view|download|print|do)(?: me)? )?(?:my |our |the |a )?(?:full )?(?:set of )?(?:annual )?financial statements?(?: (?:for|of|by) (?:the |this |my |our |a )?(?:(financial year|year end)|(last year)|(year)|(last month)|(month)|(quarter)|(?:custom|my own|other|chosen) (dates)))?(?: please)?$/.exec(q); if(!m) return null;
+  var per = m[1] ? 'fy' : m[2] ? 'lastyear' : m[3] ? 'year' : m[4] ? 'last' : m[5] ? 'month' : m[6] ? 'quarter' : m[7] ? 'custom' : '';
   if(!acctCanView()) return { text:'Accounting is for owners, managers and the accountant.' };
-  return { text:'I can open your Financial Statements: profit or loss, financial position, changes in equity, cash flows, notes and the trial balance. Choose the dates at the top, then tap Download.', confirmLabel:'Open Financial Statements', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(openFinancialStatements, 250); }, 300); return 'Opening the Financial Statements.'; } };
+  return { text:'I can open your Financial Statements: profit or loss, financial position, changes in equity, cash flows, notes and the trial balance. Choose a month, a financial year or your own dates at the top, then tap Download.', confirmLabel:'Open Financial Statements', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ openFinancialStatements(per); }, 250); }, 300); return 'Opening the Financial Statements.'; } };
 }
 /*FINSTMT:END*/
 /*DOCSAI:START (generated by tools/embed_block.py from tools/docs_ai.js, edit that file instead)*/

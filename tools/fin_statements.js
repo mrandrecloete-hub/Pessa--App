@@ -6,7 +6,8 @@
  *  - fsChecks works the important totals out a second way and says so in plain words when anything does not agree. */
 function fsShift(key, n){ var p = key.split('-'), d = new Date(+p[0], +p[1] - 1 + n, 1), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return todayKey(new Date(d.getFullYear(), d.getMonth(), Math.min(+p[2], last))); }
 /** The period to compare with: whole months move back by the same number of months, any other dates by the same number of days. */
-function fsPrevRange(from, to){
+function fsPrevRange(from, to, back){
+  if(back) return { from:fsShift(from, -back), to:acctMonthEnd(to.slice(0, 7)) === to ? acctMonthEnd(fsShift(to.slice(0, 7) + '-01', -back).slice(0, 7)) : fsShift(to, -back) };   // a year is compared with the same days one year earlier
   if(from.slice(8) !== '01') return acctPrevRange(from, to);
   var a = from.split('-'), b = to.split('-'), n = (+b[0] - +a[0]) * 12 + (+b[1] - +a[1]) + 1, whole = acctMonthEnd(to.slice(0, 7)) === to;
   var pf = fsShift(from, -n), pt = fsShift(to.slice(0, 7) + '-01', -n);
@@ -41,8 +42,8 @@ function fsEquity(v){
   var r = v.tb.rows.find(function(x){ return x.code === '3000'; }) || { open:0, close:0 }, bf = v.bs.equity.find(function(x){ return x.code === 'RE'; }).amount;
   return { o0:-r.open, o1:-r.close, r0:bf, r1:bf + v.pl.net, added:r.open - r.close, net:v.pl.net };
 }
-function fsBuild(G, B, from, to){
-  var v = acctView(G, B, from, to), pr = fsPrevRange(from, to), pv = B.first && pr.to >= B.first ? acctView(G, B, pr.from, pr.to) : null;
+function fsBuild(G, B, from, to, back){
+  var v = acctView(G, B, from, to), pr = fsPrevRange(from, to, back), pv = B.first && pr.to >= B.first ? acctView(G, B, pr.from, pr.to) : null;
   var F = { from:from, to:to, prev:pv ? pr : null, v:v, pv:pv, cash:fsCash(B, from, to, v.pl.net, v.pl.wastage), pcash:pv ? fsCash(B, pr.from, pr.to, pv.pl.net, pv.pl.wastage) : null, eq:fsEquity(v), peq:pv ? fsEquity(pv) : null };
   function close(x, codes){ return x ? x.tb.rows.reduce(function(a, r){ return codes.indexOf(r.code) > -1 ? a + r.close : a; }, 0) : null; }
   function H(t){ return { l:t, h:true, a:[] }; }
@@ -128,6 +129,48 @@ var FS_CSS = '<style>.fs-t{min-width:0!important;}.fs-t td:nth-child(2){min-widt
   '.fs-sec{margin:18px 0 0;}.fs-sec h3{margin:0 0 4px;font-size:18px;color:#fff;}.fs-n{margin:0;padding-left:20px;font-size:13px;line-height:1.5;}.fs-n li{margin-bottom:8px;}.fs-ck summary{cursor:pointer;font-weight:700;padding:8px 0;font-size:13.5px;}' +
   '@media (max-width:480px){.fs-t th,.fs-t td{padding-left:7px;padding-right:7px;font-size:11.5px;}.fs-t th{font-size:9.5px;letter-spacing:.02em;}}</style>';
 var FS_VIEW = 'all';
+
+/* ---- financial years: the month the year ends in is set once (State.settings.yearEndMonth, 1 to 12) and shared by every accounting page ---- */
+function fyMonth(){ var m = Number(State.settings.yearEndMonth); return m >= 1 && m <= 12 && Math.floor(m) === m ? m : 0; }
+/** The financial year that ends in the given calendar year. The year still running stops today. */
+function fyRange(y, m){
+  var end = acctMonthEnd(y + '-' + String(m).padStart(2, '0')), from = m === 12 ? y + '-01-01' : (y - 1) + '-' + String(m + 1).padStart(2, '0') + '-01', today = todayKey();
+  return { y:y, from:from, to:end > today ? today : end, end:end, open:end > today };
+}
+function fyOf(key, m){ var y = +key.slice(0, 4); return +key.slice(5, 7) > m ? y + 1 : y; }
+/** Newest first: every year from the first record on, and always this year and the one before. */
+function fyList(first){
+  var m = fyMonth(); if(!m) return [];
+  var y = fyOf(todayKey(), m), low = Math.max(y - 14, Math.min(y - 1, first ? fyOf(first, m) : y - 1)), out = [];
+  for(; y >= low; y--) out.push(fyRange(y, m));
+  return out;
+}
+function fyFirstRecord(){
+  var a = [], o = State.settings.acctOpening; if(o && o.date) a.push(o.date);
+  [State.sales, State.expenses, State.supplierInvoices, State.supplierPayments].forEach(function(l){ (l || []).forEach(function(r){ var k = r.date || acctDK(r.createdAt); if(k) a.push(k); }); });
+  return a.sort()[0] || '';
+}
+function fyBoxHtml(){
+  var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return '<div class="field-row fy-box"><div class="field"><label>' + tr('Financial year') + '</label><select data-fysel></select></div><div class="field"><label>' + tr('Your year ends in') + '</label><select data-fymonth' + (acctCanWrite() ? '' : ' disabled') + '><option value="">' + tr('Choose') + '</option>' +
+    names.map(function(n, i){ return '<option value="' + (i + 1) + '"' + (fyMonth() === i + 1 ? ' selected' : '') + '>' + esc(tr(n)) + '</option>'; }).join('') + '</select></div></div><div class="ac-help" data-fyhelp></div>';
+}
+function fyFill(ov, first){
+  var sel = ov.querySelector('[data-fysel]'), help = ov.querySelector('[data-fyhelp]'), list = fyList(first), was = +sel.value;
+  sel.disabled = !list.length;
+  sel.innerHTML = list.length ? list.map(function(f){ return '<option value="' + f.y + '"' + (f.y === was ? ' selected' : '') + '>' + f.y + ' (' + esc(fsSpan(f.from, f.end)) + ')</option>'; }).join('') : '<option value="">' + tr('Choose the end month first') + '</option>';
+  function say(){ var f = fyChosen(ov); help.textContent = !f ? tr('Choose the month your financial year ends in. You do this once. If you are not sure, ask your accountant.') : f.open ? tr('This financial year is still running, so the figures go up to today.') : tr('The whole financial year.'); }
+  say(); sel.onchange = say;
+}
+function fyChosen(ov){ var y = +ov.querySelector('[data-fysel]').value, m = fyMonth(); return y && m ? fyRange(y, m) : null; }
+function fyWire(ov, first, onPick){
+  ov.querySelector('[data-fysel]').addEventListener('change', onPick);
+  ov.querySelector('[data-fymonth]').addEventListener('change', function(){
+    if(!acctWriteGuard()) return;
+    btSave({ yearEndMonth:+this.value || null }); logAudit('update', 'accounting', null, 'Financial year end month set to ' + (this.value || 'none'));
+    ov.querySelector('[data-fysel]').value = ''; fyFill(ov, first()); onPick();
+  });
+}
 function fsViewHtml(F){
   var none = !F.v.tb.rows.length && !F.pv;
   if(none) return '<div class="ac-help">' + tr('No entries for these dates yet.') + '</div>';
@@ -202,10 +245,11 @@ async function fsDownload(F, G, B){
   var ok = await saveGeneratedPdf(doc, 'financial-statements-' + F.from + '-to-' + F.to + '.pdf', { csv:'\ufeff' + csv.map(function(r){ return r.map(acctCsvQ).join(','); }).join('\r\n') + '\r\n', xlsxBlocks:xb, maxPicturePages:8 });
   if(ok){ logAudit('accounts_downloaded', 'accounting', null, 'Downloaded financial statements ' + F.from + ' to ' + F.to); toast(tr('Financial statements downloaded')); }
 }
-function openFinancialStatements(){ openAccountantSheet(); var t = document.querySelector('[data-actile="fs"]'); if(t) t.click(); }
+function openFinancialStatements(per){ openAccountantSheet(); var t = document.querySelector('[data-actile="fs"]'), b = per && document.querySelector('[data-acper="' + per + '"]'); if(t) t.click(); if(b) b.click(); }
 /** Blaze: "show my financial statements" gives the main figures for the year so far and opens the page. */
 function docFinStatementsRequest(raw){
-  var q = dmQ(raw); if(!/^(?:please\s+)?(?:(?:show|open|get|give|make|prepare|see|view|download|print|do)(?: me)? )?(?:my |our |the |a )?(?:full )?(?:set of )?(?:annual )?financial statements?(?: please)?$/.test(q)) return null;
+  var q = dmQ(raw), m = /^(?:please\s+)?(?:(?:show|open|get|give|make|prepare|see|view|download|print|do)(?: me)? )?(?:my |our |the |a )?(?:full )?(?:set of )?(?:annual )?financial statements?(?: (?:for|of|by) (?:the |this |my |our |a )?(?:(financial year|year end)|(last year)|(year)|(last month)|(month)|(quarter)|(?:custom|my own|other|chosen) (dates)))?(?: please)?$/.exec(q); if(!m) return null;
+  var per = m[1] ? 'fy' : m[2] ? 'lastyear' : m[3] ? 'year' : m[4] ? 'last' : m[5] ? 'month' : m[6] ? 'quarter' : m[7] ? 'custom' : '';
   if(!acctCanView()) return { text:'Accounting is for owners, managers and the accountant.' };
-  return { text:'I can open your Financial Statements: profit or loss, financial position, changes in equity, cash flows, notes and the trial balance. Choose the dates at the top, then tap Download.', confirmLabel:'Open Financial Statements', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(openFinancialStatements, 250); }, 300); return 'Opening the Financial Statements.'; } };
+  return { text:'I can open your Financial Statements: profit or loss, financial position, changes in equity, cash flows, notes and the trial balance. Choose a month, a financial year or your own dates at the top, then tap Download.', confirmLabel:'Open Financial Statements', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ openFinancialStatements(per); }, 250); }, 300); return 'Opening the Financial Statements.'; } };
 }
