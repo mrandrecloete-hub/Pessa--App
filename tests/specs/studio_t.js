@@ -30,7 +30,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  const png=await p.evaluate(()=>{ const c=document.createElement('canvas'); c.width=300; c.height=150; const x=c.getContext('2d'); x.fillStyle='#3366cc'; x.fillRect(0,0,300,150); return c.toDataURL('image/png').split(',')[1]; });
  await p.setInputFiles('#stFile',{name:'shop.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
  await p.waitForFunction(()=>document.querySelector('#stCv')&&document.querySelector('#stCv').style.display!=='none'&&document.querySelector('#stCv').width===300,null,{timeout:5000}).catch(()=>{});
- const s1=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height,document.querySelector('#stTools').style.display]; });
+ const s1=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height,document.querySelector('.sheet #stTools').style.display]; });
  await p.click('#stRotR'); const s2=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height]; });
  await p.click('#stUndo'); const s3=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height]; });
  await p.fill('#stTxt','HELLO'); await p.click('#stAddTxt'); const s4=await p.evaluate(()=>document.querySelector('#stMsg').textContent);
@@ -40,7 +40,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  const dl=p.waitForEvent('download',{timeout:5000}).catch(()=>null); await p.click('#stPng'); const d=await dl;
  ck('the picture can be downloaded', !!d&&/\.png$/.test(d.suggestedFilename()), d&&d.suggestedFilename());
  await p.click('#stTag'); await p.fill('#stName','Milk'); await p.fill('#stPrice','N$ 19.99');
- const tg=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height,document.querySelector('#stTools').style.display,document.querySelector('#stTplBox').style.display]; });
+ const tg=await p.evaluate(()=>{ const c=document.querySelector('#stCv'); return [c.width,c.height,document.querySelector('.sheet #stTools').style.display,document.querySelector('#stTplBox').style.display]; });
  ck('the price tag form redraws the tag and hides the photo tools', tg[0]===1200&&tg[1]===800&&tg[2]==='none'&&tg[3]==='block', tg);
  const tm=await p.evaluate(()=>{ const t=window.__t; const a=t.agentParse?t.agentParse('tell me about NamRA'):null; return a&&a.text||null; });
  ck('tell me about NamRA is not taken as a staff message', !tm||!/staff member called/.test(tm), tm);

@@ -271,7 +271,7 @@ function paFieldIn(scope, want){
   var best = null;
   Array.prototype.forEach.call(scope.querySelectorAll('input, textarea, select'), function(el){
     if(!paVisible(el) || el.type === 'password' || /^(hidden|checkbox|radio|file|button|submit)$/.test(el.type) || el.closest('#bzDock, #agentRoot')) return;
-    var lab = el.labels && el.labels[0] ? el.labels[0].textContent : ''; if(!lab){ var f = el.closest('.field'); var l = f && f.querySelector('label'); lab = l ? l.textContent : ''; }
+    var lab = el.labels && el.labels[0] ? el.labels[0].textContent : ''; if(!lab){ var f = el.closest('.field, .ae-row'); var l = f && f.querySelector('label'); lab = l ? l.textContent : ''; }
     var names = [paLow(lab).replace(/\(optional\)/g, '').trim(), paLow(el.placeholder || ''), paLow(el.getAttribute('aria-label') || '')].filter(Boolean);
     var score = names.reduce(function(s, n){ return Math.max(s, n === want ? 3 : n.indexOf(want) === 0 ? 2 : n.indexOf(want) > -1 ? 1 : 0); }, 0);
     if(score && (!best || score > best.score)) best = { el:el, score:score, label:(lab || el.placeholder || want).trim() };

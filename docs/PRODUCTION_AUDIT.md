@@ -63,3 +63,12 @@ Legend: **Implemented** = built into the app. **Tested** = covered by an automat
 ## Tests
 Run `npm test` (or `NODE_PATH=$(npm root -g) node tests/run.js ops sec2`). Key specs: `ops_t` (tax self test, refunds, backups, recovery, integrity, privacy), `sec2_t` (security), `vat_t`, `acct*_t`.
 The in app Accounting Integrity Report (Business, Integrity) runs 17 tax cases plus audit chain, journal balance, refund and stock checks on the live data.
+
+## Update for 2026.10.557
+
+- Sync: changes are joined field by field. `stockQty`, customer `balance` and points travel as differences, saved only if the cloud row has not changed since it was read. Tests: `tests/specs/merge_t.js` (also against a real PostgREST with the setup script, `PESA_REST=http://localhost:3900`).
+- With encrypted sync, rows and deletions that are not locked with the sync code are refused. Deletions made before this version are signed again by the device that holds them.
+- One window at a time (`OneWindow`, Web Locks). Browsers without Web Locks keep the old behaviour.
+- Backups hold company, staff (no passwords, PINs or invite codes) and the activity log. Export, share, download and restore ask for the password. Tests: `tests/specs/safefile_t.js`.
+- Sign out after 30 minutes without use when the owner has not chosen.
+- Limit: a device still on an older version saves whole records, so update every device before relying on shared offline selling.

@@ -47,7 +47,7 @@ const D=(process.env.PESA_OUT||require('os').tmpdir()+'/pesa-tests/');
   console.log('readBy', await p.evaluate(()=>JSON.stringify(window.__t.State.messages.map(m=>Object.keys(m.readBy||{}).length))));
   // work report
   await p.click('[data-me=report]'); await p.waitForSelector('#wrDl'); await p.screenshot({path:D+'tm6_report.png'});
-  await p.click('#wrDl'); await p.waitForSelector('#xpSel'); await p.selectOption('#xpSel','pdf'); const [dl]=await Promise.all([p.waitForEvent('download',{timeout:15000}).catch(()=>null), p.click('#xpGo')]); await p.waitForTimeout(1500);
+  await p.click('#wrDl'); await p.waitForFunction(()=>document.querySelector('#xpSel')||document.querySelector('#pvGo2,#pvBack .btn-primary')); if(await p.$('#pvBack')) await p.click('#pvBack .btn-primary'); await p.waitForSelector('#xpSel',{state:'attached'}); await p.evaluate(()=>{ const s=document.querySelector('#xpSel'); s.value='pdf'; s.dispatchEvent(new Event('change',{bubbles:true})); }); const [dl]=await Promise.all([p.waitForEvent('download',{timeout:15000}).catch(()=>null), p.click('#xpGo')]); await p.waitForTimeout(1500);
   console.log('download', dl && dl.suggestedFilename(), 'workReports', await p.evaluate(()=>window.__t.State.workReports.length));
   if(dl) await dl.saveAs(D+'tm_workreport.pdf');
   await p.evaluate(()=>window.__t.closeModal());

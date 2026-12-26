@@ -12,7 +12,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   ck('every row has an icon', r.every(x=>x.icon), r.filter(x=>!x.icon));
   ck('the page rows use the 3D icons like the other rows', await p.evaluate(()=>{ const d=document.createElement('div'); d.innerHTML=window.__t.menuRowsHtml(); return ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].every(k=>!!d.querySelector('[data-drawer-row="'+k+'"] .ico.i3d img')); }));
   // open each page in the real menu: every feature is there, with its icon and count, and opens
-  const expect={ 'hub-tools':['insights','bizhub','smart','agent'], 'hub-stock':['stocktake','suppliers','pos','wastage'], 'hub-money':['tab-reconcile','vat','accountant'], 'hub-team':['tab-team','branches'], 'hub-pesa':['pay','pesaad'], 'hub-help':['training','setup'] };
+  const expect={ 'hub-tools':['insights','bizhub','smart','agent'], 'hub-stock':['stocktake','suppliers','pos','wastage'], 'hub-money':['tab-reconcile','vat'], 'hub-team':['tab-team','branches'], 'hub-pesa':['pay','pesaad'], 'hub-help':['training','setup'] };
   for(const h of Object.keys(expect)){
     await p.evaluate(()=>window.__t.closeModal()); await p.waitForTimeout(450);
     await p.click('#menuBtn'); await p.waitForSelector('.drawer-row[data-drawer-row="'+h+'"]',{state:'attached'});

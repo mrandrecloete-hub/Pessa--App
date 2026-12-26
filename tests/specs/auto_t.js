@@ -24,7 +24,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
    const G=await T.acctGather(), B=T.acctBuild(G); try{ B.journals.forEach(j=>T.acctAssertJournal(j)); o.books='ok'; }catch(err){ o.books=err.message; }
    o.cust=T.acctView(G,B,T.todayKey().slice(0,8)+'01',T.todayKey()).checks.filter(x=>/Customer credit/.test(x.text)).map(x=>x.level);
    o.me=Array.isArray(T.autoMonthEndItems()); o.list=T.agentParse('what do you do automatically').lines.length;
-   T.autoJobs(); await wt(300); o.notes=S.agentNotes.filter(n=>/^auto-/.test(n.id)).length; T.autoJobs(); await wt(300); o.notes2=S.agentNotes.filter(n=>/^auto-/.test(n.id)).length;
+   /* the month end check only comes in the last three days of a month */ const me=new Date(); me.setMonth(me.getMonth()+1,0); await r.tills.doc('lt').set({status:'open',openedAt:new Date().toISOString(),openingFloat:0}); await wt(200); T.autoJobs(me); await wt(300); o.notes=S.agentNotes.filter(n=>/^auto-/.test(n.id)).length; T.autoJobs(me); await wt(300); o.notes2=S.agentNotes.filter(n=>/^auto-/.test(n.id)).length;
    return o; });
  ck('the expense form has Repeats every month', o.hasRepeat&&o.repeat==='monthly', o);
  ck('last month\u2019s rent is due this month and shows in the Alert centre', o.due===1&&o.alert, o);

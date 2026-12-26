@@ -22808,7 +22808,8 @@ var CHANGELOG = [
     'Backups now include your company registration, staff accounts and activity log. Passwords and PINs are never in the file, so staff get a new one after a restore. Pesa saves a safety copy before every restore',
     'Exporting, sharing, downloading or restoring a backup asks for your password, and a harmful file can no longer run anything in Pesa',
     'Pesa signs you out after 30 minutes without use, unless you chose another time or Off in Security check',
-    'Accounting files for Excel no longer run formulas typed into a record, and the integrity report finds refunds that are too big and stock below zero'
+    'Accounting files for Excel no longer run formulas typed into a record, and the integrity report finds refunds that are too big and stock below zero',
+    'Blaze asks for each box of a new expense again'
   ]},
   { v:'2026.10.556', items:[
     'Price and margin advice now takes VAT into account. If you are registered for VAT, margins are worked out on what you keep after VAT, and suggested prices include VAT, so a 25% target really earns 25%.',
@@ -30121,7 +30122,7 @@ function dfFields(){
 function dfLabel(el){
   var bits = [];
   try{ if(el.id){ var l = document.querySelector('label[for="' + String(el.id).replace(/"/g, '') + '"]'); if(l) bits.push(l.textContent); } }catch(e){}
-  try{ var pl = el.closest('label'); if(pl) bits.push(pl.textContent); var f = el.closest('.field'); if(f){ var fl = f.querySelector('label'); if(fl) bits.push(fl.textContent); } }catch(e){}
+  try{ var pl = el.closest('label'); if(pl) bits.push(pl.textContent); var f = el.closest('.field, .ae-row'); if(f){ var fl = f.querySelector('label'); if(fl) bits.push(fl.textContent); } }catch(e){}
   bits.push(el.getAttribute('placeholder') || '', el.getAttribute('aria-label') || '', el.name || '', String(el.id || '').replace(/([a-z])([A-Z])/g, '$1 $2'));
   return bits.join(' ');
 }
@@ -32117,11 +32118,11 @@ function agFormAskWho(){
 /* the next box on the open form that has not been asked */
 function agFormBoxes(){
   var ov = document.querySelector('#modalRoot .overlay'); if(!ov) return [];
-  return Array.prototype.filter.call(ov.querySelectorAll('.field input, .field select, .field textarea'), function(el){
+  return Array.prototype.filter.call(ov.querySelectorAll('.field input, .field select, .field textarea, .ae-row input, .ae-row select, .ae-row textarea'), function(el){
     return el.id && !el.disabled && el.offsetParent !== null && !/^(checkbox|radio|file|search|hidden|button)$/.test(el.type) && !/Search$|^poProdSelect$|^poQty$|^poCost$/.test(el.id);
   });
 }
-function agFormLabel(el){ var f = el.closest('.field'), l = f && f.querySelector('label'); return (l ? l.textContent : el.placeholder || el.id).replace(/\s*\((?:N\$, )?optional\)/i, '').trim(); }
+function agFormLabel(el){ var f = el.closest('.field, .ae-row'), l = f && f.querySelector('label'); return (l ? l.textContent : el.placeholder || el.id).replace(/\s*\((?:N\$, )?optional\)/i, '').trim(); }
 function agFormNext(problem){
   var j = _bzJob; if(!j || !j.form) return;
   if(!j.shown){
@@ -36612,7 +36613,7 @@ function paFieldIn(scope, want){
   var best = null;
   Array.prototype.forEach.call(scope.querySelectorAll('input, textarea, select'), function(el){
     if(!paVisible(el) || el.type === 'password' || /^(hidden|checkbox|radio|file|button|submit)$/.test(el.type) || el.closest('#bzDock, #agentRoot')) return;
-    var lab = el.labels && el.labels[0] ? el.labels[0].textContent : ''; if(!lab){ var f = el.closest('.field'); var l = f && f.querySelector('label'); lab = l ? l.textContent : ''; }
+    var lab = el.labels && el.labels[0] ? el.labels[0].textContent : ''; if(!lab){ var f = el.closest('.field, .ae-row'); var l = f && f.querySelector('label'); lab = l ? l.textContent : ''; }
     var names = [paLow(lab).replace(/\(optional\)/g, '').trim(), paLow(el.placeholder || ''), paLow(el.getAttribute('aria-label') || '')].filter(Boolean);
     var score = names.reduce(function(s, n){ return Math.max(s, n === want ? 3 : n.indexOf(want) === 0 ? 2 : n.indexOf(want) > -1 ? 1 : 0); }, 0);
     if(score && (!best || score > best.score)) best = { el:el, score:score, label:(lab || el.placeholder || want).trim() };
@@ -37109,7 +37110,7 @@ function peShown(el, v){
   return v;
 }
 function peLabel(el){ try{ var dg = el.getAttribute('data-ie') || el.getAttribute('data-if'); if(dg && dg !== 'd' && dg !== 'desc'){ var rw = el.closest('[data-invrow]') || el.closest('.row') || el.parentNode.parentNode, dd = rw && rw.querySelector('[data-ie="d"], [data-if="desc"]'); return (/^(q|qty)$/.test(dg) ? tr('Quantity') : tr('Price')) + (dd && dd.value ? ' (' + dd.value + ')' : ''); }
-  var f = el.closest('.field'), l = f && f.querySelector('label'); return (l ? l.textContent : el.placeholder || el.id).replace(/\s*\((?:N\$, )?optional\)/i, '').trim(); }catch(e){ return el.id; } }
+  var f = el.closest('.field, .ae-row'), l = f && f.querySelector('label'); return (l ? l.textContent : el.placeholder || el.id).replace(/\s*\((?:N\$, )?optional\)/i, '').trim(); }catch(e){ return el.id; } }
 /* turns the spoken value into what the box takes; '' when it does not fit */
 function peValueFor(el, key, val){
   var v = String(val || '').trim();

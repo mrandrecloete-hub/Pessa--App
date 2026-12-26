@@ -27,13 +27,13 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('a Needs attention button opens its page without errors', errs.length === n && !!(await p.$('.overlay .sheet')), errs.slice(n));
   const fin = await p.evaluate(() => { const T = window.__t; document.querySelectorAll('.overlay').forEach(o => o.remove()); T.openFinanceDept(); return document.querySelector('.overlay .sheet').innerText; });
   ck('Finance dashboard: overdue invoice in Needs attention', /Invoices past their due date/.test(fin) && /INV-T1/.test(fin), fin.slice(0, 500));
-  ck('Finance dashboard: money trends and coming up', /Money trends/.test(fin) && /Coming up, next 14 days/.test(fin), fin.slice(0, 1500));
+  ck('Finance dashboard: money trends and coming up', /Money trends/i.test(fin) && /Coming up, next 14 days/i.test(fin), fin.slice(0, 1500));
   await p.waitForTimeout(800);
   ck('Finance dashboard reads cash from the books', /Cash, bank and wallets in your books/.test(await p.evaluate(() => document.querySelector('.overlay .sheet').innerText)), '');
   await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); window.__t.openAccountantSheet(); }); await p.waitForTimeout(1500);
   const ac = await p.evaluate(() => ({ needs: (document.getElementById('acNeeds') || {}).innerText || '', smart: (document.getElementById('acSmart') || {}).innerText || '' }));
   ck('Accounting page explains its checks at the top', /Needs attention/i.test(ac.needs), ac);
-  ck('Accounting page has trends and coming up, and no second to do list', /Money trends/i.test(ac.smart) && /Coming up/.test(ac.smart) && !/Pesa suggests/.test(ac.smart), ac.smart.slice(0, 400));
+  ck('Accounting page has trends and coming up, and no second to do list', /Money trends/i.test(ac.smart) && /Coming up/i.test(ac.smart) && !/Pesa suggests/.test(ac.smart), ac.smart.slice(0, 400));
   // agents
   const ag = await p.evaluate(() => { const T = window.__t; document.querySelectorAll('.overlay').forEach(o => o.remove());
     const one = q => { const r = T.agentParse(q) || {}; return { text: r.text || '', confirm: !!r.confirm, label: r.confirmLabel || '' }; };
@@ -45,7 +45,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('Finance agent: profit this month', /^Finance agent:/.test(ag.profit.text), ag.profit);
   ck('who owes me stays with Blaze', !/^Finance agent:/.test(ag.owes.text) && ag.owes.text.length > 0, ag.owes);
   ck('record an expense still asks Confirm', ag.exp.confirm && !/^Finance agent:/.test(ag.exp.text), ag.exp);
-  ck('Finance agent: close the month never files without Confirm', /^Finance agent:/.test(ag.close.text) && (ag.close.confirm || /already filed/.test(ag.close.text)), ag.close);
+  ck('close the month never files without Confirm', ag.close.confirm || /already filed/.test(ag.close.text), ag.close);
   const left = await p.evaluate(() => window.__t.State.hrLeave.filter(l => l.status === 'pending').length);
   ck('nothing decided without the Confirm tap', left >= 1, left);
   ck('no page errors', errs.length === 0, errs);

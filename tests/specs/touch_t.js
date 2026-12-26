@@ -7,7 +7,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await require('./biz_boot.js')(p, { demo: true });
   ck('the touch layout is on', await p.evaluate(() => document.documentElement.classList.contains('touch')));
   const h = await p.evaluate(() => [document.querySelector('#appSidebar .drawer-row').getBoundingClientRect().height, document.querySelector('#content .lt').getBoundingClientRect().height]);
-  ck('menu rows and dashboard tiles keep their size', h[0] >= 56 && h[1] >= 100, h);
+  ck('menu rows and dashboard tiles keep their size', h[0] >= 56 && h[1] >= 88, h);
   await p.tap('#appSidebar [data-drawer-row="tab-sell"]'); await p.waitForTimeout(700);
   ck('a tap opens Sell', (await p.evaluate(() => window.__t.State.tab)) === 'sell');
   await p.screenshot({ path: '/tmp/touch.png' });

@@ -18,7 +18,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
       const t = await title();
       ck(attr + ' ' + k + ' opens: ' + t.replace(/\n/g, ' '), t !== head && errs.length === n, errs.slice(n));
       const back = await p.$('#bgBack, #cfBack, #ecBack, #pyBack, #rvBack, #emBack');
-      if (back) { await back.click(); await p.waitForTimeout(300); ck(k + ' goes back to its dashboard', (await title()) === head, await title()); }
+      if (back) { await back.click(); await p.waitForTimeout(300); ck(k + ' goes back to its dashboard', (await title()).toLowerCase() === head.toLowerCase(), await title()); }
     }
   }
   await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); window.__t.openFinanceDept(); }); await p.waitForTimeout(300);

@@ -40,7 +40,7 @@ const closeSheets = () => document.querySelectorAll('.overlay').forEach(o => o.p
   ck('the healthy stock list shows the products', rows === 5, rows);
   await p.click('#lcClose'); await p.waitForTimeout(300);
   // a risk opens its records
-  const go = await p.$('[data-riskgo]');
+  const go = await p.evaluateHandle(() => [...document.querySelectorAll('[data-riskgo]')].find(e => e.offsetParent) || null).then(h => h.asElement());
   if (go) { await go.click(); await p.waitForTimeout(400); ck('a risk opens its records', await p.evaluate(() => !!document.querySelector('.overlay .sheet')), ''); await p.evaluate(closeSheets); }
   ck('the charts fit the phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.locator('#content').screenshot({ path: '/tmp/lc_dash.png' });

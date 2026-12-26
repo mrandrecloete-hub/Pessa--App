@@ -171,7 +171,7 @@ function peShown(el, v){
   return v;
 }
 function peLabel(el){ try{ var dg = el.getAttribute('data-ie') || el.getAttribute('data-if'); if(dg && dg !== 'd' && dg !== 'desc'){ var rw = el.closest('[data-invrow]') || el.closest('.row') || el.parentNode.parentNode, dd = rw && rw.querySelector('[data-ie="d"], [data-if="desc"]'); return (/^(q|qty)$/.test(dg) ? tr('Quantity') : tr('Price')) + (dd && dd.value ? ' (' + dd.value + ')' : ''); }
-  var f = el.closest('.field'), l = f && f.querySelector('label'); return (l ? l.textContent : el.placeholder || el.id).replace(/\s*\((?:N\$, )?optional\)/i, '').trim(); }catch(e){ return el.id; } }
+  var f = el.closest('.field, .ae-row'), l = f && f.querySelector('label'); return (l ? l.textContent : el.placeholder || el.id).replace(/\s*\((?:N\$, )?optional\)/i, '').trim(); }catch(e){ return el.id; } }
 /* turns the spoken value into what the box takes; '' when it does not fit */
 function peValueFor(el, key, val){
   var v = String(val || '').trim();

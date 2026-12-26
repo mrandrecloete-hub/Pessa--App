@@ -624,7 +624,7 @@ function dfFields(){
 function dfLabel(el){
   var bits = [];
   try{ if(el.id){ var l = document.querySelector('label[for="' + String(el.id).replace(/"/g, '') + '"]'); if(l) bits.push(l.textContent); } }catch(e){}
-  try{ var pl = el.closest('label'); if(pl) bits.push(pl.textContent); var f = el.closest('.field'); if(f){ var fl = f.querySelector('label'); if(fl) bits.push(fl.textContent); } }catch(e){}
+  try{ var pl = el.closest('label'); if(pl) bits.push(pl.textContent); var f = el.closest('.field, .ae-row'); if(f){ var fl = f.querySelector('label'); if(fl) bits.push(fl.textContent); } }catch(e){}
   bits.push(el.getAttribute('placeholder') || '', el.getAttribute('aria-label') || '', el.name || '', String(el.id || '').replace(/([a-z])([A-Z])/g, '$1 $2'));
   return bits.join(' ');
 }

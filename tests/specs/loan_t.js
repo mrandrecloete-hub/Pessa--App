@@ -27,7 +27,7 @@ const boot = require('./biz_boot.js');
     if(r.pages < 1) bad.push('pdf pages');
   }
   await p.evaluate(()=>window.__t.openLoanReportSheet()); await p.waitForTimeout(2500);
-  if(!(await p.$('#lrGo')) || !(await p.$('#lrSum .tillcard'))) bad.push('sheet shows summary');
+  if(!(await p.$('#lrGo')) || !(await p.$('#lrSum .lr-card'))) bad.push('sheet shows summary');
   await p.screenshot({path:'/tmp/loan.png'});
   if(errs.length) bad.push('page errors ' + errs.join('; '));
   console.log(D, bad.length ? 'FAIL ' + bad.join(', ') : 'PASS loan report');

@@ -786,11 +786,11 @@ function agFormAskWho(){
 /* the next box on the open form that has not been asked */
 function agFormBoxes(){
   var ov = document.querySelector('#modalRoot .overlay'); if(!ov) return [];
-  return Array.prototype.filter.call(ov.querySelectorAll('.field input, .field select, .field textarea'), function(el){
+  return Array.prototype.filter.call(ov.querySelectorAll('.field input, .field select, .field textarea, .ae-row input, .ae-row select, .ae-row textarea'), function(el){
     return el.id && !el.disabled && el.offsetParent !== null && !/^(checkbox|radio|file|search|hidden|button)$/.test(el.type) && !/Search$|^poProdSelect$|^poQty$|^poCost$/.test(el.id);
   });
 }
-function agFormLabel(el){ var f = el.closest('.field'), l = f && f.querySelector('label'); return (l ? l.textContent : el.placeholder || el.id).replace(/\s*\((?:N\$, )?optional\)/i, '').trim(); }
+function agFormLabel(el){ var f = el.closest('.field, .ae-row'), l = f && f.querySelector('label'); return (l ? l.textContent : el.placeholder || el.id).replace(/\s*\((?:N\$, )?optional\)/i, '').trim(); }
 function agFormNext(problem){
   var j = _bzJob; if(!j || !j.form) return;
   if(!j.shown){

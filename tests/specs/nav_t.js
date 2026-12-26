@@ -12,7 +12,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('Log out is right under Settings, at the end of the menu', (await p.evaluate(()=>{ const r=[...document.querySelectorAll('#appSidebar [data-drawer-row]')]; return r.slice(-2).map(e=>e.getAttribute('data-drawer-row')).join(); }))==='settings,logout', keys);
  ck('Training and setup holds Training and Setup guide', ['training','setup'].every(k=>keys.includes(k)) || (await p.evaluate(()=>window.__t.menuHubItems('hub-help').map(i=>i.k))).includes('setup'));
  for(const k of ['audit','security','licence','helpsearch','display','compat','pilotform','legal','about']) ck('menu no longer lists '+k, !keys.includes(k));
- for(const k of ['tab-sell','tab-stock','inbox','tab-reports','bizhub','smart','tab-reconcile','suppliers','vat','accountant']) ck('menu still lists '+k, keys.includes(k));
+ for(const k of ['tab-sell','tab-stock','inbox','tab-reports','bizhub','smart','tab-reconcile','suppliers','vat']) ck('menu still lists '+k, keys.includes(k));
  console.log('   menu rows:',keys.length);
  await p.click('#menuBtn'); await p.waitForTimeout(300); await p.evaluate(()=>[...document.querySelectorAll('[data-drawer-row="settings"]')].filter(e=>e.offsetParent).pop().click()); await p.waitForSelector('.st-grp');
  const more=await p.evaluate(()=>{ [...document.querySelectorAll('.st-grp')].forEach(d=>d.open=true); return [...document.querySelectorAll('[data-more]')].map(e=>e.getAttribute('data-more')); });
