@@ -5184,7 +5184,7 @@ function openLandedSheet(){
     var can = isManagerOrOwner();
     outEl.innerHTML = '<div class="section-title">'+tr('True cost of each product')+'</div><div class="rowlist">' + res.map(function(x, i){
       return '<div class="row"><div class="main"><div class="title">'+esc(x.name || tr('Product'))+' × '+x.qty+'</div>' +
-        '<div class="sub" style="white-space:normal;">'+tr('Supplier price')+' '+fmtMoney(x.baseNad)+' + '+tr('extra costs')+' '+fmtMoney(x.overheadPerUnit)+(x.suggestedPrice!=null ? ' · '+tr('Suggested price')+' '+fmtMoney(x.suggestedPrice) : '')+'</div>' +
+        '<div class="sub" style="white-space:normal;">'+tr('Supplier price')+' '+fmtMoney(x.baseNad)+' + '+tr('extra costs')+' '+fmtMoney(x.overheadPerUnit)+(x.suggestedPrice!=null ? ' · '+tr('Suggested price')+' '+fmtMoney(elR2(dpShelfPrice(prods.find(function(p){ return p.id === x.productId; }) || {}, x.suggestedPrice))) + (taxRegisteredOn(todayKey()) ? ' '+tr('with VAT') : '') : '')+'</div>' +
         (can && x.productId ? '<div style="margin-top:6px;"><button class="btn btn-ghost" type="button" data-use="'+i+'">'+tr('Use as cost price')+'</button></div>' : '') + '</div>' +
         '<div class="trail num"><strong>'+fmtMoney(x.landedPerUnit)+'</strong><div style="font-size:11px;color:var(--text-muted);">'+tr('each')+'</div></div></div>';
     }).join('') + '</div>' +
@@ -5327,7 +5327,7 @@ function eliteAuditCart(cart){
     var p = State.products.find(function(x){ return x.id === it.productId; }) || {};
     var price = Number(it.unitPrice) || 0, cost = Number(it.cost) || 0;
     if(price <= 0) out.push({ kind:'ZERO_PRICE', name:it.name, level:'critical', text:'has no selling price' });
-    else if(cost > 0 && price < cost) out.push({ kind:'NEGATIVE_MARGIN', name:it.name, level:'warning', text:'is priced below its cost' });
+    else if(cost > 0 && dpNetPrice({ taxCategory:it.taxCategory || p.taxCategory }, price) < cost - 0.004) out.push({ kind:'NEGATIVE_MARGIN', name:it.name, level:'warning', text:price < cost ? 'is priced below its cost' : 'is priced below its cost once VAT is taken off' });
     if(p.taxCategory === 'EXEMPT' && EL_SIN.test(String(it.name||''))) out.push({ kind:'TAX_CATEGORY', name:it.name, level:'critical', text:'is marked tax exempt, but alcohol and tobacco are normally charged VAT at the standard rate' });
   });
   return out;
@@ -20972,8 +20972,8 @@ function brainTrends(){
 }
 // selling at or near cost
 function brainThinMargin(){
-  return State.products.filter(function(p){ return (p.costPrice||0) > 0 && p.sellPrice != null && (p.sellPrice - p.costPrice)/p.sellPrice < 0.10; })
-    .map(function(p){ return { product:p, margin: Math.round((p.sellPrice - p.costPrice)/p.sellPrice*100) }; })
+  return State.products.filter(function(p){ return (p.costPrice||0) > 0 && p.sellPrice > 0; }).map(function(p){ return { product:p, margin:dpMargin(p, p.sellPrice, p.costPrice) }; })
+    .filter(function(x){ return x.margin < 10; }).map(function(x){ x.margin = Math.round(x.margin); return x; })
     .sort(function(x,y){ return x.margin - y.margin; });
 }
 // what people usually buy together with the items in the cart (last 90 days of sales)
@@ -21331,9 +21331,9 @@ function smartRiskFlags(){
   });
   // sales below cost
   var below = [];
-  smartSalesSince(30).forEach(function(s){ (s.items||[]).forEach(function(it){ if(it.cost > 0 && it.unitPrice < it.cost) below.push({ s:s, it:it }); }); });
+  smartSalesSince(30).forEach(function(s){ dpSaleLines(s).forEach(function(l){ if(l.it.cost > 0 && l.qty > 0 && l.net / l.qty < l.it.cost - 0.004) below.push(l); }); });
   if(below.length){
-    var loss = below.reduce(function(a,b){ return a + (b.it.cost - b.it.unitPrice)*b.it.qty; }, 0);
+    var loss = below.reduce(function(a,b){ return a - b.profit; }, 0);
     flags.push({ level:'med', title: below.length+' sale line'+(below.length===1?'':'s')+' sold below cost', body:'About '+fmtMoney(loss)+' lost in the last 30 days, for example '+below[0].it.name+'.' });
   }
   // deletions by user in 7 days
@@ -22259,7 +22259,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.555';
+var APP_VERSION = '2026.10.556';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22577,6 +22577,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.556', items:[
+    'Price and margin advice now takes VAT into account. If you are registered for VAT, margins are worked out on what you keep after VAT, and suggested prices include VAT, so a 25% target really earns 25%.',
+    'The warnings for products sold below cost and for thin margins, the check at the till, Blaze\u2019s price suggestions and the import cost calculator follow the same rule. Shops without VAT see no change, and no price is changed until you confirm it.'
+  ]},
   { v:'2026.10.555', items:[
     'Profit and targets, the profit on the main dashboard, the Morning report, the Branch dashboard, best sellers and Blaze\u2019s weekly and monthly summary no longer count VAT as profit. Profit after costs is now the same as in Profit and Loss.',
     'Sales figures and targets still count what your customers paid, with VAT.'
@@ -29686,7 +29690,7 @@ function docSuggestions(){
     if(low.length) out.push({ text:low.length + ' product(s) are low on stock. I can list them for you.', label:'Low stock', say:'get the low stock list' });
     var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; });
     if(owe.length) out.push({ text:owe.length + ' customer(s) owe you ' + money(owe.reduce(function(a, c){ return a + Number(c.balance); }, 0)) + '. I can list them or write reminders.', label:'Who owes us', say:'who owes us' });
-    var under = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && Number(p.sellPrice) < Number(p.costPrice); });
+    var under = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && dpMargin(p, p.sellPrice, p.costPrice) < 0; });
     if(under.length) out.push({ text:under.length + ' product(s) sell below cost. Worth a look.', label:'Check stock list', say:'get my stock list' });
     var co = State.company || {}, miss = [['phone', 'phone'], ['email', 'email'], ['address', 'address'], ['vatNumber', 'VAT number']].filter(function(f){ return !co[f[0]]; }).map(function(f){ return f[1]; });
     if(miss.length) out.push({ text:'Your company profile has no ' + miss.slice(0, 3).join(', ') + ' yet. Tell me and I will fill it in.', label:'Fill my profile', say:'set my business phone to ', fill:true });
@@ -30050,10 +30054,10 @@ function docCustomerInsightRequest(raw){
 }
 function docMarginRequest(raw){
   var q = dmQ(raw); if(!/^(?:please\s+)?(?:check|review|audit|show|list|find)(?: me)?(?: all)?(?: my| our| the)? (?:margins?|prices?|pricing|profit margins?|low margins?|products? (?:with|that have) (?:low|thin|no) (?:margin|profit)s?|products? (?:priced )?(?:below|under) cost)$|^(?:price|margin) (?:check|watch|review)$/.test(q)) return null;
-  var ps = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && !p.demo; }), under = ps.filter(function(p){ return p.sellPrice <= p.costPrice; }), thin = ps.filter(function(p){ return p.sellPrice > p.costPrice && (p.sellPrice - p.costPrice) / p.sellPrice < 0.1; });
+  var ps = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && !p.demo; }), mgOf = function(p){ return dpMargin(p, p.sellPrice, p.costPrice); }, vat = taxRegisteredOn(todayKey()), under = ps.filter(function(p){ return mgOf(p) < 0.005; }), thin = ps.filter(function(p){ return mgOf(p) >= 0.005 && mgOf(p) < 10; });
   if(!under.length && !thin.length) return { text:'No product sells at or below cost, and none has a margin under 10%.' };
-  var rows = under.concat(thin).map(function(p){ var mg = (p.sellPrice - p.costPrice) / p.sellPrice * 100; return [p.name, Number(p.costPrice), Number(p.sellPrice), Math.round(mg * 10) / 10 + '%', Math.ceil(p.costPrice * 1.2 * 100) / 100]; });
-  return { text:under.length + ' product(s) sell at or below cost and ' + thin.length + ' have a margin under 10%.', lines:rows.slice(0, 5).map(function(r){ return r[0] + ': cost ' + dgMoney(r[1]) + ', price ' + dgMoney(r[2]) + ' (' + r[3] + ')'; }), confirmLabel:'Open the list', confirm:function(){ docFetchSheet('Margin check', ['Product', 'Cost', 'Price', 'Margin', 'Price at 20% on cost'], rows, 'margin-check', ''); return 'Here is the list. The last column is only a suggestion. Nothing was changed.'; } };
+  var rows = under.concat(thin).map(function(p){ return [p.name, Number(p.costPrice), Number(p.sellPrice), Math.round(mgOf(p) * 10) / 10 + '%', Math.ceil(Math.round(dpShelfPrice(p, p.costPrice * 1.2) * 1e6) / 1e4) / 100]; });
+  return { text:under.length + ' product(s) sell at or below cost and ' + thin.length + ' have a margin under 10%' + (vat ? ' after VAT' : '') + '.', lines:rows.slice(0, 5).map(function(r){ return r[0] + ': cost ' + dgMoney(r[1]) + ', price ' + dgMoney(r[2]) + ' (' + r[3] + ')'; }), confirmLabel:'Open the list', confirm:function(){ docFetchSheet('Margin check', ['Product', 'Cost', 'Price', vat ? 'Margin after VAT' : 'Margin', vat ? 'Price at 20% on cost, with VAT' : 'Price at 20% on cost'], rows, 'margin-check', ''); return 'Here is the list. The last column is only a suggestion. Nothing was changed.'; } };
 }
 function docCashierWatchRequest(raw){
   var q = dmQ(raw); if(!/^(?:please\s+)?(?:cashier|staff|till) (?:watch|check|review|report)$|^(?:check|review|show|who)(?: me)?(?: the| my| our)? (?:refunds?(?: and| or|,)? ?(?:voids?)?|voids?|discounts?|cashiers?)(?: by (?:cashier|staff|person))?(?: this month)?$|^who (?:does|did|has) the most (?:refunds|voids|discounts)$/.test(q)) return null;
@@ -30175,8 +30179,9 @@ function docCostChangeRequest(raw){
   if(cashier) return { text:'Only a manager or the owner can change prices.' };
   var pr = f[0], nc = parseFloat(String(m[2]).replace(',', '.')), oc = Number(pr.costPrice) || 0, os = Number(pr.sellPrice) || 0;
   if(!(nc > 0)) return null;
-  if(!(oc > 0) || !(os > oc)) return { text:pr.name + ' has no usable cost and price to keep a margin from. Set the price yourself, or tell me: set the price of ' + pr.name + ' to 20.' };
-  var mg = (os - oc) / os, ns = dpRound(nc / (1 - mg));
+  var mg = oc > 0 ? dpMargin(pr, os, oc) / 100 : 0;   // what is kept after VAT
+  if(!(mg > 0)) return { text:pr.name + ' has no usable cost and price to keep a margin from. Set the price yourself, or tell me: set the price of ' + pr.name + ' to 20.' };
+  var ns = dpRound(os * nc / oc);   // the same margin, with or without VAT
   return { text:pr.name + ': cost from ' + dgMoney(oc) + ' to ' + dgMoney(nc) + '. To keep your ' + Math.round(mg * 100) + '% margin, the price goes from ' + dgMoney(os) + ' to ' + dgMoney(ns) + '. Update both?', confirmLabel:'Update cost and price', confirm:function(){
     _docPriceUndo = [{ id:pr.id, old:os }]; refs.products.doc(pr.id).update({ costPrice:nc, sellPrice:ns }); try{ logAudit('update', 'product', pr.id, pr.name + ' cost ' + dgMoney(oc) + ' to ' + dgMoney(nc) + ', price ' + dgMoney(os) + ' to ' + dgMoney(ns)); }catch(e){}
     return pr.name + ' now costs ' + dgMoney(nc) + ' and sells for ' + dgMoney(ns) + '. Say undo prices to put the price back.'; } };
@@ -30184,9 +30189,9 @@ function docCostChangeRequest(raw){
 function docPriceTargetRequest(raw){
   var q = dmQ(raw), m = q.match(/^(?:please\s+)?(?:suggest|show|give me|work out|calculate|what are)(?: me)?(?: (?:new|the|my))? (?:prices?|selling prices?)(?: (?:at|for|with|to give)(?: a)?)? (\d{1,2})(?:\s*%| percent)? (?:margin|profit|markup on selling price)$/);
   if(!m) return null; var target = +m[1] / 100; if(!(target > 0 && target < 0.8)) return { text:'Pick a margin between 1 and 79 percent, for example: suggest prices at 25% margin.' };
-  var rows = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && !p.demo; }).map(function(p){ var mg = (p.sellPrice - p.costPrice) / p.sellPrice, np = dpRound(p.costPrice / (1 - target)); return { p:p, mg:mg, np:np }; }).filter(function(r){ return r.mg < target - 0.005; }).sort(function(a, b){ return a.mg - b.mg; });
+  var rows = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && !p.demo; }).map(function(p){ var mg = dpMargin(p, p.sellPrice, p.costPrice) / 100, np = dpRound(dpShelfPrice(p, p.costPrice / (1 - target))); return { p:p, mg:mg, np:np }; }).filter(function(r){ return r.mg < target - 0.005; }).sort(function(a, b){ return a.mg - b.mg; });
   if(!rows.length) return { text:'Every product already earns ' + m[1] + '% or more.' };
-  return { text:rows.length + ' product(s) earn less than ' + m[1] + '%. The most thin is ' + rows[0].p.name + '.', lines:rows.slice(0, 5).map(function(r){ return r.p.name + ': ' + Math.round(r.mg * 100) + '% now, ' + dgMoney(r.p.sellPrice) + ' would become ' + dgMoney(r.np); }), confirmLabel:'Open the list', confirm:function(){ docFetchSheet('Prices at ' + m[1] + '% margin', ['Product', 'Cost', 'Price now', 'Margin now', 'Suggested price'], rows.map(function(r){ return [r.p.name, Number(r.p.costPrice), Number(r.p.sellPrice), Math.round(r.mg * 1000) / 10 + '%', r.np]; }), 'price-suggestions', ''); return 'Here is the list. These are suggestions only. Nothing was changed.'; } };
+  return { text:rows.length + ' product(s) earn less than ' + m[1] + '%. The most thin is ' + rows[0].p.name + '.', lines:rows.slice(0, 5).map(function(r){ return r.p.name + ': ' + Math.round(r.mg * 100) + '% now, ' + dgMoney(r.p.sellPrice) + ' would become ' + dgMoney(r.np); }), confirmLabel:'Open the list', confirm:function(){ docFetchSheet('Prices at ' + m[1] + '% margin', ['Product', 'Cost', 'Price now', taxRegisteredOn(todayKey()) ? 'Margin now, after VAT' : 'Margin now', taxRegisteredOn(todayKey()) ? 'Suggested price, with VAT' : 'Suggested price'], rows.map(function(r){ return [r.p.name, Number(r.p.costPrice), Number(r.p.sellPrice), Math.round(r.mg * 1000) / 10 + '%', r.np]; }), 'price-suggestions', ''); return 'Here is the list. These are suggestions only. Nothing was changed.'; } };
 }
 function docCountSheetRequest(raw){
   var q = dmQ(raw); if(!/^(?:please\s+)?(?:open|show|start|give me|make|print)?\s*(?:the |a |my )?(?:stock ?count|stock ?take|count) (?:sheet|list|form|page)$|^(?:count|check) (?:my )?(?:stock|shelves) (?:one by one|item by item|on a sheet)$/.test(q)) return null;
@@ -30990,7 +30995,7 @@ function pcRows(kind, rows){
   var r = [], add = function(level, name, detail){ r.push({ level:level, name:name, detail:detail || '' }); };
   if(kind === 'stock' || kind === 'low'){
     var seen = {}, dup = 0, neg = 0, nop = 0, under = 0;
-    (State.products || []).forEach(function(p){ var k = String(p.name || '').toLowerCase().trim(); if(seen[k]) dup++; seen[k] = 1; if((Number(p.stockQty) || 0) < 0) neg++; if(!(Number(p.sellPrice) > 0)) nop++; if(Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && Number(p.sellPrice) < Number(p.costPrice)) under++; });
+    (State.products || []).forEach(function(p){ var k = String(p.name || '').toLowerCase().trim(); if(seen[k]) dup++; seen[k] = 1; if((Number(p.stockQty) || 0) < 0) neg++; if(!(Number(p.sellPrice) > 0)) nop++; if(Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && dpMargin(p, p.sellPrice, p.costPrice) < 0) under++; });
     add(dup ? 'warn' : 'ok', dup ? dup + ' product name(s) appear twice' : 'No duplicate product names');
     add(neg ? 'fail' : 'ok', neg ? neg + ' product(s) have negative stock' : 'No negative stock');
     add(nop ? 'warn' : 'ok', nop ? nop + ' product(s) have no selling price' : 'Every product has a selling price');
@@ -31197,12 +31202,12 @@ function agentRiskFindings(){
   var ex = [], below = [];
   (State.sales || []).forEach(function(s){
     if(new Date(s.createdAt).getTime() < d7) return;
-    (s.items || []).forEach(function(it){
-      var p = byId[it.productId] || {}, sin = EL_SIN.test(String(it.name || p.name || ''));
+    dpSaleLines(s).forEach(function(l){
+      var it = l.it, p = byId[it.productId] || {}, sin = EL_SIN.test(String(it.name || p.name || ''));
       if(!sin) return;
-      var cost = Number(it.cost) || Number(p.costPrice) || 0, price = Number(it.unitPrice) || 0;
+      var cost = Number(it.cost) || Number(p.costPrice) || 0;
       if((p.taxCategory === 'EXEMPT' || it.taxCategory === 'EXEMPT')) ex.push(it.name || p.name);
-      if(cost > 0 && price < cost) below.push(it.name || p.name);
+      if(cost > 0 && l.qty > 0 && l.net / l.qty < cost - 0.004) below.push(it.name || p.name);
     });
   });
   if(ex.length) out.push({ key:'ex|' + ex.length + '|' + ex[0], level:'high', title:'Alcohol or tobacco sold as tax exempt', body:ex.length + ' sale lines this week, for example ' + ex[0] + '. These are normally charged VAT at the standard rate. Check the product tax category.' });
@@ -33861,6 +33866,10 @@ function dpSaleLines(s){
 }
 /** A selling price without the VAT in it, for a product sold today. */
 function dpNetPrice(p, price){ var k = todayKey(); return taxRegisteredOn(k) && (p.taxCategory || 'STANDARD') === 'STANDARD' ? price * 10000 / (10000 + taxRateAt(k).bp) : price; }
+/** The other way round: the price on the shelf for an amount the shop wants to keep, with VAT added where the product carries it. */
+function dpShelfPrice(p, net){ return net * 1000000 / (dpNetPrice(p, 1000000)); }
+/** Margin in percent on what the shop keeps (the price without VAT), or null without a price. Cost is taken as it was entered. */
+function dpMargin(p, sell, cost){ var n = dpNetPrice(p, Number(sell) || 0); return n > 0 ? (n - (Number(cost) || 0)) / n * 100 : null; }
 function dpPlEntries(from, to, scope){   // scope: one branch only; wastage and pay runs are kept for the whole shop
   var one = scope && scope !== 'all', mine = typeof scope === 'function' ? scope : function(x){ return !one || x.branchId === scope; };
   var ctx = { dateKey:acctDK }, out = [], inR = function(k){ return k >= from && k <= to; };
@@ -39512,8 +39521,7 @@ function smCostScan(now){
 }
 function smTarget(){ try{ var v = parseFloat(localStorage.getItem('pesa_sm_margin')); return v >= 1 && v <= 90 ? v : 25; }catch(e){ return 25; } }
 function smRoundUp(x){ return Math.ceil(x * 2 - 1e-9) / 2; }
-function smMargin(sell, cost){ return sell > 0 ? (sell - cost) / sell * 100 : null; }
-function smPriceFor(cost, pct){ return smRoundUp(cost / (1 - pct / 100)); }
+function smPriceFor(p, cost, pct){ return smRoundUp(Math.round(dpShelfPrice(p, cost / (1 - pct / 100)) * 1e6) / 1e6); }
 function smPriceAdvice(now){
   var now0 = now; now = now || new Date();
   var log = smCostScan(now), target = smTarget(), since = now.getTime() - 60 * SM_DAY, last = {}, R = smRates(now0), pm = {};
@@ -39523,15 +39531,15 @@ function smPriceAdvice(now){
   Object.keys(last).forEach(function(id){
     var p = pm[id], e = last[id]; if(!p) return;
     var sell = Number(p.sellPrice) || 0, cost = Number(p.costPrice) || 0; if(!(sell > 0) || !(cost > e.from)) return;
-    var oldM = smMargin(sell, e.from), newM = smMargin(sell, cost); if(oldM == null || newM >= oldM - 0.5) return;
-    var keep = oldM >= 1 && oldM <= 90 ? oldM : target, sug = smPriceFor(cost, keep);
+    var oldM = dpMargin(p, sell, e.from), newM = dpMargin(p, sell, cost); if(oldM == null || newM >= oldM - 0.5) return;
+    var keep = oldM >= 1 && oldM <= 90 ? oldM : target, sug = smPriceFor(p, cost, keep);
     if(!(sug > sell)) return; inRise[id] = 1;
-    rises.push({ product:p, from:e.from, cost:cost, sell:sell, oldM:Math.round(oldM * 10) / 10, newM:Math.round(newM * 10) / 10, suggest:sug, at:e.at, sold:R[id] ? R[id].q28 : 0 });
+    rises.push({ product:p, from:e.from, cost:cost, sell:sell, net:dpNetPrice(p, sell), oldM:Math.round(oldM * 10) / 10, newM:Math.round(newM * 10) / 10, suggest:sug, at:e.at, sold:R[id] ? R[id].q28 : 0 });
   });
   (State.products || []).forEach(function(p){
     if(p.demo || inRise[p.id]) return; var sell = Number(p.sellPrice) || 0, cost = Number(p.costPrice) || 0; if(!(sell > 0) || !(cost > 0)) return;
-    var m = smMargin(sell, cost); if(m >= target) return;
-    low.push({ product:p, cost:cost, sell:sell, m:Math.round(m * 10) / 10, suggest:smPriceFor(cost, target), below:sell < cost, sold:R[p.id] ? R[p.id].q28 : 0 });
+    var m = dpMargin(p, sell, cost), net = dpNetPrice(p, sell); if(m >= target) return;
+    low.push({ product:p, cost:cost, sell:sell, m:Math.round(m * 10) / 10, suggest:smPriceFor(p, cost, target), net:net, below:net < cost - 0.004, sold:R[p.id] ? R[p.id].q28 : 0 });
   });
   rises.sort(function(a, b){ return String(b.at).localeCompare(String(a.at)); });
   low.sort(function(a, b){ return (b.below - a.below) || ((b.suggest - b.sell) * Math.max(1, b.sold) - (a.suggest - a.sell) * Math.max(1, a.sold)); });
@@ -39545,11 +39553,13 @@ function smApplyPrices(list){
   try{ syncNowSafe(); }catch(e){}
   return n;
 }
+/* what is left of a price after VAT, in words; empty when no VAT is in it */
+function smKeep(r){ return r.sell - r.net > 0.004 ? tr('you keep') + ' ' + smM(r.net) + ' ' + tr('after VAT') : ''; }
 function smOpenPriceSheet(){
-  var A = smPriceAdvice(), rows = A.rises.map(function(r){ return { r:r, t:r.product.name, s:tr('Cost') + ' ' + smM(r.from) + ' \u2192 ' + smM(r.cost) + ', ' + tr('margin') + ' ' + r.oldM + '% \u2192 ' + r.newM + '%', rise:true }; })
-    .concat(A.low.slice(0, 100).map(function(r){ return { r:r, t:r.product.name, s:(r.below ? tr('Sells below cost') + '. ' : '') + tr('Cost') + ' ' + smM(r.cost) + ', ' + tr('margin') + ' ' + r.m + '%', rise:false }; }));
+  var A = smPriceAdvice(), rows = A.rises.map(function(r){ return { r:r, t:r.product.name, s:tr('Cost') + ' ' + smM(r.from) + ' \u2192 ' + smM(r.cost) + ', ' + tr('margin') + ' ' + r.oldM + '% \u2192 ' + r.newM + '%' + (smKeep(r) ? ', ' + smKeep(r) : ''), rise:true }; })
+    .concat(A.low.slice(0, 100).map(function(r){ return { r:r, t:r.product.name, s:(r.below ? tr('Sells below cost') + '. ' : '') + tr('Cost') + ' ' + smM(r.cost) + ', ' + tr('margin') + ' ' + r.m + '%' + (smKeep(r) ? ', ' + smKeep(r) : ''), rise:false }; }));
   var html = '<div class="sheet-head"><h2>' + tr('Price and margin advice') + '</h2></div>' +
-    '<div class="banner" style="display:block;">' + tr('Your target margin is') + ' ' + A.target + '%. ' + tr('Margin is the profit as a share of the selling price. After a cost rise the suggested price gives the old margin back; for the others it reaches the target. Prices are rounded up to the next 50 cents.') + '</div>' +
+    '<div class="banner" style="display:block;">' + tr('Your target margin is') + ' ' + A.target + '%. ' + tr('Margin is the profit as a share of the selling price. After a cost rise the suggested price gives the old margin back; for the others it reaches the target. Prices are rounded up to the next 50 cents.') + (taxRegisteredOn(todayKey()) ? ' ' + tr('You are registered for VAT, so margins are worked out on the price without VAT, and the suggested prices include VAT. Enter cost prices without the VAT you claim back.') : '') + '</div>' +
     (rows.length ? '<div class="rowlist">' + rows.map(function(x, i){ return '<label class="row" style="gap:8px;align-items:center;"><input type="checkbox" data-smpr="' + i + '"' + (x.rise ? ' checked' : '') + '><div class="main"><div class="title">' + esc(x.t) + (x.rise ? ' \u00b7 ' + esc(tr('cost went up')) : '') + '</div><div class="sub">' + esc(x.s) + '</div></div><div class="trail num">' + smM(x.r.sell) + ' \u2192 ' + smM(x.r.suggest) + '</div></label>'; }).join('') + '</div>' : '<div class="empty">' + tr('Every product with a cost price earns at least your target margin.') + '</div>') +
     '<div class="actions">' + (rows.length ? '<button class="btn btn-primary" id="smPrGo" type="button">' + tr('Change the ticked prices') + '</button>' : '') + '<button class="btn btn-ghost" id="smPrX" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
@@ -39631,7 +39641,7 @@ function smAlertsMore(){
   var al = []; if(!smStaff() || !smPro()) return al;
   var A = smPriceAdvice(), wk = Date.now() - 7 * SM_DAY, r = A.rises.filter(function(x){ return new Date(x.at).getTime() >= wk; }), below = A.low.filter(function(x){ return x.below; });
   if(r.length) al.push({ id:'sm-price', level:'med', title:r.length + ' ' + tr(r.length === 1 ? 'price earns less after a cost rise' : 'prices earn less after a cost rise'), body:r.slice(0, 3).map(function(x){ return x.product.name + ' ' + smM(x.sell) + ' \u2192 ' + smM(x.suggest); }).join(', '), go:'sm:price', label:'Open price advice' });
-  if(below.length) al.push({ id:'sm-below', level:'high', title:below.length + ' ' + tr(below.length === 1 ? 'product sells below cost' : 'products sell below cost'), body:below.slice(0, 3).map(function(x){ return x.product.name + ' ' + smM(x.sell) + ', ' + tr('cost') + ' ' + smM(x.cost); }).join(', '), go:'sm:price', label:'Open price advice' });
+  if(below.length) al.push({ id:'sm-below', level:'high', title:below.length + ' ' + tr(below.length === 1 ? 'product sells below cost' : 'products sell below cost'), body:below.slice(0, 3).map(function(x){ return x.product.name + ' ' + smM(x.sell) + (smKeep(x) ? ' (' + smKeep(x) + ')' : '') + ', ' + tr('cost') + ' ' + smM(x.cost); }).join(', '), go:'sm:price', label:'Open price advice' });
   return al;
 }
 function smGoMore(k){ if(k === 'price') smOpenPriceSheet(); else if(k === 'reorder') smOpenReorderSheet(); else if(k === 'forecast') smOpenForecastSheet(); }
@@ -40902,7 +40912,7 @@ function ldList(){
     if(late.length){ var c = late[0], sum = late.reduce(function(a, x){ return a + Number(x.balance); }, 0);
       add('late', c.name + ' ' + tr('owes') + ' ' + fmtMoney(c.balance) + ' ' + tr('and has not paid for') + ' ' + customerDaysLate(c) + ' ' + tr('days') + '.', late.length > 1 ? [late.length + ' ' + tr('customers are late') + ', ' + fmtMoney(sum) + ' ' + tr('in all') + '.'] : [], 'Write the reminder', function(){ docDebtorChaseRequest('chase debtors').confirm(); }); }
   }catch(e){}
-  try{ if(ldPro()){ var b = smPriceAdvice().low.filter(function(x){ return x.below; }); if(b.length) add('below', b[0].product.name + ' ' + tr('sells for') + ' ' + fmtMoney(b[0].sell) + ' ' + tr('but costs you') + ' ' + fmtMoney(b[0].cost) + '.', b.length > 1 ? [b.length + ' ' + tr('products sell below cost.')] : [], 'Check the prices', function(){ openSmartSection('sm:price'); }); } }catch(e){}
+  try{ if(ldPro()){ var b = smPriceAdvice().low.filter(function(x){ return x.below; }); if(b.length) add('below', b[0].product.name + ' ' + tr('sells for') + ' ' + fmtMoney(b[0].sell) + (smKeep(b[0]) ? ', ' + smKeep(b[0]) + ',' : '') + ' ' + tr('but costs you') + ' ' + fmtMoney(b[0].cost) + '.', b.length > 1 ? [b.length + ' ' + tr('products sell below cost.')] : [], 'Check the prices', function(){ openSmartSection('sm:price'); }); } }catch(e){}
   /* the other alerts Pesa already works out: urgent ones, and the monthly jobs that are due */
   try{ smartAlerts().filter(function(a){ return a.go && !/^(?:reorder|late|sm-|agent-|thinmargin|risk)/.test(a.id) && (a.level === 'high' || /^auto-(?:rep|sup|inv)$/.test(a.id)); }).forEach(function(a){ add('al-' + a.id, tr(a.title) + '.', a.body ? [tr(a.body)] : [], a.label || 'Open', function(){ openSmartSection(a.go); }); }); }catch(e){}
   return L.map(function(x){ x.lines = x.lines.filter(Boolean); return x; });

@@ -360,8 +360,7 @@ function smCostScan(now){
 }
 function smTarget(){ try{ var v = parseFloat(localStorage.getItem('pesa_sm_margin')); return v >= 1 && v <= 90 ? v : 25; }catch(e){ return 25; } }
 function smRoundUp(x){ return Math.ceil(x * 2 - 1e-9) / 2; }
-function smMargin(sell, cost){ return sell > 0 ? (sell - cost) / sell * 100 : null; }
-function smPriceFor(cost, pct){ return smRoundUp(cost / (1 - pct / 100)); }
+function smPriceFor(p, cost, pct){ return smRoundUp(Math.round(dpShelfPrice(p, cost / (1 - pct / 100)) * 1e6) / 1e6); }
 function smPriceAdvice(now){
   var now0 = now; now = now || new Date();
   var log = smCostScan(now), target = smTarget(), since = now.getTime() - 60 * SM_DAY, last = {}, R = smRates(now0), pm = {};
@@ -371,15 +370,15 @@ function smPriceAdvice(now){
   Object.keys(last).forEach(function(id){
     var p = pm[id], e = last[id]; if(!p) return;
     var sell = Number(p.sellPrice) || 0, cost = Number(p.costPrice) || 0; if(!(sell > 0) || !(cost > e.from)) return;
-    var oldM = smMargin(sell, e.from), newM = smMargin(sell, cost); if(oldM == null || newM >= oldM - 0.5) return;
-    var keep = oldM >= 1 && oldM <= 90 ? oldM : target, sug = smPriceFor(cost, keep);
+    var oldM = dpMargin(p, sell, e.from), newM = dpMargin(p, sell, cost); if(oldM == null || newM >= oldM - 0.5) return;
+    var keep = oldM >= 1 && oldM <= 90 ? oldM : target, sug = smPriceFor(p, cost, keep);
     if(!(sug > sell)) return; inRise[id] = 1;
-    rises.push({ product:p, from:e.from, cost:cost, sell:sell, oldM:Math.round(oldM * 10) / 10, newM:Math.round(newM * 10) / 10, suggest:sug, at:e.at, sold:R[id] ? R[id].q28 : 0 });
+    rises.push({ product:p, from:e.from, cost:cost, sell:sell, net:dpNetPrice(p, sell), oldM:Math.round(oldM * 10) / 10, newM:Math.round(newM * 10) / 10, suggest:sug, at:e.at, sold:R[id] ? R[id].q28 : 0 });
   });
   (State.products || []).forEach(function(p){
     if(p.demo || inRise[p.id]) return; var sell = Number(p.sellPrice) || 0, cost = Number(p.costPrice) || 0; if(!(sell > 0) || !(cost > 0)) return;
-    var m = smMargin(sell, cost); if(m >= target) return;
-    low.push({ product:p, cost:cost, sell:sell, m:Math.round(m * 10) / 10, suggest:smPriceFor(cost, target), below:sell < cost, sold:R[p.id] ? R[p.id].q28 : 0 });
+    var m = dpMargin(p, sell, cost), net = dpNetPrice(p, sell); if(m >= target) return;
+    low.push({ product:p, cost:cost, sell:sell, m:Math.round(m * 10) / 10, suggest:smPriceFor(p, cost, target), net:net, below:net < cost - 0.004, sold:R[p.id] ? R[p.id].q28 : 0 });
   });
   rises.sort(function(a, b){ return String(b.at).localeCompare(String(a.at)); });
   low.sort(function(a, b){ return (b.below - a.below) || ((b.suggest - b.sell) * Math.max(1, b.sold) - (a.suggest - a.sell) * Math.max(1, a.sold)); });
@@ -393,11 +392,13 @@ function smApplyPrices(list){
   try{ syncNowSafe(); }catch(e){}
   return n;
 }
+/* what is left of a price after VAT, in words; empty when no VAT is in it */
+function smKeep(r){ return r.sell - r.net > 0.004 ? tr('you keep') + ' ' + smM(r.net) + ' ' + tr('after VAT') : ''; }
 function smOpenPriceSheet(){
-  var A = smPriceAdvice(), rows = A.rises.map(function(r){ return { r:r, t:r.product.name, s:tr('Cost') + ' ' + smM(r.from) + ' \u2192 ' + smM(r.cost) + ', ' + tr('margin') + ' ' + r.oldM + '% \u2192 ' + r.newM + '%', rise:true }; })
-    .concat(A.low.slice(0, 100).map(function(r){ return { r:r, t:r.product.name, s:(r.below ? tr('Sells below cost') + '. ' : '') + tr('Cost') + ' ' + smM(r.cost) + ', ' + tr('margin') + ' ' + r.m + '%', rise:false }; }));
+  var A = smPriceAdvice(), rows = A.rises.map(function(r){ return { r:r, t:r.product.name, s:tr('Cost') + ' ' + smM(r.from) + ' \u2192 ' + smM(r.cost) + ', ' + tr('margin') + ' ' + r.oldM + '% \u2192 ' + r.newM + '%' + (smKeep(r) ? ', ' + smKeep(r) : ''), rise:true }; })
+    .concat(A.low.slice(0, 100).map(function(r){ return { r:r, t:r.product.name, s:(r.below ? tr('Sells below cost') + '. ' : '') + tr('Cost') + ' ' + smM(r.cost) + ', ' + tr('margin') + ' ' + r.m + '%' + (smKeep(r) ? ', ' + smKeep(r) : ''), rise:false }; }));
   var html = '<div class="sheet-head"><h2>' + tr('Price and margin advice') + '</h2></div>' +
-    '<div class="banner" style="display:block;">' + tr('Your target margin is') + ' ' + A.target + '%. ' + tr('Margin is the profit as a share of the selling price. After a cost rise the suggested price gives the old margin back; for the others it reaches the target. Prices are rounded up to the next 50 cents.') + '</div>' +
+    '<div class="banner" style="display:block;">' + tr('Your target margin is') + ' ' + A.target + '%. ' + tr('Margin is the profit as a share of the selling price. After a cost rise the suggested price gives the old margin back; for the others it reaches the target. Prices are rounded up to the next 50 cents.') + (taxRegisteredOn(todayKey()) ? ' ' + tr('You are registered for VAT, so margins are worked out on the price without VAT, and the suggested prices include VAT. Enter cost prices without the VAT you claim back.') : '') + '</div>' +
     (rows.length ? '<div class="rowlist">' + rows.map(function(x, i){ return '<label class="row" style="gap:8px;align-items:center;"><input type="checkbox" data-smpr="' + i + '"' + (x.rise ? ' checked' : '') + '><div class="main"><div class="title">' + esc(x.t) + (x.rise ? ' \u00b7 ' + esc(tr('cost went up')) : '') + '</div><div class="sub">' + esc(x.s) + '</div></div><div class="trail num">' + smM(x.r.sell) + ' \u2192 ' + smM(x.r.suggest) + '</div></label>'; }).join('') + '</div>' : '<div class="empty">' + tr('Every product with a cost price earns at least your target margin.') + '</div>') +
     '<div class="actions">' + (rows.length ? '<button class="btn btn-primary" id="smPrGo" type="button">' + tr('Change the ticked prices') + '</button>' : '') + '<button class="btn btn-ghost" id="smPrX" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
@@ -479,7 +480,7 @@ function smAlertsMore(){
   var al = []; if(!smStaff() || !smPro()) return al;
   var A = smPriceAdvice(), wk = Date.now() - 7 * SM_DAY, r = A.rises.filter(function(x){ return new Date(x.at).getTime() >= wk; }), below = A.low.filter(function(x){ return x.below; });
   if(r.length) al.push({ id:'sm-price', level:'med', title:r.length + ' ' + tr(r.length === 1 ? 'price earns less after a cost rise' : 'prices earn less after a cost rise'), body:r.slice(0, 3).map(function(x){ return x.product.name + ' ' + smM(x.sell) + ' \u2192 ' + smM(x.suggest); }).join(', '), go:'sm:price', label:'Open price advice' });
-  if(below.length) al.push({ id:'sm-below', level:'high', title:below.length + ' ' + tr(below.length === 1 ? 'product sells below cost' : 'products sell below cost'), body:below.slice(0, 3).map(function(x){ return x.product.name + ' ' + smM(x.sell) + ', ' + tr('cost') + ' ' + smM(x.cost); }).join(', '), go:'sm:price', label:'Open price advice' });
+  if(below.length) al.push({ id:'sm-below', level:'high', title:below.length + ' ' + tr(below.length === 1 ? 'product sells below cost' : 'products sell below cost'), body:below.slice(0, 3).map(function(x){ return x.product.name + ' ' + smM(x.sell) + (smKeep(x) ? ' (' + smKeep(x) + ')' : '') + ', ' + tr('cost') + ' ' + smM(x.cost); }).join(', '), go:'sm:price', label:'Open price advice' });
   return al;
 }
 function smGoMore(k){ if(k === 'price') smOpenPriceSheet(); else if(k === 'reorder') smOpenReorderSheet(); else if(k === 'forecast') smOpenForecastSheet(); }

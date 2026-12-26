@@ -109,6 +109,10 @@ function dpSaleLines(s){
 }
 /** A selling price without the VAT in it, for a product sold today. */
 function dpNetPrice(p, price){ var k = todayKey(); return taxRegisteredOn(k) && (p.taxCategory || 'STANDARD') === 'STANDARD' ? price * 10000 / (10000 + taxRateAt(k).bp) : price; }
+/** The other way round: the price on the shelf for an amount the shop wants to keep, with VAT added where the product carries it. */
+function dpShelfPrice(p, net){ return net * 1000000 / (dpNetPrice(p, 1000000)); }
+/** Margin in percent on what the shop keeps (the price without VAT), or null without a price. Cost is taken as it was entered. */
+function dpMargin(p, sell, cost){ var n = dpNetPrice(p, Number(sell) || 0); return n > 0 ? (n - (Number(cost) || 0)) / n * 100 : null; }
 function dpPlEntries(from, to, scope){   // scope: one branch only; wastage and pay runs are kept for the whole shop
   var one = scope && scope !== 'all', mine = typeof scope === 'function' ? scope : function(x){ return !one || x.branchId === scope; };
   var ctx = { dateKey:acctDK }, out = [], inR = function(k){ return k >= from && k <= to; };

@@ -49,6 +49,7 @@ function makeCtx(){
     window:{} };
   ctx.notes = notes; ctx.told = told; ctx.docked = docked; ctx.pops = pops; ctx.ls = ls;
   // the shop is not VAT registered here, so profit is the price less the cost (the VAT case is in specs/profitpages_t.js)
+  ctx.taxRegisteredOn = () => false; ctx.dpNetPrice = (p, x) => x; ctx.dpShelfPrice = (p, x) => x; ctx.dpMargin = (p, s, c) => s > 0 ? (s - c) / s * 100 : null;
   ctx.dpSaleProfit = s => s.total - (Number(s.cost) || 0);
   ctx.dpSaleLines = s => (s.items || []).map(it => { const q = Number(it.qty) || 0, g = it.lineTotal != null ? it.lineTotal : q * it.unitPrice; return { it, qty:q, gross:g, net:g, profit:g - (Number(it.cost) || 0) * q }; });
   vm.createContext(ctx);

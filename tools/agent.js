@@ -105,12 +105,12 @@ function agentRiskFindings(){
   var ex = [], below = [];
   (State.sales || []).forEach(function(s){
     if(new Date(s.createdAt).getTime() < d7) return;
-    (s.items || []).forEach(function(it){
-      var p = byId[it.productId] || {}, sin = EL_SIN.test(String(it.name || p.name || ''));
+    dpSaleLines(s).forEach(function(l){
+      var it = l.it, p = byId[it.productId] || {}, sin = EL_SIN.test(String(it.name || p.name || ''));
       if(!sin) return;
-      var cost = Number(it.cost) || Number(p.costPrice) || 0, price = Number(it.unitPrice) || 0;
+      var cost = Number(it.cost) || Number(p.costPrice) || 0;
       if((p.taxCategory === 'EXEMPT' || it.taxCategory === 'EXEMPT')) ex.push(it.name || p.name);
-      if(cost > 0 && price < cost) below.push(it.name || p.name);
+      if(cost > 0 && l.qty > 0 && l.net / l.qty < cost - 0.004) below.push(it.name || p.name);
     });
   });
   if(ex.length) out.push({ key:'ex|' + ex.length + '|' + ex[0], level:'high', title:'Alcohol or tobacco sold as tax exempt', body:ex.length + ' sale lines this week, for example ' + ex[0] + '. These are normally charged VAT at the standard rate. Check the product tax category.' });
