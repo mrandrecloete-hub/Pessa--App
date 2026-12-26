@@ -264,6 +264,11 @@ async function webSearch(query, deps){
     if(!r.ok) return { error:'search_failed' };
     const j = await r.json();
     const raw = serper ? (j.organic || []).map(x => ({ title:x.title, url:x.link, snippet:x.snippet })) : ((j.web && j.web.results) || []).map(x => ({ title:x.title, url:x.url, snippet:x.description }));
+    if(serper){      // Google's own short answer, when it names the page it came from
+      const ab = j.answerBox || {}, kg = j.knowledgeGraph || {};
+      if(ab.link && (ab.answer || ab.snippet)) raw.unshift({ title:ab.title || q, url:ab.link, snippet:[ab.answer, ab.snippet].filter(Boolean).join('. ') });
+      else if(kg.description && (kg.descriptionLink || kg.website)) raw.unshift({ title:[kg.title, kg.type].filter(Boolean).join(', '), url:kg.descriptionLink || kg.website, snippet:kg.description });
+    }
     const rows = raw.slice(0, 5).map(x => ({ title:clip(x.title, 140), url:clip(x.url, 300), snippet:clip(String(x.snippet || '').replace(/<[^>]+>/g, ''), 400) })).filter(x => /^https?:\/\//.test(x.url));
     return { results:rows };
   }catch(e){ return { error:'search_failed' }; }
@@ -277,9 +282,82 @@ async function imageSearch(query, deps){
     const r = await deps.fetch((deps.searchUrl ? deps.searchUrl.replace(/\/search$/, '/images') : 'https://google.serper.dev/images'), { method:'POST', headers:{ accept:'application/json', 'content-type':'application/json', 'x-api-key':deps.searchKey }, body:JSON.stringify({ q:clip(query, 160), num:8 }) });
     if(!r.ok) return { error:'search_failed' };
     const j = await r.json(), okHost = u => { try{ const h = new URL(u); return h.protocol === 'https:' && /(^|\.)gstatic\.com$/i.test(h.hostname); }catch(e){ return false; } };
-    const rows = (j.images || []).map(x => ({ title:clip(x.title, 120), thumb:clip(x.thumbnailUrl, 400), url:clip(x.link, 300) })).filter(x => okHost(x.thumb) && /^https?:\/\//.test(x.url)).slice(0, 4);
+    const rows = (j.images || []).map(x => ({ title:clip(x.title, 120), thumb:clip(x.thumbnailUrl, 400), url:clip(x.link, 300) })).filter(x => okHost(x.thumb) && /^https?:\/\//.test(x.url)).slice(0, 6);
     return { images:rows };
   }catch(e){ return { error:'search_failed' }; }
+}
+
+/* ---- reading a web page for Blaze. Only public https pages: never an address on a private network, never a file, never more than PAGE_MAX bytes.
+   Every redirect is checked again, because a public page can point to a private one. Cookies and keys are never sent. ---- */
+const PAGE_MAX = 700000, IMG_MAX = 600000;
+export function privateIp(ip){
+  const h = String(ip).toLowerCase(), m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if(m){ const a = +m[1], b = +m[2]; return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19)); }
+  return h === '::' || h === '::1' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || /^ff/.test(h) || /^::ffff:/.test(h) || /^64:ff9b:/.test(h);
+}
+export function pageUrlOk(raw){
+  let u; try{ u = new URL(String(raw)); }catch(e){ return null; }
+  const h = u.hostname.toLowerCase().replace(/\.$/, '');
+  if(u.protocol === 'http:') { u.protocol = 'https:'; if(u.port) return null; }
+  if(u.protocol !== 'https:' || (u.port && u.port !== '443') || u.username || u.password) return null;
+  if(!/^[a-z0-9.-]+\.[a-z][a-z0-9-]*$/.test(h)) return null;                       // needs a real name: no IP address, no bare "localhost"
+  if(/(^|\.)(localhost|local|internal|intranet|lan|home|corp|test|invalid|arpa|onion)$/.test(h) || /(^|\.)(supabase\.(co|in)|ts\.net)$/.test(h)) return null;
+  return u;
+}
+async function readBytes(r, max){
+  if(+(r.headers.get('content-length') || 0) > max * 4) return null;
+  if(!r.body || !r.body.getReader){ const a = new Uint8Array(await r.arrayBuffer()); return a.length > max ? a.slice(0, max) : a; }
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  while(n < max){ const x = await rd.read(); if(x.done) break; parts.push(x.value); n += x.value.length; }
+  try{ await rd.cancel(); }catch(e){}
+  const out = new Uint8Array(Math.min(n, max)); let o = 0; for(const p of parts){ const c = p.subarray(0, out.length - o); out.set(c, o); o += c.length; if(o >= out.length) break; }
+  return out;
+}
+/* fetches one public address, checking the name, what the name points to, and every redirect */
+async function safeGet(raw, deps, accept, signal){
+  let u = pageUrlOk(raw);
+  for(let hop = 0; hop < 4 && u; hop++){
+    if(deps.resolve){ const ips = await deps.resolve(u.hostname); if(ips.some(privateIp)) return null; }
+    const r = await deps.fetch(u.href, { redirect:'manual', signal, headers:{ accept, 'accept-language':'en', 'user-agent':'Mozilla/5.0 (compatible; PesaReader/1.0)' } });
+    if(r.status >= 300 && r.status < 400){ const to = r.headers.get('location'); if(!to) return null; let n; try{ n = new URL(to, u); }catch(e){ return null; } u = pageUrlOk(n.href); continue; }
+    return r.ok ? r : null;
+  }
+  return null;
+}
+const ENT = { amp:'&', lt:'<', gt:'>', quot:'"', apos:"'", nbsp:' ', ndash:', ', mdash:', ', rsquo:"'", lsquo:"'", rdquo:'"', ldquo:'"', hellip:'...', euro:'€', pound:'£', deg:'°' };
+const unent = s => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => { if(e[0] === '#'){ const c = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : +e.slice(1); try{ return c > 31 ? String.fromCodePoint(c) : ' '; }catch(x){ return ' '; } } return ENT[e.toLowerCase()] ?? ' '; });
+/* the words of a page: no code, no menus, and of a long page the parts that speak about the question */
+export function pageText(html, query, max = 1500){
+  let h = String(html).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|iframe|template)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+  const main = h.match(/<(main|article)\b[\s\S]*<\/\1\s*>/i); if(main && main[0].length > 1500) h = main[0];
+  const parts = unent(h.replace(/<\/(p|div|li|h[1-6]|tr|td|section|blockquote)\s*>|<br\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, ' ')).split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter((x, i, a) => x.length > 24 && a.indexOf(x) === i).slice(0, 600);
+  const words = String(query || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !/^(the|and|for|what|who|how|when|where|are|was|with|from|about|does|this|that)$/.test(w));
+  const score = parts.map((x, i) => { const l = x.toLowerCase(); return { i, s:words.reduce((n, w) => n + (l.includes(w) ? 2 : 0), 0) + (/\d/.test(x) ? .5 : 0) + (i < 3 ? 1 : 0) }; }).sort((a, b) => b.s - a.s || a.i - b.i);
+  const take = []; let n = 0; for(const x of score){ const t = clip(parts[x.i], 500); if(n + t.length > max) { if(n) break; } take.push(x.i); n += t.length + 1; }
+  return clip(take.sort((a, b) => a - b).map(i => clip(parts[i], 500)).join('\n'), max);
+}
+async function readPage(raw, query, deps){
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ctl ? setTimeout(() => ctl.abort(), 9000) : 0;
+  try{
+    const r = await safeGet(raw, deps, 'text/html,text/plain;q=0.8', ctl ? ctl.signal : undefined); if(!r) return null;
+    const type = String(r.headers.get('content-type') || '').toLowerCase(); if(!/^text\/(html|plain)|^application\/xhtml/.test(type)) return null;
+    const by = await readBytes(r, PAGE_MAX); if(!by) return null;
+    let html; try{ html = new TextDecoder((type.match(/charset=["']?([\w-]+)/) || [])[1] || 'utf-8').decode(by); }catch(e){ html = new TextDecoder().decode(by); }
+    const title = unent(((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s+/g, ' ')).trim(), text = pageText(html, query);
+    return text.length > 40 ? { url:clip(raw, 300), title:clip(title || raw, 140), snippet:clip(text.replace(/\n/g, ' '), 300), text } : null;
+  }catch(e){ return null; }finally{ if(t) clearTimeout(t); }
+}
+/* one small search picture, so the owner can save it or put it on a product. Only from the picture hosts the app itself shows */
+async function getImage(raw, deps){
+  const u = pageUrlOk(raw); if(!u || !/(^|\.)gstatic\.com$|^(upload|thumb)\.wikimedia\.org$/i.test(u.hostname)) return null;
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ctl ? setTimeout(() => ctl.abort(), 9000) : 0;
+  try{
+    const r = await deps.fetch(u.href, { redirect:'manual', signal:ctl ? ctl.signal : undefined, headers:{ accept:'image/*' } }); if(!r.ok) return null;
+    const by = await readBytes(r, IMG_MAX + 1); if(!by || by.length > IMG_MAX || by.length < 24) return null;
+    const mime = by[0] === 0xFF && by[1] === 0xD8 ? 'image/jpeg' : by[0] === 0x89 && by[1] === 0x50 ? 'image/png' : by[0] === 0x47 && by[1] === 0x49 ? 'image/gif' : by[0] === 0x52 && by[1] === 0x49 && by[8] === 0x57 ? 'image/webp' : ''; if(!mime) return null;   // what it is, not what it says it is
+    let s = ''; for(let i = 0; i < by.length; i += 8192) s += String.fromCharCode.apply(null, by.subarray(i, i + 8192));
+    return { mime, data:btoa(s) };
+  }catch(e){ return null; }finally{ if(t) clearTimeout(t); }
 }
 
 function pickModels(cls, deps){
@@ -367,6 +445,19 @@ export async function handleAssistant(req, deps){
     const s = await webSearch(q, deps);
     return s.error ? out(s.error === 'search_not_configured' ? 503 : 502, { error:s.error }) : out(200, { results:s.results });
   }
+  // reading a page and fetching a small picture (used by Blaze after a search): the access key only, counted in the same hourly limit times three
+  if(req.body && (req.body.action === 'webread' || req.body.action === 'getimage')){
+    if(!deps.key) return out(503, { error:'not_configured' });
+    if(!same((req.headers || {})['x-pesa-key'], deps.key)) return out(401, { error:'bad_key' });
+    const nowR = deps.now ? deps.now() : Date.now(), hitsR = deps.readHits || (deps.readHits = []);
+    while(hitsR.length && nowR - hitsR[0] > 3600000) hitsR.shift();
+    if(hitsR.length >= (deps.hourlyLimit || 60) * 3) return out(429, { error:'hourly_limit' });
+    hitsR.push(nowR);
+    if(req.body.action === 'getimage'){ const im = await getImage(req.body.url, deps); return im ? out(200, im) : out(502, { error:'picture_failed' }); }
+    const urls = (Array.isArray(req.body.urls) ? req.body.urls : []).filter(u => typeof u === 'string' && u.length < 600).slice(0, 2);
+    const pages = (await Promise.all(urls.map(u => readPage(u, clip(req.body.query, 160), deps)))).filter(Boolean);
+    return pages.length ? out(200, { pages }) : out(502, { error:'page_failed' });
+  }
   // read a photo of a supplier invoice (Pesa Pro): the phone sends one picture, the model reads it and the server sends back the lines as
   // plain data. Nothing is booked here: the phone shows the lines to the owner, who checks them and taps Confirm.
   if(req.body && req.body.action === 'readinvoice'){
@@ -375,6 +466,8 @@ export async function handleAssistant(req, deps){
     const r = await readInvoice(req.body, deps);
     return r.error ? out(r.status || 502, { error:r.error }) : out(200, { invoice:r.invoice });
   }
+  if(req.body && req.body.action === 'ping' && deps.key && deps.searchKey && !deps.anthropicKey && !deps.openaiKey && !deps.geminiKey && !deps.localBase)
+    return same((req.headers || {})['x-pesa-key'], deps.key) ? out(200, { ok:true, search:true, providers:[], models:[] }) : out(401, { error:'bad_key' });      // a server that only searches is ready too: Blaze writes the answers
   if(!deps.key || (!deps.anthropicKey && !deps.openaiKey && !deps.geminiKey && !deps.localBase)) return out(503, { error:'not_configured' });
   const h = req.headers || {};
   if(!same(h['x-pesa-key'], deps.key)) return out(401, { error:'bad_key' });

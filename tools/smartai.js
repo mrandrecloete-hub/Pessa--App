@@ -251,7 +251,8 @@ function aiAskServer(question, opts){
   var c = aiCfg(); if(!c.ready) return Promise.reject(new Error('not_configured'));
   var known = [], t0 = Date.now(), rounds = 0, ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, sources = [], used = [], last = null, acts = { pending:[], open:null, show:null }, capN = 0;
   _ai.ctl = ctl; _ai.busy = true; _ai.tools = 0;
-  var msgs = aiHistoryTurns(opts, 8).concat([{ role:'user', content:String(question).slice(0, 1500) + (typeof blazeDraftHint === 'function' ? blazeDraftHint() : '') }]);
+  var wiki = opts && opts.web && opts.web[0] && opts.web[0].wiki;      // the server could not search: it gets what Pesa found
+  var msgs = aiHistoryTurns(opts, 8).concat([{ role:'user', content:wiki ? blazeWebContent(question, opts.web) : String(question).slice(0, 1500) + (typeof blazeDraftHint === 'function' ? blazeDraftHint() : '') }]);
   var meta = { shopName:(State.company && (State.company.tradingName || State.company.companyName)) || '' };
   var memory = c.memory ? aiNotesFor(question, 6).map(function(n){ return n.text; }) : [];
   function post(){
@@ -300,57 +301,7 @@ function aiAsk(question, opts){
   if(c.deviceOnly) return Promise.reject(new Error(c.device ? 'device_not_ready' : 'device_only'));
   return aiAskServer(question, opts).then(function(a){ a.via = 'server'; return a; });
 }
-/* ---- web search for Blaze: Pesa searches (through the owner's Pesa AI server, which keeps the search key), Blaze reads the results ---- */
-var AI_WEB_SAY = /\b(search (the )?(web|internet|online)|google (it|this|that|for)|look (it |this |that )?up (online|on the web|on the internet)|on the (web|internet))\b/i;
-var AI_WEB_TOPIC = /\b(latest news|the news|news (about|on)|exchange rate|rand to|dollar to|weather|capital of|population of)\b/i;
-var AI_PIC_RE = /\b(pictures?|photos?|images?|pics?)\b|\blooks? like\b/i;
-function aiImagesWanted(q){ return AI_PIC_RE.test(String(q || '')); }
-/* a picture request is answered with the pictures only, unless the owner also asks for links or for facts */
-function aiLinksWanted(q){ return /\b(links?|urls?|web ?sites?|sources?|pages?)\b/i.test(String(q || '')); }
-function aiInfoWanted(q){ return /\b(tell me|about|what is|what are|who|how|why|explain|describe|facts?|information|info)\b/i.test(String(q || '')); }
-function aiPicsOnly(q){ return aiImagesWanted(q) && !aiLinksWanted(q) && !aiInfoWanted(q); }
-var AI_SHOP_RE = /\b(my|our|i sold|did i|we sold|sales?|stock|invoice|quote|customers?|till|expenses?|profit|refund|supplier|shop|product)\b/i;
-function aiWebWanted(q){
-  q = String(q || ''); if(AI_WEB_SAY.test(q)) return true;                  // the owner asked for a search outright
-  if(aiImagesWanted(q) && !AI_SHOP_RE.test(q)) return true;                  // pictures of something that is not in the shop
-  return AI_WEB_TOPIC.test(q) && !/\b(my|our|i sold|did i|we sold|sales?|stock|invoice|quote|customers?|till|expenses?|profit|refund|supplier|shop)\b/i.test(q);
-}
-/* on when the Pesa AI server address and key are filled in, the owner did not switch it off and did not choose to keep everything on the device */
-function aiWebOn(){ var c = aiCfg(); return c.web && !c.deviceOnly && /^https:\/\/[^\s]+$/i.test(c.url) && c.key.length >= 8; }
-function aiWebSearch(query){
-  var c = aiCfg(); if(!aiWebOn()) return Promise.reject(new Error('search_off'));
-  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null; _ai.ctl = ctl;
-  return aiRace(fetch(c.url, { method:'POST', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ action:'websearch', query:String(query).slice(0, 160) }) })
-    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok){ var e = new Error(j.error || 'search_failed'); e.status = r.status; throw e; } return (j.results || []).slice(0, 4); }); }), 20000, ctl, 'search_failed');
-}
-/* pictures: small thumbnails with a link to the page each came from; failures are quiet because the written answer matters more */
-function aiImageSearch(query){
-  var c = aiCfg(); if(!aiWebOn()) return Promise.resolve([]);
-  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, t = setTimeout(function(){ try{ if(ctl) ctl.abort(); }catch(e){} }, 15000);
-  return fetch(c.url, { method:'POST', signal:ctl ? ctl.signal : undefined, headers:{ 'Content-Type':'application/json', 'x-pesa-key':c.key }, body:JSON.stringify({ action:'imagesearch', query:String(query).slice(0, 160) }) })
-    .then(function(r){ return r.ok ? r.json() : {}; }).then(function(j){ clearTimeout(t); return (j.images || []).filter(function(x){ return /^https:\/\/[^\s]+$/i.test(x.thumb || '') && /^https?:\/\/[^\s]+$/i.test(x.url || ''); }).slice(0, 4); }, function(){ clearTimeout(t); return []; });
-}
-/* search, then let Blaze write the answer from the results only; the sources are listed under it */
-function aiWebAsk(question){
-  _ai.busy = true; _ai.phase = 'searching'; _ai.t0 = Date.now();
-  if(aiPicsOnly(question)){                       // pictures only: no search text, no Blaze answer, no list of websites
-    return aiImageSearch(question).then(function(pics){
-      _ai.busy = false; _ai.phase = '';
-      return pics.length ? { text:'', lines:[], notes:[], images:pics, picOnly:true, via:'web', web:true } : { text:'I could not find pictures for that. Try asking in other words.', lines:[], notes:[], via:'web' };
-    });
-  }
-  var picsP = aiImagesWanted(question) ? aiImageSearch(question) : Promise.resolve([]);
-  return aiWebSearch(question).catch(function(e){ _ai.busy = false; _ai.ctl = null; throw e; }).then(function(rows){
-    if(!rows.length){ _ai.busy = false; return { text:'I searched the web but found nothing useful for that. Try asking in other words.', lines:[], notes:[], via:'web' }; }
-    return aiAsk(question, { web:rows }).then(function(a){
-      if(a.via === 'server') return a;                                  // the Pesa AI server did its own search and lists its own sources
-      a.lines = (a.lines || []).concat(['Sources:']).concat(rows.map(function(x, i){ return '[' + (i + 1) + '] ' + x.title + ' ' + x.url; }));
-      a.notes = (a.notes || []).concat(['Web results can be wrong or out of date. Check the sources before you rely on this.']);
-      a.web = true;
-      return picsP.then(function(pics){ a.images = pics; return a; });
-    });
-  });
-}
+/* web search, reading pages, pictures, exchange rates and the weather for Blaze: tools/blaze_web.js */
 function aiCancel(){ try{ if(_ai.ctl) _ai.ctl.abort(); }catch(e){} var r = _ai.rej; _ai.rej = null; if(r) try{ r(); }catch(e){} _ai.busy = false; }
 /* wait for a job but never forever: it ends at the time limit (ms, 0 means no limit) or at once when the owner taps Cancel, even if the model ignores the stop signal */
 function aiRace(job, ms, ctl, why){
@@ -365,8 +316,11 @@ function aiErrorText(e){
   if(e && e.name === 'AbortError') return 'Cancelled. Nothing was changed.';
   if(m === 'srv_key') return 'Your Blaze computer did not accept the key. Check the key in Pesa AI settings.';
   if(m === 'srv_failed') return 'Your Blaze computer answered with an error. Check that it is running. The normal assistant still works. Nothing was changed.';
-  if(m === 'search_not_configured') return 'Web search is not set up on your Pesa AI server yet. The server needs a search key. The normal assistant still works. Nothing was changed.';
-  if(m === 'search_off') return 'Web search is switched off or the Pesa AI server address and key are not set. Open Pesa AI settings.';
+  if(m === 'search_not_configured') return 'Web search is not set up on your Pesa AI server yet. The server needs a search key. News, prices and businesses need it. Exchange rates, the weather, Wikipedia and free pictures work without it.';
+  if(m === 'wiki_failed') return 'Web search is not set up on your Pesa AI server yet, and Wikipedia did not answer just now. Try again in a moment.';
+  if(m === 'search_off') return 'Web search is switched off. Turn it on in Pesa AI settings.';
+  if(m === 'search_offline') return 'Searching the web needs the internet, and this device is offline.';
+  if(m === 'page_failed') return 'I could not read that page. It may block reading by apps, or your Pesa AI server needs its update. Tap the link to open it yourself.';
   if(m === 'search_failed') return 'The web search did not answer just now. Try again in a moment. Nothing was changed.';
   if(m === 'daily_budget_reached') return 'The daily AI limit has been reached. It resets tomorrow. Your shop and the normal assistant keep working.';
   if(m === 'hourly_limit' || st === 429) return 'Too many AI questions this hour. Please try again a little later.';
@@ -391,7 +345,7 @@ function openAiSettingsSheet(){
     '<div class="field"><label>' + tr('Access key') + '</label><input id="aiKey" type="password" autocomplete="off" value="' + esc(c.key) + '"></div>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiOn" type="checkbox"' + (c.on ? ' checked' : '') + '> ' + tr('Use the AI for questions the assistant does not know') + '</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiMem" type="checkbox"' + (c.memory ? ' checked' : '') + '> ' + tr('Let the AI use my saved notes') + '</label>' +
-    '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiWeb" type="checkbox"' + (c.web ? ' checked' : '') + '> ' + tr('Let Blaze look things up on the web. Only the words of your question are sent to your Pesa AI server, never shop data') + '</label>' +
+    '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiWeb" type="checkbox"' + (c.web ? ' checked' : '') + '> ' + tr('Let Blaze look things up on the web. Only the words of your question are sent out, to your Pesa AI server, Wikipedia and Wikimedia, never shop data') + '</label>' +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="aiFirst" type="checkbox"' + (c.first ? ' checked' : '') + '> ' + tr('Let Blaze do the drafting first. Turn on after retraining him on the new tools') + '</label>' +
     '<div class="section-title" style="margin-top:14px;">' + tr('Blaze, your own AI') + '</div>' +
     '<div class="banner" style="display:block;">' + tr('Blaze is a small AI model that can run on this device. Questions then stay on this device: nothing is sent to a server. A small model can be wrong, so Pesa checks its figures against your shop numbers and tells you when an amount did not come from your records. It cannot change anything. It is not tax, legal or accounting advice.') + '</div>' +

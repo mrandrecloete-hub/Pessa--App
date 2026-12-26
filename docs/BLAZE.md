@@ -266,3 +266,8 @@ Code in `tools/blaze_lead.js` (BZLEAD block, embed with `python3 tools/embed_blo
 - Next step (`ldNext`): answers from the rules (`r.next`) and from the model (by the tools it `used`) get one button. The buttons only open a page or ask the next question; sending and saving keep their own Confirm.
 - Everyday sentences (`LD_SAY`): "business is slow", "what is low", "what do I need to buy".
 - `BLAZE_TOOL_WORDS` in `tools/blaze.js` has more everyday English and Afrikaans words, so the model is offered the right tool. After changing it, every question in `eval.jsonl` must still get its tool (checked in `lead_t`).
+
+## Blaze on the web (2026.10.562)
+`tools/blaze_web.js` (BZWEB block). Clear web requests (`aiWebWanted`) go to the web before the built in rules; general questions (`aiWebSoft`) go there only when Pesa has no answer. Order: exchange rates (open.er-api.com) and weather (api.met.no) direct; else the owner's server (`websearch`, then `webread` of the two best pages); else Wikipedia. Without Blaze the results themselves are shown. News and prices never fall back to Wikipedia.
+New server actions, all with `x-pesa-key`: `webread` ({urls, query}, public https pages only, private addresses and redirects to them refused, 700 KB, 9 s, about 1500 characters back) and `getimage` ({url}, only gstatic.com, upload.wikimedia.org and thumb.wikimedia.org, 600 KB). Both share a limit of three times `AI_HOURLY_LIMIT`. `ping` answers ready when only a search key is set.
+**The owner must deploy again:** `supabase functions deploy assistant --no-verify-jwt`. For web pictures set `SEARCH_PROVIDER` to `serper`. An older server keeps working, without page reading and with saving of search pictures limited. Tests: `node tests/ai_web_t.mjs`, `npm test -- blazeweb`.

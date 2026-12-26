@@ -15,7 +15,7 @@
 import { handleAssistant } from '../_shared/aihandler.mjs';
 
 const CORS = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'content-type, x-pesa-key, authorization, apikey', 'access-control-allow-methods':'POST, OPTIONS' };
-const hits = [], usage = { day:'', tokens:0 };
+const hits = [], readHits = [], usage = { day:'', tokens:0 };
 const env = (k, d = '') => Deno.env.get(k) || d;
 Deno.serve(async (request) => {
   if(request.method === 'OPTIONS') return new Response(null, { status:204, headers:CORS });
@@ -28,7 +28,8 @@ Deno.serve(async (request) => {
       key:env('PESA_AI_KEY'), anthropicKey:env('ANTHROPIC_API_KEY'), openaiKey:env('OPENAI_API_KEY'), geminiKey:env('GEMINI_API_KEY'), openaiBase:env('OPENAI_BASE_URL'), localBase:env('LOCAL_AI_BASE_URL'), localKey:env('LOCAL_AI_KEY'),
       models:{ fast:env('AI_MODEL_FAST', geminiOnly ? 'gemini:gemini-2.5-flash' : 'claude-haiku-5-5'), strong:env('AI_MODEL_STRONG', geminiOnly ? 'gemini:gemini-2.5-pro' : 'claude-sonnet-5-5'), fallback:env('AI_MODEL_FALLBACK') },
       prices, searchKey:env('SEARCH_API_KEY'), searchProvider:env('SEARCH_PROVIDER'), hourlyLimit:+env('AI_HOURLY_LIMIT', '60'), dailyTokens:+env('AI_DAILY_TOKENS', '200000'),
-      fetch:(u, o) => fetch(u, o), now:() => Date.now(), hits, usage,
+      fetch:(u, o) => fetch(u, o), now:() => Date.now(), hits, readHits, usage,
+      resolve:async (h) => { const a = []; for(const k of ['A', 'AAAA']){ try{ a.push(...await Deno.resolveDns(h, k)); }catch(e){} } return a; },   // what a page's name points to, so a private address is refused
     });
   }catch(e){ out = { status:500, body:{ error:'server_error' } }; console.error('assistant error', e && e.name); }   // never log the conversation
   return new Response(JSON.stringify(out.body), { status:out.status, headers:Object.assign({ 'content-type':'application/json' }, CORS) });

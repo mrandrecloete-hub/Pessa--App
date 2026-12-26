@@ -600,6 +600,7 @@ function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
   agDockThink();
   if(BZ_NEWS_RE.test(text)){ _bzJob = null; closeModal(); agNewsShow(agNewsList()); return; }
+  if(!_bzJob && aiWebOn() && aiWebWanted(text)){ agDock('Let me look on the web.'); openAgentSheet(); var wq = document.getElementById('agQ'), wg = document.getElementById('agGo'); if(wq && wg){ wq.value = text; wg.click(); } return; }
   var em = agMailMatch(text);
   if(em){ agMailStart(em); return; }
   if(_bzJob && _bzJob.mail){
@@ -633,7 +634,7 @@ function agDockSay(text){
     if(!/^(open|go to|show|send|record|how|what|why|where)\b/i.test(text)){ agJobAdd(text); return; }
   }
   var r; try{ r = docSmartParse(text); }catch(e){ r = null; }
-  if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text)){
+  if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text) || (aiWebOn() && aiWebOverGuess(text, r))){
     agDock('Let me think about that.'); openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
   }
   agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null, r.next ? [r.next.label] : null, r.next ? function(){ agDockSay(r.next.say); } : null);
@@ -1074,7 +1075,7 @@ var AGENT_CSS = '<style>' +
   '.ag-send{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:0;background:linear-gradient(135deg,#2BD4A0,#14996F);color:#04251C;display:flex;align-items:center;justify-content:center;cursor:pointer;}' +
   '.ag-note{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#CFF5E4;}.ag-note.rec{background:var(--danger,#d33);color:#fff;}.ag-vrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 0;font-size:12.5px;}' +
   '.ag-mic{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:#CFF5E4;cursor:pointer;}' +
-  '.ag-out{margin:12px 0 4px;}.ag-out:empty{margin:0;} .ag-pics{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;} .ag-pics a{display:block;} .ag-pics img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#fff2;display:block;}.ag-out:not(:empty){margin-bottom:24px;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.26);color:#F6FFFA;margin-bottom:8px;}' +
+  '.ag-out{margin:12px 0 4px;}.ag-out:empty{margin:0;} .ag-pics{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;} .ag-pics a{display:block;} .ag-pics img{width:100%;height:96px;object-fit:cover;border-radius:8px;background:#fff2;display:block;}.ag-picc{width:104px;display:flex;flex-direction:column;gap:5px;}.ag-picb{min-height:34px;padding:5px 6px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:inherit;font:600 12px/1.2 inherit;cursor:pointer;}.ag-picb:disabled{opacity:.5;}.ag-picuse{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}.ag-picuse select{flex:1;min-width:150px;padding:9px;border-radius:8px;font-size:16px;color:#111;background:#fff;}.ag-links{display:flex;flex-direction:column;gap:2px;margin-top:8px;}.ag-links a{color:#F2B529;font-size:13.5px;padding:6px 0;overflow-wrap:anywhere;}.ag-out:not(:empty){margin-bottom:24px;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,240,196,.26);color:#F6FFFA;margin-bottom:8px;}' +
   '.ag-msg.me{background:rgba(43,212,160,.16);border-color:rgba(43,212,160,.4);margin-left:28px;font-weight:600;}.ag-msg .ln{font-size:13px;line-height:1.5;margin-top:5px;color:#E8FBF2;}' +
   '@keyframes agin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes agdot{0%,80%,100%{opacity:.25;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}.ag-msg{animation:agin .35s ease both;}' +
   '.ag-think{display:inline-flex;gap:6px;padding:14px 16px;}.ag-think i{width:8px;height:8px;border-radius:50%;background:#7CF0C4;animation:agdot 1s infinite;}.ag-think i:nth-child(2){animation-delay:.15s;}.ag-think i:nth-child(3){animation-delay:.3s;}' +
@@ -1731,6 +1732,7 @@ function openAgentSheet(){
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
     if(BZ_NEWS_RE.test(t)){ closeAgentPanel(); closeModal(); agNewsShow(agNewsList()); return; }
+    if(aiWebOn() && aiWebWanted(t)){ docLearnSeen(t, 'ai'); askAi(t); return; }      // a clear web question goes to the web, not to the page whose name is in it
     if(agMailMatch(t)){ toDock(t); return; }
     var fm = agFormMatch(t); if(fm){ toDock(t); return; }
     var nj = agJobMatch(t); if(nj && (!nj.rest || agWatchOn())){ inp.value = ''; toDock(t); return; }
@@ -1739,6 +1741,7 @@ function openAgentSheet(){
   }
   function rules(t){
     var r; try{ r = docSmartParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
+    if(aiWebOn() && ((!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiWebSoft(t)) || aiWebOverGuess(t, r))){ askAi(t); return; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }
     if(r.page && !r.confirm && !r.open && /^I cannot do that one by myself yet/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }   // an action the rules cannot do: Blaze does it with its action tools, and the page is no longer the end of it
     if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : ['For open questions, turn on Blaze: tap the Blaze line under the question box.'], choices:docClosest(t) };
@@ -1754,23 +1757,21 @@ function openAgentSheet(){
       wait.textContent = tr(_ai.phase === 'searching' ? 'Searching the web' : _ai.phase === 'loading' ? 'Getting Blaze ready on this device' : 'Blaze is thinking') + ', ' + sec + ' s' + (sec > 40 ? '. This device is slow, please wait or tap Cancel.' : ''); }
     tk = setInterval(tick, 1000); tick();
     if(stop) stop.addEventListener('click', function(){ stop.disabled = true; aiCancel(); });
-    ((aiWebOn() && aiWebWanted(t)) ? aiWebAsk(t) : aiAsk(docLearnPrefix() + t, hist.length ? { history:hist } : undefined)).then(function(a){
+    ((aiWebOn() && (aiWebWanted(t) || aiWebSoft(t))) ? aiWebAsk(t).catch(function(e){ if(e && e.name === 'AbortError') throw e; return { text:tr(aiErrorText(e)), lines:[], notes:[], links:[aiWebUrl(t) ? { title:aiWebUrl(t), url:aiWebUrl(t) } : aiGoogleLink(t)], via:'web', plain:true }; }) : aiAsk(docLearnPrefix() + t, hist.length ? { history:hist } : undefined)).then(function(a){
       clearInterval(tk); busy(false); if(token !== _agent.say){ box.remove(); return; }
       var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
       if(!a.picOnly) agSpeakAfter(a.text); else _agent.byVoice = false;
       if(a.picOnly){ box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
       else box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
-        lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
-      var at = bzcAdd(t, a.picOnly ? tr('Pictures from the web.') : a.text, lines.concat((a.pending || []).map(function(pd){ return pd.label + ' (' + tr('needed a Confirm tap') + ')'; }))); chatTitle();
+        lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (a.plain ? '' : (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div>') + '</div>';
+      var at = bzcAdd(t, a.picOnly ? tr('Pictures from the web.') : a.text, lines.concat((a.links || []).map(function(x){ return x.title + ' ' + x.url; }), (a.pending || []).map(function(pd){ return pd.label + ' (' + tr('needed a Confirm tap') + ')'; }))); chatTitle();
       agentWireActs(box, a, at);
       var nx = !a.open && !(a.pending || []).length && !a.images && typeof ldNext === 'function' ? ldNext(t, a.used) : null, nb = nx && box.querySelector('.ag-msg:last-child');
       if(nb){ var nr = document.createElement('div'); nr.className = 'ag-btns'; nr.innerHTML = '<button class="btn btn-ghost" data-agnext type="button">' + esc(nx.label) + '</button>'; nb.appendChild(nr); nr.firstChild.addEventListener('click', function(){ nr.remove(); ask(nx.say); }); }
-      if(a.images && a.images.length){      // small pictures from the web, each opens the page it came from
-        var row = document.createElement('div'); row.className = 'ag-pics';
-        a.images.forEach(function(im){ var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = im.title || ''; var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); row.appendChild(l); });
-        var cap = document.createElement('div'); cap.className = 'ln'; cap.style.opacity = '.85'; cap.textContent = tr(a.picOnly ? 'Tap a picture to open it on its page.' : 'Pictures from the web. Tap one to open its page.');
-        var mb = box.querySelector('.ag-msg:last-child'); if(mb){ mb.appendChild(row); mb.appendChild(cap); }
-      }
+      var mb = box.querySelector('.ag-msg:last-child');
+      if(mb && a.links && a.links.length){ var lk = document.createElement('div'); lk.className = 'ag-links';      // the pages the answer came from
+        a.links.forEach(function(x){ if(!/^https?:\/\//i.test(x.url || '')) return; var l = document.createElement('a'); l.href = x.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.textContent = x.title || x.url; lk.appendChild(l); }); mb.appendChild(lk); }
+      if(mb && a.images && a.images.length) aiPicsPaint(mb, a.images, a.picOnly, t);
       seeTurn(box);
     }, function(e){ clearInterval(tk); busy(false); if(token !== _agent.say){ box.remove(); return; } if(orRules && !(e && e.name === 'AbortError')){ box.remove(); rules(t); return; } show(t, { text:aiErrorText(e), choices:docClosest(t), err:true }, box); });
   }

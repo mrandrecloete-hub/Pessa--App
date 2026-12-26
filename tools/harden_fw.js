@@ -8,7 +8,8 @@
 (function(){ try{
   var w = window, d = document, LOG = 'pesa_fw_log', MODE = 'pesa_fw_mode', loc = w.location;
   var BUILT = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com', 'api.emailjs.com', 'accounts.google.com', 'gmail.googleapis.com', 'mail.google.com',
-    'world.openfoodfacts.org', 'search.openfoodfacts.org', 'images.openfoodfacts.org', 'world.openproductsfacts.org', 'images.openproductsfacts.org', 'world.openbeautyfacts.org', 'images.openbeautyfacts.org', 'commons.wikimedia.org', 'upload.wikimedia.org'];   // free product pictures (PRODPICS)
+    'world.openfoodfacts.org', 'search.openfoodfacts.org', 'images.openfoodfacts.org', 'world.openproductsfacts.org', 'images.openproductsfacts.org', 'world.openbeautyfacts.org', 'images.openbeautyfacts.org', 'commons.wikimedia.org', 'upload.wikimedia.org', 'thumb.wikimedia.org',
+    'en.wikipedia.org', 'open.er-api.com', 'api.met.no'];   // free product pictures (PRODPICS)
   var BUILT_SUFFIX = ['.supabase.co', '.supabase.in'];
   var seen = {}, extra = null, extraAt = 0;
   function ls(k, v){ try{ if(v === undefined) return w.localStorage.getItem(k); w.localStorage.setItem(k, v); }catch(e){} return null; }

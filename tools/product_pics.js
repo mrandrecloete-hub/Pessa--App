@@ -192,7 +192,7 @@ function ppMakePic(url, own){
 
 /* ---------- saving ---------- */
 function ppSave(p, hit, how){
-  return ppMakePic(hit.img).catch(function(){ return /^https:\/\/(images\.open(food|products|beauty)facts\.org|upload\.wikimedia\.org)\//.test(hit.img) ? hit.img : ''; }).then(function(pic){
+  return ppMakePic(hit.img).catch(function(){ return /^https:\/\/(images\.open(food|products|beauty)facts\.org|(upload|thumb)\.wikimedia\.org)\//.test(hit.img) ? hit.img : ''; }).then(function(pic){
     if(!pic) return false;
     var data = { pic:pic, picSrc:hit.db.name, picLic:hit.lic || PP_LIC, picPage:hit.page || '', picBy:hit.by || '', picMatch:how, picAt:new Date().toISOString(), picOff:false, picTried:null };
     try{ refs.products.doc(p.id).update(data); }catch(e){ return false; }
