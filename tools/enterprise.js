@@ -130,7 +130,7 @@ function entBranchRows(period){
   var from = entPeriodFrom(period), map = {};
   function row(id){ var k = id || ''; return map[k] || (map[k] = { id:k, name:entBranchName(id || null), sales:0, count:0, profit:0, stockCost:0, items:0, low:0 }); }
   (State.branches || []).forEach(function(b){ row(b.id); });
-  (State.sales || []).forEach(function(s){ if(String(s.createdAt || '').slice(0, 10) < from) return; var r = row(s.branchId); r.sales += Number(s.total) || 0; r.profit += Number(s.profit) || 0; if(!s.refundOf && (Number(s.total) || 0) > 0) r.count++; });
+  (State.sales || []).forEach(function(s){ if(acctDK(s.createdAt) < from) return; var r = row(s.branchId); r.sales += Number(s.total) || 0; r.profit += dpSaleProfit(s); if(!s.refundOf && (Number(s.total) || 0) > 0) r.count++; });
   (State.products || []).forEach(function(p){ var r = row(p.branchId), q = Number(p.stockQty) || 0; r.stockCost += q * (Number(p.costPrice) || 0); r.items += 1; if(p.lowStock != null && q <= Number(p.lowStock)) r.low++; });
   return Object.keys(map).map(function(k){ return map[k]; }).filter(function(r){ return r.id || r.sales || r.items; }).sort(function(a, b){ return b.sales - a.sales; });
 }
@@ -141,10 +141,10 @@ function openBranchDashSheet(period){
   var best = rows.length ? Math.max.apply(null, rows.map(function(r){ return r.sales; })) : 0;
   var html = '<div class="sheet-head"><h2>' + tr('Branch dashboard') + '</h2></div>' +
     '<div class="actions" style="margin-bottom:8px;">' + [['today', 'Today'], ['month', 'This month'], ['year', 'This year']].map(function(p){ return '<button class="btn ' + (p[0] === period ? 'btn-primary' : 'btn-ghost') + '" type="button" data-bp="' + p[0] + '">' + tr(p[1]) + '</button>'; }).join('') + '</div>' +
-    '<div class="stats"><div class="stat"><div class="lbl">' + tr('Sales') + '</div><div class="v num">' + fmtMoney(tot.sales) + '</div></div><div class="stat"><div class="lbl">' + tr('Profit') + '</div><div class="v num">' + fmtMoney(tot.profit) + '</div></div><div class="stat"><div class="lbl">' + tr('Sales made') + '</div><div class="v num">' + tot.count + '</div></div><div class="stat"><div class="lbl">' + tr('Stock at cost') + '</div><div class="v num">' + fmtMoney(tot.stock) + '</div></div></div>' +
+    '<div class="stats"><div class="stat"><div class="lbl">' + tr('Sales') + '</div><div class="v num">' + fmtMoney(tot.sales) + '</div></div><div class="stat"><div class="lbl">' + tr('Profit on sales') + '</div><div class="v num">' + fmtMoney(tot.profit) + '</div></div><div class="stat"><div class="lbl">' + tr('Sales made') + '</div><div class="v num">' + tot.count + '</div></div><div class="stat"><div class="lbl">' + tr('Stock at cost') + '</div><div class="v num">' + fmtMoney(tot.stock) + '</div></div></div>' +
     (rows.length ? '<div class="rowlist">' + rows.map(function(r){ var w = best > 0 ? Math.max(2, Math.round(Math.max(0, r.sales) * 100 / best)) : 0;
       return '<div class="row" data-bbranch="' + esc(r.id) + '"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + r.count + ' ' + tr('sales') + ' · ' + tr('profit') + ' ' + fmtMoney(r.profit) + ' · ' + tr('stock') + ' ' + fmtMoney(r.stockCost) + (r.low ? ' · ' + r.low + ' ' + tr('low') : '') + '</div><div style="height:6px;border-radius:3px;background:rgba(8,120,90,.15);margin-top:6px;"><div style="height:6px;border-radius:3px;background:#0B7A5C;width:' + w + '%;"></div></div></div><div class="trail num">' + fmtMoney(r.sales) + '</div></div>'; }).join('') + '</div>' : '<div class="empty-note">' + tr('No branches yet. Add branches from the menu.') + '</div>') +
-    '<div class="note" style="margin:8px 0;">' + tr('Stock with no branch is shown as Whole shop. Refunds are taken off the sales.') + '</div>' +
+    '<div class="note" style="margin:8px 0;">' + tr('Stock with no branch is shown as Whole shop. Refunds are taken off the sales.') + ' ' + tr('Profit on sales leaves VAT out and is before running costs.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost" id="bdCsv" type="button">' + tr('Download CSV') + '</button><button class="btn btn-ghost" id="bdClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#bdClose').addEventListener('click', closeModal);

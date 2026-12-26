@@ -752,13 +752,13 @@ function docSummaryRequest(raw){
   if(!m) return null;
   var mon = /month/.test(q), cur = mon ? dgPeriod('this month') : { a:dgDay(-6), b:dgDay(1), label:'the last 7 days' }, prev = mon ? dgPeriod('last month') : { a:dgDay(-13), b:dgDay(-6) };
   var A = dgSales(cur.a, cur.b), B = dgSales(prev.a, prev.b), ta = dgSum(A), tb = dgSum(B);
-  var gross = A.reduce(function(x, s){ return x + (s.profit != null ? Number(s.profit) : 0); }, 0), exps = (State.expenses || []).filter(function(e){ var t = new Date(e.createdAt).getTime(); return t >= cur.a.getTime() && t < cur.b.getTime(); }), et = exps.reduce(function(x, e){ return x + (Number(e.amount) || 0); }, 0);
-  var tp = dgTop(A).slice(0, 3), lines = ['Sales: ' + dgMoney(ta) + ' from ' + A.length + ' sale(s), ' + dgPct(ta, tb) + ' on the period before (' + dgMoney(tb) + ').', 'Gross profit on those sales: ' + dgMoney(gross) + '. Expenses recorded: ' + dgMoney(et) + '. Left after expenses: ' + dgMoney(gross - et) + '.'];
+  var F = dpFinSummary(todayKey(cur.a), todayKey(new Date(cur.b.getTime() - 43200000)));   // the same rules as Profit and Loss
+  var tp = dgTop(A).slice(0, 3), lines = ['Sales: ' + dgMoney(ta) + ' from ' + A.length + ' sale(s), ' + dgPct(ta, tb) + ' on the period before (' + dgMoney(tb) + ').', 'Gross profit' + (F.vat ? ' without VAT' : '') + ': ' + dgMoney(F.gross) + '. Running costs: ' + dgMoney(F.expenses) + '. Left after running costs: ' + dgMoney(F.net) + '.'];
   if(tp.length) lines.push('Top sellers: ' + tp.map(function(r){ return r.name; }).join(', ') + '.');
   var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; }); if(owe.length) lines.push(owe.length + ' customer(s) owe ' + dgMoney(owe.reduce(function(x, c){ return x + Number(c.balance); }, 0)) + '.');
   try{ var lo = btLowList().length, ou = btOutList().length; if(lo || ou) lines.push('Stock: ' + ou + ' out, ' + lo + ' low.'); }catch(e){}
   var rf = A.filter(function(s){ return s.refundOf; }).length; if(rf) lines.push(rf + ' refund or void record(s) in this period.');
-  lines.push('Figures come from the records on this device. Profit is before tax and is not an accounting statement.');
+  lines.push('Figures come from the records on this device. Profit is worked out the same way as in Profit and Loss, before income tax.');
   return { text:(mon ? 'This month' : 'Your week') + ' in short: ' + dgMoney(ta) + ' in sales.', lines:lines, confirmLabel:'Open to download or print', confirm:function(){ docFetchSheet(mon ? 'Monthly summary' : 'Weekly summary', ['Item', 'Figure'], lines.map(function(l, i){ return ['Line ' + (i + 1), l]; }), 'summary', ''); return 'Here it is. Use Download or Print.'; } };
 }
 function docExpenseRequest(raw){

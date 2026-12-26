@@ -4928,25 +4928,25 @@ var _profitRange = '30';
 var BT_RANGES = [['today','Today'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['lastmonth','Last month'],['year','This year']];
 function btTargets(){ var t = State.settings.targets || {}; return { daily:Number(t.daily)||0, monthly:Number(t.monthly)||0 }; }
 function btProfitFigures(from, to){
-  var sales = btSalesBetween(from, to), exps = btExpensesBetween(from, to);
-  var rev = 0, cost = 0, prod = {}, cat = {}, hours = new Array(24).fill(0), wd = [0,0,0,0,0,0,0];
+  var sales = btSalesBetween(from, to);
+  var F = dpFinSummary(from, to);   // profit follows Profit and Loss; revenue stays what the tills took, which the targets count
+  var rev = 0, prod = {}, cat = {}, hours = new Array(24).fill(0), wd = [0,0,0,0,0,0,0];
   var catOf = {}; State.products.forEach(function(p){ catOf[p.id] = p.category || 'Other'; });
   sales.forEach(function(s){
-    var t = Number(s.total)||0; rev += t; cost += Number(s.cost)||0;
+    var t = Number(s.total)||0; rev += t;
     var d = new Date(s.createdAt); hours[d.getHours()] += t; wd[d.getDay()] += t;
-    (s.items||[]).forEach(function(it){
+    dpSaleLines(s).forEach(function(l){
+      var it = l.it, line = l.net, pr = l.profit;
       if(/^(loyalty|discount)-/.test(String(it.productId||''))) return;
-      var line = Number(it.lineTotal) || ((Number(it.unitPrice)||0) * (Number(it.qty)||0)), pr = line - (Number(it.cost)||0)*(Number(it.qty)||0);
       var k = it.productId || it.name, m = prod[k] || (prod[k] = { name:it.name, qty:0, revenue:0, profit:0, below:0 });
       m.qty += Number(it.qty)||0; m.revenue += line; m.profit += pr;
-      if((Number(it.cost)||0) > 0 && (Number(it.unitPrice)||0) < (Number(it.cost)||0)) m.below += Number(it.qty)||0;
+      if((Number(it.cost)||0) > 0 && l.qty > 0 && line / l.qty < Number(it.cost) - 0.004) m.below += l.qty;
       var c = catOf[it.productId] || 'Other', cm = cat[c] || (cat[c] = { name:c, revenue:0, profit:0 });
       cm.revenue += line; cm.profit += pr;
     });
   });
-  var expTotal = exps.reduce(function(a,x){ return a + (Number(x.amount)||0); }, 0);
   var prods = Object.keys(prod).map(function(k){ var m = prod[k]; m.margin = m.revenue > 0 ? m.profit / m.revenue * 100 : 0; return m; });
-  return { count:sales.length, revenue:rev, cost:cost, gross:rev-cost, margin: rev > 0 ? (rev-cost)/rev*100 : 0, expenses:expTotal, net:rev-cost-expTotal, prods:prods, cats:Object.keys(cat).map(function(k){ return cat[k]; }), hours:hours, wd:wd };
+  return { count:sales.length, revenue:rev, sum:F, cost:F.cost, gross:F.gross, margin: F.revenue > 0 ? F.gross/F.revenue*100 : 0, expenses:F.expenses, net:F.net, prods:prods, cats:Object.keys(cat).map(function(k){ return cat[k]; }), hours:hours, wd:wd };
 }
 function btProgressBlock(label, value, target, extra){
   if(!(target > 0)) return '<div class="row"><div class="main"><div class="title">'+esc(label)+'</div><div class="sub">'+tr('No target set')+'</div></div><div class="trail num">'+fmtMoney(value)+'</div></div>';
@@ -4975,13 +4975,14 @@ function openProfitSheet(range){
     '<div class="actions"><button class="btn btn-ghost btn-block" id="pfSaveT" type="button">'+tr('Save targets')+'</button></div>' +
     '<div class="section-title" style="margin-top:14px;">'+tr('Profit')+'</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">'+BT_RANGES.map(function(x){ return '<button class="segbtn'+(_profitRange===x[0]?' active':'')+'" type="button" data-pr="'+x[0]+'" style="flex:0 0 auto;">'+tr(x[1])+'</button>'; }).join('')+'</div>' +
-    (f.count === 0 ? '<div class="empty"><div class="t">'+tr('No sales in this period')+'</div></div>' :
+    (f.count === 0 && !f.sum.takings && !f.sum.spent && !f.cost && !f.expenses ? '<div class="empty"><div class="t">'+tr('No sales in this period')+'</div></div>' :
       '<div class="rowlist">' +
         '<div class="row"><div class="main"><div class="title">'+tr('Sales')+'</div><div class="sub">'+f.count+' '+tr(f.count===1?'sale':'sales')+'</div></div><div class="trail num">'+fmtMoney(f.revenue)+'</div></div>' +
+        (f.sum.invoiced ? '<div class="row"><div class="main"><div class="title">'+tr('Invoices put on accounts')+'</div></div><div class="trail num">'+fmtMoney(f.sum.invoiced)+'</div></div>' : '') +
         '<div class="row"><div class="main"><div class="title">'+tr('Profit on sales')+'</div><div class="sub">'+tr('Margin')+' '+f.margin.toFixed(1)+'%</div></div><div class="trail num">'+fmtMoney(f.gross)+'</div></div>' +
-        '<div class="row"><div class="main"><div class="title">'+tr('Expenses')+'</div></div><div class="trail num">'+fmtMoney(f.expenses)+'</div></div>' +
-        '<div class="row"><div class="main"><div class="title"><b>'+tr('Profit after expenses')+'</b></div></div><div class="trail num"><b style="color:'+(f.net<0?'var(--danger)':'var(--success)')+';">'+fmtMoney(f.net)+'</b></div></div></div>' +
-      '<div class="section-title">'+tr('Most profit by product')+'</div>' + byProfit.slice(0,10).map(function(p){ return btRow(p.name+' · '+p.qty+' '+tr('sold'), fmtMoney(p.profit)+' <span style="color:var(--text-muted);font-size:11.5px;">'+p.margin.toFixed(0)+'%</span>', byProfit[0].profit > 0 ? Math.max(0, p.profit/byProfit[0].profit*100) : 0); }).join('') +
+        '<div class="row"><div class="main"><div class="title">'+tr('Running costs')+'</div></div><div class="trail num">'+fmtMoney(f.expenses)+'</div></div>' +
+        '<div class="row"><div class="main"><div class="title"><b>'+tr('Profit after expenses')+'</b></div></div><div class="trail num"><b style="color:'+(f.net<0?'var(--danger)':'var(--success)')+';">'+fmtMoney(f.net)+'</b></div></div></div>' + dpPlNoteHtml(f.sum) +
+      '<div class="section-title">'+tr(f.sum.vat ? 'Most profit by product, excluding VAT' : 'Most profit by product')+'</div>' + byProfit.slice(0,10).map(function(p){ return btRow(p.name+' · '+p.qty+' '+tr('sold'), fmtMoney(p.profit)+' <span style="color:var(--text-muted);font-size:11.5px;">'+p.margin.toFixed(0)+'%</span>', byProfit[0].profit > 0 ? Math.max(0, p.profit/byProfit[0].profit*100) : 0); }).join('') +
       (lowMargin.length ? '<div class="section-title">'+tr('Thin margins')+'</div><div class="banner" style="display:block;">'+tr('These sell but leave very little profit. Consider raising the price.')+'</div>' + lowMargin.map(function(p){ return btRow(p.name, p.margin.toFixed(1)+'%', null); }).join('') : '') +
       (below.length ? '<div class="banner" style="display:block;margin-top:8px;color:var(--danger);">'+ICONS.warn+' '+below.length+' '+tr(below.length===1?'product was sold below cost':'products were sold below cost')+': '+below.slice(0,3).map(function(p){ return esc(p.name); }).join(', ')+'</div>' : '') +
       (cats.length > 1 ? '<div class="section-title">'+tr('Profit by category')+'</div>' + cats.map(function(c){ return btRow(c.name, fmtMoney(c.profit), cats[0].profit > 0 ? Math.max(0, c.profit/cats[0].profit*100) : 0); }).join('') : '') +
@@ -4998,7 +4999,7 @@ function openProfitSheet(range){
   });
   var cs = ov.querySelector('#pfCsv');
   if(cs) cs.addEventListener('click', function(){
-    btSaveCsv('pesa-product-profit-'+r.from+'-to-'+r.to+'.csv', [['Product','Units sold','Sales','Profit','Margin %']].concat(byProfit.map(function(p){ return [p.name, p.qty, p.revenue.toFixed(2), p.profit.toFixed(2), p.margin.toFixed(1)]; })));
+    btSaveCsv('pesa-product-profit-'+r.from+'-to-'+r.to+'.csv', [['Product','Units sold',f.sum.vat ? 'Sales, excluding VAT' : 'Sales','Profit','Margin %']].concat(byProfit.map(function(p){ return [p.name, p.qty, p.revenue.toFixed(2), p.profit.toFixed(2), p.margin.toFixed(1)]; })));
   });
 }
 
@@ -5009,7 +5010,7 @@ function btStaffStats(from, to){
   var by = {};
   btSalesBetween(from, to).forEach(function(s){
     var k = s.cashierName || 'Unknown', m = by[k] || (by[k] = { name:k, count:0, revenue:0, profit:0, items:0, credit:0 });
-    m.count++; m.revenue += Number(s.total)||0; m.profit += (Number(s.total)||0) - (Number(s.cost)||0); m.credit += s.paymentMethod === 'credit' ? 1 : 0;
+    m.count++; m.revenue += Number(s.total)||0; m.profit += dpSaleProfit(s); m.credit += s.paymentMethod === 'credit' ? 1 : 0;
     (s.items||[]).forEach(function(it){ m.items += Number(it.qty)||0; });
   });
   State.tillSessions.forEach(function(t){
@@ -15312,6 +15313,9 @@ function renderDashboard(){
   // Non-owners, and owners who never create a second branch, see the exact
   // same combined figures as before.
   var realSales = State.sales, realProducts = State.products;
+  var _bid = isOwner() && State.branches.length > 0 ? State.settings.currentBranchId || 'all' : 'all', monthProfit = 0;   // before the lists are cut to one branch
+  dpPlEntries(todayKey(startOfMonth(new Date())), todayKey(), _bid === 'all' ? '' : function(x){ return !x.branchId || x.branchId === _bid; }).forEach(function(x){ monthProfit += x.r.rev - x.r.cogs - x.r.waste - x.r.run; });
+  monthProfit = Math.round(monthProfit) / 100;
   var branchBannerHtml = '';
   if(isOwner() && State.branches.length>0){
     var bid = State.settings.currentBranchId || 'all';
@@ -15336,9 +15340,7 @@ function renderDashboard(){
   var _tk = todayKey(), todaySales = State.sales.filter(function(s){ return dayKeyOfIso(s.createdAt)===_tk; });
   var weekSales = since(wk);
   var monthSales = since(mo);
-  var _mot = mo.getTime(), monthExpenses = State.expenses.filter(function(e){ return tms(e.createdAt) >= _mot; }).reduce(function(s,e){return s+e.amount;},0);
   var monthRevenue = monthSales.reduce(function(s,x){return s+x.total;},0);
-  var monthProfit = monthSales.reduce(function(s,x){return s+(x.profit!=null?x.profit:0);},0) - monthExpenses;
   var totalOwed = State.customers.reduce(function(s,c){return s+(c.balance||0);},0);
 
   var pmTotals = {cash:0, card:0, wallet:0, credit:0};
@@ -20795,10 +20797,10 @@ function smartVelocity(days){ return brainMemo('vel|' + days, function(){ return
 function smartVelocityRaw(days){
   var map = {};
   smartSalesSince(days).forEach(function(s){
-    (s.items||[]).forEach(function(it){
-      var k = it.productId || it.name;
+    dpSaleLines(s).forEach(function(l){
+      var it = l.it, k = it.productId || it.name;
       var m = map[k] || (map[k] = { key:k, name:it.name, qty:0, revenue:0, profit:0 });
-      m.qty += it.qty||0; m.revenue += it.lineTotal||0; m.profit += ((it.unitPrice||0)-(it.cost||0))*(it.qty||0);
+      m.qty += l.qty; m.revenue += l.gross; m.profit += l.profit;   // profit leaves VAT out
     });
   });
   return map;
@@ -22257,7 +22259,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.554';
+var APP_VERSION = '2026.10.555';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22575,6 +22577,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.555', items:[
+    'Profit and targets, the profit on the main dashboard, the Morning report, the Branch dashboard, best sellers and Blaze\u2019s weekly and monthly summary no longer count VAT as profit. Profit after costs is now the same as in Profit and Loss.',
+    'Sales figures and targets still count what your customers paid, with VAT.'
+  ]},
   { v:'2026.10.554', items:[
     'New: Autopilot, in Business tools. The owner chooses which routine jobs Pesa finishes without asking: repeating expenses, monthly supplier bills, monthly customer invoices, credit invoices on account and draft purchase orders. All of them are off until you switch them on.',
     'Autopilot never sends a message, pays anyone, deletes anything or changes a price. Amounts above your limit, cash drawer expenses and bills with VAT still wait for you, and every job is listed with the time it was done.',
@@ -27153,10 +27159,10 @@ function liUnusual(){
 }
 // price what if: three scenarios of how buyers react, because nobody can know the real reaction in advance
 function liPriceWhatIf(prod, pct){
-  var v = smartVelocity(30)[prod.id], qty = v ? v.qty : 0, p = Number(prod.sellPrice) || 0, c = Number(prod.costPrice) || 0;
+  var v = smartVelocity(30)[prod.id], qty = v ? v.qty : 0, p = Number(prod.sellPrice) || 0, c = Number(prod.costPrice) || 0, net = function(x){ return dpNetPrice(prod, x); };
   if(!qty || !p) return { error:prod.name + ' has no sales in the last 30 days, so I cannot judge the effect of a new price.' };
-  var np = p * (1 + pct / 100), base = (p - c) * qty;
-  var sc = [['buyers do not mind', 0], ['some buyers leave', -0.5], ['many buyers leave', -1.5]].map(function(s){ var q2 = Math.max(0, qty * (1 + s[1] * pct / 100)); return { label:s[0], qty:Math.round(q2 * 10) / 10, profit:(np - c) * q2 }; });
+  var np = p * (1 + pct / 100), base = (net(p) - c) * qty;
+  var sc = [['buyers do not mind', 0], ['some buyers leave', -0.5], ['many buyers leave', -1.5]].map(function(s){ var q2 = Math.max(0, qty * (1 + s[1] * pct / 100)); return { label:s[0], qty:Math.round(q2 * 10) / 10, profit:(net(np) - c) * q2 }; });
   return { name:prod.name, p:p, np:np, qty:qty, base:base, sc:sc, cost:c };
 }
 
@@ -30005,13 +30011,13 @@ function docSummaryRequest(raw){
   if(!m) return null;
   var mon = /month/.test(q), cur = mon ? dgPeriod('this month') : { a:dgDay(-6), b:dgDay(1), label:'the last 7 days' }, prev = mon ? dgPeriod('last month') : { a:dgDay(-13), b:dgDay(-6) };
   var A = dgSales(cur.a, cur.b), B = dgSales(prev.a, prev.b), ta = dgSum(A), tb = dgSum(B);
-  var gross = A.reduce(function(x, s){ return x + (s.profit != null ? Number(s.profit) : 0); }, 0), exps = (State.expenses || []).filter(function(e){ var t = new Date(e.createdAt).getTime(); return t >= cur.a.getTime() && t < cur.b.getTime(); }), et = exps.reduce(function(x, e){ return x + (Number(e.amount) || 0); }, 0);
-  var tp = dgTop(A).slice(0, 3), lines = ['Sales: ' + dgMoney(ta) + ' from ' + A.length + ' sale(s), ' + dgPct(ta, tb) + ' on the period before (' + dgMoney(tb) + ').', 'Gross profit on those sales: ' + dgMoney(gross) + '. Expenses recorded: ' + dgMoney(et) + '. Left after expenses: ' + dgMoney(gross - et) + '.'];
+  var F = dpFinSummary(todayKey(cur.a), todayKey(new Date(cur.b.getTime() - 43200000)));   // the same rules as Profit and Loss
+  var tp = dgTop(A).slice(0, 3), lines = ['Sales: ' + dgMoney(ta) + ' from ' + A.length + ' sale(s), ' + dgPct(ta, tb) + ' on the period before (' + dgMoney(tb) + ').', 'Gross profit' + (F.vat ? ' without VAT' : '') + ': ' + dgMoney(F.gross) + '. Running costs: ' + dgMoney(F.expenses) + '. Left after running costs: ' + dgMoney(F.net) + '.'];
   if(tp.length) lines.push('Top sellers: ' + tp.map(function(r){ return r.name; }).join(', ') + '.');
   var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; }); if(owe.length) lines.push(owe.length + ' customer(s) owe ' + dgMoney(owe.reduce(function(x, c){ return x + Number(c.balance); }, 0)) + '.');
   try{ var lo = btLowList().length, ou = btOutList().length; if(lo || ou) lines.push('Stock: ' + ou + ' out, ' + lo + ' low.'); }catch(e){}
   var rf = A.filter(function(s){ return s.refundOf; }).length; if(rf) lines.push(rf + ' refund or void record(s) in this period.');
-  lines.push('Figures come from the records on this device. Profit is before tax and is not an accounting statement.');
+  lines.push('Figures come from the records on this device. Profit is worked out the same way as in Profit and Loss, before income tax.');
   return { text:(mon ? 'This month' : 'Your week') + ' in short: ' + dgMoney(ta) + ' in sales.', lines:lines, confirmLabel:'Open to download or print', confirm:function(){ docFetchSheet(mon ? 'Monthly summary' : 'Weekly summary', ['Item', 'Figure'], lines.map(function(l, i){ return ['Line ' + (i + 1), l]; }), 'summary', ''); return 'Here it is. Use Download or Print.'; } };
 }
 function docExpenseRequest(raw){
@@ -33117,7 +33123,7 @@ function entBranchRows(period){
   var from = entPeriodFrom(period), map = {};
   function row(id){ var k = id || ''; return map[k] || (map[k] = { id:k, name:entBranchName(id || null), sales:0, count:0, profit:0, stockCost:0, items:0, low:0 }); }
   (State.branches || []).forEach(function(b){ row(b.id); });
-  (State.sales || []).forEach(function(s){ if(String(s.createdAt || '').slice(0, 10) < from) return; var r = row(s.branchId); r.sales += Number(s.total) || 0; r.profit += Number(s.profit) || 0; if(!s.refundOf && (Number(s.total) || 0) > 0) r.count++; });
+  (State.sales || []).forEach(function(s){ if(acctDK(s.createdAt) < from) return; var r = row(s.branchId); r.sales += Number(s.total) || 0; r.profit += dpSaleProfit(s); if(!s.refundOf && (Number(s.total) || 0) > 0) r.count++; });
   (State.products || []).forEach(function(p){ var r = row(p.branchId), q = Number(p.stockQty) || 0; r.stockCost += q * (Number(p.costPrice) || 0); r.items += 1; if(p.lowStock != null && q <= Number(p.lowStock)) r.low++; });
   return Object.keys(map).map(function(k){ return map[k]; }).filter(function(r){ return r.id || r.sales || r.items; }).sort(function(a, b){ return b.sales - a.sales; });
 }
@@ -33128,10 +33134,10 @@ function openBranchDashSheet(period){
   var best = rows.length ? Math.max.apply(null, rows.map(function(r){ return r.sales; })) : 0;
   var html = '<div class="sheet-head"><h2>' + tr('Branch dashboard') + '</h2></div>' +
     '<div class="actions" style="margin-bottom:8px;">' + [['today', 'Today'], ['month', 'This month'], ['year', 'This year']].map(function(p){ return '<button class="btn ' + (p[0] === period ? 'btn-primary' : 'btn-ghost') + '" type="button" data-bp="' + p[0] + '">' + tr(p[1]) + '</button>'; }).join('') + '</div>' +
-    '<div class="stats"><div class="stat"><div class="lbl">' + tr('Sales') + '</div><div class="v num">' + fmtMoney(tot.sales) + '</div></div><div class="stat"><div class="lbl">' + tr('Profit') + '</div><div class="v num">' + fmtMoney(tot.profit) + '</div></div><div class="stat"><div class="lbl">' + tr('Sales made') + '</div><div class="v num">' + tot.count + '</div></div><div class="stat"><div class="lbl">' + tr('Stock at cost') + '</div><div class="v num">' + fmtMoney(tot.stock) + '</div></div></div>' +
+    '<div class="stats"><div class="stat"><div class="lbl">' + tr('Sales') + '</div><div class="v num">' + fmtMoney(tot.sales) + '</div></div><div class="stat"><div class="lbl">' + tr('Profit on sales') + '</div><div class="v num">' + fmtMoney(tot.profit) + '</div></div><div class="stat"><div class="lbl">' + tr('Sales made') + '</div><div class="v num">' + tot.count + '</div></div><div class="stat"><div class="lbl">' + tr('Stock at cost') + '</div><div class="v num">' + fmtMoney(tot.stock) + '</div></div></div>' +
     (rows.length ? '<div class="rowlist">' + rows.map(function(r){ var w = best > 0 ? Math.max(2, Math.round(Math.max(0, r.sales) * 100 / best)) : 0;
       return '<div class="row" data-bbranch="' + esc(r.id) + '"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + r.count + ' ' + tr('sales') + ' · ' + tr('profit') + ' ' + fmtMoney(r.profit) + ' · ' + tr('stock') + ' ' + fmtMoney(r.stockCost) + (r.low ? ' · ' + r.low + ' ' + tr('low') : '') + '</div><div style="height:6px;border-radius:3px;background:rgba(8,120,90,.15);margin-top:6px;"><div style="height:6px;border-radius:3px;background:#0B7A5C;width:' + w + '%;"></div></div></div><div class="trail num">' + fmtMoney(r.sales) + '</div></div>'; }).join('') + '</div>' : '<div class="empty-note">' + tr('No branches yet. Add branches from the menu.') + '</div>') +
-    '<div class="note" style="margin:8px 0;">' + tr('Stock with no branch is shown as Whole shop. Refunds are taken off the sales.') + '</div>' +
+    '<div class="note" style="margin:8px 0;">' + tr('Stock with no branch is shown as Whole shop. Refunds are taken off the sales.') + ' ' + tr('Profit on sales leaves VAT out and is before running costs.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost" id="bdCsv" type="button">' + tr('Download CSV') + '</button><button class="btn btn-ghost" id="bdClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#bdClose').addEventListener('click', closeModal);
@@ -33836,15 +33842,29 @@ function dpPlOf(rec, make){
   r.total = r.rev + r.vat; DP_PL.of.set(rec, r); return r;
 }
 /* one entry for each record that changes profit between two days: { k:day, r:its amounts } */
+/* one sale, worked out by the same journal as the books: { total, rev (without VAT), vat, cogs } in cents, kept until something it depends on changes */
+var DP_CAT = { list:null, id:{}, nm:{} };
+function dpProdOf(it){
+  if(DP_CAT.list !== State.products){ DP_CAT = { list:State.products, id:{}, nm:{} }; (State.products || []).forEach(function(p){ if(p.isMock) return; DP_CAT.id[p.id] = p; DP_CAT.nm[String(p.name || '').trim().toLowerCase()] = p; }); }
+  return (it.productId && DP_CAT.id[it.productId]) || DP_CAT.nm[String(it.name || '').trim().toLowerCase()];
+}
+function dpSalePl(s){ return dpPlOf(s, function(){
+  return acctSaleJournal(Object.assign({}, s, { items:(s.items || []).map(function(it){ return Object.assign({}, it, { taxCategory:it.taxCategory || (dpProdOf(it) || {}).taxCategory || 'STANDARD' }); }) }), { dateKey:acctDK });
+}); }
+/** Profit on one sale in dollars: what it earned without VAT, less the cost of the goods. */
+function dpSaleProfit(s){ var r = dpSalePl(s); return (r.rev - r.cogs) / 100; }
+/** The lines of a sale with VAT taken out: { it, qty, gross (what was charged), net (without VAT), profit } */
+function dpSaleLines(s){
+  var its = (s.items || []).map(function(it){ return it.lineTotal != null ? it : Object.assign({}, it, { lineTotal:(Number(it.unitPrice) || 0) * (Number(it.qty) || 0) }); });
+  var v = dpLineVat(Object.assign({}, s, { items:its }), dpProdOf, s);
+  return its.map(function(it, i){ var q = Number(it.qty) || 0, g = Number(it.lineTotal) || 0; return { it:it, qty:q, gross:g, net:g - v[i], profit:g - v[i] - (Number(it.cost) || 0) * q }; });
+}
+/** A selling price without the VAT in it, for a product sold today. */
+function dpNetPrice(p, price){ var k = todayKey(); return taxRegisteredOn(k) && (p.taxCategory || 'STANDARD') === 'STANDARD' ? price * 10000 / (10000 + taxRateAt(k).bp) : price; }
 function dpPlEntries(from, to, scope){   // scope: one branch only; wastage and pay runs are kept for the whole shop
-  var one = scope && scope !== 'all', mine = function(x){ return !one || x.branchId === scope; };
-  var ctx = { dateKey:acctDK }, out = [], byId = null, byName = {}, inR = function(k){ return k >= from && k <= to; };
-  var cat = function(it){
-    if(!byId){ byId = {}; (State.products || []).forEach(function(p){ if(p.isMock) return; byId[p.id] = p; byName[String(p.name || '').trim().toLowerCase()] = p; }); }
-    var p = (it.productId && byId[it.productId]) || byName[String(it.name || '').trim().toLowerCase()]; return (p && p.taxCategory) || 'STANDARD';
-  };
-  btSalesBetween(from, to).filter(mine).forEach(function(s){ out.push({ k:acctDK(s.createdAt), r:dpPlOf(s, function(){
-    return acctSaleJournal(Object.assign({}, s, { items:(s.items || []).map(function(it){ return Object.assign({}, it, { taxCategory:it.taxCategory || cat(it) }); }) }), ctx); }) }); });
+  var one = scope && scope !== 'all', mine = typeof scope === 'function' ? scope : function(x){ return !one || x.branchId === scope; };
+  var ctx = { dateKey:acctDK }, out = [], inR = function(k){ return k >= from && k <= to; };
+  btSalesBetween(from, to).filter(mine).forEach(function(s){ out.push({ k:acctDK(s.createdAt), r:dpSalePl(s) }); });
   btExpensesBetween(from, to).filter(mine).forEach(function(e){ out.push({ k:acctDK(e.createdAt), r:dpPlOf(e, function(){ return acctExpenseJournal(e, ctx); }) }); });
   if(!one) (State.wastage || []).forEach(function(w){ var k = acctDK(w.createdAt); if(k && inR(k)) out.push({ k:k, r:dpPlOf(w, function(){ var p = (State.products || []).find(function(x){ return x.id === w.productId; }); return acctWasteJournal(w, p ? Number(p.costPrice) || 0 : 0, ctx); }) }); });
   // invoices put on a customer's account are sales too; the invoice keeps the day it was put there
@@ -33853,10 +33873,10 @@ function dpPlEntries(from, to, scope){   // scope: one branch only; wastage and 
   return out;
 }
 /* the VAT inside each line of a sale, in dollars. A discount line carries the rest, so the lines add up to the VAT of the sale */
-function dpLineVat(s, prodOf){
+function dpLineVat(s, prodOf, rec){
   var its = s.items || [], sg = Number(s.total) < 0 ? -1 : 1, dk = acctDK(s.createdAt), snap = s.tax && s.tax.v != null ? s.tax : null;
   if(snap ? !snap.registered : !taxRegisteredOn(dk)) return its.map(function(){ return 0; });
-  var bp = snap ? Math.round(Number(snap.rate) * 100) : taxRateAt(dk).bp, tot = snap ? Number(snap.vat) || 0 : dpPlEntriesOf(s).vat / 100, sum = 0, off = 0;
+  var bp = snap ? Math.round(Number(snap.rate) * 100) : taxRateAt(dk).bp, tot = snap ? Number(snap.vat) || 0 : dpSalePl(rec || s).vat / 100, sum = 0, off = 0;
   var out = its.map(function(it){
     var g = Number(it.lineTotal) || 0, c = it.taxCategory || (prodOf(it) || {}).taxCategory || 'STANDARD';
     if(g * sg < 0){ off += g; return null; }
@@ -33864,7 +33884,6 @@ function dpLineVat(s, prodOf){
   });
   return out.map(function(v, i){ return v == null ? (off ? (tot - sum) * (Number(its[i].lineTotal) || 0) / off : 0) : v; });
 }
-function dpPlEntriesOf(s){ var k = acctDK(s.createdAt), e = dpPlEntries(k, k).filter(function(x){ return x.r === DP_PL.of.get(s); })[0]; return e ? e.r : { vat:0 }; }
 /* the words that say how profit is worked out: under the tiles, on End of day and in the reports */
 function dpPlNoteText(f){
   var stock = Number(f.cats['Stock purchase']) || 0, t = [];
@@ -39171,11 +39190,11 @@ function smFigures(a, b){
   var list = smSalesIn(a, b), rev = 0, prof = 0, n = 0, noCost = 0, by = {};
   list.forEach(function(s){
     var t = Number(s.total) || 0; rev += t; if(!s.refundOf) n++;
-    prof += s.profit != null ? (Number(s.profit) || 0) : t - (Number(s.cost) || 0);
-    (s.items || []).forEach(function(it){
+    prof += dpSaleProfit(s);
+    dpSaleLines(s).forEach(function(l){ var it = l.it;
       var k = it.productId || it.name; if(!k) return;
       var q = Number(it.qty) || 0, r = by[k] || (by[k] = { key:k, id:it.productId || null, name:it.name || '', qty:0, rev:0, profit:0 });
-      r.qty += q; r.rev += it.lineTotal != null ? Number(it.lineTotal) || 0 : q * (Number(it.unitPrice) || 0); r.profit += ((Number(it.unitPrice) || 0) - (Number(it.cost) || 0)) * q;
+      r.qty += q; r.rev += l.gross; r.profit += l.profit;
       if(!s.refundOf && q > 0 && it.productId && !(Number(it.cost) > 0)) noCost++;
     });
   });
@@ -39283,7 +39302,7 @@ function smOpenMorningSheet(now){
   var row = function(a, b, c){ return '<div class="row"><div class="main"><div class="title">' + esc(a) + '</div>' + (b ? '<div class="sub">' + esc(b) + '</div>' : '') + '</div><div class="trail num">' + esc(c) + '</div></div>'; };
   var html = '<div class="sheet-head"><h2>' + tr('Morning report') + '</h2></div>' +
     '<div class="banner" style="display:block;">' + esc(R.text) + '</div>' +
-    '<div class="me-grid"><div class="me-stat"><div class="l">' + tr('Sales') + '</div><div class="v num">' + smM(f.revenue) + '</div></div><div class="me-stat"><div class="l">' + tr('Profit') + '</div><div class="v num">' + smM(f.profit) + '</div></div><div class="me-stat"><div class="l">' + tr('Number of sales') + '</div><div class="v num">' + f.count + '</div></div><div class="me-stat"><div class="l">' + tr('Last') + ' ' + tr(smWd(R.from)) + '</div><div class="v num">' + smM(R.week.revenue) + '</div></div></div>' +
+    '<div class="me-grid"><div class="me-stat"><div class="l">' + tr('Sales') + '</div><div class="v num">' + smM(f.revenue) + '</div></div><div class="me-stat"><div class="l">' + tr('Profit on sales') + '</div><div class="v num">' + smM(f.profit) + '</div></div><div class="me-stat"><div class="l">' + tr('Number of sales') + '</div><div class="v num">' + f.count + '</div></div><div class="me-stat"><div class="l">' + tr('Last') + ' ' + tr(smWd(R.from)) + '</div><div class="v num">' + smM(R.week.revenue) + '</div></div></div>' +
     sec(tr('Best sellers')) + (f.items.length ? '<div class="rowlist">' + f.items.slice(0, 5).map(function(r){ return row(r.name, smN(r.qty) + ' ' + tr('sold') + ', ' + tr('profit') + ' ' + smM(r.profit), smM(r.rev)); }).join('') + '</div>' : '<div class="empty">' + tr('No sales yesterday.') + '</div>') +
     sec(tr('Slowest: not sold in 30 days')) + (R.slow.length ? '<div class="rowlist">' + R.slow.slice(0, 5).map(function(s){ return row(s.product.name, s.qty + ' ' + tr('in stock'), smM(s.tied)); }).join('') + '</div>' : '<div class="empty">' + tr('Everything in stock has sold in the last 30 days.') + '</div>') +
     sec(tr('What to reorder')) + (R.reorder.length ? '<div class="rowlist">' + R.reorder.slice(0, 8).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('left') + (isFinite(r.daysLeft) ? ', ' + tr('about') + ' ' + Math.max(0, Math.round(r.daysLeft)) + ' ' + tr('days') : '') + (r.why ? '. ' + r.why : ''), tr('Order') + ' ' + r.qty); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering.') + '</div>') +
@@ -39330,7 +39349,7 @@ function smShowMorning(now){
   var html = '<div id="smMoPop" style="padding:2px 2px 0;">' +
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:2px;"><span style="font-size:20px;" aria-hidden="true">\u2600\ufe0f</span><h2 style="margin:0;font-size:18px;">' + tr('Morning report') + '</h2></div>' +
     '<div style="font-size:12.5px;opacity:.8;margin-bottom:10px;">' + esc(tr(smWd(R.from)) + ' ' + fmtDay(R.from.toISOString())) + '</div>' +
-    (f.count ? '<div style="display:flex;gap:6px;margin-bottom:10px;">' + chip(tr('Sales'), smM(f.revenue)) + chip(tr('Profit'), smM(f.profit)) + chip(tr('Number of sales'), String(f.count)) + '</div>' : '<div style="font-weight:700;margin-bottom:10px;">' + tr('No sales were recorded yesterday.') + '</div>') +
+    (f.count ? '<div style="display:flex;gap:6px;margin-bottom:10px;">' + chip(tr('Sales'), smM(f.revenue)) + chip(tr('Profit on sales'), smM(f.profit)) + chip(tr('Number of sales'), String(f.count)) + '</div>' : '<div style="font-weight:700;margin-bottom:10px;">' + tr('No sales were recorded yesterday.') + '</div>') +
     (R.lines.length ? '<div style="font-size:13px;line-height:1.45;margin-bottom:6px;">' + R.lines.slice(0, 4).map(function(l){ return '<div style="padding:3px 0;">' + esc(l) + '</div>'; }).join('') + '</div>' : '') +
     '<div class="actions"><button class="btn btn-primary" id="smPopFull" type="button">' + tr('Full report') + '</button><button class="btn btn-ghost" id="smPopLoss" type="button">' + tr('Loss alerts') + '</button></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="smPopX" type="button">' + tr('Close') + '</button></div></div>';

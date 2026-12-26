@@ -38,11 +38,11 @@ function smFigures(a, b){
   var list = smSalesIn(a, b), rev = 0, prof = 0, n = 0, noCost = 0, by = {};
   list.forEach(function(s){
     var t = Number(s.total) || 0; rev += t; if(!s.refundOf) n++;
-    prof += s.profit != null ? (Number(s.profit) || 0) : t - (Number(s.cost) || 0);
-    (s.items || []).forEach(function(it){
+    prof += dpSaleProfit(s);
+    dpSaleLines(s).forEach(function(l){ var it = l.it;
       var k = it.productId || it.name; if(!k) return;
       var q = Number(it.qty) || 0, r = by[k] || (by[k] = { key:k, id:it.productId || null, name:it.name || '', qty:0, rev:0, profit:0 });
-      r.qty += q; r.rev += it.lineTotal != null ? Number(it.lineTotal) || 0 : q * (Number(it.unitPrice) || 0); r.profit += ((Number(it.unitPrice) || 0) - (Number(it.cost) || 0)) * q;
+      r.qty += q; r.rev += l.gross; r.profit += l.profit;
       if(!s.refundOf && q > 0 && it.productId && !(Number(it.cost) > 0)) noCost++;
     });
   });
@@ -150,7 +150,7 @@ function smOpenMorningSheet(now){
   var row = function(a, b, c){ return '<div class="row"><div class="main"><div class="title">' + esc(a) + '</div>' + (b ? '<div class="sub">' + esc(b) + '</div>' : '') + '</div><div class="trail num">' + esc(c) + '</div></div>'; };
   var html = '<div class="sheet-head"><h2>' + tr('Morning report') + '</h2></div>' +
     '<div class="banner" style="display:block;">' + esc(R.text) + '</div>' +
-    '<div class="me-grid"><div class="me-stat"><div class="l">' + tr('Sales') + '</div><div class="v num">' + smM(f.revenue) + '</div></div><div class="me-stat"><div class="l">' + tr('Profit') + '</div><div class="v num">' + smM(f.profit) + '</div></div><div class="me-stat"><div class="l">' + tr('Number of sales') + '</div><div class="v num">' + f.count + '</div></div><div class="me-stat"><div class="l">' + tr('Last') + ' ' + tr(smWd(R.from)) + '</div><div class="v num">' + smM(R.week.revenue) + '</div></div></div>' +
+    '<div class="me-grid"><div class="me-stat"><div class="l">' + tr('Sales') + '</div><div class="v num">' + smM(f.revenue) + '</div></div><div class="me-stat"><div class="l">' + tr('Profit on sales') + '</div><div class="v num">' + smM(f.profit) + '</div></div><div class="me-stat"><div class="l">' + tr('Number of sales') + '</div><div class="v num">' + f.count + '</div></div><div class="me-stat"><div class="l">' + tr('Last') + ' ' + tr(smWd(R.from)) + '</div><div class="v num">' + smM(R.week.revenue) + '</div></div></div>' +
     sec(tr('Best sellers')) + (f.items.length ? '<div class="rowlist">' + f.items.slice(0, 5).map(function(r){ return row(r.name, smN(r.qty) + ' ' + tr('sold') + ', ' + tr('profit') + ' ' + smM(r.profit), smM(r.rev)); }).join('') + '</div>' : '<div class="empty">' + tr('No sales yesterday.') + '</div>') +
     sec(tr('Slowest: not sold in 30 days')) + (R.slow.length ? '<div class="rowlist">' + R.slow.slice(0, 5).map(function(s){ return row(s.product.name, s.qty + ' ' + tr('in stock'), smM(s.tied)); }).join('') + '</div>' : '<div class="empty">' + tr('Everything in stock has sold in the last 30 days.') + '</div>') +
     sec(tr('What to reorder')) + (R.reorder.length ? '<div class="rowlist">' + R.reorder.slice(0, 8).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('left') + (isFinite(r.daysLeft) ? ', ' + tr('about') + ' ' + Math.max(0, Math.round(r.daysLeft)) + ' ' + tr('days') : '') + (r.why ? '. ' + r.why : ''), tr('Order') + ' ' + r.qty); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering.') + '</div>') +
@@ -197,7 +197,7 @@ function smShowMorning(now){
   var html = '<div id="smMoPop" style="padding:2px 2px 0;">' +
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:2px;"><span style="font-size:20px;" aria-hidden="true">\u2600\ufe0f</span><h2 style="margin:0;font-size:18px;">' + tr('Morning report') + '</h2></div>' +
     '<div style="font-size:12.5px;opacity:.8;margin-bottom:10px;">' + esc(tr(smWd(R.from)) + ' ' + fmtDay(R.from.toISOString())) + '</div>' +
-    (f.count ? '<div style="display:flex;gap:6px;margin-bottom:10px;">' + chip(tr('Sales'), smM(f.revenue)) + chip(tr('Profit'), smM(f.profit)) + chip(tr('Number of sales'), String(f.count)) + '</div>' : '<div style="font-weight:700;margin-bottom:10px;">' + tr('No sales were recorded yesterday.') + '</div>') +
+    (f.count ? '<div style="display:flex;gap:6px;margin-bottom:10px;">' + chip(tr('Sales'), smM(f.revenue)) + chip(tr('Profit on sales'), smM(f.profit)) + chip(tr('Number of sales'), String(f.count)) + '</div>' : '<div style="font-weight:700;margin-bottom:10px;">' + tr('No sales were recorded yesterday.') + '</div>') +
     (R.lines.length ? '<div style="font-size:13px;line-height:1.45;margin-bottom:6px;">' + R.lines.slice(0, 4).map(function(l){ return '<div style="padding:3px 0;">' + esc(l) + '</div>'; }).join('') + '</div>' : '') +
     '<div class="actions"><button class="btn btn-primary" id="smPopFull" type="button">' + tr('Full report') + '</button><button class="btn btn-ghost" id="smPopLoss" type="button">' + tr('Loss alerts') + '</button></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="smPopX" type="button">' + tr('Close') + '</button></div></div>';
