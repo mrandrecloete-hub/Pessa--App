@@ -248,7 +248,7 @@ function ppTick(){
 }
 
 /* ---------- what the owner sees ---------- */
-var PP_NONE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect x="8" y="14" width="80" height="62" rx="12" fill="rgba(255,255,255,0.10)" stroke="rgba(220,255,236,0.55)" stroke-width="3" stroke-dasharray="7 6"/><circle cx="34" cy="36" r="7" fill="rgba(220,255,236,0.6)"/><path d="M18 66l20-20 14 14 10-9 18 15z" fill="rgba(220,255,236,0.45)"/><text x="48" y="91" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="rgba(220,255,236,0.85)">No picture</text></svg>');
+function ppNone(){ return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect x="8" y="14" width="80" height="62" rx="12" fill="rgba(255,255,255,0.10)" stroke="rgba(220,255,236,0.55)" stroke-width="3" stroke-dasharray="7 6"/><circle cx="34" cy="36" r="7" fill="rgba(220,255,236,0.6)"/><path d="M18 66l20-20 14 14 10-9 18 15z" fill="rgba(220,255,236,0.45)"/><text x="48" y="91" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="rgba(220,255,236,0.85)">' + esc(tr('No picture')) + '</text></svg>'); }
 function ppImgHtml(p, cls){
   if(p && p.pic && !p.picOff) return '<img class="' + cls + ' pp-real" src="' + esc(p.pic) + '" alt="" loading="lazy" draggable="false">';
   return '';
@@ -258,7 +258,7 @@ if(typeof posPic === 'function'){
   posPic = function(name, p){
     var real = ppImgHtml(p, 'pc-pic'); if(real) return real;
     var built = p && p.picOff ? '' : ppOldPosPic(name); if(built) return built;
-    return p ? '<img class="pc-pic pp-none" src="' + PP_NONE + '" alt="' + esc(tr('No picture')) + '" draggable="false">' : '';
+    return p ? '<img class="pc-pic pp-none" src="' + ppNone() + '" alt="' + esc(tr('No picture')) + '" draggable="false">' : '';
   };
 }
 function ppCredit(p){
@@ -282,7 +282,7 @@ function ppCss(){ if(typeof document === 'undefined' || document.getElementById(
 /* the picture row on Edit product: see it, find another, use your own photo, or remove it */
 function ppBoxHtml(p){
   var has = p.pic && !p.picOff;
-  return '<div class="pp-box" id="ppBox"><div class="pp-pic">' + (has ? '<img src="' + esc(p.pic) + '" alt="">' : '<img src="' + PP_NONE + '" alt="">') + '</div>' +
+  return '<div class="pp-box" id="ppBox"><div class="pp-pic">' + (has ? '<img src="' + esc(p.pic) + '" alt="">' : '<img src="' + ppNone() + '" alt="">') + '</div>' +
     '<div class="pp-txt"><b>' + esc(tr('Picture')) + '</b>' + (has ? ppCredit(p) : esc(p.picOff ? tr('Removed by you. Pesa will not put one on by itself.') : p.picTried ? tr('Pesa looked and found no sure match yet.') : tr('No picture yet.'))) +
     '<div class="pp-btns"><button class="btn btn-ghost" type="button" id="ppFind">' + esc(tr('Find picture')) + '</button><button class="btn btn-ghost" type="button" id="ppOwn">' + esc(tr('My own photo')) + '</button>' +
     '<button class="btn btn-ghost" type="button" id="ppGoogle">' + esc(tr('Search Google Images')) + '</button>' +

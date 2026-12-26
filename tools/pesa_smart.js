@@ -153,7 +153,7 @@ function smOpenMorningSheet(now){
     '<div class="me-grid"><div class="me-stat"><div class="l">' + tr('Sales') + '</div><div class="v num">' + smM(f.revenue) + '</div></div><div class="me-stat"><div class="l">' + tr('Profit on sales') + '</div><div class="v num">' + smM(f.profit) + '</div></div><div class="me-stat"><div class="l">' + tr('Number of sales') + '</div><div class="v num">' + f.count + '</div></div><div class="me-stat"><div class="l">' + tr('Last') + ' ' + tr(smWd(R.from)) + '</div><div class="v num">' + smM(R.week.revenue) + '</div></div></div>' +
     sec(tr('Best sellers')) + (f.items.length ? '<div class="rowlist">' + f.items.slice(0, 5).map(function(r){ return row(r.name, smN(r.qty) + ' ' + tr('sold') + ', ' + tr('profit') + ' ' + smM(r.profit), smM(r.rev)); }).join('') + '</div>' : '<div class="empty">' + tr('No sales yesterday.') + '</div>') +
     sec(tr('Slowest: not sold in 30 days')) + (R.slow.length ? '<div class="rowlist">' + R.slow.slice(0, 5).map(function(s){ return row(s.product.name, s.qty + ' ' + tr('in stock'), smM(s.tied)); }).join('') + '</div>' : '<div class="empty">' + tr('Everything in stock has sold in the last 30 days.') + '</div>') +
-    sec(tr('What to reorder')) + (R.reorder.length ? '<div class="rowlist">' + R.reorder.slice(0, 8).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('left') + (isFinite(r.daysLeft) ? ', ' + tr('about') + ' ' + Math.max(0, Math.round(r.daysLeft)) + ' ' + tr('days') : '') + (r.why ? '. ' + r.why : ''), tr('Order') + ' ' + r.qty); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering.') + '</div>') +
+    sec(tr('What to reorder')) + (R.reorder.length ? '<div class="rowlist">' + R.reorder.slice(0, 8).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('left') + (isFinite(r.daysLeft) ? ', ' + tr('about') + ' ' + Math.max(0, Math.round(r.daysLeft)) + ' ' + tr('days') : '') + (r.why ? '. ' + r.why : ''), tr('Order {0}').replace('{0}', r.qty)); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering.') + '</div>') +
     sec(tr('Loss alerts')) + '<div class="rowlist">' + smLossLines(R.loss).map(function(t){ return row(t, '', ''); }).join('') + '</div>' +
     '<label class="row" style="gap:8px;align-items:center;"><input type="checkbox" id="smMoOn"' + (smMorningOn() ? ' checked' : '') + '><span>' + tr('Show the morning report when Pesa opens') + '</span></label>' +
     '<div class="actions">' + (R.reorder.length && (State.suppliers || []).length ? '<button class="btn btn-primary" id="smMoPo" type="button">' + tr('Draft the order') + '</button>' : '') + '<button class="btn btn-ghost" id="smMoLoss" type="button">' + tr('Loss alerts, 30 days') + '</button></div>' +
@@ -317,10 +317,10 @@ function smOverstock(now){
 }
 function smOpenReorderSheet(){
   var list = smReorder(), over = smOverstock().slice(0, 10);
-  var row = function(a, b, c){ return '<div class="row"><div class="main"><div class="title">' + esc(a) + '</div>' + (b ? '<div class="sub">' + esc(b) + '</div>' : '') + '</div><div class="trail num">' + esc(c) + '</div></div>'; };
+  var row = function(a, b, c){ return '<div class="row"><div class="main"><div class="title">' + esc(a) + '</div>' + (b ? '<div class="sub" style="white-space:normal;">' + esc(b) + '</div>' : '') + '</div><div class="trail num">' + esc(c) + '</div></div>'; };
   var html = '<div class="sheet-head"><h2>' + tr('Smart reorder') + '</h2></div>' +
     '<div class="banner" style="display:block;">' + tr('Amounts to last') + ' ' + smCover() + ' ' + tr('days after delivery, from how fast each product sold in the last 4 weeks, with extra for busy days and what is already on order.') + '</div>' +
-    (list.length ? '<div class="rowlist">' + list.slice(0, 60).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('in stock') + ', ' + r.why, tr('Order') + ' ' + r.qty); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering right now.') + '</div>') +
+    (list.length ? '<div class="rowlist">' + list.slice(0, 60).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('in stock') + ', ' + r.why, tr('Order {0}').replace('{0}', r.qty)); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering right now.') + '</div>') +
     (over.length ? '<div class="section-title">' + tr('Too much stock: more than 90 days at today\u2019s pace') + '</div><div class="rowlist">' + over.map(function(o){ return row(o.product.name, o.stock + ' ' + tr('in stock') + ', ' + (isFinite(o.days) ? tr('about') + ' ' + Math.round(o.days) + ' ' + tr('days of sales') : tr('no sales')) + '. ' + tr('Hold back on ordering.'), smM(o.tied)); }).join('') + '</div>' : '') +
     '<div class="actions">' + (list.length && (State.suppliers || []).length ? '<button class="btn btn-primary" id="smRoPo" type="button">' + tr('Draft the order') + '</button>' : '') + '<button class="btn btn-ghost" id="smRoCsv" type="button">' + tr('Download (CSV)') + '</button></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="smRoX" type="button">' + tr('Close') + '</button></div>';
@@ -445,7 +445,7 @@ function smForecast(now){
   var supOwed = Math.max(0, (State.supplierInvoices || []).reduce(function(x, i){ return x + (Number(i.amount) || 0); }, 0) - (State.supplierPayments || []).reduce(function(x, p){ return x + (Number(p.amount) || 0); }, 0));
   var cashIn = rest * (1 - crShare);
   return { ok:true, days:daysWithSales, trend:Math.round((trend - 1) * 100), week:smN(week), low:smN(Math.max(0, week - sd)), high:smN(week + sd), byDay:days, best:days.slice().sort(function(a, b){ return b.v - a.v; })[0],
-    mtd:smN(mtd), rest:smN(rest), monthEnd:smN(mtd + rest), cashIn:smN(cashIn), creditShare:Math.round(crShare * 100), toSpend:smN(toSpend), lastMonthExp:smN(lastMonthExp), cashLeft:smN(cashIn - toSpend), supOwed:smN(supOwed), monthName:mStart.toLocaleString('en', { month:'long' }) };
+    mtd:smN(mtd), rest:smN(rest), monthEnd:smN(mtd + rest), cashIn:smN(cashIn), creditShare:Math.round(crShare * 100), toSpend:smN(toSpend), lastMonthExp:smN(lastMonthExp), cashLeft:smN(cashIn - toSpend), supOwed:smN(supOwed), monthName:mStart.toLocaleString(uiLocale(), { month:'long' }) };
 }
 function smForecastLines(F){
   var l = [tr('Next 7 days') + ': ' + tr('about') + ' ' + smM(F.week) + ' (' + tr('likely between') + ' ' + smM(F.low) + ' ' + tr('and') + ' ' + smM(F.high) + ')' + (F.best ? ', ' + tr('busiest') + ' ' + tr(smWd(F.best.d)) : '') + '.',
@@ -459,7 +459,7 @@ function smOpenForecastSheet(){
   var F = smForecast();
   var html = '<div class="sheet-head"><h2>' + tr('Sales and cash forecast') + '</h2></div>' +
     (F.ok ? '<div class="banner" style="display:block;">' + tr('An estimate from your own sales of the last 8 weeks, not a promise. It gets better as Pesa sees more weeks.') + '</div>' +
-      '<div class="rowlist">' + smForecastLines(F).map(function(t){ return '<div class="row"><div class="main"><div class="title">' + esc(t) + '</div></div></div>'; }).join('') + '</div>' +
+      '<div class="rowlist">' + smForecastLines(F).map(function(t){ return '<div class="row"><div class="main"><div class="title" style="white-space:normal;overflow:visible;">' + esc(t) + '</div></div></div>'; }).join('') + '</div>' +
       '<div class="section-title">' + tr('Day by day') + '</div><div class="rowlist">' + F.byDay.map(function(x){ return '<div class="row"><div class="main"><div class="title">' + esc(tr(smWd(x.d))) + ' ' + esc(fmtDay(x.d.toISOString())) + '</div></div><div class="trail num">' + smM(x.v) + '</div></div>'; }).join('') + '</div>'
       : '<div class="empty">' + tr('Pesa needs at least 14 days with sales to forecast. So far it has') + ' ' + F.days + '.</div>') +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="smFcX" type="button">' + tr('Close') + '</button></div>';

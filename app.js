@@ -4253,7 +4253,7 @@ function btExtraAlerts(){
   var eod = btEodDue();
   if(eod) al.push({ id:'eod', level:'info', notify:true, title:'Your end of day summary is ready', body:'Today so far: '+fmtMoney(eod.revenue)+' from '+eod.count+' '+(eod.count===1?'sale':'sales')+'.', go:'biz:eod', label:'Open summary' });
   var cu = btCashupAlert();
-  if(cu) al.push({ id:'cashup', level:'info', notify:true, title:'Time to count the cash and close the till', body:cu.map(function(t){ return t.cashierName || 'A cashier'; }).join(', ')+(cu.length===1?' still has':' still have')+' a till open.', go:'biz:eod', label:'Open end of day' });
+  if(cu) al.push({ id:'cashup', level:'info', notify:true, title:'Time to count the cash and close the till', body:tr(cu.length===1 ? '{n} still has a till open.' : '{n} still have a till open.').replace('{n}', function(){ return cu.map(function(t){ return t.cashierName || tr('A cashier'); }).join(', '); }), go:'biz:eod', label:'Open end of day' });
   return al;
 }
 
@@ -10411,7 +10411,7 @@ function renderStock(){
       (function(){ var pp = (typeof posPic === 'function' && !pesaClassic()) ? posPic(p.name, p) : ''; return pp ? pp.replace('class="pc-pic', 'class="stk-pic') : '<div class="avatar">'+esc(initials(p.name))+'</div>'; })() +
       '<div class="main">' +
         '<div class="title">'+esc(p.name)+'</div>' +
-        '<div class="sub">'+esc(deptInfo(p).label)+' · cost '+fmtMoney(p.costPrice)+'</div>' +
+        '<div class="sub">'+esc(tr(deptInfo(p).label))+' · '+tr('cost')+' '+fmtMoney(p.costPrice)+'</div>' +
       '</div>' +
       '<div class="trail">' +
         '<div class="amt num">'+fmtMoney(p.sellPrice)+'</div>' +
@@ -10516,7 +10516,7 @@ function openProductSheet(product, prefillBarcode){
   });
   if(isEdit){
     ov.querySelector('#pfDelete').addEventListener('click', function(){
-      confirmSheet('Delete '+product.name+'?', 'This removes it from your stock list. Past sales already recorded are not affected.', 'Delete', function(){
+      confirmSheet(tr('Delete {s}?').replace('{s}', function(){ return product.name; }), 'This removes it from your stock list. Past sales already recorded are not affected.', 'Delete', function(){
         withRemoval(product.name, function(){
         refs.products.doc(product.id).delete();
         logAudit('delete','product',product.id,'Deleted '+product.name);
@@ -14576,7 +14576,7 @@ function loanReportPdf(D){
 function openLoanReportSheet(){
   if(!isOwner()) return toast(tr('Only the owner can do this'));
   function im(n, c){ return '<img class="'+(c||'lr-ic')+'" src="assets/lr-'+n+'.webp" alt="" draggable="false">'; }
-  var ov = openSheet('<div class="lr-page"><div class="lr-hero">' + im('tile','lr-tile') + '<div class="lr-ht"><h2>' + tr('Loan') + ' <span>' + tr('ready') + '</span> ' + tr('report') + '</h2>' +
+  var ov = openSheet('<div class="lr-page"><div class="lr-hero">' + im('tile','lr-tile') + '<div class="lr-ht"><h2>' + (tr('Loan ready report') === 'Loan ready report' ? 'Loan <span>ready</span> report' : tr('Loan ready report')) + '</h2>' +
     '<p>' + tr('One PDF for a bank or lender: your sales, costs, profit, stock and debts from your Pesa records. It is not audited and does not promise a loan.') + '</p></div>' + im('pdf','lr-pdf') + '</div>' +
     '<div class="lr-lbl">' + im('cal') + '<label for="lrMonths">' + tr('Period') + '</label></div>' +
     '<div class="lr-sel">' + im('calw','lr-selic') + '<select id="lrMonths"><option value="6">' + tr('Last 6 months') + '</option><option value="12">' + tr('Last 12 months') + '</option></select></div>' +
@@ -15052,7 +15052,7 @@ function openCustomerSheet(customer){
   });
   if(isEdit){
     ov.querySelector('#cfDelete').addEventListener('click', function(){
-      confirmSheet('Delete '+customer.name+'?', 'This removes the customer record. Do this only once their balance is settled.', 'Delete', function(){
+      confirmSheet(tr('Delete {s}?').replace('{s}', function(){ return customer.name; }), 'This removes the customer record. Do this only once their balance is settled.', 'Delete', function(){
         withRemoval(customer.name, function(){ refs.customers.doc(customer.id).delete();
         toast('Customer deleted'); });
       }, true, true);
@@ -17507,7 +17507,7 @@ function openSupplierFormSheet(supplier, onDone){
   });
   if(isEdit){
     ov.querySelector('#supDelete').addEventListener('click', function(){
-      confirmSheet('Delete '+supplier.name+'?', 'This does not affect past purchase orders.', 'Delete', function(){
+      confirmSheet(tr('Delete {s}?').replace('{s}', function(){ return supplier.name; }), 'This does not affect past purchase orders.', 'Delete', function(){
         withRemoval(supplier.name, function(){ refs.suppliers.doc(supplier.id).delete();
         logAudit('delete','supplier',supplier.id,'Deleted supplier '+supplier.name);
         toast('Supplier deleted'); });
@@ -17534,7 +17534,7 @@ function openPurchaseOrdersSheet(){
       var statusColor = po.status==='received' ? 'var(--success)' : (po.status==='ordered' ? 'var(--accent, #d98e2b)' : 'var(--text-muted)');
       return '<div class="row" data-po="'+po.id+'"><div class="avatar">'+ICONS.stack.replace(/width="18" height="18"/,'width="16" height="16"')+'</div>' +
         '<div class="main"><div class="title">'+esc(sup?sup.name:'Unknown supplier')+'</div><div class="sub">'+(po.items||[]).length+' item(s) · '+fmtDateTime(po.createdAt)+'</div></div>' +
-        '<div class="trail"><div class="amt num">'+fmtMoney(total)+'</div><div class="note" style="color:'+statusColor+';font-weight:700;text-transform:capitalize;">'+esc(po.status)+'</div></div></div>';
+        '<div class="trail"><div class="amt num">'+fmtMoney(total)+'</div><div class="note" style="color:'+statusColor+';font-weight:700;text-transform:capitalize;">'+esc(tr(po.status))+'</div></div></div>';
     }).join('') + '</div>';
     list.querySelectorAll('[data-po]').forEach(function(row){
       row.addEventListener('click', function(){
@@ -17553,7 +17553,7 @@ function productOptionsHtml(q, withStock, keepId){
   for(var i=0; i<State.products.length && n<100; i++){
     var p = State.products[i];
     if(q && (p.name||'').toLowerCase().indexOf(q) === -1 && String(p.barcode||'').indexOf(q) === -1) continue;
-    out += '<option value="'+p.id+'"'+(p.id===keepId?' selected':'')+'>'+esc(p.name)+(withStock?' ('+(p.stockQty!=null?p.stockQty:'n/a')+' in stock)':'')+'</option>';
+    out += '<option value="'+p.id+'"'+(p.id===keepId?' selected':'')+'>'+esc(p.name)+(withStock?' ('+(p.stockQty!=null?p.stockQty:'n/a')+' '+tr('in stock')+')':'')+'</option>';
     if(p.id === keepId) keepDone = true; n++;
   }
   if(keepId && !keepDone){ var kp = State.products.find(function(x){ return x.id===keepId; }); if(kp) out += '<option value="'+kp.id+'" selected>'+esc(kp.name)+'</option>'; }
@@ -17626,7 +17626,7 @@ function openPODetailSheet(po, onDone){
   var sup = State.suppliers.find(function(s){ return s.id===po.supplierId; });
   var total = (po.items||[]).reduce(function(a,i){ return a+(i.qty*i.cost); },0);
   var html = '<div class="sheet-head"><h2>Purchase order</h2></div>' +
-    '<div class="banner">Supplier: <strong>'+esc(sup?sup.name:'Unknown')+'</strong> · Status: <strong style="text-transform:capitalize;">'+esc(po.status)+'</strong></div>' +
+    '<div class="banner">Supplier: <strong>'+esc(sup?sup.name:'Unknown')+'</strong> · Status: <strong style="text-transform:capitalize;">'+esc(tr(po.status))+'</strong></div>' +
     '<div class="rowlist">' + (po.items||[]).map(function(it){
       return '<div class="row" style="cursor:default;"><div class="main"><div class="title">'+esc(it.name)+'</div><div class="sub">'+it.qty+' x '+fmtMoney(it.cost)+'</div></div><div class="trail"><div class="amt num">'+fmtMoney(it.qty*it.cost)+'</div></div></div>';
     }).join('') + '</div>' +
@@ -17635,7 +17635,7 @@ function openPODetailSheet(po, onDone){
     '<div class="actions">' +
       (po.status==='draft' ? '<button class="btn btn-ghost btn-block" id="poMarkOrderedBtn">Mark as ordered</button>' : '') +
       (po.status!=='received' && isManagerOrOwner() ? '<button class="btn btn-danger btn-block" id="poDeleteBtn" type="button">'+tr('Delete order')+'</button>' : '') +
-      (po.status!=='received' ? '<button class="btn btn-primary btn-block" id="poMarkReceivedBtn">Mark as received (adds to stock)</button>' : '<div class="banner" style="color:var(--success);">'+ICONS.check.replace(/width="24" height="24"/,'width="15" height="15"')+'<span>Received '+fmtDateTime(po.receivedAt)+'</span></div>') +
+      (po.status!=='received' ? '<button class="btn btn-primary btn-block" id="poMarkReceivedBtn">Mark as received (adds to stock)</button>' : '<div class="banner" style="color:var(--success);">'+ICONS.check.replace(/width="24" height="24"/,'width="15" height="15"')+'<span>'+tr('Received')+' '+fmtDateTime(po.receivedAt)+'</span></div>') +
     '</div>';
   var ov = openSheet(html, {center:true});
   ov.querySelector('#poSendBtn').addEventListener('click', function(){ openSendSheet(purchaseOrderSendCtx(po)); });
@@ -21264,8 +21264,8 @@ function brainBriefing(){
   var items = [], now = new Date(), t = brainToday(now);
   if(t.count || t.usual){
     var line = 'Today so far: '+fmtMoney(t.total)+' from '+t.count+' '+(t.count===1?'sale':'sales')+'.';
-    if(t.pct != null && t.usual) line += ' By now you usually have about '+fmtMoney(t.expectedNow)+', so you are '+brainFmtPct(t.pct)+'.';
-    else if(t.usual) line += ' A normal '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][now.getDay()]+' brings about '+fmtMoney(t.usual)+'.';
+    if(t.pct != null && t.usual) line = i18nText(line) + ' ' + i18nText('By now you usually have about '+fmtMoney(t.expectedNow)+', so you are '+brainFmtPct(t.pct)+'.');
+    else if(t.usual) line = i18nText(line) + ' ' + tr('A normal {d} brings about {0}.').replace('{d}', tr(['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][now.getDay()])).replace('{0}', function(){ return fmtMoney(t.usual); });
     items.push({ id:'today', level: t.pct != null && t.pct <= -35 && now.getHours() >= 12 ? 'med' : 'info', text:line });
   }
   var re = reorderSuggestions();
@@ -21485,7 +21485,7 @@ function openReorderSheet(){
   var list = allSuggested.slice(0, 300);   // most urgent first; keeps the screen fast with very large stock lists
   var supOpts = '<option value="">'+tr('Choose a supplier')+'</option>' + State.suppliers.map(function(s){ return '<option value="'+s.id+'">'+esc(s.name)+'</option>'; }).join('');
   var html = '<div class="sheet-head"><h2>'+tr('Reorder list')+'</h2></div>' +
-    '<div class="banner" style="display:block;">'+tr('Suggested from your stock levels and how fast each product sold over the last 30 days. Change any quantity before you order.')+(allSuggested.length > list.length ? ' Showing the '+list.length+' most urgent of '+allSuggested.length.toLocaleString()+'.' : '')+'</div>' +
+    '<div class="banner" style="display:block;">'+tr('Suggested from your stock levels and how fast each product sold over the last 30 days. Change any quantity before you order.')+(allSuggested.length > list.length ? ' ' + tr('Showing the {0} most urgent of {1}.').replace('{0}', list.length).replace('{1}', allSuggested.length.toLocaleString()) : '')+'</div>' +
     (list.length ? '<div class="rowlist" id="roList">' + list.map(function(r,i){
       var left = r.daysLeft === Infinity ? '' : ' · '+(r.daysLeft < 1 ? 'less than a day' : Math.floor(r.daysLeft)+' days')+' left';
       return '<div class="row"><div class="main"><div class="title">'+esc(r.product.name)+'</div><div class="sub">'+r.stock+' '+tr('in stock')+left+'</div></div>' +
@@ -21906,7 +21906,7 @@ function rcOverviewHtml__oct(){
   html += tile('sales', 'Sales & cash', rcStatusChip(Math.abs(tillVar) < 0.01 && Math.abs(cardVar) < 0.01 && rec.without === 0, 'Balanced', 'Needs attention'),
     rcRow('Sales in period', fmtMoney(salesTot)) + rcRow('Till cash variance', '<span class="'+varCls(tillVar)+'">'+sgnMoney(tillVar)+'</span>') + rcRow('Card batch variance', '<span class="'+varCls(cardVar)+'">'+sgnMoney(cardVar)+'</span>') + rcRow('Sales with no receipt saved', rec.without + ' ('+fmtMoney(rec.withoutTotal)+')'));
   html += tile('expenses', 'Expenses', rcStatusChip(ex.open === 0, 'All reconciled', ex.open+' to match'),
-    rcRow('Expenses in period', fmtMoney(ex.total)) + rcRow('Reconciled', ex.done+' of '+ex.list.length) + rcRow('Cash drawer expenses vs till payouts', '<span class="'+varCls(ex.payouts-ex.cashExp)+'">'+sgnMoney(ex.payouts - ex.cashExp)+'</span>'));
+    rcRow('Expenses in period', fmtMoney(ex.total)) + rcRow('Reconciled', ex.done+' '+tr('of')+' '+ex.list.length) + rcRow('Cash drawer expenses vs till payouts', '<span class="'+varCls(ex.payouts-ex.cashExp)+'">'+sgnMoney(ex.payouts - ex.cashExp)+'</span>'));
   html += '<div class="actions"><button class="btn btn-ghost btn-block" id="rcEodBtn" type="button">End of day check (cash, card, wallets)</button></div>';
   return html;
 }
@@ -21935,7 +21935,7 @@ function rcOverviewHtml(){
   html += tile('sales', 'Sales & cash', rcStatusChip(Math.abs(tillVar) < 0.01 && Math.abs(cardVar) < 0.01 && rec.without === 0, 'Balanced', 'Needs attention'),
     rcRow('Sales in period', fmtMoney(salesTot)) + rcRow('Till cash variance', '<span class="'+varCls(tillVar)+'">'+sgnMoney(tillVar)+'</span>') + rcRow('Card batch variance', '<span class="'+varCls(cardVar)+'">'+sgnMoney(cardVar)+'</span>') + rcRow('Sales with no receipt saved', rec.without + ' ('+fmtMoney(rec.withoutTotal)+')'));
   html += tile('expenses', 'Expenses', rcStatusChip(ex.open === 0, 'All reconciled', ex.open+' to match'),
-    rcRow('Expenses in period', fmtMoney(ex.total)) + rcRow('Reconciled', ex.done+' of '+ex.list.length) + rcRow('Cash drawer expenses vs till payouts', '<span class="'+varCls(ex.payouts-ex.cashExp)+'">'+sgnMoney(ex.payouts - ex.cashExp)+'</span>'));
+    rcRow('Expenses in period', fmtMoney(ex.total)) + rcRow('Reconciled', ex.done+' '+tr('of')+' '+ex.list.length) + rcRow('Cash drawer expenses vs till payouts', '<span class="'+varCls(ex.payouts-ex.cashExp)+'">'+sgnMoney(ex.payouts - ex.cashExp)+'</span>'));
   html += '<div class="actions"><button class="btn btn-ghost btn-block" id="rcEodBtn" type="button"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>End of day check (cash, card, wallets)</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>';
   return html;
 }
@@ -22021,13 +22021,13 @@ function rcStockHtml(){
   var recs = [];
   recs.push({ src:'Stock list now', at:new Date().toISOString(), cost:cur.cost, retail:cur.retail });
   var lastRep = State.reports.filter(function(x){ return x.figures && x.figures.totalStockValue != null && x.generatedAt; }).sort(function(a,b){ return String(b.generatedAt).localeCompare(String(a.generatedAt)); })[0];
-  if(lastRep) recs.push({ src:'Last report ('+lastRep.label+')', at:lastRep.generatedAt, cost:lastRep.figures.totalStockValue, retail:lastRep.figures.totalStockRetail });
+  if(lastRep) recs.push({ src:tr('Last report')+' ('+i18nText(String(lastRep.label||''))+')', at:lastRep.generatedAt, cost:lastRep.figures.totalStockValue, retail:lastRep.figures.totalStockRetail });
   var lastInv = State.invoices.filter(function(x){ return x.stock; }).sort(function(a,b){ return String(b.createdAt).localeCompare(String(a.createdAt)); })[0];
-  if(lastInv) recs.push({ src:(lastInv.type === 'receipt' ? 'Last receipt ' : 'Last invoice ')+(lastInv.number||''), at:lastInv.stock.at, cost:lastInv.stock.cost, retail:lastInv.stock.retail });
+  if(lastInv) recs.push({ src:tr(lastInv.type === 'receipt' ? 'Last receipt' : 'Last invoice')+' '+(lastInv.number||''), at:lastInv.stock.at, cost:lastInv.stock.cost, retail:lastInv.stock.retail });
   var lastSale = State.sales.filter(function(x){ return x.stock; })[0];
   if(lastSale) recs.push({ src:'Last sale', at:lastSale.stock.at, cost:lastSale.stock.cost, retail:lastSale.stock.retail });
   var lastTake = State.stockTakes.filter(function(x){ return x.status === 'posted' && x.after; }).sort(function(a,b){ return String(b.postedAt).localeCompare(String(a.postedAt)); })[0];
-  if(lastTake) recs.push({ src:'Last stock take ('+(lastTake.name||'')+')', at:lastTake.postedAt, cost:lastTake.after.cost, retail:lastTake.after.retail });
+  if(lastTake) recs.push({ src:tr('Last stock take')+' ('+(lastTake.name||'')+')', at:lastTake.postedAt, cost:lastTake.after.cost, retail:lastTake.after.retail });
   html += '<div class="section-title">Stock value on record</div>' + rcTable(['Record','Date','Stock at cost','At selling price','Cost vs now'], recs.map(function(x){
     var d = r2(x.cost - cur.cost);
     return { cells:[esc(x.src), esc(fmtDateTime(x.at)), fmtMoney(x.cost), x.retail != null ? fmtMoney(x.retail) : 'n/a', x.src === 'Stock list now' ? 'n/a' : '<span class="'+varCls(d)+'">'+(Math.abs(d)<0.01?'Same':sgnMoney(d))+'</span>'] };
@@ -22038,7 +22038,7 @@ function rcStockHtml(){
   var takes = State.stockTakes.slice().sort(function(a,b){ return String(b.createdAt).localeCompare(String(a.createdAt)); });
   html += takes.length ? '<div class="rowlist">' + takes.slice(0,15).map(function(t){
     var s = t.summary || {};
-    return '<div class="row" data-take="'+t.id+'"><div class="avatar">'+ICONS.clipboard.replace(/width="\d+" height="\d+"/,'width="16" height="16"')+'</div><div class="main"><div class="title">'+esc(t.name||'Stock take')+'</div><div class="sub">'+(t.status==='posted'?'Posted '+esc(fmtDateTime(t.postedAt)):'In progress · '+Object.keys(t.counts||{}).length.toLocaleString()+' counted')+'</div></div>' +
+    return '<div class="row" data-take="'+t.id+'"><div class="avatar">'+ICONS.clipboard.replace(/width="\d+" height="\d+"/,'width="16" height="16"')+'</div><div class="main"><div class="title">'+esc(t.name||'Stock take')+'</div><div class="sub">'+(t.status==='posted'?tr('Posted')+' '+esc(fmtDateTime(t.postedAt)):'In progress · '+Object.keys(t.counts||{}).length.toLocaleString()+' counted')+'</div></div>' +
       '<div class="trail">'+(t.status==='posted' ? '<div class="amt num '+varCls((s.netC!=null?s.netC:s.netCost)||0)+'">'+sgnMoney((s.netC!=null?s.netC:s.netCost)||0)+'</div><div class="note">net at cost</div>' : '<span class="chip">Open</span>')+'</div></div>';
   }).join('') + '</div>' : '<div class="empty" style="padding:10px 0;"><div class="s">No stock takes yet.</div></div>';
   return html;
@@ -22123,7 +22123,7 @@ function rcExpensesHtml(){
   html += '<div class="actions"><button class="btn btn-primary" id="rcExpAll" type="button" '+(e.open?'':'disabled')+'>Mark all shown as reconciled</button></div>';
   html += '<div class="section-title">Expenses (tick when matched to a receipt or payment)</div>';
   html += e.list.length ? '<div class="rowlist">' + e.list.map(function(x){
-    return '<div class="row" style="cursor:default;"><label class="rc-check"><input type="checkbox" data-rcexp="'+x.id+'"'+(x.reconciled?' checked':'')+'></label><div class="main" data-expopen="'+x.id+'" style="cursor:pointer;"><div class="title">'+esc(x.category)+'</div><div class="sub">'+esc([fmtDay(x.createdAt), x.paidFrom||'Source not set', x.ref?('Ref '+x.ref):'No reference', x.note].filter(Boolean).join(' · '))+'</div></div><div class="trail"><div class="amt num">'+fmtMoney(x.amount)+'</div></div></div>';
+    return '<div class="row" style="cursor:default;"><label class="rc-check"><input type="checkbox" data-rcexp="'+x.id+'"'+(x.reconciled?' checked':'')+'></label><div class="main" data-expopen="'+x.id+'" style="cursor:pointer;"><div class="title">'+esc(x.category)+'</div><div class="sub">'+esc([fmtDay(x.createdAt), tr(x.paidFrom||'Source not set'), x.ref?(tr('Ref')+' '+x.ref):tr('No reference'), x.note].filter(Boolean).join(' · '))+'</div></div><div class="trail"><div class="amt num">'+fmtMoney(x.amount)+'</div></div></div>';
   }).join('') + '</div>' : '<div class="empty"><div class="t">No expenses in this period</div></div>';
   return html;
 }
@@ -22186,7 +22186,7 @@ function openSupplierInvoiceSheet(supId, inv){
   var d = rcSupplierData(supId);
   var linkedIds = {}; d.invs.forEach(function(i){ if(i.poId && (!inv || i.id !== inv.id)) linkedIds[i.poId] = 1; });
   var poOpts = '<option value="">Not linked</option>' + d.pos.filter(function(po){ return !linkedIds[po.id]; }).map(function(po){
-    return '<option value="'+po.id+'"'+(inv && inv.poId === po.id ? ' selected' : '')+'>Received '+esc(fmtDay(po.receivedAt||po.createdAt))+' · '+fmtMoney(rcPoTotal(po))+'</option>'; }).join('');
+    return '<option value="'+po.id+'"'+(inv && inv.poId === po.id ? ' selected' : '')+'>'+esc(tr('Received'))+' '+esc(fmtDay(po.receivedAt||po.createdAt))+' · '+fmtMoney(rcPoTotal(po))+'</option>'; }).join('');
   var html = '<div class="sheet-head"><h2>'+(inv?'Supplier invoice':'Add supplier invoice')+'</h2></div><div class="banner">'+esc(sup.name)+'</div>' +
     '<div class="field"><label>Supplier invoice number</label><input id="siNum" value="'+esc(inv?inv.number||'':'')+'"></div>' +
     '<div class="field-row"><div class="field"><label>Invoice date</label><input id="siDate" type="date" value="'+esc(inv?inv.date||'':todayKey())+'"></div>' +
@@ -22222,7 +22222,7 @@ function openSupplierInvoiceSheet(supId, inv){
     else { data.createdAt = new Date().toISOString(); refs.supplierInvoices.doc().set(data); logAudit('create','supplierInvoice',null,'Supplier invoice '+data.number+' '+fmtMoney(data.amount)+' from '+sup.name); }
     closeModal(); toast('Invoice saved'); render();
   });
-  var del = ov.querySelector('#siDel'); if(del) del.addEventListener('click', function(){ confirmSheet('Delete this invoice?', 'It will no longer count towards what you owe '+sup.name+'.', 'Delete', function(){ withRemoval('a supplier invoice', function(){ refs.supplierInvoices.doc(inv.id).delete(); logAudit('delete','supplierInvoice',inv.id,'Deleted supplier invoice '+(inv.number||'')); toast('Invoice deleted'); render(); }); }, true, true); });
+  var del = ov.querySelector('#siDel'); if(del) del.addEventListener('click', function(){ confirmSheet('Delete this invoice?', tr('It will no longer count towards what you owe {s}.').replace('{s}', function(){ return sup.name; }), 'Delete', function(){ withRemoval('a supplier invoice', function(){ refs.supplierInvoices.doc(inv.id).delete(); logAudit('delete','supplierInvoice',inv.id,'Deleted supplier invoice '+(inv.number||'')); toast('Invoice deleted'); render(); }); }, true, true); });
 }
 function openSupplierPaymentSheet(supId, pay){
   var sup = State.suppliers.find(function(s){ return s.id === supId; }); if(!sup) return;
@@ -22246,7 +22246,7 @@ function openSupplierPaymentSheet(supId, pay){
 function openSupplierStatementSheet(supId){
   var sup = State.suppliers.find(function(s){ return s.id === supId; }); if(!sup) return;
   var d = rcSupplierData(supId);
-  var html = '<div class="sheet-head"><h2>Supplier statement</h2></div><div class="banner">'+esc(sup.name)+' · our records say you owe <b>'+fmtMoney(d.owed)+'</b> (billed − paid)</div>' +
+  var html = '<div class="sheet-head"><h2>Supplier statement</h2></div><div class="banner">'+esc(sup.name)+' · '+tr('our records say you owe')+' <b>'+fmtMoney(d.owed)+'</b> (billed − paid)</div>' +
     '<div class="field-row"><div class="field"><label>Statement date</label><input id="stDate" type="date" value="'+todayKey()+'"></div>' +
     '<div class="field"><label>Closing balance on their statement</label><input id="stBal" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div></div>' +
     '<div id="stRes"></div><div class="field"><label>Note (optional)</label><input id="stNote"></div>' +
@@ -22284,7 +22284,7 @@ function openStockTakeStartSheet__oct(){
   var open = State.stockTakes.filter(function(t){ return t.status === 'open'; });
   var html = '<div class="sheet-head"><h2>Stock take</h2></div>' +
     '<div class="banner" style="display:block;">Count what is physically on the shelf and enter it. Pesa compares it with the stock list, shows the variance in <b>units</b>, <b>cost</b> and <b>cash value</b>, and (when you post it) corrects the stock list. Products you do not count are left as they are.</div>' +
-    (open.length ? '<div class="section-title">Continue</div><div class="rowlist">' + open.map(function(t){ return '<div class="row" data-tkopen="'+t.id+'"><div class="main"><div class="title">'+esc(t.name)+'</div><div class="sub">'+Object.keys(t.counts||{}).length.toLocaleString()+' counted · started '+esc(fmtDateTime(t.createdAt))+'</div></div></div>'; }).join('') + '</div>' : '') +
+    (open.length ? '<div class="section-title">Continue</div><div class="rowlist">' + open.map(function(t){ return '<div class="row" data-tkopen="'+t.id+'"><div class="main"><div class="title">'+esc(t.name)+'</div><div class="sub">'+Object.keys(t.counts||{}).length.toLocaleString()+' '+tr('counted')+' · '+tr('started')+' '+esc(fmtDateTime(t.createdAt))+'</div></div></div>'; }).join('') + '</div>' : '') +
     '<div class="field"><label>Name for this stock take</label><input id="tkName" value="Stock take '+esc(fmtDateNice(new Date()))+'"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="tkNew" type="button">Start new stock take</button></div>';
   var ov = openSheet(html, {center:true});
@@ -22297,9 +22297,9 @@ function openStockTakeStartSheet__oct(){
 function openStockTakeStartSheet(){
   if(pesaClassic()) return openStockTakeStartSheet__oct.apply(this, arguments);
   var open = State.stockTakes.filter(function(t){ return t.status === 'open'; });
-  var html = '<div class="sheet-head st-head"><span class="st-hico"><img src="assets/sk-box.webp" alt="" width="64" height="64"></span><div class="st-htxt"><h2>Stock <b>take</b></h2><div class="st-sub">'+tr('Count, verify and manage your stock with ease')+'</div></div><img class="st-logo" src="assets/st-logo.webp" alt="" width="56" height="56"></div>' +
+  var html = '<div class="sheet-head st-head"><span class="st-hico"><img src="assets/sk-box.webp" alt="" width="64" height="64"></span><div class="st-htxt"><h2'+(tr('Stock take').length > 12 ? ' style="font-size:20px"' : '')+'>'+(tr('Stock take') === 'Stock take' ? 'Stock <b>take</b>' : tr('Stock take'))+'</h2><div class="st-sub">'+tr('Count, verify and manage your stock with ease')+'</div></div><img class="st-logo" src="assets/st-logo.webp" alt="" width="56" height="56"></div>' +
     '<div class="sk-info"><img src="assets/sk-info.webp" alt="" width="40" height="36"><span>Count what is physically on the shelf and enter it. Pesa compares it with the stock list, shows the variance in units, cost and cash value, and (when you post it) corrects the stock list. Products you do not count are left as they are.</span></div>' +
-    (open.length ? '<div class="section-title">Continue</div><div class="rowlist">' + open.map(function(t){ return '<div class="row" data-tkopen="'+t.id+'"><div class="main"><div class="title">'+esc(t.name)+'</div><div class="sub">'+Object.keys(t.counts||{}).length.toLocaleString()+' counted · started '+esc(fmtDateTime(t.createdAt))+'</div></div></div>'; }).join('') + '</div>' : '') +
+    (open.length ? '<div class="section-title">Continue</div><div class="rowlist">' + open.map(function(t){ return '<div class="row" data-tkopen="'+t.id+'"><div class="main"><div class="title">'+esc(t.name)+'</div><div class="sub">'+Object.keys(t.counts||{}).length.toLocaleString()+' '+tr('counted')+' · '+tr('started')+' '+esc(fmtDateTime(t.createdAt))+'</div></div></div>'; }).join('') + '</div>' : '') +
     stkStartFacts() +
     '<div class="sk-card sk-name"><img class="sk-big" src="assets/sk-cal.webp" alt=""><div class="sk-mid"><label for="tkName">Name for this stock take</label><input id="tkName" value="Stock take '+esc(fmtDateNice(new Date()))+'"></div></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block sk-go" id="tkNew" type="button"><img src="assets/sk-play.webp" alt="" width="40" height="40"><span>Start new stock take</span></button></div>';
@@ -22382,7 +22382,7 @@ function openStockTakeSheet(id){
     ov.querySelector('#tkList').innerHTML = (shown.length ? '<div class="rowlist">' + shown.map(function(p){
       var c = TK.counts[p.id], sys = Number(p.stockQty)||0, has = c !== undefined && c !== '';
       var df = has ? r2(Number(c) - sys) : 0;
-      return '<div class="row" style="cursor:default;"><div class="main"><div class="title">'+esc(p.name)+'</div><div class="sub">System '+sys.toLocaleString()+' · cost '+fmtMoney(p.costPrice)+' · sells '+fmtMoney(p.sellPrice)+'</div></div>' +
+      return '<div class="row" style="cursor:default;"><div class="main"><div class="title">'+esc(p.name)+'</div><div class="sub">'+tr('System')+' '+sys.toLocaleString()+' · '+tr('cost')+' '+fmtMoney(p.costPrice)+' · '+tr('sells')+' '+fmtMoney(p.sellPrice)+'</div></div>' +
         '<div class="trail"><input type="number" inputmode="decimal" step="any" data-tkc="'+p.id+'" value="'+(has?c:'')+'" placeholder="Count" style="width:84px;text-align:right;">' +
         '<div class="note num" data-tkv="'+p.id+'" style="min-height:14px;">'+(has && Math.abs(df)>=0.0005 ? '<span class="'+varCls(df)+'">'+(df>0?'+':'')+df+' · '+sgnMoney(df*(Number(p.costPrice)||0))+'</span>' : (has?'<span class="variance-ok">OK</span>':''))+'</div></div></div>';
     }).join('') + '</div>' : '<div class="empty"><div class="t">No matches</div></div>') +
@@ -22510,7 +22510,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.560';
+var APP_VERSION = '2026.10.561';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22853,6 +22853,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.561', items:[
+    'Sell, Stock and Reports are now fully in Afrikaans and German, with everything that opens from them: vouchers, split payments, discounts, refunds, specials, lay by, serial numbers, stock takes, variances, suppliers, reorder, price advice, labels, product pictures, charts and the loan report.',
+    'The lines in the sales and cash forecast are shown in full. They were cut off on a phone.'
+  ]},
   { v:'2026.10.560', items:[
     'The home page, the staff shift and tips pages, the sign in page and the pages behind it are now translated in full into Afrikaans and German',
     'When you register another business, the register page and the new shop start in the language you were using'
@@ -35344,7 +35348,9 @@ function ppHead(){
   if(h && h === c.firstChild && h.getAttribute('data-k') === key) return;
   if(h) h.remove();
   h = document.createElement('div'); h.id = 'ppHead'; h.className = 'pp-hd'; h.setAttribute('data-k', key);
-  h.innerHTML = '<h2>' + esc(tr(t[0])) + ' <span>' + esc(tr(t[1])) + '</span></h2><div class="pp-tag">' + esc(tr('Your Mula, Your Pride')) + '</div>';
+  /* the whole title is translated, then its last word is the light one: "stock" and "sale" mean other things elsewhere */
+  var en = t.join(' '), full = tr(en), at = full.lastIndexOf(' '); if(full === en) at = t[0].length;
+  h.innerHTML = '<h2>' + esc(full.slice(0, Math.max(0, at))) + ' <span>' + esc(full.slice(at + 1)) + '</span></h2><div class="pp-tag">' + esc(tr('Your Mula, Your Pride')) + '</div>';
   c.insertBefore(h, c.firstChild);
 }
 document.documentElement.classList.add('pesa-pride');
@@ -39615,7 +39621,7 @@ function smOpenMorningSheet(now){
     '<div class="me-grid"><div class="me-stat"><div class="l">' + tr('Sales') + '</div><div class="v num">' + smM(f.revenue) + '</div></div><div class="me-stat"><div class="l">' + tr('Profit on sales') + '</div><div class="v num">' + smM(f.profit) + '</div></div><div class="me-stat"><div class="l">' + tr('Number of sales') + '</div><div class="v num">' + f.count + '</div></div><div class="me-stat"><div class="l">' + tr('Last') + ' ' + tr(smWd(R.from)) + '</div><div class="v num">' + smM(R.week.revenue) + '</div></div></div>' +
     sec(tr('Best sellers')) + (f.items.length ? '<div class="rowlist">' + f.items.slice(0, 5).map(function(r){ return row(r.name, smN(r.qty) + ' ' + tr('sold') + ', ' + tr('profit') + ' ' + smM(r.profit), smM(r.rev)); }).join('') + '</div>' : '<div class="empty">' + tr('No sales yesterday.') + '</div>') +
     sec(tr('Slowest: not sold in 30 days')) + (R.slow.length ? '<div class="rowlist">' + R.slow.slice(0, 5).map(function(s){ return row(s.product.name, s.qty + ' ' + tr('in stock'), smM(s.tied)); }).join('') + '</div>' : '<div class="empty">' + tr('Everything in stock has sold in the last 30 days.') + '</div>') +
-    sec(tr('What to reorder')) + (R.reorder.length ? '<div class="rowlist">' + R.reorder.slice(0, 8).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('left') + (isFinite(r.daysLeft) ? ', ' + tr('about') + ' ' + Math.max(0, Math.round(r.daysLeft)) + ' ' + tr('days') : '') + (r.why ? '. ' + r.why : ''), tr('Order') + ' ' + r.qty); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering.') + '</div>') +
+    sec(tr('What to reorder')) + (R.reorder.length ? '<div class="rowlist">' + R.reorder.slice(0, 8).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('left') + (isFinite(r.daysLeft) ? ', ' + tr('about') + ' ' + Math.max(0, Math.round(r.daysLeft)) + ' ' + tr('days') : '') + (r.why ? '. ' + r.why : ''), tr('Order {0}').replace('{0}', r.qty)); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering.') + '</div>') +
     sec(tr('Loss alerts')) + '<div class="rowlist">' + smLossLines(R.loss).map(function(t){ return row(t, '', ''); }).join('') + '</div>' +
     '<label class="row" style="gap:8px;align-items:center;"><input type="checkbox" id="smMoOn"' + (smMorningOn() ? ' checked' : '') + '><span>' + tr('Show the morning report when Pesa opens') + '</span></label>' +
     '<div class="actions">' + (R.reorder.length && (State.suppliers || []).length ? '<button class="btn btn-primary" id="smMoPo" type="button">' + tr('Draft the order') + '</button>' : '') + '<button class="btn btn-ghost" id="smMoLoss" type="button">' + tr('Loss alerts, 30 days') + '</button></div>' +
@@ -39779,10 +39785,10 @@ function smOverstock(now){
 }
 function smOpenReorderSheet(){
   var list = smReorder(), over = smOverstock().slice(0, 10);
-  var row = function(a, b, c){ return '<div class="row"><div class="main"><div class="title">' + esc(a) + '</div>' + (b ? '<div class="sub">' + esc(b) + '</div>' : '') + '</div><div class="trail num">' + esc(c) + '</div></div>'; };
+  var row = function(a, b, c){ return '<div class="row"><div class="main"><div class="title">' + esc(a) + '</div>' + (b ? '<div class="sub" style="white-space:normal;">' + esc(b) + '</div>' : '') + '</div><div class="trail num">' + esc(c) + '</div></div>'; };
   var html = '<div class="sheet-head"><h2>' + tr('Smart reorder') + '</h2></div>' +
     '<div class="banner" style="display:block;">' + tr('Amounts to last') + ' ' + smCover() + ' ' + tr('days after delivery, from how fast each product sold in the last 4 weeks, with extra for busy days and what is already on order.') + '</div>' +
-    (list.length ? '<div class="rowlist">' + list.slice(0, 60).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('in stock') + ', ' + r.why, tr('Order') + ' ' + r.qty); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering right now.') + '</div>') +
+    (list.length ? '<div class="rowlist">' + list.slice(0, 60).map(function(r){ return row(r.product.name, r.stock + ' ' + tr('in stock') + ', ' + r.why, tr('Order {0}').replace('{0}', r.qty)); }).join('') + '</div>' : '<div class="empty">' + tr('Nothing needs ordering right now.') + '</div>') +
     (over.length ? '<div class="section-title">' + tr('Too much stock: more than 90 days at today\u2019s pace') + '</div><div class="rowlist">' + over.map(function(o){ return row(o.product.name, o.stock + ' ' + tr('in stock') + ', ' + (isFinite(o.days) ? tr('about') + ' ' + Math.round(o.days) + ' ' + tr('days of sales') : tr('no sales')) + '. ' + tr('Hold back on ordering.'), smM(o.tied)); }).join('') + '</div>' : '') +
     '<div class="actions">' + (list.length && (State.suppliers || []).length ? '<button class="btn btn-primary" id="smRoPo" type="button">' + tr('Draft the order') + '</button>' : '') + '<button class="btn btn-ghost" id="smRoCsv" type="button">' + tr('Download (CSV)') + '</button></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="smRoX" type="button">' + tr('Close') + '</button></div>';
@@ -39907,7 +39913,7 @@ function smForecast(now){
   var supOwed = Math.max(0, (State.supplierInvoices || []).reduce(function(x, i){ return x + (Number(i.amount) || 0); }, 0) - (State.supplierPayments || []).reduce(function(x, p){ return x + (Number(p.amount) || 0); }, 0));
   var cashIn = rest * (1 - crShare);
   return { ok:true, days:daysWithSales, trend:Math.round((trend - 1) * 100), week:smN(week), low:smN(Math.max(0, week - sd)), high:smN(week + sd), byDay:days, best:days.slice().sort(function(a, b){ return b.v - a.v; })[0],
-    mtd:smN(mtd), rest:smN(rest), monthEnd:smN(mtd + rest), cashIn:smN(cashIn), creditShare:Math.round(crShare * 100), toSpend:smN(toSpend), lastMonthExp:smN(lastMonthExp), cashLeft:smN(cashIn - toSpend), supOwed:smN(supOwed), monthName:mStart.toLocaleString('en', { month:'long' }) };
+    mtd:smN(mtd), rest:smN(rest), monthEnd:smN(mtd + rest), cashIn:smN(cashIn), creditShare:Math.round(crShare * 100), toSpend:smN(toSpend), lastMonthExp:smN(lastMonthExp), cashLeft:smN(cashIn - toSpend), supOwed:smN(supOwed), monthName:mStart.toLocaleString(uiLocale(), { month:'long' }) };
 }
 function smForecastLines(F){
   var l = [tr('Next 7 days') + ': ' + tr('about') + ' ' + smM(F.week) + ' (' + tr('likely between') + ' ' + smM(F.low) + ' ' + tr('and') + ' ' + smM(F.high) + ')' + (F.best ? ', ' + tr('busiest') + ' ' + tr(smWd(F.best.d)) : '') + '.',
@@ -39921,7 +39927,7 @@ function smOpenForecastSheet(){
   var F = smForecast();
   var html = '<div class="sheet-head"><h2>' + tr('Sales and cash forecast') + '</h2></div>' +
     (F.ok ? '<div class="banner" style="display:block;">' + tr('An estimate from your own sales of the last 8 weeks, not a promise. It gets better as Pesa sees more weeks.') + '</div>' +
-      '<div class="rowlist">' + smForecastLines(F).map(function(t){ return '<div class="row"><div class="main"><div class="title">' + esc(t) + '</div></div></div>'; }).join('') + '</div>' +
+      '<div class="rowlist">' + smForecastLines(F).map(function(t){ return '<div class="row"><div class="main"><div class="title" style="white-space:normal;overflow:visible;">' + esc(t) + '</div></div></div>'; }).join('') + '</div>' +
       '<div class="section-title">' + tr('Day by day') + '</div><div class="rowlist">' + F.byDay.map(function(x){ return '<div class="row"><div class="main"><div class="title">' + esc(tr(smWd(x.d))) + ' ' + esc(fmtDay(x.d.toISOString())) + '</div></div><div class="trail num">' + smM(x.v) + '</div></div>'; }).join('') + '</div>'
       : '<div class="empty">' + tr('Pesa needs at least 14 days with sales to forecast. So far it has') + ' ' + F.days + '.</div>') +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="smFcX" type="button">' + tr('Close') + '</button></div>';
@@ -40870,7 +40876,7 @@ function ppTick(){
 }
 
 /* ---------- what the owner sees ---------- */
-var PP_NONE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect x="8" y="14" width="80" height="62" rx="12" fill="rgba(255,255,255,0.10)" stroke="rgba(220,255,236,0.55)" stroke-width="3" stroke-dasharray="7 6"/><circle cx="34" cy="36" r="7" fill="rgba(220,255,236,0.6)"/><path d="M18 66l20-20 14 14 10-9 18 15z" fill="rgba(220,255,236,0.45)"/><text x="48" y="91" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="rgba(220,255,236,0.85)">No picture</text></svg>');
+function ppNone(){ return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect x="8" y="14" width="80" height="62" rx="12" fill="rgba(255,255,255,0.10)" stroke="rgba(220,255,236,0.55)" stroke-width="3" stroke-dasharray="7 6"/><circle cx="34" cy="36" r="7" fill="rgba(220,255,236,0.6)"/><path d="M18 66l20-20 14 14 10-9 18 15z" fill="rgba(220,255,236,0.45)"/><text x="48" y="91" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="rgba(220,255,236,0.85)">' + esc(tr('No picture')) + '</text></svg>'); }
 function ppImgHtml(p, cls){
   if(p && p.pic && !p.picOff) return '<img class="' + cls + ' pp-real" src="' + esc(p.pic) + '" alt="" loading="lazy" draggable="false">';
   return '';
@@ -40880,7 +40886,7 @@ if(typeof posPic === 'function'){
   posPic = function(name, p){
     var real = ppImgHtml(p, 'pc-pic'); if(real) return real;
     var built = p && p.picOff ? '' : ppOldPosPic(name); if(built) return built;
-    return p ? '<img class="pc-pic pp-none" src="' + PP_NONE + '" alt="' + esc(tr('No picture')) + '" draggable="false">' : '';
+    return p ? '<img class="pc-pic pp-none" src="' + ppNone() + '" alt="' + esc(tr('No picture')) + '" draggable="false">' : '';
   };
 }
 function ppCredit(p){
@@ -40904,7 +40910,7 @@ function ppCss(){ if(typeof document === 'undefined' || document.getElementById(
 /* the picture row on Edit product: see it, find another, use your own photo, or remove it */
 function ppBoxHtml(p){
   var has = p.pic && !p.picOff;
-  return '<div class="pp-box" id="ppBox"><div class="pp-pic">' + (has ? '<img src="' + esc(p.pic) + '" alt="">' : '<img src="' + PP_NONE + '" alt="">') + '</div>' +
+  return '<div class="pp-box" id="ppBox"><div class="pp-pic">' + (has ? '<img src="' + esc(p.pic) + '" alt="">' : '<img src="' + ppNone() + '" alt="">') + '</div>' +
     '<div class="pp-txt"><b>' + esc(tr('Picture')) + '</b>' + (has ? ppCredit(p) : esc(p.picOff ? tr('Removed by you. Pesa will not put one on by itself.') : p.picTried ? tr('Pesa looked and found no sure match yet.') : tr('No picture yet.'))) +
     '<div class="pp-btns"><button class="btn btn-ghost" type="button" id="ppFind">' + esc(tr('Find picture')) + '</button><button class="btn btn-ghost" type="button" id="ppOwn">' + esc(tr('My own photo')) + '</button>' +
     '<button class="btn btn-ghost" type="button" id="ppGoogle">' + esc(tr('Search Google Images')) + '</button>' +
@@ -41059,7 +41065,7 @@ function pkThumb(p){
   if(!p) return '';
   if(p.pic && !p.picOff) return p.pic;
   try{ var h = posPic(p.name, p), m = h && h.match(/src="([^"]+)"/); if(m) return m[1].replace(/&amp;/g, '&'); }catch(e){}
-  return typeof PP_NONE !== 'undefined' ? PP_NONE : '';
+  return typeof ppNone === 'function' ? ppNone() : '';
 }
 function pkIsProductSelect(sel){
   if(!sel || sel.multiple || sel.hasAttribute('data-pk-skip')) return false;
