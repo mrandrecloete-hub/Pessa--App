@@ -22510,7 +22510,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.563';
+var APP_VERSION = '2026.10.564';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22853,6 +22853,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.564', items:[
+    'Blaze shows up to three pictures with his answers from the web, without being asked. Prices, rates, contacts and shop questions stay without pictures. The answer never waits long for them'
+  ]},
   { v:'2026.10.563', items:[
     'The confidentiality and privacy agreement now says what is sent out when Blaze searches the web and when Pesa looks for product pictures. Everyone is asked to read and accept version 1.2 once'
   ]},
@@ -28120,16 +28123,16 @@ function aiWikiSearch(query){
 
 /* ---------- pictures ---------- */
 /* small pictures with a link to the page each came from; failures are quiet because the written answer matters more */
-function aiImageSearch(query){
+function aiImageSearch(query, once){
   if(!aiWebOn()) return Promise.resolve([]);
   var srv = aiWebSrv() ? aiWebPost({ action:'imagesearch', query:aiWebQuery(query) }, 15000).then(function(j){ return (j.images || []).filter(function(x){ return /^https:\/\/[^\s]+$/i.test(x.thumb || '') && /^https?:\/\/[^\s]+$/i.test(x.url || ''); }).slice(0, 6); }).catch(function(){ return []; }) : Promise.resolve([]);
-  return srv.then(function(a){ return a.length ? a : aiCommonsPics(query); });
+  return srv.then(function(a){ return a.length ? a : aiCommonsPics(query, once); });
 }
 /* free pictures from Wikimedia Commons, each with its maker and licence */
-function aiCommonsPics(query){
+function aiCommonsPics(query, once){
   if(typeof ppCommons !== 'function') return Promise.resolve([]);
   var q = aiWebQuery(query);
-  return ppCommons(q).then(function(a){ return a.length ? a : new Promise(function(res){ setTimeout(res, 1500); }).then(function(){ return ppCommons(q); }); }).then(function(a){ return a.slice(0, 6).map(function(x){ return { title:x.name, thumb:x.small, url:x.page, lic:x.lic, by:x.by, free:true }; }); }, function(){ return []; });
+  return ppCommons(q).then(function(a){ return a.length || once ? a : new Promise(function(res){ setTimeout(res, 1500); }).then(function(){ return ppCommons(q); }); }).then(function(a){ return a.slice(0, 6).map(function(x){ return { title:x.name, thumb:x.small, url:x.page, lic:x.lic, by:x.by, free:true }; }); }, function(){ return []; });
 }
 /* the picture itself, to save or to put on a product: straight from a free library, or through the owner's server for the search thumbnails */
 function aiPicBlob(im){
@@ -28151,7 +28154,7 @@ function aiPicUse(im, p){
       return Promise.resolve(refs.products.doc(p.id).update(d)).then(function(){ Object.assign(p, d); return true; }); });
 }
 /* the pictures under an answer: tap one to open its page, save it, or put it on a product */
-function aiPicsPaint(box, pics, only, about){
+function aiPicsPaint(box, pics, only, about, extra){
   var row = document.createElement('div'); row.className = 'ag-pics';
   var say = document.createElement('div'); say.className = 'ln'; say.setAttribute('role', 'status');
   function btn(txt, fn){ var b = document.createElement('button'); b.type = 'button'; b.className = 'ag-picb'; b.textContent = tr(txt); b.addEventListener('click', function(){ fn(b); }); return b; }
@@ -28161,7 +28164,7 @@ function aiPicsPaint(box, pics, only, about){
     var l = document.createElement('a'); l.href = im.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.title = [im.title, im.by, im.lic].filter(Boolean).join(', ');
     var g = document.createElement('img'); g.src = im.thumb; g.alt = im.title || ''; g.loading = 'lazy'; g.referrerPolicy = 'no-referrer'; l.appendChild(g); cell.appendChild(l);
     cell.appendChild(btn('Save picture', function(b){ b.disabled = true; say.textContent = tr('Downloading the picture…'); aiPicSave(im).then(function(){ b.disabled = false; say.textContent = tr('Picture saved'); }, function(){ b.disabled = false; bad(); }); }));
-    var list = ppCan() ? (State.products || []).filter(function(p){ return !p.demo && p.name; }) : [];
+    var list = !extra && ppCan() ? (State.products || []).filter(function(p){ return !p.demo && p.name; }) : [];
     if(list.length) cell.appendChild(btn('Use for a product', function(){
       var old = box.querySelector('.ag-picuse'); if(old) old.remove();
       var w = document.createElement('div'); w.className = 'ag-picuse'; var s = document.createElement('select'); s.setAttribute('aria-label', tr('Choose a product'));
@@ -28253,8 +28256,17 @@ function aiWebAsk(question){
   if((rate || sky) && !url) return (rate ? aiRateAnswer(rate) : aiWeatherAnswer(sky)).then(end, function(e){ if(!_ai.busy) throw e; return aiWebFull(question, '', end, fail); });
   return aiWebFull(question, url, end, fail);
 }
+/* pictures beside a written web answer, without being asked for (owner, 2026-12-27: "Can pictures be included"): not for prices, contacts and the like, where
+   a picture says nothing. News pictures come only from the web search, never from the free library, which would show something unrelated */
+function aiPicsBeside(q){ q = aiWebQuery(q); return !/\b(prices?|costs?|cheapest|rates?|vat|tax|phone|number|contact|e-?mail|address|opening hours|open|closed|jobs?|vacanc\w+|for sale|how (much|many|far|old|long)|when)\b/i.test(q); }
+function aiPicsExtra(q){
+  var news = AI_WEB_NEWS.test(aiWebQuery(q)); if(news && !aiWebSrv()) return Promise.resolve([]);
+  return aiImageSearch(q, true).then(function(a){ return news ? a.filter(function(x){ return !x.free; }) : a; }).then(function(a){ return a.slice(0, 3); }, function(){ return []; });
+}
+/* the answer never waits long for its pictures */
+function aiPicsSoon(p, ms){ return Promise.race([p, new Promise(function(res){ setTimeout(function(){ res([]); }, ms); })]); }
 function aiWebFull(question, url, end, fail){
-  var picsP = aiImagesWanted(question) ? aiImageSearch(question) : Promise.resolve([]), srvErr = null, full = false;
+  var asked = aiImagesWanted(question), picsP = asked ? aiImageSearch(question) : !url && aiPicsBeside(question) ? aiPicsExtra(question) : Promise.resolve([]), srvErr = null, full = false;
   var find = url ? (aiWebSrv() ? aiWebRead([url], question).then(function(p){ if(!p.length) throw new Error('page_failed'); return p; }) : Promise.reject(new Error('page_failed')))
     : (aiWebSrv() ? aiWebSearch(question).then(function(r){ full = true; return r; }) : Promise.reject(new Error('search_not_configured'))).catch(function(e){
         if(e && e.name === 'AbortError') throw e; srvErr = e;
@@ -28277,7 +28289,7 @@ function aiWebFull(question, url, end, fail){
         a.web = true; return a;
       }).catch(plain) : Promise.resolve().then(plain)).then(function(a){
         if(rows[0].wiki) a.notes = (a.notes || []).concat([tr('This comes from Wikipedia. For the whole web, set up web search on your Pesa AI server.')]);
-        return picsP.then(function(pics){ a.images = pics; return end(a); });
+        return (asked ? picsP : aiPicsSoon(picsP, 2500)).then(function(pics){ a.images = pics; a.picExtra = !asked; return end(a); });
       });
     });
   }).catch(fail);
@@ -33399,7 +33411,7 @@ function openAgentSheet(){
       var mb = box.querySelector('.ag-msg:last-child');
       if(mb && a.links && a.links.length){ var lk = document.createElement('div'); lk.className = 'ag-links';      // the pages the answer came from
         a.links.forEach(function(x){ if(!/^https?:\/\//i.test(x.url || '')) return; var l = document.createElement('a'); l.href = x.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.textContent = x.title || x.url; lk.appendChild(l); }); mb.appendChild(lk); }
-      if(mb && a.images && a.images.length) aiPicsPaint(mb, a.images, a.picOnly, t);
+      if(mb && a.images && a.images.length) aiPicsPaint(mb, a.images, a.picOnly, t, a.picExtra);
       seeTurn(box);
     }, function(e){ clearInterval(tk); busy(false); if(token !== _agent.say){ box.remove(); return; } if(orRules && !(e && e.name === 'AbortError')){ box.remove(); rules(t); return; } show(t, { text:aiErrorText(e), choices:docClosest(t), err:true }, box); });
   }

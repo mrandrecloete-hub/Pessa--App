@@ -1771,7 +1771,7 @@ function openAgentSheet(){
       var mb = box.querySelector('.ag-msg:last-child');
       if(mb && a.links && a.links.length){ var lk = document.createElement('div'); lk.className = 'ag-links';      // the pages the answer came from
         a.links.forEach(function(x){ if(!/^https?:\/\//i.test(x.url || '')) return; var l = document.createElement('a'); l.href = x.url; l.target = '_blank'; l.rel = 'noopener noreferrer'; l.textContent = x.title || x.url; lk.appendChild(l); }); mb.appendChild(lk); }
-      if(mb && a.images && a.images.length) aiPicsPaint(mb, a.images, a.picOnly, t);
+      if(mb && a.images && a.images.length) aiPicsPaint(mb, a.images, a.picOnly, t, a.picExtra);
       seeTurn(box);
     }, function(e){ clearInterval(tk); busy(false); if(token !== _agent.say){ box.remove(); return; } if(orRules && !(e && e.name === 'AbortError')){ box.remove(); rules(t); return; } show(t, { text:aiErrorText(e), choices:docClosest(t), err:true }, box); });
   }
