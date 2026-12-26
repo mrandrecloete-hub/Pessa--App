@@ -22238,7 +22238,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.550';
+var APP_VERSION = '2026.10.551';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22556,6 +22556,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.551', items:[
+    'Three places are easy to read again: the new messages card on the dashboard, the item lines on an opened invoice, and the names and days under leave balances. Any other table in a window now takes the light text colour too.'
+  ]},
   { v:'2026.10.550', items:[
     'Richer green and gold on every page, with brighter words, icons and buttons',
     'Sharper pictures: the menu, Business Tools, dashboard and page heading pictures have twice the detail or more',

@@ -3186,6 +3186,11 @@ html.pesa-pride body:not(#v1):not(#v2) .st-row .main .title{font-size:15.5px;}
 @media (max-width:560px){html.pesa-pride body:not(#v1):not(#v2) .sheet .fx-m{container-type:inline-size;display:grid !important;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;}html.pesa-pride body:not(#v1):not(#v2) .sheet .fx-m>div:last-child{display:contents;}html.pesa-pride body:not(#v1):not(#v2) .sheet .fx-m .v{grid-column:1 / -1;font-size:clamp(11px,12.5cqw,18px) !important;}html.pesa-pride body:not(#v1):not(#v2) .sheet .hr-ch{flex-wrap:wrap;}html.pesa-pride body:not(#v1):not(#v2) .sheet .hr-ch>b{flex:1 1 0;min-width:60%;}html.pesa-pride body:not(#v1):not(#v2) .tk-acts{grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;}html.pesa-pride body:not(#v1):not(#v2) .tk-act{padding:6px 12px !important;min-width:0;min-height:54px;font-size:14px;line-height:1.2;}html.pesa-pride body:not(#v1):not(#v2) .tk-act .t{white-space:normal;}html.pesa-pride body:not(#v1):not(#v2) .app-emblem span,html.pesa-pride body:not(#v1):not(#v2) .app-emblem small{letter-spacing:.04em !important;text-transform:none !important;}}
 html.pesa-pride body:not(#v1):not(#v2) .qa-ico.i3d img{border-radius:12px;}
 @media (min-width:1600px){html.pesa-pride body:not(#v1):not(#v2) #app.app .stat .v,html.pesa-pride body:not(#v1):not(#v2) #app.app .pt .v{font-size:21px;}html.pesa-pride body:not(#v1):not(#v2) .row .title{font-size:16px;}html.pesa-pride body:not(#v1):not(#v2) .row .sub{font-size:13.5px;}}
+/* Readable text. The page has no doctype, so a table does not take the light text colour around it and its words turned black on dark green (opened invoices, leave balances). :where keeps this rule weak, so papers and tables that set their own colour keep it. */
+:where(html.pesa-pride .overlay .sheet) table{color:inherit;}
+html.pesa-pride body:not(#v1):not(#v2) #content .me-msg{background-color:#0A4A36 !important;background-image:linear-gradient(160deg,#0E5C43 0%,#07372A 100%) !important;border-color:rgba(124,240,196,.34) !important;color:#EAFBF3 !important;}
+html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .t{color:#FFFFFF !important;}
+html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !important;}
 </style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
@@ -3258,4 +3263,4 @@ html.pesa-pride body:not(#v1):not(#v2) .qa-ico.i3d img{border-radius:12px;}
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.550"></script>
+<script src="app.js?v=2026.10.551"></script>
