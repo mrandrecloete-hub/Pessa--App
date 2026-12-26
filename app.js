@@ -22510,7 +22510,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.562';
+var APP_VERSION = '2026.10.563';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22853,6 +22853,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.563', items:[
+    'The confidentiality and privacy agreement now says what is sent out when Blaze searches the web and when Pesa looks for product pictures. Everyone is asked to read and accept version 1.2 once'
+  ]},
   { v:'2026.10.562', items:[
     'Blaze goes to the web when you ask him to. Questions like search the web for the VAT rate, latest news about Namibia or google the price of diesel no longer open a page of the shop. General questions, like who is or tell me about, are looked up instead of guessed. Questions about your own shop stay in your shop',
     'Blaze reads the web pages he finds, not only the search lines, and lists them as links you can tap. When Blaze cannot write an answer, you see what the web says instead of an error. Reading pages needs the updated assistant function on your Pesa AI server',
@@ -24970,7 +24973,7 @@ function openNearbySheet(){
 /* ============================== PRIVACY AND CONFIDENTIALITY ============================== */
 // Plain language agreement every user accepts after registering or signing
 // in for the first time on a device. No hyphen or dash characters in the text.
-var PRIVACY_VERSION = '1.1';
+var PRIVACY_VERSION = '1.2';
 var PRIVACY_INTRO = 'Pesa respects your business. This agreement explains, in plain words, how your information is kept confidential and safe. It is between you and Pesa, developed by Björn Van Rensburg.';
 var PRIVACY_SECTIONS = [
   { h:'1. Your business information belongs to you', items:[
@@ -25002,6 +25005,8 @@ var PRIVACY_SECTIONS = [
   { h:'6. Other services you choose to use', items:[
     'Password reset emails are sent through an email service that you set up. It receives only the email address and the reset code',
     'When you share an invoice or report through WhatsApp or email, that app receives what you choose to share',
+    'When you ask Blaze to look something up on the web, the words of your question go to your own Pesa AI server and the search service it uses, or to Wikipedia, Wikimedia, an exchange rate service or a weather service. Pictures he finds load from Google or Wikimedia. Your sales, customers and other business records are not sent for this. You can switch it off in Pesa AI settings',
+    'When Pesa looks for a product picture, it sends the product name or barcode to Open Food Facts, its sister databases or Wikimedia. You can switch off finding pictures by itself under Product pictures',
     'Your online project for the Advanced Pesa Connection is held by you, under that provider’s own terms'
   ]},
   { h:'7. Confidentiality for everyone who uses the app', items:[
