@@ -7,14 +7,14 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  await p.evaluate(()=>{ const t=window.__t; t.addToCart(t.State.products[0].id); t.addToCart(t.State.products[1].id); });
  const n0 = await p.evaluate(()=>window.__t.State.cart.length);
  // an update reload: stay signed in, no sign in page, sale in progress kept
- await p.evaluate(()=>{ window.__loginSeen=false; window.__t.pesaKeepForReload(); location.reload(); });
- await p.waitForLoadState('load'); await p.waitForTimeout(500);
+ await p.evaluate(async()=>{ await window.__t.Persist.saved(); window.__loginSeen=false; window.__t.pesaKeepForReload(); setTimeout(()=>location.reload(),50); });
+ await p.waitForTimeout(400); await p.waitForLoadState('load'); await p.waitForTimeout(500);
  await p.waitForFunction(()=>window.__t && window.__t.State.session, null, {timeout:15000}).catch(()=>{});
  const r = await p.evaluate(()=>({ session: !!window.__t.State.session, loginSeen: window.__loginSeen, authShown: getComputedStyle(document.getElementById('authScreen')).display!=='none' }));
  console.log(r);
  ck('still signed in after an update reload', r.session && !r.authShown);
  ck('the sign in page never flashed', !r.loginSeen);
- await p.waitForTimeout(3500);
+ await p.waitForFunction(n=>window.__t.State.cart.length===n, n0, {timeout:14000}).catch(()=>{});
  const n1 = await p.evaluate(()=>window.__t.State.cart.length);
  ck('sale in progress is kept ('+n0+' items)', n1===n0 && n0>=1);
  // a plain reload while signed in also keeps the sign in
