@@ -23,7 +23,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('the pilot form can still be opened by choice', await p.evaluate(() => { try { window.__t.handleDrawerAction('pilotform'); return !!document.querySelector('#pvGo'); } catch (e) { return false; } }));
   await p.evaluate(() => window.__t.closeModal());
   // a later session: nothing comes up by itself
-  await p.reload().catch(() => p.waitForLoadState('load')); await p.waitForSelector('.hero-card', { timeout: 15000 });   // the page may be reloading by itself at this moment
+  await p.reload().catch(() => p.waitForTimeout(500).then(() => p.reload())); await p.waitForSelector('.hero-card', { timeout: 15000 });   // the browser sometimes drops the first reload
   await p.evaluate(() => { window.__t.btSave({ setupHidden: true }); });
   await p.waitForTimeout(8000);
   ck('a later session has no pilot reminder', !(await p.$('#prlater')) && !(await p.$('#pfSnack')));
@@ -31,7 +31,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('the saved flags are cleared', await p.evaluate(() => !Object.keys(localStorage).some(k => /^pesa_welcome_/.test(k))));
   // an existing user (never marked) is never prompted
   await p.evaluate(() => { Object.keys(localStorage).filter(k => /^pesa_welcome_/.test(k)).forEach(k => localStorage.removeItem(k)); });
-  await p.reload().catch(() => p.waitForLoadState('load')); await p.waitForSelector('.hero-card', { timeout: 15000 });   // the page may be reloading by itself at this moment
+  await p.reload().catch(() => p.waitForTimeout(500).then(() => p.reload())); await p.waitForSelector('.hero-card', { timeout: 15000 });   // the browser sometimes drops the first reload
   await p.waitForTimeout(7000);
   ck('a person who registered long ago gets no prompt', !(await p.$('#prlater')) && !(await p.$('#bkSafeBanner')));
   ck('no page errors', errs.length === 0, errs);
