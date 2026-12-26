@@ -13,7 +13,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  ck('no "phone" in About text', r.phone.length===0); if(r.phone.length) console.log(r.phone);
  // untranslated strings in af and de
  for(const lang of ['af','de']){
-   await p.evaluate(l=>{ const S=window.__t.State; S.settings=Object.assign({},S.settings,{language:l}); window.__t.i18nRefresh(); window.__t.openAboutSheet(); }, lang); await p.waitForTimeout(400);
+   await p.evaluate(l=>{ const S=window.__t.State; S.settings=Object.assign({},S.settings,{language:l}); window.__t.i18nRefresh(); window.__t.openAboutSheet(); }, lang); await p.waitForFunction(l=>Object.keys(window.__t.LANGS[l].strings||{}).length>3000, lang, {timeout:15000}); await p.waitForTimeout(700);
    const miss = await p.evaluate(l=>{ const t=window.__t; const A=t.ABOUT; const strs=[]; const walk=a=>a.forEach(x=>{ if(typeof x==='string') strs.push(x); else { strs.push(x.h); x.items.forEach(i=>strs.push(i)); } }); walk(A.P); walk(A.F); walk(t.ABOUT_INTERNET); walk(t.ABOUT_CONNECTION); walk(t.ABOUT_SMART);
      const body=document.querySelector('.sheet').innerText; return strs.filter(x=>body.indexOf(x)>-1).length+'/'+strs.length; }, lang);
    const [shown,total]=miss.split('/').map(Number); console.log('   '+lang+': English strings still showing on the page: '+shown+' of '+total);
