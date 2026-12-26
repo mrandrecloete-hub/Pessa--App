@@ -90,7 +90,7 @@ function langEnsure(code){
   __LLstate[code] = 1;
   var s = document.createElement('script');
   s.src = 'lang_' + code + '.js?v=' + encodeURIComponent(APP_VERSION);
-  s.onload = function(){ var q2 = __LL[code], f2; while(q2 && (f2 = q2.shift())) f2(LANGS); try{ if(typeof i18nRefresh === 'function') i18nRefresh(); if(typeof render === 'function') render(); }catch(e){} };
+  s.onload = function(){ __LLstate[code] = 2; var q2 = __LL[code], f2; while(q2 && (f2 = q2.shift())) f2(LANGS); try{ if(typeof i18nRefresh === 'function') i18nRefresh(); if(typeof render === 'function') render(); }catch(e){} };
   s.onerror = function(){ __LLstate[code] = 0; };
   document.head.appendChild(s);
 }
@@ -287,6 +287,9 @@ function tr(key){
   if(code !== 'en') langEnsure(code);
   var lang = LANGS[code];
   if(lang && lang.strings && lang.strings[key]) return lang.strings[key];
+  // the dictionary holds texts without spaces at the ends
+  var core = lang && lang.strings && typeof key === 'string' ? key.trim() : key;
+  if(core !== key && lang.strings[core]) return key.replace(core, function(){ return lang.strings[core]; });
   return key;
 }
 
@@ -2478,7 +2481,7 @@ function openJoinSyncSheet(){
 
 function showWelcomeSplash(businessName, done){
   // no splash screen: Pesa goes straight on, with a short welcome message
-  try{ toast(tr('Welcome, ')+businessName+'! '+tr('We are glad you are here.'), 3600); }catch(e){}
+  try{ welcomeToast(function(){ return tr('Welcome, ')+businessName+'! '+tr('We are glad you are here.'); }); }catch(e){}
   if(done) done();
 }
 
@@ -6347,7 +6350,7 @@ function checkAuthAndRoute(){
           pwUpgrade(au, al.secret);
           State.session = { userId:au.id, name:au.name, role:au.role };
           saveSessionLocal(au.id);
-          toast(tr('Welcome back, ')+au.name+'. '+tr('Good to see you!'), 3600);
+          welcomeToast(function(){ return tr('Welcome back, ')+au.name+'. '+tr('Good to see you!'); });
           checkAuthAndRoute();
         });
       }
@@ -6932,7 +6935,7 @@ function wireEmployeeSignup(root){
       welcomeMark(u.id);   // the first session gets the one time pilot and backup prompts
       saveSessionLocal(u.id);
       logAudit('create','staff',u.id,u.name+' created their account');
-      toast(tr('Welcome')+', '+u.name+'! '+tr('We are glad you are here.'), 3600);
+      welcomeToast(function(){ return tr('Welcome')+', '+u.name+'! '+tr('We are glad you are here.'); });
       checkAuthAndRoute();
     });
   }
@@ -8132,7 +8135,7 @@ function wireLoginView(root){
             if(ok){
               State.session = { userId:u.id, name:u.name, role:u.role };
               _bioLockPending = false; saveSessionLocal(u.id);
-              toast(tr('Welcome back, ')+u.name+'. '+tr('Good to see you!'), 3600); checkAuthAndRoute();
+              welcomeToast(function(){ return tr('Welcome back, ')+u.name+'. '+tr('Good to see you!'); }); checkAuthAndRoute();
             } else msg.innerHTML = '<div class="banner">'+ICONS.warn+'<span>'+tr('Not verified')+'</span></div>';
           }, function(e){ msg.innerHTML = '<div class="banner">'+ICONS.warn+'<span>'+esc(bioErrText(e))+'</span></div>'; });
         });
@@ -8154,7 +8157,7 @@ function wireLoginView(root){
             State.session = { userId:u.id, name:u.name, role:u.role };
             _bioLockPending = false;
             saveSessionLocal(u.id);
-            toast(tr('Welcome back, ')+u.name+'. '+tr('Good to see you!'), 3600);
+            welcomeToast(function(){ return tr('Welcome back, ')+u.name+'. '+tr('Good to see you!'); });
             checkAuthAndRoute();
           } else {
             unlockBtn.disabled = false;
@@ -8607,6 +8610,16 @@ function openTillDetailSheet(session){
 }
 
 /* ============================== toast ============================== */
+/* the welcome waits a moment for the language file, so it is never shown in the wrong language */
+function welcomeToast(make){
+  var end = Date.now() + 4000;
+  (function go(){
+    var code = currentLangCode(), wait = false;
+    try{ if(code !== 'en' && __LL[code]){ langEnsure(code); wait = __LLstate[code] === 1; } }catch(e){}
+    if(wait && Date.now() < end) return setTimeout(go, 100);
+    toast(make(), 3600);
+  })();
+}
 function toast(msg, ms){
   var root = document.getElementById('toastRoot');
   var el = document.createElement('div');
@@ -22493,7 +22506,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.558';
+var APP_VERSION = '2026.10.559';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22836,6 +22849,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.559', items:[
+    'The welcome message after signing in now shows in your own language'
+  ]},
   { v:'2026.10.558', items:[
     'Only the owner and managers can see and change where alerts and documents are sent, and the keys for it',
     'Staff choose their own language on a device without changing the language of the whole shop. Receipts and invoices stay in the language of the shop',
