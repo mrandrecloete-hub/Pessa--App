@@ -22,7 +22,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   if(o.cm&&o.cm.confirm){ o.cm.confirm(); await z(900); o.cmSheet=document.querySelector('#dsT0')&&document.querySelector('#dsT0').value; document.querySelector('#dsX')&&document.querySelector('#dsX').click(); }
   if(o.ex&&o.ex.confirm){ o.ex.confirm(); await z(700); } o.expAdded=S.expenses.filter(e=>e.note==='electricity').length;
   o.eod=P('end of day'); return o; });
- ck('weekly and monthly summaries have sales, profit, expenses and an honest note', r.sum&&/Your week/.test(r.sum.text)&&r.sum.lines.some(l=>/Expenses recorded: N\$50/.test(l))&&r.sum.lines.some(l=>/not an accounting statement/.test(l))&&r.mon&&/This month/.test(r.mon.text), r.sum);
+ ck('weekly and monthly summaries have sales, profit, expenses and an honest note', r.sum&&/Your week/.test(r.sum.text)&&r.sum.lines.some(l=>/Running costs: N\$50/.test(l))&&r.sum.lines.some(l=>/not an accounting statement/.test(l))&&r.mon&&/This month/.test(r.mon.text), r.sum);
  ck('expenses by voice ask first, map the category, and save on confirm', /N\$450/.test(r.ex.text)&&/Electricity/.test(r.ex.text)&&/bank/.test(r.ex.text)&&r.ex2&&/Transport/.test(r.ex2.text)&&!r.ex0&&r.expAdded===1, [r.ex&&r.ex.text,r.ex2&&r.ex2.text,r.ex0,r.expAdded]);
  ck('best customers ranked, lapsed customers found with a message option', r.best&&/Maria/.test(r.best.text)&&r.lap&&/1 customer/.test(r.lap.text)&&r.lapC, [r.best&&r.best.text,r.lap&&r.lap.text]);
  ck('margin check finds below cost and thin margin', r.mg&&/1 product\(s\) sell at or below cost and 1/.test(r.mg.text), r.mg&&r.mg.text);

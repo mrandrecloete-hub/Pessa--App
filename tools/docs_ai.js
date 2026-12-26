@@ -758,7 +758,7 @@ function docSummaryRequest(raw){
   var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; }); if(owe.length) lines.push(owe.length + ' customer(s) owe ' + dgMoney(owe.reduce(function(x, c){ return x + Number(c.balance); }, 0)) + '.');
   try{ var lo = btLowList().length, ou = btOutList().length; if(lo || ou) lines.push('Stock: ' + ou + ' out, ' + lo + ' low.'); }catch(e){}
   var rf = A.filter(function(s){ return s.refundOf; }).length; if(rf) lines.push(rf + ' refund or void record(s) in this period.');
-  lines.push('Figures come from the records on this device. Profit is worked out the same way as in Profit and Loss, before income tax.');
+  lines.push('Figures come from the records on this device. Profit is worked out the same way as in Profit and Loss, before income tax, and this is not an accounting statement.');
   return { text:(mon ? 'This month' : 'Your week') + ' in short: ' + dgMoney(ta) + ' in sales.', lines:lines, confirmLabel:'Open to download or print', confirm:function(){ docFetchSheet(mon ? 'Monthly summary' : 'Weekly summary', ['Item', 'Figure'], lines.map(function(l, i){ return ['Line ' + (i + 1), l]; }), 'summary', ''); return 'Here it is. Use Download or Print.'; } };
 }
 function docExpenseRequest(raw){
