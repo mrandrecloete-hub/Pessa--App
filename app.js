@@ -22855,7 +22855,8 @@ function openHealthSheet(){
 var CHANGELOG = [
   { v:'2026.10.561', items:[
     'Sell, Stock and Reports are now fully in Afrikaans and German, with everything that opens from them: vouchers, split payments, discounts, refunds, specials, lay by, serial numbers, stock takes, variances, suppliers, reorder, price advice, labels, product pictures, charts and the loan report.',
-    'The lines in the sales and cash forecast are shown in full. They were cut off on a phone.'
+    'The lines in the sales and cash forecast are shown in full. They were cut off on a phone.',
+    'On the loan report page the words no longer run behind the picture.'
   ]},
   { v:'2026.10.560', items:[
     'The home page, the staff shift and tips pages, the sign in page and the pages behind it are now translated in full into Afrikaans and German',
