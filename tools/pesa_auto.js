@@ -72,8 +72,8 @@ function autoRecordSupRepeat(items){
     if(!(amt > 0) || !e.supplierId) return;
     var data = { supplierId:e.supplierId, number:'', date:todayKey(now), amount:amt, poId:null, note:String(e.note || tr('Monthly bill')), vat:0,
       repeat:'monthly', repeatDay:Number(e.repeatDay) || new Date(autoSupDate(e)).getDate(), repeatOf:it.series, createdAt:new Date(now.getTime() + n).toISOString() };
-    refs.supplierInvoices.doc().set(data);
-    try{ logAudit('create', 'supplierInvoice', null, 'Repeating supplier bill recorded after Confirm: ' + fmtMoney(amt) + ' from ' + autoSupName(e.supplierId)); }catch(x){}
+    (it.docId ? refs.supplierInvoices.doc(it.docId) : refs.supplierInvoices.doc()).set(data);
+    try{ logAudit('create', 'supplierInvoice', null, 'Repeating supplier bill recorded ' + (it.by ? 'by ' + it.by : 'after Confirm') + ': ' + fmtMoney(amt) + ' from ' + autoSupName(e.supplierId)); }catch(x){}
     n++;
   });
   try{ syncNowSafe(); }catch(x){}
@@ -84,7 +84,7 @@ function autoRecDue(){ try{ return btRecurringDue(); }catch(e){ return []; } }
 function autoRecCustomer(r){ var cs = State.customers || []; return (r.customerId && cs.find(function(c){ return c.id === r.customerId; })) || (function(){ var q = String(r.billToName || '').trim().toLowerCase(), m = cs.filter(function(c){ return String(c.name || '').trim().toLowerCase() === q; }); return m.length === 1 ? m[0] : null; })(); }
 /** Makes one invoice for each due monthly invoice, moves its next date on, and (onAccount) puts it on the customer's account.
  *  Only called after the owner taps Confirm. Nothing is sent. */
-function autoMakeRecurring(list, onAccount){
+function autoMakeRecurring(list, onAccount, by){
   var made = [];
   list.forEach(function(r){
     var c = autoRecCustomer(r), cid = c ? c.id : (r.customerId || null), credit = !!(onAccount && c);
@@ -96,11 +96,11 @@ function autoMakeRecurring(list, onAccount){
     commitInvoiceNumber(draft, 'invoice', cid);
     var nxt = r.nextDue; try{ nxt = btAdvance(r.nextDue || todayKey(), r.every || 'month'); }catch(e){}
     refs.recurring.doc(r.id).update({ nextDue:nxt, lastIssuedAt:new Date().toISOString(), lastNumber:draft.number });
-    try{ logAudit('create', 'invoice', draft.number, 'Monthly invoice ' + draft.number + ' for ' + draft.billToName + ', ' + fmtMoney(btItemsTotal(items)) + ' made by Blaze after Confirm'); }catch(e){}
+    try{ logAudit('create', 'invoice', draft.number, 'Monthly invoice ' + draft.number + ' for ' + draft.billToName + ', ' + fmtMoney(btItemsTotal(items)) + (by ? ' made by ' + by : ' made by Blaze after Confirm')); }catch(e){}
     var put = false;
     if(credit){
       var id = (typeof _invRecIds !== 'undefined' && _invRecIds['invoice|' + draft.number]) || null;
-      if(id) put = autoPutOnAccount({ id:id, number:draft.number, items:draft.items, dateStr:draft.dateStr, createdAt:new Date().toISOString(), billToName:draft.billToName }, c);
+      if(id) put = autoPutOnAccount({ id:id, number:draft.number, items:draft.items, dateStr:draft.dateStr, createdAt:new Date().toISOString(), billToName:draft.billToName }, c, by);
     }
     made.push({ number:draft.number, name:draft.billToName, total:btItemsTotal(items), onAccount:put, next:nxt, draft:draft, cid:cid });
   });
@@ -125,8 +125,8 @@ function autoRecordRepeat(items){
     var data = { category:e.category || 'Other', amount:amt, note:String(e.note || ''), paidFrom:e.paidFrom || 'Bank', ref:'', vat:0,
       repeat:'monthly', repeatDay:Number(e.repeatDay) || new Date(e.createdAt).getDate(), repeatOf:it.series, createdAt:new Date(now.getTime() + n).toISOString() };
     try{ if(data.paidFrom === 'Cash drawer' && State.till && State.till.current) data.tillId = State.till.current.id; }catch(x){}
-    refs.expenses.doc().set(data);
-    try{ logAudit('create', 'expense', null, 'Repeating expense recorded after Confirm: ' + fmtMoney(amt) + ' (' + data.category + ')'); }catch(x){}
+    (it.docId ? refs.expenses.doc(it.docId) : refs.expenses.doc()).set(data);
+    try{ logAudit('create', 'expense', null, 'Repeating expense recorded ' + (it.by ? 'by ' + it.by : 'after Confirm') + ': ' + fmtMoney(amt) + ' (' + data.category + ')'); }catch(x){}
     n++;
   });
   try{ syncNowSafe(); }catch(x){}
@@ -217,7 +217,7 @@ function autoInvNotOnAccount(){
   }).sort(function(a, b){ return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
 }
 /** Puts one invoice on the customer's account. Only called after the owner taps Confirm. */
-function autoPutOnAccount(inv, c){
+function autoPutOnAccount(inv, c, by){
   if(!inv || !c || inv.onAccountAt) return false;
   var t = autoInvTax(inv), amt = t.amount; if(!(amt > 0)) return false;
   var now = new Date().toISOString(), nb = autoM((Number(c.balance) || 0) + amt);
@@ -227,7 +227,7 @@ function autoPutOnAccount(inv, c){
   c.balance = nb;
   refs.invoices.doc(inv.id).update({ onAccountAt:now, onAccountCustomerId:c.id, onAccountAmount:amt });
   inv.onAccountAt = now;
-  try{ logAudit('create', 'credit', c.id, 'Invoice ' + (inv.number || '') + ' put on the account of ' + c.name + ', ' + fmtMoney(amt) + ' (after Confirm)'); }catch(x){}
+  try{ logAudit('create', 'credit', c.id, 'Invoice ' + (inv.number || '') + ' put on the account of ' + c.name + ', ' + fmtMoney(amt) + (by ? ' (by ' + by + ')' : ' (after Confirm)')); }catch(x){}
   try{ syncNowSafe(); }catch(x){}
   return true;
 }
@@ -366,6 +366,7 @@ function autoJobsList(){
   var s = State.settings || {}, on = agentOn();
   var reps = autoRepeatSeries().filter(function(x){ return x.head.repeat === 'monthly'; }).length;
   return [
+    [tr('Autopilot'), tr('The jobs you let Pesa finish without asking.'), typeof apAnyOn === 'function' && apAnyOn(), 'pilot'],
     [tr('Reorder draft'), tr('Every day: works out what to restock from the last 30 days of sales.'), on, 'reorder'],
     [tr('Risk watch'), tr('Every day: till shortages, many removals, alcohol or tobacco priced wrongly.'), on, 'risk'],
     [tr('Low stock alerts'), tr('After each sale: tells you when a product reaches its low level.'), true, 'reorder'],
@@ -382,7 +383,7 @@ function autoJobsList(){
 function autoOpenListSheet(){
   var L = autoJobsList();
   var html = '<div class="sheet-head"><h2>' + tr('What Pesa does by itself') + '</h2></div>' +
-    '<div class="banner" style="display:block;">' + tr('These run while Pesa is open on a phone where the owner or a manager is signed in.') + ' ' + (agentOn() ? '' : tr('The Pesa AI Assistant is switched off, so the daily jobs are paused.')) + ' ' + tr('Anything that records money, changes what a customer owes or sends a message still waits for your Confirm.') + '</div>' +
+    '<div class="banner" style="display:block;">' + tr('These run while Pesa is open on a phone where the owner or a manager is signed in.') + ' ' + (agentOn() ? '' : tr('The Pesa AI Assistant is switched off, so the daily jobs are paused.')) + ' ' + tr('Anything that records money or changes what a customer owes waits for your Confirm, unless you switched it on in Autopilot. Messages always wait for you.') + '</div>' +
     '<div class="rowlist">' + L.map(function(x, i){
       return '<div class="row"><div class="main"><div class="title">' + esc(x[0]) + ' \u00b7 ' + esc(tr(x[2] ? 'On' : 'Off')) + '</div><div class="sub">' + esc(x[1]) + '</div></div>' + (x[3] ? '<div class="trail"><button class="btn btn-ghost" data-aulst="' + i + '" type="button">' + tr('Open') + '</button></div>' : '') + '</div>';
     }).join('') + '</div><div class="actions"><button class="btn btn-ghost btn-block" id="auLsX" type="button">' + tr('Close') + '</button></div>';
@@ -504,7 +505,7 @@ function autoParse(raw){
         try{ logAudit('create', 'supplierInvoice', null, 'Monthly supplier bill set up for ' + su.name + ', ' + fmtMoney(amt) + ' after Confirm'); }catch(e){} return tr('Recorded. It comes back every month on this day.'); } };
   }
   if(/^(?:(?:blaze|pesa)[\s,]+)?(?:what (?:does pesa|do you|can you|does blaze) do (?:automatically|by (?:it|your)self|on (?:its|your) own)|(?:show |open |list )?(?:me )?(?:the |my |all )?automations?|automatic jobs|what is automated|what runs by itself)$/.test(q)){
-    return { text:tr('This is what Pesa does by itself. Anything that records money or sends a message still waits for your Confirm.'), lines:autoJobsList().map(function(x){ return x[0] + ' (' + tr(x[2] ? 'on' : 'off') + '): ' + x[1]; }), confirmLabel:'Open the list', confirm:function(){ setTimeout(autoOpenListSheet, 300); return tr('Opening the list.'); } };
+    return { text:tr('This is what Pesa does by itself. Anything that records money waits for your Confirm, unless you switched it on in Autopilot. Messages always wait for you.'), lines:autoJobsList().map(function(x){ return x[0] + ' (' + tr(x[2] ? 'on' : 'off') + '): ' + x[1]; }), confirmLabel:'Open the list', confirm:function(){ setTimeout(autoOpenListSheet, 300); return tr('Opening the list.'); } };
   }
   if(/^(?:please\s+)?(?:(?:record|add|do|enter|book|capture|pay)\s+(?:the\s+|my\s+|all\s+|this month'?s\s+)?(?:due\s+|repeating\s+|recurring\s+|monthly\s+|regular\s+)+expenses?|(?:repeating|recurring|monthly) expenses?(?: due)?|which (?:repeating |recurring |monthly )?expenses are due)$/.test(q)){
     if(!staff) return { text:tr('Only the owner or a manager can record expenses.') };
