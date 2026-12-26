@@ -610,7 +610,7 @@ var Persist = (function(){
 /* ============================== store (db capability, with local fallback) ============================== */
 /* Record ids are used inside the page, so an id that could carry a script is never stored, wherever it comes from. */
 function safeId(id){ return typeof id === 'string' && id.length > 0 && id.length < 400 && !/[<>"`\u0000-\u001f]/.test(id) && id !== '__proto__' && id !== 'constructor'; }
-var CLEAN_NUM = /(price|cost|qty|quantity|total|amount|balance|stock|points|rate|pct|percent|count|vat|tendered|paid|limit|float|hours|days)$/i, CLEAN_REF = /(^id|Id|Ids|At|Date|Day|Month|Key|Color|Colour|Status|Type|Role|Code|No|Number)$|^(status|type|role|kind|color|date|day|month|barcode|code|number)$/;
+var CLEAN_NUM = /(price|cost|qty|quantity|total|amount|balance|stock|points|rate|pct|percent|count|vat|tendered|paid|limit|float|hours|days)$/i, CLEAN_REF = /(^id|Id|Ids|At|Date|Day|Month|Key|Color|Colour|Status|Type|Role|Code|No|Number)$|^(status|type|role|kind|color|date|day|month|barcode|code|number|unit|walletProvider|platform|provider)$/;
 /** Records that come from a file or another device: ids, dates, codes and amounts cannot carry page code. Names and notes stay exactly as typed. */
 function cleanRecord(v, key, depth){
   depth = depth || 0; if(depth > 12) return null;
@@ -8894,7 +8894,7 @@ function renderSell(){
     html += tickBarHtml() + '<div class="grid">' + list.slice(0, sellLimit).map(function(p){
       var low = (p.stockQty!=null) && p.stockQty <= (p.lowStock!=null?p.lowStock:State.settings.lowStockDefault);
       var out = (p.stockQty!=null) && p.stockQty <= 0;
-      var badge = p.stockQty==null ? '' : '<div class="stockbadge '+(out?'out':(low?'low':''))+'">'+ (out?'Out':(p.stockQty+' '+(p.unit||'left'))) +'</div>';
+      var badge = p.stockQty==null ? '' : '<div class="stockbadge '+(out?'out':(low?'low':''))+'">'+ (out?'Out':(p.stockQty+' '+esc(p.unit||'left'))) +'</div>';
       return '<button class="pcard" data-add="'+p.id+'" '+(out?'disabled style="opacity:.5"':'')+'>' +
         (out ? '' : tickHtml(p.id)) + badge + (pesaClassic() ? '' : posPic(p.name, p)) +
         '<div class="pname">'+esc(p.name)+'</div>' +
@@ -10381,7 +10381,7 @@ function renderStock(){
       '</div>' +
       '<div class="trail">' +
         '<div class="amt num">'+fmtMoney(p.sellPrice)+'</div>' +
-        '<div class="note">'+(out?'<span class="chip low">Out of stock</span>':(low?'<span class="chip low">'+p.stockQty+' '+(p.unit||'left')+'</span>':(p.stockQty+' '+(p.unit||'in stock'))))+'</div>' +
+        '<div class="note">'+(out?'<span class="chip low">Out of stock</span>':(low?'<span class="chip low">'+p.stockQty+' '+esc(p.unit||'left')+'</span>':(p.stockQty+' '+esc(p.unit||'in stock'))))+'</div>' +
       '</div>' +
     '</div>';
   }
@@ -15604,7 +15604,7 @@ function renderDashboard(){
       html += '<div class="att-row" data-goto-product="'+p.id+'">' +
         '<div class="att-dot'+(out?'':' warn')+'"></div>' +
         '<div class="att-main"><div class="att-title">'+esc(p.name)+'</div><div class="att-sub">'+(out?'Out of stock':'Running low')+'</div></div>' +
-        '<div class="att-val">'+p.stockQty+' '+(p.unit||'left')+'</div>' +
+        '<div class="att-val">'+p.stockQty+' '+esc(p.unit||'left')+'</div>' +
       '</div>';
     });
     debtors.slice(0,3).forEach(function(c){
@@ -15635,7 +15635,7 @@ function renderDashboard(){
     html += '<div class="card pad" style="color:var(--text-muted);font-size:13px;">No sales recorded yet.</div>';
   } else {
     html += '<div class="rowlist">' + State.sales.slice(0,5).map(function(s){
-      var pmLabel = saleIsSplit(s)?tr('Split payment'):s.paymentMethod==='cash'?tr('Cash'):(s.paymentMethod==='card'?tr('Card'):(s.paymentMethod==='wallet'?(s.walletProvider||tr('Mobile wallet')):(s.paymentMethod==='voucher'?tr('Voucher')+(s.voucher?' · '+s.voucher.platform:''):tr('Credit'))));
+      var pmLabel = saleIsSplit(s)?tr('Split payment'):s.paymentMethod==='cash'?tr('Cash'):(s.paymentMethod==='card'?tr('Card'):(s.paymentMethod==='wallet'?esc(s.walletProvider||tr('Mobile wallet')):(s.paymentMethod==='voucher'?tr('Voucher')+(s.voucher?' · '+esc(s.voucher.platform||''):''):tr('Credit'))));
       var itemCount = (s.items||[]).reduce(function(a,i){return a+i.qty;},0);
       return '<div class="row" style="cursor:default;">' +
         '<div class="avatar">'+ICONS.cart.replace(/width="26" height="26"/,'width="16" height="16"')+'</div>' +
@@ -22458,7 +22458,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.556';
+var APP_VERSION = '2026.10.557';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22801,6 +22801,15 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.557', items:[
+    'Devices that work at the same time or offline no longer undo each other. Stock, customer balances and points add up from every device, and two people can change different things on the same product',
+    'Pesa works in one window at a time. A second window waits and offers Use Pesa here, so an old copy can never save over a new sale',
+    'With encrypted sync, records and deletions that were not locked with your sync code are refused',
+    'Backups now include your company registration, staff accounts and activity log. Passwords and PINs are never in the file, so staff get a new one after a restore. Pesa saves a safety copy before every restore',
+    'Exporting, sharing, downloading or restoring a backup asks for your password, and a harmful file can no longer run anything in Pesa',
+    'Pesa signs you out after 30 minutes without use, unless you chose another time or Off in Security check',
+    'Accounting files for Excel no longer run formulas typed into a record, and the integrity report finds refunds that are too big and stock below zero'
+  ]},
   { v:'2026.10.556', items:[
     'Price and margin advice now takes VAT into account. If you are registered for VAT, margins are worked out on what you keep after VAT, and suggested prices include VAT, so a 25% target really earns 25%.',
     'The warnings for products sold below cost and for thin margins, the check at the till, Blaze\u2019s price suggestions and the import cost calculator follow the same rule. Shops without VAT see no change, and no price is changed until you confirm it.'
