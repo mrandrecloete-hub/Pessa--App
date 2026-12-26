@@ -158,8 +158,8 @@ function fyBoxHtml(){
 function fyFill(ov, first){
   var sel = ov.querySelector('[data-fysel]'), help = ov.querySelector('[data-fyhelp]'), list = fyList(first), was = +sel.value;
   sel.disabled = !list.length;
-  sel.innerHTML = list.length ? list.map(function(f){ return '<option value="' + f.y + '"' + (f.y === was ? ' selected' : '') + '>' + f.y + ' (' + esc(fsSpan(f.from, f.end)) + ')</option>'; }).join('') : '<option value="">' + tr('Choose the end month first') + '</option>';
-  function say(){ var f = fyChosen(ov); help.textContent = !f ? tr('Choose the month your financial year ends in. You do this once. If you are not sure, ask your accountant.') : f.open ? tr('This financial year is still running, so the figures go up to today.') : tr('The whole financial year.'); }
+  sel.innerHTML = list.length ? list.map(function(f){ return '<option value="' + f.y + '"' + (f.y === was ? ' selected' : '') + '>' + f.y + '</option>'; }).join('') : '<option value="">' + tr('Choose the end month first') + '</option>';
+  function say(){ var f = fyChosen(ov); help.textContent = !f ? tr('Choose the month your financial year ends in. You do this once. If you are not sure, ask your accountant.') : fsSpan(f.from, f.end) + '. ' + (f.open ? tr('This financial year is still running, so the figures go up to today.') : tr('The whole financial year.')); }
   say(); sel.onchange = say;
 }
 function fyChosen(ov){ var y = +ov.querySelector('[data-fysel]').value, m = fyMonth(); return y && m ? fyRange(y, m) : null; }
