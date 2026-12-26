@@ -140,12 +140,12 @@ function pchRiseHtml(months){
 /* every graph together; cats and range come from the page that shows them */
 function pchAllHtml(cats, range, key){
   pchStyle(); PCH_K = key || 'r:';
-  var Q = pchQuarters(), year = String(Q.year), months = pchMonths(12);
+  var Q = pchQuarters(), months = pchMonths(12), year = String(Q.year) + (months.some(function(m){ return m.f.vat; }) ? ' · ' + tr('VAT left out') : '');
   return '<div class="pchart-all">' + pchCard('Sales and net profit by quarter', year, pchTrendSvg(Q)) +
     pchCard('Quarterly growth', tr('Sales against the quarter before'), pchGrowthSvg(Q)) +
     pchCard('Expenses breakdown', range, pchPieHtml(cats)) +
     pchCard('Sales by payment method', tr('Last 12 months'), pchAreaHtml(months)) +
-    pchCard('Sales growth', tr('Last 6 months'), pchRiseHtml(months.slice(-6))) +
+    pchCard('Sales growth', tr('Last 6 months') + (year.length > 4 ? ' · ' + tr('VAT left out') : ''), pchRiseHtml(months.slice(-6))) +
     pchCard('Year at a glance', year, pchTableHtml(Q)) + '</div>';
 }
 function pchReportsHtml(){

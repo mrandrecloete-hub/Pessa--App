@@ -105,7 +105,7 @@ function sdLabour(days){
     if(p && p.rate > 0){ if(p.type === 'hourly') r.wage += p.rate * ms / 3600000; else if(p.type === 'daily' && !r['d' + l.userId]){ r['d' + l.userId] = 1; r.wage += p.rate; } }
   });
   rows.forEach(function(r){
-    r.sales = dpFinSummary(r.day, r.day).revenue;
+    r.sales = dpFinSummary(r.day, r.day).takings;
     payStaff().forEach(function(u){ var p = rate[u.id]; if(p.type === 'monthly' && p.rate > 0 && u.role !== 'owner') r.wage += p.rate * 12 / 365; });
     r.hours = Math.round(r.ms / 360000) / 10; r.wage = dpNum(r.wage); r.perHour = r.hours ? dpNum(r.sales / r.hours) : null; r.staff = Object.keys(r.people).length;
   });
@@ -387,7 +387,7 @@ function sdTrendHtml(T, cashHtml){
     return '<div class="sd-row"><span>' + tr(lbl) + '</span><span class="w"><b class="num">' + fmtMoney(a) + '</b> · <span class="' + cls + '">' + sdVs(p, b, fmtMoney) + '</span></span></div>';
   };
   return '<div class="section-title">' + tr('Money trends') + '</div><div class="tillcard"><div class="sd-sub" style="margin:0 0 4px;">' + esc(tr('This month so far, against the same days of last month') + ' (' + T.pfrom.slice(8) + ' ' + tr('to') + ' ' + T.pto.slice(8) + ' ' + new Date(T.pfrom + 'T12:00:00').toLocaleDateString(uiLocale(), { month:'long' }) + ')') + '</div>' +
-    line('Sales', T.cur.revenue, T.prev.revenue, true) + line('Gross profit', T.cur.gross, T.prev.gross, true) + line('Expenses', T.cur.expenses, T.prev.expenses, false) + line('Net profit', T.cur.net, T.prev.net, true) +
+    line(T.cur.vat || T.prev.vat ? 'Sales, excluding VAT' : 'Sales', T.cur.revenue, T.prev.revenue, true) + line('Gross profit', T.cur.gross, T.prev.gross, true) + line('Running costs', T.cur.expenses, T.prev.expenses, false) + line('Net profit', T.cur.net, T.prev.net, true) +
     '<div id="sdCash">' + (cashHtml || '') + '</div></div>';
 }
 /* cash on hand from the books (cash, bank and wallet accounts) against what is owed; filled in once the books are read */
@@ -544,8 +544,7 @@ function sdFxSeries(from, to){
   var n = btDiffDays(from, to) + 1, monthly = n > 62, keys = [], at = {}, d = from, i = 0;
   var kf = function(k){ return monthly ? k.slice(0, 7) : k; };
   while(d <= to && i < 800){ var k = kf(d); if(!at.hasOwnProperty(k)){ at[k] = keys.length; keys.push({ rev:0, cost:0, exp:0 }); } d = btAddDays(d, 1); i++; }
-  btSalesBetween(from, to).forEach(function(s){ var j = at[kf(todayKey(new Date(s.createdAt)))]; if(j != null){ keys[j].rev += Number(s.total) || 0; keys[j].cost += Number(s.cost) || 0; } });
-  btExpensesBetween(from, to).forEach(function(e){ var j = at[kf(todayKey(new Date(e.createdAt)))]; if(j != null) keys[j].exp += Number(e.amount) || 0; });
+  dpPlEntries(from, to).forEach(function(x){ var j = at[kf(x.k)]; if(j != null){ keys[j].rev += x.r.rev / 100; keys[j].cost += (x.r.cogs + x.r.waste) / 100; keys[j].exp += x.r.run / 100; } });
   return keys;
 }
 function sdFxSpark(vals, id){
@@ -590,10 +589,10 @@ function sdFxKpisHtml(f, fp, ser){
   var mch = mp == null ? '<span class="ch flat">' + esc(tr('none before')) + '</span>' : mp === 0 ? '<span class="ch flat">→ 0 ' + tr('points') + '</span>' : '<span class="ch ' + (mp > 0 ? 'up' : 'down') + '">' + (mp > 0 ? '↑ +' : '↓ ') + mp + ' ' + tr('points') + '</span>';
   var marginSer = col(function(x){ return x.rev ? (x.rev - x.cost - x.exp) * 100 / x.rev : 0; });
   return '<div class="fx-kpis">' +
-    k('fx-g', 'bag', 'Sales', fmtMoney(f.revenue), sdFxChange(f.revenue, fp.revenue, true), sdFxSpark(col(function(x){ return x.rev; }), 1), 'rev', f.revenue) +
+    k('fx-g', 'bag', f.vat || fp.vat ? 'Sales, excluding VAT' : 'Sales', fmtMoney(f.revenue), sdFxChange(f.revenue, fp.revenue, true), sdFxSpark(col(function(x){ return x.rev; }), 1), 'rev', f.revenue) +
     k('fx-b', 'tag', 'Cost of sales', fmtMoney(f.cost), sdFxChange(f.cost, fp.cost, false), sdFxSpark(col(function(x){ return x.cost; }), 2), 'cost', f.cost) +
     k('fx-y', 'trend', 'Gross profit', fmtMoney(f.gross), sdFxChange(f.gross, fp.gross, true), sdFxSpark(col(function(x){ return x.rev - x.cost; }), 3), 'gross', f.gross) +
-    k('fx-r', 'wallet', 'Expenses', fmtMoney(f.expenses), sdFxChange(f.expenses, fp.expenses, false), sdFxSpark(col(function(x){ return x.exp; }), 4), 'exp', f.expenses) +
+    k('fx-r', 'wallet', 'Running costs', fmtMoney(f.expenses), sdFxChange(f.expenses, fp.expenses, false), sdFxSpark(col(function(x){ return x.exp; }), 4), 'exp', f.expenses) +
     k('fx-g', 'moneybag', 'Net profit', fmtMoney(f.net), sdFxChange(f.net, fp.net, true), sdFxSpark(col(function(x){ return x.rev - x.cost - x.exp; }), 5), 'net', f.net) +
     '<div class="fx-k fx-b">' + sdFxSpark(marginSer, 6) + '<div class="top"><div class="fx-ring" data-lcc="f:margin" data-v="' + m + '" style="background:conic-gradient(#3BF0B0 ' + m + '%,rgba(255,255,255,.18) 0);"></div><div><div class="lb">' + tr('Margin') + '</div><div class="v num" data-lcn="f:k:margin" data-v="' + (Number(f.margin) || 0) + '" data-f="p1">' + f.margin + '%</div>' + mch + '</div></div></div>' +
     '</div>';
@@ -1001,7 +1000,7 @@ function sdFinAgentAct(text, q){
     else if(lbl === 'last month'){ from = dpAddMonths(t, -1); to = dpMonthEnd(from); }
     else if(lbl === 'this year') from = t.slice(0, 4) + '-01-01';
     var f = dpFinSummary(from, to);
-    var lines = [tr('Sales') + ': ' + fmtMoney(f.revenue), tr('Cost of what you sold') + ': ' + fmtMoney(f.cost), tr('Gross profit') + ': ' + fmtMoney(f.gross), tr('Expenses') + ': ' + fmtMoney(f.expenses), (f.net < 0 ? tr('Loss') : tr('Net profit')) + ': ' + fmtMoney(Math.abs(f.net))];
+    var lines = [tr(f.vat ? 'Sales, excluding VAT' : 'Sales') + ': ' + fmtMoney(f.revenue), tr(f.wastage ? 'Cost of sales' : 'Cost of what you sold') + ': ' + fmtMoney(f.cost), tr('Gross profit') + ': ' + fmtMoney(f.gross), tr('Running costs') + ': ' + fmtMoney(f.expenses), (f.net < 0 ? tr('Loss') : tr('Net profit')) + ': ' + fmtMoney(Math.abs(f.net))];
     if(lbl === 'this month'){ var T = sdTrend(); lines.push(tr('Same days last month') + ': ' + (T.prev.net < 0 ? tr('a loss of') + ' ' + fmtMoney(-T.prev.net) : fmtMoney(T.prev.net)) + (sdPct(T.cur.net, T.prev.net) != null ? ' (' + (sdPct(T.cur.net, T.prev.net) > 0 ? '+' : '') + sdPct(T.cur.net, T.prev.net) + '%)' : '')); }
     lines.push(tr('From the sales and expenses recorded in Pesa. Not audited, and tax is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.'));
     return { agent:a, page:'dept-fin', text:a.name + ': ' + (f.net < 0 ? tr('a loss of') : tr('a profit of')) + ' ' + fmtMoney(Math.abs(f.net)) + ' ' + tr(lbl) + '.', lines:lines };

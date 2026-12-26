@@ -217,7 +217,7 @@ var AX_CONCEPTS = [
     'Keep every slip and invoice for the years the law asks. Pesa keeps your sales and expense records and the filed months.',
     AX_TAX_NOTE, 'Your accountant can use the Accounting page reports.' ]; } }
 ];
-function axMineMargin(){ var p = axPeriod('this month'), f = dpFinSummary(p.from, p.to); if(!f.revenue) return []; return ['Your figures this month so far: sales ' + axM(f.revenue) + ', gross profit ' + axM(f.gross) + ' (' + axPct(f.gross, f.revenue) + '%), net ' + (f.net < 0 ? 'loss ' + axM(-f.net) : 'profit ' + axM(f.net)) + ' (' + axPct(f.net, f.revenue) + '%).']; }
+function axMineMargin(){ var p = axPeriod('this month'), f = dpFinSummary(p.from, p.to); if(!f.revenue) return []; return ['Your figures this month so far: sales ' + (f.vat ? 'without VAT ' : '') + axM(f.revenue) + ', gross profit ' + axM(f.gross) + ' (' + axPct(f.gross, f.revenue) + '%), net ' + (f.net < 0 ? 'loss ' + axM(-f.net) : 'profit ' + axM(f.net)) + ' (' + axPct(f.net, f.revenue) + '%).']; }
 function axMineVat(){ var reg = false; try{ reg = isVatVendor(); }catch(e){} return [reg ? 'Pesa has you set as VAT registered, at ' + axRate() + '%. Ask me: my VAT this period.' : 'Pesa has you set as not VAT registered. If you are registered, set it in Settings, Tax.']; }
 function axConcept(q){
   if(!AX_ASK.test(q) && !/\bvs\.?\b|\bversus\b/.test(q)) return null;
@@ -335,8 +335,8 @@ function axCash(q){
 function axMarginMine(q){
   var a = axAgent(), p = axPeriod(q), f = dpFinSummary(p.from, p.to);
   if(!f.revenue) return axOut(a, 'there are no sales ' + tr(p.label) + ' yet, so there is no margin to show.', []);
-  var lines = ['Sales ' + axM(f.revenue) + ', cost of what you sold ' + axM(f.cost) + '.', 'Gross profit ' + axM(f.gross) + ': a gross margin of ' + axPct(f.gross, f.revenue) + '% and a markup on cost of ' + axPct(f.gross, f.cost) + '%.',
-    'After expenses of ' + axM(f.expenses) + ': ' + (f.net < 0 ? 'a loss of ' + axM(-f.net) : 'net profit ' + axM(f.net)) + ', a net margin of ' + axPct(f.net, f.revenue) + '%.',
+  var lines = ['Sales ' + (f.vat ? 'without VAT ' : '') + axM(f.revenue) + ', cost of what you sold ' + (f.wastage ? 'or wasted ' : '') + axM(f.cost) + '.', 'Gross profit ' + axM(f.gross) + ': a gross margin of ' + axPct(f.gross, f.revenue) + '% and a markup on cost of ' + axPct(f.gross, f.cost) + '%.',
+    'After running costs of ' + axM(f.expenses) + ': ' + (f.net < 0 ? 'a loss of ' + axM(-f.net) : 'net profit ' + axM(f.net)) + ', a net margin of ' + axPct(f.net, f.revenue) + '%.',
     'Every 1% more gross margin on these sales adds ' + axM(f.revenue / 100) + ' profit.'];
   return axOut(a, 'your gross margin ' + tr(p.label) + ' is ' + axPct(f.gross, f.revenue) + '% and your net margin ' + axPct(f.net, f.revenue) + '%.', lines);
 }
@@ -345,15 +345,16 @@ function axExpenses(q){
   if(!cats.length) return axOut(a, 'no expenses are recorded ' + tr(p.label) + '.', []);
   var lines = cats.slice(0, 6).map(function(c){ return c[0] + ': ' + axM(c[1]) + (f.revenue ? ' (' + axPct(c[1], f.revenue) + '% of sales)' : ''); });
   lines.push('Watch the costs that grow faster than your sales. Ask me: compare this month with last month.');
-  return axOut(a, 'your biggest cost ' + tr(p.label) + ' is ' + cats[0][0] + ', ' + axM(cats[0][1]) + ', of ' + axM(f.expenses) + ' in expenses.', lines);
+  return axOut(a, 'your biggest cost ' + tr(p.label) + ' is ' + cats[0][0] + ', ' + axM(cats[0][1]) + ', of ' + axM(f.spent) + ' in expenses.', lines);
 }
 function axBreakEvenMine(){
   var a = axAgent(), t = todayKey(), lm = dpAddMonths(t, -1), f0 = dpFinSummary(lm, dpMonthEnd(lm)), f30 = dpFinSummary(btAddDays(t, -29), t);
-  var fixed = (f0.expenses || 0) - ((f0.cats && f0.cats['Stock purchase']) || 0), src = 'last month';
-  if(!(fixed > 0)){ fixed = (f30.expenses || 0) - ((f30.cats && f30.cats['Stock purchase']) || 0); src = 'the last 30 days'; }
+  var fixed = f0.expenses || 0, src = 'last month';
+  if(!(fixed > 0)){ fixed = f30.expenses || 0; src = 'the last 30 days'; }
   var g = f30.revenue ? f30.gross / f30.revenue : (f0.revenue ? f0.gross / f0.revenue : 0);
   if(!(fixed > 0) || !(g > 0)) return axOut(a, 'I need some expenses and sales with cost prices to work out your break even.', ['Or give me the numbers: break even fixed costs 20000 margin 25%.']);
   var be = fixed / g, lines = ['Running costs ' + src + ' (stock purchases left out): ' + axM(fixed) + '.', 'Gross margin over the last 30 days: ' + Math.round(g * 1000) / 10 + '%.', 'Break even = ' + axM(fixed) + ' ÷ ' + Math.round(g * 1000) / 10 + '% = ' + axM(be) + ' a month, about ' + axM(be / 30) + ' a day.'];
+  if(f30.vat || f0.vat) lines.push('These sales figures leave VAT out.');
   if(f0.revenue) lines.push('Your sales last month: ' + axM(f0.revenue) + (f0.revenue >= be ? ', above break even by ' + axM(f0.revenue - be) + '.' : ', below break even by ' + axM(be - f0.revenue) + '.'));
   return axOut(a, 'you need about ' + axM(be) + ' in sales a month to break even.', lines);
 }
@@ -376,7 +377,7 @@ function axMonthEnd(){
 function axHealth(){
   var a = axAgent(), t = todayKey(), f = dpFinSummary(btAddDays(t, -29), t), c = dpCashFlow(btAddDays(t, -29), t), lines = [], tips = [];
   if(!f.revenue) return axOut(a, 'there are no sales in the last 30 days, so there is nothing to check yet.', []);
-  lines.push('Sales ' + axM(f.revenue) + ', gross margin ' + axPct(f.gross, f.revenue) + '%, ' + (f.net < 0 ? 'a loss of ' + axM(-f.net) : 'net profit ' + axM(f.net) + ' (' + axPct(f.net, f.revenue) + '%)') + '.');
+  lines.push('Sales ' + (f.vat ? 'without VAT ' : '') + axM(f.revenue) + ', gross margin ' + axPct(f.gross, f.revenue) + '%, ' + (f.net < 0 ? 'a loss of ' + axM(-f.net) : 'net profit ' + axM(f.net) + ' (' + axPct(f.net, f.revenue) + '%)') + '.');
   lines.push('Cash: in ' + axM(c.inn) + ', out ' + axM(c.out) + '.');
   if(f.receivables > 0){ var cr = f.by && f.by.credit || 0; lines.push('Customers owe ' + axM(f.receivables) + (cr ? ', about ' + Math.round(f.receivables / cr * 30) + ' debtors days' : '') + '.'); if(cr && f.receivables / cr * 30 > 30) tips.push('Collect from customers sooner: your money is waiting more than a month.'); }
   if(f.payables > 0) lines.push('You owe suppliers ' + axM(f.payables) + '.');

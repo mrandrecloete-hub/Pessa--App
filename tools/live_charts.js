@@ -241,9 +241,9 @@ function lcDashWire(c){
 function lcFinSheet(){ var s = document.querySelector('.overlay .sheet.fx-dash'); return s && s.isConnected ? s : null; }
 function lcFinParts(){
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), fp = sdFxPrev(p), prev = dpFinSummary(fp.from, fp.to);
-  return { k:sdFxKpisHtml(f, prev, sdFxSeries(p.from, p.to)), m:sdFxMoneyHtml(f), a:sdFxActInner(DP.act || 7) };
+  return { k:sdFxKpisHtml(f, prev, sdFxSeries(p.from, p.to)), n:dpPlNoteHtml(f), m:sdFxMoneyHtml(f), a:sdFxActInner(DP.act || 7) };
 }
-function lcFinRefs(){ return [State.sales, State.expenses, State.customers, State.supplierInvoices, State.supplierPayments]; }
+function lcFinRefs(){ return [State.sales, State.expenses, State.customers, State.supplierInvoices, State.supplierPayments, State.wastage, State.invoices, State.payRuns]; }
 function lcFinOpened(){
   var sh = lcFinSheet(); if(!sh) return;
   if(Date.now() - LC.fxAt > 4000) lcForget('f:');   // a fresh visit grows in; a change of period counts from the last figures
@@ -261,6 +261,7 @@ function lcFinLive(){
   if(sig === sh._lcSig) return;
   sh._lcSig = sig; LC.fxAt = Date.now();
   var k = sh.querySelector('.fx-kpis'); if(k) k.outerHTML = P.k;
+  var pn = sh.querySelector('.fx-pnote'); if(pn) pn.outerHTML = P.n;
   var cf = sh.querySelector('#fdCashFlow'), card = cf && cf.closest('.fx-card');
   if(card){ card.outerHTML = P.m; var nb = sh.querySelector('#fdCashFlow'); if(nb) nb.addEventListener('click', function(){ closeModal(); openCashFlowSheet(); }); }
   var a = sh.querySelector('#fxAct'); if(a) a.innerHTML = P.a;

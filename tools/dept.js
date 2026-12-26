@@ -74,15 +74,58 @@ function dpPeriod(){
   return { from:from, to:to };
 }
 function dpSalePart(s, m){ return salePayParts(s).filter(function(q){ return q.method === m; }).reduce(function(a, q){ return a + q.amount; }, 0); }
+/* 2026.10.552: profit on the Finance dashboard follows the same rules as Profit and Loss. Every sale, expense and wasted item goes through the
+   journal the books make for it, so VAT, stock purchases, PAYE paid over and wasted stock are treated the same way in both places. Cents. */
+var DP_PL = { sig:[], of:null };
+function dpPlOf(rec, make){
+  var sig = [State.products, State.settings.taxConfig, State.settings.vatRate, State.company];   // a sale without its own tax record depends on these
+  if(!DP_PL.of || sig.some(function(x, i){ return x !== DP_PL.sig[i]; })) DP_PL = { sig:sig, of:new WeakMap() };
+  var r = DP_PL.of.get(rec); if(r) return r;
+  r = { total:0, rev:0, vat:0, cogs:0, waste:0, run:0 };
+  var j = make(); if(j) j.lines.forEach(function(l){
+    var cr = l.cr - l.dr, c = l.account;
+    if(c === '4000' || c === '4010' || c === '4020' || c === '4030') r.rev += cr; else if(c === '2150') r.vat += cr;
+    else if(c === '5000') r.cogs -= cr; else if(c === '5050') r.waste -= cr; else if(ACCT_BY[c] && ACCT_BY[c].group === 'OPEX') r.run -= cr;
+  });
+  r.total = r.rev + r.vat; DP_PL.of.set(rec, r); return r;
+}
+/* one entry for each record that changes profit between two days: { k:day, r:its amounts } */
+function dpPlEntries(from, to){
+  var ctx = { dateKey:acctDK }, out = [], byId = null, byName = {}, inR = function(k){ return k >= from && k <= to; };
+  var cat = function(it){
+    if(!byId){ byId = {}; (State.products || []).forEach(function(p){ if(p.isMock) return; byId[p.id] = p; byName[String(p.name || '').trim().toLowerCase()] = p; }); }
+    var p = (it.productId && byId[it.productId]) || byName[String(it.name || '').trim().toLowerCase()]; return (p && p.taxCategory) || 'STANDARD';
+  };
+  btSalesBetween(from, to).forEach(function(s){ out.push({ k:acctDK(s.createdAt), r:dpPlOf(s, function(){
+    return acctSaleJournal(Object.assign({}, s, { items:(s.items || []).map(function(it){ return Object.assign({}, it, { taxCategory:it.taxCategory || cat(it) }); }) }), ctx); }) }); });
+  btExpensesBetween(from, to).forEach(function(e){ out.push({ k:acctDK(e.createdAt), r:dpPlOf(e, function(){ return acctExpenseJournal(e, ctx); }) }); });
+  (State.wastage || []).forEach(function(w){ var k = acctDK(w.createdAt); if(k && inR(k)) out.push({ k:k, r:dpPlOf(w, function(){ var p = (State.products || []).find(function(x){ return x.id === w.productId; }); return acctWasteJournal(w, p ? Number(p.costPrice) || 0 : 0, ctx); }) }); });
+  // invoices put on a customer's account are sales too; the invoice keeps the day it was put there
+  (State.invoices || []).forEach(function(i){ var k = i && i.onAccountAt ? acctDK(i.onAccountAt) : ''; if(!k || !inR(k)) return; out.push({ k:k, inv:true, r:dpPlOf(i, function(){ var t = autoInvTax(i); return acctInvAccountJournal({ id:i.id, amount:i.onAccountAmount || t.amount, tax:t.tax, createdAt:i.onAccountAt }, ctx); }) }); });
+  (State.payRuns || []).forEach(function(r){ if(!r || r.status !== 'paid' || r.booksDed !== true) return; var j = acctPayDedJournal(r, ctx); if(j && inR(j.date)) out.push({ k:j.date, r:dpPlOf(r, function(){ return j; }) }); });
+  return out;
+}
+/* the line under the tiles that says how profit is worked out */
+function dpPlNoteHtml(f){
+  var stock = Number(f.cats['Stock purchase']) || 0, t = [];
+  if(f.vat) t.push(tr('Sales with VAT') + ': ' + fmtMoney(f.takings) + '. ' + tr('VAT in it, which is not your money') + ': ' + fmtMoney(f.vat) + '.');
+  if(stock) t.push(tr('Stock you bought') + ': ' + fmtMoney(stock) + '. ' + tr('It counts as a cost when it is sold, not when it is bought.'));
+  if(f.wastage) t.push(tr('Cost of sales includes stock lost or wasted') + ': ' + fmtMoney(f.wastage) + '.');
+  t.push(tr('Profit is worked out the same way as in Profit and Loss.'));
+  return '<div class="fx-pnote" style="font-size:12px;line-height:1.5;margin:0 2px 12px;opacity:.9;">' + esc(t.join(' ')) + '</div>';
+}
 function dpFinSummary(from, to){
-  var sales = btSalesBetween(from, to), exps = btExpensesBetween(from, to), rev = 0, cost = 0, by = { cash:0, card:0, wallet:0, credit:0 };
-  sales.forEach(function(s){ rev += Number(s.total) || 0; cost += Number(s.cost) || 0; salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'cash'] += q.amount; }); });
+  var sales = btSalesBetween(from, to), exps = btExpensesBetween(from, to), by = { cash:0, card:0, wallet:0, credit:0 }, c = { total:0, rev:0, vat:0, cogs:0, waste:0, run:0 };
+  sales.forEach(function(s){ salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'cash'] += q.amount; }); });
+  dpPlEntries(from, to).forEach(function(x){ for(var k in c) c[k] += x.r[k]; if(x.inv) by.credit += x.r.total / 100; });
+  var rev = c.rev / 100, cost = (c.cogs + c.waste) / 100, run = c.run / 100, net = (c.rev - c.cogs - c.waste - c.run) / 100;
   var expTotal = exps.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0), cats = {}, wages = 0;
   exps.forEach(function(e){ var c = e.category || 'Other'; cats[c] = (cats[c] || 0) + (Number(e.amount) || 0); if(c === 'Wages') wages += Number(e.amount) || 0; });
   var recv = (State.customers || []).reduce(function(a, c){ return a + Math.max(0, Number(c.balance) || 0); }, 0), pay = 0;
   try{ (State.suppliers || []).forEach(function(s){ var o = rcSupplierData(s.id).owed; if(o > 0) pay += o; }); }catch(e){}
-  return { from:from, to:to, salesCount:sales.length, revenue:dpNum(rev), cost:dpNum(cost), gross:dpNum(rev - cost), expenses:dpNum(expTotal), net:dpNum(rev - cost - expTotal),
-    margin:rev ? Math.round((rev - cost - expTotal) * 1000 / rev) / 10 : 0, avgSale:sales.length ? dpNum(rev / sales.length) : 0, by:by, cats:cats, wages:dpNum(wages), receivables:dpNum(recv), payables:dpNum(pay) };
+  // revenue leaves VAT out; takings is what customers paid. expenses are the running costs; spent is every expense recorded, stock purchases too
+  return { from:from, to:to, salesCount:sales.length, takings:dpNum(c.total / 100), vat:dpNum(c.vat / 100), revenue:dpNum(rev), cost:dpNum(cost), wastage:dpNum(c.waste / 100), gross:dpNum(rev - cost), expenses:dpNum(run), spent:dpNum(expTotal), net:dpNum(net),
+    margin:rev ? Math.round(net * 1000 / rev) / 10 : 0, avgSale:sales.length ? dpNum(c.total / 100 / sales.length) : 0, by:by, cats:cats, wages:dpNum(wages), receivables:dpNum(recv), payables:dpNum(pay) };
 }
 function dpCategories(extra){
   var list = (typeof EXPENSE_CATEGORIES !== 'undefined' ? EXPENSE_CATEGORIES.slice() : ['Other']);
@@ -132,7 +175,7 @@ function openFinanceDept(){
   var html = sdFxHeadHtml() + dpSwitch('fin') + SM.html +
     sdFxPeriodHtml('<select id="fdPeriod">' + dpOpts(seg.map(function(x){ return [x[0], tr(x[1])]; }), DP.period) + '</select>', p, fp,
       DP.period === 'custom' ? '<div class="field-row">' + dpField('From', '<input id="fdFrom" type="date" value="' + p.from + '">') + dpField('To', '<input id="fdTo" type="date" value="' + p.to + '">') + '</div>' : '') +
-    sdFxKpisHtml(f, prev, sdFxSeries(p.from, p.to)) + sdFxMoneyHtml(f) +
+    sdFxKpisHtml(f, prev, sdFxSeries(p.from, p.to)) + dpPlNoteHtml(f) + sdFxMoneyHtml(f) +
     (over.length ? '<div class="banner" style="display:block;">' + esc(over.length + ' ' + tr('budget lines are over budget this month') + ': ' + over.slice(0, 3).map(function(r){ return r.cat; }).join(', ')) + '</div>' : '') +
     sdFxActHtml() + pchAllHtml(f.cats, p.from + ' ' + tr('to') + ' ' + p.to, 'f:p:') + SM.after +
     '<div class="section-title">' + tr('Finance tools') + '</div>' + dpTiles('data-fd', [['mcal', 'Money calendar', 'Sales, expenses and what is due, day by day'], ['bud', 'Budgets', 'Monthly budget against what you really spent'], ['cash', 'Cash flow', 'Money in and out, day by day'], ['cat', 'Expenses by category', 'Where the money goes, with a six month trend'],
@@ -150,7 +193,7 @@ function openFinanceDept(){
     if(k === 'mcal') openMoneyCalendar(); else if(k === 'bud') openBudgetSheet(); else if(k === 'cash') openCashFlowSheet(); else if(k === 'cat') openExpenseCatSheet(); else if(k === 'pay') openPayablesSheet(); else openReceivablesSheet(); }); });
   ov.querySelectorAll('[data-fg]').forEach(function(b){ b.addEventListener('click', function(){ dpGo(b.getAttribute('data-fg')); }); });
   ov.querySelector('#fdCsv').addEventListener('click', function(){
-    var rows = [['Finance summary', f.from + ' to ' + f.to], ['Sales', f.revenue], ['Cost of sales', f.cost], ['Gross profit', f.gross], ['Expenses', f.expenses], ['Net profit', f.net], ['Margin percent', f.margin],
+    var rows = [['Finance summary', f.from + ' to ' + f.to], ['Sales with VAT', f.takings], ['VAT on sales', f.vat], ['Sales, excluding VAT', f.revenue], ['Cost of sales', f.cost], ['Gross profit', f.gross], ['Running costs', f.expenses], ['Net profit', f.net], ['Margin percent', f.margin],
       ['Cash sales', f.by.cash], ['Card sales', f.by.card], ['Mobile wallet sales', f.by.wallet], ['Credit sales', f.by.credit], ['Customers owe you', f.receivables], ['You owe suppliers', f.payables], [''], ['Expense category', 'Amount']];
     Object.keys(f.cats).sort().forEach(function(c){ rows.push([c, dpNum(f.cats[c])]); });
     dpDownload('finance-summary-' + f.from + '-to-' + f.to + '.csv', rows);
@@ -201,13 +244,13 @@ function openExpenseCatSheet(){
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), cats = Object.keys(f.cats).sort(function(a, b){ return f.cats[b] - f.cats[a]; }), months = [];
   for(var i = 5; i >= 0; i--){ var m = dpAddMonths(todayKey(), -i); months.push({ m:m.slice(0, 7), v:dpNum(btExpensesBetween(m, dpMonthEnd(m)).reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0)) }); }
   var mx = Math.max.apply(null, months.map(function(x){ return x.v; }).concat([1]));
-  var html = '<div class="sheet-head"><h2>' + tr('Expenses by category') + '</h2></div><div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + ' · ' + tr('Total') + ' <b>' + fmtMoney(f.expenses) + '</b></div>' +
-    (cats.length ? '<div class="rowlist">' + cats.map(function(c){ var pc = f.expenses ? Math.round(f.cats[c] * 100 / f.expenses) : 0; return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><span>' + esc(c) + '</span><span class="num">' + fmtMoney(f.cats[c]) + ' · ' + pc + '%</span></div>' + btBar(pc, 'var(--primary)') + '</div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('No expenses in these dates.') + '</div>') +
+  var html = '<div class="sheet-head"><h2>' + tr('Expenses by category') + '</h2></div><div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + ' · ' + tr('Total') + ' <b>' + fmtMoney(f.spent) + '</b></div>' +
+    (cats.length ? '<div class="rowlist">' + cats.map(function(c){ var pc = f.spent ? Math.round(f.cats[c] * 100 / f.spent) : 0; return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><span>' + esc(c) + '</span><span class="num">' + fmtMoney(f.cats[c]) + ' · ' + pc + '%</span></div>' + btBar(pc, 'var(--primary)') + '</div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('No expenses in these dates.') + '</div>') +
     '<div class="section-title">' + tr('Last six months') + '</div><div class="rowlist">' + months.map(function(x){ return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><span>' + esc(x.m) + '</span><span class="num">' + fmtMoney(x.v) + '</span></div>' + btBar(Math.round(x.v * 100 / mx), 'var(--accent)') + '</div>'; }).join('') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="ecCsv" type="button">' + tr('Download as CSV') + '</button></div>' + dpBackBtn('ecBack');
   var ov = openSheet(html);
   ov.querySelector('#ecBack').addEventListener('click', function(){ closeModal(); openFinanceDept(); });
-  ov.querySelector('#ecCsv').addEventListener('click', function(){ dpDownload('expenses-by-category-' + p.from + '-to-' + p.to + '.csv', [['Category', 'Amount', 'Percent']].concat(cats.map(function(c){ return [c, dpNum(f.cats[c]), f.expenses ? Math.round(f.cats[c] * 1000 / f.expenses) / 10 : 0]; }))); });
+  ov.querySelector('#ecCsv').addEventListener('click', function(){ dpDownload('expenses-by-category-' + p.from + '-to-' + p.to + '.csv', [['Category', 'Amount', 'Percent']].concat(cats.map(function(c){ return [c, dpNum(f.cats[c]), f.spent ? Math.round(f.cats[c] * 1000 / f.spent) / 10 : 0]; }))); });
 }
 function openPayablesSheet(){
   if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
