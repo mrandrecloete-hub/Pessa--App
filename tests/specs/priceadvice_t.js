@@ -19,14 +19,14 @@ let bad = 0, good = 0; const ck = (n, ok, d) => { ok ? good++ : bad++; console.l
       const txt = f => { f(); const s = [...document.querySelectorAll('.sheet')].pop(), v = s.innerText; T.closeModal(); return v; };
       out.risk = (txt(() => T.openRiskSheet ? T.openRiskSheet() : T.openSmartSection('risk')).match(/About N\$[\d.,]+ lost/) || [''])[0];
       const M = T.docMarginRequest('margin check'), G = T.docPriceTargetRequest('suggest prices at 25% margin'); out.margin = M.text; out.target = G.lines; out.change = T.docCostChangeRequest('cost of candles is now 110').text;
-      out.sheet = null; T.smOpenPriceSheet(); await wait(300); const sh = [...document.querySelectorAll('.sheet')].pop(); out.sheet = sh.innerText; out.wide = sh.scrollWidth - sh.clientWidth; return out;
+      out.sheet = null; T.smOpenPriceSheet(); await wait(300); const sh = [...document.querySelectorAll('.sheet')].pop(); out.sheet = sh.innerText; out.wide = Math.max(sh.scrollWidth - sh.clientWidth, ...[...sh.querySelectorAll('.title, .sub')].map(e => e.scrollWidth - e.clientWidth)); await wait(3500); return out;
     }, vat);
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + (vat ? 'vat' : 'no') + '.png' });
     const eq = (n, g, e) => ck(name + ': ' + n, JSON.stringify(g) === JSON.stringify(e), { got: g, exp: e });
     eq('advice: margin now, suggested price, below cost', r.low, w.low); eq('advice after a cost rise gives the old margin back', r.rise, w.rise);
     eq('check at the till', r.till, w.till); eq('thin margins', r.thin, w.thin); eq('risk warning names the real loss', r.risk, w.risk);
     ck(name + ': Blaze margin check', r.margin.startsWith(w.margin), r.margin); eq('Blaze prices at 25%', r.target, w.target); ck(name + ': a cost change keeps the margin', r.change.includes(w.change), r.change);
-    ck(name + ': VAT is explained only when registered', /VAT/.test(r.sheet) === vat && /you keep N\$86\.96 after VAT/.test(r.sheet) === vat, r.sheet); ck(name + ': fits the screen', r.wide <= 1, r.wide);
+    ck(name + ': VAT is explained only when registered', /VAT/.test(r.sheet) === vat && /you keep N\$86\.96 after VAT/.test(r.sheet) === vat, r.sheet); ck(name + ': fits the screen and nothing is cut off', r.wide <= 1, r.wide);
     const after = await p.evaluate(async () => { const T = window.__t, A = T.smPriceAdvice(); T.smApplyPrices(A.low.concat(A.rises)); await new Promise(q => setTimeout(q, 400)); return { left: T.smPriceAdvice().low.length, m: T.State.products.map(x => T.dpMargin(x, x.sellPrice, x.costPrice)) }; });
     ck(name + ': after the change every product really earns the target', after.left === 0 && after.m.every(m => m >= 25), after);
     const ms = await p.evaluate(() => { const T = window.__t, S = T.State; S.products = Array.from({ length: 5000 }, (_, i) => ({ id: 'p' + i, name: 'P' + i, sellPrice: 100, costPrice: 60 + i % 50 })); const t = performance.now(); T.smPriceAdvice(); T.brainThinMargin(); return Math.round(performance.now() - t); });
