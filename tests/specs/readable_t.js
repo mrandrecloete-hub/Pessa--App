@@ -14,5 +14,8 @@ const ck = (n, c, d) => { console.log((c ? 'ok   ' : 'FAIL ') + n, c ? '' : JSON
   await p.evaluate(() => { const T = window.__t; T.setTab('sell'); T.setTab('dashboard'); }); await p.waitForTimeout(700); await test('messages card', '#content .me-msg .t span, #content .me-msg .s', 2);
   await p.evaluate(() => window.__t.setTab('invoices')); await p.waitForTimeout(400); await p.click('[data-inv-act=view]'); await p.waitForTimeout(500); await test('invoice lines', '.overlay td', 3);
   await p.evaluate(() => { window.__t.closeModal(); }); await p.waitForTimeout(400); await p.evaluate(() => window.__t.openLeaveSheet()); await p.waitForTimeout(500); await test('leave balances', '.overlay td', 4);
+  await p.evaluate(() => { window.__t.closeModal(); window.__t.chooseExportFormat(); }); await p.waitForTimeout(500); await test('download formats', '.xp-back .xp-rl, .xp-back .xp-sub, .xp-back .xp-act span', 10);
+  const dl = await p.evaluate(() => { const r = [...document.querySelectorAll('.xp-row')].map(e => Math.round(e.getBoundingClientRect().width)), g = document.getElementById('xpGo').getBoundingClientRect(); return { grey: [...document.querySelectorAll('.xp-row')].filter(e => getComputedStyle(e).backgroundColor === 'rgb(107, 107, 107)').length, even: Math.max(...r) - Math.min(...r) < 2, seen: g.bottom <= innerHeight + 1 && g.top > 0 }; });
+  ck(w + ' download window has its design, even rows and Download in view', !dl.grey && dl.even && dl.seen, dl);
   ck(w + ' no page errors', !errs.length, errs); await c.close(); }
  await b.close(); console.log(fail ? 'FAILED ' + fail : 'ALL OK'); process.exit(fail ? 1 : 0); })();
