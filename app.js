@@ -26320,7 +26320,7 @@ function openRecoverySheet(){
       row('Backup health', tr(hl[0]), hl[1]) +
       row('Unsynced records', s.syncState === 'off' ? tr('Cloud connection is off') : String(s.unsynced), s.unsynced > 0 ? 'warn' : '') +
       row('Recovery points', s.points < 0 ? tr('Not available here') : String(s.points), s.points === 0 ? 'bad' : '') +
-      row('Storage available', s.quota ? esc(fmtBytes(Math.max(0, s.quota - s.used))) + ' ('+(100-pct)+'% '+tr('free')+')' : tr('Unknown'), pct !== null && pct > 85 ? 'bad' : '') +
+      row('Storage available', s.quota ? esc(fmtBytes(Math.max(0, s.quota - s.used))) + ' ('+(100-pct)+'% '+tr('{free}').replace('{free}', 'free')+')' : tr('Unknown'), pct !== null && pct > 85 ? 'bad' : '') +
       (s.persisted === false ? row('Protected from clean up', tr('No'), 'warn') : '') + '</div>';
   }
   ov.querySelector('#rcNow').addEventListener('click', async function(){
