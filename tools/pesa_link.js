@@ -209,14 +209,21 @@ function linkHandoffs(s){
 
 /* ---- 5c. several jobs in one go ---- */
 var LK_STOP_RE = /\b(?:cancel(?:led)?|stopped|nothing was (?:saved|done|changed|sent)|did not work|did not open|was closed|could not)\b/i;
+/* "add 10 milk and change the price of rice to 50": two jobs when each side starts with its own job word. "make an invoice for Maria and add 2 milk" stays one */
+var LK_DO = '(?:add|change|raise|lower|increase|rename|receive|record|order|put|stop|take|write off|sell|open|close|clock (?:in|out)|run payroll|file the month|print|export|set|turn (?:on|off)|call|show|make)';
+function lkAnd(t){
+  if(!new RegExp('^(?:please\\s+)?' + LK_DO + '\\b', 'i').test(t) || /^(?:please\s+)?(?:sell|make|print|remind|show|open)\b/i.test(t) && !/^(?:please\s+)?open the till\b/i.test(t) || /\b(?:invoice|quote|quotation|bill|him|her|them|it|reminder)\b/i.test(t)) return null;
+  var ps = t.split(new RegExp('\\s*,?\\s+(?:and|en|und)\\s+(?=' + LK_DO + '\\s+\\S)', 'i')).map(function(s){ return s.replace(/^(?:also|please)\s+/i, '').replace(/[.,]+$/, '').trim(); });
+  return ps.length > 1 && ps.every(function(s){ return /\s/.test(s); }) ? ps : null;
+}
 function linkSplit(raw){
   var t = String(raw || '').trim();
   if(!t || t.length > 400) return null;
   if(/\b(?:e-?mail|mail|whatsapp|sms|message|saying|says|subject|body|letter|write|draft|note|if|when)\b/i.test(t) || /@/.test(t)) return null;
   var parts = t.split(/\s*(?:;|\n|,?\s+and\s+then\s+|,?\s+then\s+|,?\s+after\s+that\s+|,?\s+afterwards\s+)\s*/i)
     .map(function(s){ return s.replace(/^(?:and|then|also|please)\s+/i, '').replace(/[.,]+$/, '').trim(); }).filter(function(s){ return s.length > 1; });
-  if(parts.length < 2) return null;
-  return parts.slice(0, 5);
+  if(parts.length < 2) parts = lkAnd(t);
+  return parts ? parts.slice(0, 5) : null;
 }
 function lkChainNext(){
   clearTimeout(LINK.timer); LINK.timer = 0;
@@ -228,7 +235,7 @@ function lkChainNext(){
   /* a step that only shows something carries on by itself; one that opened a form waits for its own Confirm */
   setTimeout(function(){
     if(LINK.stepAt !== at || !LINK.chain.length) return;
-    var busy = document.getElementById('bzYes') || document.querySelector('#modalRoot .overlay') || (typeof _bzJob !== 'undefined' && _bzJob) || (typeof _watch !== 'undefined' && _watch && _watch.busy);
+    var busy = document.getElementById('bzYes') || document.querySelector('#modalRoot .overlay') || _bdNeed || (typeof _bzJob !== 'undefined' && _bzJob) || (typeof _watch !== 'undefined' && _watch && _watch.busy);
     if(!busy) lkChainSoon(900);
   }, 1700);
 }

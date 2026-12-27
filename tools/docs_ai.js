@@ -237,6 +237,11 @@ var DOC_PROFILE_FIELDS = [
   ['slogan', /\b(?:slogan|tagline)/, 'settings', 'businessSlogan', 'slogan'],
   ['name', /\b(?:shop|business|company)\s+name|\bname of (?:my|the) (?:shop|business|company)/, 'both', 'companyName', 'business name']
 ];
+/* the profile field a label stands for, or null */
+function docProfileField(label){
+  label = String(label || '').toLowerCase().trim();
+  return DOC_PROFILE_FIELDS.filter(function(f){ return f[1].test(label) && label.replace(f[1], '').replace(/\b(my|our|the|new|business|company|shop)\b/g, '').trim() === ''; })[0] || null;
+}
 function docProfileRequest(raw){
   var t = String(raw || '').trim().replace(/[.!]+$/, '');
   var cm = t.match(/^(?:please\s+)?call me\s+(.+)$/i); if(cm) t = 'my name is ' + cm[1];
@@ -265,12 +270,13 @@ function docProfileRequest(raw){
     }
     var label = mm[1].toLowerCase(), val = mm[2].trim().replace(/^["'“]|["'”]$/g, '');
     if(!val) return;
-    for(var i = 0; i < DOC_PROFILE_FIELDS.length; i++){
-      var f = DOC_PROFILE_FIELDS[i];
-      if(f[1].test(label) && label.replace(f[1], '').replace(/\b(my|our|the|new|business|company|shop)\b/g, '').trim() === ''){ found.push({ f:f, v:val }); return; }
-    }
+    var f = docProfileField(label); if(f) found.push({ f:f, v:val });
   });
   if(!found.length) return null;
+  return docProfileSave(found);
+}
+/* checks the values and gives the question to confirm; Blaze's own question for a missing value ends here too */
+function docProfileSave(found){
   var role = typeof secRoleNow === 'function' ? secRoleNow() : 'owner';
   var hasCo = found.some(function(x){ return x.f[2] !== 'me'; });
   if(hasCo && role !== 'owner' && role !== 'manager') return { text:'Only the owner or a manager can change the company details.' };
@@ -430,7 +436,7 @@ function docSuggestions(){
     var under = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && dpMargin(p, p.sellPrice, p.costPrice) < 0; });
     if(under.length) out.push({ text:under.length + ' product(s) sell below cost. Worth a look.', label:'Check stock list', say:'get my stock list' });
     var co = State.company || {}, miss = [['phone', 'phone'], ['email', 'email'], ['address', 'address'], ['vatNumber', 'VAT number']].filter(function(f){ return !co[f[0]]; }).map(function(f){ return f[1]; });
-    if(miss.length) out.push({ text:tr('Your company profile has no {x} yet. Tell me and I will fill it in.').replace('{x}', miss.slice(0, 3).map(function(m){ return tr(m); }).join(', ')), label:'Fill my profile', say:'set my business phone to ', fill:true });
+    if(miss.length) out.push({ text:tr('Your company profile has no {x} yet. Tell me and I will fill it in.').replace('{x}', miss.slice(0, 3).map(function(m){ return tr(m); }).join(', ')), label:'Fill my profile', say:'set my ' + ({ phone:'business phone', email:'business email', address:'business address' }[miss[0]] || miss[0]) });
     if(!(State.products || []).length) out.push({ text:'You have no products yet. I can add demo products so you can try Pesa.', label:'Demo stock', say:'add 100 demo products' });
     var td = todayKey(), sold = (State.sales || []).filter(function(s){ return String(s.createdAt || '').slice(0, 10) === td; });
     if(new Date().getHours() >= 16 && sold.length) out.push({ text:'It is late in the day. I can give you today’s sales to check and print.', label:'Today’s sales', say:'get sales for today' });

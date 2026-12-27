@@ -300,3 +300,7 @@ On an invoice, quote or supplier order an item Blaze cannot place stays open (`_
 
 ## Deleting conversations (2026-12-27)
 A bin on every question (`binOn`, `bzcDeleteItem`) deletes that question and answer, "Delete this chat" under the conversation (`chatFoot`) deletes the open chat, and in History the bin is on the row. Each asks first. Blaze's memory of the chat (`bzcContext`) reads the same store, so what is deleted is no longer sent to him. Spec: `chatdel_t`.
+
+## He asks for the missing piece, then does it (2026-12-27)
+`tools/blaze_do.js` (BZDO block, embed with `python3 tools/embed_block.py BZDO blaze_do.js`) runs first on his page, in the bar and in the team chat (`doFirst`). `bdAsk(question, kind, make)` keeps one open question; `BD_KIND` says what counts as an answer; anything else is a new request. `bdRules` holds the jobs he does himself. Confirm rule unchanged: saving, money and stock always show Confirm, and refunds, removals, payroll and leave go through their own page. Spec: `bdo_t`.
+Page agents (same day): `handleDrawerAction` tags the sheet it opens (`_paKey`) so `paHere` gives the right agent whatever the title says; `paSend(agent, sentence)` hands a sentence to another page and waits with `paWait` (no fixed delays); `paFindAct`, `paOpenAct`; `lkAnd` splits two jobs joined with "and". Spec that walks through every agent: `agentsall_t`.

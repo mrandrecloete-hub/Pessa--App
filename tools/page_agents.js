@@ -7,7 +7,7 @@
  * This block only wraps agentParse, agentBlazeJob, agDock and agWatchShow, so the Blaze code in tools/agent.js is unchanged. */
 var PA_STOP = /\b(delete|remove|erase|wipe|void|reset|log ?out|sign ?out|deactivate|revoke|disable|clear all|factory)\b/i;
 var PA_RISKY = /\b(save|send|pay|record|confirm|close|charge|submit|adjust|apply|approve|transfer|post|sell|buy|order|issue|file|open till|refund|share|upload|import|restore|accept|sign|finish|complete|email|whatsapp)\b/i;
-var _paActive = null, _paList = null, _paMail = null;
+var _paSent = false, _paActive = null, _paList = null, _paMail = null;
 
 function paLow(s){ return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 function paNum(s){ var m = String(s || '').replace(/(\d),(?=\d{3}\b)/g, '$1').match(/(\d+(?:[.,]\d+)?)/); return m ? parseFloat(m[1].replace(',', '.')) : NaN; }
@@ -21,7 +21,7 @@ function paMe(){ try{ return senderIdentity(); }catch(e){ return { name:(State.s
 /* on a page with no agent of its own (Home), Blaze himself is the one on the page */
 var PA_BLAZE = { id:'blaze', name:'Blaze', page:'this page', acts:[], tips:['how much did I sell today?', 'what is low on stock?'] };
 function paAgents(){
-  if(_paList) return _paList;
+  if(_paList) return paMine(_paList);
   var own = [
     { id:'sell', name:'Sell agent', page:'Sell', tab:'sell', key:'tab-sell', words:/\b(sell|checkout|new sale|cart)\b/, sheet:/^(charge|cart|sell|take payment)/i, tips:['sell 2 bread and 1 milk', 'sell 2 bread cash'] },
     { id:'stock', name:'Stock agent', page:'Stock', tab:'stock', key:'tab-stock', words:/\b(stock|inventory|products?)\b/, sheet:/product|stock item/i, tips:['add product Bread price 18 cost 12 stock 20', 'add 10 stock to Bread', 'change price of Bread to 20'] },
@@ -31,33 +31,39 @@ function paAgents(){
     { id:'hr', name:'HR agent', page:'HR dashboard', key:'dept-hr', words:/\b(hr|human resources)\b/, sheet:/^(hr dashboard|hr settings|leave|employees|attendance|staff records|payroll)/i, acts:[paHrAct, paAddStaff], tips:['who is late today?', 'approve John\u2019s leave', 'what needs attention in HR?', 'when is pay day?', 'add employee Maria cashier'] },
     { id:'finance', name:'Finance agent', page:'Finance and Accounting', key:'dept-fin', words:/\b(finance|accounting|bookkeeping)\b/, sheet:/^(finance dashboard|accounting|budgets|cash flow|expenses by category|suppliers and ageing|customers who owe you)$/i, acts:[paFinAct], tips:['show my profit this month', 'who owes me?', 'record an expense of N$200 for fuel', 'what needs attention in my books?', 'close the month'] },
     { id:'team', name:'Team agent', page:'Employee tracking', tab:'team', key:'tab-team', words:/\b(team|staff|employees?|cashiers?)\b/, sheet:/staff|employee|team|leave/i, acts:[paAddStaff], tips:['add staff member Anna cashier', 'message Anna the delivery comes at 10'] },
-    { id:'records', name:'Records agent', page:'Records', tab:'records', key:'tab-records', words:/\b(records|history)\b/, tips:['search Bread', 'press the first button you see'] },
+    { id:'records', name:'Records agent', page:'Records', tab:'records', key:'tab-records', words:/\b(records|history)\b/, tips:['search Bread'] },
     { id:'me', name:'My page agent', page:'My page', tab:'me', key:'tab-me', words:/\bmy (page|shifts?|payslips?)\b/, tips:['what can you do here'] },
     { id:'invoices', name:'Invoices agent', page:'Invoices', tab:'invoices', key:'tab-invoices', words:/\b(invoices?|quotes?|quotations?|receipts?)\b/, sheet:/invoice|quote|receipt/i, tips:['make an invoice for Maria', 'email the last invoice to name@mail.com'] },
     { id:'reports', name:'Reports agent', page:'Reports', tab:'reports', key:'tab-reports', words:/\b(reports?|month end)\b/, sheet:/report/i, tips:['how much profit this month?', 'file the month'] },
-    { id:'reconcile', name:'Bank agent', page:'Reconciliation', tab:'reconcile', key:'tab-reconcile', words:/\b(reconcil\w*|bank)\b/, sheet:/reconcil|bank/i, tips:['search a payment here'] },
+    { id:'reconcile', name:'Bank agent', page:'Reconciliation', tab:'reconcile', key:'tab-reconcile', words:/\b(reconcil\w*|bank)\b/, sheet:/reconcil|bank/i, tips:['open Reconciliation'] },
     { id:'suppliers', name:'Suppliers agent', page:'Suppliers', key:'suppliers', words:/\bsuppliers?\b/, sheet:/supplier/i, acts:[paAddSupplier, paPaySupplier], tips:['add supplier Namib Wholesale 0612345678', 'pay supplier Namib Wholesale 1500'] },
     { id:'wastage', name:'Wastage agent', page:'Wastage', key:'wastage', words:/\b(wastage|waste|shrinkage)\b/, sheet:/wastage/i, acts:[paWastage], tips:['record wastage 3 Bread expired'] },
     { id:'branches', name:'Branches agent', page:'Branches', key:'branches', words:/\bbranch(es)?\b/, sheet:/branch/i, acts:[paAddBranch], tips:['add branch Main Street at 12 Main Street, Windhoek'] },
     { id:'inbox', name:'Messages agent', page:'Messages', key:'inbox', words:/\b(messages?|inbox|chat)\b/, sheet:/message|inbox|compose/i, tips:['message everyone the shop opens at 9 tomorrow'] },
+    { id:'settings', name:'Settings agent', page:'Settings', key:'settings', words:/\bsettings?\b/, sheet:/^settings/i, tips:['set my business phone', 'turn on dark mode', 'set low stock alert to 5'] },
     { id:'email', name:'Email agent', page:'Email', key:'settings', words:/\be-?mails?\b/, tips:['email name@mail.com saying the order is ready', 'email the last invoice to name@mail.com', 'email statement for Maria to name@mail.com'] }
   ];
   var extra = [['records', 'tab-records', 'Records'], ['me', 'tab-me', 'My page'], ['smart', 'smart', 'Pesa Smart Tools'], ['agent', 'agent', 'Blaze settings'], ['compat', 'compat', 'Phone check'],
-    ['pilotform', 'pilotform', 'Pilot form'], ['helpsearch', 'helpsearch', 'Help'], ['bio', 'bio', 'Business profile'], ['install', 'install', 'Install Pesa']];
+    ['pilotform', 'pilotform', 'Pilot form'], ['helpsearch', 'helpsearch', 'Help'], ['bio', 'bio', 'Fingerprint or face'], ['install', 'install', 'Install Pesa']];
   var seen = {}; own.forEach(function(a){ seen[a.key] = 1; a.acts = a.acts || []; });
   seen['tab-dashboard'] = 1;   /* the owner asked on 2026-12-19 for no Home page agent: on Home, Blaze answers as himself */
   var all = own.slice();
   try{
     AGENT_PAGES.forEach(function(p){
       if(seen[p[1]]) return; seen[p[1]] = 1;
-      all.push({ id:'p-' + p[1], name:p[2] + ' agent', page:p[2], key:p[1], words:p[0], sheet:new RegExp(String(p[2]).split(/\s+/)[0], 'i'), acts:[], tips:['what can you do here', 'press a button by its name', 'fill a field with a value'] });
+      all.push({ id:'p-' + p[1], name:p[2] + ' agent', page:p[2], key:p[1], words:p[0], sheet:new RegExp('^' + (/^(?:Pesa|About|Pay)\b/.test(p[2]) ? p[2] : String(p[2]).split(/\s+/)[0]), 'i'), acts:[], tips:['open ' + p[2], 'what can you do here'] });
     });
   }catch(e){}
-  extra.forEach(function(x){ if(seen[x[1]]) return; seen[x[1]] = 1; all.push({ id:'x-' + x[0], name:x[2] + ' agent', page:x[2], key:x[1], words:new RegExp('\\b' + x[2].toLowerCase() + '\\b'), acts:[], tips:['what can you do here'] }); });
+  extra.forEach(function(x){ if(seen[x[1]]) return; seen[x[1]] = 1; all.push({ id:'x-' + x[0], name:x[2] + ' agent', page:x[2], key:x[1], words:new RegExp('\\b' + x[2].toLowerCase() + '\\b'), acts:[], tips:['open ' + x[2], 'what can you do here'] }); });
   _paList = all;
-  return all;
+  return paMine(all);
 }
-function paAgent(id){ return paAgents().find(function(a){ return a.id === id; }); }
+/* only the agents whose page this person can open: an owner has no My page, and the licence page is off until it is used */
+function paMine(list){
+  var tabs = null; try{ tabs = State.session ? roleTabs(State.session.role) : null; }catch(e){}
+  return list.filter(function(a){ return !(tabs && (a.key === 'tab-me' || a.key === 'tab-records') && tabs.indexOf(a.key.slice(4)) < 0) && !(a.key === 'licence' && !licOn()); });
+}
+function paAgent(id){ paAgents(); return _paList.find(function(a){ return a.id === id; }); }
 function paTopSheet(){
   var mr = document.getElementById('modalRoot'), ov = mr && mr.querySelector('.overlay');
   if(!ov){ var ar = document.getElementById('authModalRoot'); ov = ar && ar.querySelector('.overlay'); }
@@ -66,15 +72,44 @@ function paTopSheet(){
 function paSheetTitle(ov){ var h = ov && ov.querySelector('.sheet-head h2, h2'); return h ? h.textContent.trim() : ''; }
 /* the agent of the page on screen right now: the open form first, then the tab */
 function paHere(){
-  var ov = paTopSheet(), t = paSheetTitle(ov);
+  var ov = paTopSheet(), t = paSheetTitle(ov), pos = paPosRoot();
   if(ov){
-    var a = paAgents().find(function(x){ return x.sheet && x.sheet.test(t); });
+    var a = (ov._paKey && paAgents().find(function(x){ return x.key === ov._paKey; })) || paAgents().find(function(x){ return paLow(x.page) === paLow(t); }) || paAgents().find(function(x){ return x.sheet && x.sheet.test(t); });
     return { agent:a || { id:'sheet', name:(t ? t : 'This page') + ' agent', page:t || 'this page', acts:[], tips:['fill a field with a value', 'press a button by its name', 'save it'] }, sheet:ov, title:t };
   }
+  if(pos) return { agent:paAgents().find(function(x){ return x.key === 'terminal'; }) || PA_BLAZE, sheet:null, title:'' };
   var tab = (typeof State !== 'undefined' && State.tab) || 'dashboard';
   return { agent:paAgents().find(function(x){ return x.tab === tab; }) || PA_BLAZE, sheet:null, title:'' };
 }
-function paOpen(a){ try{ closeModal(); }catch(e){} try{ handleDrawerAction(a.key); }catch(e){} }
+function paPosRoot(){ var r = document.getElementById('posRoot'); return r && r.style.display === 'block' && r.innerHTML ? r : null; }
+/* waits only as long as the page needs, never a fixed time */
+function paWait(ok, then, max){
+  var t0 = Date.now();
+  (function look(){ var y = false; try{ y = ok(); }catch(e){} if(y || Date.now() - t0 > (max || 900)) then(); else setTimeout(look, 30); })();
+}
+/* Blaze hands a sentence to the agent of another page: open it, wait until that agent is on duty, then do it */
+function paSend(a, rest){
+  var run = function(){
+    paMark(a); paOpen(a);
+    paWait(function(){ return paHere().agent === a; }, function(){ _paSent = true; try{ var r = null; try{ r = agentParse(rest); }catch(e){} paExec(r, a); } finally { _paSent = false; } });
+  };
+  run._paSelf = true;
+  return { agent:a, text:tr('Blaze passed this to the') + ' ' + a.name + ': ' + rest, run:run };
+}
+/* "open pilot form": every agent can open its own page */
+function paOpenAct(text, q){
+  var m = q.match(/^(?:please\s+)?(?:open|go to|show(?: me)?|take me to)\s+(?:the\s+|my\s+)?(.+?)(?:\s+(?:page|screen))?$/); if(!m) return null;
+  var a = paAgents().find(function(x){ var n = paLow(x.page); return n === m[1] || n === 'my ' + m[1]; }) || (m[1].length > 4 && paAgents().find(function(x){ return paLow(x.page).indexOf(m[1]) === 0; })); if(!a) return null;
+  return { agent:a, page:a.key, text:tr('Opening') + ' ' + tr(a.page) + '.' };
+}
+/* "find milk" on a page with no search box: the agent of the page that has it looks it up there */
+function paFindAct(text, q){
+  var m = text.replace(/[?!.]+$/, '').trim().match(/^(?:search(?: for)?|find|look up)\s+(?:me\s+)?(?:the\s+|a\s+)?(.{2,40})$/i); if(!m || _paSent || /\b(?:web|internet|google|online|pictures?|photos?|images?)\b/i.test(m[1])) return null;
+  var v = paLow(m[1]), has = function(list){ return (list || []).some(function(x){ return !x.deleted && paLow(x.name).indexOf(v) > -1; }); };
+  var id = has(State.products) ? 'stock' : has(State.customers) ? 'credit' : has(State.suppliers) ? 'suppliers' : has(State.users) ? 'team' : ''; if(!id || paHere().agent.id === id) return null;
+  return paSend(paAgent(id), 'search ' + m[1]);
+}
+function paOpen(a){ try{ closeModal(); }catch(e){} try{ if(POS.open && a.key !== 'terminal') posClose(); }catch(e){} try{ handleDrawerAction(a.key); }catch(e){} }
 function paMark(a){ _paActive = { name:a.name, at:Date.now() }; try{ paMarkDock(); }catch(e){} }
 function paMarkDock(){
   var d = document.getElementById('bzDock'); if(!d) return;
@@ -98,11 +133,11 @@ function paSetField(el, v){
 }
 function paShowFill(a, filled, then){
   if(!filled.length || !agWatchOn() || _watch.busy){ then(false); return; }
-  var steps = [{ say:a.name + ' ' + tr('is on the page'), wait:250 }];
+  var steps = [{ say:a.name + ' ' + tr('is on the page'), wait:120 }];
   filled.forEach(function(f){
-    steps.push({ say:a.name + ': ' + tr('filling in') + ' ' + f.label, find:function(){ return f.el.isConnected ? f.el : null; }, look:350, wait:150, run:async function(){
+    steps.push({ say:a.name + ': ' + tr('filling in') + ' ' + f.label, find:function(){ return f.el.isConnected ? f.el : null; }, look:220, wait:70, run:async function(){
       if(f.el.tagName === 'SELECT' || /^(number|date)$/.test(f.el.type)) return;
-      await agWatchType(f.el, f.value, 30, 22);   /* leaves a box alone once the owner types in it */
+      await agWatchType(f.el, f.value, 30, 14);   /* leaves a box alone once the owner types in it */
     } });
   });
   agWatchRun(steps, function(stopped){ filled.forEach(function(f){ if(f.el.isConnected && f.el.tagName !== 'SELECT' && !agWatchTouched(f.el)) f.el.value = f.value; }); then(stopped); }, filled);
@@ -112,7 +147,7 @@ function paFormJob(a, o){
   var run = function(){
     paMark(a);
     try{ closeModal(); o.open(); }catch(e){ agDock(a.name + ': ' + tr('that page did not open.')); return; }
-    setTimeout(function(){
+    paWait(function(){ return !(o.fields || []).length || document.getElementById(o.fields[0][0]); }, function(){
       var filled = [];
       (o.fields || []).forEach(function(f){ var el = document.getElementById(f[0]); if(paSetField(el, f[1])) filled.push({ el:el, label:f[2] || f[0], value:el.tagName === 'SELECT' ? '' : String(f[1]) }); });
       paShowFill(a, filled, function(stopped){
@@ -120,7 +155,7 @@ function paFormJob(a, o){
         if(o.noPress){ agDock(a.name + ': ' + (o.fillOnly || tr('the form is filled in. Check it and finish it yourself.')), o.lines); return; }
         agDock(a.name + ': ' + tr('the form is filled in and nothing is saved yet. Check it, then tap') + ' ' + tr(o.confirmLabel || 'Confirm') + ' ' + tr('and I press') + ' ' + tr(o.buttonName || 'Save') + ' ' + tr('for you.'), o.lines, o.confirmLabel || 'Confirm', function(){ paPress(a, o.button, o.buttonName || 'Save', o.done); });
       });
-    }, 420);
+    });
   };
   run._paSelf = true;
   return { agent:a, text:a.name + ': ' + o.say, lines:o.lines || [], run:run };
@@ -131,13 +166,13 @@ function paPress(a, spec, name, done){
   paMark(a);
   var ov = b.closest('.overlay');
   function finish(){
-    setTimeout(function(){
+    paWait(function(){ return ov && !ov.isConnected; }, function(){
       var open = ov && ov.isConnected && b.isConnected && paVisible(b);
       agDock(a.name + ': ' + (open && ov ? tr('I pressed') + ' ' + name + '. ' + tr('The form is still open, so check its message.') : (done || tr('Done.')) + ' ' + tr('What next?')));
-    }, 900);
+    });
   }
   if(agWatchOn() && !_watch.busy){
-    agWatchRun([{ say:a.name + ': ' + tr('pressing') + ' ' + name, find:function(){ return b.isConnected ? b : null; }, click:true, look:500 }], function(stopped){
+    agWatchRun([{ say:a.name + ': ' + tr('pressing') + ' ' + name, find:function(){ return b.isConnected ? b : null; }, click:true, look:300 }], function(stopped){
       if(stopped) agDock(a.name + ': ' + tr('stopped before pressing') + ' ' + name + '. ' + tr('Nothing was done.')); else finish();
     });
   } else { try{ b.click(); }catch(e){} finish(); }
@@ -251,17 +286,19 @@ function paAddStaff(text){
 }
 
 /* ---- what every agent can do on any page ---- */
-function paScope(){ var ov = paTopSheet(); return ov || document.getElementById('app') || document.body; }
+function paScope(){ var ov = paTopSheet(); return ov || paPosRoot() || document.getElementById('app') || document.body; }
 function paButtons(scope){
   return Array.prototype.slice.call(scope.querySelectorAll('button, [role="button"], a.btn, .segbtn, .tab-btn')).filter(function(b){
     return paVisible(b) && !b.closest('#bzDock, #agentRoot, #agWatchOv') && paLow(b.textContent || b.getAttribute('aria-label') || '').length > 0;
   });
 }
-function paLabelOf(b){ return paLow(b.textContent || b.getAttribute('aria-label') || '').replace(/[^\w\s&']/g, ' ').replace(/\s+/g, ' ').trim(); }
+function paLabelOf(b){ var c = function(s){ return paLow(s).replace(/[^\w\s&']/g, ' ').replace(/\s+/g, ' ').trim(); }; return c(b.textContent) || c(b.getAttribute('aria-label') || b.title); }      // a round + button only has its hidden name
 function paPressAct(text, q){
   var m = q.match(/^(?:please\s+)?(?:press|tap|click|hit|push)\s+(?:on\s+)?(?:the\s+)?(.+?)(?:\s+button)?$/); if(!m) return null;
   var h = paHere(), a = h.agent, want = m[1].replace(/[^\w\s&']/g, ' ').replace(/\s+/g, ' ').trim(), bs = paButtons(paScope());
   var b = bs.find(function(x){ return paLabelOf(x) === want; }) || bs.find(function(x){ return paLabelOf(x).indexOf(want) === 0; }) || bs.find(function(x){ return paLabelOf(x).indexOf(want) > -1; });
+  if(!b && !h.sheet && /^(?:add|new) (?:a |new )?(?:product|item|customer|client|expense)s?$/.test(want)) b = bs.find(function(x){ return x.id === 'fabBtn' && a.words && a.words.test(want); });      // the round + button, whatever the language
+  if(!b && !_paSent && !h.sheet){ var o = paAgents().find(function(x){ return x !== a && x.words && x.words.test(want); }); if(o) return paSend(o, 'press ' + want); }
   if(!b) return { agent:a, text:a.name + ': ' + tr('I cannot see a button called') + ' "' + m[1] + '" ' + tr('on this page.'), lines:bs.length ? [tr('Buttons here:') + ' ' + bs.slice(0, 8).map(function(x){ return String(x.textContent || x.getAttribute('aria-label')).trim().slice(0, 24); }).join(', ')] : [] };
   var label = String(b.textContent || b.getAttribute('aria-label')).trim().slice(0, 40);
   if(PA_STOP.test(label)) return { agent:a, text:a.name + ': ' + tr('removing, resetting or signing out is never done by Blaze. Press') + ' ' + label + ' ' + tr('yourself if you mean it.') };
@@ -293,8 +330,12 @@ function paFillAct(text, q){
 function paSearchAct(text, q){
   var t0 = text.replace(/[?!.]+$/, '').trim(), m = t0.match(/^(?:search|search for)\s+(.+)$/i) || t0.match(/^(?:find|look up|filter)\s+(.+?)\s+(?:here|on this page)$/i); if(!m) return null;
   var scope = paScope(), el = Array.prototype.slice.call(scope.querySelectorAll('input')).find(function(x){ return paVisible(x) && (x.type === 'search' || /search|find|filter/i.test((x.id || '') + ' ' + (x.placeholder || ''))) && !x.closest('#bzDock, #agentRoot'); });
-  if(!el) return null;
   var a = paHere().agent, v = m[1];
+  if(!el){      // no search box here: open the row that has the name
+    if(!_paSent) return null;
+    var row = Array.prototype.slice.call(scope.querySelectorAll('.row')).find(function(x){ return paVisible(x) && paLow(x.textContent).indexOf(paLow(v)) > -1; }); if(!row) return null;
+    return paLive(a, tr('here is') + ' ' + v + '.', [], function(){ row.scrollIntoView({ block:'center' }); row.click(); agDock(a.name + ': ' + tr('here is') + ' ' + v + '.'); });
+  }
   return paLive(a, tr('searching for') + ' ' + v + '.', [], function(){ paSetField(el, v); paShowFill(a, [{ el:el, label:tr('search'), value:v }], function(){ agDock(a.name + ': ' + tr('these are the results for') + ' ' + v + '.'); }); });
 }
 function paSaveAct(text, q){
@@ -309,7 +350,7 @@ function paSaveAct(text, q){
 function paHelpAct(text, q){
   if(!/^(what can (you|i|this agent|the agent) do here|help( me)? (here|on this page)|what can this page do|what does this (page|agent) do|who is (on|working on) this page)$/.test(q)) return null;
   var a = paHere().agent;
-  return { agent:a, text:a.name + ': ' + tr('on') + ' ' + (a.page || tr('this page')) + ' ' + tr('I can do these for you. Anything that saves, sends or records money waits for your Confirm tap.'), lines:(a.tips || []).concat([tr('press a button by its name, for example: press Add'), tr('fill a field, for example: fill name with Maria'), tr('save it')]) };
+  return { agent:a, text:a.name + ': ' + tr('on') + ' ' + (a.page || tr('this page')) + ' ' + tr('I can do these for you. Anything that saves, sends or records money waits for your Confirm tap.'), lines:(a.tips || []).filter(function(x){ return !/^(?:open |what can you do)/.test(x); }).concat(paButtons(paScope()).map(function(b){ return String(b.textContent || b.getAttribute('aria-label')).trim().replace(/\s+/g, ' '); }).filter(function(x, i, l){ return x.length > 2 && x.length < 28 && !PA_STOP.test(x) && l.indexOf(x) === i; }).slice(0, 4).map(function(x){ return 'press ' + x; }), [tr('fill a field, for example: fill name with Maria'), tr('save it')]) };
 }
 function paAgentsAct(text, q){
   if(!/^(?:show|list|open|see)?\s*(?:me\s+)?(?:all\s+)?(?:the\s+|your\s+|my\s+)?(?:page\s+)?agents$|^(?:what|which) (?:page )?agents (?:do you have|are there)$|^who are your agents$/.test(q)) return null;
@@ -338,12 +379,7 @@ function paOnPage(text){
   var w = paLow(m[1]), a = paAgents().find(function(x){ return x.words && x.words.test(w); }) || paAgents().find(function(x){ return paLow(x.page).indexOf(w) > -1; });
   if(!a) return null;
   var rest = m[2];
-  var run = function(){
-    paMark(a); paOpen(a);
-    setTimeout(function(){ var r = null; try{ r = agentParse(rest); }catch(e){} paExec(r, a); }, 700);
-  };
-  run._paSelf = true;
-  return { agent:a, text:tr('Blaze passed this to the') + ' ' + a.name + ': ' + rest, run:run };
+  return paSend(a, rest);
 }
 function paExec(r, a){
   if(!r){ agDock((a ? a.name + ': ' : '') + tr('I did not understand that.')); return; }
@@ -516,7 +552,7 @@ function paActs(text, q){
     var acts = list[j].acts || [];
     for(var k = 0; k < acts.length; k++){ var r2 = acts[k](text, q); if(r2) return r2; }
   }
-  var live = [paSaveAct, paPressAct, paFillAct, paSearchAct];
+  var live = [paSaveAct, paPressAct, paFillAct, paSearchAct, paFindAct, paOpenAct];
   for(var n = 0; n < live.length; n++){ var r3 = live[n](text, q); if(r3) return r3; }
   return null;
 }
@@ -541,6 +577,15 @@ function paTag(r, text){
 }
 (function(){
   if(typeof agentParse !== 'function') return;
+  /* remember which page opened the sheet on screen, so the right agent is on duty whatever its title says */
+  if(typeof handleDrawerAction === 'function'){
+    var hda = handleDrawerAction;
+    handleDrawerAction = function(key){
+      var was = paTopSheet(), tag = function(){ var ov = paTopSheet(); if(ov && ov !== was && !ov._paKey) ov._paKey = key; return !!ov && ov !== was; }, out = hda.apply(this, arguments);
+      if(!tag() && !/^tab-/.test(key)) paWait(tag, function(){}, 600);
+      return out;
+    };
+  }
   var base = agentParse;
   agentParse = function(raw){
     var text = String(raw || '').trim(), q = paLow(text).replace(/[?!.]+$/, ''), staff = false;

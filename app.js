@@ -16936,7 +16936,7 @@ function render(){
   if(oldFab) oldFab.remove();
   if((State.tab === 'stock' || State.tab === 'credit' || State.tab === 'expenses') && !selState(State.tab).active){
     var fab = document.createElement('button');
-    fab.className = 'fab'; fab.id = 'fabBtn';
+    fab.className = 'fab'; fab.id = 'fabBtn'; if(State.tab !== 'expenses') fab.setAttribute('aria-label', tr(State.tab === 'credit' ? 'Add customer' : 'Add product'));
     fab.innerHTML = ICONS.plus;
     if(State.tab === 'expenses' && !pesaClassic()){ fab.className = 'fab fab-exp'; fab.innerHTML = '<img src="assets/ex-plus.webp" alt="" draggable="false"><span>' + esc(tr('Add Expense')) + '</span>'; fab.setAttribute('aria-label', tr('Add Expense')); }
     fab.addEventListener('click', function(){
@@ -17858,6 +17858,16 @@ function openWastageDeleteSheet(w){
   ov.querySelector('#wdOnly').addEventListener('click', function(){ done(false); });
   ov.querySelector('#wdCancel').addEventListener('click', function(){ closeModal(); setTimeout(openWastageSheet, 80); });
 }
+/* takes lost stock off and records the loss; the form and Blaze both save through here */
+function wastageSave(p, qty, reason, notes){
+  var wNewQty = Math.max(0, (p.stockQty||0) - qty);
+  refs.products.doc(p.id).update({ stockQty: wNewQty });
+  checkLowStockAlerts([{ product:p, newQty:wNewQty }]);
+  refs.wastage.doc().set({
+    productId:p.id, productName:p.name, qty:qty, reason:reason, notes:notes, unitCost:Number(p.costPrice)||0,
+    recordedBy: State.session?State.session.name:'', createdAt:new Date().toISOString()
+  }).then(function(ref){ logAudit('create','wastage', ref&&ref.id, qty+' x '+p.name+' ('+reason+')'); });
+}
 function openRecordWastageSheet(onDone){
   var prodOpts = productOptionsHtml('', true, '');
   var reasonOpts = WASTAGE_REASONS.map(function(r){ return '<option value="'+r+'">'+r.charAt(0).toUpperCase()+r.slice(1)+'</option>'; }).join('');
@@ -17875,15 +17885,7 @@ function openRecordWastageSheet(onDone){
     if(!p){ toast('Choose a product'); return; }
     var qty = parseInt(ov.querySelector('#wQty').value,10) || 0;
     if(qty<=0){ toast('Enter a quantity greater than 0'); return; }
-    var reason = ov.querySelector('#wReason').value;
-    var notes = ov.querySelector('#wNotes').value.trim();
-    var wNewQty = Math.max(0, (p.stockQty||0) - qty);
-    refs.products.doc(p.id).update({ stockQty: wNewQty });
-    checkLowStockAlerts([{ product:p, newQty:wNewQty }]);
-    refs.wastage.doc().set({
-      productId:p.id, productName:p.name, qty:qty, reason:reason, notes:notes, unitCost:Number(p.costPrice)||0,
-      recordedBy: State.session?State.session.name:'', createdAt:new Date().toISOString()
-    }).then(function(ref){ logAudit('create','wastage', ref&&ref.id, qty+' x '+p.name+' ('+reason+')'); });
+    wastageSave(p, qty, ov.querySelector('#wReason').value, ov.querySelector('#wNotes').value.trim());
     toast('Wastage recorded and stock adjusted');
     closeModal();
     if(onDone) setTimeout(onDone, 50);
@@ -22591,7 +22593,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.575';
+var APP_VERSION = '2026.10.576';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22934,6 +22936,12 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.576', items:[
+    'Blaze asks for the missing piece instead of giving up: say set my business phone, add a product, change the price of milk or remind me, and he asks one short question and then does it',
+    'Blaze can do more himself: specials, broken or expired stock, renaming products, orders to suppliers, sales targets, payment reminders, calls and WhatsApp to customers, clocking staff in, discounts, refunds of the last sale and barcode labels. Whatever changes money or stock still asks you to confirm',
+    'Every page agent was checked: the right agent is now on duty on every page, each one can open its own page, find works from anywhere (find milk), a button on another page is found and pressed there, and the agents wait less',
+    'Give Blaze two jobs in one sentence: add 10 milk and change the price of rice to 50. He does them one after the other'
+  ] },
   { v:'2026.10.575', items:[
     'Delete old conversations with Blaze: tap the bin on a question to delete it with its answer, or Delete this chat under the conversation. In History every chat now shows its own bin'
   ] },
@@ -30222,6 +30230,11 @@ var DOC_PROFILE_FIELDS = [
   ['slogan', /\b(?:slogan|tagline)/, 'settings', 'businessSlogan', 'slogan'],
   ['name', /\b(?:shop|business|company)\s+name|\bname of (?:my|the) (?:shop|business|company)/, 'both', 'companyName', 'business name']
 ];
+/* the profile field a label stands for, or null */
+function docProfileField(label){
+  label = String(label || '').toLowerCase().trim();
+  return DOC_PROFILE_FIELDS.filter(function(f){ return f[1].test(label) && label.replace(f[1], '').replace(/\b(my|our|the|new|business|company|shop)\b/g, '').trim() === ''; })[0] || null;
+}
 function docProfileRequest(raw){
   var t = String(raw || '').trim().replace(/[.!]+$/, '');
   var cm = t.match(/^(?:please\s+)?call me\s+(.+)$/i); if(cm) t = 'my name is ' + cm[1];
@@ -30250,12 +30263,13 @@ function docProfileRequest(raw){
     }
     var label = mm[1].toLowerCase(), val = mm[2].trim().replace(/^["'“]|["'”]$/g, '');
     if(!val) return;
-    for(var i = 0; i < DOC_PROFILE_FIELDS.length; i++){
-      var f = DOC_PROFILE_FIELDS[i];
-      if(f[1].test(label) && label.replace(f[1], '').replace(/\b(my|our|the|new|business|company|shop)\b/g, '').trim() === ''){ found.push({ f:f, v:val }); return; }
-    }
+    var f = docProfileField(label); if(f) found.push({ f:f, v:val });
   });
   if(!found.length) return null;
+  return docProfileSave(found);
+}
+/* checks the values and gives the question to confirm; Blaze's own question for a missing value ends here too */
+function docProfileSave(found){
   var role = typeof secRoleNow === 'function' ? secRoleNow() : 'owner';
   var hasCo = found.some(function(x){ return x.f[2] !== 'me'; });
   if(hasCo && role !== 'owner' && role !== 'manager') return { text:'Only the owner or a manager can change the company details.' };
@@ -30415,7 +30429,7 @@ function docSuggestions(){
     var under = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && dpMargin(p, p.sellPrice, p.costPrice) < 0; });
     if(under.length) out.push({ text:under.length + ' product(s) sell below cost. Worth a look.', label:'Check stock list', say:'get my stock list' });
     var co = State.company || {}, miss = [['phone', 'phone'], ['email', 'email'], ['address', 'address'], ['vatNumber', 'VAT number']].filter(function(f){ return !co[f[0]]; }).map(function(f){ return f[1]; });
-    if(miss.length) out.push({ text:tr('Your company profile has no {x} yet. Tell me and I will fill it in.').replace('{x}', miss.slice(0, 3).map(function(m){ return tr(m); }).join(', ')), label:'Fill my profile', say:'set my business phone to ', fill:true });
+    if(miss.length) out.push({ text:tr('Your company profile has no {x} yet. Tell me and I will fill it in.').replace('{x}', miss.slice(0, 3).map(function(m){ return tr(m); }).join(', ')), label:'Fill my profile', say:'set my ' + ({ phone:'business phone', email:'business email', address:'business address' }[miss[0]] || miss[0]) });
     if(!(State.products || []).length) out.push({ text:'You have no products yet. I can add demo products so you can try Pesa.', label:'Demo stock', say:'add 100 demo products' });
     var td = todayKey(), sold = (State.sales || []).filter(function(s){ return String(s.createdAt || '').slice(0, 10) === td; });
     if(new Date().getHours() >= 16 && sold.length) out.push({ text:'It is late in the day. I can give you today’s sales to check and print.', label:'Today’s sales', say:'get sales for today' });
@@ -32494,6 +32508,7 @@ function agJobBuild(){ /* items first, then the other boxes */
 function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
   agDockThink();
+  var df = _bzJob ? null : doFirst(text); if(df){ agDockShow(df, ''); return; }
   if(BZ_NEWS_RE.test(text)){ _bzJob = null; closeModal(); agNewsShow(agNewsList()); return; }
   if(!_bzJob && aiWebOn() && aiWebWanted(text)){ agDock('Let me look on the web.'); openAgentSheet(); var wq = document.getElementById('agQ'), wg = document.getElementById('agGo'); if(wq && wg){ wq.value = text; wg.click(); } return; }
   var em = agMailMatch(text);
@@ -32535,6 +32550,10 @@ function agDockSay(text){
   if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text) || (aiWebOn() && aiWebOverGuess(text, r))){
     agDock('Let me think about that.'); openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
   }
+  agDockShow(r, back);
+}
+function agDockShow(r, back){
+  if(r.ask && r.choices){ agDock(r.text, r.lines, null, null, r.choices.map(function(c){ return tr(c[0]); }), function(x){ var c = r.choices.filter(function(y){ return tr(y[0]) === x; })[0]; agDockSay(c ? c[1] : x); }); return; }
   agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null, (r.next ? [r.next.label] : []).concat(back && !r.confirm ? [back] : []), function(x){ if(back && x === back){ closeModal(); agJobRedo(); } else if(r.next) agDockSay(r.next.say); });
   if(r.confirm) return;
   if(r.run) agWatchShow(r.run); else if(r.page && r.open !== false) handleDrawerAction(r.page); else if(r.go) openSmartSection(r.go);
@@ -33639,7 +33658,7 @@ function openAgentSheet(keep){
     else suggest();
     chatTitle();
   }
-  function newChat(){ bzcSetActive(''); try{ BZ_DR.list = {}; }catch(e){} loadChat(''); closeHist(); try{ inp.focus(); }catch(e){} }
+  function newChat(){ _bdNeed = null; bzcSetActive(''); try{ BZ_DR.list = {}; }catch(e){} loadChat(''); closeHist(); try{ inp.focus(); }catch(e){} }
   /* while Blaze works: the status reads Thinking, the send button dims and the box says Blaze is thinking */
   function busy(on){
     if(!on && _bt.run) return;      // he is still working on an earlier question
@@ -33698,7 +33717,9 @@ function openAgentSheet(keep){
   function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
+    if(_bdNeed && BD_STOP.test(t)){ var ds = doFirst(t); if(ds){ show(t, ds); return; } }      // cancel the question he just asked
     var tk = btKind(t); if(tk && !BT_SOFT[tk[0]]){ show(t, btTalk(t)); return; }      // "are you there", "are you still busy": he answers at once, also while he is working
+    var df = doFirst(t); if(df){ show(t, df); return; }      // the answer to his question, or a job he can do himself
     if(BZ_NEWS_RE.test(t)){ closeAgentPanel(); closeModal(); agNewsShow(agNewsList()); return; }
     if(aiWebOn() && aiWebWanted(t)){ docLearnSeen(t, 'ai'); askAi(t); return; }      // a clear web question goes to the web, not to the page whose name is in it
     if(agMailMatch(t)){ toDock(t); return; }
@@ -36989,7 +37010,7 @@ function sdFinAgentAct(text, q){
  * This block only wraps agentParse, agentBlazeJob, agDock and agWatchShow, so the Blaze code in tools/agent.js is unchanged. */
 var PA_STOP = /\b(delete|remove|erase|wipe|void|reset|log ?out|sign ?out|deactivate|revoke|disable|clear all|factory)\b/i;
 var PA_RISKY = /\b(save|send|pay|record|confirm|close|charge|submit|adjust|apply|approve|transfer|post|sell|buy|order|issue|file|open till|refund|share|upload|import|restore|accept|sign|finish|complete|email|whatsapp)\b/i;
-var _paActive = null, _paList = null, _paMail = null;
+var _paSent = false, _paActive = null, _paList = null, _paMail = null;
 
 function paLow(s){ return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 function paNum(s){ var m = String(s || '').replace(/(\d),(?=\d{3}\b)/g, '$1').match(/(\d+(?:[.,]\d+)?)/); return m ? parseFloat(m[1].replace(',', '.')) : NaN; }
@@ -37003,7 +37024,7 @@ function paMe(){ try{ return senderIdentity(); }catch(e){ return { name:(State.s
 /* on a page with no agent of its own (Home), Blaze himself is the one on the page */
 var PA_BLAZE = { id:'blaze', name:'Blaze', page:'this page', acts:[], tips:['how much did I sell today?', 'what is low on stock?'] };
 function paAgents(){
-  if(_paList) return _paList;
+  if(_paList) return paMine(_paList);
   var own = [
     { id:'sell', name:'Sell agent', page:'Sell', tab:'sell', key:'tab-sell', words:/\b(sell|checkout|new sale|cart)\b/, sheet:/^(charge|cart|sell|take payment)/i, tips:['sell 2 bread and 1 milk', 'sell 2 bread cash'] },
     { id:'stock', name:'Stock agent', page:'Stock', tab:'stock', key:'tab-stock', words:/\b(stock|inventory|products?)\b/, sheet:/product|stock item/i, tips:['add product Bread price 18 cost 12 stock 20', 'add 10 stock to Bread', 'change price of Bread to 20'] },
@@ -37013,33 +37034,39 @@ function paAgents(){
     { id:'hr', name:'HR agent', page:'HR dashboard', key:'dept-hr', words:/\b(hr|human resources)\b/, sheet:/^(hr dashboard|hr settings|leave|employees|attendance|staff records|payroll)/i, acts:[paHrAct, paAddStaff], tips:['who is late today?', 'approve John\u2019s leave', 'what needs attention in HR?', 'when is pay day?', 'add employee Maria cashier'] },
     { id:'finance', name:'Finance agent', page:'Finance and Accounting', key:'dept-fin', words:/\b(finance|accounting|bookkeeping)\b/, sheet:/^(finance dashboard|accounting|budgets|cash flow|expenses by category|suppliers and ageing|customers who owe you)$/i, acts:[paFinAct], tips:['show my profit this month', 'who owes me?', 'record an expense of N$200 for fuel', 'what needs attention in my books?', 'close the month'] },
     { id:'team', name:'Team agent', page:'Employee tracking', tab:'team', key:'tab-team', words:/\b(team|staff|employees?|cashiers?)\b/, sheet:/staff|employee|team|leave/i, acts:[paAddStaff], tips:['add staff member Anna cashier', 'message Anna the delivery comes at 10'] },
-    { id:'records', name:'Records agent', page:'Records', tab:'records', key:'tab-records', words:/\b(records|history)\b/, tips:['search Bread', 'press the first button you see'] },
+    { id:'records', name:'Records agent', page:'Records', tab:'records', key:'tab-records', words:/\b(records|history)\b/, tips:['search Bread'] },
     { id:'me', name:'My page agent', page:'My page', tab:'me', key:'tab-me', words:/\bmy (page|shifts?|payslips?)\b/, tips:['what can you do here'] },
     { id:'invoices', name:'Invoices agent', page:'Invoices', tab:'invoices', key:'tab-invoices', words:/\b(invoices?|quotes?|quotations?|receipts?)\b/, sheet:/invoice|quote|receipt/i, tips:['make an invoice for Maria', 'email the last invoice to name@mail.com'] },
     { id:'reports', name:'Reports agent', page:'Reports', tab:'reports', key:'tab-reports', words:/\b(reports?|month end)\b/, sheet:/report/i, tips:['how much profit this month?', 'file the month'] },
-    { id:'reconcile', name:'Bank agent', page:'Reconciliation', tab:'reconcile', key:'tab-reconcile', words:/\b(reconcil\w*|bank)\b/, sheet:/reconcil|bank/i, tips:['search a payment here'] },
+    { id:'reconcile', name:'Bank agent', page:'Reconciliation', tab:'reconcile', key:'tab-reconcile', words:/\b(reconcil\w*|bank)\b/, sheet:/reconcil|bank/i, tips:['open Reconciliation'] },
     { id:'suppliers', name:'Suppliers agent', page:'Suppliers', key:'suppliers', words:/\bsuppliers?\b/, sheet:/supplier/i, acts:[paAddSupplier, paPaySupplier], tips:['add supplier Namib Wholesale 0612345678', 'pay supplier Namib Wholesale 1500'] },
     { id:'wastage', name:'Wastage agent', page:'Wastage', key:'wastage', words:/\b(wastage|waste|shrinkage)\b/, sheet:/wastage/i, acts:[paWastage], tips:['record wastage 3 Bread expired'] },
     { id:'branches', name:'Branches agent', page:'Branches', key:'branches', words:/\bbranch(es)?\b/, sheet:/branch/i, acts:[paAddBranch], tips:['add branch Main Street at 12 Main Street, Windhoek'] },
     { id:'inbox', name:'Messages agent', page:'Messages', key:'inbox', words:/\b(messages?|inbox|chat)\b/, sheet:/message|inbox|compose/i, tips:['message everyone the shop opens at 9 tomorrow'] },
+    { id:'settings', name:'Settings agent', page:'Settings', key:'settings', words:/\bsettings?\b/, sheet:/^settings/i, tips:['set my business phone', 'turn on dark mode', 'set low stock alert to 5'] },
     { id:'email', name:'Email agent', page:'Email', key:'settings', words:/\be-?mails?\b/, tips:['email name@mail.com saying the order is ready', 'email the last invoice to name@mail.com', 'email statement for Maria to name@mail.com'] }
   ];
   var extra = [['records', 'tab-records', 'Records'], ['me', 'tab-me', 'My page'], ['smart', 'smart', 'Pesa Smart Tools'], ['agent', 'agent', 'Blaze settings'], ['compat', 'compat', 'Phone check'],
-    ['pilotform', 'pilotform', 'Pilot form'], ['helpsearch', 'helpsearch', 'Help'], ['bio', 'bio', 'Business profile'], ['install', 'install', 'Install Pesa']];
+    ['pilotform', 'pilotform', 'Pilot form'], ['helpsearch', 'helpsearch', 'Help'], ['bio', 'bio', 'Fingerprint or face'], ['install', 'install', 'Install Pesa']];
   var seen = {}; own.forEach(function(a){ seen[a.key] = 1; a.acts = a.acts || []; });
   seen['tab-dashboard'] = 1;   /* the owner asked on 2026-12-19 for no Home page agent: on Home, Blaze answers as himself */
   var all = own.slice();
   try{
     AGENT_PAGES.forEach(function(p){
       if(seen[p[1]]) return; seen[p[1]] = 1;
-      all.push({ id:'p-' + p[1], name:p[2] + ' agent', page:p[2], key:p[1], words:p[0], sheet:new RegExp(String(p[2]).split(/\s+/)[0], 'i'), acts:[], tips:['what can you do here', 'press a button by its name', 'fill a field with a value'] });
+      all.push({ id:'p-' + p[1], name:p[2] + ' agent', page:p[2], key:p[1], words:p[0], sheet:new RegExp('^' + (/^(?:Pesa|About|Pay)\b/.test(p[2]) ? p[2] : String(p[2]).split(/\s+/)[0]), 'i'), acts:[], tips:['open ' + p[2], 'what can you do here'] });
     });
   }catch(e){}
-  extra.forEach(function(x){ if(seen[x[1]]) return; seen[x[1]] = 1; all.push({ id:'x-' + x[0], name:x[2] + ' agent', page:x[2], key:x[1], words:new RegExp('\\b' + x[2].toLowerCase() + '\\b'), acts:[], tips:['what can you do here'] }); });
+  extra.forEach(function(x){ if(seen[x[1]]) return; seen[x[1]] = 1; all.push({ id:'x-' + x[0], name:x[2] + ' agent', page:x[2], key:x[1], words:new RegExp('\\b' + x[2].toLowerCase() + '\\b'), acts:[], tips:['open ' + x[2], 'what can you do here'] }); });
   _paList = all;
-  return all;
+  return paMine(all);
 }
-function paAgent(id){ return paAgents().find(function(a){ return a.id === id; }); }
+/* only the agents whose page this person can open: an owner has no My page, and the licence page is off until it is used */
+function paMine(list){
+  var tabs = null; try{ tabs = State.session ? roleTabs(State.session.role) : null; }catch(e){}
+  return list.filter(function(a){ return !(tabs && (a.key === 'tab-me' || a.key === 'tab-records') && tabs.indexOf(a.key.slice(4)) < 0) && !(a.key === 'licence' && !licOn()); });
+}
+function paAgent(id){ paAgents(); return _paList.find(function(a){ return a.id === id; }); }
 function paTopSheet(){
   var mr = document.getElementById('modalRoot'), ov = mr && mr.querySelector('.overlay');
   if(!ov){ var ar = document.getElementById('authModalRoot'); ov = ar && ar.querySelector('.overlay'); }
@@ -37048,15 +37075,44 @@ function paTopSheet(){
 function paSheetTitle(ov){ var h = ov && ov.querySelector('.sheet-head h2, h2'); return h ? h.textContent.trim() : ''; }
 /* the agent of the page on screen right now: the open form first, then the tab */
 function paHere(){
-  var ov = paTopSheet(), t = paSheetTitle(ov);
+  var ov = paTopSheet(), t = paSheetTitle(ov), pos = paPosRoot();
   if(ov){
-    var a = paAgents().find(function(x){ return x.sheet && x.sheet.test(t); });
+    var a = (ov._paKey && paAgents().find(function(x){ return x.key === ov._paKey; })) || paAgents().find(function(x){ return paLow(x.page) === paLow(t); }) || paAgents().find(function(x){ return x.sheet && x.sheet.test(t); });
     return { agent:a || { id:'sheet', name:(t ? t : 'This page') + ' agent', page:t || 'this page', acts:[], tips:['fill a field with a value', 'press a button by its name', 'save it'] }, sheet:ov, title:t };
   }
+  if(pos) return { agent:paAgents().find(function(x){ return x.key === 'terminal'; }) || PA_BLAZE, sheet:null, title:'' };
   var tab = (typeof State !== 'undefined' && State.tab) || 'dashboard';
   return { agent:paAgents().find(function(x){ return x.tab === tab; }) || PA_BLAZE, sheet:null, title:'' };
 }
-function paOpen(a){ try{ closeModal(); }catch(e){} try{ handleDrawerAction(a.key); }catch(e){} }
+function paPosRoot(){ var r = document.getElementById('posRoot'); return r && r.style.display === 'block' && r.innerHTML ? r : null; }
+/* waits only as long as the page needs, never a fixed time */
+function paWait(ok, then, max){
+  var t0 = Date.now();
+  (function look(){ var y = false; try{ y = ok(); }catch(e){} if(y || Date.now() - t0 > (max || 900)) then(); else setTimeout(look, 30); })();
+}
+/* Blaze hands a sentence to the agent of another page: open it, wait until that agent is on duty, then do it */
+function paSend(a, rest){
+  var run = function(){
+    paMark(a); paOpen(a);
+    paWait(function(){ return paHere().agent === a; }, function(){ _paSent = true; try{ var r = null; try{ r = agentParse(rest); }catch(e){} paExec(r, a); } finally { _paSent = false; } });
+  };
+  run._paSelf = true;
+  return { agent:a, text:tr('Blaze passed this to the') + ' ' + a.name + ': ' + rest, run:run };
+}
+/* "open pilot form": every agent can open its own page */
+function paOpenAct(text, q){
+  var m = q.match(/^(?:please\s+)?(?:open|go to|show(?: me)?|take me to)\s+(?:the\s+|my\s+)?(.+?)(?:\s+(?:page|screen))?$/); if(!m) return null;
+  var a = paAgents().find(function(x){ var n = paLow(x.page); return n === m[1] || n === 'my ' + m[1]; }) || (m[1].length > 4 && paAgents().find(function(x){ return paLow(x.page).indexOf(m[1]) === 0; })); if(!a) return null;
+  return { agent:a, page:a.key, text:tr('Opening') + ' ' + tr(a.page) + '.' };
+}
+/* "find milk" on a page with no search box: the agent of the page that has it looks it up there */
+function paFindAct(text, q){
+  var m = text.replace(/[?!.]+$/, '').trim().match(/^(?:search(?: for)?|find|look up)\s+(?:me\s+)?(?:the\s+|a\s+)?(.{2,40})$/i); if(!m || _paSent || /\b(?:web|internet|google|online|pictures?|photos?|images?)\b/i.test(m[1])) return null;
+  var v = paLow(m[1]), has = function(list){ return (list || []).some(function(x){ return !x.deleted && paLow(x.name).indexOf(v) > -1; }); };
+  var id = has(State.products) ? 'stock' : has(State.customers) ? 'credit' : has(State.suppliers) ? 'suppliers' : has(State.users) ? 'team' : ''; if(!id || paHere().agent.id === id) return null;
+  return paSend(paAgent(id), 'search ' + m[1]);
+}
+function paOpen(a){ try{ closeModal(); }catch(e){} try{ if(POS.open && a.key !== 'terminal') posClose(); }catch(e){} try{ handleDrawerAction(a.key); }catch(e){} }
 function paMark(a){ _paActive = { name:a.name, at:Date.now() }; try{ paMarkDock(); }catch(e){} }
 function paMarkDock(){
   var d = document.getElementById('bzDock'); if(!d) return;
@@ -37080,11 +37136,11 @@ function paSetField(el, v){
 }
 function paShowFill(a, filled, then){
   if(!filled.length || !agWatchOn() || _watch.busy){ then(false); return; }
-  var steps = [{ say:a.name + ' ' + tr('is on the page'), wait:250 }];
+  var steps = [{ say:a.name + ' ' + tr('is on the page'), wait:120 }];
   filled.forEach(function(f){
-    steps.push({ say:a.name + ': ' + tr('filling in') + ' ' + f.label, find:function(){ return f.el.isConnected ? f.el : null; }, look:350, wait:150, run:async function(){
+    steps.push({ say:a.name + ': ' + tr('filling in') + ' ' + f.label, find:function(){ return f.el.isConnected ? f.el : null; }, look:220, wait:70, run:async function(){
       if(f.el.tagName === 'SELECT' || /^(number|date)$/.test(f.el.type)) return;
-      await agWatchType(f.el, f.value, 30, 22);   /* leaves a box alone once the owner types in it */
+      await agWatchType(f.el, f.value, 30, 14);   /* leaves a box alone once the owner types in it */
     } });
   });
   agWatchRun(steps, function(stopped){ filled.forEach(function(f){ if(f.el.isConnected && f.el.tagName !== 'SELECT' && !agWatchTouched(f.el)) f.el.value = f.value; }); then(stopped); }, filled);
@@ -37094,7 +37150,7 @@ function paFormJob(a, o){
   var run = function(){
     paMark(a);
     try{ closeModal(); o.open(); }catch(e){ agDock(a.name + ': ' + tr('that page did not open.')); return; }
-    setTimeout(function(){
+    paWait(function(){ return !(o.fields || []).length || document.getElementById(o.fields[0][0]); }, function(){
       var filled = [];
       (o.fields || []).forEach(function(f){ var el = document.getElementById(f[0]); if(paSetField(el, f[1])) filled.push({ el:el, label:f[2] || f[0], value:el.tagName === 'SELECT' ? '' : String(f[1]) }); });
       paShowFill(a, filled, function(stopped){
@@ -37102,7 +37158,7 @@ function paFormJob(a, o){
         if(o.noPress){ agDock(a.name + ': ' + (o.fillOnly || tr('the form is filled in. Check it and finish it yourself.')), o.lines); return; }
         agDock(a.name + ': ' + tr('the form is filled in and nothing is saved yet. Check it, then tap') + ' ' + tr(o.confirmLabel || 'Confirm') + ' ' + tr('and I press') + ' ' + tr(o.buttonName || 'Save') + ' ' + tr('for you.'), o.lines, o.confirmLabel || 'Confirm', function(){ paPress(a, o.button, o.buttonName || 'Save', o.done); });
       });
-    }, 420);
+    });
   };
   run._paSelf = true;
   return { agent:a, text:a.name + ': ' + o.say, lines:o.lines || [], run:run };
@@ -37113,13 +37169,13 @@ function paPress(a, spec, name, done){
   paMark(a);
   var ov = b.closest('.overlay');
   function finish(){
-    setTimeout(function(){
+    paWait(function(){ return ov && !ov.isConnected; }, function(){
       var open = ov && ov.isConnected && b.isConnected && paVisible(b);
       agDock(a.name + ': ' + (open && ov ? tr('I pressed') + ' ' + name + '. ' + tr('The form is still open, so check its message.') : (done || tr('Done.')) + ' ' + tr('What next?')));
-    }, 900);
+    });
   }
   if(agWatchOn() && !_watch.busy){
-    agWatchRun([{ say:a.name + ': ' + tr('pressing') + ' ' + name, find:function(){ return b.isConnected ? b : null; }, click:true, look:500 }], function(stopped){
+    agWatchRun([{ say:a.name + ': ' + tr('pressing') + ' ' + name, find:function(){ return b.isConnected ? b : null; }, click:true, look:300 }], function(stopped){
       if(stopped) agDock(a.name + ': ' + tr('stopped before pressing') + ' ' + name + '. ' + tr('Nothing was done.')); else finish();
     });
   } else { try{ b.click(); }catch(e){} finish(); }
@@ -37233,17 +37289,19 @@ function paAddStaff(text){
 }
 
 /* ---- what every agent can do on any page ---- */
-function paScope(){ var ov = paTopSheet(); return ov || document.getElementById('app') || document.body; }
+function paScope(){ var ov = paTopSheet(); return ov || paPosRoot() || document.getElementById('app') || document.body; }
 function paButtons(scope){
   return Array.prototype.slice.call(scope.querySelectorAll('button, [role="button"], a.btn, .segbtn, .tab-btn')).filter(function(b){
     return paVisible(b) && !b.closest('#bzDock, #agentRoot, #agWatchOv') && paLow(b.textContent || b.getAttribute('aria-label') || '').length > 0;
   });
 }
-function paLabelOf(b){ return paLow(b.textContent || b.getAttribute('aria-label') || '').replace(/[^\w\s&']/g, ' ').replace(/\s+/g, ' ').trim(); }
+function paLabelOf(b){ var c = function(s){ return paLow(s).replace(/[^\w\s&']/g, ' ').replace(/\s+/g, ' ').trim(); }; return c(b.textContent) || c(b.getAttribute('aria-label') || b.title); }      // a round + button only has its hidden name
 function paPressAct(text, q){
   var m = q.match(/^(?:please\s+)?(?:press|tap|click|hit|push)\s+(?:on\s+)?(?:the\s+)?(.+?)(?:\s+button)?$/); if(!m) return null;
   var h = paHere(), a = h.agent, want = m[1].replace(/[^\w\s&']/g, ' ').replace(/\s+/g, ' ').trim(), bs = paButtons(paScope());
   var b = bs.find(function(x){ return paLabelOf(x) === want; }) || bs.find(function(x){ return paLabelOf(x).indexOf(want) === 0; }) || bs.find(function(x){ return paLabelOf(x).indexOf(want) > -1; });
+  if(!b && !h.sheet && /^(?:add|new) (?:a |new )?(?:product|item|customer|client|expense)s?$/.test(want)) b = bs.find(function(x){ return x.id === 'fabBtn' && a.words && a.words.test(want); });      // the round + button, whatever the language
+  if(!b && !_paSent && !h.sheet){ var o = paAgents().find(function(x){ return x !== a && x.words && x.words.test(want); }); if(o) return paSend(o, 'press ' + want); }
   if(!b) return { agent:a, text:a.name + ': ' + tr('I cannot see a button called') + ' "' + m[1] + '" ' + tr('on this page.'), lines:bs.length ? [tr('Buttons here:') + ' ' + bs.slice(0, 8).map(function(x){ return String(x.textContent || x.getAttribute('aria-label')).trim().slice(0, 24); }).join(', ')] : [] };
   var label = String(b.textContent || b.getAttribute('aria-label')).trim().slice(0, 40);
   if(PA_STOP.test(label)) return { agent:a, text:a.name + ': ' + tr('removing, resetting or signing out is never done by Blaze. Press') + ' ' + label + ' ' + tr('yourself if you mean it.') };
@@ -37275,8 +37333,12 @@ function paFillAct(text, q){
 function paSearchAct(text, q){
   var t0 = text.replace(/[?!.]+$/, '').trim(), m = t0.match(/^(?:search|search for)\s+(.+)$/i) || t0.match(/^(?:find|look up|filter)\s+(.+?)\s+(?:here|on this page)$/i); if(!m) return null;
   var scope = paScope(), el = Array.prototype.slice.call(scope.querySelectorAll('input')).find(function(x){ return paVisible(x) && (x.type === 'search' || /search|find|filter/i.test((x.id || '') + ' ' + (x.placeholder || ''))) && !x.closest('#bzDock, #agentRoot'); });
-  if(!el) return null;
   var a = paHere().agent, v = m[1];
+  if(!el){      // no search box here: open the row that has the name
+    if(!_paSent) return null;
+    var row = Array.prototype.slice.call(scope.querySelectorAll('.row')).find(function(x){ return paVisible(x) && paLow(x.textContent).indexOf(paLow(v)) > -1; }); if(!row) return null;
+    return paLive(a, tr('here is') + ' ' + v + '.', [], function(){ row.scrollIntoView({ block:'center' }); row.click(); agDock(a.name + ': ' + tr('here is') + ' ' + v + '.'); });
+  }
   return paLive(a, tr('searching for') + ' ' + v + '.', [], function(){ paSetField(el, v); paShowFill(a, [{ el:el, label:tr('search'), value:v }], function(){ agDock(a.name + ': ' + tr('these are the results for') + ' ' + v + '.'); }); });
 }
 function paSaveAct(text, q){
@@ -37291,7 +37353,7 @@ function paSaveAct(text, q){
 function paHelpAct(text, q){
   if(!/^(what can (you|i|this agent|the agent) do here|help( me)? (here|on this page)|what can this page do|what does this (page|agent) do|who is (on|working on) this page)$/.test(q)) return null;
   var a = paHere().agent;
-  return { agent:a, text:a.name + ': ' + tr('on') + ' ' + (a.page || tr('this page')) + ' ' + tr('I can do these for you. Anything that saves, sends or records money waits for your Confirm tap.'), lines:(a.tips || []).concat([tr('press a button by its name, for example: press Add'), tr('fill a field, for example: fill name with Maria'), tr('save it')]) };
+  return { agent:a, text:a.name + ': ' + tr('on') + ' ' + (a.page || tr('this page')) + ' ' + tr('I can do these for you. Anything that saves, sends or records money waits for your Confirm tap.'), lines:(a.tips || []).filter(function(x){ return !/^(?:open |what can you do)/.test(x); }).concat(paButtons(paScope()).map(function(b){ return String(b.textContent || b.getAttribute('aria-label')).trim().replace(/\s+/g, ' '); }).filter(function(x, i, l){ return x.length > 2 && x.length < 28 && !PA_STOP.test(x) && l.indexOf(x) === i; }).slice(0, 4).map(function(x){ return 'press ' + x; }), [tr('fill a field, for example: fill name with Maria'), tr('save it')]) };
 }
 function paAgentsAct(text, q){
   if(!/^(?:show|list|open|see)?\s*(?:me\s+)?(?:all\s+)?(?:the\s+|your\s+|my\s+)?(?:page\s+)?agents$|^(?:what|which) (?:page )?agents (?:do you have|are there)$|^who are your agents$/.test(q)) return null;
@@ -37320,12 +37382,7 @@ function paOnPage(text){
   var w = paLow(m[1]), a = paAgents().find(function(x){ return x.words && x.words.test(w); }) || paAgents().find(function(x){ return paLow(x.page).indexOf(w) > -1; });
   if(!a) return null;
   var rest = m[2];
-  var run = function(){
-    paMark(a); paOpen(a);
-    setTimeout(function(){ var r = null; try{ r = agentParse(rest); }catch(e){} paExec(r, a); }, 700);
-  };
-  run._paSelf = true;
-  return { agent:a, text:tr('Blaze passed this to the') + ' ' + a.name + ': ' + rest, run:run };
+  return paSend(a, rest);
 }
 function paExec(r, a){
   if(!r){ agDock((a ? a.name + ': ' : '') + tr('I did not understand that.')); return; }
@@ -37498,7 +37555,7 @@ function paActs(text, q){
     var acts = list[j].acts || [];
     for(var k = 0; k < acts.length; k++){ var r2 = acts[k](text, q); if(r2) return r2; }
   }
-  var live = [paSaveAct, paPressAct, paFillAct, paSearchAct];
+  var live = [paSaveAct, paPressAct, paFillAct, paSearchAct, paFindAct, paOpenAct];
   for(var n = 0; n < live.length; n++){ var r3 = live[n](text, q); if(r3) return r3; }
   return null;
 }
@@ -37523,6 +37580,15 @@ function paTag(r, text){
 }
 (function(){
   if(typeof agentParse !== 'function') return;
+  /* remember which page opened the sheet on screen, so the right agent is on duty whatever its title says */
+  if(typeof handleDrawerAction === 'function'){
+    var hda = handleDrawerAction;
+    handleDrawerAction = function(key){
+      var was = paTopSheet(), tag = function(){ var ov = paTopSheet(); if(ov && ov !== was && !ov._paKey) ov._paKey = key; return !!ov && ov !== was; }, out = hda.apply(this, arguments);
+      if(!tag() && !/^tab-/.test(key)) paWait(tag, function(){}, 600);
+      return out;
+    };
+  }
   var base = agentParse;
   agentParse = function(raw){
     var text = String(raw || '').trim(), q = paLow(text).replace(/[?!.]+$/, ''), staff = false;
@@ -39411,14 +39477,21 @@ function linkHandoffs(s){
 
 /* ---- 5c. several jobs in one go ---- */
 var LK_STOP_RE = /\b(?:cancel(?:led)?|stopped|nothing was (?:saved|done|changed|sent)|did not work|did not open|was closed|could not)\b/i;
+/* "add 10 milk and change the price of rice to 50": two jobs when each side starts with its own job word. "make an invoice for Maria and add 2 milk" stays one */
+var LK_DO = '(?:add|change|raise|lower|increase|rename|receive|record|order|put|stop|take|write off|sell|open|close|clock (?:in|out)|run payroll|file the month|print|export|set|turn (?:on|off)|call|show|make)';
+function lkAnd(t){
+  if(!new RegExp('^(?:please\\s+)?' + LK_DO + '\\b', 'i').test(t) || /^(?:please\s+)?(?:sell|make|print|remind|show|open)\b/i.test(t) && !/^(?:please\s+)?open the till\b/i.test(t) || /\b(?:invoice|quote|quotation|bill|him|her|them|it|reminder)\b/i.test(t)) return null;
+  var ps = t.split(new RegExp('\\s*,?\\s+(?:and|en|und)\\s+(?=' + LK_DO + '\\s+\\S)', 'i')).map(function(s){ return s.replace(/^(?:also|please)\s+/i, '').replace(/[.,]+$/, '').trim(); });
+  return ps.length > 1 && ps.every(function(s){ return /\s/.test(s); }) ? ps : null;
+}
 function linkSplit(raw){
   var t = String(raw || '').trim();
   if(!t || t.length > 400) return null;
   if(/\b(?:e-?mail|mail|whatsapp|sms|message|saying|says|subject|body|letter|write|draft|note|if|when)\b/i.test(t) || /@/.test(t)) return null;
   var parts = t.split(/\s*(?:;|\n|,?\s+and\s+then\s+|,?\s+then\s+|,?\s+after\s+that\s+|,?\s+afterwards\s+)\s*/i)
     .map(function(s){ return s.replace(/^(?:and|then|also|please)\s+/i, '').replace(/[.,]+$/, '').trim(); }).filter(function(s){ return s.length > 1; });
-  if(parts.length < 2) return null;
-  return parts.slice(0, 5);
+  if(parts.length < 2) parts = lkAnd(t);
+  return parts ? parts.slice(0, 5) : null;
 }
 function lkChainNext(){
   clearTimeout(LINK.timer); LINK.timer = 0;
@@ -39430,7 +39503,7 @@ function lkChainNext(){
   /* a step that only shows something carries on by itself; one that opened a form waits for its own Confirm */
   setTimeout(function(){
     if(LINK.stepAt !== at || !LINK.chain.length) return;
-    var busy = document.getElementById('bzYes') || document.querySelector('#modalRoot .overlay') || (typeof _bzJob !== 'undefined' && _bzJob) || (typeof _watch !== 'undefined' && _watch && _watch.busy);
+    var busy = document.getElementById('bzYes') || document.querySelector('#modalRoot .overlay') || _bdNeed || (typeof _bzJob !== 'undefined' && _bzJob) || (typeof _watch !== 'undefined' && _watch && _watch.busy);
     if(!busy) lkChainSoon(900);
   }, 1700);
 }
@@ -43937,6 +44010,195 @@ var pcSDN = showDeviceNotification; showDeviceNotification = function(t, b, tag)
 var pcOMC = onMessagesChanged; onMessagesChanged = function(){ try{ if(_msgKnown && PC.conv && PC.ov && document.body.contains(PC.ov) && document.visibilityState === 'visible') myMessages().forEach(function(m){ if(pcConvOf(m) === PC.conv) _msgKnown[m.id] = 1; }); }catch(e){}   /* no pop up for the chat that is being read */
   var r = pcOMC.apply(this, arguments); try{ if(PC.ov && document.body.contains(PC.ov)) pcPaintList(); }catch(e){} return r; };
 /*CHAT:END*/
+/*BZDO:START (generated by tools/embed_block.py from tools/blaze_do.js, edit that file instead)*/
+/* ---- Blaze does it, or asks for the one thing that is missing (owner, 2026-12-27: "blaze needs to do the most, if he ask it, he must execute it") ----
+   doFirst(text) runs before the other rules, on Blaze's page, in his bar and in the team chat. Two parts:
+   1. bdAsk: a job with a piece missing ("set my business phone to") gets one short question. The next message is read as the answer,
+      a wrong answer is asked again, "cancel" stops, and anything that is not an answer is treated as a new request.
+   2. bdRules: jobs Pesa could already do but Blaze did not know the words for.
+   Safety stays as it was: whatever saves, changes stock or money shows Confirm first, refunds and removals go through their own page. Spec bdo_t. */
+var _bdNeed = null, BD_WAIT = 600000;
+var BD_STOP = /^(?:cancel|stop|never ?mind|forget it|skip(?: it)?|not now|leave it|no(?: thanks?)?|nee|nein)$/i;
+/* words that start a new request, so they are never taken as somebody's name or address */
+var BD_NEW = /^(?:what|who|how|why|when|where|which|is|are|can|could|do|does|did|open|show|go to|make|create|add|change|set|update|send|record|sell|print|delete|remove|tell|give|get|find|search|order|email|remind|write|read|check|close|call)\b/i;
+function bdStaff(){ try{ return !!State.session && isManagerOrOwner(); }catch(e){ return false; } }
+function bdMoney(s){ var m = String(s || '').replace(/\s/g, '').match(/^(?:n\$|nad|\$)?(\d+(?:[.,]\d{1,2})?)(?:n\$|nad|dollars?|each)?$/i), n = m ? Number(m[1].replace(',', '.')) : 0; return n > 0 ? n : null; }
+/* each kind of answer: gives back the value, null when it is not an answer at all, or { bad:'why' } to ask again */
+var BD_KIND = {
+  phone:function(a){ var v = a.replace(/^[^\d+]*(?=[+\d])/, ''); if(!/\d/.test(a) || BD_NEW.test(a) || a.length - v.length > 24) return null; return /^\+?[\d ()\-]{7,18}$/.test(v) ? v.trim() : /^[+\d][\d ()\-]*$/.test(v) ? { bad:v + ' ' + tr('does not look like a phone number.') } : null; },
+  email:function(a){ var v = (a.match(/\S*@\S*/) || [])[0]; if(!v) return a.indexOf(' ') < 0 && !BD_NEW.test(a) ? { bad:a + ' ' + tr('does not look like an email address.') } : null; return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : { bad:v + ' ' + tr('does not look like an email address.') }; },
+  code:function(a){ var v = a.replace(/^(?:it is|it's|its|the number is|number)\s+/i, ''); return /\d/.test(v) && v.length <= 30 && !BD_NEW.test(v) ? v : null; },
+  money:function(a){ var v = bdMoney(a.replace(/^(?:it is|it's|to|at|for|make it|the price is|price)\s+/i, '')); if(v != null) return v; return /^(?:n\$|nad|\$)?\s*[\d.,\-]+$/i.test(a) ? { bad:tr('That is not an amount I can use.') } : null; },
+  whole:function(a){ var m = a.match(/^(?:it is|to|add)?\s*(\d{1,6})(?:\s+[a-z]+)?$/i); return m && +m[1] > 0 ? +m[1] : null; },
+  text:function(a){ var v = a.replace(/^(?:it is|it's|the name is|called)\s+/i, '').trim(); return v && v.length <= 200 && !BD_NEW.test(v) && !/\?$/.test(a) ? v : null; },
+  any:function(a){ return a; }
+};
+/* asks one question; make(value) gives the result to show, exactly like any other request */
+function bdAsk(q, kind, make, more){
+  more = more || {}; _bdNeed = { q:q, kind:kind, make:make, more:more, at:Date.now() };
+  return { text:(more.pre ? more.pre + ' ' : '') + q, lines:more.lines || [], choices:more.choices || null, ask:true };
+}
+function bdAnswer(text){
+  var n = _bdNeed; if(!n) return null; _bdNeed = null;
+  if(Date.now() - n.at > BD_WAIT || !bdStaff()) return null;
+  var a = String(text || '').trim().replace(/[.!]+$/, ''); if(!a) return null;
+  if(BD_STOP.test(a)) return { text:tr('Cancelled. Nothing was changed.') };
+  var v = BD_KIND[n.kind](a); if(v == null) return null;
+  if(v && v.bad) return bdAsk(n.q, n.kind, n.make, Object.assign({}, n.more, { pre:v.bad }));
+  return n.make(v);
+}
+var _bdIn = false;      // while a job is being worked out, the sentences it passes on go straight to the other rules
+function doFirst(text){
+  if(_bdIn) return null;
+  _bdIn = true;
+  try{ var r = bdAnswer(text); return r || (bdStaff() && !(!LINK.running && linkSplit(text)) ? bdRules(String(text || '').trim()) : null); } finally { _bdIn = false; }
+}
+/* one product by name: calls next(product), asks which one, or says it is not there */
+function bdProduct(name, next){
+  name = String(name || '').replace(/^(?:the|my|our|some|all)\s+/i, '').trim();
+  var f = docFindProducts(name);
+  if(f.length === 1) return next(f[0]);
+  if(!f.length){ var near = agNear(name); if(!near.length) return null; f = near.map(function(n){ return docFindProducts(n)[0]; }).filter(Boolean); }
+  if(!f.length) return null;
+  return bdAsk(tr('Which product do you mean?'), 'text', function(v){ var g = docFindProducts(v); return g.length === 1 ? next(g[0]) : { text:v + ': ' + tr('not in your stock list') }; }, { choices:f.slice(0, 6).map(function(p){ return [p.name, p.name]; }) });
+}
+function bdPerson(name){ var n = String(name || '').trim(); if(/^(?:me|myself|my)$/i.test(n)) return (State.users || []).filter(function(u){ return State.session && u.id === State.session.userId; })[0] || null; return agentFindUser(n); }
+/* the page agents fill in whole forms: when they can do the sentence, theirs is used, otherwise mine */
+function bdAgents(t, mine){ var r = null; try{ r = docSmartParse(t); }catch(e){} return r && (r.confirm || r.run) && !/^(?:I did not understand|I cannot do that one)/.test(r.text || '') ? r : mine(); }
+function bdDone(what, obj, id, msg){ try{ logAudit('update', obj, id || null, 'Blaze: ' + what); syncNowSafe(); }catch(e){} return msg; }
+function bdOpen(text, run, lines){ return { text:text, lines:lines || [], run:run, open:true }; }
+function bdLastSale(){ return (State.sales || []).filter(function(s){ return s.type !== 'refund' && s.type !== 'void'; }).sort(function(a, b){ return String(b.createdAt).localeCompare(String(a.createdAt)); })[0] || null; }
+/* "until friday", "today", "this weekend" for a special */
+function bdDates(t){
+  var d0 = new Date(), k = function(n){ var d = new Date(d0); d.setDate(d.getDate() + n); return todayKey(d); }, w = d0.getDay(), m;
+  if(/\btoday\b/.test(t)) return { from:k(0), to:k(0) };
+  if(/\btomorrow\b/.test(t)) return /\b(?:until|till|to)\b/.test(t) ? { from:k(0), to:k(1) } : { from:k(1), to:k(1) };
+  if(/\bweekend\b/.test(t)) return { from:k(w === 0 ? 0 : 6 - w), to:k(w === 0 ? 0 : 7 - w) };
+  if((m = t.match(/\b(?:until|till|to)\s+(sun|mon|tues|wednes|thurs|fri|satur)day\b/))){ var i = ['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'].indexOf(m[1]); return { from:k(0), to:k((i - w + 7) % 7) }; }
+  return null;
+}
+var BD_PQ = { vat:'What is your VAT number?', reg:'What is your registration number?', email:'What is your business email address?', phone:'What is your business phone number?', town:'Which town is your business in?', region:'Which region is your business in?',
+  address:'What is your business address?', trading:'What is your trading name?', slogan:'What is your slogan?', name:'What is your business name?', myname:'What is your own name?', myphone:'What is your own phone number?' };
+/* "set my business phone to", "change my VAT number", "my slogan is": the field is known, the value is not */
+function bdProfile(q){
+  var m = q.match(/^(?:set|set up|update|change|save|fill in|fill|add|put|enter|edit|correct)\s+(?:in\s+)?(?:(my|our)\s+)?(?:new\s+)?(.+?)(?:\s*(?:\bto|\bas|\bis|:|=))?$/) || q.match(/^(my|our)\s+(.+?)\s+(?:is|:|=)$/); if(!m) return null;
+  var lab = m[2].trim(); if(!m[1] && !/^(?:business|company|shop|vat|slogan|tagline|trading)\b/.test(lab)) return null;
+  var f = docProfileField(lab); if(!f) return null;
+  var role = typeof secRoleNow === 'function' ? secRoleNow() : 'owner';
+  if(f[2] !== 'me' && role !== 'owner' && role !== 'manager') return { text:'Only the owner or a manager can change the company details.' };
+  var co = State.company || {}, st = State.settings || {}, me = bdPerson('me') || {}, now = f[2] === 'me' ? me[f[3]] : f[2] === 'settings' ? st[f[3]] : co[f[3]] || (f[2] === 'both' ? st.shopName : '');
+  return bdAsk(tr(BD_PQ[f[0]]), /phone/.test(f[0]) ? 'phone' : f[0] === 'email' ? 'email' : /^(?:vat|reg)$/.test(f[0]) ? 'code' : 'text', function(v){ return docProfileSave([{ f:f, v:v }]); }, { lines:now ? [tr('Now it is') + ': ' + now] : /phone/.test(f[0]) ? [tr('For example') + ': 0811234567'] : [] });
+}
+function bdWriteOff(p, qty, why){
+  var have = Number(p.stockQty) || 0;
+  if(p.stockQty != null && qty > have) return { text:tr('You have only') + ' ' + have + ' x ' + p.name + ' ' + tr('in stock, so I cannot take off') + ' ' + qty + '.' };
+  if(!why) return bdAsk(tr('What happened to it?'), 'text', function(v){ return bdWriteOff(p, qty, bdWhy(v) || 'other'); }, { choices:[['Damaged', 'damaged'], ['Spoiled or expired', 'spoiled'], ['Stolen', 'stolen'], ['Something else', 'other']] });
+  return { text:tr('Take') + ' ' + qty + ' x ' + p.name + ' ' + tr('off your stock as') + ' ' + tr(why) + '? ' + tr('It goes from') + ' ' + have + ' ' + tr('to') + ' ' + (have - qty) + '.', lines:[tr('Loss at cost') + ': ' + fmtMoney(qty * (Number(p.costPrice) || 0))],
+    confirm:function(){ var now = State.products.filter(function(x){ return x.id === p.id; })[0]; if(!now) return tr('That product is not there any more. Nothing was changed.'); wastageSave(now, qty, why, tr('Recorded by Blaze')); try{ syncNowSafe(); }catch(e){} return tr('Taken off your stock and recorded as wastage.'); } };
+}
+function bdWhy(t){ t = String(t || '').toLowerCase(); return /\b(?:broken?|broke|damaged?|cracked|torn|leak\w*|burst|fell)\b/.test(t) ? 'damage' : /\b(?:stolen|stole|theft|shoplift\w*)\b/.test(t) ? 'theft' : /\b(?:expired?|spoil\w*|rotten|sour|mould\w*|old|bad|stale)\b/.test(t) ? 'spoilage' : /\b(?:lost|missing|other)\b/.test(t) ? 'other' : ''; }
+function bdSpecial(p, price, pct, when){
+  var base = Number(p.sellPrice) || 0, to = pct ? Math.round(base * (100 - pct)) / 100 : price;
+  var ask = function(pre){ return bdAsk(tr('What must the special price of') + ' ' + p.name + ' ' + tr('be?'), 'money', function(v){ return bdSpecial(p, v, 0, when); }, { pre:pre || '', lines:[tr('The normal price is') + ' ' + fmtMoney(base)] }); };
+  if(!price && !pct) return ask();
+  if(!(to > 0) || to >= base) return ask(fmtMoney(to) + ' ' + tr('is not lower than the normal price.'));
+  var name = p.name + ' ' + tr('special'), lines = [when ? tr('From') + ' ' + when.from + ' ' + tr('to') + ' ' + when.to : tr('It runs until you stop it. Say: stop the special on') + ' ' + p.name];
+  if(Number(p.costPrice) > to) lines.push(tr('Careful: this is below your cost price of') + ' ' + fmtMoney(p.costPrice));
+  return { text:tr('Put') + ' ' + p.name + ' ' + tr('on special for') + ' ' + fmtMoney(to) + ' (' + tr('normally') + ' ' + fmtMoney(base) + ')?', lines:lines, confirm:function(){
+    var s = { id:pwrCode(8).toLowerCase(), type:'price', name:name, items:[{ i:p.id, q:1 }], price:to, days:[], on:true, from:when ? when.from : '', to:when ? when.to : '' };
+    btSave({ specials:pwrSpecials().concat([s]) }); pwrLog('special', s.id, 'Blaze saved special ' + name); try{ renderCartBar(); syncNowSafe(); }catch(e){}
+    return tr('The special is on. The till uses the new price by itself.'); } };
+}
+function bdRules(text){
+  var t = text.replace(/[?!.\s]+$/, '').replace(/^(?:(?:hey|hi|please|blaze|ok(?:ay)?)[\s,]+)+/i, '').replace(/^(?:can|could|will|would) you (?:please )?(?=\w)|^(?:i (?:want|need|would like) (?:you )?to|help me(?: to)?|let'?s)\s+/i, '').replace(/[\s,]+(?:please|asseblief|bitte)$/i, '').trim(), q = t.toLowerCase(), m, u, f;
+  if(!q || q.length > 240) return null;
+  if((f = bdProfile(q))) return f;
+
+  /* ---- stock ---- */
+  if(/^(?:add|create|new|make)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:product|item)$/.test(q)) return bdAsk(tr('What is the product called?'), 'text', function(v){ return bdRules('add product ' + v) || docSmartParse('add product ' + v); }, { lines:[tr('For example') + ': Fanta 500ml'] });
+  if((m = t.match(/^(?:add|create|new)\s+(?:a\s+)?(?:new\s+)?product\s+(?:called\s+|named\s+)?(.+)$/i)) && !/\b(?:price|sell\w*|cost|stock|qty|quantity|at|for|we have|barcode)\b/i.test(m[1]) && !/n\$/i.test(m[1])){
+    var nm = m[1].trim(); if(docFindProducts(nm).some(function(p){ return p.name.toLowerCase() === nm.toLowerCase(); })) return null;
+    return bdAsk(tr('What do you sell') + ' ' + nm.charAt(0).toUpperCase() + nm.slice(1) + ' ' + tr('for?'), 'any', function(v){ var p = bdMoney(v); if(p != null) return docSmartParse('add product ' + nm + ' price ' + p); return /\d/.test(v) && /\b(?:price|sell|cost|stock)\b/i.test(v) ? docSmartParse('add product ' + nm + ' ' + v.replace(/^\s*(?=\d)/, 'price ').replace(/,/g, ' ')) : docSmartParse(v); }, { lines:[tr('For example') + ': 15, ' + tr('or') + ': 15 cost 10 stock 24'] });
+  }
+  if(/^(?:add|receive|restock|book in|put in)\s+(?:new\s+|some\s+|more\s+)?stock$|^restock$|^stock came in$/.test(q)) return bdAsk(tr('Which product came in, and how many?'), 'text', function(v){ return /\d/.test(v) ? docSmartParse('add ' + v.replace(/^add\s+/i, '').replace(/^(\D+?)\s+x?\s*(\d+)$/, '$2 $1') + ' to stock') : bdRules('add ' + v + ' to stock') || { text:v + ': ' + tr('not in your stock list') }; }, { lines:[tr('For example') + ': 10 milk'] });
+  if((m = t.match(/^(?:add|receive|restock)\s+(?:more\s+|stock\s+(?:to|for|of)\s+)?([^\d]+?)(?:\s+(?:to|in|into)\s+(?:the\s+|my\s+)?stock|\s+stock)?$/i)) && (/stock|receive/i.test(t)) && docFindProducts(m[1]).length) return bdProduct(m[1], function(p){ return bdAsk(tr('How many') + ' ' + p.name + ' ' + tr('came in?'), 'whole', function(n){ return docSmartParse('add ' + n + ' ' + p.name + ' to stock'); }, { lines:[tr('In stock now') + ': ' + (p.stockQty || 0)] }); });
+  if(/^(?:change|set|update|edit)\s+(?:a\s+|the\s+)?(?:selling\s+)?prices?$/.test(q)) return bdAsk(tr('Which product, and what must the new price be?'), 'text', function(v){ var x = v.match(/^(.+?)\s+(?:to\s+|at\s+|for\s+|=\s*)?(?:n\$|\$)?\s*(\d+(?:[.,]\d{1,2})?)$/i); return x ? docSmartParse('change price of ' + x[1] + ' to ' + x[2]) : bdRules('change price of ' + v) || { text:v + ': ' + tr('not in your stock list') }; }, { lines:[tr('For example') + ': milk 25'] });
+  if((m = t.match(/^(?:change|set|update|edit)\s+(?:the\s+)?(?:selling\s+)?price\s+(?:of|for|on)\s+(.+?)(?:\s+to)?$/i) || t.match(/^(?:change|set|update|edit)\s+(?:the\s+)?(.+?)(?:'s|’s)?\s+(?:selling\s+)?price(?:\s+to)?$/i)) && !/\b(?:to|at)\s+(?:n\$|\$)?\s*\d/i.test(m[1]) && !/%|\ball\b|\bcost\b/i.test(m[1])) return bdProduct(m[1], function(p){ return bdAsk(tr('What must the new price of') + ' ' + p.name + ' ' + tr('be?'), 'money', function(n){ return docSmartParse('change price of ' + p.name + ' to ' + n); }, { lines:[tr('Now it is') + ' ' + fmtMoney(p.sellPrice || 0)] }); });
+  if((m = t.match(/^(?:set|make|change)\s+(?:the\s+)?([a-z][^\d]*?)\s+(?:to|at)\s+(?:n\$|\$)?\s*(\d+(?:[.,]\d{1,2})?)$/i)) && !/\b(?:price|stock|cost|low|target|goal|discount|vat|tax|limit|number|phone)\b/i.test(m[1]) && docFindProducts(m[1]).length){ var sv = m[2];
+    return bdProduct(m[1], function(p){ return bdAsk(tr('Is') + ' ' + sv + ' ' + tr('the price of') + ' ' + p.name + ' ' + tr('or how many you have?'), 'text', function(v){ return /stock|many|count|have/i.test(v) ? docSmartParse('set ' + p.name + ' stock to ' + sv) : /price|n\$|sell/i.test(v) ? docSmartParse('change price of ' + p.name + ' to ' + sv) : { text:tr('I did not get that.') }; }, { lines:[tr('Now it is') + ' ' + fmtMoney(p.sellPrice || 0) + ', ' + tr('In stock now') + ': ' + (p.stockQty || 0)], choices:[['The price', 'price'], ['The stock', 'stock']] }); }); }
+  if((m = t.match(/^add\s+(\d+)\s+(?:more\s+)?(?:stock|units?|pieces)\s+(?:to|for|of|on)\s+(.+)$/i))) return docSmartParse('add ' + m[1] + ' ' + m[2] + ' to stock');
+  if((m = t.match(/^(?:rename|change\s+the\s+name\s+of)\s+(?:the\s+)?(?:product\s+)?(.+?)(?:\s+(?:to|as|into)(?:\s+(.+))?)?$/i)) && docFindProducts(m[1]).length){
+    var to0 = m[2]; return bdProduct(m[1], function(p){ var go = function(v){ v = v.replace(/^["'“]|["'”]$/g, '').trim(); v = v.charAt(0).toUpperCase() + v.slice(1); if(!v || v.length > 80) return { text:tr('That name is too long.') };
+      if(State.products.some(function(x){ return x.id !== p.id && String(x.name).toLowerCase() === v.toLowerCase(); })) return { text:v + ' ' + tr('is already in your stock list.') };
+      return { text:tr('Rename') + ' ' + p.name + ' ' + tr('to') + ' ' + v + '?', confirm:function(){ refs.products.doc(p.id).update({ name:v, updatedAt:new Date().toISOString() }); return bdDone('renamed ' + p.name + ' to ' + v, 'product', p.id, tr('Renamed.')); } }; };
+      return to0 ? go(to0) : bdAsk(tr('What must the new name of') + ' ' + p.name + ' ' + tr('be?'), 'text', go); });
+  }
+  m = t.match(/^(?:write ?off|throw(?:n)? (?:away|out)|threw (?:away|out)|scrap|waste|record (?:wastage|waste)(?: of)?|take off|take away)\s+(?:(\d+)\s*(?:x\s+)?)?(?:the\s+)?(.+?)(?:[\s,]+(?:because|as|it|they|is|are|was|were|got|-)?\s*((?:broken?|broke|damaged?|cracked|expired?|spoil\w*|rotten|stolen|sour|lost|missing)\b.*))?$/i) || t.match(/^take\s+(\d+)\s*(?:x\s+)?(.+?)\s+(?:off|out)(?:\s+(?:of\s+)?(?:the\s+|my\s+)?stock)?(?:[\s,]+(.*))?$/i) || t.match(/^(\d+)\s*(?:x\s+)?(.+?)\s+(?:(?:is|are|was|were|got|has|have)\s+)?((?:broken?|broke|damaged|cracked|expired|spoil\w*|rotten|stolen|sour)\b.*)$/i);
+  if(m && !/^(?:discount|customer|invoice)/i.test(m[2]) && docFindProducts(m[2]).length){ var wq = m[1] ? parseInt(m[1], 10) : 0, wy = bdWhy(m[3]);
+    if(/^record/i.test(t)){ var wr = bdAgents(t, function(){ return null; }); if(wr) return wr; }
+    return bdProduct(m[2], function(p){ return wq ? bdWriteOff(p, wq, wy) : bdAsk(tr('How many') + ' ' + p.name + ' ' + tr('must I take off?'), 'whole', function(n){ return bdWriteOff(p, n, wy); }, { lines:[tr('In stock now') + ': ' + (p.stockQty || 0)] }); }); }
+  if((m = q.match(/^(?:stop|end|cancel|remove|take off)\s+(?:the\s+)?special\s+(?:on|for|of)\s+(.+)$/) || q.match(/^take\s+(.+?)\s+off\s+special$/))) return bdProduct(m[1], function(p){ var on = pwrSpecials().filter(function(s){ return s.on !== false && (s.items || []).length === 1 && s.items[0].i === p.id; });
+    if(!on.length) return bdOpen(p.name + ': ' + tr('no special of its own is on. Here are all your specials.'), pwrOpenSpecials);
+    return { text:tr('Stop the special on') + ' ' + p.name + '? ' + tr('The normal price of') + ' ' + fmtMoney(p.sellPrice) + ' ' + tr('comes back.'), confirm:function(){ btSave({ specials:pwrSpecials().map(function(s){ return on.some(function(o){ return o.id === s.id; }) ? Object.assign({}, s, { on:false }) : s; }) }); pwrLog('special', on[0].id, 'Blaze stopped special ' + on[0].name); try{ renderCartBar(); syncNowSafe(); }catch(e){} return tr('The special is stopped.'); } }; });
+  if((m = q.match(/^(?:put|place|set|make)\s+(.+?)\s+on\s+(?:a\s+)?(?:special|promotion|promo|sale)\b(.*)$/) || q.match(/^(?:make|create|add)\s+a\s+(?:special|promotion|promo)\s+(?:on|for)\s+(.+?)((?:\s+(?:at|for|of)\s+.*)?)$/)) && docFindProducts(m[1]).length){
+    var sr = m[2] || '', pc = sr.match(/(\d{1,2})\s*(?:%|percent)/), pr = pc ? null : sr.match(/(?:for|at|to|of)?\s*(?:n\$|\$)?\s*(\d+(?:[.,]\d{1,2})?)/), wh = bdDates(sr);
+    if(!wh && /\b(?:until|till|from|between|next)\b/.test(sr)) return bdOpen(tr('Those dates I cannot read. Here are your specials: tap New special and choose them.'), pwrOpenSpecials);
+    return bdProduct(m[1], function(p){ return bdSpecial(p, pr ? Number(pr[1].replace(',', '.')) : 0, pc ? +pc[1] : 0, wh); }); }
+  if(/^(?:make|create|add|new)\s+(?:a\s+)?(?:new\s+)?(?:special|promotion|promo)$/.test(q)) return bdAsk(tr('Which product, and what must the special price be?'), 'text', function(v){ var x = v.match(/^(.+?)\s+(?:for\s+|at\s+|to\s+)?(?:n\$|\$)?\s*(\d+(?:[.,]\d{1,2})?)$/i); return bdRules('put ' + (x ? x[1] + ' on special for ' + x[2] : v + ' on special')) || { text:v + ': ' + tr('not in your stock list') }; }, { lines:[tr('For example') + ': milk 18'] });
+  if((m = q.match(/^(?:set|change|update|make)\s+(?:the\s+|my\s+)?low[ -]stock(?:\s+(?:alert|level|warning|limit|number)s?)?(?:\s+(?:for|of|on)\s+(.+?))?\s+(?:to|at|=)\s+(\d{1,5})$/))){ var ln = +m[2];
+    if(m[1]) return bdProduct(m[1], function(p){ return { text:tr('Warn you when') + ' ' + p.name + ' ' + tr('is down to') + ' ' + ln + '?', confirm:function(){ refs.products.doc(p.id).update({ lowStock:ln, updatedAt:new Date().toISOString() }); return bdDone('set the low stock level of ' + p.name + ' to ' + ln, 'product', p.id, tr('Saved.')); } }; });
+    return { text:tr('Warn you when a product is down to') + ' ' + ln + '?', lines:[tr('Products with their own level keep it.')], confirm:function(){ btSave({ lowStockDefault:ln }); return bdDone('set the low stock level to ' + ln, 'settings', null, tr('Saved.')); } }; }
+  if((m = t.match(/^(?:print|make|create)\s+(?:a\s+|the\s+|some\s+)?barcodes?(?:\s+labels?)?(?:\s+(?:for|of)\s+(.+))?$/i))){ var lbl = function(p){ return bdOpen(p ? tr('Opening Barcode labels with') + ' ' + p.name + ' ' + tr('ticked.') : tr('Opening Barcode labels.'), function(){ openLabelsSheet(); if(!p) return; var s = document.getElementById('lbQ'), a = document.getElementById('lbAll'); if(s){ s.value = p.name; s.dispatchEvent(new Event('input', { bubbles:true })); } if(a) a.click(); }); }; return m[1] ? bdProduct(m[1], lbl) : lbl(null); }
+  if((m = t.match(/^order\s+(\d+\s*(?:x\s+)?.+?)(?:\s+from\s+(.+))?$/i)) && docItems(m[1]).items.length){ var its = m[1], sup = (State.suppliers || []), who = m[2] ? sup.filter(function(s){ return s.name.toLowerCase().indexOf(m[2].toLowerCase()) >= 0; }) : sup;
+    var po = function(s){ return bdAgents('order ' + its + ' from ' + s.name, function(){ return bdOpen(tr('Opening a purchase order for') + ' ' + s.name + '.', function(){ agFormStart({ def:agForms().filter(function(x){ return x.k === 'po'; })[0], who:s.name }); setTimeout(function(){ if(_bzJob && _bzJob.form && _bzJob.form.k === 'po' && _bzJob.field === 'items') agFormAnswer(its); }, 350); }); }); };
+    if(!sup.length) return bdAsk(tr('You have no suppliers yet. What is the supplier’s name?'), 'text', function(v){ return docSmartParse('add supplier ' + v); });
+    if(who.length === 1) return po(who[0]);
+    return bdAsk(tr('Which supplier must the order go to?'), 'text', function(v){ var h = sup.filter(function(s){ return s.name.toLowerCase().indexOf(v.toLowerCase()) >= 0; })[0]; return h ? po(h) : { text:tr('I could not find a supplier called') + ' ' + v + '.' }; }, { choices:(who.length ? who : sup).slice(0, 6).map(function(s){ return [s.name, s.name]; }) }); }
+
+  /* ---- customers, suppliers, people ---- */
+  if((m = q.match(/^(?:add|create|new|register)\s+(?:a\s+|an\s+)?(?:new\s+)?(customer|supplier|employee|staff member|cashier|worker)$/))){ var kd = /customer|supplier/.test(m[1]) ? m[1] : 'employee', as = m[1] === 'cashier' ? ' as cashier' : ''; return bdAsk(tr(kd === 'customer' ? 'What is the customer’s name?' : kd === 'supplier' ? 'What is the supplier’s name?' : 'What is the employee’s name?'), 'text', function(v){ return docSmartParse('add ' + kd + ' ' + v + as); }, { lines:kd === 'employee' ? [] : [tr('You can add the phone number too, for example') + ': Maria 0812345678'] }); }
+  if((m = t.match(/^(call|phone|ring|whatsapp|text)\s+(.+)$/i)) && (f = docFindCustomerIn(m[2])) && !f.before.trim()){ var c = f.c, wa = /whatsapp|text/i.test(m[1]), msg = f.after.replace(/^[\s,:]*(?:that|to say|saying)?\s*/i, '');
+    if(!c.phone) return bdAsk(tr('I have no phone number for') + ' ' + c.name + '. ' + tr('What is it?'), 'phone', function(v){ return { text:tr('Save this phone number for') + ' ' + c.name + '?', lines:[v], confirm:function(){ refs.customers.doc(c.id).update({ phone:v }); return bdDone('saved the phone number of ' + c.name, 'customer', c.id, tr('Saved.') + ' ' + tr('Ask me again and I open it.')); } }; });
+    return { text:wa ? tr('Open WhatsApp to') + ' ' + c.name + '?' : tr('Call') + ' ' + c.name + '?', lines:[c.phone].concat(wa && msg ? [msg] : []), confirmLabel:wa ? 'Open WhatsApp' : 'Call', confirm:function(){ if(wa) window.open(buildWhatsAppUrl(c.phone, msg), '_blank', 'noopener'); else location.href = 'tel:' + String(c.phone).replace(/[^\d+]/g, ''); return tr(wa ? 'WhatsApp is opening. You send the message there.' : 'Your phone is opening the call.'); } }; }
+  if((m = t.match(/^(?:send|write|give)\s+(.+?)\s+(?:a\s+)?(?:payment\s+)?reminder$/i) || t.match(/^(?:send|write)\s+(?:a\s+)?(?:payment\s+)?reminder\s+to\s+(.+)$/i) || t.match(/^remind\s+(.+?)\s+(?:to pay|about (?:the|their) (?:debt|account|money))$/i)) && (f = docFindCustomerIn(m[1]))){ var rc = f.c;
+    if(!(Number(rc.balance) > 0)) return { text:rc.name + ' ' + tr('owes you nothing right now.') };
+    return { text:tr('Send') + ' ' + rc.name + ' ' + tr('a payment reminder on WhatsApp?'), lines:[btReminderText(rc)].concat(rc.phone ? [] : [tr('There is no phone number saved, so you choose the person in WhatsApp.')]), confirmLabel:'Open WhatsApp', confirm:function(){ window.open(rc.phone ? buildWhatsAppUrl(rc.phone, btReminderText(rc)) : 'https://wa.me/?text=' + encodeURIComponent(btReminderText(rc)), '_blank', 'noopener'); return tr('WhatsApp is opening. You send the message there.'); } }; }
+  if((m = t.match(/^(?:message|tell|notify|inform)\s+(?:the\s+|my\s+|all\s+(?:the\s+|my\s+)?)?(?:team|staff|employees|workers|everyone|everybody)\b[\s:,]*(?:that\s+|to\s+)?(.*)$/i) || t.match(/^send\s+(?:a\s+)?message\s+to\s+(?:the\s+|my\s+|all\s+(?:the\s+|my\s+)?)?(?:team|staff|employees|workers|everyone|everybody)\b[\s:,]*(.*)$/i))){ var tell = function(v){ return agentParse('message everyone ' + v); }; /* not docSmartParse: that comes back here */ return m[1] ? tell(m[1]) : bdAsk(tr('What must the message to your team say?'), 'any', tell); }
+  if((m = t.match(/^(?:clock|check)\s+(in|out)\s+(.+)$/i) || (m = t.match(/^(?:clock|check)\s+(.+?)\s+(in|out)$/i)) && [m[0], m[2], m[1]])){ u = bdPerson(m[2]); if(!u) return { text:tr('I could not find an employee called') + ' ' + m[2] + '.' }; var cin = /in/i.test(m[1]), op = clockOpenLog(u.id);
+    if(cin && op && Date.now() - new Date(op.inAt) < 16 * 3600000) return { text:u.name + ' ' + tr('is already clocked in.') }; if(!cin && !op) return { text:u.name + ' ' + tr('is not clocked in.') };
+    return { text:(cin ? tr('Clock in') : tr('Clock out')) + ' ' + u.name + ' ' + tr('now?'), confirm:function(){ if(cin) clockIn(u); else clockOut(u, true); try{ syncNowSafe(); }catch(e){} return u.name + ': ' + tr(cin ? 'clocked in.' : 'clocked out.'); } }; }
+  if((m = q.match(/^(?:give|book|record|put in|request)\s+(.+?)\s+(?:a\s+|the\s+|some\s+)?(?:day off|days off|leave|sick leave|annual leave|off)\b(.*)$/)) && (u = bdPerson(m[1]))){ var ld = bdDates(m[2] || '') || {}, lt = /sick/.test(q) ? 'sick' : ''; return bdAgents(t, function(){ return bdOpen(tr('Opening the leave form for') + ' ' + u.name + '. ' + tr('Check the dates, then tap Save.'), function(){ openLeaveForm(u.id, { type:lt, from:ld.from || '', to:ld.to || '' }); }); }); }
+  if(/^(?:run|do|make|open|prepare)?\s*(?:the\s+|my\s+)?(?:payroll|pay ?run)$|^pay\s+(?:the\s+|my\s+)?(?:salaries|wages|staff|employees|workers|team)$/.test(q)) return bdOpen(tr('Opening Payroll. Check the hours and the amounts there before anything is paid.'), openPayrollSheet);
+  if((m = q.match(/^(?:change|reset|set|edit)\s+(.+?)(?:'s|’s)?\s+(?:pin|password)$/)) || (m = q.match(/^(?:change|reset|set)\s+(?:the\s+)?(?:pin|password)\s+(?:of|for)\s+(.+)$/))){ if(/^(?:my|my own|own|the|a)$/.test(m[1])) return bdOpen(tr('Opening the page to change your own password or PIN.'), function(){ openMyProfileSheet(); var b = document.getElementById('mpPw'); if(b) b.click(); }); u = bdPerson(m[1]); if(u) return bdOpen(tr('Opening') + ' ' + u.name + '. ' + tr('Type the new PIN or password there, then save.'), function(){ openStaffSheet(u); }); }
+
+  /* ---- money ---- */
+  if((m = q.match(/^(?:record|log|add|enter|capture|i paid|paid|pay)\s+(?:the\s+|my\s+|for\s+)?(rent|electricity|water|airtime|internet|transport|fuel|petrol|diesel|cleaning|repairs?|insurance|municipality|municipal bill|water bill|electricity bill|phone bill)$/))) return bdAsk(tr('How much was it?'), 'money', function(v){ return docSmartParse('add expense ' + v + ' for ' + m[1]); }, { lines:[m[1].charAt(0).toUpperCase() + m[1].slice(1)] });
+  if((m = q.match(/^(?:set|change|update|make)\s+(?:a\s+|the\s+|my\s+)?(?:new\s+)?(?:(daily|monthly|month|day)\s+)?(?:sales?\s+)?(?:target|goal)(?:\s+(?:of|to|at|=))?\s*(?:n\$|\$)?\s*(\d[\d ,.]*)?(?:\s*(?:(?:a|per|each|every|for the|for each)\s+)?(day|month|daily|monthly))?$/))){
+    var per = /day|daily/.test(m[1] || m[3] || '') ? 'daily' : /month/.test(m[1] || m[3] || '') ? 'monthly' : '', tv = m[2] ? Number(m[2].replace(/[ ,](?=\d{3})/g, '').replace(',', '.')) : 0;
+    var save = function(k, v){ return { text:tr(k === 'daily' ? 'Set your sales target for each day to' : 'Set your sales target for each month to') + ' ' + fmtMoney(v) + '?', lines:btTargets()[k] ? [tr('Now it is') + ' ' + fmtMoney(btTargets()[k])] : [], confirm:function(){ var o = Object.assign({}, btTargets()); o[k] = v; btSave({ targets:o }); return bdDone('set the ' + k + ' target to ' + fmtMoney(v), 'settings', null, tr('Target saved.')); } }; };
+    var num = function(k){ return tv > 0 ? save(k, tv) : bdAsk(tr('How much must the target be?'), 'money', function(v){ return save(k, v); }); };
+    return per ? num(per) : bdAsk(tr('Is that for each day or each month?'), 'text', function(v){ return /month|maand|monat/i.test(v) ? num('monthly') : /da(?:y|ily|g)|tag/i.test(v) ? num('daily') : { text:tr('I did not get that.') }; }, { choices:[['Each day', 'day'], ['Each month', 'month']] }); }
+  if((m = q.match(/^(refund|void|undo|cancel|reverse)\s+(?:the\s+|my\s+)?last\s+(?:sale|receipt|transaction)$/) || q.match(/^(refund|void)\s+(?:a\s+|the\s+)?sale$/))){ var ls = bdLastSale(); if(!ls) return { text:tr('There is no sale to refund yet.') }; if(!/last/.test(q)) return bdOpen(tr('Opening your sales. Tap the sale, then Refund.'), openSalesLedgerSheet); if(!saleRefundable(ls).length) return { text:tr('Nothing left to refund on this sale.') };
+    var vd = m[1] !== 'refund'; return bdOpen(tr(vd ? 'Opening the last sale to void it. Choose the reason and confirm there.' : 'Opening the refund for the last sale. Choose the items and the reason there.'), function(){ openRefundSheet(ls.id, vd ? 'void' : 'refund'); }, [(ls.receiptNo || '') + ' ' + fmtMoney(ls.total)]); }
+  if(/^(?:print|reprint|show|open)\s+(?:me\s+)?(?:the\s+|my\s+)?last\s+(?:receipt|sale|slip)$/.test(q)){ var lr = bdLastSale(); return lr ? bdOpen(tr('Opening the last receipt. Tap Print there.'), function(){ openSaleDetailSheet(lr.id); var b = document.getElementById('sdDoc'); if(b && !/^show/.test(q)) b.click(); }, [(lr.receiptNo || '') + ' ' + fmtMoney(lr.total)]) : { text:tr('There is no sale yet.') }; }
+  if((m = q.match(/^(?:give|add|put|apply|take)\s+(?:a\s+)?(?:discount\s+of\s+)?(?:n\$|\$)?\s*(\d+(?:[.,]\d{1,2})?)\s*(%|percent)?\s*(?:discount|off)?(?:\s+(?:on|to|for|off)\s+(?:this|the)\s+(?:sale|cart))?$/)) && /discount|\boff\b/.test(q)){
+    if(!cartPositiveTotal()) return { text:tr('The cart is empty. Put the products in first, then I take the discount off.') }; var dv = Number(m[1].replace(',', '.')), dk = m[2] ? 'pct' : 'amt';
+    return { text:tr('Take') + ' ' + (m[2] ? dv + '%' : fmtMoney(dv)) + ' ' + tr('off this sale?'), lines:[tr('The cart is') + ' ' + fmtMoney(cartPositiveTotal())], confirm:function(){ var ok = dscApply(dk, dv); try{ render(); renderCartBar(); }catch(e){} return ok ? tr('Discount added. The total is now') + ' ' + fmtMoney(cartTotal()) + '.' : tr('That did not work. Nothing was changed.'); } }; }
+  if((m = q.match(/^(?:make|create|sell|new|add)\s+(?:a\s+)?(?:new\s+)?(?:gift\s+)?(?:voucher|gift card)(?:\s+(?:of|for|worth))?\s*(?:n\$|\$)?\s*(\d+(?:[.,]\d{1,2})?)?$/))) return bdOpen(tr('Opening Sell a gift voucher.') + (m[1] ? ' ' + tr('The amount is filled in. Check how it was paid, then make it.') : ''), function(){ pwrGiftSell(); var e = document.getElementById('gsA'); if(e && m[1]) e.value = m[1].replace(',', '.'); });
+
+  if((m = t.match(/^(?:send|forward)\s+(.*\b(?:report|statement|statements|figures|books)\b.*\bto\b.+)$/i)) && !/whatsapp/i.test(t) && agMailMatch('email ' + m[1])) return bdOpen(tr('I prepare the email for you.'), function(){ agDockSay('email ' + m[1]); });
+
+  /* ---- the app ---- */
+  if(/^(?:set|make|add|give me|create)\s+(?:a\s+)?reminder$|^remind me$/.test(q)) return bdAsk(tr('What must I remind you of, and when?'), 'any', function(v){ return docSmartParse('remind me to ' + v.replace(/^(?:remind me\s+)?(?:to|about|of|that)\s+/i, '')); }, { lines:[tr('For example') + ': call the supplier tomorrow at 9'] });
+  if(/^(?:lock(?: the app| pesa| the screen| up)?|log ?out|log me out|sign ?out|sign me out)$/.test(q)) return bdOpen(tr('Log out so nobody else can use Pesa? Confirm it there.'), logout);
+  if(/^(?:be quiet|stop talking|stop speaking|mute(?: yourself)?|(?:turn|switch) off (?:the |your )?(?:sound|voice|speech)|do ?n[o']?t speak)$/.test(q)){ aiSave({ speak:false }); agSpeakStop(); return { text:tr('I am quiet now. I answer in writing only.') }; }
+  if(/^(?:speak(?: to me| out loud)?|talk to me|unmute|(?:turn|switch) on (?:the |your )?(?:sound|voice|speech)|read (?:it |your answers )?(?:out )?(?:aloud|loud))$/.test(q)){ aiSave({ speak:true }); return { text:tr('I speak my answers out loud from now on.') }; }
+  if(/^(?:upload|change|add|set|put(?: in)?|replace)\s+(?:my\s+|our\s+|the\s+|a\s+)?(?:new\s+)?(?:(?:shop|business|company)\s+)?logo$/.test(q)) return bdOpen(tr('Opening Settings at your logo. Tap it and choose the picture.'), function(){ openSettingsSheet(); setTimeout(function(){ var e = document.getElementById('stLogoInput'), d = e; while(d && (d = d.parentElement)) if(d.tagName === 'DETAILS') d.open = true; if(e && e.parentElement) e.parentElement.scrollIntoView({ block:'center' }); }, 350); });
+  return null;
+}
+/* outermost, so "cancel" and the answer reach the open question before the small talk and the page agents */
+docSmartParse = (function(orig){ return function(t){ return doFirst(t) || orig.apply(this, arguments); }; })(docSmartParse);
+/*BZDO:END*/
 /*WORDBOOK:START (generated by tools/embed_block.py from tools/word_book.js, edit that file instead)*/
 /* Oshiwambo and English word book (owner, 2026-12-27: "a native Oshiwambo book, translate from and to English, embedded into Pesa").
    No translation service supports Oshindonga or Oshikwanyama (checked 2026-12-27), and printed dictionaries are copyright, so Pesa keeps its own

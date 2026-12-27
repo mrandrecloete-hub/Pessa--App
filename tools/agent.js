@@ -675,6 +675,7 @@ function agJobBuild(){ /* items first, then the other boxes */
 function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
   agDockThink();
+  var df = _bzJob ? null : doFirst(text); if(df){ agDockShow(df, ''); return; }
   if(BZ_NEWS_RE.test(text)){ _bzJob = null; closeModal(); agNewsShow(agNewsList()); return; }
   if(!_bzJob && aiWebOn() && aiWebWanted(text)){ agDock('Let me look on the web.'); openAgentSheet(); var wq = document.getElementById('agQ'), wg = document.getElementById('agGo'); if(wq && wg){ wq.value = text; wg.click(); } return; }
   var em = agMailMatch(text);
@@ -716,6 +717,10 @@ function agDockSay(text){
   if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text) || (aiWebOn() && aiWebOverGuess(text, r))){
     agDock('Let me think about that.'); openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
   }
+  agDockShow(r, back);
+}
+function agDockShow(r, back){
+  if(r.ask && r.choices){ agDock(r.text, r.lines, null, null, r.choices.map(function(c){ return tr(c[0]); }), function(x){ var c = r.choices.filter(function(y){ return tr(y[0]) === x; })[0]; agDockSay(c ? c[1] : x); }); return; }
   agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null, (r.next ? [r.next.label] : []).concat(back && !r.confirm ? [back] : []), function(x){ if(back && x === back){ closeModal(); agJobRedo(); } else if(r.next) agDockSay(r.next.say); });
   if(r.confirm) return;
   if(r.run) agWatchShow(r.run); else if(r.page && r.open !== false) handleDrawerAction(r.page); else if(r.go) openSmartSection(r.go);
@@ -1820,7 +1825,7 @@ function openAgentSheet(keep){
     else suggest();
     chatTitle();
   }
-  function newChat(){ bzcSetActive(''); try{ BZ_DR.list = {}; }catch(e){} loadChat(''); closeHist(); try{ inp.focus(); }catch(e){} }
+  function newChat(){ _bdNeed = null; bzcSetActive(''); try{ BZ_DR.list = {}; }catch(e){} loadChat(''); closeHist(); try{ inp.focus(); }catch(e){} }
   /* while Blaze works: the status reads Thinking, the send button dims and the box says Blaze is thinking */
   function busy(on){
     if(!on && _bt.run) return;      // he is still working on an earlier question
@@ -1879,7 +1884,9 @@ function openAgentSheet(keep){
   function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
+    if(_bdNeed && BD_STOP.test(t)){ var ds = doFirst(t); if(ds){ show(t, ds); return; } }      // cancel the question he just asked
     var tk = btKind(t); if(tk && !BT_SOFT[tk[0]]){ show(t, btTalk(t)); return; }      // "are you there", "are you still busy": he answers at once, also while he is working
+    var df = doFirst(t); if(df){ show(t, df); return; }      // the answer to his question, or a job he can do himself
     if(BZ_NEWS_RE.test(t)){ closeAgentPanel(); closeModal(); agNewsShow(agNewsList()); return; }
     if(aiWebOn() && aiWebWanted(t)){ docLearnSeen(t, 'ai'); askAi(t); return; }      // a clear web question goes to the web, not to the page whose name is in it
     if(agMailMatch(t)){ toDock(t); return; }
