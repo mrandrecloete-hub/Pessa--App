@@ -12,7 +12,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   const see = async (id, role) => { await p.evaluate(([id, role]) => { document.querySelectorAll('.overlay,.drawer-overlay').forEach(o => o.remove()); const T = window.__t; T.State.session = { userId:'j_' + id, name:'J ' + id, role }; T.saveSessionLocal('j_' + id); T.checkAuthAndRoute(); }, [id, role]); await p.waitForTimeout(300);
     if (await p.$('#cnAgree')) { await p.evaluate(() => { const g = document.querySelector('#cnAgree'); if (!g.checked) g.click(); document.querySelector('#cnAccept').click(); }); await p.waitForTimeout(400); }
     return p.evaluate(async role => { const T = window.__t, w = ms => new Promise(r => setTimeout(r, ms)); T.setTab(T.roleTabs(role)[0]); await w(250);
-      const o = { dash:document.querySelector('#content').innerText, act:[...document.querySelectorAll('#content [data-me]')].map(e => e.getAttribute('data-me')), tip:!!document.querySelector('[data-tm="tip"]') };
+      const o = { dash:document.querySelector('#content').innerText, act:[...document.querySelectorAll('#content [data-me]')].map(e => e.getAttribute('data-me')), tip:!!document.querySelector('[data-tm="tip"]'), clock:!!document.querySelector('[data-tm="clock"]'), ico:getComputedStyle(document.querySelector('.me-act svg') || document.body).color };
       T.openDashboardDrawer(); await w(150); o.menu = [...document.querySelectorAll('.drawer-overlay [data-drawer-row]')].map(e => e.getAttribute('data-drawer-row')); document.querySelectorAll('.drawer-overlay').forEach(x => x.remove()); return o; }, role); };
   let r = await see('c', 'cashier');
   ck('cashier: point of sale, tips, work report and stock alert', ['pos','report','records','lowlist'].every(k => r.act.includes(k)) && r.tip, r.act);
@@ -34,6 +34,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await see('h', 'hr'); await p.evaluate(() => window.__t.openHrDept()); await p.waitForSelector('#hrChart');
   const hr = await p.evaluate(async () => { const o = [...document.querySelectorAll('.overlay')].pop(), out = [o.textContent]; for (const n of ['30','90','365']) { o.querySelector('[data-hrn="' + n + '"]').click(); await new Promise(r => setTimeout(r, 60)); out.push(o.querySelector('#hrChart').textContent); } return out; });
   ck('HR dashboard shows staff hours and no money at all', /Staff hours/i.test(hr[0]) && /2h/.test(hr[0]) && !hr.some(t => /N\$/.test(t)), hr.map(t => (t.match(/.{30}N\$.{20}/) || [''])[0]));
+  for (const [id, role] of [['c','cashier'],['s','stockclerk'],['h','hr'],['f','finance'],['a','accountant']]) { r = await see(id, role); const n = r.ico.match(/\d+/g).map(Number); ck(role + ': can clock in, and the button icons are light enough to see', r.clock && n[1] > 180, [r.clock, r.ico]); }
   r = await see('m', 'manager'); ck('manager still runs the whole shop', ['tab-dashboard','tab-sell','tab-stock','tab-reports','dept-fin','dept-hr','terminal'].every(k => r.menu.includes(k)), r.menu);
   await p.evaluate(() => window.__t.openHrDept()); await p.waitForSelector('#hrChart'); ck('manager still sees staff hours and sales', /Staff hours and sales/i.test(await p.textContent('.hr-lc')));
   // Sell page on a phone: the search button stays on the screen

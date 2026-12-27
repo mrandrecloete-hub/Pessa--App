@@ -1,0 +1,33 @@
+// Blaze works out answers from the shop's own records, and fills in the right form from one sentence. Nothing is saved without a yes.
+const { chromium } = require('playwright'); const boot = require('./biz_boot.js');
+let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') + n + (c ? '' : '  -> ' + JSON.stringify(x || '').slice(0, 400))); if (!c) fail++; };
+(async () => {
+  const b = await chromium.launch(); const p = await (await b.newContext({ viewport:{ width:600, height:900 }, serviceWorkers:'block' })).newPage(); p.setDefaultTimeout(8000); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await boot(p, { demo:false });
+  await p.evaluate(async () => { const T = window.__t, R = T.refs, D = n => new Date(Date.now() - n * 864e5).toISOString(), n0 = D(0);
+    for (const [id, name, c, s, q] of [['pb','Brown Bread',9,15,4],['pm','Milk 1L',16,22,30],['pr','Rice 2kg',41,45,60]]) await R.products.doc(id).set({ name, costPrice:c, sellPrice:s, stockQty:q, lowStock:5, category:'Food', createdAt:D(90) });
+    await R.customers.doc('c1').set({ name:'Petrus', balance:950, lastPaymentAt:D(50), createdAt:D(90) }); await R.customers.doc('c2').set({ name:'Maria', balance:200, createdAt:D(50) }); await R.suppliers.doc('su').set({ name:'Namib Wholesale', createdAt:D(90) });
+    await R.users.doc('u1').set({ name:'Anna', role:'cashier', active:true, createdAt:D(90) }); await R.users.doc('u2').set({ name:'Cass', role:'cashier', active:true, consentAt:n0, createdAt:D(90) });
+    for (let i = 0; i < 10; i++) { const it = [['pb','Brown Bread',4,15,9],['pm','Milk 1L',2,22,16],['pr','Rice 2kg',1,45,41]].map(a => ({ productId:a[0], name:a[1], qty:a[2], unitPrice:a[3], cost:a[4], lineTotal:a[2] * a[3] })); await R.sales.doc('s' + i).set({ receiptNo:'R' + i, items:it, subtotal:149, total:149, cost:109, paymentMethod:'cash', createdAt:D(i) }); }
+    await R.expenses.doc('e1').set({ category:'Rent', amount:100, note:'rent', payMethod:'bank', createdAt:D(3) }); await new Promise(r => setTimeout(r, 300)); });
+  const ask = q => p.evaluate(q => { const a = window.__t.docSmartParse(q); return a ? { t:(a.text || '') + ' | ' + (a.lines || []).map(l => typeof l === 'string' ? l : JSON.stringify(l)).join(' / '), c:!!a.confirm, r:!!a.run } : { t:'' }; }, q);
+  // 10 sales: bread 40 sold earns 240, milk 20 earns 120, rice 10 earns 40: gross 400, less 100 rent = 300
+  for (const [q, re] of [['am i losing money', /^No\. You made N\$300\.00/], ['what are my most profitable products', /^Brown Bread .*N\$240\.00/], ['what product earns me the least', /^Rice 2kg .*N\$40\.00/], ['what if i sell milk for 25', /earn N\$9\.00 each/], ['which customer should i call first', /Petrus: N\$950\.00/], ['if petrus gives me 400 how much is left', /N\$550\.00/], ['can we afford a fridge of 5000', /careful/], ['is milk low', /^No, Milk 1L .*30 left/], ['is bread low', /^Yes, Brown Bread .*4 left/], ['how can i grow my business', /Petrus|Bread/]]) { const a = await ask(q); ck('works out: ' + q, re.test(a.t) && !a.c && !a.r, a); }
+  // sentences that save something: the amounts are right, and each one waits for a yes
+  const count = () => p.evaluate(() => { const S = window.__t.State; return [S.products.length, S.customers.length, S.expenses.length, S.sales.length, S.customers.map(c => c.balance).join()].join('|'); }); const before = await count();
+  for (const [q, re, kind] of [['please add new client Selma Test, cell 0813334444, email selma@example.com, credit limit 500', /Selma Test.*0813334444.*selma@example\.com.*N\$500\.00/, 'r'], ['we have a new item: Omo 1kg, buying price 38.50, selling price 49.99, 12 in stock, barcode 6001234567890', /Omo 1kg.*38\.50.*49\.99.*12.*6001234567890/, 'r'], ['wages of 1,800 paid by bank', /N\$1,800\.00 for wages.*bank/, 'c'], ['Petrus sent me 450', /N\$450\.00 from Petrus.*N\$500\.00/, 'c'], ['Maria paid 500', /N\$300\.00 more than they owe/, 'c'], ['got 40 bread from Namib Wholesale', /4 now, 44 after/, 'c'], ['order 15 milk from Namib Wholesale', /15 x Milk 1L.*N\$240\.00/, 'r'], ['give Anna annual leave from 11 January until 15 January', /Annual leave.*11 Jan.*15 Jan/, 'r'], ['voeg produk by Koffie 250g, koop vir 40, verkoop vir 58', /Koffie 250g.*N\$40\.00.*N\$58\.00/, 'r']]) { const a = await ask(q); ck('fills in: ' + q, re.test(a.t) && (kind === 'c' ? a.c : a.r), a); }
+  ck('nothing was saved by asking', await count() === before);
+  // for real: the form opens with the right values, still unsaved
+  await p.evaluate(() => window.__t.docSmartParse('we have a new item: Omo 1kg, buying price 38.50, selling price 49.99, 12 in stock').run()); 
+  const ok = await p.waitForFunction(() => { const v = [...document.querySelectorAll('.overlay input')].map(i => i.value); return v.includes('Omo 1kg') && v.some(x => Number(x) === 38.5) && v.some(x => Number(x) === 49.99) && v.includes('12'); }, null, { timeout:9000 }).then(() => true, () => false);
+  ck('the product form is open and filled in', ok, ok ? '' : await p.$$eval('.overlay input', e => e.map(i => i.id + '=' + i.value))); ck('and still not saved', await count() === before);
+  await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); window.__t.closeModal(); });
+  // the message chat gives the same answers
+  await p.evaluate(() => window.__t.openInboxSheet()); await p.click('[data-thread="pesa-ai"]'); await p.waitForSelector('#mvText');
+  const say = async q => { await p.fill('#mvText', q); await p.press('#mvText', 'Enter'); await p.waitForTimeout(600); return (await p.$$eval('#mvChat .mv-bub', e => e.map(x => x.innerText))).pop(); };
+  let a = await say('am i losing money'); ck('message chat: same answer', /N\$300\.00/.test(a), a); a = await say('please add new client Tuyeni Test, cell 0813334444, credit limit 500'); ck('message chat: offers to fill in the form', /Say yes and I open the form/.test(a), a); ck('message chat: nothing saved', await count() === before);
+  // a cashier gets no business figures
+  await p.evaluate(() => { document.querySelectorAll('.overlay').forEach(o => o.remove()); const T = window.__t; T.State.session = { userId:'u2', name:'Cass', role:'cashier' }; });
+  for (const q of ['am i losing money', 'what are my most profitable products', 'why is my profit low']) { const x = await ask(q); ck('cashier gets no figures: ' + q, !/N\$/.test(x.t), x); }
+  ck('no page errors', errs.length === 0, errs); await b.close(); console.log(fail ? 'FAILED ' + fail : 'ALL OK'); process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('  FAIL ' + e.message.slice(0, 400)); process.exit(1); });

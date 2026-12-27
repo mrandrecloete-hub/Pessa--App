@@ -279,3 +279,11 @@ The published model (`blaze-v2-q8.gguf`) was scored on `eval.jsonl` with the pro
 - `blazeMustLook` (tools/blaze.js): a refusal on a question that names shop figures starts his answer for him, once, and only a look up that was on offer counts. 17 of 32 refusals became the right look up.
 - `blazePlain`: for Afrikaans questions, and when an amount in his answer is not in the records, Pesa states the figures itself. Spec `blazelook_t`.
 - The training data taught the wrong topic for "what did I tell you about ..." two times out of three. Fixed in `make_dataset.py`. Run it with `--extra teach_more.jsonl`.
+
+## Reasoning and filling in without a model (2026.10.569)
+`tools/blaze_reason.js` (BZREASON block, embedded before BZWORDS). `bzThink(text)` runs in `docSmartParse` before `bzEveryday`, for owners and managers only.
+- `bzFill`: one sentence to a filled in form (customer, product, purchase order, leave, goods received) or a question to confirm (expense with date and how it was paid, payment, stock). Nothing is saved by asking. Forms open through `paFormJob`.
+- `bzReason`: works out answers from the shop's records with fixed sums: profit and why it is low, what earns most or least, a new price, days of stock left, order amounts, what can be afforded, who to call first.
+- In the message chat a form job is offered ("Say yes and I open the form and fill it in").
+- The sentences of the answers are in English. This does not change the model itself; its own reasoning only improves with retraining.
+Specs: `reason_t`. Dashboards for each job: `jobdash_t`. Logo and letterhead: `letterhead_t`.
