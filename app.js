@@ -4693,10 +4693,11 @@ function openQuoteView(id, fallback){
   q = Object.assign({ id:id }, q);
   var st = btQuoteStatus(q), s = BT_QSTAT[st] || BT_QSTAT.open;
   var html = '<div class="sheet-head"><h2>'+esc(q.number)+'</h2></div>' +
-    '<div class="rowlist"><div class="row"><div class="main"><div class="title">'+esc(q.billToName||'')+'</div><div class="sub">'+esc(q.dateStr||'')+(q.validUntil?' · '+tr('valid until')+' '+esc(q.validUntil):'')+'</div></div><div class="trail"><b style="color:'+s[1]+';">'+tr(s[0])+'</b></div></div>' +
+    '<div data-doczoom>' + '<div class="rowlist"><div class="row"><div class="main"><div class="title">'+esc(q.billToName||'')+'</div><div class="sub">'+esc(q.dateStr||'')+(q.validUntil?' · '+tr('valid until')+' '+esc(q.validUntil):'')+'</div></div><div class="trail"><b style="color:'+s[1]+';">'+tr(s[0])+'</b></div></div>' +
     (q.items||[]).map(function(i){ return '<div class="row"><div class="main"><div class="title">'+esc(i.desc)+'</div><div class="sub">'+i.qty+' × '+fmtMoney(i.unitPrice)+'</div></div><div class="trail num">'+fmtMoney(i.qty*i.unitPrice)+'</div></div>'; }).join('') +
     '<div class="row"><div class="main"><div class="title"><b>'+tr('Total')+'</b></div></div><div class="trail num"><b>'+fmtMoney(q.total||0)+'</b></div></div></div>' +
     (q.notes ? '<div class="banner" style="display:block;margin-top:8px;">'+esc(q.notes)+'</div>' : '') +
+    '</div>' +
     '<div class="actions" style="margin-top:12px;"><button class="btn btn-accent" id="qvInv" type="button"'+(st==='invoiced'?' disabled':'')+'>'+tr('Turn into invoice')+'</button><button class="btn btn-ghost" id="qvPdf" type="button">'+tr('Download')+'</button></div>' +
     '<div class="actions"><button class="btn btn-ghost" id="qvWa" type="button">WhatsApp</button><button class="btn btn-ghost" id="qvEm" type="button">'+tr('Email')+'</button></div>' +
     '<div class="actions"><button class="btn btn-ghost" id="qvAcc" type="button"'+(st==='accepted'||st==='invoiced'?' disabled':'')+'>'+tr('Mark accepted')+'</button><button class="btn btn-ghost" id="qvDec" type="button"'+(st==='declined'||st==='invoiced'?' disabled':'')+'>'+tr('Mark declined')+'</button></div>' +
@@ -12989,7 +12990,7 @@ function openInvoiceDetailSheet(rec){
   var contact = String(rec.billToContact||'').split('\n').filter(Boolean).map(esc).join('<br>');
   var canDelete = isManagerOrOwner();
   var html = '<div class="sheet-head"><h2><span class="num">'+esc(rec.number)+'</span></h2><span class="chip inv-type">'+esc(invTypeLabel(rec))+'</span></div>' +
-    '<div class="inv-meta">' +
+    '<div data-doczoom><div class="inv-meta">' +
       '<div><div class="l">'+tr('Bill to')+'</div><div>'+esc(rec.billToName||'Customer')+'</div>'+(contact?'<div style="color:var(--text-muted);font-size:12px;margin-top:2px;">'+contact+'</div>':'')+'</div>' +
       '<div><div class="l">'+tr('Invoice date')+'</div><div>'+esc(fmtDateNice(invRecordDate(rec)))+'</div>'+(rec.dueDateStr?'<div style="color:var(--text-muted);font-size:12px;margin-top:2px;">'+esc(tr('Due'))+' '+esc(fmtDateNice(rec.dueDateStr))+'</div>':'')+'</div>' +
     '</div>' +
@@ -12999,7 +13000,7 @@ function openInvoiceDetailSheet(rec){
         return '<tr><td>'+esc(it.desc||'')+'<div style="color:var(--text-muted);font-size:11.5px;" class="num">'+esc(fmtMoney(p))+' each</div></td><td class="r num">'+q+'</td><td class="r num">'+esc(fmtMoney(q*p))+'</td></tr>';
       }).join('') + '</tbody></table>' +
     '<div class="sumline total"><span>'+tr('Total')+'</span><span class="num">'+esc(fmtMoney(rec.total||0))+'</span></div>' +
-    (rec.notes ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:10px;white-space:pre-wrap;">'+esc(rec.notes)+'</div>' : '') +
+    (rec.notes ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:10px;white-space:pre-wrap;">'+esc(rec.notes)+'</div>' : '') + '</div>' +
     (rec.stock && isManagerOrOwner() ? '<div class="section-title" style="margin-top:14px;">Stock value on record</div><div class="tillcard">' +
       rcRow('Stock at cost when issued', fmtMoney(rec.stock.cost)) + rcRow('Stock at selling price', fmtMoney(rec.stock.retail)) +
       rcRow('Products / units on hand', (rec.stock.items||0).toLocaleString()+' / '+(rec.stock.qty||0).toLocaleString()) + '</div>' : '') +
@@ -22593,7 +22594,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.578';
+var APP_VERSION = '2026.10.579';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22936,6 +22937,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.579', items:[
+    'Zoom on every document: the preview, invoices, receipts, quotes, statements, legal pages and report tables. Use minus, plus and the arrows, two fingers, or Ctrl and the mouse wheel',
+    'Ask Blaze: zoom in, zoom out, move left, move right, move up, move down, fit to screen',
+    'The preview buttons no longer hide behind the Blaze bar'
+  ] },
   { v:'2026.10.578', items:[
     'The agents keep working as long as Pesa is open: one after the other they check your records with their smart tools, and look again at once when something changes, like a sale or new stock',
     'You see them at work: a line at the top of every page shows which agent is busy and what needs you. Tap it for Agents at work, with every agent, its last check and what it found. The line never shows amounts',
@@ -25246,7 +25252,7 @@ function legalParts(key){
 }
 function openLegalDoc(key){
   var titles = { terms:'Terms of Service', privacy:'Confidentiality and privacy', refunds:'Refunds and cancellation', support:'Support' };
-  var ov = openSheet('<div class="sheet-head"><h2>'+esc(tr(titles[key]||''))+'</h2></div>' + legalDocHtml(key) + legalDownloadHtml() +
+  var ov = openSheet('<div class="sheet-head"><h2>'+esc(tr(titles[key]||''))+'</h2></div><div data-doczoom>' + legalDocHtml(key) + '</div>' + legalDownloadHtml() +
     '<div class="actions" style="margin-top:14px;"><button class="btn btn-ghost btn-block" id="lgBack" type="button">'+tr('Back')+'</button></div>');
   ov.querySelector('#lgBack').addEventListener('click', function(){ closeModal(); openLegalSheet(); });
   if(key !== 'support') wireLegalDownload(ov, titles[key] || 'Legal', function(){ return legalParts(key); }, 'pesa-' + key + '.pdf');
@@ -26351,9 +26357,10 @@ function openSaleDetailSheet(saleId){
   var html = '<div class="sheet-head"><h2>' + esc(isRef ? (s.type === 'void' ? tr('Void') : tr('Refund')) : tr('Sale')) + ' ' + esc(s.receiptNo || '') + '</h2></div>' +
     '<div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">' + esc(fmtDateTime(s.createdAt)) + ' · ' + esc(s.cashierName || '') + ' · ' + esc(tr(({ cash:'Cash', card:'Card', wallet:'Wallet', voucher:'Voucher', credit:'Credit' })[s.paymentMethod] || s.paymentMethod || '')) + '</div>' +
     (isRef ? '<div class="banner" style="display:block;">' + tr('Reason') + ': ' + esc(s.reason || '') + '<br>' + tr('Approved by') + ' ' + esc(s.approvedBy || '') + ' · ' + tr('Reverses') + ' ' + esc(s.refundOfReceipt || '') + '</div>' : '') +
-    '<div class="rowlist">' + (s.items || []).map(function(it){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + esc(it.name) + '</div><div class="sub">' + esc(String(it.qty)) + ' × ' + fmtMoney(it.unitPrice) + '</div></div><div class="trail"><div class="amt num">' + fmtMoney(it.lineTotal != null ? it.lineTotal : it.qty * it.unitPrice) + '</div></div></div>'; }).join('') + '</div>' +
+    '<div data-doczoom>' + '<div class="rowlist">' + (s.items || []).map(function(it){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + esc(it.name) + '</div><div class="sub">' + esc(String(it.qty)) + ' × ' + fmtMoney(it.unitPrice) + '</div></div><div class="trail"><div class="amt num">' + fmtMoney(it.lineTotal != null ? it.lineTotal : it.qty * it.unitPrice) + '</div></div></div>'; }).join('') + '</div>' +
     '<div class="tillcard" style="margin-top:8px;"><div class="tillrow grand"><span class="l">' + tr('Total') + '</span><span class="v num">' + fmtMoney(s.total) + '</span></div>' +
     (tx && tx.registered && (tx.vat || tx.stdGross) ? '<div class="tillrow"><span class="l">VAT (' + tx.rate + '%) · ' + tr('rule version') + ' ' + tx.v + '</span><span class="v num">' + fmtMoney(tx.vat) + '</span></div>' : '') + '</div>' +
+    '</div>' +
     (refs_.length ? '<div class="section-title">' + tr('Refunds on this sale') + '</div><div class="rowlist">' + refs_.map(function(r){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + esc(r.receiptNo || '') + ' · ' + esc(r.reason || '') + '</div><div class="sub">' + esc(fmtDateTime(r.createdAt)) + ' · ' + tr('approved by') + ' ' + esc(r.approvedBy || '') + '</div></div><div class="trail"><div class="amt num">' + fmtMoney(r.total) + '</div></div></div>'; }).join('') + '</div>' : '') +
     '<div class="actions" style="margin-top:12px;">' + (left.length ? '<button class="btn btn-ghost btn-block" id="sdRefund" type="button">' + tr('Refund items') + '</button>' + (secVoidAllowed(s) ? '<button class="btn btn-ghost btn-block" id="sdVoid" type="button" style="margin-top:8px;">' + tr('Void whole sale') + '</button>' : '') : '') + '<button class="btn btn-ghost btn-block" id="sdDoc" type="button" style="margin-top:8px;">' + tr('View or print the receipt') + '</button><button class="btn btn-ghost btn-block" id="sdX" type="button" style="margin-top:8px;">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
@@ -31829,7 +31836,7 @@ function docPreviewFile(file, label){
     autoPdfLib().then(function(lib){ return file.arrayBuffer().then(function(buf){ return lib.getDocument({ data:buf }).promise; }); }).then(async function(pdf){
       if(isDone()) return; body.innerHTML = '';
       for(var n = 1; n <= Math.min(pdf.numPages, 4); n++){
-        var pg = await pdf.getPage(n), vp = pg.getViewport({ scale:1.4 }), cv = document.createElement('canvas');
+        var pg = await pdf.getPage(n), vp = pg.getViewport({ scale:2.4 }), cv = document.createElement('canvas');
         cv.width = vp.width; cv.height = vp.height; cv.style.cssText = 'width:100%;height:auto;background:#fff;border-radius:6px;margin-bottom:6px;';
         await pg.render({ canvasContext:cv.getContext('2d'), viewport:vp }).promise;
         if(isDone()) return; body.appendChild(cv);
@@ -44704,6 +44711,125 @@ function wbParse(raw){
 }
 try{ if(typeof agentParse === 'function'){ var wbAP = agentParse; agentParse = function(raw){ var r = null; try{ r = wbParse(raw); }catch(e){ r = null; } return r || wbAP.apply(this, arguments); }; } }catch(e){}
 /*WORDBOOK:END*/
+/*DOCZOOM:START (generated by tools/embed_block.py from tools/doc_zoom.js, edit that file instead)*/
+/* ===== Zoom and move on every document (owner, 2026-12-27) =====
+ * Every document shown on screen (the preview before download, print or send, invoices, receipts, quotes,
+ * statements, legal pages and report tables) gets a small bar: zoom out, size, zoom in, left, up, down, right.
+ * Two fingers pinch, Ctrl and the mouse wheel zoom, a mouse drag moves, and Blaze does it when asked.
+ * Screen only: nothing about the document, the PDF or the print changes. */
+var DZ_MIN = 0.5, DZ_MAX = 4;
+var DZ_SEL = '#pvBody, #stPrev, [data-doczoom], .sheet table';
+function dzApply(box, z){
+  var v = box._view, t = box._doc, old = box._z || 1;
+  z = Math.round(Math.max(DZ_MIN, Math.min(DZ_MAX, z)) * 100) / 100;
+  var cx = (v.scrollLeft + v.clientWidth / 2) / old, cy = (v.scrollTop + v.clientHeight / 2) / old;
+  if(z === 1){ t.style.zoom = ''; t.style.width = ''; }
+  else{
+    if(old === 1) box._w = t.getBoundingClientRect().width || v.clientWidth;
+    t.style.width = box._w + 'px'; t.style.zoom = String(z);
+  }
+  box._z = z;
+  if(z === 1){ v.scrollLeft = 0; } else { v.scrollLeft = cx * z - v.clientWidth / 2; v.scrollTop = cy * z - v.clientHeight / 2; }
+  var lab = box.querySelector('[data-dz="fit"]'); if(lab) lab.textContent = Math.round(z * 100) + '%';
+}
+function dzMove(box, dir){
+  var v = box._view, sx = Math.max(60, v.clientWidth * 0.4), sy = Math.max(60, v.clientHeight * 0.4);
+  if(dir === 'left') v.scrollLeft -= sx; else if(dir === 'right') v.scrollLeft += sx; else if(dir === 'up') v.scrollTop -= sy; else if(dir === 'down') v.scrollTop += sy;
+}
+function dzAct(box, act){
+  if(act === 'in') dzApply(box, (box._z || 1) * 1.25);
+  else if(act === 'out') dzApply(box, (box._z || 1) / 1.25);
+  else if(act === 'fit'){ dzApply(box, 1); box._view.scrollTop = 0; box._view.scrollLeft = 0; }
+  else dzMove(box, act);
+}
+function dzGestures(box){
+  var v = box._view, pinch = null, drag = null;
+  function gap(e){ var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1; }
+  v.addEventListener('touchstart', function(e){ if(e.touches.length === 2) pinch = { d:gap(e), z:box._z || 1 }; }, { passive:true });
+  v.addEventListener('touchmove', function(e){ if(pinch && e.touches.length === 2){ e.preventDefault(); dzApply(box, pinch.z * gap(e) / pinch.d); } }, { passive:false });
+  v.addEventListener('touchend', function(e){ if(e.touches.length < 2) pinch = null; });
+  v.addEventListener('wheel', function(e){ if(!e.ctrlKey && !e.metaKey) return; e.preventDefault(); dzApply(box, (box._z || 1) * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive:false });
+  v.addEventListener('pointerdown', function(e){
+    if(e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('button,a,input,select,textarea,label,summary')) return;
+    drag = { x:e.clientX, y:e.clientY, l:v.scrollLeft, t:v.scrollTop };
+  });
+  v.addEventListener('pointermove', function(e){
+    if(!drag) return; if(!(e.buttons & 1)){ drag = null; return; }
+    v.scrollLeft = drag.l - (e.clientX - drag.x); v.scrollTop = drag.t - (e.clientY - drag.y);
+  });
+  v.addEventListener('pointerup', function(){ drag = null; });
+  v.addEventListener('dragstart', function(e){ e.preventDefault(); });
+  v.addEventListener('keydown', function(e){
+    if(e.target !== v) return;
+    var k = { '+':'in', '=':'in', '-':'out', '0':'fit', ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down' }[e.key];
+    if(k){ e.preventDefault(); dzAct(box, k); }
+  });
+}
+function dzWrap(t){
+  if(t.closest('.dz-box') || (t.tagName === 'TABLE' && (t.querySelector('input,select,textarea') || t.closest('.pchart,[data-doczoom],#stPrev,#pvBody')))) return;
+  var pv = t.id === 'pvBody';
+  var box = document.createElement('div'); box.className = 'dz-box';
+  box.style.cssText = 'display:flex;flex-direction:column;min-width:0;' + (pv ? 'flex:1;min-height:0;' : '');
+  var bar = document.createElement('div'); bar.className = 'dz-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', tr('Zoom and move'));
+  bar.style.cssText = 'display:flex;gap:4px;justify-content:center;flex-wrap:nowrap;padding:4px 0 6px;flex:none;';
+  [['out', '−', 'Zoom out'], ['fit', '100%', 'Fit to screen'], ['in', '+', 'Zoom in'], ['left', '←', 'Move left'], ['up', '↑', 'Move up'], ['down', '↓', 'Move down'], ['right', '→', 'Move right']].forEach(function(x){
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-dz', x[0]); b.textContent = x[1]; b.title = tr(x[2]); b.setAttribute('aria-label', tr(x[2]));
+    b.style.cssText = 'flex:0 1 ' + (x[0] === 'fit' ? '54px' : '38px') + ';min-width:0;height:34px;padding:0;border-radius:9px;border:1px solid #E5B454;background:#06291F;color:#F4FFF9;font:800 ' + (x[0] === 'fit' ? '12px' : '17px') + '/1 system-ui,sans-serif;cursor:pointer;';
+    b.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); dzAct(box, x[0]); });
+    bar.appendChild(b);
+  });
+  var v = document.createElement('div'); v.className = 'dz-view'; v.tabIndex = 0;
+  v.style.cssText = 'overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;' + (pv ? 'flex:1;min-height:120px;max-height:46vh;' : 'max-height:62vh;');
+  t.parentNode.insertBefore(box, t); box.appendChild(bar); box.appendChild(v); v.appendChild(t);
+  if(pv){ t.style.maxHeight = 'none'; t.style.overflow = 'visible'; t.style.flex = 'none'; t.style.minHeight = '0'; }
+  box._view = v; box._doc = t; box._z = 1;
+  dzGestures(box);
+}
+/* the preview must end above the Blaze bar, or its own buttons sit underneath it */
+function dzClearDock(){
+  var back = document.getElementById('pvBack'), card = document.getElementById('pvCard'); if(!back || !card) return;
+  var dock = document.getElementById('bzDock'), r = dock && dock.getBoundingClientRect(), h = r && r.height && r.top > window.innerHeight / 3 ? Math.ceil(window.innerHeight - r.top) : 0;
+  var pad = (h ? h + 8 : 14) + 'px', max = h ? 'calc(100% - 0px)' : '86vh';
+  if(back.style.paddingBottom !== pad) back.style.paddingBottom = pad;
+  if(card.style.maxHeight !== max) card.style.maxHeight = max;
+}
+var _dzWait = 0;
+function dzScan(){
+  _dzWait = 0;
+  try{ document.querySelectorAll(DZ_SEL).forEach(dzWrap); dzClearDock(); }catch(e){}
+}
+/* the document being looked at: the preview first, then the newest one on screen */
+function dzCurrent(){
+  var all = Array.prototype.filter.call(document.querySelectorAll('.dz-box'), function(b){ return b.offsetParent !== null || b.closest('#pvBack'); });
+  var pv = all.filter(function(b){ return b.closest('#pvBack'); })[0];
+  return pv || all[all.length - 1] || null;
+}
+function dzParse(raw){
+  var q = String(raw || '').toLowerCase().replace(/[.!?,]+/g, ' ').replace(/\b(please|blaze|can you|could you|the|this|that|document|invoice|receipt|quote|statement|page|preview|it|a bit|a little|more|again|to)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  var act = null, m;
+  if(/^(zoom in|zoom closer|enlarge|make bigger|bigger|closer)$/.test(q)) act = 'in';
+  else if(/^(zoom out|shrink|make smaller|smaller)$/.test(q)) act = 'out';
+  else if(/^(fit|fit screen|reset zoom|zoom reset|normal size|actual size)$/.test(q)) act = 'fit';
+  else if((m = q.match(/^(?:move|go|scroll|pan|slide)? ?(left|right|up|down)$/))) act = m[1];
+  if(!act) return null;
+  var box = dzCurrent();
+  if(!box){
+    if(!/zoom|enlarge/.test(q)) return null;
+    return { text:'Open a document first, then tell me to zoom in, zoom out, or move left, right, up or down.' };
+  }
+  var say = { 'in':'Zooming in.', out:'Zooming out.', fit:'Fitted to the screen.', left:'Moving left.', right:'Moving right.', up:'Moving up.', down:'Moving down.' };
+  dzAct(box, act);
+  return { text:say[act] };
+}
+try{ if(typeof agentParse === 'function'){ var dzAP = agentParse; agentParse = function(raw){ var r = null; try{ r = dzParse(raw); }catch(e){ r = null; } return r || dzAP.apply(this, arguments); }; } }catch(e){}
+try{
+  if(window.MutationObserver && document.body){
+    new MutationObserver(function(){ if(!_dzWait) _dzWait = setTimeout(dzScan, 30); }).observe(document.body, { childList:true, subtree:true });
+    window.addEventListener('resize', function(){ dzClearDock(); });
+    dzScan();
+  }
+}catch(e){}
+/*DOCZOOM:END*/
 Store.ready.then(function(){
   initRefs();
   subscribeAll();

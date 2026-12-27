@@ -319,6 +319,8 @@ HOWTO = [
  (['how do I see my reports', 'where is the profit and loss', 'waar is my verslae'], "Open the Reports page. You can also just ask me, for example: how much profit this month?"),
  (['how do I add a staff member', 'how to add a new cashier', 'hoe voeg ek n werker by'], "Open the HR department page and add the person there. Pesa asks you to confirm before it saves."),
  (['how do I do a stock take', 'how to count my stock', 'hoe tel ek my voorraad'], "Open the Stock take page and enter what you counted. Pesa shows the differences before anything changes."),
+(['how do I zoom in on a document', 'how to make the invoice bigger', 'hoe zoom ek in', 'the writing on the preview is too small'], "Use the bar above the document: minus and plus to zoom, the arrows to move. Or type in the assistant: zoom in, zoom out, move left, move right, move up, move down, or fit to screen."),
+(['how do I move around a zoomed invoice', 'how to see the right side of the statement', 'how to scroll down the preview'], "Tap the arrows above the document, drag it with the mouse or your finger, or type in the assistant: move right, or move down."),
  (['how do I fix a mistake', 'i made a mistake, how do i change it', 'hoe verander ek n fout'], "Tell the assistant what to change, for example: change yesterday's fuel expense to N$250, or go back and change the date to 15 December. Pesa shows the old and the new value and saves only after you tap Confirm. Issued invoices, sales and filed months are not changed."),
 ]
 # going back and changing things: Blaze the model does not change records, the Pesa assistant does, after Confirm

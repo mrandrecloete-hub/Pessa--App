@@ -1827,7 +1827,7 @@ function docPreviewFile(file, label){
     autoPdfLib().then(function(lib){ return file.arrayBuffer().then(function(buf){ return lib.getDocument({ data:buf }).promise; }); }).then(async function(pdf){
       if(isDone()) return; body.innerHTML = '';
       for(var n = 1; n <= Math.min(pdf.numPages, 4); n++){
-        var pg = await pdf.getPage(n), vp = pg.getViewport({ scale:1.4 }), cv = document.createElement('canvas');
+        var pg = await pdf.getPage(n), vp = pg.getViewport({ scale:2.4 }), cv = document.createElement('canvas');
         cv.width = vp.width; cv.height = vp.height; cv.style.cssText = 'width:100%;height:auto;background:#fff;border-radius:6px;margin-bottom:6px;';
         await pg.render({ canvasContext:cv.getContext('2d'), viewport:vp }).promise;
         if(isDone()) return; body.appendChild(cv);
