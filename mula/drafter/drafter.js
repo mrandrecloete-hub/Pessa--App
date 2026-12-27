@@ -928,7 +928,24 @@ document.addEventListener('DOMContentLoaded', function(){
   $('#bzTest').addEventListener('click', bzTest);
   $('#bExport').addEventListener('click', exportAll); $('#bImport').addEventListener('change', importAll);
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ $('#pv').hidden = true; $('#bz').hidden = true; } });
-  renderForm(); getAssets();
+  renderForm(); getAssets(); installSetup();
 });
+/* ---------------- install as an app ---------------- */
+var _inst = null;
+function installed(){ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function installSetup(){
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope:'./' }).catch(function(){});
+  var b1 = $('#bInstall'), b2 = $('#bInstall2'), txt = $('#instTxt');
+  function show(){ b1.hidden = !_inst || installed(); }
+  if(installed()){ b2.hidden = true; txt.textContent = 'Mula Pride Documents is installed on this device.'; }
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); _inst = e; show(); });
+  window.addEventListener('appinstalled', function(){ _inst = null; show(); b2.hidden = true; txt.textContent = 'Mula Pride Documents is installed on this device.'; toast('Installed. Open it from its icon.'); });
+  function go(){
+    if(_inst){ _inst.prompt(); _inst.userChoice.then(function(){ _inst = null; show(); }); return; }
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    alert(ios ? 'In Safari, tap the Share button, then Add to Home Screen.' : 'Open the browser menu (the three dots) and tap Install app or Add to Home screen. On a computer, use the install icon at the right of the address bar.');
+  }
+  b1.addEventListener('click', go); b2.addEventListener('click', go);
+}
 window.MPD = { build:function(d){ return make(d); }, pdfBlob:pdfBlob, docxBlob:docxBlob, blankDoc:blankDoc, stampPng:stampPng, get doc(){ return D; }, set doc(v){ D = v; renderForm(); }, calc:calc };
 })();

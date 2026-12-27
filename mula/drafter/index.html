@@ -2,13 +2,15 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mula Pride Documents</title>
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b0b0e"><meta name="color-scheme" content="dark">
-<link rel="icon" href="../img/icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="../img/icon-180.png">
-<link rel="stylesheet" href="drafter.css?v=20261227a">
+<link rel="icon" href="assets/icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="assets/icon-180.png"><link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mula Docs">
+<link rel="stylesheet" href="drafter.css?v=20261227b">
 </head>
 <body>
 <header class="top">
   <img src="assets/eagle.jpg" alt="" width="58" height="36">
   <div class="tt"><b>MULA PRIDE</b><small>DOCUMENTS</small></div>
+  <button class="btn sm" id="bInstall" type="button" hidden>Install app</button>
   <nav class="tabs" aria-label="Sections">
     <button data-tab="edit" class="on">New</button>
     <button data-tab="list">My documents</button>
@@ -56,6 +58,9 @@
   <p class="muted">Blaze can write a first draft of the text from a short description. It uses the Blaze computer you set up for Pesa. The address and key stay on this device.</p>
   <div class="grid" id="setBlaze"></div>
   <div class="row"><button class="btn ghost" type="button" id="bzTest">Test Blaze</button><span id="bzTestOut" class="muted"></span></div>
+  <h2>Install on this device</h2>
+  <p class="muted" id="instTxt">Install Mula Pride Documents like an app. It gets its own icon and opens without internet.</p>
+  <div class="row"><button class="btn ghost" type="button" id="bInstall2">Install app</button></div>
   <h2>Backup</h2>
   <p class="muted">Keep a copy of your saved documents and settings, or move them to another device. The stamp and the Blaze key are not in the backup file.</p>
   <div class="row"><button class="btn ghost" type="button" id="bExport">Download backup</button><label class="btn ghost file">Restore backup<input type="file" id="bImport" accept="application/json,.json"></label></div>
@@ -86,5 +91,5 @@
 
 <script src="../../jspdf.umd.min.js"></script>
 <script src="lib/jszip.min.js"></script>
-<script src="drafter.js?v=20261227a"></script>
+<script src="drafter.js?v=20261227b"></script>
 </body></html>
