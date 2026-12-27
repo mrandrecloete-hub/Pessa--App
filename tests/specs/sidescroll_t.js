@@ -13,28 +13,28 @@ const D=(process.env.PESA_OUT||require('os').tmpdir()+'/pesa-tests/');
     await p.waitForSelector('#cnAgree'); await p.click('#cnAgree'); await p.click('#cnAccept'); await p.waitForSelector('.hero-card');
     await p.evaluate(()=>{ try{ window.__t.btSave({ setupHidden:true }); window.__t.pfSave({ remindAt:Date.now() }); }catch(e){} });
     await p.evaluate(()=>window.__t.openAboutSheet()); await p.waitForTimeout(1200);
-    const top = () => p.evaluate(()=>document.querySelector('#modalRoot .sheet').scrollTop);
-    ok(await p.isVisible('#sideScroll'), name + ': buttons show on a long window');
+    // drag the handle of a slider by dy pixels
+    const drag = async (id, dy) => { const r = await p.locator(id + ' > div').boundingBox(); await p.mouse.move(r.x + r.width/2, r.y + r.height/2); await p.mouse.down(); await p.mouse.move(r.x + r.width/2 - 30, r.y + r.height/2 + dy, {steps:8}); await p.mouse.up(); await p.waitForTimeout(300); };
+    const check = async (id, sel, what) => {
+      const at = () => p.evaluate(s=>{ const e=document.querySelector(s); return { top:e.scrollTop, room:e.scrollHeight-e.clientHeight }; }, sel);
+      ok(await p.isVisible(id), name + ': ' + what + ' slider shows');
+      const long = (await p.locator(id).boundingBox()).height; ok(long > 300, name + ': ' + what + ' slider is long (' + long + ')');
+      await drag(id, 60); const a = await at(); ok(a.top > 60, name + ': ' + what + ' drag down scrolls (' + a.top + ')');
+      await drag(id, -30); const c = await at(); ok(c.top < a.top, name + ': ' + what + ' drag up scrolls back');
+      await drag(id, 2000); const d = await at(); ok(d.top > d.room - 6, name + ': ' + what + ' drag reaches the end');
+      await drag(id, -2000); ok((await at()).top < 3, name + ': ' + what + ' drag reaches the top');
+      // a tap below the handle jumps there (on a short menu the handle covers the middle, so tap near the end)
+      const t = await p.locator(id).boundingBox(); await p.mouse.click(t.x + t.width/2, t.y + t.height - 4); await p.waitForTimeout(300);
+      const m = await at(); ok(m.top > m.room - 6, name + ': ' + what + ' tap on the bar jumps there');
+    };
+    await check('#sideScroll', '#modalRoot .sheet', 'window');
     await p.screenshot({path:D+'sidescroll_'+name+'.png'});
-    await p.click('#sideScroll button[aria-label="Scroll down"]'); await p.waitForTimeout(900);
-    const down = await top(); ok(down > 100, name + ': tap down scrolls the window (' + down + ')');
-    await p.click('#sideScroll button[aria-label="Scroll up"]'); await p.waitForTimeout(900);
-    ok(await top() < down, name + ': tap up scrolls back');
-    await p.click('#sideScroll button[aria-label="Scroll down"]', {delay:700}); await p.waitForTimeout(1500);
-    ok(await p.evaluate(()=>{ const s=document.querySelector('#modalRoot .sheet'); return s.scrollTop + s.clientHeight > s.scrollHeight - 6; }), name + ': hold down goes to the end');
-    // the navigation bar: the side menu on a computer, the slide out menu on a phone
-    await p.evaluate(()=>{ const b=document.querySelector('#modalRoot .overlay'); if(b) document.getElementById('modalRoot').innerHTML=''; });
+    await p.evaluate(()=>{ document.getElementById('modalRoot').innerHTML=''; });
     if (name === 'phone') await p.click('#menuBtn');
-    const menu = name === 'phone' ? '.drawer' : '#appSidebar';
     await p.waitForTimeout(1200);
-    const mtop = () => p.evaluate(s=>document.querySelector(s).scrollTop, menu);
-    ok(await p.isVisible('#navScroll'), name + ': buttons show on the navigation bar');
+    await check('#navScroll', name === 'phone' ? '.drawer' : '#appSidebar', 'menu');
     await p.screenshot({path:D+'sidescroll_nav_'+name+'.png'});
-    await p.click('#navScroll button[aria-label="Scroll menu down"]'); await p.waitForTimeout(900);
-    const md = await mtop(); ok(md > 100, name + ': menu tap down scrolls the menu (' + md + ')');
-    await p.click('#navScroll button[aria-label="Scroll menu up"]'); await p.waitForTimeout(900);
-    ok(await mtop() < md, name + ': menu tap up scrolls back');
-    if (name === 'phone') ok(!(await p.isVisible('#sideScroll')), name + ': page buttons hide while the menu is open');
+    if (name === 'phone') ok(!(await p.isVisible('#sideScroll')), name + ': page slider hides while the menu is open');
     ok(!errs.length, name + ': no page errors ' + errs.join('; '));
     await ctx.close();
   }

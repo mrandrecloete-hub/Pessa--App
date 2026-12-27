@@ -1,6 +1,6 @@
-/* Side scroll buttons: an up and a down button on the right edge of whatever window is in front,
-   and a second pair on the navigation bar (the side menu on a computer, the slide out menu on a phone).
-   Shown only when that window has more to scroll. Tap moves one screen, press and hold goes to the end.
+/* Side scroll slider: a long bar with a handle to drag, on the right edge of whatever window is in front,
+   and a second one on the navigation bar (the side menu on a computer, the slide out menu on a phone).
+   Shown only when that window has more to scroll. Drag the handle, or tap the bar to jump there.
    Styles are inline so the classic look cannot strip their colours. */
 (function(){
   if (navigator.webdriver && !window.__sideScrollForce) return;
@@ -35,60 +35,85 @@
     }
     return null;
   }
-  function move(target, dir, toEnd){
-    if (!target) return;
-    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var how = still ? 'auto' : 'smooth';
-    if (toEnd) target.scrollTo({ top: dir < 0 ? 0 : target.scrollHeight, behavior: how });
-    else target.scrollBy({ top: dir * Math.max(120, target.clientHeight * 0.8), behavior: how });
+  var THUMB_MIN = 60;
+  function jump(el, y){ el.scrollTo({ top: y, behavior: 'instant' }); }
+  // where the handle sits and how long it is, from how far the window is scrolled
+  function place(g){
+    var el = g.target;
+    if (!el) return;
+    var room = Math.max(1, el.scrollHeight - el.clientHeight);
+    var len = g.box.clientHeight;
+    var h = Math.min(len, Math.max(THUMB_MIN, len * el.clientHeight / el.scrollHeight));
+    var at = Math.min(1, Math.max(0, el.scrollTop / room));
+    g.thumb.style.height = h + 'px';
+    g.thumb.style.top = (at * (len - h)) + 'px';
+    g.box.setAttribute('aria-valuenow', Math.round(at * 100));
   }
-  function button(g, dir, label, path){
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('aria-label', label);
-    b.title = label + '. Hold to go to the ' + (dir < 0 ? 'top' : 'bottom');
-    b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
-    b.style.cssText = 'width:36px;height:46px;padding:0;margin:0;display:flex;align-items:center;justify-content:center;background:#0A4A36;color:#FFE3A3;border:1px solid #F2C25A;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.4);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;';
-    var timer = 0, held = false;
-    b.addEventListener('pointerdown', function(){ held = false; timer = setTimeout(function(){ held = true; move(g.target, dir, true); }, 500); });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function(n){ b.addEventListener(n, function(){ clearTimeout(timer); }); });
-    b.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); if (!held) move(g.target, dir, false); held = false; });
-    b.addEventListener('contextmenu', function(e){ e.preventDefault(); });
-    return b;
-  }
-  function group(id, what){
-    var g = { target: null, box: document.createElement('div') };
+  function slider(id, label){
+    var g = { target: null, box: document.createElement('div'), thumb: document.createElement('div'), grab: null };
     g.box.id = id;
-    g.box.style.cssText = 'position:fixed;right:3px;top:50%;transform:translateY(-50%);z-index:2147483000;display:none;flex-direction:column;gap:8px;';
-    g.up = button(g, -1, 'Scroll ' + what + 'up', 'M6 15l6-6 6 6');
-    g.down = button(g, 1, 'Scroll ' + what + 'down', 'M6 9l6 6 6-6');
-    g.box.appendChild(g.up); g.box.appendChild(g.down);
+    g.box.setAttribute('role', 'scrollbar');
+    g.box.setAttribute('aria-label', label);
+    g.box.setAttribute('aria-orientation', 'vertical');
+    g.box.setAttribute('aria-valuemin', '0');
+    g.box.setAttribute('aria-valuemax', '100');
+    g.box.tabIndex = 0;
+    g.box.style.cssText = 'position:fixed;right:2px;top:50%;transform:translateY(-50%);width:22px;z-index:2147483000;display:none;box-sizing:content-box;background:rgba(3,26,20,.72);border:1px solid rgba(242,194,90,.6);border-radius:13px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;';
+    g.thumb.style.cssText = 'position:absolute;left:2px;width:18px;top:0;border-radius:10px;background:#F2C25A;box-shadow:0 3px 10px rgba(0,0,0,.45);cursor:grab;display:flex;align-items:center;justify-content:center;color:#3D2A02;';
+    g.thumb.innerHTML = '<svg width="12" height="22" viewBox="0 0 12 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 7h8M2 11h8M2 15h8"/></svg>';
+    g.box.appendChild(g.thumb);
+    function drag(y){
+      var el = g.target; if (!el) return;
+      var r = g.box.getBoundingClientRect(), span = g.box.clientHeight - g.thumb.offsetHeight;
+      if (span <= 0) return;
+      var at = Math.min(1, Math.max(0, (y - r.top - 1 - g.grab) / span));
+      jump(el, at * (el.scrollHeight - el.clientHeight));
+      place(g);
+    }
+    g.box.addEventListener('pointerdown', function(e){
+      e.preventDefault(); e.stopPropagation();
+      var t = g.thumb.getBoundingClientRect();
+      // hold the handle where it was taken; a tap on the bar brings the middle of the handle there
+      g.grab = (e.clientY >= t.top && e.clientY <= t.bottom) ? e.clientY - t.top : t.height / 2;
+      try { g.box.setPointerCapture(e.pointerId); } catch (x) {}
+      drag(e.clientY);
+    });
+    g.box.addEventListener('pointermove', function(e){ if (g.grab !== null) drag(e.clientY); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function(n){ g.box.addEventListener(n, function(){ g.grab = null; }); });
+    g.box.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); });
+    g.box.addEventListener('keydown', function(e){
+      var el = g.target; if (!el) return;
+      var page = el.clientHeight * 0.8;
+      var to = { ArrowUp: el.scrollTop - 60, ArrowDown: el.scrollTop + 60, PageUp: el.scrollTop - page, PageDown: el.scrollTop + page, Home: 0, End: el.scrollHeight }[e.key];
+      if (to === undefined) return;
+      e.preventDefault(); jump(el, to); place(g);
+    });
     return g;
   }
-  function show(g, target){
+  function show(g, target, height){
+    if (g.grab !== null) { place(g); return; }   // never change window in the middle of a drag
     g.target = target;
     if (!target){ g.box.style.display = 'none'; return; }
-    g.box.style.display = 'flex';
-    var atTop = target.scrollTop < 4;
-    var atEnd = target.scrollTop + target.clientHeight > target.scrollHeight - 4;
-    g.up.style.opacity = atTop ? '.35' : '.92';
-    g.down.style.opacity = atEnd ? '.35' : '.92';
+    g.box.style.display = 'block';
+    g.box.style.height = Math.round(Math.max(160, height * 0.7)) + 'px';
+    place(g);
   }
   function paint(){
-    var menu = findNav();
+    var menu = findNav(), tall = window.innerHeight;
     if (menu){
       var r = menu.getBoundingClientRect();
       nav.box.style.right = 'auto';
-      nav.box.style.left = Math.max(0, r.right - 39) + 'px';
+      nav.box.style.left = Math.max(0, r.right - 26) + 'px';
       nav.box.style.top = (r.top + r.height / 2) + 'px';
+      tall = r.height;
     }
-    show(nav, menu);
-    // with the slide out menu open, the page behind it has no buttons of its own
-    show(page, document.querySelector('.drawer-overlay') ? null : find());
+    show(nav, menu, tall);
+    // with the slide out menu open, the page behind it has no slider of its own
+    show(page, document.querySelector('.drawer-overlay') ? null : find(), window.innerHeight);
   }
   function start(){
-    page = group('sideScroll', '');
-    nav = group('navScroll', 'menu ');
+    page = slider('sideScroll', 'Scroll the page');
+    nav = slider('navScroll', 'Scroll the menu');
     var css = document.createElement('style');
     css.textContent = '@media print{ #sideScroll, #navScroll{ display:none !important; } }';
     document.head.appendChild(css);
@@ -96,7 +121,7 @@
     document.body.appendChild(nav.box);
     var waiting = false;
     function soon(){ if (waiting) return; waiting = true; setTimeout(function(){ waiting = false; paint(); }, 120); }
-    document.addEventListener('scroll', soon, true);
+    document.addEventListener('scroll', function(){ place(page); place(nav); soon(); }, true);
     document.addEventListener('click', soon, true);
     window.addEventListener('resize', soon);
     setInterval(function(){ if (!document.hidden) paint(); }, 700);
