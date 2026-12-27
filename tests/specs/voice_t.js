@@ -14,7 +14,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.fill('#agQ','how much did I sell today'); await p.click('#agGo'); await p.waitForTimeout(1800);
  said=await p.evaluate(()=>window.__said.slice());
  ck('a typed question is not read aloud by default', said.length===0, said);
- await p.check('#agSpeak'); await p.waitForTimeout(200);
+ await p.click('.ag-more > summary'); await p.check('#agSpeak'); await p.click('#agMenuBack'); await p.waitForTimeout(200);
  const before=(await p.evaluate(()=>window.__said.length));
  await p.fill('#agQ','how much did I sell today'); await p.click('#agGo'); await p.waitForTimeout(1800);
  ck('with the switch on, typed answers are read aloud too', (await p.evaluate(()=>window.__said.length))>before);

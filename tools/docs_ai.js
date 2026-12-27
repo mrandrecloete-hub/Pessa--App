@@ -430,7 +430,7 @@ function docSuggestions(){
     var under = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && dpMargin(p, p.sellPrice, p.costPrice) < 0; });
     if(under.length) out.push({ text:under.length + ' product(s) sell below cost. Worth a look.', label:'Check stock list', say:'get my stock list' });
     var co = State.company || {}, miss = [['phone', 'phone'], ['email', 'email'], ['address', 'address'], ['vatNumber', 'VAT number']].filter(function(f){ return !co[f[0]]; }).map(function(f){ return f[1]; });
-    if(miss.length) out.push({ text:'Your company profile has no ' + miss.slice(0, 3).join(', ') + ' yet. Tell me and I will fill it in.', label:'Fill my profile', say:'set my business phone to ', fill:true });
+    if(miss.length) out.push({ text:tr('Your company profile has no {x} yet. Tell me and I will fill it in.').replace('{x}', miss.slice(0, 3).map(function(m){ return tr(m); }).join(', ')), label:'Fill my profile', say:'set my business phone to ', fill:true });
     if(!(State.products || []).length) out.push({ text:'You have no products yet. I can add demo products so you can try Pesa.', label:'Demo stock', say:'add 100 demo products' });
     var td = todayKey(), sold = (State.sales || []).filter(function(s){ return String(s.createdAt || '').slice(0, 10) === td; });
     if(new Date().getHours() >= 16 && sold.length) out.push({ text:'It is late in the day. I can give you today’s sales to check and print.', label:'Today’s sales', say:'get sales for today' });
@@ -438,7 +438,7 @@ function docSuggestions(){
   }catch(e){}
   var tips = [
     { text:'I can sell many products in one go, for example: sell 20 products.', label:'Try it', say:'sell 20 products' },
-    { text:'Turn on Watch Blaze work and I will show every tap on the screen.', label:'How', say:'how do I watch you work' },
+    { text:'Turn on Watch Blaze work and I will show every tap on the screen.', label:'Show me how', say:'how do I watch you work' },
     { text:'Teach me your shop’s own words: when I say coke I mean Coca Cola 500ml.', label:'Teach me', say:'when I say ', fill:true },
     { text:'Ask me for a briefing: good morning, or brief me.', label:'Brief me', say:'brief me' },
     { text:'Ask me what to do today and I will plan your day.', label:'Plan my day', say:'what should I do today' },

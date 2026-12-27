@@ -4,7 +4,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
 (async()=>{
  const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await require('./biz_boot.js')(p,{demo:true});
- await p.evaluate(()=>window.__t.openAgentSheet()); await p.waitForSelector('#agWatch');
+ await p.evaluate(()=>window.__t.openAgentSheet()); await p.click('.ag-more > summary'); await p.waitForSelector('#agWatch');
  await p.check('#agWatch'); ck('the switch is saved', await p.evaluate(()=>JSON.parse(localStorage.getItem('pesa_ai_v1')||'{}').watch===true));
  const info=await p.evaluate(()=>{ const t=window.__t, S=t.State, ps=S.products.filter(x=>x.sellPrice>0&&x.stockQty>3); window.__A=ps[0]; window.__B=ps[1]; window.__sb=S.sales.length; window.__q0=S.sales.length;
    const r=t.docsAiParse('sell 1 '+ps[0].name.toLowerCase()+' and 2 '+ps[1].name.toLowerCase()+' cash'); window.__r=r; return r.text; });

@@ -1175,6 +1175,22 @@ var AGENT_SHORT = '<style>' +
   '#agGo.ag-busy{opacity:.55;}' + BZ_THINK_CSS +
   '.ag-tp .ag-sub,.ag-dock .ag-tp .ag-sub{max-width:none !important;margin:0 0 8px !important;}.ag-tp .ag-vrow{margin-top:6px;}.ag-tp .ag-try{padding:8px 12px;}' +
   '</style>';
+/* the tidy page (2026-12-27): small round buttons in the header, the menu over the panel like the chat list, switches as rows, suggestions as rows */
+var AGENT_TIDY = '<style>' +
+  '.ag-page .ag-mtop{position:static !important;gap:6px;}.ag-ib{all:unset;box-sizing:border-box;position:relative;flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#DDF5EA;background:rgba(255,255,255,.07);border:1px solid rgba(124,240,196,.3);}' +
+  '.ag-ib:hover{background:rgba(255,255,255,.15);}.ag-ib:focus-visible{outline:2px solid #F2C25A;outline-offset:1px;}.ag-x{width:36px;height:36px;margin-left:0;}' +
+  '.ag-more{flex:none;}.ag-more > summary{list-style:none;}.ag-more > summary::-webkit-details-marker{display:none;}.ag-more > summary .ag-fcount{position:absolute;top:-5px;right:-5px;font-size:10.5px;padding:0 5px;background:#F2B529;color:#04251C;}.ag-more > summary .ag-fcount.hot{background:#FF9B8C;color:#3A0A04;}' +
+  '.ag-more > .ag-fbody{position:absolute;left:0;right:0;top:0;bottom:0;z-index:40;border-radius:inherit;background:#03231C;padding:12px;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;}' +
+  '.ag-page:has(.ag-more[open]),.ag-page:has(.ag-hist:not([hidden])){overflow:hidden !important;min-height:min(540px,68vh);}' +
+  '.ag-sw{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid rgba(124,240,196,.16);cursor:pointer;}.ag-sw span{flex:1;min-width:0;}.ag-sw b{display:block;font-size:14px;font-weight:600;color:#F6FFFA;}.ag-sw small{display:block;font-size:11.5px;line-height:1.35;color:#CDEFE0;margin-top:2px;}' +
+  '.ag-page .ag-sw input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:42px;height:24px;min-width:42px;min-height:0;margin:0;padding:0;border-radius:999px;border:1px solid rgba(124,240,196,.5);background:rgba(255,255,255,.12);cursor:pointer;}.ag-page .ag-sw input:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#DDF5EA;}.ag-page .ag-sw input:checked{background:#12EE9A;border-color:#12EE9A;}.ag-page .ag-sw input:checked:after{left:21px;background:#04251C;}.ag-page .ag-sw input:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;}' +
+  '.ag-page .ag-ask .ag-note.rec{width:auto;padding:0 12px;border-radius:999px;background:var(--danger,#d33);color:#fff;font-weight:700;font-size:13px;}.ag-about{margin-top:10px;}' +
+  '.ag-sugh{font-size:11.5px;font-weight:800;letter-spacing:.06em;color:#F2B529;margin:2px 2px 4px;}.ag-sugr{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;margin-bottom:6px;border-radius:12px;border:1px solid rgba(124,240,196,.26);background:rgba(255,255,255,.06);cursor:pointer;}.ag-sugr:after{content:"\\203A";font-size:20px;line-height:1;color:#7CF0C4;}.ag-sugr:hover{background:rgba(255,255,255,.12);}.ag-sugr:focus-visible{outline:2px solid #F2C25A;outline-offset:1px;}' +
+  '.ag-sugr span{flex:1;min-width:0;}.ag-sugr b{display:block;font-size:14px;color:#F6FFFA;}.ag-sugr small{display:block;font-size:12px;line-height:1.35;color:#CDEFE0;}' +
+  '.ag-dock .ag-mtop .ag-hello{font-size:17px !important;}.ag-tp .ac-btns{display:flex;flex-wrap:wrap;gap:8px;}' +
+  '.ag-waitrow{display:flex;align-items:center;gap:10px;margin:0 0 8px;}.ag-waitrow .ag-think{margin:0;}.ag-waitrow span[id],.ag-waitrow > span{flex:1;min-width:0;font-size:13px;line-height:1.35;color:#DDF5EA;}.ag-waitrow .btn{flex:none;min-height:36px;padding:6px 14px;font-size:13px;}' +
+  '.ag-out.ag-long ~ .ag-choices{display:none !important;}.ag-dock .ag-out.ag-long{max-height:min(460px,calc(100vh - 230px));}@media (max-width:640px){.ag-dock .ag-out.ag-long{max-height:calc(68vh - 126px);}}' +
+  '</style>';
 /* which folded parts are open, so they stay open when the page is drawn again (after Done on a note, Check now or Pause) */
 var _agFold = {};
 function agFold(key, title, body, badge){
@@ -1476,12 +1492,12 @@ function agVoiceNote(btn, done){
   if(btn._rec){ try{ btn._rec.stop(); }catch(e){} return; }
   var rec = new SR(), text = '', stopped = false;
   rec.lang = ({af:'af-ZA', de:'de-DE'})[State.settings.language] || 'en-ZA'; rec.continuous = true; rec.interimResults = false;
-  btn._rec = rec; btn.classList.add('rec'); btn.textContent = tr('Stop');
+  var face = btn.innerHTML; btn._rec = rec; btn.classList.add('rec'); btn.textContent = tr('Stop');
   toast(tr('Recording a voice note. Tap Stop when you are done.'));
   rec.onresult = function(e){ for(var i = e.resultIndex; i < e.results.length; i++){ if(e.results[i].isFinal) text += ' ' + e.results[i][0].transcript; } };
   rec.onerror = function(e){ if(e && e.error === 'not-allowed') toast(tr('Allow the microphone to use voice.')); else if(e && e.error !== 'no-speech' && e.error !== 'aborted') toast(tr('Could not hear that. Try again.')); };
-  rec.onend = function(){ btn._rec = null; btn.classList.remove('rec'); btn.textContent = tr('Voice note'); var t = text.replace(/\s+/g, ' ').trim(); if(t) done(t); };
-  try{ rec.start(); }catch(e){ btn._rec = null; btn.classList.remove('rec'); btn.textContent = tr('Voice note'); }
+  rec.onend = function(){ btn._rec = null; btn.classList.remove('rec'); btn.innerHTML = face; var t = text.replace(/\s+/g, ' ').trim(); if(t) done(t); };
+  try{ rec.start(); }catch(e){ btn._rec = null; btn.classList.remove('rec'); btn.innerHTML = face; }
 }
 /* ---- helpers for the optional spoken plan on open (Hey Blaze and the other voice commands were removed on 2026-12-16) ---- */
 function agAuto(){ try{ return !!navigator.webdriver && !window.__planForce; }catch(e){ return false; } }
@@ -1600,31 +1616,33 @@ function agentWireActs(out, a, at){
   if(dd && dd.kind === 'message' && dd.channel !== 'staff'){ var ml = document.createElement('div'); ml.className = 'ln'; ml.style.whiteSpace = 'pre-wrap'; ml.textContent = tr('Draft message to') + ' ' + dd.toName + ': ' + dd.text; box.appendChild(ml); }
   if(a.open){ var o = a.open; setTimeout(function(){ try{ agWatchShow(function(){ blazeOpenResult(o); }); }catch(e){} }, 400); }
 }
-function openAgentSheet(){
+function openAgentSheet(keep){
+  if(keep !== true) _agFold.more = false;      // the page opens on the chat; only a redraw from inside the menu keeps the menu open
   var notes = agentNotesList().slice(0, 30), on = agentOn(), online = agentOnline();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var col = { high:'#FF9B8C', med:'#F2C25A', info:'#CDEFE0' };
   var openN = notes.filter(function(n){ return n.status !== 'dismissed' && n.status !== 'done'; }), hot = openN.some(function(n){ return n.level === 'high'; });
-  /* the short page (owner, 2026-12-19: "the Blaze page layout is long", then "make it more shorter"): one header line, the question box,
-     one swipe toolbar (History, New chat, Voice note, Read aloud, Watch), the chat, one swipe row of quick buttons, and one More panel
-     with tabs (Quick actions, Try asking me, Notes, Settings). Nothing was taken out. */
+  /* the tidy page (owner, 2026-12-27: "realy orginize and shorten blaze's ai page, it little messy"): one header line with small buttons
+     (chats, new chat, menu, close), the question box with clip, voice note and send, and the chat. An empty chat shows what Blaze suggests as
+     short rows and one swipe row of quick buttons. Every switch and everything else is in the menu, with tabs (Settings, Notes, Quick actions,
+     Try asking me). The two buttons that were on the page twice (Pesa AI, Attach a file) are left out of the menu. */
   var ava = agentArtSvg().replace('class="ag-art" viewBox="0 0 820 516" preserveAspectRatio="xMidYMax slice"', 'class="ag-ava" viewBox="250 40 440 440" preserveAspectRatio="xMidYMid slice"');
-  var tab = _agFold.tab || 'qa', tabs = [['qa', tr('Quick actions')], ['try', tr('Try asking me')], ['notes', tr('Notes') + (openN.length ? ' (' + openN.length + ')' : '')], ['set', tr('Settings')]];
-  var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE + AGENT_HIST_CSS + AGENT_SHORT + agentLabelCss() +
+  var tab = _agFold.tab || (openN.length ? 'notes' : 'set'), tabs = [['set', tr('Settings')], ['notes', tr('Notes') + (openN.length ? ' (' + openN.length + ')' : '')], ['qa', tr('Quick actions')], ['try', tr('Try asking me')]];
+  var ic = function(d){ return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+  var ib = function(id, name, d){ return '<button type="button" class="ag-ib" id="' + id + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + ic(d) + '</button>'; };
+  var sw = function(id, on, name, sub){ return '<label class="ag-sw"><span><b>' + tr(name) + '</b>' + (sub ? '<small>' + tr(sub) + '</small>' : '') + '</span><input id="' + id + '" type="checkbox" role="switch"' + (on ? ' checked' : '') + '></label>'; };
+  var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE + AGENT_HIST_CSS + AGENT_SHORT + AGENT_TIDY + agentLabelCss() +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="ag-mtop">' + ava + '<div class="ag-mtx"><h2 class="ag-hello">' + tr('I am') + ' <b>Blaze</b>, <br>' + tr('your Pesa AI Assistant') + '</h2><div class="ag-mline"><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span><span id="agChatTitle"></span></div></div>' +
+    '<div class="ag-mtop">' + ava + '<div class="ag-mtx"><h2 class="ag-hello" aria-label="' + esc(tr('I am') + ' Blaze, ' + tr('your Pesa AI Assistant')) + '"><b>Blaze</b></h2><div class="ag-mline"><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span><span id="agChatTitle"></span></div></div>' +
+      ib('agHistBtn', tr('History'), '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>') + ib('agNewChat', tr('New chat'), '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>') + '__MORE__' +
       '<button type="button" class="ag-x" id="agClose" aria-label="' + esc(tr('Close')) + '" title="' + esc(tr('Close')) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
-      '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
-    '<div class="ag-vrow ag-tools"><button type="button" id="agHistBtn">' + tr('History') + '</button><button type="button" id="agNewChat">' + tr('New chat') + '</button>' +
-      (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') +
-      (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') +
-      '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
-      '<div style="margin-top:6px;"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agLead" type="checkbox"' + (ldOn() ? ' checked' : '') + '> ' + tr('Blaze tells me when something needs me') + '</label></div>' +
+      '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic ag-note" id="agNote" type="button" aria-label="' + esc(tr('Voice note')) + '" title="' + esc(tr('Voice note')) + '">' + ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>') + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
     '<div class="ag-hist" id="agHist" hidden></div>' +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
-    docChoiceHtml(DOC_QUICK) +
-    '<details class="ag-fold ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary>' + tr('More') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody">' +
+    docChoiceHtml(DOC_QUICK);
+  var more =
+    '<details class="ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary class="ag-ib" aria-label="' + esc(tr('Menu')) + '" title="' + esc(tr('Menu')) + '">' + ic('<path d="M4 7h16M4 12h16M4 17h16"/>') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody"><div class="ag-hhead"><button type="button" id="agMenuBack" aria-label="' + esc(tr('Back')) + '">' + ic('<path d="M15 5l-7 7 7 7"/>') + '</button><h3>' + esc(tr('Menu')) + '</h3></div>' +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3ddc97' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
       '<div class="ag-tabs" role="tablist">' + tabs.map(function(t){ return '<button type="button" role="tab" data-ag-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="ag-tp" data-ag-tp="qa"' + (tab === 'qa' ? '' : ' hidden') + '>' + '<div class="ag-grid">' + AGENT_TILES.map(function(t, i){
@@ -1634,16 +1652,17 @@ function openAgentSheet(){
       return '<div class="row"><div class="main"><div class="title" style="color:' + (col[n.level] || col.info) + ';">' + esc(n.title) + '</div><div class="sub">' + esc(n.body) + '</div><div class="sub">' + esc(fmtDateTime(n.createdAt)) + '</div></div>' +
         '<div class="trail">' + (n.status !== 'dismissed' && n.status !== 'done' ? '<button class="btn btn-ghost" data-ag-x="' + i + '" type="button">' + tr('Done') + '</button>' : '') + '</div></div>';
     }).join('') + '</div>' : '<div class="ac-help">' + tr('No notes yet. The assistant checks by itself every half hour and leaves notes here and in the Alert centre.') + '</div>') + '</div>' +
-      '<div class="ag-tp" data-ag-tp="set"' + (tab === 'set' ? '' : ' hidden') + '>' + '<div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div>' +
-    '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agIntro" type="checkbox"' + (introOff() ? '' : ' checked') + '> ' + tr('Play the welcome intro') + '</label></div>' +
-    (bvStudioShown() ? (
-'<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agEl" type="checkbox"' + (bvRemoteWanted() ? ' checked' : '') + '> ' + tr('Use the studio voice') + '</label></div>' +
-    '<div class="ag-vrow" style="font-size:12px;opacity:.85;">' + tr('Needs the speak function on your own server (see docs/provisioning/VOICE.md). With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') + '</div>'
-    ) : '') +
-    '<div class="ac-btns" style="margin-top:12px;"><button class="btn btn-ghost" id="agAi" type="button">' + tr('Pesa AI') + '</button><button class="btn btn-ghost" id="agFile" type="button">' + tr('Attach a file (Word, text or CSV)') + '</button><button class="btn btn-ghost" id="agToggle" type="button">' + tr(on ? 'Pause assistant' : 'Turn assistant on') + '</button><button class="btn btn-primary" id="agRun" type="button">' + tr('Check now') + '</button></div>' +
-    '<div class="rep-note" style="margin-top:12px;">' + tr('The assistant works from your own records on this device and only does what you confirm. These are signs worth checking, not proof that anyone did anything wrong. It will not remove records: that needs a manager or owner password and a reason on the page itself. Anything it does while offline sends when the connection returns.') + '</div>' +
+      '<div class="ag-tp" data-ag-tp="set"' + (tab === 'set' ? '' : ' hidden') + '>' + (agSpeakSupported() ? sw('agSpeak', agSpeakOn(), 'Read answers aloud') : '') +
+      sw('agWatch', agWatchOn(), 'Watch Blaze work on the screen') +
+      sw('agLead', ldOn(), 'Blaze tells me when something needs me') +
+      sw('agIntro', !introOff(), 'Play the welcome intro') +
+      (bvStudioShown() ? sw('agEl', bvRemoteWanted(), 'Use the studio voice', 'Needs the speak function on your own server (see docs/provisioning/VOICE.md). With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') : '') +
+    '<div class="ac-btns" style="margin-top:10px;"><button class="btn btn-primary" id="agRun" type="button">' + tr('Check now') + '</button><button class="btn btn-ghost" id="agToggle" type="button">' + tr(on ? 'Pause assistant' : 'Turn assistant on') + '</button></div>' +
+    '<details class="ag-fold ag-about"><summary>' + tr('About Blaze') + '</summary><div class="ag-fbody"><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div>' +
+    '<div class="rep-note">' + tr('The assistant works from your own records on this device and only does what you confirm. These are signs worth checking, not proof that anyone did anything wrong. It will not remove records: that needs a manager or owner password and a reason on the page itself. Anything it does while offline sends when the connection returns.') + '</div></div></details>' +
     '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your Mula, Your Pride') + '</span></div>' + '</div>' +
     '</div></details>';
+  html = html.replace('__MORE__', function(){ return more; });
   var ov = openSheet(html, { root:agentRoot() });
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page'); ov.classList.add('ag-dock');
   var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
@@ -1662,9 +1681,9 @@ function openAgentSheet(){
       (it.lines || []).map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + '</div>';
     return b;
   }
-  function chatTitle(){ var t = ov.querySelector('#agChatTitle'), id = bzcActiveId(), c = id ? bzcGet(id) : null; if(t) t.textContent = c ? c.title : tr('New chat'); var hb = ov.querySelector('#agHistBtn'); if(hb) hb.textContent = tr('History') + ' (' + bzcList().length + ')'; }
+  function chatTitle(){ var t = ov.querySelector('#agChatTitle'), id = bzcActiveId(), c = id ? bzcGet(id) : null; if(t) t.textContent = c ? c.title : tr('New chat'); var hb = ov.querySelector('#agHistBtn'), hn = tr('History') + ' (' + bzcList().length + ')'; if(hb){ hb.title = hn; hb.setAttribute('aria-label', hn); } }
   function suggest(){
-    try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ var sd = document.createElement('div'); sd.className = 'ag-sug'; sd.innerHTML = '<div class="ag-msg"><div style="font-weight:700;">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<div class="ln">' + esc(x.text) + '</div>'; }).join('') + docChoiceHtml(_sg.map(function(x){ return x.fill ? [x.label, x.say, true] : [x.label, x.say]; })) + '</div>'; out.appendChild(sd); docWireChoices(sd, inp, ask); } }catch(e){}
+    try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ var sd = document.createElement('div'); sd.className = 'ag-sug'; sd.innerHTML = '<div class="ag-sugh">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<button type="button" class="ag-sugr" data-ag-c="' + esc(x.say) + '" data-ag-fill="' + (x.fill ? 1 : 0) + '"><span><b>' + esc(tr(x.label)) + '</b><small>' + esc(tr(x.text)) + '</small></span></button>'; }).join(''); out.appendChild(sd); docWireChoices(sd, inp, ask); } }catch(e){}
   }
   function loadChat(id){
     ++_agent.say; out.innerHTML = ''; out.classList.remove('ag-long');
@@ -1676,6 +1695,7 @@ function openAgentSheet(){
   function newChat(){ bzcSetActive(''); try{ BZ_DR.list = {}; }catch(e){} loadChat(''); closeHist(); try{ inp.focus(); }catch(e){} }
   /* while Blaze works: the status reads Thinking, the send button dims and the box says Blaze is thinking */
   function busy(on){
+    if(!on && _bt.run) return;      // he is still working on an earlier question
     var g = ov.querySelector('#agGo'), pl = ov.querySelector('.ag-mtop .ag-pill');
     if(g) g.classList.toggle('ag-busy', !!on);
     if(inp) inp.placeholder = tr(on ? 'Blaze is thinking...' : 'Ask me anything...');
@@ -1695,8 +1715,8 @@ function openAgentSheet(){
       (r.confirm ? '<button class="btn btn-primary" id="agYes" type="button">' + tr(r.confirmLabel || 'Confirm') + '</button><button class="btn btn-ghost" id="agNo" type="button">' + tr('Cancel') + '</button>' : '') +
       ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + (r.next ? '<button class="btn btn-ghost" data-agnext type="button">' + esc(r.next.label) + '</button>' : '') + '</div>' + (r.choices ? docChoiceHtml(r.choices) : '') + '</div>';
     box.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div>' + agThinkHtml(true);
-    seeTurn(box); busy(true);
-    setTimeout(function(){ if(!box.isConnected){ busy(false); return; } paint(box, h, r, q); }, 750);
+    seeTurn(box); if(!r.talk) busy(true);
+    setTimeout(function(){ if(!box.isConnected){ busy(false); return; } paint(box, h, r, q); }, r.talk ? 400 : 750);
   }
   /* a question from Blaze gets its own reply box right under it: the main ask box can be far up the screen */
   function replyUnder(box, text, still){
@@ -1712,9 +1732,9 @@ function openAgentSheet(){
   }
   function paint(box, h, r, q){
     busy(false); box.innerHTML = h;
-    var at = bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle();
+    var at = r.talk && !bzcActiveId() ? null : bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle();
     docWireChoices(box, inp, ask);
-    if(!r.confirm && !r.open) replyUnder(box, r.text);
+    if(!r.confirm && !r.open && !r.talk) replyUnder(box, r.text);
     var y = box.querySelector('#agYes'), n = box.querySelector('#agNo'), o = box.querySelector('#agOpen'), btns = box.querySelector('.ag-btns');
     function after(txt, bold){ if(btns) btns.innerHTML = ''; var d = document.createElement('div'); d.className = 'ln'; if(bold) d.style.fontWeight = '700'; d.textContent = txt; var m = box.querySelector('.ag-msg:last-child'); if(m) m.appendChild(d); bzcAddLine(at, txt); }
     if(y) y.addEventListener('click', function(){
@@ -1731,6 +1751,7 @@ function openAgentSheet(){
   function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
+    var tk = btKind(t); if(tk && !BT_SOFT[tk[0]]){ show(t, btTalk(t)); return; }      // "are you there", "are you still busy": he answers at once, also while he is working
     if(BZ_NEWS_RE.test(t)){ closeAgentPanel(); closeModal(); agNewsShow(agNewsList()); return; }
     if(aiWebOn() && aiWebWanted(t)){ docLearnSeen(t, 'ai'); askAi(t); return; }      // a clear web question goes to the web, not to the page whose name is in it
     if(agMailMatch(t)){ toDock(t); return; }
@@ -1750,7 +1771,7 @@ function openAgentSheet(){
   function askAi(t, orRules){
     _dlLastQ = String(t || '').slice(0, 160);
     var token = ++_agent.say, box = turn(), hist = bzcContext(4, 1200);
-    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div>' + agThinkHtml(false) + '<div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
+    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div>' + '<div class="ag-waitrow">' + agThinkHtml(false) + '<span id="agWait"></span><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
     seeTurn(box); busy(true);
     var stop = box.querySelector('#agStop'), wait = box.querySelector('#agWait'), tk = null;
     function tick(){ if(!wait || !wait.isConnected){ clearInterval(tk); return; } var sec = Math.round((Date.now() - (_ai.t0 || Date.now())) / 1000);
@@ -1825,6 +1846,8 @@ function openAgentSheet(){
       f.querySelector('.ag-hno').addEventListener('click', function(){ closeHist(); openHist(); });
     });
   }
+  var mo = ov.querySelector('.ag-more'); function closeMenu(){ if(mo) mo.open = false; }
+  if(mo){ mo.querySelector('#agMenuBack').addEventListener('click', function(){ closeMenu(); try{ mo.querySelector('summary').focus(); }catch(e){} }); mo.addEventListener('toggle', function(){ if(shEl) shEl.scrollTop = 0; }); }
   ov.querySelector('#agHistBtn').addEventListener('click', openHist);
   ov.querySelector('#agNewChat').addEventListener('click', newChat);
   docWireChoices(ov, inp, ask);
@@ -1838,14 +1861,12 @@ function openAgentSheet(){
   var ldc = ov.querySelector('#agLead'); if(ldc) ldc.addEventListener('change', function(){ ldSet(ldc.checked); toast(tr(ldc.checked ? 'Blaze will tell you when something needs you, never during a sale.' : 'Blaze will wait until you ask.')); });
   var spk = ov.querySelector('#agSpeak'); if(spk) spk.addEventListener('change', function(){ aiSave({ speak:spk.checked }); if(!spk.checked) agSpeakStop(); else agSpeak(tr('Blaze will read answers aloud.')); });
   ov.querySelector('#agClose').addEventListener('click', agSpeakStop);
-  ov.querySelectorAll('[data-ag-t]').forEach(function(b){ b.addEventListener('click', function(){ ask(AGENT_TILES[+b.getAttribute('data-ag-t')][2]); }); });
-  ov.querySelectorAll('[data-ag-e]').forEach(function(b){ b.addEventListener('click', function(){ var t = AGENT_TRY[+b.getAttribute('data-ag-e')]; inp.value = t; inp.focus(); }); });
-  ov.querySelector('#agAi').addEventListener('click', function(){ closeAgentPanel(); openAiSettingsSheet(); });
+  ov.querySelectorAll('[data-ag-t]').forEach(function(b){ b.addEventListener('click', function(){ closeMenu(); ask(AGENT_TILES[+b.getAttribute('data-ag-t')][2]); }); });
+  ov.querySelectorAll('[data-ag-e]').forEach(function(b){ b.addEventListener('click', function(){ var t = AGENT_TRY[+b.getAttribute('data-ag-e')]; closeMenu(); inp.value = t; inp.focus(); }); });
   var bzb = ov.querySelector('#agBz'); if(bzb) bzb.addEventListener('click', function(){ closeAgentPanel(); setTimeout(openAiSettingsSheet, 350); });
-  ov.querySelector('#agFile').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(_ai.docText) ask('open my document'); else if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
   ov.querySelector('#agClip').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(_ai.docText) ask('open my document'); else if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
-  ov.querySelector('#agToggle').addEventListener('click', function(){ btSave({ agentOff: on }); openAgentSheet(); });
-  ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); openAgentSheet(); });
+  ov.querySelector('#agToggle').addEventListener('click', function(){ btSave({ agentOff: on }); openAgentSheet(true); });
+  ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); openAgentSheet(true); });
   ov.querySelector('#agClose').addEventListener('click', closeAgentPanel);
   ov.querySelectorAll('details[data-fold]').forEach(function(d){ d.addEventListener('toggle', function(){ _agFold[d.getAttribute('data-fold')] = d.open; }); });
   ov.querySelectorAll('[data-ag-tab]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-ag-tab'); _agFold.tab = k;
@@ -1854,6 +1875,6 @@ function openAgentSheet(){
   ov.querySelectorAll('[data-ag-x]').forEach(function(b){ b.addEventListener('click', function(){
     var n = notes[+b.getAttribute('data-ag-x')]; if(!n) return;
     try{ n.status = 'dismissed'; refs.agentNotes.doc(n.id).update({ status:'dismissed' }); }catch(e){}
-    openAgentSheet();
+    openAgentSheet(true);
   }); });
 }

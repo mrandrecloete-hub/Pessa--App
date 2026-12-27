@@ -287,3 +287,7 @@ The published model (`blaze-v2-q8.gguf`) was scored on `eval.jsonl` with the pro
 - In the message chat a form job is offered ("Say yes and I open the form and fill it in").
 - The sentences of the answers are in English. This does not change the model itself; its own reasoning only improves with retraining.
 Specs: `reason_t`. Dashboards for each job: `jobdash_t`. Logo and letterhead: `letterhead_t`.
+
+## Talking to Blaze himself, and the tidy page (2026-12-27)
+At the owner's request Blaze answers "are you there", "are you still busy", "did you finish", thanks, sorry, stop, wait and goodbye like a person would, in English, Afrikaans and German (`tools/blaze_talk.js`, block BZTALK). The answers are true: `_bt.run` holds the question his model is working on, `_bt.last` the last one and how it ended. It runs before the other rules, because "busy", "slow" and "best" used to be read as sales and stock questions. Short talk while he is thinking does not cancel the long answer. In the Blaze bar the open question or Confirm button comes back under his reply. A lone "are you there" does not start or name a chat.
+The page has one header line (chats, new chat, menu, close), the question box with clip and voice note, and the chat. An empty chat shows suggestions as rows and one row of quick buttons. All switches, notes, quick actions and examples are in the menu. Specs: `talk_t`, `agent_t`, `voice_t`, `watch_t`.

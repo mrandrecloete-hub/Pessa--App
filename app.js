@@ -22589,7 +22589,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.570';
+var APP_VERSION = '2026.10.571';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22932,6 +22932,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.571', items:[
+    'The Blaze page is shorter and tidy: chats, new chat and menu are small buttons at the top, and all his switches are together in the menu',
+    'You can talk to Blaze like a person. Ask are you there, are you still busy, or did you finish, in English, Afrikaans or German, and he tells you what he is doing and for how long',
+    'You can ask Blaze something short while he is still working on a long answer, and the long answer still comes'
+  ] },
   { v:'2026.10.570', items:[
     'The Test Blaze computer button now checks your key too. Before, it said Connected even when the key was wrong'
   ] },
@@ -30395,7 +30400,7 @@ function docSuggestions(){
     var under = (State.products || []).filter(function(p){ return Number(p.costPrice) > 0 && Number(p.sellPrice) > 0 && dpMargin(p, p.sellPrice, p.costPrice) < 0; });
     if(under.length) out.push({ text:under.length + ' product(s) sell below cost. Worth a look.', label:'Check stock list', say:'get my stock list' });
     var co = State.company || {}, miss = [['phone', 'phone'], ['email', 'email'], ['address', 'address'], ['vatNumber', 'VAT number']].filter(function(f){ return !co[f[0]]; }).map(function(f){ return f[1]; });
-    if(miss.length) out.push({ text:'Your company profile has no ' + miss.slice(0, 3).join(', ') + ' yet. Tell me and I will fill it in.', label:'Fill my profile', say:'set my business phone to ', fill:true });
+    if(miss.length) out.push({ text:tr('Your company profile has no {x} yet. Tell me and I will fill it in.').replace('{x}', miss.slice(0, 3).map(function(m){ return tr(m); }).join(', ')), label:'Fill my profile', say:'set my business phone to ', fill:true });
     if(!(State.products || []).length) out.push({ text:'You have no products yet. I can add demo products so you can try Pesa.', label:'Demo stock', say:'add 100 demo products' });
     var td = todayKey(), sold = (State.sales || []).filter(function(s){ return String(s.createdAt || '').slice(0, 10) === td; });
     if(new Date().getHours() >= 16 && sold.length) out.push({ text:'It is late in the day. I can give you today’s sales to check and print.', label:'Today’s sales', say:'get sales for today' });
@@ -30403,7 +30408,7 @@ function docSuggestions(){
   }catch(e){}
   var tips = [
     { text:'I can sell many products in one go, for example: sell 20 products.', label:'Try it', say:'sell 20 products' },
-    { text:'Turn on Watch Blaze work and I will show every tap on the screen.', label:'How', say:'how do I watch you work' },
+    { text:'Turn on Watch Blaze work and I will show every tap on the screen.', label:'Show me how', say:'how do I watch you work' },
     { text:'Teach me your shop’s own words: when I say coke I mean Coca Cola 500ml.', label:'Teach me', say:'when I say ', fill:true },
     { text:'Ask me for a briefing: good morning, or brief me.', label:'Brief me', say:'brief me' },
     { text:'Ask me what to do today and I will plan your day.', label:'Plan my day', say:'what should I do today' },
@@ -32974,6 +32979,22 @@ var AGENT_SHORT = '<style>' +
   '#agGo.ag-busy{opacity:.55;}' + BZ_THINK_CSS +
   '.ag-tp .ag-sub,.ag-dock .ag-tp .ag-sub{max-width:none !important;margin:0 0 8px !important;}.ag-tp .ag-vrow{margin-top:6px;}.ag-tp .ag-try{padding:8px 12px;}' +
   '</style>';
+/* the tidy page (2026-12-27): small round buttons in the header, the menu over the panel like the chat list, switches as rows, suggestions as rows */
+var AGENT_TIDY = '<style>' +
+  '.ag-page .ag-mtop{position:static !important;gap:6px;}.ag-ib{all:unset;box-sizing:border-box;position:relative;flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#DDF5EA;background:rgba(255,255,255,.07);border:1px solid rgba(124,240,196,.3);}' +
+  '.ag-ib:hover{background:rgba(255,255,255,.15);}.ag-ib:focus-visible{outline:2px solid #F2C25A;outline-offset:1px;}.ag-x{width:36px;height:36px;margin-left:0;}' +
+  '.ag-more{flex:none;}.ag-more > summary{list-style:none;}.ag-more > summary::-webkit-details-marker{display:none;}.ag-more > summary .ag-fcount{position:absolute;top:-5px;right:-5px;font-size:10.5px;padding:0 5px;background:#F2B529;color:#04251C;}.ag-more > summary .ag-fcount.hot{background:#FF9B8C;color:#3A0A04;}' +
+  '.ag-more > .ag-fbody{position:absolute;left:0;right:0;top:0;bottom:0;z-index:40;border-radius:inherit;background:#03231C;padding:12px;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;}' +
+  '.ag-page:has(.ag-more[open]),.ag-page:has(.ag-hist:not([hidden])){overflow:hidden !important;min-height:min(540px,68vh);}' +
+  '.ag-sw{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid rgba(124,240,196,.16);cursor:pointer;}.ag-sw span{flex:1;min-width:0;}.ag-sw b{display:block;font-size:14px;font-weight:600;color:#F6FFFA;}.ag-sw small{display:block;font-size:11.5px;line-height:1.35;color:#CDEFE0;margin-top:2px;}' +
+  '.ag-page .ag-sw input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:42px;height:24px;min-width:42px;min-height:0;margin:0;padding:0;border-radius:999px;border:1px solid rgba(124,240,196,.5);background:rgba(255,255,255,.12);cursor:pointer;}.ag-page .ag-sw input:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#DDF5EA;}.ag-page .ag-sw input:checked{background:#12EE9A;border-color:#12EE9A;}.ag-page .ag-sw input:checked:after{left:21px;background:#04251C;}.ag-page .ag-sw input:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;}' +
+  '.ag-page .ag-ask .ag-note.rec{width:auto;padding:0 12px;border-radius:999px;background:var(--danger,#d33);color:#fff;font-weight:700;font-size:13px;}.ag-about{margin-top:10px;}' +
+  '.ag-sugh{font-size:11.5px;font-weight:800;letter-spacing:.06em;color:#F2B529;margin:2px 2px 4px;}.ag-sugr{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;margin-bottom:6px;border-radius:12px;border:1px solid rgba(124,240,196,.26);background:rgba(255,255,255,.06);cursor:pointer;}.ag-sugr:after{content:"\\203A";font-size:20px;line-height:1;color:#7CF0C4;}.ag-sugr:hover{background:rgba(255,255,255,.12);}.ag-sugr:focus-visible{outline:2px solid #F2C25A;outline-offset:1px;}' +
+  '.ag-sugr span{flex:1;min-width:0;}.ag-sugr b{display:block;font-size:14px;color:#F6FFFA;}.ag-sugr small{display:block;font-size:12px;line-height:1.35;color:#CDEFE0;}' +
+  '.ag-dock .ag-mtop .ag-hello{font-size:17px !important;}.ag-tp .ac-btns{display:flex;flex-wrap:wrap;gap:8px;}' +
+  '.ag-waitrow{display:flex;align-items:center;gap:10px;margin:0 0 8px;}.ag-waitrow .ag-think{margin:0;}.ag-waitrow span[id],.ag-waitrow > span{flex:1;min-width:0;font-size:13px;line-height:1.35;color:#DDF5EA;}.ag-waitrow .btn{flex:none;min-height:36px;padding:6px 14px;font-size:13px;}' +
+  '.ag-out.ag-long ~ .ag-choices{display:none !important;}.ag-dock .ag-out.ag-long{max-height:min(460px,calc(100vh - 230px));}@media (max-width:640px){.ag-dock .ag-out.ag-long{max-height:calc(68vh - 126px);}}' +
+  '</style>';
 /* which folded parts are open, so they stay open when the page is drawn again (after Done on a note, Check now or Pause) */
 var _agFold = {};
 function agFold(key, title, body, badge){
@@ -33275,12 +33296,12 @@ function agVoiceNote(btn, done){
   if(btn._rec){ try{ btn._rec.stop(); }catch(e){} return; }
   var rec = new SR(), text = '', stopped = false;
   rec.lang = ({af:'af-ZA', de:'de-DE'})[State.settings.language] || 'en-ZA'; rec.continuous = true; rec.interimResults = false;
-  btn._rec = rec; btn.classList.add('rec'); btn.textContent = tr('Stop');
+  var face = btn.innerHTML; btn._rec = rec; btn.classList.add('rec'); btn.textContent = tr('Stop');
   toast(tr('Recording a voice note. Tap Stop when you are done.'));
   rec.onresult = function(e){ for(var i = e.resultIndex; i < e.results.length; i++){ if(e.results[i].isFinal) text += ' ' + e.results[i][0].transcript; } };
   rec.onerror = function(e){ if(e && e.error === 'not-allowed') toast(tr('Allow the microphone to use voice.')); else if(e && e.error !== 'no-speech' && e.error !== 'aborted') toast(tr('Could not hear that. Try again.')); };
-  rec.onend = function(){ btn._rec = null; btn.classList.remove('rec'); btn.textContent = tr('Voice note'); var t = text.replace(/\s+/g, ' ').trim(); if(t) done(t); };
-  try{ rec.start(); }catch(e){ btn._rec = null; btn.classList.remove('rec'); btn.textContent = tr('Voice note'); }
+  rec.onend = function(){ btn._rec = null; btn.classList.remove('rec'); btn.innerHTML = face; var t = text.replace(/\s+/g, ' ').trim(); if(t) done(t); };
+  try{ rec.start(); }catch(e){ btn._rec = null; btn.classList.remove('rec'); btn.innerHTML = face; }
 }
 /* ---- helpers for the optional spoken plan on open (Hey Blaze and the other voice commands were removed on 2026-12-16) ---- */
 function agAuto(){ try{ return !!navigator.webdriver && !window.__planForce; }catch(e){ return false; } }
@@ -33399,31 +33420,33 @@ function agentWireActs(out, a, at){
   if(dd && dd.kind === 'message' && dd.channel !== 'staff'){ var ml = document.createElement('div'); ml.className = 'ln'; ml.style.whiteSpace = 'pre-wrap'; ml.textContent = tr('Draft message to') + ' ' + dd.toName + ': ' + dd.text; box.appendChild(ml); }
   if(a.open){ var o = a.open; setTimeout(function(){ try{ agWatchShow(function(){ blazeOpenResult(o); }); }catch(e){} }, 400); }
 }
-function openAgentSheet(){
+function openAgentSheet(keep){
+  if(keep !== true) _agFold.more = false;      // the page opens on the chat; only a redraw from inside the menu keeps the menu open
   var notes = agentNotesList().slice(0, 30), on = agentOn(), online = agentOnline();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var col = { high:'#FF9B8C', med:'#F2C25A', info:'#CDEFE0' };
   var openN = notes.filter(function(n){ return n.status !== 'dismissed' && n.status !== 'done'; }), hot = openN.some(function(n){ return n.level === 'high'; });
-  /* the short page (owner, 2026-12-19: "the Blaze page layout is long", then "make it more shorter"): one header line, the question box,
-     one swipe toolbar (History, New chat, Voice note, Read aloud, Watch), the chat, one swipe row of quick buttons, and one More panel
-     with tabs (Quick actions, Try asking me, Notes, Settings). Nothing was taken out. */
+  /* the tidy page (owner, 2026-12-27: "realy orginize and shorten blaze's ai page, it little messy"): one header line with small buttons
+     (chats, new chat, menu, close), the question box with clip, voice note and send, and the chat. An empty chat shows what Blaze suggests as
+     short rows and one swipe row of quick buttons. Every switch and everything else is in the menu, with tabs (Settings, Notes, Quick actions,
+     Try asking me). The two buttons that were on the page twice (Pesa AI, Attach a file) are left out of the menu. */
   var ava = agentArtSvg().replace('class="ag-art" viewBox="0 0 820 516" preserveAspectRatio="xMidYMax slice"', 'class="ag-ava" viewBox="250 40 440 440" preserveAspectRatio="xMidYMid slice"');
-  var tab = _agFold.tab || 'qa', tabs = [['qa', tr('Quick actions')], ['try', tr('Try asking me')], ['notes', tr('Notes') + (openN.length ? ' (' + openN.length + ')' : '')], ['set', tr('Settings')]];
-  var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE + AGENT_HIST_CSS + AGENT_SHORT + agentLabelCss() +
+  var tab = _agFold.tab || (openN.length ? 'notes' : 'set'), tabs = [['set', tr('Settings')], ['notes', tr('Notes') + (openN.length ? ' (' + openN.length + ')' : '')], ['qa', tr('Quick actions')], ['try', tr('Try asking me')]];
+  var ic = function(d){ return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+  var ib = function(id, name, d){ return '<button type="button" class="ag-ib" id="' + id + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + ic(d) + '</button>'; };
+  var sw = function(id, on, name, sub){ return '<label class="ag-sw"><span><b>' + tr(name) + '</b>' + (sub ? '<small>' + tr(sub) + '</small>' : '') + '</span><input id="' + id + '" type="checkbox" role="switch"' + (on ? ' checked' : '') + '></label>'; };
+  var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE + AGENT_HIST_CSS + AGENT_SHORT + AGENT_TIDY + agentLabelCss() +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="ag-mtop">' + ava + '<div class="ag-mtx"><h2 class="ag-hello">' + tr('I am') + ' <b>Blaze</b>, <br>' + tr('your Pesa AI Assistant') + '</h2><div class="ag-mline"><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span><span id="agChatTitle"></span></div></div>' +
+    '<div class="ag-mtop">' + ava + '<div class="ag-mtx"><h2 class="ag-hello" aria-label="' + esc(tr('I am') + ' Blaze, ' + tr('your Pesa AI Assistant')) + '"><b>Blaze</b></h2><div class="ag-mline"><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span><span id="agChatTitle"></span></div></div>' +
+      ib('agHistBtn', tr('History'), '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>') + ib('agNewChat', tr('New chat'), '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>') + '__MORE__' +
       '<button type="button" class="ag-x" id="agClose" aria-label="' + esc(tr('Close')) + '" title="' + esc(tr('Close')) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
-      '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
-    '<div class="ag-vrow ag-tools"><button type="button" id="agHistBtn">' + tr('History') + '</button><button type="button" id="agNewChat">' + tr('New chat') + '</button>' +
-      (voiceSupported() ? '<button type="button" class="ag-note" id="agNote">' + tr('Voice note') + '</button>' : '') +
-      (agSpeakSupported() ? '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agSpeak" type="checkbox"' + (agSpeakOn() ? ' checked' : '') + '> ' + tr('Read answers aloud') + '</label>' : '') +
-      '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agWatch" type="checkbox"' + (agWatchOn() ? ' checked' : '') + '> ' + tr('Watch Blaze work on the screen') + '</label></div>' +
-      '<div style="margin-top:6px;"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agLead" type="checkbox"' + (ldOn() ? ' checked' : '') + '> ' + tr('Blaze tells me when something needs me') + '</label></div>' +
+      '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic ag-note" id="agNote" type="button" aria-label="' + esc(tr('Voice note')) + '" title="' + esc(tr('Voice note')) + '">' + ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>') + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
     '<div class="ag-hist" id="agHist" hidden></div>' +
     '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
-    docChoiceHtml(DOC_QUICK) +
-    '<details class="ag-fold ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary>' + tr('More') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody">' +
+    docChoiceHtml(DOC_QUICK);
+  var more =
+    '<details class="ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary class="ag-ib" aria-label="' + esc(tr('Menu')) + '" title="' + esc(tr('Menu')) + '">' + ic('<path d="M4 7h16M4 12h16M4 17h16"/>') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody"><div class="ag-hhead"><button type="button" id="agMenuBack" aria-label="' + esc(tr('Back')) + '">' + ic('<path d="M15 5l-7 7 7 7"/>') + '</button><h3>' + esc(tr('Menu')) + '</h3></div>' +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3ddc97' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
       '<div class="ag-tabs" role="tablist">' + tabs.map(function(t){ return '<button type="button" role="tab" data-ag-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="ag-tp" data-ag-tp="qa"' + (tab === 'qa' ? '' : ' hidden') + '>' + '<div class="ag-grid">' + AGENT_TILES.map(function(t, i){
@@ -33433,16 +33456,17 @@ function openAgentSheet(){
       return '<div class="row"><div class="main"><div class="title" style="color:' + (col[n.level] || col.info) + ';">' + esc(n.title) + '</div><div class="sub">' + esc(n.body) + '</div><div class="sub">' + esc(fmtDateTime(n.createdAt)) + '</div></div>' +
         '<div class="trail">' + (n.status !== 'dismissed' && n.status !== 'done' ? '<button class="btn btn-ghost" data-ag-x="' + i + '" type="button">' + tr('Done') + '</button>' : '') + '</div></div>';
     }).join('') + '</div>' : '<div class="ac-help">' + tr('No notes yet. The assistant checks by itself every half hour and leaves notes here and in the Alert centre.') + '</div>') + '</div>' +
-      '<div class="ag-tp" data-ag-tp="set"' + (tab === 'set' ? '' : ' hidden') + '>' + '<div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div>' +
-    '<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agIntro" type="checkbox"' + (introOff() ? '' : ' checked') + '> ' + tr('Play the welcome intro') + '</label></div>' +
-    (bvStudioShown() ? (
-'<div class="ag-vrow"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input id="agEl" type="checkbox"' + (bvRemoteWanted() ? ' checked' : '') + '> ' + tr('Use the studio voice') + '</label></div>' +
-    '<div class="ag-vrow" style="font-size:12px;opacity:.85;">' + tr('Needs the speak function on your own server (see docs/provisioning/VOICE.md). With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') + '</div>'
-    ) : '') +
-    '<div class="ac-btns" style="margin-top:12px;"><button class="btn btn-ghost" id="agAi" type="button">' + tr('Pesa AI') + '</button><button class="btn btn-ghost" id="agFile" type="button">' + tr('Attach a file (Word, text or CSV)') + '</button><button class="btn btn-ghost" id="agToggle" type="button">' + tr(on ? 'Pause assistant' : 'Turn assistant on') + '</button><button class="btn btn-primary" id="agRun" type="button">' + tr('Check now') + '</button></div>' +
-    '<div class="rep-note" style="margin-top:12px;">' + tr('The assistant works from your own records on this device and only does what you confirm. These are signs worth checking, not proof that anyone did anything wrong. It will not remove records: that needs a manager or owner password and a reason on the page itself. Anything it does while offline sends when the connection returns.') + '</div>' +
+      '<div class="ag-tp" data-ag-tp="set"' + (tab === 'set' ? '' : ' hidden') + '>' + (agSpeakSupported() ? sw('agSpeak', agSpeakOn(), 'Read answers aloud') : '') +
+      sw('agWatch', agWatchOn(), 'Watch Blaze work on the screen') +
+      sw('agLead', ldOn(), 'Blaze tells me when something needs me') +
+      sw('agIntro', !introOff(), 'Play the welcome intro') +
+      (bvStudioShown() ? sw('agEl', bvRemoteWanted(), 'Use the studio voice', 'Needs the speak function on your own server (see docs/provisioning/VOICE.md). With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') : '') +
+    '<div class="ac-btns" style="margin-top:10px;"><button class="btn btn-primary" id="agRun" type="button">' + tr('Check now') + '</button><button class="btn btn-ghost" id="agToggle" type="button">' + tr(on ? 'Pause assistant' : 'Turn assistant on') + '</button></div>' +
+    '<details class="ag-fold ag-about"><summary>' + tr('About Blaze') + '</summary><div class="ag-fbody"><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div>' +
+    '<div class="rep-note">' + tr('The assistant works from your own records on this device and only does what you confirm. These are signs worth checking, not proof that anyone did anything wrong. It will not remove records: that needs a manager or owner password and a reason on the page itself. Anything it does while offline sends when the connection returns.') + '</div></div></details>' +
     '<div class="ac-foot"><i>Pesa</i><span>' + tr('Your Mula, Your Pride') + '</span></div>' + '</div>' +
     '</div></details>';
+  html = html.replace('__MORE__', function(){ return more; });
   var ov = openSheet(html, { root:agentRoot() });
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark', 'ag-page'); ov.classList.add('ag-dock');
   var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
@@ -33461,9 +33485,9 @@ function openAgentSheet(){
       (it.lines || []).map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + '</div>';
     return b;
   }
-  function chatTitle(){ var t = ov.querySelector('#agChatTitle'), id = bzcActiveId(), c = id ? bzcGet(id) : null; if(t) t.textContent = c ? c.title : tr('New chat'); var hb = ov.querySelector('#agHistBtn'); if(hb) hb.textContent = tr('History') + ' (' + bzcList().length + ')'; }
+  function chatTitle(){ var t = ov.querySelector('#agChatTitle'), id = bzcActiveId(), c = id ? bzcGet(id) : null; if(t) t.textContent = c ? c.title : tr('New chat'); var hb = ov.querySelector('#agHistBtn'), hn = tr('History') + ' (' + bzcList().length + ')'; if(hb){ hb.title = hn; hb.setAttribute('aria-label', hn); } }
   function suggest(){
-    try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ var sd = document.createElement('div'); sd.className = 'ag-sug'; sd.innerHTML = '<div class="ag-msg"><div style="font-weight:700;">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<div class="ln">' + esc(x.text) + '</div>'; }).join('') + docChoiceHtml(_sg.map(function(x){ return x.fill ? [x.label, x.say, true] : [x.label, x.say]; })) + '</div>'; out.appendChild(sd); docWireChoices(sd, inp, ask); } }catch(e){}
+    try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ var sd = document.createElement('div'); sd.className = 'ag-sug'; sd.innerHTML = '<div class="ag-sugh">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<button type="button" class="ag-sugr" data-ag-c="' + esc(x.say) + '" data-ag-fill="' + (x.fill ? 1 : 0) + '"><span><b>' + esc(tr(x.label)) + '</b><small>' + esc(tr(x.text)) + '</small></span></button>'; }).join(''); out.appendChild(sd); docWireChoices(sd, inp, ask); } }catch(e){}
   }
   function loadChat(id){
     ++_agent.say; out.innerHTML = ''; out.classList.remove('ag-long');
@@ -33475,6 +33499,7 @@ function openAgentSheet(){
   function newChat(){ bzcSetActive(''); try{ BZ_DR.list = {}; }catch(e){} loadChat(''); closeHist(); try{ inp.focus(); }catch(e){} }
   /* while Blaze works: the status reads Thinking, the send button dims and the box says Blaze is thinking */
   function busy(on){
+    if(!on && _bt.run) return;      // he is still working on an earlier question
     var g = ov.querySelector('#agGo'), pl = ov.querySelector('.ag-mtop .ag-pill');
     if(g) g.classList.toggle('ag-busy', !!on);
     if(inp) inp.placeholder = tr(on ? 'Blaze is thinking...' : 'Ask me anything...');
@@ -33494,8 +33519,8 @@ function openAgentSheet(){
       (r.confirm ? '<button class="btn btn-primary" id="agYes" type="button">' + tr(r.confirmLabel || 'Confirm') + '</button><button class="btn btn-ghost" id="agNo" type="button">' + tr('Cancel') + '</button>' : '') +
       ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + (r.next ? '<button class="btn btn-ghost" data-agnext type="button">' + esc(r.next.label) + '</button>' : '') + '</div>' + (r.choices ? docChoiceHtml(r.choices) : '') + '</div>';
     box.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div>' + agThinkHtml(true);
-    seeTurn(box); busy(true);
-    setTimeout(function(){ if(!box.isConnected){ busy(false); return; } paint(box, h, r, q); }, 750);
+    seeTurn(box); if(!r.talk) busy(true);
+    setTimeout(function(){ if(!box.isConnected){ busy(false); return; } paint(box, h, r, q); }, r.talk ? 400 : 750);
   }
   /* a question from Blaze gets its own reply box right under it: the main ask box can be far up the screen */
   function replyUnder(box, text, still){
@@ -33511,9 +33536,9 @@ function openAgentSheet(){
   }
   function paint(box, h, r, q){
     busy(false); box.innerHTML = h;
-    var at = bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle();
+    var at = r.talk && !bzcActiveId() ? null : bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle();
     docWireChoices(box, inp, ask);
-    if(!r.confirm && !r.open) replyUnder(box, r.text);
+    if(!r.confirm && !r.open && !r.talk) replyUnder(box, r.text);
     var y = box.querySelector('#agYes'), n = box.querySelector('#agNo'), o = box.querySelector('#agOpen'), btns = box.querySelector('.ag-btns');
     function after(txt, bold){ if(btns) btns.innerHTML = ''; var d = document.createElement('div'); d.className = 'ln'; if(bold) d.style.fontWeight = '700'; d.textContent = txt; var m = box.querySelector('.ag-msg:last-child'); if(m) m.appendChild(d); bzcAddLine(at, txt); }
     if(y) y.addEventListener('click', function(){
@@ -33530,6 +33555,7 @@ function openAgentSheet(){
   function agSpeakAfter(txt){ var v = _agent.byVoice; _agent.byVoice = false; if((v || agSpeakOn()) && txt) agSpeak(txt); }
   function ask(t){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
+    var tk = btKind(t); if(tk && !BT_SOFT[tk[0]]){ show(t, btTalk(t)); return; }      // "are you there", "are you still busy": he answers at once, also while he is working
     if(BZ_NEWS_RE.test(t)){ closeAgentPanel(); closeModal(); agNewsShow(agNewsList()); return; }
     if(aiWebOn() && aiWebWanted(t)){ docLearnSeen(t, 'ai'); askAi(t); return; }      // a clear web question goes to the web, not to the page whose name is in it
     if(agMailMatch(t)){ toDock(t); return; }
@@ -33549,7 +33575,7 @@ function openAgentSheet(){
   function askAi(t, orRules){
     _dlLastQ = String(t || '').slice(0, 160);
     var token = ++_agent.say, box = turn(), hist = bzcContext(4, 1200);
-    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div>' + agThinkHtml(false) + '<div class="ag-msg" id="agWait" style="opacity:.8;font-size:13px;"></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
+    box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div>' + '<div class="ag-waitrow">' + agThinkHtml(false) + '<span id="agWait"></span><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
     seeTurn(box); busy(true);
     var stop = box.querySelector('#agStop'), wait = box.querySelector('#agWait'), tk = null;
     function tick(){ if(!wait || !wait.isConnected){ clearInterval(tk); return; } var sec = Math.round((Date.now() - (_ai.t0 || Date.now())) / 1000);
@@ -33624,6 +33650,8 @@ function openAgentSheet(){
       f.querySelector('.ag-hno').addEventListener('click', function(){ closeHist(); openHist(); });
     });
   }
+  var mo = ov.querySelector('.ag-more'); function closeMenu(){ if(mo) mo.open = false; }
+  if(mo){ mo.querySelector('#agMenuBack').addEventListener('click', function(){ closeMenu(); try{ mo.querySelector('summary').focus(); }catch(e){} }); mo.addEventListener('toggle', function(){ if(shEl) shEl.scrollTop = 0; }); }
   ov.querySelector('#agHistBtn').addEventListener('click', openHist);
   ov.querySelector('#agNewChat').addEventListener('click', newChat);
   docWireChoices(ov, inp, ask);
@@ -33637,14 +33665,12 @@ function openAgentSheet(){
   var ldc = ov.querySelector('#agLead'); if(ldc) ldc.addEventListener('change', function(){ ldSet(ldc.checked); toast(tr(ldc.checked ? 'Blaze will tell you when something needs you, never during a sale.' : 'Blaze will wait until you ask.')); });
   var spk = ov.querySelector('#agSpeak'); if(spk) spk.addEventListener('change', function(){ aiSave({ speak:spk.checked }); if(!spk.checked) agSpeakStop(); else agSpeak(tr('Blaze will read answers aloud.')); });
   ov.querySelector('#agClose').addEventListener('click', agSpeakStop);
-  ov.querySelectorAll('[data-ag-t]').forEach(function(b){ b.addEventListener('click', function(){ ask(AGENT_TILES[+b.getAttribute('data-ag-t')][2]); }); });
-  ov.querySelectorAll('[data-ag-e]').forEach(function(b){ b.addEventListener('click', function(){ var t = AGENT_TRY[+b.getAttribute('data-ag-e')]; inp.value = t; inp.focus(); }); });
-  ov.querySelector('#agAi').addEventListener('click', function(){ closeAgentPanel(); openAiSettingsSheet(); });
+  ov.querySelectorAll('[data-ag-t]').forEach(function(b){ b.addEventListener('click', function(){ closeMenu(); ask(AGENT_TILES[+b.getAttribute('data-ag-t')][2]); }); });
+  ov.querySelectorAll('[data-ag-e]').forEach(function(b){ b.addEventListener('click', function(){ var t = AGENT_TRY[+b.getAttribute('data-ag-e')]; closeMenu(); inp.value = t; inp.focus(); }); });
   var bzb = ov.querySelector('#agBz'); if(bzb) bzb.addEventListener('click', function(){ closeAgentPanel(); setTimeout(openAiSettingsSheet, 350); });
-  ov.querySelector('#agFile').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(_ai.docText) ask('open my document'); else if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
   ov.querySelector('#agClip').addEventListener('click', function(){ aiAttachPick(function(n){ toast(tr('Attached') + ': ' + n); try{ if(_ai.docText) ask('open my document'); else if(stkIsStockFile(_ai.doc)) ask('import my stock file'); }catch(e){} }); });
-  ov.querySelector('#agToggle').addEventListener('click', function(){ btSave({ agentOff: on }); openAgentSheet(); });
-  ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); openAgentSheet(); });
+  ov.querySelector('#agToggle').addEventListener('click', function(){ btSave({ agentOff: on }); openAgentSheet(true); });
+  ov.querySelector('#agRun').addEventListener('click', function(){ _agent.last = 0; agentTick('manual'); toast(tr('Checked')); openAgentSheet(true); });
   ov.querySelector('#agClose').addEventListener('click', closeAgentPanel);
   ov.querySelectorAll('details[data-fold]').forEach(function(d){ d.addEventListener('toggle', function(){ _agFold[d.getAttribute('data-fold')] = d.open; }); });
   ov.querySelectorAll('[data-ag-tab]').forEach(function(b){ b.addEventListener('click', function(){ var k = b.getAttribute('data-ag-tab'); _agFold.tab = k;
@@ -33653,7 +33679,7 @@ function openAgentSheet(){
   ov.querySelectorAll('[data-ag-x]').forEach(function(b){ b.addEventListener('click', function(){
     var n = notes[+b.getAttribute('data-ag-x')]; if(!n) return;
     try{ n.status = 'dismissed'; refs.agentNotes.doc(n.id).update({ status:'dismissed' }); }catch(e){}
-    openAgentSheet();
+    openAgentSheet(true);
   }); });
 }
 /*AGENT:END*/
@@ -42192,6 +42218,171 @@ function ldSwitch(t){
   agDock = (function(orig){ return function(){ var d = document.getElementById('bzDock'); if(d) d.removeAttribute('data-lead'); return orig.apply(this, arguments); }; })(agDock);
 })();
 /*BZLEAD:END*/
+/*BZTALK:START (generated by tools/embed_block.py from tools/blaze_talk.js, edit that file instead)*/
+/* ---- Blaze talks back (2026-12-27) ----
+ * The owner asked: "blaze should respond when i ask are you there, or are you still busy. like you would answer and respond".
+ * btTalk(text) answers everyday talk to Blaze himself: is he there, is he busy, did he finish, thanks, sorry, stop, goodbye. The answers are
+ * true: _bt.run is the question his model is working on right now, _bt.last the one he finished last, and a form or a screen job counts as busy too.
+ * In English, Afrikaans and German. Nothing here reads or changes a shop record. It runs before everything else, because "busy", "slow" and
+ * "best" used to be read as questions about sales and stock. Spec: tests/specs/talk_t.js */
+var _bt = { run:null, last:null, n:0, dock:null, form:null, mix:false };
+var BT_SAY = [
+  // is he there
+  ['there', 'en', /^(?:(?:are )?(?:you|u) (?:still )?(?:there|here|awake|alive|around|online|listening|up|on|ready|available)|(?:you )?still (?:there|here)|(?:is )?any(?:one|body) (?:there|home)|can (?:you|u) (?:hear|see) me|do you hear me|(?:hello |hi )?(?:blaze|you there)|knock knock|ping|test(?:ing)?)$/],
+  ['there', 'af', /^(?:is jy (?:nog )?(?:daar|hier|wakker|aan|aanlyn|gereed)|(?:nog )?daar|(?:kan|hoor) jy my(?: hoor)?|luister jy)$/],
+  ['there', 'de', /^(?:(?:bist|sind) (?:du|sie) (?:noch )?(?:da|hier|wach|online|bereit)|noch da|h\u00f6rst du mich|kannst du mich h\u00f6ren)$/],
+  // is he busy
+  ['busy', 'en', /^(?:(?:are |r )?(?:you|u) (?:still |already )?(?:busy|working|thinking|loading|stuck|at it|frozen|hanging)(?: on (?:it|that|this))?|still (?:busy|working|thinking|loading|going)(?: on (?:it|that|this))?|(?:what are|what're|wat are) you (?:busy with|doing|working on)(?: now| right now)?|how (?:long|much longer)(?: (?:still|more|now|to go|will (?:it|this|you) (?:take|be)))?|(?:is it |are you )?(?:almost|nearly) (?:done|finished|there|ready)|why (?:is it|are you|is this) (?:taking )?(?:so )?(?:long|quiet|slow)(?: today)?|what is taking so long|hurry(?: up)?)$/],
+  ['busy', 'af', /^(?:is jy (?:nog |al )?(?:besig|vas|aan die (?:werk|dink))(?: daarmee)?|nog besig|(?:wat|waarmee) (?:maak|doen|is) jy(?: nou)?(?: besig)?|hoe lank (?:nog|vat dit)|maak gou)$/],
+  ['busy', 'de', /^(?:(?:bist|sind) (?:du|sie) (?:noch |gerade )?(?:besch\u00e4ftigt|dabei|am arbeiten)|was machst du(?: gerade)?|wie lange (?:noch|dauert (?:es|das)(?: noch)?)|beeil dich)$/],
+  // did he finish
+  ['done', 'en', /^(?:(?:are|r) (?:you|u) (?:done|finished|ready)(?: (?:yet|now|with (?:it|that)))?|(?:did|have) you (?:finish(?:ed)?|done|do(?:ne)? (?:it|that)|complete[d]?)(?: (?:it|that|yet|already|now))*|(?:is it|is that) (?:done|finished|ready)(?: yet| now)?|(?:done|finished|ready)(?: yet)?\?|did it work|what happened)$/],
+  ['done', 'af', /^(?:is jy (?:al )?klaar(?: daarmee)?|(?:al )?klaar\?|is dit (?:al )?klaar|het jy dit (?:al )?(?:gedoen|klaargemaak)|wat het gebeur)$/],
+  ['done', 'de', /^(?:(?:bist|sind) (?:du|sie) (?:schon )?fertig|(?:schon )?fertig\?|ist es fertig|was ist passiert)$/],
+  // how is he
+  ['fine', 'en', /^(?:how (?:are|r) (?:you|u)(?: (?:doing|today|feeling))*|are you (?:ok|okay|fine|well|good|alright)|you (?:ok|okay|good|alright)|how do you feel|what'?s up|whats up|sup)$/],
+  ['fine', 'af', /^(?:hoe gaan dit(?: met jou)?(?: vandag)?|is jy (?:ok|okay|reg|oukei))$/], ['fine', 'de', /^(?:wie geht(?:'s| es)?(?: dir| ihnen)?(?: heute)?|alles (?:gut|klar))$/],
+  // thanks and praise
+  ['thanks', 'en', /^(?:(?:many )?thank(?:s| you)(?: (?:so much|very much|a lot|you|for (?:that|your help|the help|helping)))*|thanx|thx|ta|(?:that is |that's |that was )?(?:good|great|nice|well|excellent|amazing|awesome|perfect|brilliant|lovely)(?: (?:job|work|one|done|answer|stuff))?|(?:you are|you're|ur|you) (?:the best|good|great|amazing|awesome|smart|clever|a star|so good|very good|so smart|brilliant|helpful|very helpful)|i (?:love|like) (?:you|it|this|that))$/],
+  ['thanks', 'af', /^(?:(?:baie )?dankie(?: (?:blaze|baie|vir jou hulp))?|goeie werk|mooi(?: so)?|jy is (?:die beste|goed|slim|oulik)|ek (?:is lief vir|hou van) jou)$/], ['thanks', 'de', /^(?:(?:vielen )?dank(?:e)?(?: (?:sch\u00f6n|dir|sehr))?|gut gemacht|super|prima|du bist (?:der beste|toll|gut|super))$/],
+  // unhappy
+  ['wrong', 'en', /^(?:(?:that|this|it) (?:is|was) (?:wrong|not (?:right|correct|true|what i (?:asked|meant|want(?:ed)?)))|(?:that's|thats|its|it's) (?:wrong|not (?:right|correct))|wrong(?: answer)?|(?:you are|you're|you) wrong|(?:you|u) (?:made a mistake|do not understand(?: me)?|don'?t understand(?: me)?|did not answer(?: me)?|didn'?t answer(?: me)?)|not (?:that|what i (?:asked|meant)))$/],
+  ['wrong', 'af', /^(?:dit is (?:verkeerd|nie reg nie)|verkeerd|jy is verkeerd|jy verstaan (?:my )?nie|nie dit nie)$/], ['wrong', 'de', /^(?:(?:das|es) ist (?:falsch|nicht richtig)|falsch|du verstehst mich nicht)$/],
+  ['slow', 'en', /^(?:(?:you are|you're|you|ur|it is|this is) (?:so |very |too |really )?(?:slow|useless|stupid|dumb|bad|boring|annoying))(?: today)?$/], ['slow', 'af', /^(?:jy is (?:so |baie |te )?(?:stadig|dom|nutteloos))$/], ['slow', 'de', /^(?:du bist (?:so |sehr |zu )?(?:langsam|dumm|nutzlos))$/],
+  ['sorry', 'en', /^(?:(?:i am |i'm |im |so )?sorry(?: about that)?|my (?:bad|mistake)|apologies|oops)$/], ['sorry', 'af', /^(?:(?:ek is )?jammer|ekskuus|oeps)$/], ['sorry', 'de', /^(?:(?:tut mir leid|entschuldigung|sorry))$/],
+  // stop, wait, goodbye
+  ['stop', 'en', /^(?:stop(?: it| that| now)?|cancel(?: it| that)?|never ?mind|forget it|leave it)$/], ['stop', 'af', /^(?:hou op|los dit|kanselleer|toemaar)$/], ['stop', 'de', /^(?:h\u00f6r auf|stopp|abbrechen|vergiss es)$/],
+  ['wait', 'en', /^(?:wait(?: a (?:minute|moment|second|bit))?|hold on|one (?:moment|minute|second|sec)|(?:i'?ll|i will) be (?:right )?back|brb|just now)$/], ['wait', 'af', /^(?:wag(?: (?:\u0027?n bietjie|net))?|net \u0027?n oomblik|ek kom nou)$/], ['wait', 'de', /^(?:warte(?: mal| kurz)?|(?:einen )?moment(?: mal)?)$/],
+  ['bye', 'en', /^(?:(?:good ?)?bye(?: bye)?(?: for now)?|good ?night|see (?:you|u|ya)(?: (?:later|tomorrow|soon))?|later|cheers|sleep well|have a (?:good|nice|great) (?:day|evening|night|weekend))$/], ['bye', 'af', /^(?:totsiens|koebaai|baai|(?:lekker|goeie) nag|sien jou(?: (?:later|m\u00f4re))?|lekker slaap)$/], ['bye', 'de', /^(?:tsch\u00fcss|auf wiedersehen|gute nacht|bis (?:bald|sp\u00e4ter|morgen))$/],
+  // what he is
+  ['what', 'en', /^(?:are (?:you|u) (?:a )?(?:robot|bot|human|person|real|real person|an ai|ai|a machine|machine|alive person|chatgpt|claude)|(?:is this|am i talking to) (?:a )?(?:robot|bot|human|person|real person|ai|an ai)|do you (?:sleep|eat|get tired|have feelings))$/], ['what', 'af', /^is jy (?:\u0027?n )?(?:robot|mens|regte mens|regtig|masjien)$/], ['what', 'de', /^(?:bist du (?:ein |eine )?(?:roboter|mensch|echt|ki|maschine))$/],
+  // only when nothing else takes them: they can also answer a question Blaze asked
+  ['ok', 'en', /^(?:ok(?:ay)?|k|cool|fine|alright|all right|sure|great|got it|i see|noted|understood|no problem|ok(?:ay)? (?:cool|great|good|fine|thanks|thank you))$/], ['ok', 'af', /^(?:oukei|goed(?: so)?|reg so|ek sien|geen probleem)$/], ['ok', 'de', /^(?:alles klar|gut|verstanden|kein problem)$/],
+  ['yes', 'en', /^(?:yes|yep|yeah|yebo)$/], ['yes', 'af', /^ja$/], ['yes', 'de', /^jawohl$/], ['no', 'en', /^(?:no|nope|nah)$/], ['no', 'af', /^nee$/], ['no', 'de', /^nein$/]
+];
+var BT_SOFT = { ok:1, yes:1, no:1 };
+/* {n} his owner's name, {q} the question, {s} seconds, {t} how long ago */
+var BT_ANS = {
+  en:{
+    there:['Yes, I am here. What do you need?', 'I am here{n}. Go ahead.', 'Right here. How can I help?'],
+    there_off:['Yes, I am here. You are offline now, but I can still answer from the records on this device.'],
+    there_run:['Yes, I am here. I am still working on "{q}", {s} so far.'],
+    busy_run:['Yes, still busy with "{q}". {s} so far. The answer will show here. You can wait, or say stop.'],
+    busy_slow:['Yes, still busy with "{q}". It is taking long: {s} so far. You can wait, or say stop and ask in fewer words.'],
+    busy_watch:['Yes, I am busy on the screen now. I will tell you when it is done.'],
+    busy_form:['I am waiting for you. Answer my question, or say cancel.'],
+    free:['No, I am free. What can I do for you?', 'Not busy{n}. What do you need?'],
+    free_last:['No, I am free. I finished "{q}" {t}. What is next?'],
+    done_ok:['Yes, I am done. I answered "{q}" {t}. It is higher up in this chat.'],
+    done_bad:['I could not finish "{q}". Ask it again, or in other words.'],
+    done_stop:['No, "{q}" was stopped before I had an answer.'],
+    done_none:['Nothing is running now. Tell me what you want done.'],
+    fine:['I am well, thank you{n}. How is your day?', 'All good here. How can I help?'],
+    thanks:['It is a pleasure{n}.', 'You are welcome. I am here when you need me.', 'Glad I could help.'],
+    wrong:['I am sorry. Tell me what is not right, or ask again with a name, a date or an amount, and I will look again.'],
+    slow:['I am sorry. Questions about your own shop are the quickest. Open questions take longer, because I must think about them first.'],
+    sorry:['No problem at all. What do you need?'],
+    stop_run:['Stopped. I left "{q}". What do you need?'], stop_none:['Okay. Nothing is running now.'],
+    wait:['Take your time. I am here.'], bye:['Goodbye{n}. I am here when you need me.', 'See you later{n}.'],
+    what:['I am Blaze, a computer assistant, not a person. I can make mistakes, so check important figures.'],
+    ok:['Good. I am here when you need me.', 'Okay. What is next?'], yes:['Yes to what? Tell me what you want me to do.'], no:['Okay. Tell me if you need something else.'],
+    now:'just now', min:'{m} min ago', hr:'more than an hour ago', sec:'{x} seconds', mins:'{x} min'
+  },
+  af:{
+    there:['Ja, ek is hier. Wat het jy nodig?', 'Ek is hier. S\u00ea maar.', 'Hier is ek. Hoe kan ek help?'],
+    there_off:['Ja, ek is hier. Jy is nou van die internet af, maar ek kan nog antwoord uit die rekords op hierdie toestel.'],
+    there_run:['Ja, ek is hier. Ek werk nog aan "{q}", {s} tot nou toe.'],
+    busy_run:['Ja, nog besig met "{q}". {s} tot nou toe. Die antwoord kom hier. Jy kan wag, of s\u00ea stop.'],
+    busy_slow:['Ja, nog besig met "{q}". Dit vat lank: {s} tot nou toe. Jy kan wag, of s\u00ea stop en vra korter.'],
+    busy_watch:['Ja, ek is nou besig op die skerm. Ek s\u00ea vir jou wanneer dit klaar is.'],
+    busy_form:['Ek wag vir jou. Beantwoord my vraag, of s\u00ea cancel.'],
+    free:['Nee, ek is vry. Wat kan ek vir jou doen?'], free_last:['Nee, ek is vry. Ek het "{q}" {t} klaargemaak. Wat is volgende?'],
+    done_ok:['Ja, ek is klaar. Ek het "{q}" {t} beantwoord. Dit is ho\u00ebr op in hierdie gesprek.'], done_bad:['Ek kon "{q}" nie klaarmaak nie. Vra dit weer, of in ander woorde.'], done_stop:['Nee, "{q}" is gestop voor ek \u0027n antwoord gehad het.'], done_none:['Niks is nou besig nie. S\u00ea wat jy gedoen wil h\u00ea.'],
+    fine:['Dit gaan goed, dankie. Hoe gaan dit met jou?', 'Alles goed hier. Waarmee kan ek help?'], thanks:['Dis \u0027n plesier.', 'Plesier. Ek is hier wanneer jy my nodig het.'],
+    wrong:['Ek is jammer. S\u00ea wat nie reg is nie, of vra weer met \u0027n naam, \u0027n datum of \u0027n bedrag, dan kyk ek weer.'], slow:['Ek is jammer. Vrae oor jou eie winkel is die vinnigste. Oop vrae vat langer, want ek moet eers daaroor dink.'], sorry:['Geen probleem nie. Wat het jy nodig?'],
+    stop_run:['Gestop. Ek het "{q}" gelos. Wat het jy nodig?'], stop_none:['Goed. Niks is nou besig nie.'], wait:['Vat jou tyd. Ek is hier.'], bye:['Totsiens. Ek is hier wanneer jy my nodig het.'],
+    what:['Ek is Blaze, \u0027n rekenaarhulp, nie \u0027n mens nie. Ek kan foute maak, so kyk belangrike syfers na.'], ok:['Goed. Ek is hier wanneer jy my nodig het.'], yes:['Ja vir wat? S\u00ea wat ek moet doen.'], no:['Goed. S\u00ea as jy iets anders nodig het.'],
+    now:'nou net', min:'{m} min gelede', hr:'meer as \u0027n uur gelede', sec:'{x} sekondes', mins:'{x} min'
+  },
+  de:{
+    there:['Ja, ich bin da. Was brauchst du?', 'Ich bin hier. Wie kann ich helfen?'], there_off:['Ja, ich bin da. Du bist gerade offline, aber ich kann aus den Daten auf diesem Ger\u00e4t antworten.'], there_run:['Ja, ich bin da. Ich arbeite noch an "{q}", bisher {s}.'],
+    busy_run:['Ja, ich arbeite noch an "{q}". Bisher {s}. Die Antwort erscheint hier. Du kannst warten oder stopp sagen.'], busy_slow:['Ja, ich arbeite noch an "{q}". Es dauert lange: bisher {s}. Du kannst warten oder stopp sagen und k\u00fcrzer fragen.'],
+    busy_watch:['Ja, ich arbeite gerade auf dem Bildschirm. Ich sage dir, wenn es fertig ist.'], busy_form:['Ich warte auf dich. Beantworte meine Frage oder sage cancel.'], free:['Nein, ich bin frei. Was kann ich f\u00fcr dich tun?'], free_last:['Nein, ich bin frei. "{q}" habe ich {t} fertig gemacht. Was kommt als N\u00e4chstes?'],
+    done_ok:['Ja, ich bin fertig. "{q}" habe ich {t} beantwortet. Es steht weiter oben in diesem Chat.'], done_bad:['Ich konnte "{q}" nicht fertig machen. Frage noch einmal oder mit anderen Worten.'], done_stop:['Nein, "{q}" wurde gestoppt, bevor ich eine Antwort hatte.'], done_none:['Im Moment l\u00e4uft nichts. Sage mir, was ich tun soll.'],
+    fine:['Mir geht es gut, danke. Wie geht es dir?'], thanks:['Gern geschehen.', 'Gerne. Ich bin da, wenn du mich brauchst.'], wrong:['Es tut mir leid. Sage mir, was nicht stimmt, oder frage noch einmal mit einem Namen, einem Datum oder einem Betrag.'], slow:['Es tut mir leid. Fragen zu deinem eigenen Gesch\u00e4ft gehen am schnellsten. Offene Fragen dauern l\u00e4nger, weil ich erst nachdenken muss.'], sorry:['Kein Problem. Was brauchst du?'],
+    stop_run:['Gestoppt. Ich habe "{q}" gelassen. Was brauchst du?'], stop_none:['Gut. Im Moment l\u00e4uft nichts.'], wait:['Lass dir Zeit. Ich bin da.'], bye:['Auf Wiedersehen. Ich bin da, wenn du mich brauchst.'], what:['Ich bin Blaze, ein Computerassistent, kein Mensch. Ich kann Fehler machen, also pr\u00fcfe wichtige Zahlen.'],
+    ok:['Gut. Ich bin da, wenn du mich brauchst.'], yes:['Ja wozu? Sage mir, was ich tun soll.'], no:['Gut. Sage mir, wenn du etwas anderes brauchst.'],
+    now:'gerade eben', min:'vor {m} Min.', hr:'vor mehr als einer Stunde', sec:'{x} Sekunden', mins:'{x} Min.'
+  }
+};
+/* Blaze asked something and the next words are the answer (an email text, a form, a change on the page, a row of jobs): then only a clear question about
+   himself is talk, so "thank you" can be the text of an email, "test" a name, and "stop" still stops the right thing */
+function btWaiting(){
+  try{ if(_bzJob) return true; }catch(e){} try{ if(paMailPending()) return true; }catch(e){} try{ if(pePendingOn()) return true; }catch(e){} try{ if(LINK.chain.length) return true; }catch(e){}
+  return false;
+}
+/* what kind of talk is it? null when it is anything else, so real questions are never taken away from the rest */
+function btKind(text){
+  var k = btMatch(text); if(!k || !btWaiting()) return k;
+  return /^(?:there|busy|done)$/.test(k[0]) && /\b(?:you|u|jy|du|sie|still|nog|noch|long|lank|lange)\b/i.test(String(text)) ? k : null;
+}
+function btMatch(text){
+  var raw = String(text || '').trim(); if(!raw || raw.length > 70) return null;
+  var qm = /\?\s*$/.test(raw), q = raw.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[?!.,\s]+$/, '').replace(/,/g, ' ').replace(/\s+/g, ' ');
+  if(/^(?:(?:hey|hi|hello|yo|hallo|haai) )?blaze$/.test(q)) return (/^blaze$/.test(q) || qm) ? ['there', ''] : null;       // "hi blaze" keeps its own greeting
+  var c = q.replace(/^(?:(?:hey|hi|hello|yo|eish|hallo|haai|so|please|and|but|blaze|boss|my friend) )+(?=\S)/, '').replace(/(?: (?:blaze|please|boss|my friend|bro|asseblief|bitte|man|now now))+$/, '');
+  for(var i = 0; i < BT_SAY.length; i++) if(BT_SAY[i][2].test(c) || (qm && BT_SAY[i][2].test(c + '?'))) return [BT_SAY[i][0], BT_SAY[i][1]];
+  return null;
+}
+function btClip(s){ s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 48 ? s.slice(0, 45).replace(/\s+\S*$/, '') + '...' : s; }
+function btTalk(text, only){
+  var k = btKind(text); if(!k || (only && only.indexOf(k[0]) < 0)) return null;
+  var lang = k[1], app = ''; try{ app = currentLangCode(); }catch(e){} if(lang === 'en' || !lang) lang = BT_ANS[app] ? app : 'en';      // asked in Afrikaans: answered in Afrikaans
+  var A = BT_ANS[lang], kind = k[0], run = _bt.run, last = _bt.last, id = kind, now = Date.now(), v = { q:'', s:'', t:'', n:'' };
+  function ago(ms){ var m = Math.round((now - ms) / 60000); return m < 1 ? A.now : m < 60 ? A.min.replace('{m}', m) : A.hr; }
+  function took(ms){ var s = Math.max(1, Math.round((now - ms) / 1000)); return s < 90 ? A.sec.replace('{x}', s) : A.mins.replace('{x}', Math.round(s / 60)); }
+  if(run){ v.q = btClip(run.q); v.s = took(run.t0); }
+  else if(last){ v.q = btClip(last.q); v.t = ago(last.at); }
+  var screen = false, form = false; try{ screen = !!_watch.busy; }catch(e){} form = btWaiting();
+  if(kind === 'there'){ var off = false; try{ off = !agentOnline(); }catch(e){} id = run ? 'there_run' : off ? 'there_off' : 'there'; }
+  else if(kind === 'busy' || (kind === 'done' && (run || screen || form))) id = run ? (now - run.t0 > 45000 ? 'busy_slow' : 'busy_run') : screen ? 'busy_watch' : form ? 'busy_form' : last && last.ok === 1 && now - last.at < 3600000 ? 'free_last' : 'free';
+  else if(kind === 'done') id = !last || now - last.at > 3600000 ? 'done_none' : last.ok === 1 ? 'done_ok' : last.ok === 2 ? 'done_stop' : 'done_bad';
+  else if(kind === 'stop') id = run ? 'stop_run' : 'stop_none';
+  var list = A[id], s = list[_bt.n++ % list.length], nm = ''; try{ nm = agName(); }catch(e){} if(nm && nm !== 'there') v.n = ', ' + nm;
+  s = s.replace('{n}', v.n).replace('{q}', function(){ return v.q; }).replace('{s}', v.s).replace('{t}', v.t);
+  if(id === 'stop_run') try{ aiCancel(); }catch(e){}
+  return { text:s, talk:kind };
+}
+(function(){
+  /* what his model is working on, whichever page asked */
+  function track(fn, skip){ return function(q){
+    var t = String(q || ''), pre = ''; if(skip) try{ pre = docLearnPrefix(); }catch(e){} if(pre && t.indexOf(pre) === 0) t = t.slice(pre.length);
+    var me = { q:t, t0:Date.now() }; _bt.run = me;
+    function end(ok){ if(_bt.run === me) _bt.run = null; _bt.last = { q:t, at:Date.now(), ok:ok }; }
+    var p; try{ p = fn.apply(this, arguments); }catch(e){ end(0); throw e; }
+    return Promise.resolve(p).then(function(a){ end(1); return a; }, function(e){ end(e && e.name === 'AbortError' ? 2 : 0); throw e; });
+  }; }
+  if(typeof aiAsk === 'function') aiAsk = track(aiAsk, true);
+  if(typeof aiWebAsk === 'function') aiWebAsk = track(aiWebAsk, false);
+  docSmartParse = (function(orig){ return function(t){
+    var k = btKind(t);
+    if(k && !BT_SOFT[k[0]]) return btTalk(t);
+    var r = orig.call(this, t);
+    if(k && r && !r.page && !r.confirm && !r.run && !r.go && /^(?:I did not understand|I am not sure|You are welcome)/.test(r.text || '')) return btTalk(t);     // "yes" to an offer still opens it
+    return r;
+  }; })(docSmartParse);
+  /* in the Blaze bar he answers, and then shows the question or the Confirm button that was open again */
+  agDock = (function(orig){ return function(text){ if(!_bt.mix && text !== 'Working on it'){ _bt.dock = Array.prototype.slice.call(arguments); _bt.form = _bzFormNext; } return orig.apply(this, arguments); }; })(agDock);
+  agDockSay = (function(orig){ return function(text){
+    var d = _bt.dock, open = !!(d && (btWaiting() || d[3] || (/\?/.test(d[0] || '') && !/What next\?\s*$/.test(d[0]))));      // something of his is still open: a question, a form or a Confirm button
+    var r = State.session ? btTalk(text, open ? ['there', 'busy', 'done', 'fine', 'wait'] : ['there', 'busy', 'done', 'fine', 'wait', 'what', 'thanks', 'wrong', 'slow', 'sorry', 'stop', 'bye']) : null;
+    if(!r) return orig.apply(this, arguments);
+    if(!open){ agDock(r.text); return; }
+    _bt.mix = true; try{ _bzFormNext = _bt.form || null; agDock.apply(null, d); } finally { _bt.mix = false; }
+    var m = document.querySelector('#bzDock #bzMsg'); if(m){ var e = document.createElement('div'); e.className = 'bz-ln bz-talk'; e.style.cssText = 'font-weight:700;margin-bottom:6px;'; e.setAttribute('role', 'status'); e.textContent = r.text; m.insertBefore(e, m.firstChild); }
+  }; })(agDockSay);
+})();
+/*BZTALK:END*/
 /*BZALIVE:START (generated by tools/embed_block.py from tools/blaze_alive.js, edit that file instead)*/
 /* Blaze alive (owner, 2026-12-23: "currently only waves and blinks, make him do more realistic body movements, not like a robot but freely").
    He is cut from his own picture into head, antenna, body, two arms and a hand, and drawn on one small canvas that sits on the top edge of
