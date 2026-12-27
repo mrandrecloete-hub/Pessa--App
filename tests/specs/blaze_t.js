@@ -140,8 +140,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await ctx.route('https://blazepc.example.com/**',async route=>{ const rq=route.request(), u=new URL(rq.url()), cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','content-type':'application/json'};
    if(rq.method()==='OPTIONS') return route.fulfill({status:204,headers:cors});
    if(srv.down) return route.abort('connectionrefused');
+   if(u.pathname==='/health') return route.fulfill({status:200,headers:cors,body:'{"status":"ok"}'});   // like the real one: health answers anyone, everything else needs the key
    srv.keys.push(rq.headers()['authorization']||''); if(srv.bad||rq.headers()['authorization']!=='Bearer pc-secret-key-1') return route.fulfill({status:401,headers:cors,body:'{"error":"no"}'});
-   if(u.pathname==='/health') return route.fulfill({status:200,headers:cors,body:'{"status":"ok"}'});
+   if(u.pathname==='/tokenize') return route.fulfill({status:200,headers:cors,body:'{"tokens":[1,2]}'});
    const pr=JSON.parse(rq.postData()||'{}').prompt||''; srv.prompts.push(pr); srv.n++;
    if(/<untrusted_web_results>/.test(pr)) return route.fulfill({status:200,headers:cors,body:JSON.stringify({content:'The rate is about 18.1 N$ per dollar [1].'})});
    if(!/<tool_response>/.test(pr)) return route.fulfill({status:200,headers:cors,body:JSON.stringify({content:'<tool_call>\n{"name": "sales_by_period", "arguments": {"period": "month"}}\n</tool_call>'})});

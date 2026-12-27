@@ -22589,7 +22589,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.569';
+var APP_VERSION = '2026.10.570';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22932,6 +22932,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.570', items:[
+    'The Test Blaze computer button now checks your key too. Before, it said Connected even when the key was wrong'
+  ] },
   { v:'2026.10.569', items:[
     'Each job now sees only what it needs. HR, Finance and Accountant no longer get tips, stock alerts, an empty sales report or Point of sale. HR sees staff hours, not the money the shop takes. Tips are for people who serve customers. Cashiers see low stock once and have one button to sell',
     'Your letterhead now also prints on payslips, and your logo on gift card and lay by slips. Word copies carry it too. Colours stay exactly as in your own file',
@@ -29095,9 +29098,11 @@ function blazeServerAsk(question, opts){
     return blazeSrvFetch('/completion', { prompt:prompt, n_predict:(opts && opts.web ? 160 : 350), temperature:0.2, top_p:0.9, stop:['<|im_end|>'], cache_prompt:true, stream:false }, ctl).then(function(j){ return (j && (j.content != null ? j.content : j.text)) || ''; });
   }, 'blazeserver', null, opts);
 }
-/* checks that the address and key work, for the Test button */
+/* checks that the address and key work, for the Test button. /health answers anyone, even with a wrong key, so a tiny request that needs the key follows (it only counts words, the model does not run) */
 function blazeServerTest(){
-  return blazeSrvFetch('/health', null, null).then(function(j){ return (j && j.status) || 'ok'; });
+  return blazeSrvFetch('/health', null, null).then(function(j){
+    return blazeSrvFetch('/tokenize', { content:'Blaze' }, null).then(function(){ return (j && j.status) || 'ok'; });
+  });
 }
 /* the small label under an answer */
 function aiViaLabel(a){

@@ -1,0 +1,27 @@
+// The Test Blaze computer button must check the key too: a llama-server answers /health to anyone, even with a wrong key.
+const { chromium } = require('playwright');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JSON.stringify(x):'')); if(!c) fail++; };
+(async()=>{ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:390,height:800},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p);
+ const srv={down:false,loading:false,paths:[]};
+ await ctx.route('https://blazepc.example.com/**',async route=>{ const rq=route.request(), u=new URL(rq.url()), cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','content-type':'application/json'};
+   if(rq.method()==='OPTIONS') return route.fulfill({status:204,headers:cors});
+   if(srv.down) return route.abort('connectionrefused');
+   srv.paths.push(u.pathname);
+   if(srv.loading) return route.fulfill({status:503,headers:cors,body:'{"error":{"message":"Loading model"}}'});
+   if(u.pathname==='/health') return route.fulfill({status:200,headers:cors,body:'{"status":"ok"}'});
+   if(rq.headers()['authorization']!=='Bearer pc-secret-key-1') return route.fulfill({status:401,headers:cors,body:'{"error":"no"}'});
+   return route.fulfill({status:200,headers:cors,body:'{"tokens":[1,2]}'}); });
+ const press=async(key)=>{ srv.paths.length=0; await p.evaluate(()=>window.__t.openAiSettingsSheet()); await p.waitForSelector('#aiSrv',{state:'attached'});
+   await p.evaluate(k=>{ document.querySelectorAll('details').forEach(d=>d.open=true); document.querySelector('#aiSrv').value='https://blazepc.example.com/'; document.querySelector('#aiSrvKey').value=k; document.querySelector('#aiSrvTest').click(); },key);
+   await p.waitForFunction(()=>/Connected|refused|Could not reach|Enter the Blaze/.test(document.body.innerText),null,{timeout:8000}).catch(()=>{});
+   const t=await p.evaluate(()=>{ const m=/(Connected\. Blaze computer says[^\n]*|The Blaze computer refused the key\.|Could not reach the Blaze computer[^\n]*|Enter the Blaze computer[^\n]*)/.exec(document.body.innerText); return m?m[1]:''; });
+   await p.evaluate(()=>window.__t.closeModal()); return t; };
+ const good=await press('pc-secret-key-1'); ck('the right key says connected', /^Connected/.test(good), good);
+ ck('the test does not make the model answer a question', srv.paths.length===2&&!srv.paths.includes('/completion'), srv.paths);
+ const bad=await press('pc-wrong-key-99'); ck('a wrong key says the key was refused, not connected', /refused the key/.test(bad), bad);
+ const short=await press('abc'); ck('a key that is too short is caught first', /^Enter the Blaze computer/.test(short), short);
+ srv.loading=true; const ld=await press('pc-secret-key-1'); ck('a computer that is still starting does not say connected', /Could not reach/.test(ld), ld); srv.loading=false;
+ srv.down=true; const off=await press('pc-secret-key-1'); ck('a computer that is off says so', /Could not reach/.test(off), off);
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?fail+' FAILED':'ALL OK'); process.exit(fail?1:0); })();

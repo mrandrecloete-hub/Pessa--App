@@ -691,9 +691,11 @@ function blazeServerAsk(question, opts){
     return blazeSrvFetch('/completion', { prompt:prompt, n_predict:(opts && opts.web ? 160 : 350), temperature:0.2, top_p:0.9, stop:['<|im_end|>'], cache_prompt:true, stream:false }, ctl).then(function(j){ return (j && (j.content != null ? j.content : j.text)) || ''; });
   }, 'blazeserver', null, opts);
 }
-/* checks that the address and key work, for the Test button */
+/* checks that the address and key work, for the Test button. /health answers anyone, even with a wrong key, so a tiny request that needs the key follows (it only counts words, the model does not run) */
 function blazeServerTest(){
-  return blazeSrvFetch('/health', null, null).then(function(j){ return (j && j.status) || 'ok'; });
+  return blazeSrvFetch('/health', null, null).then(function(j){
+    return blazeSrvFetch('/tokenize', { content:'Blaze' }, null).then(function(){ return (j && j.status) || 'ok'; });
+  });
 }
 /* the small label under an answer */
 function aiViaLabel(a){
