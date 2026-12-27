@@ -22515,7 +22515,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.584';
+var APP_VERSION = '2026.10.585';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22858,6 +22858,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.585', items:[
+    'Loan ready report: the pictures are small again and the figures line up'
+  ] },
   { v:'2026.10.584', items:[
     'Fixed: a discount, loyalty points or a special no longer counts as an item sold, on the till, the cart, the receipt, staff figures and sales lists',
     'Fixed: the wrong warning about no selling price no longer shows when you give a discount. A product that really has no price still gives the warning'

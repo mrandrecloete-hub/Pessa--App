@@ -2837,6 +2837,22 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   html body .lr-goic{ width:30px; height:30px; } html body .lr-go span{ color:#fff; }
   @media (max-width:560px){ html body .lr-hero{ min-height:128px; } html body .lr-ht{ max-width:47%; } html body .lr-tile{ width:68px; height:68px; } html body .lr-hero h2{ font-size:22px; } html body .lr-hero p{ font-size:12px; } html body .lr-row .l{ font-size:15px; } html body .lr-row .v{ font-size:16px; } html body .lr-warnbox{ font-size:13px; } html body .lr-go{ font-size:18px; min-height:54px; } html body .lr-pdf{ width:32%; } }
 </style>
+<style id="lrClassic">
+  /* The simple look switches lrGlass off, so the Loan ready report pictures showed at full file size (owner, 2026-12-27). Sizes only. */
+  html.pesa-classic .lr-sheet .lr-hero{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:8px 0 14px; }
+  html.pesa-classic .lr-sheet .lr-tile{ flex:none; width:64px; height:64px; }
+  html.pesa-classic .lr-sheet .lr-ht{ flex:1; min-width:0; }
+  html.pesa-classic .lr-sheet .lr-hero h2{ margin:0 0 4px; font-size:20px; }
+  html.pesa-classic .lr-sheet .lr-hero p{ margin:0; font-size:13px; line-height:1.4; }
+  html.pesa-classic .lr-sheet .lr-pdf{ flex:none; width:56px; height:auto; }
+  html.pesa-classic .lr-sheet .lr-ic, html.pesa-classic .lr-sheet .lr-selic, html.pesa-classic .lr-sheet .lr-goic{ width:24px; height:24px; object-fit:contain; vertical-align:middle; margin-right:8px; }
+  html.pesa-classic .lr-sheet .lr-warnic{ width:36px; height:36px; object-fit:contain; margin-right:0; flex:none; }
+  html.pesa-classic .lr-sheet .lr-warnbox{ display:flex; align-items:center; gap:10px; margin:10px 0 14px; }
+  html.pesa-classic .lr-sheet .lr-chd{ display:flex; align-items:center; padding:4px 0; }
+  html.pesa-classic .lr-sheet .lr-chd strong{ flex:1; }
+  html.pesa-classic .lr-sheet .lr-row{ display:flex; align-items:center; padding:4px 0; }
+  html.pesa-classic .lr-sheet .lr-row .l{ flex:1; }
+</style>
 <style id="xpGlass">
   /* Download as window glass look with the file format list (owner's design, 2026-12-20). Still layers only: no blur, no motion. */
   html body .xp-back{ background:rgba(2,24,16,.72); overflow:auto; }
@@ -3272,4 +3288,4 @@ html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !import
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.584"></script>
+<script src="app.js?v=2026.10.585"></script>
