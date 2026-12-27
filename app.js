@@ -16792,7 +16792,7 @@ function updateAiDock(){
    - Blaze, the welcome intro, the till lock, menus, pickers, charts, badges and warnings keep their own colours (CLASSIC_KEEP_SEL).
    It is all put back when switched off. */
 var CLASSIC_OLD = '007424790074631900df843500f0e6aa010009600189ce6101adaf5401f75b130252016802cdd4aa02cde06a02d1573402ee8b2e03604440041afc530424db0c0446aae80448de31046e14d0047d0d4b048cfc1604bfe1cf04d33b5d04f89b8805241a62052beb9e0553407e0569c3be056e01e605fe030705ff9c45060feb4e067b2f650696086a06bd81c106ca429f06cfb4f20703a2530740af000769385d08019ee0080a4f840810ed66081a9ad0082edaa8086d476b086e7dff087e991208ab2d2908b83bbd08cd1cdb08cd6a0808cde9dc091b2f3109b5ea510a1037d30a14e6ab0a504e740a7800fe0b0db0ab0b0e069f0b20b5ca0b5163570b98daa00bf4178d0bf53b1f0c39394d0c7b59450cadbd100cb59cf00cbd1f370ce3c6df0ced513e0d64a1120df741970e2085e00e6ac2ed0eb535e00f1bbaf90f681af60f9cd3ab0fbd23f00ffe11120ffe604d1043054e1063b8301063cd4d10640ddc1077e9df10780a701097ffbb10dfc7ae10f68faa1153342e115dbdb51183e68811a2f7b311c45d41121b8950126b4af5127ea27c12bd28a912d0d20312dd40fa130911781326a3f8136e88ee13d1516e140132451426ce2a142887ae1440c37714523956146fe6f414841f701494556914ec3250151c856e15211332157cbd3515a6c17815b611db15d84ad0163060a81640c69d169100d616911d4d16ce468c16f300fe171abc481740c830176f20641776f2c7177970151791a6dd179d316317e1972f18620f0018787bf21911f22e192dc6c0196aefc9196b802519bba5e419ca2fe91a908cf11ab9cec71acce2531add31ce1b842a751c0ebd2f1c3c11e31c5792eb1c5ce5031cde05651d1391e11db9778e1dd2312f1dd256911de489c81deae94f1df12f251e02cbc11e0751771e0836641e5f06021eee62b71f01c1621f03ac141f0b05bb1f0b65101f18fa491f3fcce11f8cb4241f8e84d81fb7c9ad1fc04df620078fa420163eff206bb54a2098915f20d57f2120f524d52103bdef211be95e212175d6213c19c2215024ac21bb105321de97c9221ceef122408d04224c04212250814f226f810b22f13fab236a8666236bfc0823ca314a23dde49624cb206d24d87b252513df7625187d8c25411b4f25488f4425505c67257638ba25ddd49b25fe037d2601cc67263ba517269917bd26a8025c2747e3f7274c7d50275566f727686038276f88ea27ec76992820c69f28298bef28660f9a28ae4370295b0a2429b00b6629f222452a107aa32a4b80212a4e47312b37a9102b45c1cc2b4ccc742b5fb7252b761cc02b9eafbe2ba1e8fc2bd88c712be04fa02bfc1ebe2c4dac0f2c5c68ae2c82f0eb2c9c698e2cd548322cdc44ef2d0d03592d3c49f62d9522122d9a8cfe2db466742deb41a02df3f5902eb6d08b2eb860682ee493e42ef3f7232f0c9f3d2f102ae52f6d59d72f8dd1a92f97df3b2fadf4f32fb023b73087c8ea30891a1c310b9d3b312da67b3161a1e331c8ffc331f2ec423202385e320b2335323773203262346432d1edf232dd7ddd32e0406e32fddedc333e3a9c336dba8c339a7e2833c0b76233e85f29340e4c9734135da9341f1229341f129034433700344f4f19348a1c78349eb75134ff28563540c2c3354aa0083550442835e6ab4d35eb156a35f3812835f5e32435febd54365af13836b79a3636ddf6c536e484a737172db53737bbf4374ced8a376e891737cbec4737d0e6f837e0484d37e6fe8737ff5557380086033816595e38239cd9386db4b138b040e038e51db538e821b43916b60439a7679339c8cd653a33e1c23a38cdb13a3d27153aa3df043aae66b23af721f93b1ea3003ba136983baab6a23bd2f1533bd98c303be381fe3c02ba723c7bae913c9c51fc3cac5d4f3cb8595a3cbd7c363ce185063d0f6d393d5afc3d3d6367143d7377dc3d86ba7c3e30ca843e98a5b93ee9038a3efba0b63f1276b83f635c7b40192079401d510140283b9940cc829940da4ddb413e82124141e020417f1325418927b1419f95e641b04e1041bea93c41cb847441f43f30422d4294422e2f164236dbd04245482442b552bf42d7cc16433c5621435f29bd43a4485243b2747143b4fca143b970fa44042bbf44188af2441da903443293ae4457c971445f855b44b053c444b44d1644bd89284513e2c1453e8909456aaffa45a0b176462aed414644507c470dfa1d470f26fa4710679d47d4163947da9b5447f4abfe47f9f9e2480d164248356e70484fb343486602f9487b7d2148e7cea34902006b4905f68c492281d249239a9f4927c1714956f8d0495f332f4977b5b84999aed8499fd48049bbd48e49c8959d49e75a7b4a15e8b84a454cb24a52ce494a642f654a6968674a81b85d4a9c9bdf4a9d2ccf4aa72ffb4adb38fe4af614a24b0b43744b1c8f2c4b2357584b33d2f04b454e454bb27ae74bbd4c304bc9a4334bcda68a4c5ba18d4c6e46244c9054014cedaa794cf1d4434cf430da4cfd58c94d497ffa4d5a5c2c4d5b80d34d92f9ce4d979c7f4dd188f14ded62ce4e0ac9644e18646f4e2e85154e925dd34ebfde474ee14fca4f0d21474f6625644f6a6cd54f7557364f7d70f24f952cef4faf9c0c4fbec37e506d1e32509634e350d4acc050e3a7e450f6073c512e799c5149a2c95153ad985187c152518e8a115193692e52080aed52153a9c52469ced5262b9865294130c52a423ad52be7f2653047dee533b58e75355b49b5397816c539acdd053d3171b540e019f5462896754a52f5e5558d4e855c77dad55ca26cf55ff03d85623af165638f072566e1dc156826a0056b42c7e56d42dd656d73e7956db4be2579124065791e5e657ba621257d42f69582d51ea594cacfa597c52e0597ee905599e597159abd97d59ce490f59d9c49f5a23b5625a56d6a95af029745b0a4c5d5b4455795b7cf95c5bd2b8785c2f8aee5c2f9cc55c57ca7e5c6e2b475c849e505c8565f05cb71cf55cd4df1c5cfd25f15cfde97a5d1ca3d75d28edd05d684b555d9608c05da76dbe5daef3da5dbea09e5de0d5485e33b8ba5e4dee285ed322045ef582865f3ed96c5f664a035f7e57ec5fa9c2df5fdd03bc60339538608692cc6098864c61368c6e6156799861722bcf61a454cd61bc7d3961c266b261d3cd4e625ba1e262721e9162be856162fb9d6063d289416405cc0a640af4cc6423b05664407a026488ec9664cbcfd264e7452e650e1c62655462b0656551c6659d4335661be2ce66487750664893d966bdd83f66d72e3b66fd7877671a9961675844ab675a2fbe67613b0d6779af37678fe18667ab00c367ce500667ec3af6681d04886832f1f46838535d68b781f568eb606a68fa1c936933a97769343c686953c63369ccdf5b69de16076a4527806a56cf1f6a9cc4556ac28c4c6b2323e16b4f8a736b5323f36b6316066b68c9b46b69f40d6b74fbe36b92faf36ba637066bb765f36bdbf0cb6be2332c6c05e0386c1602096c2bfdf36c38fb596c3913146c3a2de66ce3acdc6d6708ed6d8fa4756da480306db77ae66ddd73156dec10de6dff85b56e5de7646e786da56e857d5a6e9752006eac6d746ece2c786f113bcb6f2981886f3d8a556f41d54c6f6654a56f66c5fc6f86e2ef6f87f09b6f8e5e37700ae7e070262040703247067064c9a470923c1a70992e4f70b618cb7139eeee71a93f5771e3e85471e7186571e8802d7269d92e72831f3f7297ab4b72ac39ec72ad9da472dc5e9873264610736cd7077377a62473b3ca1373bb4a77742b9a8b7491120e74cbaa6c74da35ec750a7d0d758c241275b7699375e3fabe75ea0643763afe7e775d781177656e1c77956c7c77e3a7dc787d7743788d19b078ab405278c1545c78c5756778f9db8379058c407914708a7914c82d7926f44c792f347b7955bb537972327d79853bbc79b758237a1c033b7a3952db7a6b41ad7a8d85337aa4e1da7aaf04c37ad65e407b37b3947b74eb4d7b88d57d7cac2f1c7cbe3f1a7d16f41e7d84cbad7dbb8f9b7ddce2717e05098a7e45c39f7e485a3f7e873bd37ea09a7b7eb8eee17ec0145f7ef82a177f09c94a7f27b45b7f6194e07fb3906e7ff77b53800cc49f80881ef080a1eada80afc4dc80cb9e6380df76d480f08e5c810c4e93814e9e8881568118816ecdff81c43bee81c7383981d5e72f820323ad82228bf9823e5ee9826daa3982f6ae0582fd06f08399a95083d38dd483fcf57a840c42ad840c6193843abe08844fd06e8496eff784c1a464852a557a856f22b0857fd09085b02a8885e25c1a86336d3d8640bf58865a8e8d86738e9786a8777a86c026b587000ba88730d58f876eb25a87c13de587c322a887e4fb26880bb7e1882124df88805ebd8887ea0288972c51889d4c8488ef095788f170ec89070125892ccc6789ddd8e589e26b7989f5cb4b8a03e9138a204d5e8a8b1bb98aa100d78b1f84858bcf7e448bdda1e58c176e458c5827c88c9be4af8cad12658d0707718d0d0b3c8d4856db8d745f7e8d7961648db0d2d88dc964328def11368e27acaf8e3174198e33511e8e6d89b88e98a3388efa54648efb9f558f71f30a8f8878da8fb67f7b8fc9f7338fcb6ea49036072d904a797d904f07c190584fba906db41a9098a65e909fb14890ab758b90ac1b1f90db2ae390fa924e917cab4b91c3b54d91deae3191f576d0923d8c7f923e93a59247e7909296d3609298a98492dfbd0d9303f73e9319451b933a80199341785e937addff938a3cff93c252ab93c3035293eb2455943f37cc94cd950894e0e69294f97f62956eed7b959d389a95b4fff795cd807595d8babe960bd5a397047a039708f61697092fba9733caa0973435ac973db82197603e9397adaeef981fa596982446e498b1e61498cc770498cd8f2e99440d599954ad6499949da8999f787b99a34b8399fea9bd9a90fbe69aa8917e9b084e789b2ca5779b33a2609b4a3c059b5545099b6e396e9b7f4dba9bb0ff0f9bd300959c0e392b9c4540109c91f0789cb3f8b29cf5b28d9cf8a6fd9d020aa59d039e229d2ff4649d327d929d3939579daf57c09e00cff99e33d5a59f43ebc79f4dc49c9f5374099f8f22be9ff7fa56a007ef17a0465f0aa097957da0b17b5aa0baa33ea0c5001fa0d1ade1a11bd35aa12bd4aba14bcd6ba1dcb579a1e6bfc0a27c8533a2b30a95a2f372faa3590576a3fc9e20a48f2f2ba49dde59a49f3282a4bf4d7ea4ed2f88a50055d5a54651f6a56a2479a59b4360a5eb4d7da6097401a6278e33a669fc37a7077cafa714c595a7234b14a758db3ca7a62872a7b9670aa80ac14da81841aca81b1415a82b8969a8b2a89fa8d92cf8a92ae80aa92d843ba936ee0aa951eed5a9b76411aa114b91aa25b618aa70dfacaa7b7a1dab4abeeaab53ed0bab8d88e5abb302a0abf126deac18e7beac8945cdacb272d7acbbdc91acd3cbf5ace4ef90acfff896ad2aa920ad834516ad8dd04ead9d22d0ae3faa1eaea5e61eaedc6d20af062d15afb3d601afb6877cb041faadb0727768b092ed4cb0acd0d7b0b72e5ab0ce9189b0f3f700b10838abb12a4e49b160dbf5b1610e5db1f158c6b2500977b29264b2b2b41b54b2db2b99b2eb9051b305bc45b30a2167b3738357b395fbabb3bdb11cb3dc03eeb45e4f3cb48f6935b4acaf0cb50c3790b53de4a6b53e1a5cb54102fbb601175ab606c506b62507b2b63cc6f6b67ca4afb6a28039b6b307c4b749c5e5b795ec0ab79e017cb7a5d4ebb7c67516b8109e05b82a2222b889dd18b89bdcdab8eecbd4b90461a9b91ca20bb974613fb98e7f6bb9bae3b9b9fc3af7ba0b36ddba0da4caba31ac9dba482367ba558bd5ba7438c3bac59d3cbb084869bb0c5e14bb66fa4abb7ba6b7bba59693bc340511bcb1012dbced746dbcefbf4bbd227badbd785ae7bd839ac3bd9ad3aebdacd0babdc6d752be3b2bc6be552c65be76cea6bed5250dbf49cfe7bf86b846c019073ac02258bdc0299492c08c1cebc0a06c19c0b1c09dc103bf94c17ecb26c1c70fddc2218baac283a2a2c2f56df7c2f962afc312d99ec3356d00c3692606c38759c9c39785f8c3be5c1bc3ebe410c3f07627c3f6e3bac3ffcb02c440159fc45a7c5ac46110f8c465150dc4ac1740c4c3993ac5a0c0a5c5b33abbc60087c3c654e8abc659df05c66a2ec3c66ecc3cc6723083c6a72e39c6a867a2c6a91d7ec6da1114c6de3285c6f645bac723e38cc73100aac734ff54c7bc54dfc7c3b0f8c7d53aadc8366a6ac85632d3c89ce27cc8a3281ec8ae7118c92d254cc9462cc5c95bc65ac96d6d90c993c56bc9970615ca1dda30ca90e293ca99901acab78257cae9c686caecf584cb04c918cb24cb5dcb76b590cc2d2d98cc324bbfcc7ec31ccca53da9ccff8ea0cd5c5ea3cd98af4ecdea1403cdefa8a4cdf3af80ce2d0a7cce4cff73ce7eb079ce81ebb3cec5aa4bcf003f69cf29299bcf76bbdccf8ea74ecf98ebf6cfaa1b54cfb35b31cfceea58d054f869d0c30a90d159517ad1981f01d245c80ed264bf5dd274f4cfd370448ed405c71ad455090bd45601a7d48bed25d4987777d4a4e5aed4aaffddd4d2c935d53eb16bd5a26f1bd5b1c398d60dcbc2d636baa5d6550c31d6a863add6a907ced6a92216d6ad4c61d6ad7ef1d6d26168d70054a8d783c2add7a27241d7bb9801d7ff1f6bd8335bdbd8a1489bd8c84e19d8d17531d8f12260d8fa7398d9015d23d94ff26fd97b9284d9f6ee13da23573fda43aaeada7f749ada800f53dab87f90db072e0ddb98337fdba72aabdba7d33cdbaa7975dc3db68fdcd4c4dcdce51e27dd4c85e9dd5d4de7dd6dcf56dd75ac01ddc61a03de104517de6987d8de885e38de9fcc46dea3207fdeb7aa1edece6c7ddecf5375ded17ea3df4472acdf8e41a2dfcd70a1e02e5ec4e0db59e4e0f130aee18d308ee19f8de9e1cf6232e1dff7d3e1e0f52be1e5e36ae21ed42fe232a5b4e23e0e45e298ecece2f37769e302f06ae36b8f7be36e3360e3a20570e3bfdc94e4422cd6e46be47de4820ba6e49d1dcee4a7fc00e5315827e588693de5a590dae5e5e9b6e6302fb3e6363c4ee650fd1fe661fe60e6a2f50ae6cb1e70e706452be7213bb8e742d28ee7a0ea0ce7c839ece7cc8a7fe804997ee832679ce871fe6ce8d7ea1ce914a3ffe933cc08e93cafdee968cb06e979ad9ae9ec12c4ea079a94ea0feb11ea1a0a51eaa1f5e8eaa338eaeac5ae82eb3b1405eb49a2eeeba97c53ebabcd93ec27cf57ec408e0bec47fceeeca6b889ecbc10baece6f3c0ed2225e1ed5c5741ed600e9bed6deb7ceda33da3edc200f0edd16246ee0d8a9bee419552ee456a71ee6e5835ee703968ee93449eeea50460eee8d2ccef22d14cef8878fbef962863f009de24f0411f86f097c54ff0a3425cf0c78370f0c87cc2f102f9bbf11264acf1445067f15380aff1720c58f172a7b2f1e1b8aef20bee4ef27de2aef2b42e73f2b55a6bf2b718e9f2f60c1bf3235978f3af73fcf3c2ca65f3c93df2f3eb0cc6f4034b02f41d2dd8f451e3c4f486ab7ff4a8fdb5f50c43eff5393440f556a4b5f5ae449df5bc4fe5f5e932dbf615ba69f619338ef6b0014cf6d00c1cf7aa6d69f7aa7582f7b899c1f8388909f8451e1df8605028f8afebe7f8bfca83f8c8205df8da3625f912ae2ff92dca0ff99ad0d4f9a08cb6f9a7f183f9d4d079fa0a9696fa0ee253fa96d72efb1a7dd9fb2f544afb4ede54fba21fd9fbae4e0ffc2bab56fc3bfed9fd50c17efd78766cfd8ae079fdc9b8eafdff203dfe01a319fe318854fe3be1a2fe99d21afeb98688fee2d2ecff0a2ef9ff236c5cff295857ff519234ff5f4734ff77687cff888cbcff943d6cffa69048ffb00e44ffbea9aeffe109f2ffe210fc';
-var CLASSIC_KEEP_SEL = /\.pesa-pride|\.xp-|\.fin-pride|\.mm-|\.fab\b|#fabbtn|\.ag-|\.ag\b|\.bz-|#bzdock|\.ai-dock|\.pi-|#pesabootmsg|\.bm-|pos-lock|pos-pw|psc-|pos-statcard|badge|chip|\.bad\b|\.low\b|danger|warn|alert|toast|#licgate|\.lic-|scrollbar|\.cartbar|\.selectbar|\.topbar|-bar\b|\.bar\b|fill|prog|ring|dot\b|track|meter|spark|chart|\.lc|\.pk-|\.df-|\.mv-|\.pa-|tooltip|::selection|#classiclook|\.hero-live|\.cs2-|\.pdg/;
+var CLASSIC_KEEP_SEL = /\.pesa-pride|\.xp-|\.fin-pride|\.mm-|\.fab\b|#fabbtn|\.ag-|\.ag\b|\.bz-|#bzdock|#awline|\.aw-|\.ai-dock|\.pi-|#pesabootmsg|\.bm-|pos-lock|pos-pw|psc-|pos-statcard|badge|chip|\.bad\b|\.low\b|danger|warn|alert|toast|#licgate|\.lic-|scrollbar|\.cartbar|\.selectbar|\.topbar|-bar\b|\.bar\b|fill|prog|ring|dot\b|track|meter|spark|chart|\.lc|\.pk-|\.df-|\.mv-|\.pa-|tooltip|::selection|#classiclook|\.hero-live|\.cs2-|\.pdg/;
 var CLASSIC_BOX = /(\.sheet|\.overlay|#posroot|\.authscreen|\.drawer|-card|-back|-panel|-menu|-pop|popup|dropdown|-picker|-modal|-dialog)([.:\[][^\s>+~]*)?$/;
 var _clOld = null, _classicPaint = [], _classicObs = null, _clNoUndo = false;
 function pesaClassic(){ try{ return document.documentElement.classList.contains('pesa-classic'); }catch(e){ return false; } }
@@ -22593,7 +22593,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.577';
+var APP_VERSION = '2026.10.578';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22936,6 +22936,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.578', items:[
+    'The agents keep working as long as Pesa is open: one after the other they check your records with their smart tools, and look again at once when something changes, like a sale or new stock',
+    'You see them at work: a line at the top of every page shows which agent is busy and what needs you. Tap it for Agents at work, with every agent, its last check and what it found. The line never shows amounts',
+    'They look and prepare. Every job that changes money or stock still waits for your Confirm'
+  ] },
   { v:'2026.10.577', items:[
     'Every page agent has its own smart tools, worked out from your own records: what to order, who to remind, prices to fix, busy hours, bought together, expenses entered twice, cash in the drawer, sales per person, invoices not paid, what to advertise and more. Say: smart tools, on any page',
     'The tools work without internet and change nothing by themselves. Their buttons start the job, and every save still asks you to confirm'
@@ -44021,6 +44026,7 @@ var pcOMC = onMessagesChanged; onMessagesChanged = function(){ try{ if(_msgKnown
  * its buttons hand a normal sentence to Blaze, or open a page, so every save still shows Confirm.
  * [name, function that gives { text, lines, next:[[button, sentence]], run }]. Pages that only show information have no tools. */
 var _atList = null;
+function atHot(r, n){ r.hot = n; return r; }      // n things need the owner
 function atDays(n){ return smFigures(smDay(-n + 1), smDay(1)); }
 function atAgo(iso){ return Math.floor((Date.now() - new Date(iso).getTime()) / 86400000); }
 function atSay(text, lines, next, run){ return { text:text, lines:(lines || []).slice(0, 8), next:next || [], run:run || null }; }
@@ -44048,7 +44054,7 @@ function atTogether(){
 /* ---- stock ---- */
 function atOrder(){
   var l = smReorderList(); if(!l.length) return atSay(tr('Nothing needs ordering right now.'));
-  return atSay(l.length + ' ' + tr(l.length === 1 ? 'product needs ordering.' : 'products need ordering.'), l.slice(0, 6).map(function(r){ return r.product.name + ': ' + tr('order') + ' ' + r.qty + ', ' + tr('In stock now') + ': ' + r.stock + (isFinite(r.daysLeft) ? ', ' + tr('lasts about') + ' ' + Math.max(0, Math.floor(r.daysLeft)) + ' ' + tr('days') : ''); }), (State.suppliers || []).length ? [['Order these', function(){ smDraftOrder(l); }]] : [['Add a supplier', 'add a supplier']]);
+  return atHot(atSay(l.length + ' ' + tr(l.length === 1 ? 'product needs ordering.' : 'products need ordering.'), l.slice(0, 6).map(function(r){ return r.product.name + ': ' + tr('order') + ' ' + r.qty + ', ' + tr('In stock now') + ': ' + r.stock + (isFinite(r.daysLeft) ? ', ' + tr('lasts about') + ' ' + Math.max(0, Math.floor(r.daysLeft)) + ' ' + tr('days') : ''); }), (State.suppliers || []).length ? [['Order these', function(){ smDraftOrder(l); }]] : [['Add a supplier', 'add a supplier']]), l.length);
 }
 function atSlow(){
   var l = smSlow(30); if(!l.length) return atSay(tr('Everything in stock sold in the last 30 days, or is too new to tell.'));
@@ -44056,12 +44062,12 @@ function atSlow(){
 }
 function atPrices(){
   var A = smPriceAdvice(), l = A.rises.concat(A.low); if(!l.length) return atSay(tr('Your prices look healthy. No product is below your target margin of') + ' ' + A.target + '%.');
-  return atSay(l.length + ' ' + tr(l.length === 1 ? 'price to look at.' : 'prices to look at.'), l.slice(0, 6).map(function(x){ return x.product.name + ': ' + smM(x.sell) + ', ' + tr('cost') + ' ' + smM(x.cost) + ', ' + tr('advice') + ' ' + smM(x.suggest); }), [['Change the first price', 'change price of ' + l[0].product.name + ' to ' + l[0].suggest], ['See all prices', function(){ smOpenPriceSheet(); }]]);
+  return atHot(atSay(l.length + ' ' + tr(l.length === 1 ? 'price to look at.' : 'prices to look at.'), l.slice(0, 6).map(function(x){ return x.product.name + ': ' + smM(x.sell) + ', ' + tr('cost') + ' ' + smM(x.cost) + ', ' + tr('advice') + ' ' + smM(x.suggest); }), [['Change the first price', 'change price of ' + l[0].product.name + ' to ' + l[0].suggest], ['See all prices', function(){ smOpenPriceSheet(); }]]), l.length);
 }
 function atGaps(){
   var P = (State.products || []).filter(function(p){ return !p.demo; }), c = P.filter(function(p){ return !(Number(p.costPrice) > 0); }), s = P.filter(function(p){ return !(Number(p.sellPrice) > 0); }), b = P.filter(function(p){ return !p.barcode; }), nm = function(l){ return l.slice(0, 4).map(function(p){ return p.name; }).join(', ') + (l.length > 4 ? ' +' + (l.length - 4) : ''); };
   var L = []; if(s.length) L.push(tr('No selling price') + ' (' + s.length + '): ' + nm(s)); if(c.length) L.push(tr('No cost price, so profit is wrong') + ' (' + c.length + '): ' + nm(c)); if(b.length) L.push(tr('No barcode') + ' (' + b.length + '): ' + nm(b));
-  return L.length ? atSay(tr('These products are not complete') + ':', L) : atSay(tr('Every product has a price, a cost and a barcode.'));
+  return L.length ? atHot(atSay(tr('These products are not complete') + ':', L), P.filter(function(p){ return s.indexOf(p) > -1 || c.indexOf(p) > -1; }).length) : atSay(tr('Every product has a price, a cost and a barcode.'));
 }
 function atCount(){
   var last = (State.stockTakes || []).filter(function(t){ return t.status === 'posted' && t.postedAt; }).sort(function(a, b){ return String(b.postedAt).localeCompare(String(a.postedAt)); })[0], v = {}; atDays(30).items.forEach(function(r){ v[r.id] = r.qty; });
@@ -44071,7 +44077,7 @@ function atCount(){
 /* ---- customers ---- */
 function atRemind(){
   var l = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; }).map(function(c){ return { c:c, d:customerDaysLate(c) || 0 }; }).sort(function(a, b){ return b.c.balance * (1 + b.d / 30) - a.c.balance * (1 + a.d / 30); }); if(!l.length) return atSay(tr('Nobody owes you anything right now.'));
-  return atSay(tr('Remind these customers first') + ':', l.slice(0, 5).map(function(x, i){ return (i + 1) + '. ' + x.c.name + ': ' + smM(x.c.balance) + (x.d > 0 ? ', ' + x.d + ' ' + tr('days') : ''); }), l.slice(0, 2).map(function(x){ return [tr('Remind') + ' ' + x.c.name, 'send ' + x.c.name + ' a reminder']; }));
+  return atHot(atSay(tr('Remind these customers first') + ':', l.slice(0, 5).map(function(x, i){ return (i + 1) + '. ' + x.c.name + ': ' + smM(x.c.balance) + (x.d > 0 ? ', ' + x.d + ' ' + tr('days') : ''); }), l.slice(0, 2).map(function(x){ return [tr('Remind') + ' ' + x.c.name, 'send ' + x.c.name + ' a reminder']; })), l.filter(function(x){ return x.d >= 30; }).length);
 }
 function atTop(){
   var l = atGroup(atSold(90), function(s){ return s.customerId ? s.customerName : ''; }, function(s){ return s.total; }); if(!l.length) return atSay(tr('No sale in the last 90 days has a customer name on it. Choose the customer at the till, then I can tell you who buys most.'));
@@ -44082,7 +44088,7 @@ function atQuiet(){
   var l = (State.customers || []).filter(function(c){ return last[c.id] && Date.now() - last[c.id] > 30 * 86400000; }).map(function(c){ return { c:c, d:Math.floor((Date.now() - last[c.id]) / 86400000) }; }).sort(function(a, b){ return a.d - b.d; }); if(!l.length) return atSay(tr('No regular customer has gone quiet.'));
   return atSay(tr('These customers bought before, but not in the last 30 days') + ':', l.slice(0, 6).map(function(x){ return x.c.name + ': ' + x.d + ' ' + tr('days'); }), [[tr('WhatsApp') + ' ' + l[0].c.name, 'whatsapp ' + l[0].c.name]]);
 }
-function atLimit(){ var l = overLimitCustomers(); return l.length ? atSay(tr('Over their credit limit') + ':', l.map(function(c){ return c.name + ': ' + smM(c.balance) + ' / ' + smM(c.creditLimit); }), [[tr('Remind') + ' ' + l[0].name, 'send ' + l[0].name + ' a reminder']]) : atSay(tr('No customer is over the credit limit.')); }
+function atLimit(){ var l = overLimitCustomers(); return l.length ? atHot(atSay(tr('Over their credit limit') + ':', l.map(function(c){ return c.name + ': ' + smM(c.balance) + ' / ' + smM(c.creditLimit); }), [[tr('Remind') + ' ' + l[0].name, 'send ' + l[0].name + ' a reminder']]), l.length) : atSay(tr('No customer is over the credit limit.')); }
 /* ---- money out ---- */
 function atSpend(){
   var a = atMonth(0), b = atMonth(-1), g = function(r){ return atGroup((State.expenses || []).filter(function(e){ return smIn(e.createdAt, r[0], r[1]); }), function(e){ return e.category || tr('Other'); }, function(e){ return e.amount; }); }, A = g(a), B = g(b), sum = function(l){ return l.reduce(function(x, y){ return x + y.v; }, 0); };
@@ -44092,10 +44098,10 @@ function atSpend(){
 function atDouble(){
   var l = (State.expenses || []).filter(function(e){ return e.createdAt && atAgo(e.createdAt) <= 60; }).sort(function(a, b){ return String(a.createdAt).localeCompare(String(b.createdAt)); }), out = [];
   l.forEach(function(e, i){ for(var j = i + 1; j < l.length; j++){ var f = l[j]; if(new Date(f.createdAt) - new Date(e.createdAt) > 3 * 86400000) break; if(Number(f.amount) === Number(e.amount) && f.category === e.category){ out.push(tr(e.category) + ': ' + smM(e.amount) + ', ' + fmtDay(e.createdAt) + ' ' + tr('and') + ' ' + fmtDay(f.createdAt)); break; } } });
-  return out.length ? atSay(tr('These may be entered twice. Check them') + ':', out) : atSay(tr('No expense looks entered twice in the last 60 days.'));
+  return out.length ? atHot(atSay(tr('These may be entered twice. Check them') + ':', out), out.length) : atSay(tr('No expense looks entered twice in the last 60 days.'));
 }
 /* ---- till, losses, safety ---- */
-function atTill(){ return atSay(tr('Cash and stock gaps in the last 30 days') + ':', smLossLines(smLoss(smDay(-29), smDay(1)))); }
+function atTill(){ var L = smLoss(smDay(-29), smDay(1)); return atHot(atSay(tr('Cash and stock gaps in the last 30 days') + ':', smLossLines(L)), L.flags.length); }
 function atDrawer(){
   var l = (State.tillSessions || []).filter(function(t){ return t.status === 'open'; }); if(!l.length) return atSay(tr('No till is open right now.'), [], [['Open the till', 'open the till']]);
   return atSay(tr('This much cash should be in the drawer now') + ':', l.map(function(t){ return smWho(t.cashierName) + ': ' + smM(tillExpected(t, tillTotals(t.id))); }));
@@ -44105,7 +44111,7 @@ function atLost(){
   var p = atGroup(l, function(w){ return w.productName; }, v), r = atGroup(l, function(w){ return w.reason; }, v);
   return atSay(tr('Lost in the last 30 days, at cost') + ': ' + smM(l.reduce(function(a, w){ return a + v(w); }, 0)) + '.', p.slice(0, 5).map(function(x){ return x.k + ': ' + smM(x.v); }).concat(r.slice(0, 3).map(function(x){ return tr('Reason') + ': ' + tr(x.k) + ', ' + smM(x.v); })));
 }
-function atRisk(){ var l = smartRiskFlags(); return l.length ? atSay(tr('Worth checking. These are signs, not proof') + ':', l.map(function(f){ return f.title + '. ' + f.body; })) : atSay(tr('Nothing unusual found in the last 30 days.')); }
+function atRisk(){ var l = smartRiskFlags(); return l.length ? atHot(atSay(tr('Worth checking. These are signs, not proof') + ':', l.map(function(f){ return f.title + '. ' + f.body; })), l.length) : atSay(tr('Nothing unusual found in the last 30 days.')); }
 function atChanges(){ var l = (State.auditLog || []).filter(function(a){ return a.createdAt && atAgo(a.createdAt) < 7; }); return l.length ? atSay(l.length + ' ' + tr('actions in the last 7 days, by person') + ':', atGroup(l, function(a){ return a.userName || tr('Not recorded'); }, function(){ return 1; }).map(function(x){ return x.k + ': ' + x.v; })) : atSay(tr('No actions in the last 7 days.')); }
 /* ---- people ---- */
 function atWeekHours(){
@@ -44117,18 +44123,18 @@ function atStaffSales(){
   return atSay(tr('Sales per person in the last 30 days') + ':', g.map(function(x){ var n = l.filter(function(s){ return (s.cashierName || tr('Not recorded')) === x.k; }).length; return x.k + ': ' + smM(x.v) + ', ' + n + ' ' + tr(n === 1 ? 'sale' : 'sales') + ', ' + smM(x.v / n) + ' ' + tr('each'); }));
 }
 function atOnNow(){ var l = (State.clockLogs || []).filter(function(x){ return !x.outAt && Date.now() - new Date(x.inAt) < 16 * 3600000; }); return l.length ? atSay(tr('Clocked in right now') + ':', l.map(function(x){ return x.userName + ': ' + fmtHM(clockMs(x)); })) : atSay(tr('Nobody is clocked in right now.')); }
-function atUnread(){ var l = unreadMessages(); return l.length ? atSay(l.length + ' ' + tr(l.length === 1 ? 'message you have not read.' : 'messages you have not read.'), l.slice(0, 5).map(function(m){ return (m.fromName || '') + ': ' + String(m.title || m.body || '').slice(0, 70); })) : atSay(tr('You have read every message.')); }
+function atUnread(){ var l = unreadMessages(); return l.length ? atHot(atSay(l.length + ' ' + tr(l.length === 1 ? 'message you have not read.' : 'messages you have not read.'), l.slice(0, 5).map(function(m){ return (m.fromName || '') + ': ' + String(m.title || m.body || '').slice(0, 70); })), l.length) : atSay(tr('You have read every message.')); }
 /* ---- paper, suppliers, places ---- */
 function atOwedInv(){
   var t = todayKey(), l = (State.invoices || []).filter(function(i){ return i.type === 'invoice' && !i.paid && !/^(?:paid|void|cancelled)$/.test(i.status || ''); }).sort(function(a, b){ return String(a.dueDateStr || '9').localeCompare(String(b.dueDateStr || '9')); }); if(!l.length) return atSay(tr('Every invoice is paid.'));
   var late = l.filter(function(i){ return i.dueDateStr && i.dueDateStr < t; });
-  return atSay(l.length + ' ' + tr(l.length === 1 ? 'invoice is not paid' : 'invoices are not paid') + ', ' + smM(l.reduce(function(a, i){ return a + (Number(i.total) || 0); }, 0)) + '. ' + tr('Past the due date') + ': ' + late.length + '.', l.slice(0, 6).map(function(i){ return (i.number || '') + ' ' + (i.billToName || '') + ': ' + smM(i.total) + (i.dueDateStr ? ', ' + tr(i.dueDateStr < t ? 'was due' : 'due') + ' ' + fmtDateNice(i.dueDateStr) : ''); }));
+  return atHot(atSay(l.length + ' ' + tr(l.length === 1 ? 'invoice is not paid' : 'invoices are not paid') + ', ' + smM(l.reduce(function(a, i){ return a + (Number(i.total) || 0); }, 0)) + '. ' + tr('Past the due date') + ': ' + late.length + '.', l.slice(0, 6).map(function(i){ return (i.number || '') + ' ' + (i.billToName || '') + ': ' + smM(i.total) + (i.dueDateStr ? ', ' + tr(i.dueDateStr < t ? 'was due' : 'due') + ' ' + fmtDateNice(i.dueDateStr) : ''); })), late.length);
 }
 function atOweSup(){
   var l = (State.suppliers || []).map(function(s){ return { s:s, v:rcSupplierData(s.id).owed }; }).filter(function(x){ return x.v > 0.004; }).sort(function(a, b){ return b.v - a.v; }); if(!l.length) return atSay(tr('You owe no supplier anything, from the invoices you entered.'));
   return atSay(tr('You owe your suppliers') + ' ' + smM(l.reduce(function(a, x){ return a + x.v; }, 0)) + '.', l.slice(0, 6).map(function(x){ return x.s.name + ': ' + smM(x.v); }), [[tr('Pay') + ' ' + l[0].s.name, 'pay supplier ' + l[0].s.name + ' ' + l[0].v]]);
 }
-function atRises(){ var l = smPriceAdvice().rises; return l.length ? atSay(tr('These cost you more than before') + ':', l.slice(0, 6).map(function(x){ return x.product.name + ': ' + smM(x.from) + ' ' + tr('to') + ' ' + smM(x.cost) + ', ' + tr('advice') + ' ' + smM(x.suggest); }), [['Change the first price', 'change price of ' + l[0].product.name + ' to ' + l[0].suggest]]) : atSay(tr('No cost price went up in the last 60 days.')); }
+function atRises(){ var l = smPriceAdvice().rises; return l.length ? atHot(atSay(tr('These cost you more than before') + ':', l.slice(0, 6).map(function(x){ return x.product.name + ': ' + smM(x.from) + ' ' + tr('to') + ' ' + smM(x.cost) + ', ' + tr('advice') + ' ' + smM(x.suggest); }), [['Change the first price', 'change price of ' + l[0].product.name + ' to ' + l[0].suggest]]), l.length) : atSay(tr('No cost price went up in the last 60 days.')); }
 function atWaiting(){
   var l = (State.purchaseOrders || []).filter(function(o){ return o.status === 'ordered' || o.status === 'draft'; }).sort(function(a, b){ return String(a.createdAt).localeCompare(String(b.createdAt)); }); if(!l.length) return atSay(tr('No order is waiting.'));
   return atSay(l.length + ' ' + tr(l.length === 1 ? 'order is not finished.' : 'orders are not finished.'), l.slice(0, 6).map(function(o){ return lkSupName(o.supplierId) + ': ' + smM(rcPoTotal(o)) + ', ' + tr(o.status === 'draft' ? 'still a draft' : 'on its way') + ', ' + atAgo(o.createdAt) + ' ' + tr('days'); }));
@@ -44155,14 +44161,14 @@ function atPromo(){
 }
 function atProfile(){
   var c = State.company || {}, need = [['phone', 'Business phone', 'set my business phone'], ['email', 'Business email', 'set my business email'], ['address', 'Address', 'set my business address']].filter(function(x){ return !String(c[x[0]] || '').trim(); }); if(!(State.settings || {}).logoDataUrl) need.push(['logo', 'Logo', 'upload my logo']);
-  return need.length ? atSay(tr('These go on your invoices and are still empty') + ':', need.map(function(x){ return tr(x[1]); }), need.slice(0, 3).map(function(x){ return [x[1], x[2]]; })) : atSay(tr('Your business details are complete.'));
+  return need.length ? atHot(atSay(tr('These go on your invoices and are still empty') + ':', need.map(function(x){ return tr(x[1]); }), need.slice(0, 3).map(function(x){ return [x[1], x[2]]; })), need.length) : atSay(tr('Your business details are complete.'));
 }
 function atNoMail(){ var l = (State.customers || []).filter(function(c){ return !c.email; }); return (State.customers || []).length ? atSay(l.length + ' / ' + State.customers.length + ' ' + tr('customers have no email address saved.'), l.slice(0, 6).map(function(c){ return c.name; })) : atSay(tr('There are no customers yet.'), [], [['Add a customer', 'add a customer']]); }
 function atMine(){
   var me = State.session || {}, l = smSalesIn(smDay(0), smDay(1)).filter(function(s){ return !s.refundOf && s.cashierName === me.name; }), h = (State.clockLogs || []).filter(function(x){ return x.userId === me.userId && new Date(x.inAt) >= smDay(-6); }).reduce(function(a, x){ return a + clockMs(x); }, 0);
   return atSay(tr('Your day') + ':', [tr('Your sales today') + ': ' + l.length + ', ' + smM(l.reduce(function(a, s){ return a + (Number(s.total) || 0); }, 0)), tr('Your hours in the last 7 days') + ': ' + fmtHM(h)]);
 }
-function atAsk(q){ return function(){ var r = docSmartParse(q) || {}; return { text:r.text || '', lines:r.lines || [], next:[], run:r.run || null }; }; }
+function atAsk(q){ var f = function(){ var r = docSmartParse(q) || {}; return { text:r.text || '', lines:r.lines || [], next:[], run:r.run || null }; }; f.ask = true; return f; }
 
 /* which tools belong to which agent (the key of its page) */
 function atTools(){
@@ -44207,6 +44213,105 @@ function atParse(raw){
   if(typeof paHelpAct === 'function'){ var ha = paHelpAct; paHelpAct = function(){ var r = ha.apply(this, arguments); if(r && r.agent){ var l = atFor(r.agent); if(l.length) r.lines = [tr('Smart tools') + ': ' + l.map(function(t){ return tr(t[0]); }).join(', ')].concat(r.lines || []); } return r; }; }
 })();
 /*AGTOOLS:END*/
+/*AWLIVE:START (generated by tools/embed_block.py from tools/agent_live.js, edit that file instead)*/
+/* Agents at work: as long as Pesa is open the page agents keep working, one after the other, and are seen doing it
+ * (owner, 2026-12-27: "i want those agent to be at work at background and front end, be seen in action. These agent are not to stop ever as long as the product is in use").
+ * The work is real: each turn runs one smart tool (tools/agent_tools.js) on the shop's own records. It only reads. What it finds shows on the
+ * line at the top of the page and on the Agents at work page; the jobs themselves still start with a tap and show Confirm.
+ * A change in the records (a sale, new stock, an expense) sends the agents it concerns to the front of the queue at once.
+ * The line never shows amounts, because customers can see the screen at the till. */
+var AW = { on:false, q:[], round:[], res:{}, log:[], n:0, since:0, now:null, last:null, due:0, busyAt:0, seen:null, ui:null, key:'' };
+var AW_STEP = 6000, AW_SHOW = 900;
+/* records → the agents that must look again */
+var AW_MAP = { sales:['tab-sell', 'tab-stock', 'tab-reports'], products:['tab-stock'], customers:['tab-credit'], expenses:['tab-expenses'], wastage:['wastage'], suppliers:['suppliers'], supplierInvoices:['suppliers'], supplierPayments:['suppliers'], purchaseOrders:['pos'], invoices:['tab-invoices'], tillSessions:['tab-till'], clockLogs:['tab-team'], messages:['inbox'], stockTakes:['stocktake'], branches:['branches'], giftCards:['vouchers'] };
+function awMay(){ try{ return smStaff() && agentOn(); }catch(e){ return false; } }
+function awJobs(a){ return atFor(a).filter(function(t){ return !t[1].ask; }).map(function(t){ return { a:a, t:t, id:a.key + '|' + t[0] }; }); }
+function awFront(key){ var a = paAgents().find(function(x){ return x.key === key; }); if(!a) return; var j = awJobs(a); AW.q = j.concat(AW.q.filter(function(x){ return x.a.key !== key; })).slice(0, 40); }
+/* a list is replaced whenever a record in it changes, so comparing the lists is enough and costs nothing */
+function awWatch(){
+  var first = !AW.seen, s = AW.seen || (AW.seen = {}), hit = {};
+  Object.keys(AW_MAP).forEach(function(k){ if(s[k] !== State[k]){ s[k] = State[k]; if(!first) AW_MAP[k].forEach(function(x){ hit[x] = 1; }); } });
+  Object.keys(hit).forEach(awFront); if(Object.keys(hit).length && AW.due > Date.now() + 1200) AW.due = Date.now() + 1200;
+}
+function awNext(){
+  if(AW.q.length) return AW.q.shift();
+  if(!AW.round.length) paAgents().filter(function(a){ return a.key !== 'terminal'; }).forEach(function(a){ awJobs(a).forEach(function(j, i){ (AW.round[i] = AW.round[i] || []).push(j); }); });
+  if(AW.round.length && Array.isArray(AW.round[0])) AW.round = [].concat.apply([], AW.round);      // one tool of every agent, then the second of every agent, so all of them get a turn quickly
+  return AW.round.shift() || null;
+}
+function awWork(j){
+  var t0 = Date.now(), r = null; try{ r = j.t[1](); }catch(e){}
+  var ms = Date.now() - t0, was = AW.res[j.id], hot = (r && r.hot) || 0;
+  AW.n++; AW.res[j.id] = { a:j.a, name:j.t[0], hot:hot, at:Date.now(), text:r ? r.text + (/:$/.test(r.text) && r.lines[0] ? ' ' + r.lines[0] : '') : '', ok:!!r };
+  AW.last = { a:j.a, name:j.t[0], hot:hot, fresh:!!was && hot > was.hot, at:Date.now() }; AW.now = null;
+  AW.log.unshift(AW.last); AW.log = AW.log.slice(0, 30);
+  AW.due = Date.now() + Math.max(AW_STEP, ms * 60);      // never more than about 2% of the device's time, also in a shop with years of sales
+}
+function awTick(){
+  if(!awMay()){ if(AW.on){ AW.on = false; AW.now = AW.last = null; AW.q = []; AW.round = []; AW.res = {}; AW.log = []; AW.seen = null; awPaint(); } return; }
+  var k = String(State.session.userId || ''); if(!AW.on || AW.key !== k){ AW.on = true; AW.key = k; AW.since = Date.now(); AW.n = 0; AW.res = {}; AW.log = []; AW.q = []; AW.round = []; AW.due = Date.now() + 1500; }
+  awWatch();
+  if(AW.now){ if(Date.now() >= AW.busyAt) awWork(AW.now); }
+  else if(Date.now() >= AW.due){ AW.now = awNext(); AW.busyAt = Date.now() + (document.hidden ? 0 : AW_SHOW); if(!AW.now) AW.due = Date.now() + AW_STEP; }
+  awPaint();
+}
+function awHotList(){ var had = {}; return Object.keys(AW.res).map(function(k){ return AW.res[k]; }).filter(function(r){ if(!(r.hot > 0) || had[r.name]) return false; had[r.name] = 1; return true; }); }      // agents that share a tool say it once
+/* the agent's name in the language of the app */
+function awName(a){ if(currentLangCode() === 'en') return a.name; var n = a.name.replace(/ agent$/, ''), t = tr(n); return (t !== n ? t : tr(a.page)) + ' ' + tr('agent'); }
+function awSaid(x){ return x.hot ? x.hot + ' ' + tr(x.hot === 1 ? 'thing needs you' : 'things need you') : tr('all good'); }
+/* the line at the top of every page */
+function awPaint(){
+  if(document.hidden) return;
+  var c = document.getElementById('content'), el = document.getElementById('awLine');
+  if(!AW.on || !c || !c.parentNode){ if(el) el.remove(); return; }
+  if(!el){
+    if(!document.getElementById('awCss')){ var st = document.createElement('style'); st.id = 'awCss'; st.textContent = AW_CSS; document.head.appendChild(st); }
+    el = document.createElement('button'); el.type = 'button'; el.id = 'awLine'; el.innerHTML = '<i></i><u><b></b><span></span></u><em></em>';
+    el.addEventListener('click', awOpen);
+  }
+  var hd = c.querySelector(':scope > #ppHead');      // the page's own header stays first, the line comes under it
+  if(hd ? hd.nextSibling !== el : c.firstChild !== el) c.insertBefore(el, hd ? hd.nextSibling : c.firstChild);
+  var x = AW.now ? { a:AW.now.a, name:AW.now.t[0] } : AW.last, hot = awHotList().length;
+  var h = x ? awName(x.a) : tr('Your agents'), s = !x ? tr('are starting') : AW.now ? tr('is checking') + ': ' + tr(x.name) : tr(x.name) + ': ' + awSaid(x), e = hot ? String(hot) : '';
+  var put = function(q, v){ var n = el.querySelector(q); if(n.textContent !== v) n.textContent = v; };
+  put('b', h); put('span', s); put('em', e); el.classList.toggle('busy', !!AW.now); el.classList.toggle('hot', !AW.now && !!(x && x.hot)); el.setAttribute('aria-label', tr('Agents at work'));
+  if(AW.ui && AW.ui.isConnected) awBoard();
+}
+var AW_CSS = '#awLine{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 10px;position:relative;z-index:2;padding:5px 14px;border-radius:16px;border:1px solid rgba(43,234,159,.45);background:linear-gradient(90deg,#0B5A43,#07382B);color:#DDF7EC;font:inherit;font-size:12.5px;line-height:1.3;text-align:left;cursor:pointer;min-height:50px;box-sizing:border-box;}' +
+  '#awLine i{flex:none;width:8px;height:8px;border-radius:50%;background:#2BEA9F;animation:awP 2.4s ease-in-out infinite;}#awLine.busy i{animation-duration:.8s;}#awLine.hot i{background:#F2C25A;}' +
+  '#awLine u{flex:1;min-width:0;text-decoration:none;}#awLine b{display:block;color:#F2C25A;font-weight:600;}#awLine span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}#awLine em{flex:none;font-style:normal;font-weight:700;color:#052A21;background:#F2C25A;border-radius:999px;padding:1px 8px;}#awLine em:empty{display:none;}' +
+  '.aw-row .aw-d{flex:none;width:9px;height:9px;border-radius:50%;background:#2BEA9F;margin-right:10px;}.aw-row.now .aw-d{animation:awP .8s infinite;}.aw-row.hot .aw-d{background:#F2C25A;}' +
+  /* Home on a phone or tablet runs up behind the top bar and keeps its own room for it: the line goes under the bar, in that room. Only styling, nothing is measured */
+  '@media (max-width:1023px){.app.dash-bg #awLine{width:calc(100% - 28px);margin:calc(var(--tb-h,76px) + env(safe-area-inset-top,0px) + 10px) 14px calc(4px - var(--tb-h,76px) - env(safe-area-inset-top,0px));}}' +
+  '@keyframes awP{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.7);}}@media (prefers-reduced-motion:reduce){#awLine i,.aw-row.now .aw-d{animation:none;}}@media print{#awLine{display:none;}}';
+function awAgo(t){ var s = Math.round((Date.now() - t) / 1000); return s < 60 ? s + ' ' + tr('seconds ago') : Math.round(s / 60) + ' ' + tr('minutes ago'); }
+/* the page where all of them are seen working */
+function awOpen(){
+  try{ agDockClose(); }catch(e){}
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(tr('Agents at work')) + '</h2></div><div class="banner" id="awSum" style="display:block;"></div><div class="section-title">' + esc(tr('Needs you')) + '</div><div class="rowlist" id="awHot"></div><div class="section-title">' + esc(tr('All agents')) + '</div><div class="rowlist" id="awAll"></div><div class="section-title">' + esc(tr('Just done')) + '</div><div class="rowlist" id="awLog"></div>');
+  AW.ui = ov; awBoard();
+  ov.addEventListener('click', function(ev){ var b = ev.target.closest('[data-aw]'); if(!b) return; var say = b.getAttribute('data-aw'), a = paAgent(b.getAttribute('data-aw-a')); closeModal(); if(a) paOpen(a); if(a && !say) agMenuShow(a); else agDockSay(say); });
+}
+function agMenuShow(a){ agDockShow(atMenu(a), ''); }
+function awBoard(){
+  var ov = AW.ui, set = function(id, h){ var e = ov.querySelector(id); if(e && e._h !== h){ e._h = h; e.innerHTML = h; } }, hot = awHotList().sort(function(x, y){ return y.hot - x.hot; }), row = function(cls, aid, say, t, s, r){ return '<div class="row aw-row ' + cls + '" data-aw="' + esc(say) + '" data-aw-a="' + esc(aid) + '" style="cursor:pointer;"><span class="aw-d"></span><div class="main"><div class="title">' + esc(t) + '</div><div class="sub">' + esc(s) + '</div></div>' + (r ? '<div class="right num">' + esc(r) + '</div>' : '') + '</div>'; };
+  set('#awSum', esc(AW.n + ' ' + tr('checks done since you opened Pesa. They keep working as long as Pesa is open. They only look and prepare: every job still waits for your Confirm.')));
+  set('#awHot', hot.length ? hot.map(function(r){ return row('hot', r.a.id, r.name, tr(r.name), awName(r.a) + ': ' + r.text.slice(0, 120), String(r.hot)); }).join('') : '<div class="empty"><div class="s">' + esc(tr('Nothing needs you right now.')) + '</div></div>');
+  set('#awAll', paAgents().filter(function(a){ return awJobs(a).length && a.key !== 'terminal'; }).map(function(a){
+    var l = awJobs(a).map(function(j){ return AW.res[j.id]; }).filter(Boolean), last = l.reduce(function(m, r){ return Math.max(m, r.at); }, 0), now = AW.now && AW.now.a === a, n = l.reduce(function(m, r){ return m + (r.hot ? 1 : 0); }, 0);
+    return row(now ? 'now' : n ? 'hot' : '', a.id, '', awName(a), now ? tr('is checking') + ': ' + tr(AW.now.t[0]) : last ? tr('Last check') + ' ' + awAgo(last) + ' \u00b7 ' + l.length + ' / ' + awJobs(a).length : tr('Next in line'), n ? String(n) : ''); }).join(''));
+  set('#awLog', AW.log.slice(0, 8).map(function(x){ return '<div class="row"><div class="main"><div class="title">' + esc(awName(x.a) + ': ' + tr(x.name)) + '</div><div class="sub">' + esc(awSaid(x)) + '</div></div><div class="right num">' + esc(fmtClock(new Date(x.at).toISOString())) + '</div></div>'; }).join(''));
+}
+(function(){
+  if(typeof agentParse === 'function'){ var ap = agentParse; agentParse = function(raw){ var q = paLow(raw).replace(/[?!.]+$/, ''); if(awMay() && /^(?:(?:show|open) (?:me )?)?(?:the |my |all )?agents (?:at work|working|live)$|^are (?:the |my |all )?agents (?:working|busy|alive|active|awake)$/.test(q)){ var run = function(){ awOpen(); }; run._paSelf = true; return { text:tr('Yes. Your agents are at work.') + ' ' + AW.n + ' ' + tr('checks done so far.'), run:run }; } return ap.apply(this, arguments); }; }
+  /* put back at once when the page is drawn again, so nothing jumps */
+  if(typeof render === 'function'){ var rd = render; render = function(){ var out = rd.apply(this, arguments); try{ awPaint(); }catch(e){} return out; }; }
+  /* the page you open gets its agent first */
+  if(typeof setTab === 'function'){ var st = setTab; setTab = function(tab){ var out = st.apply(this, arguments); try{ if(AW.on){ awFront('tab-' + tab); AW.due = Date.now() + 1500; AW.busyAt = Math.max(AW.busyAt, AW.due); } }catch(e){} return out; }; }      // nobody works while you are still changing pages
+  setInterval(function(){ try{ awTick(); }catch(e){ AW.now = null; AW.due = Date.now() + AW_STEP; } }, 500);      // an error in one check never stops the others
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden){ AW.due = 0; try{ awTick(); }catch(e){} } });
+})();
+/*AWLIVE:END*/
 /*BZDO:START (generated by tools/embed_block.py from tools/blaze_do.js, edit that file instead)*/
 /* ---- Blaze does it, or asks for the one thing that is missing (owner, 2026-12-27: "blaze needs to do the most, if he ask it, he must execute it") ----
    doFirst(text) runs before the other rules, on Blaze's page, in his bar and in the team chat. Two parts:

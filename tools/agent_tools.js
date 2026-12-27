@@ -3,6 +3,7 @@
  * its buttons hand a normal sentence to Blaze, or open a page, so every save still shows Confirm.
  * [name, function that gives { text, lines, next:[[button, sentence]], run }]. Pages that only show information have no tools. */
 var _atList = null;
+function atHot(r, n){ r.hot = n; return r; }      // n things need the owner
 function atDays(n){ return smFigures(smDay(-n + 1), smDay(1)); }
 function atAgo(iso){ return Math.floor((Date.now() - new Date(iso).getTime()) / 86400000); }
 function atSay(text, lines, next, run){ return { text:text, lines:(lines || []).slice(0, 8), next:next || [], run:run || null }; }
@@ -30,7 +31,7 @@ function atTogether(){
 /* ---- stock ---- */
 function atOrder(){
   var l = smReorderList(); if(!l.length) return atSay(tr('Nothing needs ordering right now.'));
-  return atSay(l.length + ' ' + tr(l.length === 1 ? 'product needs ordering.' : 'products need ordering.'), l.slice(0, 6).map(function(r){ return r.product.name + ': ' + tr('order') + ' ' + r.qty + ', ' + tr('In stock now') + ': ' + r.stock + (isFinite(r.daysLeft) ? ', ' + tr('lasts about') + ' ' + Math.max(0, Math.floor(r.daysLeft)) + ' ' + tr('days') : ''); }), (State.suppliers || []).length ? [['Order these', function(){ smDraftOrder(l); }]] : [['Add a supplier', 'add a supplier']]);
+  return atHot(atSay(l.length + ' ' + tr(l.length === 1 ? 'product needs ordering.' : 'products need ordering.'), l.slice(0, 6).map(function(r){ return r.product.name + ': ' + tr('order') + ' ' + r.qty + ', ' + tr('In stock now') + ': ' + r.stock + (isFinite(r.daysLeft) ? ', ' + tr('lasts about') + ' ' + Math.max(0, Math.floor(r.daysLeft)) + ' ' + tr('days') : ''); }), (State.suppliers || []).length ? [['Order these', function(){ smDraftOrder(l); }]] : [['Add a supplier', 'add a supplier']]), l.length);
 }
 function atSlow(){
   var l = smSlow(30); if(!l.length) return atSay(tr('Everything in stock sold in the last 30 days, or is too new to tell.'));
@@ -38,12 +39,12 @@ function atSlow(){
 }
 function atPrices(){
   var A = smPriceAdvice(), l = A.rises.concat(A.low); if(!l.length) return atSay(tr('Your prices look healthy. No product is below your target margin of') + ' ' + A.target + '%.');
-  return atSay(l.length + ' ' + tr(l.length === 1 ? 'price to look at.' : 'prices to look at.'), l.slice(0, 6).map(function(x){ return x.product.name + ': ' + smM(x.sell) + ', ' + tr('cost') + ' ' + smM(x.cost) + ', ' + tr('advice') + ' ' + smM(x.suggest); }), [['Change the first price', 'change price of ' + l[0].product.name + ' to ' + l[0].suggest], ['See all prices', function(){ smOpenPriceSheet(); }]]);
+  return atHot(atSay(l.length + ' ' + tr(l.length === 1 ? 'price to look at.' : 'prices to look at.'), l.slice(0, 6).map(function(x){ return x.product.name + ': ' + smM(x.sell) + ', ' + tr('cost') + ' ' + smM(x.cost) + ', ' + tr('advice') + ' ' + smM(x.suggest); }), [['Change the first price', 'change price of ' + l[0].product.name + ' to ' + l[0].suggest], ['See all prices', function(){ smOpenPriceSheet(); }]]), l.length);
 }
 function atGaps(){
   var P = (State.products || []).filter(function(p){ return !p.demo; }), c = P.filter(function(p){ return !(Number(p.costPrice) > 0); }), s = P.filter(function(p){ return !(Number(p.sellPrice) > 0); }), b = P.filter(function(p){ return !p.barcode; }), nm = function(l){ return l.slice(0, 4).map(function(p){ return p.name; }).join(', ') + (l.length > 4 ? ' +' + (l.length - 4) : ''); };
   var L = []; if(s.length) L.push(tr('No selling price') + ' (' + s.length + '): ' + nm(s)); if(c.length) L.push(tr('No cost price, so profit is wrong') + ' (' + c.length + '): ' + nm(c)); if(b.length) L.push(tr('No barcode') + ' (' + b.length + '): ' + nm(b));
-  return L.length ? atSay(tr('These products are not complete') + ':', L) : atSay(tr('Every product has a price, a cost and a barcode.'));
+  return L.length ? atHot(atSay(tr('These products are not complete') + ':', L), P.filter(function(p){ return s.indexOf(p) > -1 || c.indexOf(p) > -1; }).length) : atSay(tr('Every product has a price, a cost and a barcode.'));
 }
 function atCount(){
   var last = (State.stockTakes || []).filter(function(t){ return t.status === 'posted' && t.postedAt; }).sort(function(a, b){ return String(b.postedAt).localeCompare(String(a.postedAt)); })[0], v = {}; atDays(30).items.forEach(function(r){ v[r.id] = r.qty; });
@@ -53,7 +54,7 @@ function atCount(){
 /* ---- customers ---- */
 function atRemind(){
   var l = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; }).map(function(c){ return { c:c, d:customerDaysLate(c) || 0 }; }).sort(function(a, b){ return b.c.balance * (1 + b.d / 30) - a.c.balance * (1 + a.d / 30); }); if(!l.length) return atSay(tr('Nobody owes you anything right now.'));
-  return atSay(tr('Remind these customers first') + ':', l.slice(0, 5).map(function(x, i){ return (i + 1) + '. ' + x.c.name + ': ' + smM(x.c.balance) + (x.d > 0 ? ', ' + x.d + ' ' + tr('days') : ''); }), l.slice(0, 2).map(function(x){ return [tr('Remind') + ' ' + x.c.name, 'send ' + x.c.name + ' a reminder']; }));
+  return atHot(atSay(tr('Remind these customers first') + ':', l.slice(0, 5).map(function(x, i){ return (i + 1) + '. ' + x.c.name + ': ' + smM(x.c.balance) + (x.d > 0 ? ', ' + x.d + ' ' + tr('days') : ''); }), l.slice(0, 2).map(function(x){ return [tr('Remind') + ' ' + x.c.name, 'send ' + x.c.name + ' a reminder']; })), l.filter(function(x){ return x.d >= 30; }).length);
 }
 function atTop(){
   var l = atGroup(atSold(90), function(s){ return s.customerId ? s.customerName : ''; }, function(s){ return s.total; }); if(!l.length) return atSay(tr('No sale in the last 90 days has a customer name on it. Choose the customer at the till, then I can tell you who buys most.'));
@@ -64,7 +65,7 @@ function atQuiet(){
   var l = (State.customers || []).filter(function(c){ return last[c.id] && Date.now() - last[c.id] > 30 * 86400000; }).map(function(c){ return { c:c, d:Math.floor((Date.now() - last[c.id]) / 86400000) }; }).sort(function(a, b){ return a.d - b.d; }); if(!l.length) return atSay(tr('No regular customer has gone quiet.'));
   return atSay(tr('These customers bought before, but not in the last 30 days') + ':', l.slice(0, 6).map(function(x){ return x.c.name + ': ' + x.d + ' ' + tr('days'); }), [[tr('WhatsApp') + ' ' + l[0].c.name, 'whatsapp ' + l[0].c.name]]);
 }
-function atLimit(){ var l = overLimitCustomers(); return l.length ? atSay(tr('Over their credit limit') + ':', l.map(function(c){ return c.name + ': ' + smM(c.balance) + ' / ' + smM(c.creditLimit); }), [[tr('Remind') + ' ' + l[0].name, 'send ' + l[0].name + ' a reminder']]) : atSay(tr('No customer is over the credit limit.')); }
+function atLimit(){ var l = overLimitCustomers(); return l.length ? atHot(atSay(tr('Over their credit limit') + ':', l.map(function(c){ return c.name + ': ' + smM(c.balance) + ' / ' + smM(c.creditLimit); }), [[tr('Remind') + ' ' + l[0].name, 'send ' + l[0].name + ' a reminder']]), l.length) : atSay(tr('No customer is over the credit limit.')); }
 /* ---- money out ---- */
 function atSpend(){
   var a = atMonth(0), b = atMonth(-1), g = function(r){ return atGroup((State.expenses || []).filter(function(e){ return smIn(e.createdAt, r[0], r[1]); }), function(e){ return e.category || tr('Other'); }, function(e){ return e.amount; }); }, A = g(a), B = g(b), sum = function(l){ return l.reduce(function(x, y){ return x + y.v; }, 0); };
@@ -74,10 +75,10 @@ function atSpend(){
 function atDouble(){
   var l = (State.expenses || []).filter(function(e){ return e.createdAt && atAgo(e.createdAt) <= 60; }).sort(function(a, b){ return String(a.createdAt).localeCompare(String(b.createdAt)); }), out = [];
   l.forEach(function(e, i){ for(var j = i + 1; j < l.length; j++){ var f = l[j]; if(new Date(f.createdAt) - new Date(e.createdAt) > 3 * 86400000) break; if(Number(f.amount) === Number(e.amount) && f.category === e.category){ out.push(tr(e.category) + ': ' + smM(e.amount) + ', ' + fmtDay(e.createdAt) + ' ' + tr('and') + ' ' + fmtDay(f.createdAt)); break; } } });
-  return out.length ? atSay(tr('These may be entered twice. Check them') + ':', out) : atSay(tr('No expense looks entered twice in the last 60 days.'));
+  return out.length ? atHot(atSay(tr('These may be entered twice. Check them') + ':', out), out.length) : atSay(tr('No expense looks entered twice in the last 60 days.'));
 }
 /* ---- till, losses, safety ---- */
-function atTill(){ return atSay(tr('Cash and stock gaps in the last 30 days') + ':', smLossLines(smLoss(smDay(-29), smDay(1)))); }
+function atTill(){ var L = smLoss(smDay(-29), smDay(1)); return atHot(atSay(tr('Cash and stock gaps in the last 30 days') + ':', smLossLines(L)), L.flags.length); }
 function atDrawer(){
   var l = (State.tillSessions || []).filter(function(t){ return t.status === 'open'; }); if(!l.length) return atSay(tr('No till is open right now.'), [], [['Open the till', 'open the till']]);
   return atSay(tr('This much cash should be in the drawer now') + ':', l.map(function(t){ return smWho(t.cashierName) + ': ' + smM(tillExpected(t, tillTotals(t.id))); }));
@@ -87,7 +88,7 @@ function atLost(){
   var p = atGroup(l, function(w){ return w.productName; }, v), r = atGroup(l, function(w){ return w.reason; }, v);
   return atSay(tr('Lost in the last 30 days, at cost') + ': ' + smM(l.reduce(function(a, w){ return a + v(w); }, 0)) + '.', p.slice(0, 5).map(function(x){ return x.k + ': ' + smM(x.v); }).concat(r.slice(0, 3).map(function(x){ return tr('Reason') + ': ' + tr(x.k) + ', ' + smM(x.v); })));
 }
-function atRisk(){ var l = smartRiskFlags(); return l.length ? atSay(tr('Worth checking. These are signs, not proof') + ':', l.map(function(f){ return f.title + '. ' + f.body; })) : atSay(tr('Nothing unusual found in the last 30 days.')); }
+function atRisk(){ var l = smartRiskFlags(); return l.length ? atHot(atSay(tr('Worth checking. These are signs, not proof') + ':', l.map(function(f){ return f.title + '. ' + f.body; })), l.length) : atSay(tr('Nothing unusual found in the last 30 days.')); }
 function atChanges(){ var l = (State.auditLog || []).filter(function(a){ return a.createdAt && atAgo(a.createdAt) < 7; }); return l.length ? atSay(l.length + ' ' + tr('actions in the last 7 days, by person') + ':', atGroup(l, function(a){ return a.userName || tr('Not recorded'); }, function(){ return 1; }).map(function(x){ return x.k + ': ' + x.v; })) : atSay(tr('No actions in the last 7 days.')); }
 /* ---- people ---- */
 function atWeekHours(){
@@ -99,18 +100,18 @@ function atStaffSales(){
   return atSay(tr('Sales per person in the last 30 days') + ':', g.map(function(x){ var n = l.filter(function(s){ return (s.cashierName || tr('Not recorded')) === x.k; }).length; return x.k + ': ' + smM(x.v) + ', ' + n + ' ' + tr(n === 1 ? 'sale' : 'sales') + ', ' + smM(x.v / n) + ' ' + tr('each'); }));
 }
 function atOnNow(){ var l = (State.clockLogs || []).filter(function(x){ return !x.outAt && Date.now() - new Date(x.inAt) < 16 * 3600000; }); return l.length ? atSay(tr('Clocked in right now') + ':', l.map(function(x){ return x.userName + ': ' + fmtHM(clockMs(x)); })) : atSay(tr('Nobody is clocked in right now.')); }
-function atUnread(){ var l = unreadMessages(); return l.length ? atSay(l.length + ' ' + tr(l.length === 1 ? 'message you have not read.' : 'messages you have not read.'), l.slice(0, 5).map(function(m){ return (m.fromName || '') + ': ' + String(m.title || m.body || '').slice(0, 70); })) : atSay(tr('You have read every message.')); }
+function atUnread(){ var l = unreadMessages(); return l.length ? atHot(atSay(l.length + ' ' + tr(l.length === 1 ? 'message you have not read.' : 'messages you have not read.'), l.slice(0, 5).map(function(m){ return (m.fromName || '') + ': ' + String(m.title || m.body || '').slice(0, 70); })), l.length) : atSay(tr('You have read every message.')); }
 /* ---- paper, suppliers, places ---- */
 function atOwedInv(){
   var t = todayKey(), l = (State.invoices || []).filter(function(i){ return i.type === 'invoice' && !i.paid && !/^(?:paid|void|cancelled)$/.test(i.status || ''); }).sort(function(a, b){ return String(a.dueDateStr || '9').localeCompare(String(b.dueDateStr || '9')); }); if(!l.length) return atSay(tr('Every invoice is paid.'));
   var late = l.filter(function(i){ return i.dueDateStr && i.dueDateStr < t; });
-  return atSay(l.length + ' ' + tr(l.length === 1 ? 'invoice is not paid' : 'invoices are not paid') + ', ' + smM(l.reduce(function(a, i){ return a + (Number(i.total) || 0); }, 0)) + '. ' + tr('Past the due date') + ': ' + late.length + '.', l.slice(0, 6).map(function(i){ return (i.number || '') + ' ' + (i.billToName || '') + ': ' + smM(i.total) + (i.dueDateStr ? ', ' + tr(i.dueDateStr < t ? 'was due' : 'due') + ' ' + fmtDateNice(i.dueDateStr) : ''); }));
+  return atHot(atSay(l.length + ' ' + tr(l.length === 1 ? 'invoice is not paid' : 'invoices are not paid') + ', ' + smM(l.reduce(function(a, i){ return a + (Number(i.total) || 0); }, 0)) + '. ' + tr('Past the due date') + ': ' + late.length + '.', l.slice(0, 6).map(function(i){ return (i.number || '') + ' ' + (i.billToName || '') + ': ' + smM(i.total) + (i.dueDateStr ? ', ' + tr(i.dueDateStr < t ? 'was due' : 'due') + ' ' + fmtDateNice(i.dueDateStr) : ''); })), late.length);
 }
 function atOweSup(){
   var l = (State.suppliers || []).map(function(s){ return { s:s, v:rcSupplierData(s.id).owed }; }).filter(function(x){ return x.v > 0.004; }).sort(function(a, b){ return b.v - a.v; }); if(!l.length) return atSay(tr('You owe no supplier anything, from the invoices you entered.'));
   return atSay(tr('You owe your suppliers') + ' ' + smM(l.reduce(function(a, x){ return a + x.v; }, 0)) + '.', l.slice(0, 6).map(function(x){ return x.s.name + ': ' + smM(x.v); }), [[tr('Pay') + ' ' + l[0].s.name, 'pay supplier ' + l[0].s.name + ' ' + l[0].v]]);
 }
-function atRises(){ var l = smPriceAdvice().rises; return l.length ? atSay(tr('These cost you more than before') + ':', l.slice(0, 6).map(function(x){ return x.product.name + ': ' + smM(x.from) + ' ' + tr('to') + ' ' + smM(x.cost) + ', ' + tr('advice') + ' ' + smM(x.suggest); }), [['Change the first price', 'change price of ' + l[0].product.name + ' to ' + l[0].suggest]]) : atSay(tr('No cost price went up in the last 60 days.')); }
+function atRises(){ var l = smPriceAdvice().rises; return l.length ? atHot(atSay(tr('These cost you more than before') + ':', l.slice(0, 6).map(function(x){ return x.product.name + ': ' + smM(x.from) + ' ' + tr('to') + ' ' + smM(x.cost) + ', ' + tr('advice') + ' ' + smM(x.suggest); }), [['Change the first price', 'change price of ' + l[0].product.name + ' to ' + l[0].suggest]]), l.length) : atSay(tr('No cost price went up in the last 60 days.')); }
 function atWaiting(){
   var l = (State.purchaseOrders || []).filter(function(o){ return o.status === 'ordered' || o.status === 'draft'; }).sort(function(a, b){ return String(a.createdAt).localeCompare(String(b.createdAt)); }); if(!l.length) return atSay(tr('No order is waiting.'));
   return atSay(l.length + ' ' + tr(l.length === 1 ? 'order is not finished.' : 'orders are not finished.'), l.slice(0, 6).map(function(o){ return lkSupName(o.supplierId) + ': ' + smM(rcPoTotal(o)) + ', ' + tr(o.status === 'draft' ? 'still a draft' : 'on its way') + ', ' + atAgo(o.createdAt) + ' ' + tr('days'); }));
@@ -137,14 +138,14 @@ function atPromo(){
 }
 function atProfile(){
   var c = State.company || {}, need = [['phone', 'Business phone', 'set my business phone'], ['email', 'Business email', 'set my business email'], ['address', 'Address', 'set my business address']].filter(function(x){ return !String(c[x[0]] || '').trim(); }); if(!(State.settings || {}).logoDataUrl) need.push(['logo', 'Logo', 'upload my logo']);
-  return need.length ? atSay(tr('These go on your invoices and are still empty') + ':', need.map(function(x){ return tr(x[1]); }), need.slice(0, 3).map(function(x){ return [x[1], x[2]]; })) : atSay(tr('Your business details are complete.'));
+  return need.length ? atHot(atSay(tr('These go on your invoices and are still empty') + ':', need.map(function(x){ return tr(x[1]); }), need.slice(0, 3).map(function(x){ return [x[1], x[2]]; })), need.length) : atSay(tr('Your business details are complete.'));
 }
 function atNoMail(){ var l = (State.customers || []).filter(function(c){ return !c.email; }); return (State.customers || []).length ? atSay(l.length + ' / ' + State.customers.length + ' ' + tr('customers have no email address saved.'), l.slice(0, 6).map(function(c){ return c.name; })) : atSay(tr('There are no customers yet.'), [], [['Add a customer', 'add a customer']]); }
 function atMine(){
   var me = State.session || {}, l = smSalesIn(smDay(0), smDay(1)).filter(function(s){ return !s.refundOf && s.cashierName === me.name; }), h = (State.clockLogs || []).filter(function(x){ return x.userId === me.userId && new Date(x.inAt) >= smDay(-6); }).reduce(function(a, x){ return a + clockMs(x); }, 0);
   return atSay(tr('Your day') + ':', [tr('Your sales today') + ': ' + l.length + ', ' + smM(l.reduce(function(a, s){ return a + (Number(s.total) || 0); }, 0)), tr('Your hours in the last 7 days') + ': ' + fmtHM(h)]);
 }
-function atAsk(q){ return function(){ var r = docSmartParse(q) || {}; return { text:r.text || '', lines:r.lines || [], next:[], run:r.run || null }; }; }
+function atAsk(q){ var f = function(){ var r = docSmartParse(q) || {}; return { text:r.text || '', lines:r.lines || [], next:[], run:r.run || null }; }; f.ask = true; return f; }
 
 /* which tools belong to which agent (the key of its page) */
 function atTools(){
