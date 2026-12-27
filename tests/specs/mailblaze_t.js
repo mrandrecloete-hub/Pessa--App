@@ -1,0 +1,15 @@
+// Blaze emails a quote: the PDF link goes in the email, and a refused PDF is never called attached.
+const { chromium } = require('playwright'); let fail = 0; const ck = (n, c, d) => { console.log((c ? 'ok   ' : 'FAIL ') + n, c || d === undefined ? '' : JSON.stringify(d).slice(0, 700)); if (!c) fail++; };
+(async () => {
+  const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); await require('./biz_boot.js')(p, { demo: true });
+  const run = (attach, link, refuse) => p.evaluate(async ([attach, link, refuse]) => { const T = window.__t; localStorage.setItem('pesa_emailjs_v1', JSON.stringify({ service: 'service_a', key: 'pubkey' })); localStorage.setItem('pesa_email_alerts_v1', JSON.stringify({ on: false, attach, to: 'o@example.com', template: 'template_msg' }));
+    localStorage.setItem('pesa_pdflink_v1', JSON.stringify(link ? { on: true, url: 'https://abc.supabase.co/functions/v1/invoicelink', key: 'long-key-123' } : { on: false }));
+    const c = T.State.customers[0], calls = []; const was = window.fetch;
+    window.fetch = (u, i) => { u = String(u); if (/invoicelink/.test(u)) return Promise.resolve(new Response(JSON.stringify({ link: 'https://abc.supabase.co/x.pdf', days: 30 }), { status: 200 })); if (/emailjs/.test(u)) { const q = JSON.parse(i.body).template_params; calls.push({ doc: !!q.document, m: q.message }); return Promise.resolve(new Response(refuse && q.document ? 'too large' : 'OK', { status: refuse && q.document ? 413 : 200 })); } return was(u, i); };
+    try { const r = ((t) => T.paEmailAct(t, t.toLowerCase()))('email statement for ' + c.name + ' to maria@example.com'); const say = r.confirm ? await r.confirm() : r.text; return { say, calls, lines: r.lines }; } finally { window.fetch = was; } }, [attach, link, refuse]);
+  await p.evaluate(async () => { if (!window.__t.State.customers.length) await window.__t.refs.customers.doc('m').set({ name: 'Maria', phone: '0811234567', balance: 850, createdAt: new Date().toISOString() }); }); await p.waitForTimeout(300);
+  let r = await run(false, true, false); ck('with PDF links the link is in his email', r.calls.length === 1 && /https:\/\/abc\.supabase\.co\/x\.pdf/.test(r.calls[0].m) && !/attached/i.test(r.calls[0].m) && /link to the PDF was added/.test(r.say) && /link to the PDF goes/.test(r.lines.join()), r);
+  r = await run(true, false, true); ck('a refused PDF: sent without it, never called attached, and he says why', r.calls.length === 2 && !r.calls[1].doc && !/attached/i.test(r.calls[1].m) && /did not take the PDF.*413 too large/.test(r.say), r);
+  r = await run(true, false, false); ck('an accepted PDF goes with it', r.calls.length === 1 && r.calls[0].doc && /The PDF went with it/.test(r.say), r);
+  ck('no page errors', !errs.length, errs); console.log(fail ? 'FAILED ' + fail : 'ALL PASS'); await b.close(); process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('FAIL crash', e.message); process.exit(1); });

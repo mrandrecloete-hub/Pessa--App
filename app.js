@@ -11090,7 +11090,14 @@ function pdfNoOpenAction(u8){
   }
   return u8;
 }
-function getJsPDF(){ if(!(window.jspdf && window.jspdf.jsPDF)){ try{ window.__loadJsPdf && window.__loadJsPdf(); }catch(e){} } return (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : null; }
+function getJsPDF(){ if(!(window.jspdf && window.jspdf.jsPDF)){ try{ window.__loadJsPdf && window.__loadJsPdf(); }catch(e){} } if(window.jspdf && window.jspdf.jsPDF){ pdfSmallPictures(window.jspdf.jsPDF); return window.jspdf.jsPDF; } return null; }
+/* pictures go into a PDF packed, without losing quality: a shop logo alone made a PDF of 1 MB and more, too big for email (owner, 2026-12-28) */
+function pdfSmallPictures(J){
+  var api = J.API; if(!api || !api.addImage || api.addImage._small) return;
+  var was = api.addImage;
+  api.addImage = function(img, fmt, x, y, w, h, alias, pack, turn){ return typeof fmt === 'string' && arguments.length >= 6 ? was.call(this, img, fmt, x, y, w, h, alias, pack || 'FAST', turn) : was.apply(this, arguments); };
+  api.addImage._small = true;
+}
 // The PDF library loads from an external CDN via a <script> tag; on a slow
 // connection or right after a cold app launch it may not have finished
 // loading yet by the time someone taps a PDF button. Poll briefly instead
@@ -12512,7 +12519,7 @@ function openSendSheet(ctx){
     var list = emailIn.value.split(/[;,]/).map(function(a){ return a.trim(); }).filter(Boolean);
     if(!list.length || !list.every(looksLikeEmail)){ toast(tr('Enter a valid email address')); emailIn.focus(); return; }
     if(list.length > 5){ toast(tr('Send to 5 addresses or fewer at a time')); return; }
-    var name = recipientName(), okN = 0, why = '', wanted = false, attachedAll = true, file = null;
+    var name = recipientName(), okN = 0, why = '', pdfWhy = '', attachedAll = true, file = null;
     btn.disabled = true; showResult(tr('Sending…'), null, null); toast(tr('Sending…'));
     var needFile = !!ctx.buildFile && (emailAttachOn() || pdfLinkReady());
     if(needFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
@@ -12522,18 +12529,22 @@ function openSendSheet(ctx){
       if(lk.ok) linkText = '\n\n' + tr('Open the PDF') + ': ' + lk.link + '\n' + tr('This link works for') + ' ' + lk.days + ' ' + tr('days.');
       else linkWhy = lk.reason;
     }
-    var body = ctx.emailBody(name, attachPdf) + linkText;
+    var plain = ctx.emailBody(name, false) + linkText, body = attachPdf ? ctx.emailBody(name, true) + linkText : plain;
     for(var i = 0; i < list.length; i++){
-      var res = await emailSendNow(list[i], ctx.subject, body, attachPdf ? { file:file } : null);
-      if(res.ok){ okN++; if(res.wanted) wanted = true; if(attachPdf && !res.attached) attachedAll = false; } else why = res.reason;
+      var res = await emailSendNow(list[i], ctx.subject, body, attachPdf ? { file:file } : null, plain);
+      if(res.ok){ okN++; if(attachPdf && !res.attached){ attachedAll = false; pdfWhy = res.pdfWhy; } } else why = res.reason;
     }
     btn.disabled = false;
     if(okN){ logSend('email', 'sent from Pesa through the email service to ' + okN + ' address(es)' + (attachPdf && attachedAll ? ' with the PDF' : (linkText ? ' with a PDF link' : ''))); }
-    var pdfNote = attachPdf ? (attachedAll ? tr('The PDF was attached.') : (linkText ? tr('A link to the PDF was added.') : tr('Your EmailJS plan did not accept the PDF, so the details were sent without it. Use Email with PDF to attach it.'))) : (linkText ? tr('A link to the PDF was added.') : '');
-    if(linkWhy) pdfNote += (pdfNote ? ' ' : '') + tr('No PDF link was added:') + ' ' + tr(pdfLinkReasonText(linkWhy));
+    var pdfNote = !ctx.buildFile ? '' : needFile && !file ? tr('The PDF could not be made, so the details went without it.') : emailPdfNote({ attached:attachPdf && attachedAll, wanted:attachPdf, why:pdfWhy, size:file ? file.size : 0, link:!!linkText, linkWhy:linkWhy });
     toast(okN === list.length ? tr('Email sent to') + ' ' + list.join(', ') : tr('The email could not be sent'));
-    if(okN === list.length) showResult(tr('Sent to')+' '+list.join(', ')+'.' + (pdfNote ? ' ' + pdfNote : ''), null, null);
-    else showResult(why === 'daily_limit' ? tr('Today’s limit of 30 direct emails on this device is used up. Use Email with PDF instead.') : tr('The email could not be sent. Check your internet connection and the EmailJS settings, or use Email with PDF.'), null, body);
+    if(okN === list.length){
+      showResult(tr('Sent to')+' '+list.join(', ')+'.' + (pdfNote ? ' ' + pdfNote : ''), null, null);
+      if(ctx.buildFile && !linkText && !(attachPdf && attachedAll)){   // the free way is one tap away
+        var again = document.createElement('button'); again.type = 'button'; again.id = 'sdPdfAgain'; again.className = 'btn btn-primary'; again.style.cssText = 'margin-top:8px;'; again.textContent = tr('Email with PDF');
+        again.addEventListener('click', function(){ sendEmail(); }); result.appendChild(again);
+      }
+    } else showResult(why === 'daily_limit' ? tr('Today’s limit of 30 direct emails on this device is used up. Use Email with PDF instead.') : tr('The email could not be sent. Check your internet connection and the EmailJS settings, or use Email with PDF.'), null, body);
   }
   async function sendWaNow(btn){
     var phone = phoneIn.value.trim();
@@ -13073,7 +13084,7 @@ function emailAttachOn(){ try{ return !!(JSON.parse(localStorage.getItem(EMAIL_A
 function fileToDataUrl(file){ return new Promise(function(res){ try{ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result || '')); }; fr.onerror = function(){ res(''); }; fr.readAsDataURL(file); }catch(e){ res(''); } }); }
 /** Sends one email straight away through EmailJS. attach = { file } adds the PDF as the "document" attachment variable
  * (EmailJS paid plans only). Resolves { ok, attached } or { ok:false, reason }. At most 30 a day on this device. */
-async function emailSendNow(to, subject, message, attach){
+async function emailSendNow(to, subject, message, attach, plain){   // plain: the wording without "attached", for when the PDF is refused
   var c = emailSendCfg(); if(!c) return { ok:false, reason:'not_configured' };
   var day = new Date().toISOString().slice(0,10), k = 'pesa_email_send_count_v1', n = 0;
   try{ var o = JSON.parse(localStorage.getItem(k) || '{}') || {}; n = o.day === day ? (o.n || 0) : 0; }catch(e){}
@@ -13081,21 +13092,30 @@ async function emailSendNow(to, subject, message, attach){
   var params = { to_email:to, subject:subject, message:message, shop_name:(State.settings && State.settings.shopName) || 'Pesa', app_name:'Pesa' };
   var uri = (attach && attach.file) ? await fileToDataUrl(attach.file) : '';
   async function post(withPdf){
-    var pr = Object.assign({}, params); if(withPdf){ pr.document = uri; pr.document_name = attach.file.name; }
+    var pr = Object.assign({}, params); if(withPdf){ pr.document = uri; pr.document_name = attach.file.name; } else if(uri && plain) pr.message = plain;
     var r = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method:'POST', headers:{ 'Content-Type':'application/json' },
       body: JSON.stringify({ service_id:c.service, template_id:c.template, user_id:c.key, template_params:pr }) });
     if(!r.ok){ var et = ''; try{ et = await r.text(); }catch(e){} lastErr = (r.status ? r.status + ' ' : '') + String(et || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200); }
     return r.ok;
   }
-  var lastErr = '';
+  var lastErr = '', pdfWhy = '';
   try{
     var attached = false, ok = false;
-    if(uri){ try{ ok = await post(true); attached = ok; }catch(e){ ok = false; } }
+    if(uri){ try{ ok = await post(true); attached = ok; }catch(e){ ok = false; } if(!ok) pdfWhy = lastErr || 'refused'; }
     if(!ok){ ok = await post(false); attached = false; }
     if(!ok) return { ok:false, reason:'failed', detail:lastErr };
     try{ localStorage.setItem(k, JSON.stringify({ day:day, n:n + 1 })); }catch(e){}
-    return { ok:true, attached:attached, wanted:!!uri };
+    return { ok:true, attached:attached, wanted:!!uri, pdfWhy:pdfWhy };
   }catch(e){ return { ok:false, reason:'network' }; }
+}
+/* what happened to the PDF, in plain words. EmailJS only says that it took the email, never whether its template passes the PDF on. */
+function emailPdfNote(o){
+  if(o.attached) return tr('The PDF went with it.') + (o.link ? ' ' + tr('A link to the PDF was added.') : '') + ' ' + tr('If the email arrives without the PDF, open your message template in EmailJS, tap Attachments and add a Variable Attachment with the parameter name document.');
+  var no = '';
+  if(o.wanted) no = tr('EmailJS did not take the PDF ({0} KB), so the details went without it. Its free plan takes no attachments, and the Personal plan takes up to 500 KB.').replace('{0}', Math.max(1, Math.round((o.size || 0) * 4 / 3 / 1024))) + (o.why && o.why !== 'refused' ? ' (' + o.why + ')' : '');
+  if(o.link) return (no ? no + ' ' : '') + tr('A link to the PDF was added.');
+  if(!no && !o.linkWhy) no = tr('No PDF went with it: attaching the PDF and PDF links are not set up on this device (Settings, Notifications and email).');
+  return no + (o.linkWhy ? (no ? ' ' : '') + tr('No PDF link was added:') + ' ' + tr(pdfLinkReasonText(o.linkWhy)) : '');
 }
 /* ---- Send now by WhatsApp: through the shop's own Supabase function (supabase/functions/whatsapp), which holds the Meta token ---- */
 var WA_KEY = 'pesa_wa_v1';
@@ -22541,7 +22561,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.589';
+var APP_VERSION = '2026.10.590';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22884,6 +22904,12 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.590', items:[
+    'PDFs with a shop logo are now much smaller, so they can go with an email. A logo alone could make the PDF bigger than the email service allows',
+    'Fixed: an email no longer says a PDF is attached when the email service refused it',
+    'After Send now by email Pesa always says if the PDF went, and if not, why, with Email with PDF one tap away',
+    'Blaze can now put a PDF link in the emails he sends'
+  ] },
   { v:'2026.10.589', items:[
     'Email settings: Pesa now warns under the box when an email address or a wrong code is in it, does not save it, and says exactly what is still missing',
     'The browser is asked not to fill those boxes in by itself, and a failed test alert shows the reason EmailJS gave'
@@ -37529,7 +37555,8 @@ function paEmailAct(text, q){
   var ready = false; try{ ready = !!emailSendCfg(); }catch(e){}
   var withPdf = !!(job.ctx.buildFile && ready && emailAttachOn());
   var lines = [tr('To:') + ' ' + to, tr('Subject:') + ' ' + job.ctx.subject];
-  if(job.ctx.buildFile) lines.push(withPdf ? tr('The PDF goes with it.') : ready ? tr('The details go in the email. Attaching the PDF needs the attachment option under Notifications in Settings.') : tr('The PDF can be added in the next step.'));
+  var withLink = !!(job.ctx.buildFile && ready && pdfLinkReady());
+  if(job.ctx.buildFile) lines.push(withPdf ? tr('The PDF goes with it.') : withLink ? tr('A link to the PDF goes in the email.') : ready ? tr('The details go in the email. Attaching the PDF needs the attachment option under Notifications in Settings.') : tr('The PDF can be added in the next step.'));
   if(job.plain) lines.push(job.ctx.emailBody('', false).split('\n')[2]);
   _paMail = null;
   function audit(how){ try{ var u = job.ctx.audit || {}; logAudit(u.action || 'other', u.entityType || 'email', u.entityId || null, (u.label || job.what) + ' ' + how + ' to ' + to + ' by the Email agent at the owner request'); }catch(e){} }
@@ -37547,12 +37574,14 @@ function paEmailAct(text, q){
     try{
       paMark(a);
       if(job.prepare) await job.prepare();
-      var file = null; if(withPdf){ try{ file = await job.ctx.buildFile(); }catch(e){ file = null; } }
-      var res = await emailSendNow(to, job.ctx.subject, job.ctx.emailBody(job.name, !!file), file ? { file:file } : null);
+      var file = null, link = '', linkWhy = ''; if(withPdf || withLink){ try{ file = await job.ctx.buildFile(); }catch(e){ file = null; } }
+      if(file && withLink){ var lk = await pdfLinkMake(file, file.name); if(lk.ok) link = '\n\n' + tr('Open the PDF') + ': ' + lk.link + '\n' + tr('This link works for') + ' ' + lk.days + ' ' + tr('days.'); else linkWhy = lk.reason; }
+      var att = !!file && withPdf, plainB = job.ctx.emailBody(job.name, false) + link;
+      var res = await emailSendNow(to, job.ctx.subject, att ? job.ctx.emailBody(job.name, true) + link : plainB, att ? { file:file } : null, plainB);
       if(!res.ok) return await showReady(paMailWhy(res));
       audit('emailed');
       try{ syncNowSafe(); }catch(e){}
-      return tr('Sent to') + ' ' + to + '.' + (file ? (res.attached ? ' ' + tr('The PDF was attached.') : ' ' + tr('The email service did not take the PDF, so the details went without it.')) : '') + ' ' + tr('If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
+      return tr('Sent to') + ' ' + to + '.' + (job.ctx.buildFile ? ' ' + ((withPdf || withLink) && !file ? tr('The PDF could not be made, so the details went without it.') : emailPdfNote({ attached:!!res.attached, wanted:att, why:res.pdfWhy, size:file ? file.size : 0, link:!!link, linkWhy:linkWhy })) : '') + ' ' + tr('If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
     }catch(e){ return tr('The email could not be sent because of an error in Pesa:') + ' ' + String(e && e.message || e).slice(0, 120) + '. ' + tr('Nothing was sent.'); }
   } };
   return { agent:a, text:a.name + ': ' + tr('Pesa cannot send emails by itself yet, so I will get this one ready for you to send to') + ' ' + to + '. ' + tr('To let me send straight away, add your EmailJS details in Settings, Notifications and email.'), lines:lines, confirmLabel:'Get it ready', confirm:async function(){

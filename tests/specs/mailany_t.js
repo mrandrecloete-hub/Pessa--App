@@ -40,16 +40,23 @@ let fail = 0; const ck = (n, c, extra) => { console.log((c ? '  ok   ' : '  FAIL
       ov.querySelector('#sdRecipient').value = 'manual'; ov.querySelector('#sdEmail').value = 'a@x.com, b@y.com';
       ov.querySelector('[data-channel="emailnow"]').click();
       await new Promise(r => setTimeout(r, 900));
-      return { n: calls.length, first: calls[0] && calls[0].template_params, tpl: calls[0] && calls[0].template_id, hasDoc: calls.map(c => !!c.template_params.document), msg: ov.querySelector('#sdResult').textContent };
+      return { n: calls.length, first: calls[0] && calls[0].template_params, tpl: calls[0] && calls[0].template_id, hasDoc: calls.map(c => !!c.template_params.document), msgs: calls.map(c => c.template_params.message), msg: ov.querySelector('#sdResult').textContent };
     }, { attach, rejectPdf });
   }
   const a1 = await sendNowRun(false, false);
   ck('Send now emails each address straight away', a1.n === 2 && a1.first.to_email === 'a@x.com' && a1.tpl === 'template_msg', a1);
   ck('without the attach switch no PDF is sent', a1.hasDoc.every(x => !x) && /Sent to/.test(a1.msg), a1);
   const a2 = await sendNowRun(true, false);
-  ck('with the attach switch the PDF is attached', a2.n === 2 && a2.hasDoc.every(x => x) && /^data:application\/pdf;base64,/.test(a2.first.document) && a2.first.document_name === 'receipt-INV-0007.pdf' && /attached/i.test(a2.msg), a2);
+  ck('with the attach switch the PDF is attached', a2.n === 2 && a2.hasDoc.every(x => x) && /^data:application\/pdf;base64,/.test(a2.first.document) && a2.first.document_name === 'receipt-INV-0007.pdf' && /The PDF went with it/.test(a2.msg) && /Variable Attachment/.test(a2.msg), a2);
   const a3 = await sendNowRun(true, true);
-  ck('if the plan rejects the PDF it falls back to sending without it', a3.n === 4 && /did not accept the PDF/.test(a3.msg), a3);
+  ck('if the plan rejects the PDF it falls back to sending without it, and says so', a3.n === 4 && /did not take the PDF \(\d+ KB\)/.test(a3.msg) && /Email with PDF/.test(a3.msg), a3);
+  ck('the email never says attached when the PDF did not go', a3.msgs.filter((m, i) => !a3.hasDoc[i]).every(m => !/attached/i.test(m)) && a3.msgs.filter((m, i) => a3.hasDoc[i]).every(m => /attached/i.test(m)), a3.msgs);
+  ck('without the switch the owner is told no PDF went, with the free way next to it', /No PDF went with it/.test(a1.msg) && /Email with PDF/.test(a1.msg), a1.msg);
+  // a shop logo no longer makes the PDF too big to email
+  const kb = await p.evaluate(async () => { const T = window.__t, c = document.createElement('canvas'); c.width = 640; c.height = 480; const g = c.getContext('2d'); for (let i = 0; i < 60; i++) { g.fillStyle = 'hsl(' + i * 6 + ',70%,50%)'; g.beginPath(); g.arc(60 + i * 9, 240, 50, 0, 7); g.fill(); }
+    T.State.settings.logoDataUrl = c.toDataURL('image/png'); T.State.settings.logoImgMeta = { w: 640, h: 480 }; await T.ensureJsPDF(); const o = T.buildInvoicePdf({ number: 'INV-0001', dateStr: '2026-12-27', billToName: 'Maria', billToContact: '', items: [{ desc: 'Bread', qty: 2, unitPrice: 20 }] }).output('arraybuffer');
+    const t = new TextDecoder('latin1').decode(o); return { kb: Math.round(o.byteLength / 1024), pic: /\/Subtype \/Image/.test(t) }; });
+  ck('an invoice with a large logo stays small enough to email', kb.pic && kb.kb < 365, kb);
 
   // Send now by WhatsApp: goes to the shop's own sending service with the key in a header and the PDF as base64
   const w1 = await p.evaluate(async () => {
