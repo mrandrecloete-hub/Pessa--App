@@ -22515,7 +22515,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.587';
+var APP_VERSION = '2026.10.588';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22858,13 +22858,16 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
-  { v:'2026.10.587', items:[
+  { v:'2026.10.588', items:[
     'Blaze is easier: one Blaze window at a time, and the answer always comes in the same place',
     'Fixed: words such as help or a new question are never written on an invoice or a form any more. Blaze answers, and one tap takes you back to the form',
     'Ask for an invoice or a quote and it is ready at once, with three buttons: Looks good, Add details and Cancel',
     'Blaze now understands help, give a discount, money back, print a receipt, my printer is not working and show me my money, also without internet',
     'Blaze answers about 110 everyday questions about running a shop, also without internet',
     'His bar only says Blaze, his figure stays off your forms, and the buttons at the top of his page have words'
+  ] },
+  { v:'2026.10.587', items:[
+    'Money calendar: the Pesa logo sits faintly in the background'
   ] },
   { v:'2026.10.586', items:[
     'The menu now says Oshiwambo language translation'
@@ -35880,6 +35883,9 @@ function mcalStyle(){
   if(document.getElementById('pchartCalCss')) return;
   var S = 'html body #modalRoot .overlay .sheet.pchart-cal', c = document.createElement('style'); c.id = 'pchartCalCss';
   c.textContent = S + '{max-width:1180px !important;width:100% !important;background:linear-gradient(170deg,#063326 0%,#04241B 60%,#031A14 100%) !important;color:#EAFBF3 !important;}' +
+    /* the faint Pesa logo (owner, 2026-12-27): on wide screens it sits in the free space under the side column. The :not ids outrank the page looks */
+    S + ':not(#v1):not(#v2):not(#v3){background:linear-gradient(rgba(3,32,23,.8),rgba(3,32,23,.8)),var(--logo-img) center 62%/min(70%,380px) no-repeat,linear-gradient(170deg,#0A4A36 0%,#053024 46%,#031C15 100%) !important;}' +
+    '@media (min-width:900px){' + S + ':not(#v1):not(#v2):not(#v3){background:linear-gradient(rgba(3,32,23,.8),rgba(3,32,23,.8)),var(--logo-img) right 20px center/220px no-repeat,linear-gradient(170deg,#0A4A36 0%,#053024 46%,#031C15 100%) !important;}}' +
     S + ' h2{color:#FFFFFF;margin:0;}' + S + ' h2 span{color:#F2C25A;}' +
     '.pchart-bar2{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;}.pchart-bar2 button,.pchart-bar2 select{border:1px solid rgba(150,255,214,.35) !important;background:#0B4A35 !important;color:#EAFBF3 !important;border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}' +
     '.pchart-wrap{display:flex;flex-direction:column;gap:10px;}@media (min-width:900px){.pchart-wrap{flex-direction:row-reverse;align-items:flex-start;}.pchart-side{flex:0 0 230px;}.pchart-main{flex:1;min-width:0;}}' +
