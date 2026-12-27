@@ -297,3 +297,6 @@ At the owner's request the Blaze bar, his figure and his chat page are hidden wh
 
 ## An item that is not in stock is a question, not a dead end (2026-12-27)
 On an invoice, quote or supplier order an item Blaze cannot place stays open (`_bzJob.open`). `agOpenAsk` asks what to do with buttons and a price box, `agOpenRead` reads the answer (another product, a price, leave it out, add to stock, cancel). Anything else goes to the normal parser, with a "Back to the invoice" button. Spec: `stuck_t`.
+
+## Deleting conversations (2026-12-27)
+A bin on every question (`binOn`, `bzcDeleteItem`) deletes that question and answer, "Delete this chat" under the conversation (`chatFoot`) deletes the open chat, and in History the bin is on the row. Each asks first. Blaze's memory of the chat (`bzcContext`) reads the same store, so what is deleted is no longer sent to him. Spec: `chatdel_t`.

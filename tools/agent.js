@@ -1213,6 +1213,10 @@ var AGENT_HIST_CSS = '<style>' +
   '.ag-hist .ag-hact{flex:1 0 100%;justify-content:flex-end;padding:0 6px 6px;}.ag-hist .ag-hact[hidden]{display:none;}' +
   '.ag-htop{display:flex;gap:8px;align-items:center;}.ag-htop input,.ag-hin{flex:1;min-width:0;box-sizing:border-box;font-size:14px;padding:8px 12px;border-radius:12px;border:1px solid rgba(124,240,196,.35);background:rgba(255,255,255,.1);color:#fff;}' +
   '#agHistList{max-height:42vh;overflow-y:auto;margin-top:8px;}' +
+  '.ag-page .ag-msg.me{position:relative;padding-right:46px;}.ag-tdel{all:unset;box-sizing:border-box;cursor:pointer;position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#CDEFE0;}.ag-tdel:hover{background:rgba(255,255,255,.14);color:#FFD3CC;}.ag-tdel:focus-visible{outline:2px solid #F2C25A;outline-offset:1px;}' +
+  '.ag-dask{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,155,140,.55);background:rgba(120,30,20,.35);}.ag-dask .ag-hask{min-width:150px;}' +
+  '.ag-dask button,.ag-cfoot > button{all:unset;box-sizing:border-box;cursor:pointer;min-height:36px;padding:7px 14px;border-radius:999px;font-size:13px;font-weight:700;color:#F6FFFA;background:rgba(255,255,255,.1);border:1px solid rgba(124,240,196,.4);display:inline-flex;align-items:center;gap:6px;}.ag-dask button:focus-visible,.ag-cfoot > button:focus-visible{outline:2px solid #F2C25A;outline-offset:2px;}' +
+  '.ag-cfoot{display:flex;justify-content:flex-end;margin:4px 0 8px;}.ag-cfoot[hidden]{display:none;}.ag-cfoot .ag-dask{flex:1;margin:0;}.ag-hmore.ag-hbin:hover{color:#FFD3CC;background:rgba(255,255,255,.14);}' +
   '.ag-hrow{display:flex;align-items:center;gap:6px;padding:6px;border-radius:12px;margin-bottom:4px;background:rgba(255,255,255,.05);}.ag-hrow.on{background:rgba(43,212,160,.18);}' +
   '.ag-hopen{all:unset;box-sizing:border-box;flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:4px 6px;color:#F6FFFA;}' +
   '.ag-hopen b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.ag-hopen small{font-size:12px;color:#CDEFE0;opacity:.9;}' +
@@ -1644,6 +1648,7 @@ function bzcAdd(q, a, lines, err){
   q = String(q || '').trim(); if(!q) return null;
   var m = bzcMine(), now = Date.now(), c = m.active ? m.list.filter(function(x){ return x.id === m.active; })[0] : null;
   if(!c){ c = { id:'c' + now.toString(36) + Math.random().toString(36).slice(2, 6), title:bzcTitleFrom(q), created:now, updated:now, items:[] }; m.list.unshift(c); m.active = c.id; }
+  if(c.items.length && now <= c.items[c.items.length - 1].t) now = c.items[c.items.length - 1].t + 1;      // the time is the item's own number, so it is never used twice
   var it = { q:bzcClean(q, 1500), a:bzcClean(a, 2500), lines:(lines || []).filter(Boolean).slice(0, 10).map(function(l){ return bzcClean(l, 300); }), t:now }; if(err) it.err = 1; c.items.push(it);
   if(c.items.length > BZC_MAX_ITEMS) c.items = c.items.slice(-BZC_MAX_ITEMS);
   c.updated = now; bzcWrite(m);
@@ -1657,6 +1662,15 @@ function bzcAddLine(at, line){
 }
 function bzcRename(id, title){ title = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 80); if(!title) return false; var m = bzcMine(), c = m.list.filter(function(x){ return x.id === id; })[0]; if(!c) return false; c.title = title; bzcWrite(m); return true; }
 function bzcDelete(id){ var m = bzcMine(); m.list = m.list.filter(function(x){ return x.id !== id; }); if(m.active === id) m.active = ''; bzcWrite(m); }
+/* takes one question and its answer out of a chat; a chat with nothing left goes too, and a chat named after that question gets the name of the next one */
+function bzcDeleteItem(at){
+  if(!at) return; var m = bzcMine(), c = m.list.filter(function(x){ return x.id === at.cid; })[0]; if(!c) return;
+  var it = c.items.filter(function(x){ return x.t === at.t; })[0]; if(!it) return;
+  c.items = c.items.filter(function(x){ return x !== it; });
+  if(!c.items.length){ bzcDelete(c.id); return; }
+  if(c.title === bzcTitleFrom(it.q)) c.title = bzcTitleFrom(c.items[0].q);
+  bzcWrite(m);
+}
 function bzcDeleteAll(){ var all = bzcAll(); delete all[bzcWho()]; try{ localStorage.setItem(BZC_KEY, JSON.stringify(all)); }catch(e){} }
 function bzcSearch(text){
   var q = String(text || '').toLowerCase().trim(), l = bzcList();
@@ -1726,7 +1740,7 @@ function openAgentSheet(keep){
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic ag-note" id="agNote" type="button" aria-label="' + esc(tr('Voice note')) + '" title="' + esc(tr('Voice note')) + '">' + ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>') + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
     '<div class="ag-hist" id="agHist" hidden></div>' +
-    '<div class="ag-out" id="agOut" aria-live="polite"></div>' +
+    '<div class="ag-out" id="agOut" aria-live="polite"></div><div class="ag-cfoot" id="agChatFoot" hidden></div>' +
     docChoiceHtml(DOC_QUICK);
   var more =
     '<details class="ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary class="ag-ib" aria-label="' + esc(tr('Menu')) + '" title="' + esc(tr('Menu')) + '">' + ic('<path d="M4 7h16M4 12h16M4 17h16"/>') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody"><div class="ag-hhead"><button type="button" id="agMenuBack" aria-label="' + esc(tr('Back')) + '">' + ic('<path d="M15 5l-7 7 7 7"/>') + '</button><h3>' + esc(tr('Menu')) + '</h3></div>' +
@@ -1762,20 +1776,47 @@ function openAgentSheet(keep){
     return b;
   }
   function seeTurn(b){ try{ if(out.scrollHeight > out.clientHeight) out.scrollTop = b.offsetTop - out.offsetTop - 4; b.scrollIntoView({ behavior:'smooth', block:'nearest' }); }catch(e){} }
-  function staticTurn(it){
+  var BIN = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+  /* the question before something is deleted, always in the same words and buttons */
+  function askDelete(text, yes, no){
+    var d = document.createElement('div'); d.className = 'ag-dask'; d.setAttribute('role', 'group');
+    d.innerHTML = '<span class="ag-hask">' + esc(text) + '</span><button type="button" class="ag-hyes">' + esc(tr('Delete')) + '</button><button type="button" class="ag-hno">' + esc(tr('Keep')) + '</button>';
+    d.querySelector('.ag-hyes').addEventListener('click', yes); d.querySelector('.ag-hno').addEventListener('click', no);
+    setTimeout(function(){ try{ d.querySelector('.ag-hno').focus({ preventScroll:true }); d.scrollIntoView({ block:'nearest' }); }catch(e){} }, 30);
+    return d;
+  }
+  /* a bin on every question: deletes that question and its answer (owner, 2026-12-27: "these old convos i must be able to delete") */
+  function binOn(box, at){
+    var me = box.querySelector('.ag-msg.me'); if(!me || me.querySelector('.ag-tdel')) return;
+    var b = document.createElement('button'), name = tr('Delete this question and answer'); b.type = 'button'; b.className = 'ag-tdel'; b.title = name; b.setAttribute('aria-label', name); b.innerHTML = BIN; me.appendChild(b);
+    b.addEventListener('click', function(){
+      var old = box.querySelector('.ag-dask'); if(old){ old.remove(); return; }
+      me.insertAdjacentElement('afterend', askDelete(name + '? ' + tr('This cannot be undone.'), function(){
+        bzcDeleteItem(at); box.remove(); if(!out.querySelector('.ag-turn')) loadChat(bzcActiveId()); else chatTitle(); toast(tr('Deleted'));
+      }, function(){ var a = box.querySelector('.ag-dask'); if(a) a.remove(); try{ b.focus({ preventScroll:true }); }catch(e){} }));
+    });
+  }
+  /* under the conversation: delete the whole chat that is open */
+  function chatFoot(){
+    var f = ov.querySelector('#agChatFoot'), id = bzcActiveId(); if(!f) return;
+    f.innerHTML = ''; f.hidden = !id; if(!id) return;
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'agChatDel'; b.innerHTML = BIN + '<span>' + esc(tr('Delete this chat')) + '</span>'; f.appendChild(b);
+    b.addEventListener('click', function(){ f.innerHTML = ''; f.appendChild(askDelete(tr('Delete this whole chat?') + ' ' + tr('This cannot be undone.'), function(){ bzcDelete(id); if(!bzcActiveId()) loadChat(''); else chatFoot(); toast(tr('Chat deleted')); }, chatFoot)); });
+  }
+  function staticTurn(it, cid){
     var b = document.createElement('div'); b.className = 'ag-turn';
     b.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(it.q) + '</div><div class="ag-msg" style="animation:none">' + (it.a ? '<div style="font-weight:700;white-space:pre-wrap;">' + esc(it.a) + '</div>' : '') +
       (it.lines || []).map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + '</div>';
-    return b;
+    binOn(b, { cid:cid, t:it.t }); return b;
   }
-  function chatTitle(){ var t = ov.querySelector('#agChatTitle'), id = bzcActiveId(), c = id ? bzcGet(id) : null; if(t) t.textContent = c ? c.title : tr('New chat'); var hb = ov.querySelector('#agHistBtn'), hn = tr('History') + ' (' + bzcList().length + ')'; if(hb){ hb.title = hn; hb.setAttribute('aria-label', hn); } }
+  function chatTitle(){ var t = ov.querySelector('#agChatTitle'), id = bzcActiveId(), c = id ? bzcGet(id) : null; if(t) t.textContent = c ? c.title : tr('New chat'); var hb = ov.querySelector('#agHistBtn'), hn = tr('History') + ' (' + bzcList().length + ')'; if(hb){ hb.title = hn; hb.setAttribute('aria-label', hn); } chatFoot(); }
   function suggest(){
     try{ var _sg = docSuggestions().slice(0, 3); if(_sg.length){ var sd = document.createElement('div'); sd.className = 'ag-sug'; sd.innerHTML = '<div class="ag-sugh">' + esc(tr('Blaze suggests')) + '</div>' + _sg.map(function(x){ return '<button type="button" class="ag-sugr" data-ag-c="' + esc(x.say) + '" data-ag-fill="' + (x.fill ? 1 : 0) + '"><span><b>' + esc(tr(x.label)) + '</b><small>' + esc(tr(x.text)) + '</small></span></button>'; }).join(''); out.appendChild(sd); docWireChoices(sd, inp, ask); } }catch(e){}
   }
   function loadChat(id){
     ++_agent.say; out.innerHTML = ''; out.classList.remove('ag-long');
     var c = id ? bzcGet(id) : null;
-    if(c && c.items.length){ c.items.forEach(function(it){ out.appendChild(staticTurn(it)); }); replyUnder(out.lastChild, c.items[c.items.length - 1].a, true); out.classList.add('ag-long'); setTimeout(function(){ try{ out.scrollTop = out.scrollHeight; }catch(e){} }, 30); }
+    if(c && c.items.length){ c.items.forEach(function(it){ out.appendChild(staticTurn(it, c.id)); }); replyUnder(out.lastChild, c.items[c.items.length - 1].a, true); out.classList.add('ag-long'); setTimeout(function(){ try{ out.scrollTop = out.scrollHeight; }catch(e){} }, 30); }
     else suggest();
     chatTitle();
   }
@@ -1793,7 +1834,7 @@ function openAgentSheet(keep){
     var box = turn();
     box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div>' + agThinkHtml(true);
     seeTurn(box); busy(true);
-    setTimeout(function(){ busy(false); if(box.isConnected) box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div class="ln">' + esc(tr('I am doing this in the Blaze bar at the bottom of the screen.')) + '</div></div>'; agDockSay(t); }, BZ_THINK_MS);
+    setTimeout(function(){ busy(false); if(box.isConnected) box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div class="ln">' + esc(tr('I am doing this in the Blaze bar at the bottom of the screen.')) + '</div></div>'; binOn(box, null); agDockSay(t); }, BZ_THINK_MS);
   }
   function show(q, r, box){
     box = box || turn();
@@ -1819,7 +1860,7 @@ function openAgentSheet(keep){
   }
   function paint(box, h, r, q){
     busy(false); box.innerHTML = h;
-    var at = r.talk && !bzcActiveId() ? null : bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle();
+    var at = r.talk && !bzcActiveId() ? null : bzcAdd(q, r.text, (r.lines || []).concat(r.confirm ? [tr('This needed a Confirm tap.')] : []), r.err); chatTitle(); binOn(box, at);
     docWireChoices(box, inp, ask);
     if(!r.confirm && !r.open && !r.talk) replyUnder(box, r.text);
     var y = box.querySelector('#agYes'), n = box.querySelector('#agNo'), o = box.querySelector('#agOpen'), btns = box.querySelector('.ag-btns');
@@ -1872,7 +1913,7 @@ function openAgentSheet(keep){
       if(a.picOnly){ box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"></div>'; }
       else box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
         lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (a.plain ? '' : (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div>') + '</div>';
-      var at = bzcAdd(t, a.picOnly ? tr('Pictures from the web.') : a.text, lines.concat((a.links || []).map(function(x){ return x.title + ' ' + x.url; }), (a.pending || []).map(function(pd){ return pd.label + ' (' + tr('needed a Confirm tap') + ')'; }))); chatTitle();
+      var at = bzcAdd(t, a.picOnly ? tr('Pictures from the web.') : a.text, lines.concat((a.links || []).map(function(x){ return x.title + ' ' + x.url; }), (a.pending || []).map(function(pd){ return pd.label + ' (' + tr('needed a Confirm tap') + ')'; }))); chatTitle(); binOn(box, at);
       agentWireActs(box, a, at);
       var nx = !a.open && !(a.pending || []).length && !a.images && typeof ldNext === 'function' ? ldNext(t, a.used) : null, nb = nx && box.querySelector('.ag-msg:last-child');
       if(nb){ var nr = document.createElement('div'); nr.className = 'ag-btns'; nr.innerHTML = '<button class="btn btn-ghost" data-agnext type="button">' + esc(nx.label) + '</button>'; nb.appendChild(nr); nr.firstChild.addEventListener('click', function(){ nr.remove(); ask(nx.say); }); }
@@ -1896,8 +1937,8 @@ function openAgentSheet(keep){
     box.innerHTML = list.map(function(c){
       var g = grp(c.updated || 0), head = g !== lastG ? '<div class="ag-hgrp">' + esc(tr(g)) + '</div>' : ''; lastG = g;
       return head + '<div class="ag-hrow' + (c.id === act ? ' on' : '') + '" data-hrow="' + esc(c.id) + '"><button type="button" class="ag-hopen" data-hopen="' + esc(c.id) + '"><b>' + esc(c.title) + '</b><small>' + esc(bzcWhen(c.updated)) + ' · ' + c.items.length + ' ' + esc(tr(c.items.length === 1 ? 'question' : 'questions')) + '</small></button>' +
-        '<button type="button" class="ag-hmore" data-hmore="' + esc(c.id) + '" aria-label="' + esc(tr('More')) + '">&#8943;</button>' +
-        '<span class="ag-hact" hidden><button type="button" data-hren="' + esc(c.id) + '">' + esc(tr('Rename')) + '</button><button type="button" data-hdel="' + esc(c.id) + '">' + esc(tr('Delete')) + '</button></span></div>';
+        '<button type="button" class="ag-hmore" data-hmore="' + esc(c.id) + '" aria-label="' + esc(tr('More')) + '">&#8943;</button><button type="button" class="ag-hmore ag-hbin" data-hdel="' + esc(c.id) + '" aria-label="' + esc(tr('Delete')) + '" title="' + esc(tr('Delete')) + '">' + BIN + '</button>' +
+        '<span class="ag-hact" hidden><button type="button" data-hren="' + esc(c.id) + '">' + esc(tr('Rename')) + '</button></span></div>';
     }).join('');
     box.querySelectorAll('[data-hmore]').forEach(function(b){ b.addEventListener('click', function(){ var a = b.parentNode.querySelector('.ag-hact'); if(a) a.hidden = !a.hidden; }); });
     box.querySelectorAll('[data-hopen]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-hopen'); bzcSetActive(id); try{ BZ_DR.list = {}; }catch(e){} loadChat(id); closeHist(); }); });
