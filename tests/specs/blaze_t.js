@@ -129,7 +129,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.evaluate(()=>{ window.__t.aiSave({device:false,deviceOnly:false,url:'',key:''}); window.__t.blazeUnmark(); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.evaluate(()=>{ const d=document.querySelector('details[data-fold="more"]'); if(d) d.open=true; }); await p.waitForSelector('#agBz');
  ck('the assistant page shows that Blaze is off and where to turn it on', /Blaze, your own AI, is off/.test(await p.innerText('#agBz'))&&/Set up/.test(await p.innerText('#agBz')));
  await p.click('#agMenuBack'); await p.fill('#agQ','Giraffes enjoy jazz music on Fridays'); await p.click('#agGo'); await p.waitForFunction(()=>/understand/.test(document.getElementById('agOut').innerText),null,{timeout:4000}).catch(()=>{});
- {const oo=await p.innerText('#agOut'); ck('an open question tells the owner how to turn Blaze on instead of a dead end', /turn on Blaze/.test(oo), oo);}
+ {const oo=await p.innerText('#agOut'); ck('an open question tells the owner how to turn Blaze on instead of a dead end', /online brain is on: tap Menu/.test(oo), oo);}
  await p.click('.ag-more > summary'); await p.click('#agBz'); await p.waitForSelector('#aiDev',{timeout:3000}); ck('tapping it opens the Pesa AI settings with the Blaze switch', true);
  await p.evaluate(()=>{ window.__t.aiSave({device:true}); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.evaluate(()=>{ const d=document.querySelector('details[data-fold="more"]'); if(d) d.open=true; }); await p.waitForSelector('#agBz');
  ck('turned on but not downloaded says so', /not downloaded yet/.test(await p.innerText('#agBz')));

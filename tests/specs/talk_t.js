@@ -25,7 +25,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JS
  let l=await last(); ck('busy: he names the question and the time', /still busy with "write me a plan for a zorblax promotion"/.test(l)&&/\d+ seconds/.test(l), l);
  ck('the page still shows that he is thinking', /Thinking/.test(await p.innerText('.ag-mtop .ag-pill')));
  await p.waitForFunction(()=>/best sellers/.test(document.querySelector('#agOut').innerText),null,{timeout:8000}).catch(()=>{});
- ck('the long answer still comes after the small talk', /best sellers/.test(await p.innerText('#agOut'))); ck('and the page says Online again', /Online/.test(await p.innerText('.ag-mtop .ag-pill')));
+ ck('the long answer still comes after the small talk', /best sellers/.test(await p.innerText('#agOut'))); ck('and the page says Ready again', /Ready/.test(await p.innerText('.ag-mtop .ag-pill')));
  await say('are you done?',700); l=await last(); ck('done: he says so', /I am done/.test(l)&&/zorblax/.test(l), l);
  await say('are you busy',700); l=await last(); ck('free again, and he says what he finished', /I am free\. I finished/.test(l), l);
  srv.wait=6000; await say('write me a zorblax poem please',900); await say('stop',900); ck('stop really stops him', /Stopped/.test(await p.innerText('#agOut'))&&await p.evaluate(()=>!window.__t._bt.run));
