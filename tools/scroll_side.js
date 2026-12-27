@@ -58,10 +58,13 @@
     g.box.setAttribute('aria-valuemin', '0');
     g.box.setAttribute('aria-valuemax', '100');
     g.box.tabIndex = 0;
-    g.box.style.cssText = 'position:fixed;right:2px;top:50%;transform:translateY(-50%);width:22px;z-index:2147483000;display:none;box-sizing:content-box;background:rgba(3,26,20,.72);border:1px solid rgba(43,212,160,.65);border-radius:13px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;';
-    g.thumb.style.cssText = 'position:absolute;left:2px;width:18px;top:0;border-radius:10px;background:#2BD4A0;box-shadow:0 3px 10px rgba(0,0,0,.45);cursor:grab;display:flex;align-items:center;justify-content:center;color:#04251C;';
-    g.thumb.innerHTML = '<svg width="12" height="22" viewBox="0 0 12 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 7h8M2 11h8M2 15h8"/></svg>';
+    g.box.style.cssText = 'position:fixed;right:3px;top:50%;transform:translateY(-50%);width:6px;z-index:2147483000;display:none;box-sizing:content-box;background:rgba(3,26,20,.72);border:0;border-radius:3px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;';
+    g.thumb.style.cssText = 'position:absolute;left:0;width:6px;top:0;border-radius:3px;background:#2BD4A0;cursor:grab;';
     g.box.appendChild(g.thumb);
+    // the bar is thin to look at; this unseen strip around it keeps it easy to take with a finger
+    var reach = document.createElement('span');
+    reach.style.cssText = 'position:absolute;top:0;bottom:0;left:-12px;right:-3px;';
+    g.box.appendChild(reach);
     function drag(y){
       var el = g.target; if (!el) return;
       var r = g.box.getBoundingClientRect(), span = g.box.clientHeight - g.thumb.offsetHeight;
@@ -103,7 +106,7 @@
     if (menu){
       var r = menu.getBoundingClientRect();
       nav.box.style.right = 'auto';
-      nav.box.style.left = Math.max(0, r.right - 26) + 'px';
+      nav.box.style.left = Math.max(0, r.right - 9) + 'px';
       nav.box.style.top = (r.top + r.height / 2) + 'px';
       tall = r.height;
     }
