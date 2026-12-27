@@ -27,9 +27,15 @@ const { chromium } = require('playwright');
   await p.click('#mvEmo'); await wait(200); if (!(await p.locator('[data-tab="gif"]').count())) { await p.click('#mvEmo'); await wait(200); }
   await p.click('[data-tab="gif"]'); await wait();
   await p.setInputFiles('#mvGifIn', { name:'a.gif', mimeType:'image/gif', buffer:gif }); await wait(800);
-  ck('a GIF from the phone is kept', await p.locator('.mv-grid2 img').count() === 1);
-  await p.locator('.mv-grid2 img').click(); await wait();
+  ck('a GIF from the phone is kept', await p.locator('.mv-grid2 img[data-i]').count() === 1);
+  await p.locator('.mv-grid2 img[data-i]').click(); await wait();
   ck('tapping it sends it', (await mine()).some(m => m.gif && m.img === 'data:image/gif;base64,'));
+  await p.click('#mvEmo'); await wait(200); await p.click('[data-tab="gif"]'); await wait();
+  ck('36 Pesa GIFs are offered', await p.locator('[data-pg]').count() === 36);
+  await p.locator('[data-pg="thank-you"]').scrollIntoViewIfNeeded(); await wait(600); await shot('pesagifs');
+  const before = (await mine()).length; await p.locator('[data-pg="thank-you"]').click(); await wait(900);
+  const sent = await mine();
+  ck('tapping a Pesa GIF sends it', sent.length === before + 1 && sent.some(m => m.gif && m.img === 'data:image/gif;base64,'));
   // sticker
   const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 200, 200); x.fillStyle = '#c22'; x.beginPath(); x.arc(100, 100, 60, 0, 7); x.fill(); return c.toDataURL().split(',')[1]; });
   await p.click('#mvEmo'); await wait(200); await p.click('[data-tab="stk"]'); await wait();
