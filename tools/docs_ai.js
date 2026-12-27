@@ -24,7 +24,7 @@ function docFindProducts(name){
 function docItems(list){
   var out = { items:[], problems:[], ask:[] };
   var raw0 = String(list || '').replace(/((?:\bx|×|\*)\s*\d+)\s+(?=[A-Za-z])/gi, '$1, ');   /* "bread x 5 milk x 2" */
-  if(!/[,;+]|\band\b/i.test(raw0) && /^\d+\s+\S+.*\s\d+\s+\S/.test(raw0)) raw0 = raw0.replace(/\s+(?=\d+\s+[A-Za-z])/g, ', ');   /* "2 bread 3 milk" */
+  if(!/[,;+]|\band\b/i.test(raw0) && /^\d+\s+\S+.*\s\d+\s+\S/.test(raw0)) raw0 = raw0.replace(/(\S+)\s+(?=\d+\s+[A-Za-z])/g, function(a, w){ return /^(?:at|@|for|n\$)$/i.test(w) ? a : w + ', '; });   /* not inside "10 rice at 43 each" */   /* "2 bread 3 milk" */
   raw0.split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
     if(!part) return;
     var pr = part.match(/^(?:(\d+)\s*(?:x\s+|×\s*)?)?(.+?)\s+(?:at|@)\s*(?:n\$|nad\s*|\$)?\s*(\d+(?:\.\d{1,2})?)(?:\s*(?:each|per \w+|an hour))?$/i), lump = pr ? null : part.match(/^(?:for\s+)?(?:n\$|nad\s*|\$)\s*(\d+(?:\.\d{1,2})?)\s+(?:for\s+)?(.+)$/i);
@@ -1224,7 +1224,7 @@ function docActionRequest(raw){
     var amt = parseFloat(String(m[1] || m[3] || m[6]).replace(',', '.')), who = m[2] || m[4] || m[5]; c = docFindCustomer(who);
     if(!c) return /paid|pays|settled/.test(q) && !m[2] && !m[4] ? null : { text:'I could not find a customer called ' + who + '. Add them first: add customer ' + who + '.' };
     if(!(amt > 0)) return null;
-    return { text:'Record a payment of ' + money(amt) + ' from ' + c.name + '? They owe ' + money(c.balance || 0) + ' now and would owe ' + money(r2((c.balance || 0) - amt)) + '.', confirm:function(){
+    return { text:'Record a payment of ' + money(amt) + ' from ' + c.name + '? They owe ' + money(c.balance || 0) + ' now' + (r2((c.balance || 0) - amt) < 0 ? '. That is ' + money(r2(amt - (c.balance || 0))) + ' more than they owe, so check the amount first.' : ' and would owe ' + money(r2((c.balance || 0) - amt)) + '.'), confirm:function(){
       var nb = r2((c.balance || 0) - amt); refs.customers.doc(c.id).update({ balance:nb, lastPaymentAt:new Date().toISOString() });
       refs.customers.doc(c.id).collection('ledger').add({ type:'payment', amount:amt, note:'Recorded by the assistant', createdAt:new Date().toISOString(), balanceAfter:nb });
       try{ logAudit('create', 'payment', c.id, 'Pesa AI Assistant recorded ' + money(amt) + ' from ' + c.name); }catch(e){} return 'Payment recorded. ' + c.name + ' now owes ' + money(nb) + '.';

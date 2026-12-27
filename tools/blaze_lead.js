@@ -117,7 +117,7 @@ function ldNext(q, used){
 
 /* ---- everyday sentences, read as the command they mean ---- */
 var LD_SAY = [
-  [/^(?:my |the )?(?:business|shop|sales|trade|things) (?:is|are|has been|have been) (?:very |so |too |really )?(?:slow|quiet|down|bad|low|dropping)(?: (?:today|this week|lately|now|these days))?$|^why (?:is|are) (?:my |the )?(?:business|sales|shop) (?:so )?(?:slow|quiet|down|bad|low)$/, 'compare this week with last week'],
+  [/^(?:my |the )?(?:business|shop|sales|trade|things) (?:is|are|has been|have been) (?:very |so |too |really )?(?:slow|quiet|down|bad|low|dropping)(?: (?:today|this week|lately|now|these days))?$/, 'compare this week with last week'],
   [/^what(?:'s| is| are)? (?:my |the )?(?:running )?low(?: on stock| in stock| now)?$|^wat (?:is|raak) (?:laag|min)$/, 'show low stock'],
   [/^(?:what|wat) (?:do i need|must i|should i|do we need|must we|should we|moet ek) (?:to )?(?:buy|restock|stock up on|get|koop|bestel)(?: today| now| this week)?$/, 'what should I order']
 ];

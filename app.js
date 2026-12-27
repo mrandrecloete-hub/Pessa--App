@@ -2002,7 +2002,11 @@ function secWrapImageFn(orig){
 }
 squarePhoto = secWrapImageFn(squarePhoto);
 resizeImageFile = secWrapImageFn(resizeImageFile);
-logoLoadCanvas = secWrapImageFn(logoLoadCanvas);
+logoLoadCanvas = (function(pic){ return function(f, max){   // a logo or a letterhead may also be a PDF: its first page becomes the picture
+  if(!(f instanceof Blob) || !brandIsPdf(f)) return pic.apply(this, arguments);
+  if(f.size > SEC_IMG_MAX){ var big = new Error('large'); big.userMessage = tr('That file is too large. Choose one under 8 MB.'); return Promise.reject(big); }
+  return f.slice(0, 1024).arrayBuffer().then(function(b){ if(String.fromCharCode.apply(null, new Uint8Array(b)).indexOf('%PDF') < 0) throw new Error('not a pdf'); return brandPdfCanvas(f, max); });
+}; })(secWrapImageFn(logoLoadCanvas));
 // every text style upload (CSV, JSON, backups) goes through readAsText: refuse program files and oversize files there
 (function(){
   try{
@@ -3115,14 +3119,14 @@ function clockOut(u, byManager){
 function tipsOf(uid, month){ return r2(State.tips.filter(function(t){ return t.userId === uid && todayKey(new Date(t.createdAt)).slice(0, 7) === month; }).reduce(function(a, t){ return a + (Number(t.amount) || 0); }, 0)); }
 function tmCardHtml(){
   var me = tmMe(); if(!me) return '';
-  var open = clockOpenLog(me.id), month = todayKey().slice(0, 7), tot = clockMonthTotals(me.id, month), tp = tipsOf(me.id, month);
+  var open = clockOpenLog(me.id), month = todayKey().slice(0, 7), tot = clockMonthTotals(me.id, month), tp = tipsOf(me.id, month), tipsOn = !isRestricted() || (State.session||{}).role === 'cashier';
   return '<div class="tillcard tm-card"><div class="section-title" style="margin-top:0;">' + tr('My shift') + '</div>' +
     '<div class="tillrow"><span class="l">' + (open ? (entOnBreak(open) ? tr('On a break, shift since') : tr('On shift since')) : tr('Not clocked in')) + '</span><span class="v num"' + (open ? ' data-clocktimer="' + open.inAt + '"' : '') + '>' + (open ? fmtClock(open.inAt) + ' (' + fmtHM(clockMs(open)) + ')' : '') + '</span></div>' +
     '<div class="tillrow"><span class="l">' + tr('This month') + '</span><span class="v num">' + tot.days + ' ' + tr('days') + ', ' + fmtHM(tot.ms) + '</span></div>' +
-    '<div class="tillrow"><span class="l">' + tr('Tips this month') + '</span><span class="v num">' + fmtMoney(tp) + '</span></div>' +
+    (tipsOn || tp > 0 ? '<div class="tillrow"><span class="l">' + tr('Tips this month') + '</span><span class="v num">' + fmtMoney(tp) + '</span></div>' : '') +
     '<div class="actions" style="margin-top:10px;"><button class="btn ' + (open ? 'btn-danger' : 'btn-primary') + ' btn-block" type="button" data-tm="clock">' + (open ? tr('Clock out') : tr('Clock in')) + '</button></div>' +
     (open ? '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" type="button" data-tm="break">' + (entOnBreak(open) ? tr('End break') : tr('Start break')) + '</button></div>' : '') +
-    '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" type="button" data-tm="tip">' + tr('Record a tip') + '</button><button class="btn btn-ghost btn-block" type="button" data-tm="mytimes">' + tr('My hours') + '</button></div>' +
+    '<div class="actions" style="margin-top:8px;">' + (tipsOn ? '<button class="btn btn-ghost btn-block" type="button" data-tm="tip">' + tr('Record a tip') + '</button>' : '') + '<button class="btn btn-ghost btn-block" type="button" data-tm="mytimes">' + tr('My hours') + '</button></div>' +
     '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" type="button" data-tm="calendar">' + tr('Calendar') + '</button></div></div>';
 }
 function tmDashHtml(){
@@ -3947,9 +3951,11 @@ function payslipPage(doc, run, l, no){
   }
   // Pesa mark, business name and its details on the left
   var mh = 11, mw = mh / PESA_LOGO_ASPECT, nx = m + mw + 3.5;
-  if(State.settings.logoDataUrl){ var om = State.settings.logoImgMeta || {}, ow = om.w && om.h ? Math.min(30, mh * om.w / om.h) : mh; try{ doc.addImage(State.settings.logoDataUrl, logoImgType(State.settings.logoDataUrl), m, 12, ow, mh); nx = m + ow + 3.5; }catch(e){} }
+  var own = !!lhImage() && lhDraw(doc);   // the company's letterhead stands in the place of the logo, name and details
+  if(own){ y = Math.max(34, lhSize(lhImage()).h) + 9; font(22, true); doc.text(String(tr('Payslip')).toUpperCase(), R, y, { align:'right' }); font(10.5, false, [60,60,60]); doc.text(no, R, y + 7, { align:'right' }); }
+  if(own) nx = m; else if(State.settings.logoDataUrl){ var om = State.settings.logoImgMeta || {}, ow = om.w && om.h ? Math.min(30, mh * om.w / om.h) : mh; try{ doc.addImage(State.settings.logoDataUrl, logoImgType(State.settings.logoDataUrl), m, 12, ow, mh); nx = m + ow + 3.5; }catch(e){} }
   else nx = m;
-  font(15, true); var nm = doc.splitTextToSize(co.tradingName || co.companyName || State.settings.shopName || '', 112 - mw).slice(0, 2);
+  if(!own){ font(15, true); var nm = doc.splitTextToSize(co.tradingName || co.companyName || State.settings.shopName || '', 112 - mw).slice(0, 2);
   doc.text(nm, nx, 19);
   font(22, true); doc.text(String(tr('Payslip')).toUpperCase(), R, 20, { align:'right' });
   font(10.5, false, [60,60,60]); doc.text(no, R, 28, { align:'right' });
@@ -3957,6 +3963,7 @@ function payslipPage(doc, run, l, no){
     co.regNumber ? tr('Reg') + ': ' + co.regNumber : '', co.tin ? 'TIN: ' + co.tin : '', co.vatNumber ? tr('VAT') + ': ' + co.vatNumber : ''].filter(Boolean);
   y = 19 + (nm.length - 1) * 6 + 8;
   font(8, false, grey); info.forEach(function(t){ doc.text(doc.splitTextToSize(String(t), 120)[0], m, y); y += 4.4; });
+  } else y += 8;
   y = Math.max(y, 34) + 2; line(y, ink, 0.5); y += 9;
   // employee on the left, pay period on the right
   font(7.5, true, grey); doc.text(String(tr('Employee details')).toUpperCase(), m, y); doc.text(String(tr('Pay period')).toUpperCase(), R, y, { align:'right' }); y += 7;
@@ -4008,9 +4015,9 @@ function payslipPage(doc, run, l, no){
     var LH = 14, LW = lg.w && lg.h ? Math.min(45, LH * lg.w / lg.h) : 14; if(lg.w && lg.h) LH = LW * lg.h / lg.w;
     try{ doc.addImage(logo, logoImgType(logo), m, y - LH, LW, LH); }catch(e){}
   }
-  line(279, rule, 0.2);
-  font(7, false, grey); doc.text(tr(docOwn() ? 'Working figures from the pay details entered. Please check statutory amounts with your accountant.' : 'Working figures from the pay details entered in Pesa. Please check statutory amounts with your accountant.'), m, 284);
-  if(!docOwn()){ font(7, true, grey); } if(!docOwn()) doc.text('PESA · YOUR MULA, YOUR PRIDE', R, 289, { align:'right' });
+  var pf = own ? lhFootDraw(doc) : 0; if(!pf) line(279, rule, 0.2);
+  font(7, false, grey); doc.text(tr(docOwn() ? 'Working figures from the pay details entered. Please check statutory amounts with your accountant.' : 'Working figures from the pay details entered in Pesa. Please check statutory amounts with your accountant.'), m, pf ? 277 : 284);
+  if(!docBranded()){ font(7, true, grey); doc.text('PESA · YOUR MULA, YOUR PRIDE', R, 289, { align:'right' }); }
 }
 async function payslipsPdf(run, only){
   var ok = await ensureJsPDF(); if(!ok){ toast('Couldn’t load the PDF engine, check your connection and try again'); return null; }
@@ -6288,6 +6295,9 @@ function roleTabs(role){
   if(role === 'hr' || role === 'finance' || role === 'accountant') return ['me','records'];
   return ['dashboard','sell','stock','credit','invoices','reports','expenses','till','reconcile','team'];
 }
+// jobs that never sell and never touch the shelves: no tips, stock alerts, sales reports or Point of sale for them
+function roleDesk(role){ return role === 'hr' || role === 'finance' || role === 'accountant'; }
+function meHasRecords(){ var me = State.session || {}; return State.workReports.some(function(r){ return r.userId === me.userId; }) || State.invoices.some(function(r){ return r.createdById === me.userId; }) || State.sales.some(function(s){ return s.cashierName === me.name; }); }
 function roleNoPos(role){ return role === 'stockclerk' || role === 'hr' || role === 'finance' || role === 'accountant'; }
 function isManagerOrOwner(){ var r = secRoleNow(); return r === 'owner' || r === 'manager'; }
 function isOwner(){ return secRoleNow() === 'owner'; }
@@ -6645,8 +6655,8 @@ function renderRegisterCompanyHtml(){
       '</div>' +
       '</div>' +
       '<details id="rcDocs" style="margin:10px 0;"><summary style="cursor:pointer;font-weight:700;padding:8px 0;">'+tr('Your own documents (optional)')+'</summary>' +
-        '<div class="field"><label for="rcLogo">'+tr('Logo')+'</label><input id="rcLogo" type="file" accept="image/*"></div>' +
-        '<div class="field"><label for="rcLetterhead">'+tr('Letterhead (PNG or JPG)')+'</label><input id="rcLetterhead" type="file" accept="image/*"></div>' +
+        '<div class="field"><label for="rcLogo">'+tr('Logo')+'</label><input id="rcLogo" type="file" accept="image/*,application/pdf,.pdf"></div>' +
+        '<div class="field"><label for="rcLetterhead">'+tr('Letterhead (PDF, PNG or JPG)')+'</label><input id="rcLetterhead" type="file" accept="image/*,application/pdf,.pdf"></div>' +
         '<div class="field"><label for="rcStyle">'+tr('Document style')+'</label><select id="rcStyle">'+Object.keys(DOC_TEMPLATES).map(function(k){ return '<option value="'+k+'">'+esc(tr(DOC_TEMPLATES[k].name))+'</option>'; }).join('')+'</select></div>' +
         '<label class="pf-tg"><input type="checkbox" id="rcOwnBrand"><span><b>'+tr('Hide the Pesa logo and use mine')+'</b><i>'+tr('You can change all of this later in Settings.')+'</i></span></label>' +
       '</details>' +
@@ -6765,8 +6775,8 @@ function wireRegisterCompany(root){
         State.settings.invoiceTemplate = v('#rcStyle') || State.settings.invoiceTemplate;
         State.settings.docOwnBrand = !!(root.querySelector('#rcOwnBrand') || {}).checked;
         try{ if(pick('#rcLogo')){ var cv = await logoLoadCanvas(pick('#rcLogo'), 700), lr = logoBuild(cv, true);
-          Object.assign(State.settings, { logoDataUrl:lr.dataUrl, logoLightDataUrl:lr.light || null, logoImgMeta:{ w:lr.w, h:lr.h, tone:lr.tone, clean:lr.cleaned }, logoSrcDataUrl:cv.toDataURL('image/png') }); } }catch(e3){}
-        try{ if(pick('#rcLetterhead')){ var lh = await lhBuild(pick('#rcLetterhead')); Object.assign(State.settings, { letterheadDataUrl:lh.url, letterheadMeta:{ w:lh.w, h:lh.h } }); } }catch(e4){}
+          Object.assign(State.settings, { logoDataUrl:lr.dataUrl, logoLightDataUrl:lr.light || null, logoImgMeta:{ w:lr.w, h:lr.h, tone:lr.tone, clean:lr.cleaned, true:1 }, logoSrcDataUrl:cv.toDataURL('image/png') }); } }catch(e3){}
+        try{ if(pick('#rcLetterhead')){ var lh = await lhBuild(pick('#rcLetterhead')); Object.assign(State.settings, lhPatch(lh)); } }catch(e4){}
         try{ await refs.settings.set(State.settings); }catch(e2){}
         State.session = { userId: newUserRef.id, name: ownerName, role:'owner' };
         welcomeMark(newUserRef.id);   // the first session gets the one time pilot and backup prompts
@@ -6959,22 +6969,24 @@ function renderMe(){
   if(role === 'hr' || role === 'finance' || role === 'accountant'){
     out += '<div class="me-actions"><button class="me-act" data-me="' + (role === 'hr' ? 'hrdash">' : role === 'finance' ? 'findash">' : 'acctdash">') + ICONS.chartbar + tr(role === 'hr' ? 'HR dashboard' : role === 'finance' ? 'Finance dashboard' : 'Accounting dashboard') + '</button>' +
       '<button class="me-act" data-me="myhr">' + ICONS.clock + tr('My leave and attendance') + '</button>' +
+      '<button class="me-act" data-me="inbox">' + ICONS.bolt + tr('Messages') + '</button>' +
+      (meHasRecords() ? '<button class="me-act" data-me="records">' + ICONS.clipboard + tr('My records') + '</button>' : '') +
       '<button class="me-act" data-me="profile">' + ICONS.people + tr('My profile') + '</button></div>';
-    return out + syncStripHtml();
+    return out + meEndHtml();
   }
   if(role === 'stockclerk'){
     var outN = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= 0; }).length;
     out += '<div class="me-actions"><button class="me-act" data-me="stock">'+ICONS.box+tr('Open stock')+'</button><button class="me-act" data-me="waste">'+ICONS.trash+tr('Record wastage')+'</button>' +
       '<button class="me-act" data-me="addprod">'+ICONS.plus+tr('Add a product')+'</button><button class="me-act" data-me="profile">'+ICONS.people+tr('My profile')+'</button></div>' +
       '<div class="me-grid"><div class="me-stat"><div class="l">'+tr('Products')+'</div><div class="v num">'+State.products.length+'</div></div><div class="me-stat"><div class="l">'+tr('Running low')+'</div><div class="v num">'+low.length+'</div></div><div class="me-stat"><div class="l">'+tr('Out of stock')+'</div><div class="v num" style="color:var(--danger)">'+outN+'</div></div><div class="me-stat"><div class="l">'+tr('Wastage logged')+'</div><div class="v num">'+State.wastage.filter(function(w){ return w.userName === State.session.name || w.recordedBy === State.session.name; }).length+'</div></div></div>' + lowHtml;
-    return out + syncStripHtml();
+    return out + meEndHtml();
   }
   // cashier
   var all = State.sales.filter(function(s){ return s.cashierName === State.session.name; });
   var mine = all.filter(function(s){ return todayKey(new Date(s.createdAt)) === tk; });
   var by = { cash:0, card:0, wallet:0, credit:0 }; mine.forEach(function(s){ salePayParts(s).forEach(function(q){ by[q.method] = (by[q.method]||0) + q.amount; }); });
   var till = State.till.current, tt = till ? tillTotals(till.id) : null;
-  out += '<div class="me-actions">'+(me.posAccess === false ? '' : '<button class="me-act" data-me="pos">'+ICONS.till+tr('Point of sale')+'</button>')+'<button class="me-act" data-me="sell">'+ICONS.cart+tr('New sale')+'</button>' +
+  out += '<div class="me-actions">'+(me.posAccess === false ? '<button class="me-act" data-me="sell">'+ICONS.cart+tr('New sale')+'</button>' : '<button class="me-act" data-me="pos">'+ICONS.till+tr('Point of sale')+'</button>') +
     '<button class="me-act" data-me="'+(till?'till-close':'till-open')+'">'+ICONS.clock+(till?tr('Close till'):tr('Open till'))+'</button><button class="me-act" data-me="profile">'+ICONS.people+tr('My profile')+'</button></div>';
   out += '<div class="section-title" style="margin-top:0;">'+tr('Your sales today')+'</div><div class="me-grid">' +
     '<div class="me-stat"><div class="l">'+tr('Sales')+'</div><div class="v num">'+mine.length+'</div></div><div class="me-stat"><div class="l">'+tr('Total')+'</div><div class="v num">'+fmtMoney(posSum(mine))+'</div></div>' +
@@ -6992,18 +7004,22 @@ function renderMe(){
   var days = [], mx = 1;
   for(var i=6;i>=0;i--){ var d = new Date(); d.setDate(d.getDate()-i); var k = todayKey(d); var t = posSum(all.filter(function(s){ return todayKey(new Date(s.createdAt)) === k; })); days.push({ l:d.toLocaleDateString(uiLocale(),{weekday:'short'}).slice(0,2), t:t }); mx = Math.max(mx, t); }
   out += '<div class="section-title">'+tr('My last 7 days')+'</div><div class="me-week">'+days.map(function(d){ return '<i style="height:'+Math.round(d.t/mx*100)+'%" title="'+fmtMoney(d.t)+'"></i>'; }).join('')+'</div><div class="me-weekl">'+days.map(function(d){ return '<span>'+esc(d.l)+'</span>'; }).join('')+'</div>';
-  out += '<div class="section-title">'+tr('My recent sales')+'</div>' + (all.length ? '<div class="rowlist">'+all.slice(0,5).map(function(s){ return '<div class="row" data-me-sale="'+s.id+'"><div class="main"><div class="title">'+esc(posSaleWho(s))+'</div><div class="sub">'+esc(fmtDateTime(s.createdAt))+' · '+tr(s.paymentMethod==='wallet'?'Mobile wallet':(s.paymentMethod||'cash').charAt(0).toUpperCase()+(s.paymentMethod||'cash').slice(1))+'</div></div><div class="trail"><div class="amt num">'+fmtMoney(s.total)+'</div></div></div>'; }).join('')+'</div>' : '<div style="font-size:13px;color:var(--text-muted);">'+tr('No sales yet.')+'</div>');
-  return out + lowHtml + syncStripHtml();
+  out += '<div class="section-title">'+tr('My recent sales')+'</div>' + (all.length ? '<div class="rowlist">'+all.slice(0,5).map(function(s){ return '<div class="row" data-me-sale="'+s.id+'"><div class="main"><div class="title">'+esc(posSaleWho(s))+'</div><div class="sub">'+esc(fmtDateTime(s.createdAt))+' · '+tr(saleIsSplit(s)?'Split payment':s.paymentMethod==='wallet'?'Mobile wallet':(s.paymentMethod||'cash').charAt(0).toUpperCase()+(s.paymentMethod||'cash').slice(1))+'</div></div><div class="trail"><div class="amt num">'+fmtMoney(s.total)+'</div></div></div>'; }).join('')+'</div>' : '<div style="font-size:13px;color:var(--text-muted);">'+tr('No sales yet.')+'</div>');
+  return out + '<div data-lowbox="1" style="display:none;">' + lowHtml + '</div>' + meEndHtml();
 }
+// the end of a staff dashboard: the pilot form, and the sync strip only where this person can use it
+function meEndHtml(){ var off = true; try{ off = Sync.status().state === 'off'; }catch(e){} return pilotCardHtml() + (off ? '' : syncStripHtml()); }
 function meTopHtml(){
   var um = unreadMessages(), out = '';
   if(um.length){ var m0 = um[0]; out += '<div class="me-msg'+(um.some(function(m){ return m.urgent; })?' urgent':'')+'" data-me="inbox"><div class="t">'+ICONS.bolt+'<span>'+um.length+' '+tr(um.length===1?'new message':'new messages')+'</span></div><div class="s">'+esc(msgFromName(m0))+': '+esc((m0.title||msgPreview(m0)).slice(0,90))+'</div></div>'; }
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }), outN = low.filter(function(p){ return p.stockQty <= 0; }).length;
-  if(low.length && State.session.role !== 'hr' && State.session.role !== 'finance' && State.session.role !== 'accountant') out += '<div class="me-msg stock" data-me="'+(State.session.role==='stockclerk'?'stock':'lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
+  if(low.length && State.session.role === 'cashier') out += '<div class="me-msg stock" data-me="'+('lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
   if(!isInstalledApp() && !(function(){ var m = State.users.find(function(x){ return x.id === (State.session||{}).userId; }); return m && m.showHints === false; })()) out += '<div class="me-msg" data-me="install"><div class="t">'+ICONS.info+'<span>'+tr('Install Pesa on this device')+'</span></div><div class="s">'+tr('Opens in its own window and works offline.')+'</div></div>';
-  out += '<div class="me-actions" style="grid-template-columns:repeat(3,1fr);"><button class="me-act" data-me="inbox">'+ICONS.bolt+tr('Messages')+(um.length?' ('+um.length+')':'')+'</button><button class="me-act" data-me="report">'+ICONS.chartbar+tr('Work report')+'</button><button class="me-act" data-me="records">'+ICONS.clipboard+tr('My records')+'</button></div>';
+  var _btns = ['<button class="me-act" data-me="inbox">'+ICONS.bolt+tr('Messages')+(um.length?' ('+um.length+')':'')+'</button>'];
+  if(!roleDesk(State.session.role)) _btns.push('<button class="me-act" data-me="report">'+ICONS.chartbar+tr('Work report')+'</button>');
+  if(!roleDesk(State.session.role) || meHasRecords()) _btns.push('<button class="me-act" data-me="records">'+ICONS.clipboard+tr('My records')+'</button>');
+  if(!roleDesk(State.session.role)) out += '<div class="me-actions" style="grid-template-columns:repeat(3,1fr);">'+_btns.join('')+'</div>';
   out += tmCardHtml();
-  out += pilotCardHtml();
   return out;
 }
 function wireMe(root){
@@ -7016,7 +7032,7 @@ function wireMe(root){
     else if(k === 'hrdash') openHrDept(); else if(k === 'findash') openFinanceDept(); else if(k === 'acctdash') openAccountantSheet(); else if(k === 'myhr') openMyHr();
     else if(k === 'pilotform') pilotOpen();
     else if(k === 'inbox') openInboxSheet(); else if(k === 'report') openWorkReportSheet(); else if(k === 'records') setTab('records'); else if(k === 'install') installPesa();
-    else if(k === 'lowlist'){ var el = root.querySelector('[data-lowlist]'); if(el) el.scrollIntoView({behavior:'smooth'}); }
+    else if(k === 'lowlist'){ var bx = root.querySelector('[data-lowbox]'); if(bx) bx.style.display = ''; var el = root.querySelector('[data-lowlist]'); if(el) el.scrollIntoView({behavior:'smooth'}); }
   }); });
   empStockAlertTick();
   root.querySelectorAll('[data-me-sale]').forEach(function(b){ b.addEventListener('click', function(){ openPosSaleDetail(b.getAttribute('data-me-sale')); }); });
@@ -7062,8 +7078,8 @@ function openMyProfileSheet(){
     '<div class="field"><label>'+tr('Preferred shift')+'</label><select id="mpShift">'+['','Morning','Afternoon','Evening','Flexible'].map(function(x){ return '<option value="'+x+'"'+((me.shift||'')===x?' selected':'')+'>'+(x?tr(x):tr('Not set'))+'</option>'; }).join('')+'</select></div>' +
     '<div class="field-row"><div class="field"><label>'+tr('Emergency contact name')+'</label><input id="mpEmName" value="'+esc(me.emName||'')+'" placeholder="'+esc(tr('Who we call'))+'"></div>' +
     '<div class="field"><label>'+tr('Emergency contact phone')+'</label><input id="mpEmPhone" inputmode="tel" value="'+esc(me.emPhone||'')+'" placeholder="081 234 5678"></div></div>' +
-    '<label class="pf-tg"><input type="checkbox" id="mpStockAl"'+(me.stockAlerts===false?'':' checked')+'><span><b>'+tr('Low stock alerts')+'</b><i>'+tr('Tell me on this device when products run low')+'</i></span></label>' +
-    '<label class="pf-tg"><input type="checkbox" id="mpGoal"'+(me.showGoal===false?'':' checked')+'><span><b>'+tr('Best day goal')+'</b><i>'+tr('Show the beat your best day bar on my home screen')+'</i></span></label>' +
+    (roleDesk(me.role) ? '' : '<label class="pf-tg"><input type="checkbox" id="mpStockAl"'+(me.stockAlerts===false?'':' checked')+'><span><b>'+tr('Low stock alerts')+'</b><i>'+tr('Tell me on this device when products run low')+'</i></span></label>') +
+    (me.role !== 'cashier' ? '' : '<label class="pf-tg"><input type="checkbox" id="mpGoal"'+(me.showGoal===false?'':' checked')+'><span><b>'+tr('Best day goal')+'</b><i>'+tr('Show the beat your best day bar on my home screen')+'</i></span></label>') +
     '<label class="pf-tg"><input type="checkbox" id="mpHints"'+(me.showHints===false?'':' checked')+'><span><b>'+tr('Install and sync tips')+'</b><i>'+tr('Show tips about installing Pesa and syncing on my home screen')+'</i></span></label>' +
     '<div class="section-title">'+tr('What I can do')+'</div><div style="font-size:13px;line-height:1.7;">'+ri.can.map(function(x){ return '✓ '+esc(tr(x)); }).join('<br>')+'</div>' +
     '<div class="section-title">'+tr('Not allowed')+'</div><div style="font-size:13px;line-height:1.7;color:var(--text-muted);">'+ri.cannot.map(function(x){ return '✗ '+esc(tr(x)); }).join('<br>')+'</div>' +
@@ -7084,7 +7100,7 @@ function openMyProfileSheet(){
   });
   ov.querySelector('#mpSave').addEventListener('click', function(){ refs.users.doc(me.id).update({ phone:ov.querySelector('#mpPhone').value.trim(), email:ov.querySelector('#mpEmail').value.trim().toLowerCase(),
     shift:ov.querySelector('#mpShift').value, emName:ov.querySelector('#mpEmName').value.trim(), emPhone:ov.querySelector('#mpEmPhone').value.trim(),
-    stockAlerts:ov.querySelector('#mpStockAl').checked, showGoal:ov.querySelector('#mpGoal').checked, showHints:ov.querySelector('#mpHints').checked }); toast(tr('Saved')); closeModal(); });
+    stockAlerts:ov.querySelector('#mpStockAl') ? ov.querySelector('#mpStockAl').checked : me.stockAlerts !== false, showGoal:ov.querySelector('#mpGoal') ? ov.querySelector('#mpGoal').checked : me.showGoal !== false, showHints:ov.querySelector('#mpHints').checked }); toast(tr('Saved')); closeModal(); });
   ov.querySelector('#mpPw').addEventListener('click', openChangePasswordSheet);
   ov.querySelector('#mpOut').addEventListener('click', logout);
 }
@@ -7806,7 +7822,7 @@ function onMessagesChanged(){
 /* ---- stock alerts for employees ---- */
 var _stockNotified = {};
 function empStockAlertTick(){
-  if(!isRestricted()) return;
+  if(!isRestricted() || roleDesk((State.session||{}).role)) return;
   try{ var _me = State.users.find(function(x){ return x.id === (State.session||{}).userId; }); if(_me && _me.stockAlerts === false) return; }catch(e){}
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); });
   var fresh = low.filter(function(p){ return !_stockNotified[p.id]; });
@@ -7929,7 +7945,7 @@ function renderMyRecords(){
   var inv = State.invoices.filter(function(r){ return (r.createdById === me.userId || r.createdBy === me.name); });
   var credit = sales.filter(function(s){ return s.paymentMethod === 'credit'; });
   var tills = State.tillSessions.filter(function(t){ return t.cashierId === me.userId && t.status === 'closed'; });
-  var secs = me.role === 'stockclerk' ? [['reports','Reports',reps.length]] : [['reports','Reports',reps.length],['receipts','Receipts',rec.length],['invoices','Invoices',inv.length+credit.length],['cashups','Cash ups',tills.length]];
+  var secs = me.role === 'stockclerk' ? [['reports','Reports',reps.length]] : roleDesk(me.role) ? [['reports','Reports',reps.length],['receipts','Receipts',rec.length],['invoices','Invoices',inv.length+credit.length],['cashups','Cash ups',tills.length]].filter(function(x, i){ return i === 0 || x[2]; }) : false ? [['reports','Reports',reps.length]] : [['reports','Reports',reps.length],['receipts','Receipts',rec.length],['invoices','Invoices',inv.length+credit.length],['cashups','Cash ups',tills.length]];
   if(!secs.some(function(x){ return x[0] === REC.sec; })) REC.sec = 'reports';
   var h = '<div class="section-title" style="margin-top:0;">'+tr('My records')+'</div>' +
     '<div class="banner">'+ICONS.info+'<span>'+tr('Everything you made is kept here. You can view, download and print, but records cannot be changed or deleted.')+'</span></div>' +
@@ -7937,7 +7953,7 @@ function renderMyRecords(){
   function row(attr, title, sub, amt){ return '<div class="row" '+attr+'><div class="main"><div class="title">'+title+'</div><div class="sub">'+sub+'</div></div><div class="trail"><div class="amt num">'+(amt||'')+'</div></div></div>'; }
   var body = '';
   if(REC.sec === 'reports'){
-    body = '<div class="actions" style="margin-bottom:10px;"><button class="btn btn-primary btn-block" data-recnew="1" type="button">'+tr('Make a work report')+'</button></div>' +
+    body = (roleDesk(me.role) ? '' : '<div class="actions" style="margin-bottom:10px;"><button class="btn btn-primary btn-block" data-recnew="1" type="button">'+tr('Make a work report')+'</button></div>') +
       (reps.length ? '<div class="rowlist">'+reps.map(function(r){ return row('data-recrep="'+r.id+'"', esc(tr(r.kind==='daily'?'Daily work report':'Monthly work report')), esc(workReportPeriodLabel(r))+' · '+tr('made')+' '+esc(fmtDateTime(r.generatedAt)), r.role==='stockclerk'?'':fmtMoney(r.figures.total)); }).join('')+'</div>' : '<div class="empty" style="padding:10px 0;">'+tr('No reports yet.')+'</div>');
   } else if(REC.sec === 'receipts'){
     body = rec.length ? '<div class="rowlist">'+rec.slice(0,200).map(function(s){ return row('data-recsale="'+s.id+'"', esc(posSaleWho(s)), esc(fmtDateTime(s.createdAt))+' · '+esc(s.paymentMethod||'cash'), fmtMoney(s.total)); }).join('')+'</div>' : '<div class="empty" style="padding:10px 0;">'+tr('No receipts yet.')+'</div>';
@@ -8415,7 +8431,7 @@ function tillTotals(tillId){
     var qty = (s.items||[]).reduce(function(a,it){ return a+it.qty; }, 0);
     items[m] = (items[m]||0) + qty;
   });
-  var itemTotal = items.cash+items.card+items.wallet+items.credit;
+  var itemTotal = Object.keys(items).reduce(function(a, k){ return a + items[k]; }, 0);   // also what was paid by voucher or split
   return { totals:totals, items:items, saleCount:sales.length, itemTotal:itemTotal, cashBack:cashBack };
 }
 
@@ -8917,7 +8933,7 @@ function renderSell(){
   }
 
   var html = namePriceBannerHtml() + brainCardHtml() + '<div style="display:flex;gap:8px;align-items:center;">' +
-    '<div class="searchbar" style="flex:1;">' + ICONS.search + '<input id="sellSearchInput" placeholder="Search products…" value="'+esc(State.sellSearch)+'"></div>' +
+    '<div class="searchbar" style="flex:1 1 0;min-width:0;">' + ICONS.search + '<input style="min-width:0;width:100%;" id="sellSearchInput" placeholder="Search products…" value="'+esc(State.sellSearch)+'"></div>' +
     '<button class="icon-btn" id="sellScanBtn" type="button" title="Scan barcode" style="flex:0 0 auto;">'+ICONS.search+'</button>' +
   '</div>';
 
@@ -10027,7 +10043,7 @@ function posLockHtml(d){
   if(d && d.status === 'blocked'){
     return h + '<div class="pos-body"><div class="banner" style="background:var(--danger-bg);color:var(--danger);">'+ICONS.warn+'<span>'+tr('This terminal has been blocked by the owner. Sales cannot be taken here.')+'</span></div></div></div>';
   }
-  var users = State.users.filter(function(u){ return u.active !== false && !u.pending && !u.mustChange && u.role !== 'stockclerk' && u.posAccess !== false; }).sort(function(a,b){ return (a.role==='cashier'?0:1) - (b.role==='cashier'?0:1) || (a.name||'').localeCompare(b.name||''); });
+  var users = State.users.filter(function(u){ return u.active !== false && !u.pending && !u.mustChange && !roleNoPos(u.role) && u.posAccess !== false; }).sort(function(a,b){ return (a.role==='cashier'?0:1) - (b.role==='cashier'?0:1) || (a.name||'').localeCompare(b.name||''); });
   if(!POS.pick){
     var nOpen = State.tillSessions.filter(function(t){ return t.status === 'open'; }).length;
     h += '<div class="pos-body pos-lockgrid"><div class="pos-statcard"><img class="psc-img" src="assets/pos-lockterm.webp" alt="" draggable="false"><div class="psc-n num">'+nOpen+'</div><i class="psc-line"></i><div class="psc-l">'+tr('Tills')+'<b>'+tr('Open')+'</b></div></div><div class="pos-lockright"><div class="pos-lock-title">'+tr('Who is selling?')+'</div><div class="pos-tiles">' + users.map(function(u){
@@ -11252,24 +11268,50 @@ function docOwn(){ return !!(State.settings && State.settings.docOwnBrand); }
 function lhImage(){ var S = State.settings || {}, u = safeImg(S.letterheadDataUrl), m = S.letterheadMeta || {}; return u && m.w && m.h ? { url:u, w:m.w, h:m.h } : null; }
 function lhDraw(doc){
   var L = lhImage(); if(!L) return false;
-  var h = 210 * L.h / L.w, w = 210;
-  if(h > 34){ h = 34; w = h * L.w / L.h; }
-  try{ doc.addImage(L.url, logoImgType(L.url), (210 - w) / 2, 0, w, h); }catch(e){ return false; }
+  var b = lhSize(L);
+  try{ doc.addImage(L.url, logoImgType(L.url), (210 - b.w) / 2, 0, b.w, b.h); }catch(e){ return false; }
   return true;
 }
-// a letterhead picture, ready to store. A whole page is cut down to its top part, then blank space at the bottom is trimmed
+// the letterhead keeps the full width of the page, as it does on the company's own paper, unless it is taller than 52 mm
+function lhSize(L){ var h = 210 * L.h / L.w, w = 210; if(h > 52){ h = 52; w = h * L.w / L.h; } return { w:w, h:h }; }
+// how much lower the first page starts when the letterhead is taller than the 32 mm a plain header needs
+function lhExtra(){ var L = lhImage(); return L ? Math.max(0, lhSize(L).h - 32) : 0; }
+// the bottom of the company's own paper (bank details, directors), when a whole page was uploaded
+function lhFoot(){ var S = State.settings || {}, u = safeImg(S.letterheadFootDataUrl), m = S.letterheadFootMeta || {}; return u && m.w && m.h && lhImage() ? { url:u, w:m.w, h:m.h } : null; }
+function lhFootDraw(doc){ var F = lhFoot(); if(!F) return 0; var h = 210 * F.h / F.w, w = 210; if(h > 17){ h = 17; w = h * F.w / F.h; } try{ doc.addImage(F.url, logoImgType(F.url), (210 - w) / 2, 297 - h, w, h); }catch(e){ return 0; } return h; }
+// the business shows its own mark, so the Pesa line stays off its papers
+function docBranded(){ return docOwn() || !!lhImage() || !!safeImg((State.settings || {}).logoDataUrl); }
+// a letterhead picture or PDF, ready to store. From a whole page the top part and, when there is one, the bottom part are kept.
+// The cut is always made through blank paper, so a line of text is never sliced in half
 function lhBuild(file){
-  return logoLoadCanvas(file, 1800).then(function(cv){
-    var whole = cv.height > cv.width, H = whole ? Math.round(cv.height * 0.17) : cv.height, W = cv.width;
-    var c = document.createElement('canvas'); c.width = W; c.height = H;
-    var x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); x.drawImage(cv, 0, 0);
-    var px = x.getImageData(0, 0, W, H).data, last = H - 1;
+  return logoLoadCanvas(file, 2400).then(function(cv){
+    var W = cv.width, HH = cv.height, whole = HH > W, scan = document.createElement('canvas'); scan.width = W; scan.height = HH;
+    var x = scan.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, HH); x.drawImage(cv, 0, 0);
+    var px = x.getImageData(0, 0, W, HH).data;
     function blank(row){ for(var i = row * W * 4, end = i + W * 4; i < end; i += 4) if(px[i] < 244 || px[i+1] < 244 || px[i+2] < 244) return false; return true; }
-    while(last > 20 && blank(last)) last--;
-    var out = document.createElement('canvas'); out.width = W; out.height = Math.min(H, last + 12);
-    var o = out.getContext('2d'); o.fillStyle = '#ffffff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(c, 0, 0);
-    return { url:out.toDataURL('image/jpeg', 0.88), w:out.width, h:out.height, cut:whole };
+    function part(from, to){
+      var out = document.createElement('canvas'); out.width = W; out.height = Math.max(1, to - from);
+      var o = out.getContext('2d'); o.fillStyle = '#ffffff'; o.fillRect(0, 0, W, out.height); o.drawImage(scan, 0, -from);
+      return { url:out.toDataURL('image/jpeg', 0.9), w:W, h:out.height };
+    }
+    var H = HH, foot = null;
+    if(whole){
+      H = Math.round(HH * 0.17); var most = Math.round(HH * 0.25), gap = Math.max(4, Math.round(HH * 0.008)), run = 0;
+      for(var y = H; y < most; y++){ run = blank(y) ? run + 1 : 0; if(run >= gap){ H = y + 1; break; } }
+      var end = HH - 1; while(end > HH * 0.9 && blank(end)) end--;
+      if(end > HH * 0.9){ var top = end, clear = 0, big = Math.round(HH * 0.02); while(top > HH * 0.8 && clear < big){ clear = blank(top) ? clear + 1 : 0; top--; } if(clear >= big) foot = part(Math.max(0, top + clear - 6), HH); }
+    }
+    var last = H - 1; while(last > 20 && blank(last)) last--;
+    var r = part(0, Math.min(H, last + 12)); r.cut = whole; r.foot = foot; return r;
   });
+}
+function lhPatch(r){ return { letterheadDataUrl:r.url, letterheadMeta:{ w:r.w, h:r.h }, letterheadFootDataUrl:r.foot ? r.foot.url : null, letterheadFootMeta:r.foot ? { w:r.foot.w, h:r.foot.h } : null }; }
+// the first page of a PDF as a picture: most companies keep their letterhead as a PDF
+function brandIsPdf(f){ return !!f && typeof f !== 'string' && (/pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '')); }
+async function brandPdfCanvas(file, maxDim){
+  var lib = await autoPdfLib(), pdf = await lib.getDocument({ data:new Uint8Array(await file.arrayBuffer()), isEvalSupported:false }).promise, pg = await pdf.getPage(1), v1 = pg.getViewport({ scale:1 });
+  var vp = pg.getViewport({ scale:maxDim / Math.max(v1.width, v1.height) }), cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  var x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext:x, viewport:vp }).promise; return cv;
 }
 function docBrandPatch(patch){ State.settings = Object.assign({}, State.settings, patch); return refs.settings.set(State.settings); }
 function pdOwnBand(doc, st, H, compact){ return pdBandClean(doc, st, H, compact); }
@@ -11301,6 +11343,7 @@ function pdBand(doc, st, H, compact){ var cp = doc.__cap; if(cp) cp.chrome++; tr
 function pdFooter(doc, pal, pg, total){ var cp = doc.__cap; if(cp) cp.chrome++; try{ return pdFooterRaw(doc, pal, pg, total); } finally{ if(cp) cp.chrome--; } }
 function pdFooterRaw(doc, pal, pg, total){
   var c = pdContacts(), line = [c.phone, c.email, c.web].filter(Boolean).join('   |   ');
+  if(!(doc.__pd && doc.__pd.pesa) && lhFootDraw(doc)){ doc.setFont('helvetica','normal'); doc.setFontSize(7.2); pdSet(doc, 't', pal.muted); doc.text(tr('Page') + ' ' + pg + ' ' + tr('of') + ' ' + total, 196, 278, { align:'right' }); return; }
   pdSet(doc, 'd', pal.border); doc.setLineWidth(0.25); doc.line(14, 281, 196, 281);
   doc.setFont('helvetica','bold'); doc.setFontSize(7.6); pdSet(doc, 't', pal.text);
   doc.text(doc.splitTextToSize(State.settings.shopName || '', 110)[0] || '', 14, 286);
@@ -11310,7 +11353,7 @@ function pdFooterRaw(doc, pal, pg, total){
 }
 function pdTitle(doc, pal, x, y, title){
   /* large plain title at the top right, like a finished tax invoice */
-  var first = pdPage(doc) === 1, off = first && lhImage() ? 20 : 0, ty = first ? 22 + off : y + 5;
+  var first = pdPage(doc) === 1, off = first && lhImage() ? 20 : 0, ty = first ? 22 + off + (off ? lhExtra() : 0) : y + 5;
   doc.setFont('helvetica','normal'); doc.setFontSize(first ? 24 : 15); pdSet(doc, 't', pal.text);
   doc.text(String(title), 196, ty, { align:'right' });
   doc.__titleY = ty;   /* status pills sit just under the title, clear of the details card below */
@@ -11441,7 +11484,7 @@ function drawDocHeader(doc, opts){
   }
   var pg = pdPage(doc);
   if(!st.drawn[pg]){ st.drawn[pg] = true; pdBand(doc, st, pg === 1 ? 31 : 26, pg !== 1); }
-  return { y: pg === 1 ? 40 : 34, t:st.t, pal:st.pal, margin:14, contentW:182, pageW:210, limit:265, footerH:0 };
+  return { y: pg === 1 ? 40 + lhExtra() : 34, t:st.t, pal:st.pal, margin:14, contentW:182, pageW:210, limit:265, footerH:0 };
 }
 
 function pdfSummaryLine(doc, x, y, width, label, value, opts){
@@ -11786,6 +11829,16 @@ function xpZip(files, mime){
 }
 
 /* ---- Word ---- */
+/* the business's letterhead, or else its logo, for the Word and web page copies of a document. */
+function xpMark(){
+  var L = lhImage(); if(L) return { url:L.url, w:L.w, h:L.h, wide:true };
+  var u = safeImg((State.settings || {}).logoDataUrl), m = (State.settings || {}).logoImgMeta || {}; return u && m.w && m.h ? { url:u, w:m.w, h:m.h, wide:false } : null;
+}
+function xpMarkBytes(url){ try{ var b = atob(url.split(',')[1]), a = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return { data:a, ext:/^data:image\/png/i.test(url) ? 'png' : 'jpeg' }; }catch(e){ return null; } }
+function xpMarkDocx(k){
+  var EMU = 36000, w = k.wide ? 170 : Math.min(45, 18 * k.w / k.h), h = w * k.h / k.w, cx = Math.round(w * EMU), cy = Math.round(h * EMU);
+  return '<w:p><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="1" name="Logo"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="Logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdMark"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+}
 function xpDocx(blocks, title){
   var pr = xpPrimary(), hex = xpHex(pr), W = 9638;
   function run(t, o){
@@ -11827,7 +11880,9 @@ function xpDocx(blocks, title){
       body += tbl(b.cols.map(function(c){ return { w:c.width, al:c.align }; }), [b.cols.map(function(c){ return String(c.label); })].concat(b.rows), { borders:true, head:true, stripe:true, bold:b.bold });
     }
   });
-  body += para(tr('Created with Pesa Retail Namibia') + '. Your Mula, Your Pride', { sz:16, color:'7A8F85' });
+  if(!docBranded()) body += para(tr('Created with Pesa Retail Namibia') + '. Your Mula, Your Pride', { sz:16, color:'7A8F85' });
+  var mark = xpMark(), pic = mark && xpMarkBytes(mark.url);
+  if(pic) body = xpMarkDocx(mark) + body;
   var ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
   var document_ = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + ns + '><w:body>' + body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>';
   var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ' + ns + '><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-ZA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
@@ -11840,7 +11895,8 @@ function xpDocx(blocks, title){
   var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>';
   var drels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
   var core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + xpXe(title) + '</dc:title><dc:creator>Pesa</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' + new Date().toISOString().slice(0, 19) + 'Z</dcterms:created></cp:coreProperties>';
-  return xpZip([{ name:'[Content_Types].xml', data:ct }, { name:'_rels/.rels', data:rels }, { name:'word/document.xml', data:document_ }, { name:'word/styles.xml', data:styles }, { name:'word/_rels/document.xml.rels', data:drels }, { name:'docProps/core.xml', data:core }], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  if(pic){ ct = ct.replace('<Default Extension="xml"', '<Default Extension="' + pic.ext + '" ContentType="image/' + pic.ext + '"/><Default Extension="xml"'); drels = drels.replace('</Relationships>', '<Relationship Id="rIdMark" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/mark.' + pic.ext + '"/></Relationships>'); }
+  return xpZip([{ name:'[Content_Types].xml', data:ct }, { name:'_rels/.rels', data:rels }, { name:'word/document.xml', data:document_ }, { name:'word/styles.xml', data:styles }, { name:'word/_rels/document.xml.rels', data:drels }, { name:'docProps/core.xml', data:core }].concat(pic ? [{ name:'word/media/mark.' + pic.ext, data:pic.data }] : []), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
 
 /* ---- Excel ---- */
@@ -11900,7 +11956,7 @@ function xpHtml(blocks, title){
     'p{margin:3px 0}.b{font-weight:700}table{border-collapse:collapse;width:100%;margin:8px 0 12px}table.g td{padding:3px 12px 3px 0;vertical-align:top}table.t{border:1px solid #D2E3DA}table.t th{background:' + hex + ';color:#fff;text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:8px 10px}table.t td{padding:7px 10px;border-top:1px solid #D2E3DA}table.t tbody tr:nth-child(even){background:#F2F8F5}.r{text-align:right!important;font-variant-numeric:tabular-nums}.c{text-align:center}.foot{margin-top:26px;padding-top:10px;border-top:1px solid #D2E3DA;color:#6C8379;font-size:12px}' +
     '@media print{body{background:#fff}.page{margin:0;border:0;border-top:6px solid ' + hex + ';max-width:none}}';
   var html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + xpXe(title) + '</title><style>' + css + '</style></head><body><div class="page">' +
-    (shop ? '<p class="shop">' + xpXe(shop) + '</p>' : '') + body + (docOwn() ? '' : '<div class="foot">' + xpXe(tr('Created with Pesa Retail Namibia')) + '. Your Mula, Your Pride</div>') + '</div></body></html>';
+    (xpMark() ? '<img alt="" src="' + xpXe(xpMark().url) + '" style="display:block;margin:0 0 14px;' + (xpMark().wide ? 'width:100%' : 'height:64px') + '">' : '') + (shop ? '<p class="shop">' + xpXe(shop) + '</p>' : '') + body + (docBranded() ? '' : '<div class="foot">' + xpXe(tr('Created with Pesa Retail Namibia')) + '. Your Mula, Your Pride</div>') + '</div></body></html>';
   return new Blob([html], { type:'text/html;charset=utf-8' });
 }
 
@@ -13258,6 +13314,7 @@ function wireEmailAlertSettings(ov){
 /* where alerts and documents are sent, and the keys for it, are only for the owner and managers */
 function notificationSettingsHtml(){ return notifyDeviceHtml() + (isRestricted() ? '' : emailAlertSettingsHtml() + pdfLinkSettingsHtml() + waSettingsHtml()); }
 function notifyDeviceHtml(){
+  if(roleDesk((State.session||{}).role)) return '';
   var html = '<div class="section-title">'+tr('Notifications')+'</div>';
   if(!notifySupported()){
     return html + '<div class="banner">'+tr('This browser can’t show device notifications, so the switch is hidden. Low-stock warnings still appear inside Pesa as messages and under Needs attention on the dashboard.')+'</div>';
@@ -14530,7 +14587,7 @@ async function loanReportData(months){
 function loanReportPdf(D){
   var JS = getJsPDF(), doc = new JS({ unit:'mm', format:'a4' }), y = 18, L = 14, R = 196;
   function room(h){ if(y + h > 282){ doc.addPage(); y = 18; } }
-  if(docOwn() || lhImage() || State.settings.logoDataUrl){ if(lhImage()){ lhDraw(doc); y = 42; } else if(State.settings.logoDataUrl){ var lm = State.settings.logoImgMeta || {}, lw = lm.w && lm.h ? Math.min(55, 16 * lm.w / lm.h) : 16; try{ doc.addImage(State.settings.logoDataUrl, logoImgType(State.settings.logoDataUrl), L, 10, lw, 16); y = 34; }catch(e){} } }
+  if(docOwn() || lhImage() || State.settings.logoDataUrl){ if(lhImage()){ lhDraw(doc); y = 42 + lhExtra(); } else if(State.settings.logoDataUrl){ var lm = State.settings.logoImgMeta || {}, lw = lm.w && lm.h ? Math.min(55, 16 * lm.w / lm.h) : 16; try{ doc.addImage(State.settings.logoDataUrl, logoImgType(State.settings.logoDataUrl), L, 10, lw, 16); y = 34; }catch(e){} } }
   function font(size, bold){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(20, 30, 26); }
   function text(t, size, bold){ font(size || 10, bold); doc.splitTextToSize(String(t), R - L).forEach(function(line){ room(6); doc.text(line, L, y); y += (size || 10) * 0.46; }); y += 1.2; }
   function head(t){ room(20); y += 4; text(t, 12.5, true); doc.setDrawColor(10, 110, 80); doc.setLineWidth(0.5); doc.line(L, y - 3, R, y - 3); y += 2.5; }
@@ -15802,7 +15859,7 @@ function menuRowsHtml(){
   var rows = '';
   rows += '<div class="drawer-sub">Main menu</div>';
   if(allowedTabs.indexOf('me')!==-1) rows += drawerRowHtml('tab-me', ICONS.dashboard, 'My dashboard');
-  if(allowedTabs.indexOf('records')!==-1) rows += drawerRowHtml('tab-records', ICONS.clipboard, 'My records');
+  if(allowedTabs.indexOf('records')!==-1 && !(State.session && roleDesk(State.session.role) && !meHasRecords())) rows += drawerRowHtml('tab-records', ICONS.clipboard, 'My records');
   var _um = unreadMessages().length;
   if(pesaClassic()){ rows += drawerRowHtml('inbox', ICONS.bolt, 'Messages', _um ? _um : null); if(allowedTabs.indexOf('dashboard')!==-1) rows += drawerRowHtml('tab-dashboard', ICONS.dashboard, 'Dashboard'); }
   else { if(allowedTabs.indexOf('dashboard')!==-1) rows += drawerRowHtml('tab-dashboard', ICONS.dashboard, 'Dashboard'); rows += drawerRowHtml('inbox', ICONS.bolt, 'Messages', _um ? _um : null); }
@@ -15814,7 +15871,7 @@ function menuRowsHtml(){
   if(allowedTabs.indexOf('expenses')!==-1) rows += drawerRowHtml('tab-expenses', ICONS.receipt, 'Expenses');
   if(allowedTabs.indexOf('till')!==-1) rows += drawerRowHtml('tab-till', ICONS.till, 'Till');
   if(State.session && State.session.role === 'stockclerk') rows += drawerRowHtml('wastage', ICONS.trash, 'Wastage & shrinkage');
-  else rows += drawerRowHtml('terminal', ICONS.till, 'Point of sale');
+  else if(!(State.session && roleDesk(State.session.role)) && !(State.session && isCashier() && (State.users.find(function(x){ return x.id === State.session.userId; }) || {}).posAccess === false)) rows += drawerRowHtml('terminal', ICONS.till, 'Point of sale');
   if(isManagerOrOwner()){
     // related features live together on one page, so the menu stays short; each page keeps its own icons
     rows += '<div class="drawer-sub">Manage your business</div>';
@@ -16232,15 +16289,16 @@ function openSettingsSheet(){
         '<label class="btn btn-ghost" for="stLogoInput" style="cursor:pointer;flex:1;margin:0;font-size:14.5px;font-weight:600;color:var(--text);display:inline-flex;align-items:center;justify-content:center;">'+tr('Choose image')+'</label>' +
         (s.logoDataUrl ? '<button class="bulk-del" id="stLogoRemove" type="button">×</button>' : '') +
       '</div>' +
-      '<input type="file" id="stLogoInput" accept="image/*" style="display:none;">' +
+      '<input type="file" id="stLogoInput" accept="image/*,application/pdf,.pdf" style="display:none;">' +
       '<label class="pf-tg" style="margin-top:10px;"><input type="checkbox" id="stLogoAuto"'+(s.logoAutoClean === false ? '' : ' checked')+'><span><b>'+tr('Remove the logo frame and background')+'</b><i>'+tr('Takes off a square frame or plain background so your logo blends into invoices and reports, like the Pesa mark.')+'</i></span></label>' +
     '</div>' +
     '<div class="field"><label>'+tr('Letterhead (optional)')+'</label>' +
       (lhImage() ? '<img src="'+esc(lhImage().url)+'" alt="" style="width:100%;border-radius:8px;background:#fff;margin-bottom:8px;">' : '') +
-      '<div style="display:flex;gap:10px;"><label class="btn btn-ghost" for="stLhInput" style="cursor:pointer;flex:1;margin:0;display:inline-flex;align-items:center;justify-content:center;">'+tr('Choose letterhead picture')+'</label>' +
+      (lhFoot() ? '<img src="'+esc(lhFoot().url)+'" alt="" style="width:100%;border-radius:8px;background:#fff;margin-bottom:8px;">' : '') +
+      '<div style="display:flex;gap:10px;"><label class="btn btn-ghost" for="stLhInput" style="cursor:pointer;flex:1;margin:0;display:inline-flex;align-items:center;justify-content:center;">'+tr('Choose letterhead')+'</label>' +
       (lhImage() ? '<button class="bulk-del" id="stLhRemove" type="button">×</button>' : '') + '</div>' +
-      '<input type="file" id="stLhInput" accept="image/*" style="display:none;">' +
-      '<div style="font-size:12.5px;margin-top:6px;">'+tr('A PNG or JPG picture. It prints at the top of the first page of A4 documents. From a whole page, only the top part is used.')+'</div></div>' +
+      '<input type="file" id="stLhInput" accept="image/*,application/pdf,.pdf,.doc,.docx" style="display:none;">' +
+      '<div style="font-size:12.5px;margin-top:6px;">'+tr('A PDF, PNG or JPG. It prints at the top of the first page of A4 documents. From a whole page the top is used, and the bottom when it has something on it.')+'</div></div>' +
     '<label class="pf-tg"><input type="checkbox" id="stOwnBrand"'+(s.docOwnBrand ? ' checked' : '')+'><span><b>'+tr('Hide the Pesa logo and use mine')+'</b><i>'+tr('Your logo shows at the top of the app, and your invoices, receipts, reports and payslips show only your business.')+'</i></span></label>' +
     '<div class="field"><label>'+tr('Slogan / tagline (optional)')+'</label><input id="stSlogan" placeholder="e.g. Quality you can trust" value="'+esc(s.businessSlogan||'')+'"></div>' +
     '<div class="section-title">'+tr('Document and app font')+'</div>' +
@@ -16402,10 +16460,10 @@ function openSettingsSheet(){
   });
   ov.querySelector('#stLhInput').addEventListener('change', function(e){
     var f = e.target.files && e.target.files[0]; if(!f) return;
-    lhBuild(f).then(function(r){ docBrandPatch({ letterheadDataUrl:r.url, letterheadMeta:{ w:r.w, h:r.h } }); reopenSettingsSheet(); toast(r.cut ? tr('Letterhead saved. The top part of the page is used.') : tr('Letterhead saved')); })
-      .catch(function(){ toast(tr('Couldn’t read that picture. Use a PNG or JPG file.')); });
+    lhBuild(f).then(function(r){ docBrandPatch(lhPatch(r)); reopenSettingsSheet(); toast(r.foot ? tr('Letterhead saved. The top and the bottom of the page are used.') : r.cut ? tr('Letterhead saved. The top part of the page is used.') : tr('Letterhead saved')); })
+      .catch(function(e){ toast(brandWhyNot(f, e)); });
   });
-  var lhr = ov.querySelector('#stLhRemove'); if(lhr) lhr.addEventListener('click', function(){ docBrandPatch({ letterheadDataUrl:null, letterheadMeta:null }); reopenSettingsSheet(); toast(tr('Letterhead removed')); });
+  var lhr = ov.querySelector('#stLhRemove'); if(lhr) lhr.addEventListener('click', function(){ docBrandPatch({ letterheadDataUrl:null, letterheadMeta:null, letterheadFootDataUrl:null, letterheadFootMeta:null }); reopenSettingsSheet(); toast(tr('Letterhead removed')); });
   ov.querySelector('#stOwnBrand').addEventListener('change', function(e){ docBrandPatch({ docOwnBrand:!!e.target.checked }); applyBrandLogo(); toast(tr('Settings saved')); });
   ov.querySelector('#stLogoAuto').addEventListener('change', function(e){
     var on = e.target.checked;
@@ -16565,10 +16623,6 @@ function logoToneOf(cv){
 function logoBuild(cv, clean){
   var r = clean ? logoCleanCanvas(cv) : { changed:false };
   var use = r.changed ? r.canvas : cv, tone = r.changed ? r.tone : logoToneOf(cv);
-  try{   // make the colours bright and clear
-    var bc2 = document.createElement('canvas'); bc2.width = use.width; bc2.height = use.height; var bx = bc2.getContext('2d');
-    if('filter' in bx){ bx.filter = 'saturate(1.22) contrast(1.08) brightness(1.04)'; bx.drawImage(use, 0, 0); bx.filter = 'none'; use = bc2; }
-  }catch(e){}
   var side = Math.max(use.width, use.height);
   if(side > 640){ var sc = 640/side, c2 = document.createElement('canvas'); c2.width = Math.round(use.width*sc); c2.height = Math.round(use.height*sc); c2.getContext('2d').drawImage(use, 0, 0, c2.width, c2.height); use = c2; }
   var light = null;
@@ -16580,7 +16634,7 @@ function logoBuild(cv, clean){
   return { dataUrl: use.toDataURL('image/png'), w:use.width, h:use.height, tone:tone, cleaned:!!r.changed, light:light };
 }
 function logoSaveBuilt(res, srcUrl){
-  var patch = { logoLightDataUrl:res.light || null, logoDataUrl:res.dataUrl, logoImgMeta:{ w:res.w, h:res.h, tone:res.tone, clean:res.cleaned } };
+  var patch = { logoLightDataUrl:res.light || null, logoDataUrl:res.dataUrl, logoImgMeta:{ w:res.w, h:res.h, tone:res.tone, clean:res.cleaned, true:1 } };
   if(srcUrl) patch.logoSrcDataUrl = srcUrl;
   State.settings = Object.assign({}, State.settings, patch);
   refs.settings.set(State.settings);
@@ -16593,9 +16647,15 @@ function handleBrandImageUpload(file, kind){
     logoSaveBuilt(res, srcUrl);
     reopenSettingsSheet();
     toast(res.cleaned ? tr('Logo updated. The frame and background were removed.') : tr('Logo updated'));
-  }).catch(function(){
-    toast('Couldn’t process that image, try a different file');
+  }).catch(function(e){
+    toast(brandWhyNot(file, e));
   });
+}
+function brandWhyNot(f, e){
+  if(/\.docx?$|\.odt$/i.test((f && f.name) || '') || /word/i.test((f && f.type) || '')) return tr('That is a Word file. Open it in Word, save it as a PDF, then choose the PDF here.');
+  if(brandIsPdf(f)) return e && e.userMessage ? e.userMessage : navigator.onLine === false ? tr('A PDF needs the internet the first time. Connect and try again, or use a PNG or JPG file.') : tr('Couldn’t read that PDF. Use a PNG or JPG file.');
+  if(e && e.userMessage && /MB/.test(e.userMessage)) return e.userMessage;
+  return tr('Couldn’t read that picture. Use a PNG or JPG file.');
 }
 // switch the automatic clean up on or off for the saved logo
 function logoApplyAuto(on){
@@ -16637,7 +16697,13 @@ var __logoMigrated = false;
 // logos saved before the clean up existed are cleaned once, automatically
 function logoMigrateOnce(){
   if(__logoMigrated) return; var s = State.settings || {};
-  if(!s.logoDataUrl || s.logoAutoClean === false || (s.logoImgMeta && 'clean' in s.logoImgMeta)) return;
+  if(!s.logoDataUrl) return;
+  // logos saved before 2026.10.567 had their colours made brighter: they are made again from the picture that was uploaded, without a message
+  if(s.logoImgMeta && 'clean' in s.logoImgMeta){
+    if(s.logoImgMeta.true || !s.logoSrcDataUrl || !State.session || !isManagerOrOwner()) return;
+    __logoMigrated = true; logoLoadCanvas(s.logoSrcDataUrl, 700).then(function(cv){ if(State.settings.logoSrcDataUrl === s.logoSrcDataUrl) logoSaveBuilt(logoBuild(cv, s.logoAutoClean !== false), s.logoSrcDataUrl); }).catch(function(){}); return;
+  }
+  if(s.logoAutoClean === false) return;
   __logoMigrated = true;
   try{ logoApplyAuto(true); }catch(e){}
 }
@@ -29890,7 +29956,7 @@ function docFindProducts(name){
 function docItems(list){
   var out = { items:[], problems:[], ask:[] };
   var raw0 = String(list || '').replace(/((?:\bx|×|\*)\s*\d+)\s+(?=[A-Za-z])/gi, '$1, ');   /* "bread x 5 milk x 2" */
-  if(!/[,;+]|\band\b/i.test(raw0) && /^\d+\s+\S+.*\s\d+\s+\S/.test(raw0)) raw0 = raw0.replace(/\s+(?=\d+\s+[A-Za-z])/g, ', ');   /* "2 bread 3 milk" */
+  if(!/[,;+]|\band\b/i.test(raw0) && /^\d+\s+\S+.*\s\d+\s+\S/.test(raw0)) raw0 = raw0.replace(/(\S+)\s+(?=\d+\s+[A-Za-z])/g, function(a, w){ return /^(?:at|@|for|n\$)$/i.test(w) ? a : w + ', '; });   /* not inside "10 rice at 43 each" */   /* "2 bread 3 milk" */
   raw0.split(/\s*(?:,|;|\+|\band\b)\s*/i).forEach(function(part){
     if(!part) return;
     var pr = part.match(/^(?:(\d+)\s*(?:x\s+|×\s*)?)?(.+?)\s+(?:at|@)\s*(?:n\$|nad\s*|\$)?\s*(\d+(?:\.\d{1,2})?)(?:\s*(?:each|per \w+|an hour))?$/i), lump = pr ? null : part.match(/^(?:for\s+)?(?:n\$|nad\s*|\$)\s*(\d+(?:\.\d{1,2})?)\s+(?:for\s+)?(.+)$/i);
@@ -31090,7 +31156,7 @@ function docActionRequest(raw){
     var amt = parseFloat(String(m[1] || m[3] || m[6]).replace(',', '.')), who = m[2] || m[4] || m[5]; c = docFindCustomer(who);
     if(!c) return /paid|pays|settled/.test(q) && !m[2] && !m[4] ? null : { text:'I could not find a customer called ' + who + '. Add them first: add customer ' + who + '.' };
     if(!(amt > 0)) return null;
-    return { text:'Record a payment of ' + money(amt) + ' from ' + c.name + '? They owe ' + money(c.balance || 0) + ' now and would owe ' + money(r2((c.balance || 0) - amt)) + '.', confirm:function(){
+    return { text:'Record a payment of ' + money(amt) + ' from ' + c.name + '? They owe ' + money(c.balance || 0) + ' now' + (r2((c.balance || 0) - amt) < 0 ? '. That is ' + money(r2(amt - (c.balance || 0))) + ' more than they owe, so check the amount first.' : ' and would owe ' + money(r2((c.balance || 0) - amt)) + '.'), confirm:function(){
       var nb = r2((c.balance || 0) - amt); refs.customers.doc(c.id).update({ balance:nb, lastPaymentAt:new Date().toISOString() });
       refs.customers.doc(c.id).collection('ledger').add({ type:'payment', amount:amt, note:'Recorded by the assistant', createdAt:new Date().toISOString(), balanceAfter:nb });
       try{ logAudit('create', 'payment', c.id, 'Pesa AI Assistant recorded ' + money(amt) + ' from ' + c.name); }catch(e){} return 'Payment recorded. ' + c.name + ' now owes ' + money(nb) + '.';
@@ -31158,7 +31224,7 @@ function docLookRequest(raw){
   if((m = q.match(/^(?:switch|change|set|speak|use|go|translate)(?:\s+(?:the\s+)?(?:app|language|screen|it))?(?:\s+(?:language|to|into))*\s+(english|afrikaans|german|deutsch)(?:\s+language)?$/)) || (m = q.match(/^(english|afrikaans|german|deutsch) (?:language|please)$/))){
     var code = /afri/.test(m[1]) ? 'af' : /ger|deut/.test(m[1]) ? 'de' : 'en', nm = { en:'English', af:'Afrikaans', de:'German' }[code];
     if(currentLangCode() === code) return { text:'The app is already in ' + nm + '.' };
-    return { text:'Change the app language to ' + nm + '?', confirm:function(){ setLangChoice(code); try{ render(); i18nRefresh(); }catch(e){} return 'Language is now ' + nm + '.'; } };
+    return { text:'Change the app language to ' + nm + '?', confirm:function(){ State.settings = Object.assign({}, State.settings, { language:code }); refs.settings.set(State.settings); try{ render(); i18nRefresh(); }catch(e){} return 'Language is now ' + nm + '.'; } };
   }
   return null;
 }
@@ -35805,7 +35871,8 @@ function sdLabour(days){
   var worked = rows.filter(function(r){ return r.hours > 0 && r.perHour != null; }), avg = hours ? sales / hours : 0;
   var slow = worked.length >= 3 ? worked.slice().sort(function(a, b){ return a.perHour - b.perHour; })[0] : null;
   if(slow && !(slow.perHour < avg * 0.6)) slow = null;
-  return { rows:rows, hours:Math.round(hours * 10) / 10, sales:sales, wage:wage, pct:sales && paySet ? Math.round(wage * 100 / sales) : null, owner:owner, paySet:paySet, slow:slow };
+  if(State.session && State.session.role === 'hr') slow = null;   // HR works with hours, not with the shop's takings
+  return { rows:rows, hours:Math.round(hours * 10) / 10, sales:sales, wage:wage, pct:sales && paySet ? Math.round(wage * 100 / sales) : null, owner:owner, hr:!!(State.session && State.session.role === 'hr'), paySet:paySet, slow:slow };
 }
 /* everything that needs HR now */
 function sdHrAttention(now){
@@ -35859,14 +35926,14 @@ function sdPayHtml(P){
       '<div class="sd-sub" style="color:var(--success);margin-top:8px;">' + tr('Hours and leave for this pay month have nothing missing.') + '</div>') + '</div>';
 }
 function sdLabourHtml(L){
-  var hasAny = L.hours > 0 || L.sales > 0;
+  var hasAny = L.hours > 0 || (!L.hr && L.sales > 0);
   var head = L.owner ? (L.paySet ? '<div class="sd-big num">' + (L.pct != null ? L.pct + '%' : tr('No sales yet')) + '</div><div class="sd-sub">' + tr('of sales went to wages in the last 7 days') + ': ' + fmtMoney(L.wage) + ' ' + tr('wages against') + ' ' + fmtMoney(L.sales) + ' ' + tr('sales. Basic pay only, before commission, allowances and tips.') + '</div>'
       : '<div class="sd-sub">' + tr('Set pay rates in Payroll to see wage cost against sales.') + '</div>') : '';
-  var tbl = hasAny ? '<div style="overflow-x:auto;margin-top:8px;"><table class="sd-tbl"><tr><th>' + tr('Day') + '</th><th>' + tr('Staff') + '</th><th>' + tr('Hours') + '</th>' + (L.owner && L.paySet ? '<th>' + tr('Wages') + '</th>' : '') + '<th>' + tr('Sales') + '</th><th>' + tr('Sales per hour') + '</th></tr>' +
-      L.rows.map(function(r){ var mark = L.slow && L.slow.day === r.day; return '<tr' + (mark ? ' style="color:#c47f00;"' : '') + '><td>' + esc(new Date(r.day + 'T12:00:00').toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric' })) + '</td><td>' + r.staff + '</td><td>' + r.hours + '</td>' + (L.owner && L.paySet ? '<td>' + fmtMoney(r.wage) + '</td>' : '') + '<td>' + fmtMoney(r.sales) + '</td><td>' + (r.perHour != null ? fmtMoney(r.perHour) : '') + '</td></tr>'; }).join('') + '</table></div>' +
+  var tbl = hasAny ? '<div style="overflow-x:auto;margin-top:8px;"><table class="sd-tbl"><tr><th>' + tr('Day') + '</th><th>' + tr('Staff') + '</th><th>' + tr('Hours') + '</th>' + (L.owner && L.paySet ? '<th>' + tr('Wages') + '</th>' : '') + (L.hr ? '' : '<th>' + tr('Sales') + '</th><th>' + tr('Sales per hour') + '</th>') + '</tr>' +
+      L.rows.map(function(r){ var mark = L.slow && L.slow.day === r.day; return '<tr' + (mark ? ' style="color:#c47f00;"' : '') + '><td>' + esc(new Date(r.day + 'T12:00:00').toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric' })) + '</td><td>' + r.staff + '</td><td>' + r.hours + '</td>' + (L.owner && L.paySet ? '<td>' + fmtMoney(r.wage) + '</td>' : '') + (L.hr ? '' : '<td>' + fmtMoney(r.sales) + '</td><td>' + (r.perHour != null ? fmtMoney(r.perHour) : '') + '</td>') + '</tr>'; }).join('') + '</table></div>' +
       (L.slow ? '<div class="sd-sub" style="color:#c47f00;">' + esc(tr('Lowest sales for each staff hour') + ': ' + new Date(L.slow.day + 'T12:00:00').toLocaleDateString(uiLocale(), { weekday:'long' }) + ', ' + fmtMoney(L.slow.perHour) + ' ' + tr('an hour') + '. ' + tr('That shift may have had more people than it needed.')) + '</div>' : '')
-    : '<div class="sd-sub">' + tr('No clock ins or sales in the last 7 days yet.') + '</div>';
-  return '<div class="section-title">' + tr(L.owner ? 'Labour cost and sales' : 'Staff hours and sales') + '</div><div class="tillcard">' + head + tbl + '</div>';
+    : '<div class="sd-sub">' + tr(L.hr ? 'No clock ins in the last 7 days yet.' : 'No clock ins or sales in the last 7 days yet.') + '</div>';
+  return '<div class="section-title">' + tr(L.hr ? 'Staff hours' : L.owner ? 'Labour cost and sales' : 'Staff hours and sales') + '</div><div class="tillcard">' + head + tbl + '</div>';
 }
 /* the smart part of the HR dashboard, placed above Today */
 function sdHrDashHtml(){
@@ -35920,7 +35987,7 @@ function sdHrStyle(){
 function sdHrNice(mx){ if(!(mx > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log(mx) / Math.LN10)), f = mx / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
 /* two lines (sales and labour cost) with a soft fill, for 7, 30, 90 days or the last 12 months */
 function sdHrChartHtml(n){
-  var L = sdLabour(n), rows = L.rows, showW = !!(L.owner && L.paySet), pts = rows;
+  var L = sdLabour(n), rows = L.hr ? L.rows.map(function(r){ return { day:r.day, sales:r.hours, wage:0 }; }) : L.rows, showW = !!(L.owner && L.paySet), pts = rows;
   if(n > 100){
     var by = {}, ord = [];
     rows.forEach(function(r){ var k = r.day.slice(0, 7); if(!by[k]){ by[k] = { day:k + '-15', sales:0, wage:0 }; ord.push(k); } by[k].sales += r.sales; by[k].wage += r.wage; });
@@ -35929,10 +35996,10 @@ function sdHrChartHtml(n){
   var W = 600, H = 230, pl = 46, pr = 14, pt = 30, pb = 30, iw = W - pl - pr, ih = H - pt - pb, k = Math.max(1, pts.length - 1);
   var mx = sdHrNice(Math.max.apply(null, pts.map(function(r){ return Math.max(r.sales, showW ? r.wage : 0); }).concat([0])));
   var X = function(i){ return pl + (pts.length > 1 ? iw * i / k : iw / 2); }, Y = function(v){ return pt + ih - ih * v / mx; };
-  var s = '<svg class="cv" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Labour cost and sales')) + '">';
+  var s = '<svg class="cv" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr(L.hr ? 'Staff hours' : 'Labour cost and sales')) + '">';
   for(var g = 0; g <= 3; g++){
     var v = mx * g / 3, y = Y(v);
-    s += '<line x1="' + pl + '" y1="' + y + '" x2="' + (W - pr) + '" y2="' + y + '" stroke="rgba(150,255,214,.22)" stroke-width="1"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="12" fill="#EAFBF3">N$' + (v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : Math.round(v)) + '</text>';
+    s += '<line x1="' + pl + '" y1="' + y + '" x2="' + (W - pr) + '" y2="' + y + '" stroke="rgba(150,255,214,.22)" stroke-width="1"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="12" fill="#EAFBF3">' + (L.hr ? (Math.round(v * 10) / 10) + 'h' : 'N$' + (v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : Math.round(v))) + '</text>';
   }
   var line = function(key, col, area){
     var d = pts.map(function(r, i){ return (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(r[key]).toFixed(1); }).join(' ');
@@ -35947,11 +36014,11 @@ function sdHrChartHtml(n){
   pts.forEach(function(r, i){ if(i % step && i !== pts.length - 1) return; var d = new Date(r.day + 'T12:00:00'), lb = n > 100 ? d.toLocaleDateString(uiLocale(), { month:'short' }) : n > 10 ? d.toLocaleDateString(uiLocale(), { day:'numeric', month:'short' }) : d.toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric' });
     s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#EAFBF3">' + esc(lb) + '</text>'; });
   var bi = 0; pts.forEach(function(r, i){ if(r.sales > pts[bi].sales) bi = i; });
-  if(pts[bi] && pts[bi].sales > 0){ var bx = Math.min(W - 70, Math.max(pl + 50, X(bi))), by2 = Math.max(14, Y(pts[bi].sales) - 22), tx = fmtMoney(pts[bi].sales);
+  if(pts[bi] && pts[bi].sales > 0){ var bx = Math.min(W - 70, Math.max(pl + 50, X(bi))), by2 = Math.max(14, Y(pts[bi].sales) - 22), tx = L.hr ? (Math.round(pts[bi].sales * 10) / 10) + 'h' : fmtMoney(pts[bi].sales);
     s += '<rect x="' + (bx - 52) + '" y="' + (by2 - 14) + '" width="104" height="22" rx="11" fill="rgba(40,26,0,.85)" stroke="#F2C25A"/><text x="' + bx + '" y="' + (by2 + 1) + '" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FFD36A">' + esc(tx) + '</text>'; }
   s += '</svg>';
-  var any = L.hours > 0 || L.sales > 0;
-  return s + (any ? '' : '<div class="none">' + esc(tr('No clock ins or sales in the last 7 days yet.')) + '</div>') + (L.owner && !L.paySet ? '<div class="none">' + esc(tr('Set pay rates in Payroll to see wage cost against sales.')) + '</div>' : '');
+  var any = L.hours > 0 || (!L.hr && L.sales > 0);
+  return s + (any ? '' : '<div class="none">' + esc(tr(L.hr ? 'No clock ins in the last 7 days yet.' : 'No clock ins or sales in the last 7 days yet.')) + '</div>') + (L.owner && !L.paySet ? '<div class="none">' + esc(tr('Set pay rates in Payroll to see wage cost against sales.')) + '</div>' : '');
 }
 function sdHrNewHtml(ctx){
   sdHrStyle();
@@ -35977,9 +36044,9 @@ function sdHrNewHtml(ctx){
     (P.warn.length ? '<div style="margin-top:8px;">' + P.warn.map(function(x, i){ return '<div class="sd-it"><b class="d" style="background:' + SD_COL[x.level] + ';">' + SD_MARK[x.level] + '</b><div class="tx" style="max-width:none;">' + esc(x.text) + (x.sub ? '<small>' + esc(tr(x.sub)) + '</small>' : '') + '</div>' + (x.go ? '<button class="btn btn-ghost" type="button" data-sdpay="' + i + '">' + esc(tr(x.label)) + '</button>' : '') + '</div>'; }).join('') + '</div>' :
       '<div class="tx" style="color:#9FFFCB;">' + esc(tr('Hours and leave for this pay month have nothing missing.')) + '</div>') + '</div>';
   var Lb = sdLabour(7);
-  h += '<div class="hr-card hr-lc"><div class="hr-ch"><span class="ic">' + sdHrIc('bars') + '</span><b>' + esc(sdCap(tr(Lb.owner ? 'Labour cost and sales' : 'Staff hours and sales'))) + '</b><div class="tabs" id="hrTabs">' +
+  h += '<div class="hr-card hr-lc"><div class="hr-ch"><span class="ic">' + sdHrIc('bars') + '</span><b>' + esc(sdCap(tr(Lb.hr ? 'Staff hours' : Lb.owner ? 'Labour cost and sales' : 'Staff hours and sales'))) + '</b><div class="tabs" id="hrTabs">' +
     [['7', '7D'], ['30', '30D'], ['90', '90D'], ['365', '1Y']].map(function(t, i){ return '<button type="button" data-hrn="' + t[0] + '"' + (i === 0 ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div></div>' +
-    '<div class="lg"><span><i style="background:#3BF0A0;"></i>' + esc(tr('Sales')) + '</span>' + (Lb.owner && Lb.paySet ? '<span><i style="background:#F2A93B;"></i>' + esc(tr('Labour cost')) + '</span>' : '') + '</div>' +
+    '<div class="lg"><span><i style="background:#3BF0A0;"></i>' + esc(tr(Lb.hr ? 'Hours' : 'Sales')) + '</span>' + (Lb.owner && Lb.paySet ? '<span><i style="background:#F2A93B;"></i>' + esc(tr('Labour cost')) + '</span>' : '') + '</div>' +
     '<div id="hrChart">' + sdHrChartHtml(7) + '</div><details><summary>' + esc(tr('Show the daily table')) + '</summary>' + sdLabourHtml(Lb) + '</details></div></div>';
   /* coming up (left) and HR tools (right) */
   var icoFor = function(t){ return /pay day/i.test(t) ? 'card' : /new year|christmas|birthday/i.test(t) ? (/birthday|christmas/i.test(t) ? 'gift' : 'spark') : /family|leave|contract|probation|starts/i.test(t) ? 'people' : 'gift'; };
@@ -37773,6 +37840,332 @@ function peAct0(text, q){
   if(typeof agFormMatch === 'function'){ var fm = agFormMatch; agFormMatch = function(t){ try{ if(pePendingOn() || peLooksEdit(t)) return null; }catch(e){} return fm(t); }; }
 })();
 /*PAEDIT:END*/
+/*BZREASON:START (generated by tools/embed_block.py from tools/blaze_reason.js, edit that file instead)*/
+/* ---- Blaze fills in and reasons (2026-12-27) ----
+ * bzFill: a sentence with details in any order becomes the filled in form (customer, product, expense, order, leave) or the known command
+ * (credit sale, payment, price, wastage). Nothing is saved without the owner's Confirm, the same as everywhere else.
+ * bzReason: "why", "should I", "what if" and "can I" questions. Every figure is worked out here from the shop's records, so it is exact and works
+ * without internet and without his model. Where Pesa cannot know something (the bank balance, how buyers react) he says so.
+ * Both run first in docSmartParse (tools/blaze_words.js calls bzThink). Spec: tests/specs/reason_t.js */
+var BR_ASK = /^(?:how|what|which|who|whom|when|where|why|can|could|should|shall|if|is|are|am|do|does|did|will|would|explain|show|hoe|wat|wie|waarom|hoekom|kan|moet|is daar)\b/i;
+function brLow(s){ return String(s || '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim(); }
+function brR(n){ return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+function brPct(a, b){ return b ? Math.round((a / b) * 1000) / 10 : 0; }
+function brQ(n){ return Math.round(Number(n) * 10) / 10; }
+function brNum(s){ var n = parseFloat(String(s == null ? '' : s).replace(/(\d)[, ](?=\d{3}(?:\D|$))/g, '$1').replace(',', '.')); return isFinite(n) ? n : NaN; }
+var BR_AMT = '(?:n\\$|nad|\\$)?\\s*(\\d{1,3}(?:[, ]\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:\\s*(?:n\\$|nad|dollars?|rand))?';
+/* Afrikaans command words, and slips, before the sentence is read */
+function brNorm(t){
+  return String(t || '').trim().replace(/[?!.\s]+$/, '').replace(/^(?:(?:hey|hi|hello|ok|okay|please|pls|asseblief|blaze|so)[\s,!.]+)+/i, '').replace(/(?:[\s,]+(?:please|pls|asseblief|thanks|dankie))+$/i, '')
+    .replace(/^voeg\s+('?n\s+)?(.+?)\s+by\b[\s,:]*/i, 'add $1$2 ').replace(/\b(?:nuwe)\b/gi, 'new').replace(/\b(?:kli[e\u00eb]nt|klient)(?=\s|,|:|$)/gi, 'customer').replace(/\b(?:verskaffer)\b/gi, 'supplier').replace(/\bproduk\b/gi, 'product')
+    .replace(/^(?:ek|ons) het\s+(?:n\$\s*)?([\d.,]+)\s+(?:betaal|uitgegee|spandeer)\s+(?:vir|aan|op)\s+/i, 'i paid $1 for ').replace(/\bbrandstof\b/gi, 'fuel').replace(/\bkrag\b/gi, 'electricity').replace(/\bhuur\b/gi, 'rent').replace(/\beergister\b/gi, 'day before yesterday').replace(/\bgister\b/gi, 'yesterday').replace(/\s+/g, ' ');
+}
+/* a day in words: returns { key:'yyyy-mm-dd', cut:the words } or null. fwd: a day without a year is the next one, else the last one */
+var BR_MON = 'jan(?:uary|uarie)?|feb(?:ruary|ruarie)?|mar(?:ch)?|maart|apr(?:il)?|may|mei|june?|junie|july?|julie|aug(?:ust|ustus)?|sep(?:t|tember)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|des(?:ember)?';
+function brMon(s){ s = String(s).toLowerCase().slice(0, 3); var i = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(s === 'maa' ? 'mar' : s === 'mei' ? 'may' : s === 'okt' ? 'oct' : s === 'des' ? 'dec' : s); return i; }
+function brDate(t, fwd){
+  var s = String(t || ''), n = new Date(), day = function(k){ return new Date(n.getFullYear(), n.getMonth(), n.getDate() + k); }, m, d = null;
+  if((m = s.match(/\b(?:the )?day before yesterday\b/i))) d = day(-2);
+  else if((m = s.match(/\byesterday\b(?: (?:morning|afternoon|evening))?/i))) d = day(-1);
+  else if((m = s.match(/\b(?:today|this morning|this afternoon|tonight|just now)\b/i))) d = day(0);
+  else if((m = s.match(/\btomorrow\b/i))) d = day(1);
+  else if((m = s.match(/\b(\d{1,2}) days ago\b/i))) d = day(-Number(m[1]));
+  else if((m = s.match(/\b(?:on )?(20\d\d)-(\d\d?)-(\d\d?)\b/))) d = new Date(+m[1], m[2] - 1, +m[3]);
+  else if((m = s.match(/\b(?:on )?(\d\d?)\/(\d\d?)\/(20\d\d)\b/))) d = new Date(+m[3], m[2] - 1, +m[1]);
+  else if((m = s.match(new RegExp('\\b(?:on )?(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (' + BR_MON + ')\\b(?:,? (20\\d\\d))?', 'i'))) || (m = s.match(new RegExp('\\b(?:on )?(' + BR_MON + ') (\\d{1,2})(?:st|nd|rd|th)?\\b(?:,? (20\\d\\d))?', 'i')))){
+    var num = /^\d/.test(m[1]), dd = +(num ? m[1] : m[2]), mo = brMon(num ? m[2] : m[1]); if(mo < 0 || dd < 1 || dd > 31) return null;
+    d = new Date(m[3] ? +m[3] : n.getFullYear(), mo, dd); if(d.getDate() !== dd) return null;
+    if(!m[3] && !fwd && d > day(0)) d = new Date(n.getFullYear() - 1, mo, dd); if(!m[3] && fwd && d < day(-60)) d = new Date(n.getFullYear() + 1, mo, dd);
+  } else if((m = s.match(/\b(?:on |last |this |next )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i))){
+    var w = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].indexOf(m[1].toLowerCase()), df = w - n.getDay(); d = day(fwd ? (df < 0 ? df + 7 : df) : (df > 0 ? df - 7 : df === 0 && /last/i.test(m[0]) ? -7 : df));
+  }
+  if(!d || isNaN(d.getTime())) return null;
+  return { d:d, key:todayKey(d), cut:m[0], label:d.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric' }) };
+}
+function brPick(name){ var h = bzeProducts(name); if(h.length === 1) return h[0]; var low = brLow(name), ex = h.filter(function(p){ return brLow(p.name) === low; }); return ex.length === 1 ? ex[0] : docPick(String(name).trim()); }
+function brWhich(name){ var h = bzeProducts(name); return h.length > 1 ? { text:'Which one do you mean?', lines:h.slice(0, 8).map(function(p){ return p.name + ', ' + fmtMoney(p.sellPrice); }).concat(['Say it again with the full name.']) } : null; }
+/* "20 oil and 30 bread" */
+function brItems(list){
+  var out = { items:[], bad:[] };
+  String(list || '').split(/\s*(?:,|;|\+|\band\b|\ben\b)\s*/i).forEach(function(x){ if(!x.trim()) return;
+    var m = x.match(new RegExp('^(\\d+(?:[.,]\\d+)?)\\s*(?:x\\s+|units? of |of |more )?(.+?)(?:\\s+(?:at|@|for|teen)\\s+' + BR_AMT + '(?:\\s*(?:each|elk|per \\w+))?)?$', 'i')); if(!m){ out.bad.push(x); return; }
+    var p = brPick(m[2]); if(!p){ out.bad.push(m[2]); return; } out.items.push({ p:p, qty:brNum(m[1]), cost:m[3] ? brNum(m[3]) : NaN }); });
+  return out;
+}
+function brBad(list){ return { text:'I could not match these products: ' + list.join(', ') + '. Nothing was changed.', lines:list.map(function(x){ var h = bzeProducts(x); return h.length ? x + ': which one? ' + h.slice(0, 5).map(function(p){ return p.name; }).join(', ') : x + ': not in your stock list'; }) }; }
+
+/* takes a labelled detail out of the sentence */
+function brTake(o, re, i){ var m = o.s.match(re); if(!m) return ''; o.s = o.s.replace(m[0], ' , '); return String(m[i || 1] || '').trim().replace(/^[\s,]+|[\s,.]+$/g, ''); }
+var BR_STOP = '(?=\\s*(?:,|;|$)|\\s+(?:and|with|en|met)\\s+(?:her|his|their|the|a|an|phone|number|cell|email|address|credit|limit|note|we|i|it|cost|sell|stock)\\b|\\s+(?:phone|number|cell|email|e-mail|address|limit|notes?|credit limit)\\b)';
+function brCustomer(t){
+  var m = t.match(/^(?:i have |we have |there is |i need to )?(?:add|create|new|register|save|a new)?\s*(?:a |an )?(?:new )?(?:credit )?(?:customer|client)\b[\s,:]*(.+)$/i); if(!m || !/^(?:i have|we have|there is|i need to|add|create|new|register|save|a new)/i.test(t)) return null;
+  if(!/,|\b(?:called|named|name is|her|his|their|lives?|stays?|address|email|e-mail|limit|note|and|genaamd|woon|nommer|number is|with)\b|@/i.test(m[1])) return null;       // the short command is already understood
+  var next = '', o = { s:m[1] }, nx = o.s.match(/[\s,]+(?:and|then|and then|en)\s+(?:make (?:an? )?)?(invoice|quote|bill)\s+(?:him|her|them|for (?:him|her|them)|hom|haar)?\s*(?:for|with|vir)?\s*(.+)$/i); if(nx){ next = nx; o.s = o.s.slice(0, nx.index); }
+  var email = paEmailIn(o.s); if(email) o.s = o.s.replace(new RegExp('(?:(?:and |her |his |their |the )*e-?mail(?: address)?(?: is|:)?\\s*)?' + email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' , ');
+  var phm = o.s.match(/(?:\+?264|0)[\s-]?\d{2}[\s-]?\d{3}[\s-]?\d{3,4}/), phone = phm ? phm[0].replace(/[\s-]/g, '') : ''; if(phone) o.s = o.s.replace(new RegExp('(?:(?:and |with |her |his |their |the )*(?:phone|cell(?:phone)?|mobile|tel(?:ephone)?|contact|number|nommer)(?: number)?(?: is|:)?\\s*)?' + phm[0].replace(/[+]/g, '\\+'), 'i'), ' , ');
+  var note = brTake(o, /(?:^|[\s,])(?:and )?(?:a )?notes?(?: is| that|:)?\s+(.+)$/i), lim = brTake(o, new RegExp('(?:[\\s,]|^)(?:and |with )?(?:a )?(?:credit )?limit(?: of| is|:)?\\s*' + BR_AMT, 'i'));
+  var addr = brTake(o, /(?:^|[\s,])(?:and |her |his |their |the |with )*(?:address(?: is|:)?|(?:and )?(?:she |he |they |who )?(?:lives?|stays?|woon|bly)(?: in| at)?)\s+(.+?)(?=\s*(?:;|$)|\s*,\s*,|\s+,)/i);
+  var name = o.s.split(',').map(function(x){ return x.trim(); }).filter(Boolean)[0] || ''; name = name.replace(/^(?:(?:is |the |her |his |their |my )*name(?: is|:)?|is called|called|named|genaamd|is)\s+/i, '').replace(/\s+(?:and|with|her|his|their|she|he|who|phone|number|is|en|met)$/i, '').trim();
+  if(!name || name.length > 60 || /\d/.test(name)) return { text:'What is the customer\u2019s name? For example: add customer Maria Shikongo, phone 0812345678, lives in Katutura.' };
+  name = paNice(name); if((State.customers || []).some(function(c){ return brLow(c.name) === brLow(name); })) return { text:name + ' is already a customer. Nothing was changed.' };
+  var a = paAgent('credit'), after = next ? 'make an ' + (/quote/i.test(next[1]) ? 'quote' : 'invoice') + ' for ' + name + ' for ' + next[2] : ''; if(/^make an quote/.test(after)) after = after.replace('an quote', 'a quote');
+  var lines = [['Name', name], ['Phone', phone], ['Email', email], ['Address', addr], ['Credit limit', lim ? fmtMoney(brNum(lim)) : ''], ['Notes', note]].filter(function(x){ return x[1]; }).map(function(x){ return x[0] + ': ' + x[1]; });
+  if(after) lines.push('When it is saved, say: ' + after);
+  return paFormJob(a, { say:tr('opening Add customer and filling it in for') + ' ' + name + '.', lines:lines, open:function(){ handleDrawerAction('tab-credit'); openCustomerSheet(null); },
+    fields:[['cfName', name, 'Name'], ['cfPhone', phone, 'Phone'], ['cfEmail', email, 'Email'], ['cfAddress', addr, 'Address'], ['cfLimit', lim ? brNum(lim) : '', 'Credit limit'], ['cfNotes', note, 'Notes']], button:'cfSave', buttonName:'Save', confirmLabel:'Save customer', done:name + ' ' + tr('is saved as a customer.') + (after ? ' ' + tr('Now say:') + ' ' + after : '') });
+}
+function brProduct(t){
+  var many = t.match(/^(?:add|create|new)\s+(?:\d+\s+|some\s+|these\s+)?(?:new\s+)?(?:products|items)\b[\s:,]*(.+)$/i);
+  if(many){
+    var rows = [], bad = []; many[1].split(/\s*(?:,|;|\band\b|\ben\b)\s*/i).forEach(function(x){ if(!x.trim()) return; var k = x.trim().match(new RegExp('^(.*?[a-z].*?)\\s+(?:price |sell |for |at |@ )?' + BR_AMT + '$', 'i')); if(k && brNum(k[2]) > 0) rows.push({ name:paNice(k[1]), sell:brNum(k[2]) }); else bad.push(x.trim()); });
+    if(rows.length < 2 || bad.length) return { text:'Give each product with its selling price, for example: add products: sugar 42, salt 12 and tea 25.', lines:bad.map(function(b){ return 'No price for: ' + b; }) };
+    var dup = rows.filter(function(r){ return (State.products || []).some(function(p){ return brLow(p.name) === brLow(r.name); }); }); if(dup.length) return { text:'Already in your stock list: ' + dup.map(function(r){ return r.name; }).join(', ') + '. Nothing was changed.' };
+    return { text:'Add these ' + rows.length + ' products?', lines:rows.map(function(r){ return r.name + ': ' + fmtMoney(r.sell); }).concat(['Cost and stock are 0 for now. Fill them in on Stock, so your profit is right.']), confirmLabel:'Add products', confirm:function(){
+      var now = new Date().toISOString(); rows.forEach(function(r){ refs.products.doc().set({ name:r.name, category:'', unit:'', costPrice:0, sellPrice:r.sell, stockQty:0, lowStock:null, barcode:'', expiryDate:'', supplierId:'', createdAt:now, updatedAt:now }); });
+      logAudit('create', 'product', null, 'Blaze added ' + rows.length + ' products: ' + rows.map(function(r){ return r.name; }).join(', ')); syncNowSafe(); return rows.length + ' products added.'; } };
+  }
+  var m = t.match(/^(?:(?:i|we) (?:have |got |have got |want to add |need to add )?|there is |add |create |register )?(?:a |an )?(?:new )?(?:product|item)\b[\s,:]*(.+)$/i); if(!m || /^(?:products?|items?)\b/i.test(t)) return null;
+  if(/^(?:add|create|new)\s+(?:a\s+|new\s+)?product\s+[^,]+?(?:\s+(?:price|sell|selling|cost|stock|qty|quantity)\s+[\d.]+)+$/i.test(t)) return null;      // the short command is already understood
+  var o = { s:' ' + m[1] };
+  var bar = brTake(o, /\bbar ?code(?: is|:)?\s*(\d{6,14})\b/i), exp = o.s.match(/\b(?:it |that )?(?:expires?|expiry(?: date)?|best before|use by)(?: is| on|:)?\s+/i), ex = null;
+  if(exp){ var tail = o.s.slice(exp.index + exp[0].length); ex = brDate(tail, true); if(ex) o.s = o.s.slice(0, exp.index) + ' , ' + tail.replace(ex.cut, ' '); }
+  var low = brTake(o, /\b(?:low stock|alert|warn(?: me)?)(?: level)?(?: at| is| of|:)?\s*(\d+)/i), cat = brTake(o, /\bcategory(?: is|:)?\s+([a-z][a-z ]*?)(?=\s*(?:,|$)|\s+and\b)/i);
+  var cost = brTake(o, new RegExp('\\b(?:(?:it |that |which )?costs?(?: me| us| price)?(?: is|:)?|bought (?:it )?(?:at|for)|(?:i |we )?(?:buy|bought|get|got) (?:it |them )?(?:at|for)|buying (?:price|at|for)|cost price|koop(?:prys)?(?: vir| teen)?)\\s*' + BR_AMT, 'i'));
+  var sell = brTake(o, new RegExp('\\b(?:(?:i |we )?(?:want to )?sell(?:s|ing)?(?: it| them)?(?: price)?(?: is|:| at| for)?|price(?: is|:)?|verkoop(?:prys)?(?: dit)?(?: vir| teen)?)\\s*' + BR_AMT, 'i'));
+  var stock = brTake(o, /\b(?:(?:and )?(?:we|i) (?:have|got)(?: got)?|with|stock(?: is|:| of)?|qty|quantity|there are)\s*(\d+(?:[.,]\d+)?)(?:\s*(?:in stock|units?|of them|left|in the shop))?/i) || brTake(o, /\b(\d+(?:[.,]\d+)?)\s*in stock\b/i);
+  if(!sell) sell = brTake(o, new RegExp('\\b(?:at|for)\\s*' + BR_AMT, 'i'));
+  var sup = paSupplierIn(o.s); if(sup) o.s = o.s.replace(new RegExp('(?:\\b(?:from|supplier(?: is)?)\\s+)?' + sup.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' , ');
+  var name = o.s.split(',').map(function(x){ return x.trim(); }).filter(Boolean)[0] || ''; name = paNice(name.replace(/^(?:is |the |its )*(?:called|named|name(?: is|:)?|is)\s+/i, '').replace(/(?:\s+(?:and|with|it|i|we|that|which|en|met))+$/i, '').trim());
+  if(!name) return { text:'What is the product called? For example: new product Sugar 2kg, cost 30, sell 42, we have 24.' };
+  if((State.products || []).some(function(p){ return brLow(p.name) === brLow(name); })) return { text:name + ' is already in your stock list. Nothing was changed.' };
+  if(!(brNum(sell) > 0)) return { text:'What do you sell ' + name + ' for? For example: new product ' + name + ', cost 30, sell 42, we have 24.' };
+  var c = brNum(cost), s = brNum(sell), a = paAgent('stock');
+  var lines = [['Name', name], ['Cost', cost ? fmtMoney(c) : ''], ['Selling price', fmtMoney(s)], ['In stock', stock], ['Low stock alert', low], ['Barcode', bar], ['Category', cat && paNice(cat)], ['Supplier', sup && sup.name], ['Expires', ex && ex.label]].filter(function(x){ return x[1]; }).map(function(x){ return x[0] + ': ' + x[1]; });
+  if(cost && c >= s) lines.push('Careful: the cost is not below the selling price, so you make no profit on it.'); if(!cost) lines.push('No cost given, so profit on it cannot be worked out until you fill it in.');
+  return paFormJob(a, { say:'opening Add product and filling it in for ' + name + '.', lines:lines, open:function(){ handleDrawerAction('tab-stock'); openProductSheet(null); },
+    fields:[['pfName', name, 'Name'], ['pfCost', cost ? c : '', 'Cost'], ['pfSell', s, 'Selling price'], ['pfStock', stock ? brNum(stock) : '', 'Stock'], ['pfLow', low, 'Low stock alert'], ['pfBarcode', bar, 'Barcode'], ['pfCat', cat ? paNice(cat) : '', 'Category'], ['pfSup', sup ? sup.id : '', 'Supplier'], ['pfExpiry', ex ? ex.key : '', 'Expiry date']], button:'pfSave', buttonName:'Save', confirmLabel:'Save product', done:name + ' ' + tr('is saved in your stock.') });
+}
+function brCat(w){
+  w = brLow(w); return /electric|power|nampower|krag/.test(w) ? 'Electricity' : /\bwater\b/.test(w) ? 'Water' : /\brent\b/.test(w) ? 'Rent' : /transport|fuel|petrol|diesel|taxi|delivery/.test(w) ? 'Transport' : /wage|salar|loon/.test(w) ? 'Wages' : /airtime|\bdata\b|internet|wifi/.test(w) ? 'Airtime/Data' : /repair|maintenance|\bfix/.test(w) ? 'Maintenance' : /\bstock\b|goods|wholesal/.test(w) || (bzeProducts(w.replace(/^\d+\s*(?:x )?/, '')).length ? 1 : 0) ? 'Stock purchase' : 'Other';
+}
+function brExpense(t){
+  var who = paCustomerIn(t.split(/\bpaid\b/i)[0]); if(/\bpaid\b/i.test(t) && who) return null;
+  var s = t, via = '', m = s.match(/[\s,]*\b(?:and )?(?:i |we )?(?:paid |pay )?(?:it )?(?:by|with|from|using|via|met|per)\s+(?:the |my |a )?(cash|card|bank|eft|transfer|drawer|till|kontant|kaart)(?: drawer| account| transfer)?\b/i); if(m){ via = m[1].toLowerCase(); var cut = s.replace(m[0], ' '); s = /\bpaid\b/i.test(m[0]) && !/\b(?:paid|bought|spent)\b/i.test(cut) ? s.replace(m[0], ' paid ') : cut; }
+  var d = brDate(s, false); if(d) s = s.replace(d.cut, ' ');
+  var rep = /\b(?:every|each) month\b|\bmonthly\b/i.test(s); if(rep) s = s.replace(/\b(?:every|each) month\b|\bmonthly\b/ig, ' ');
+  s = s.replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim(); var amt, what;
+  if((m = s.match(new RegExp('^(?:i |we )?(?:have |just )*(?:paid|spent|spend|pay|bought|buy)\\s+' + BR_AMT + '\\s+(?:worth of |for |on |of )?(.+)$', 'i')))){ amt = m[1]; what = m[2]; if(/^bought|^(?:i|we) (?:have |just )*bought/i.test(s) && !/n\$/i.test(m[0]) && !/worth of|for/i.test(m[0])) return null; }
+  else if((m = s.match(new RegExp('^(?:i |we )?(?:have |just )*(?:paid|spent|bought|buy)\\s+(?:for )?(.+?)\\s+(?:for|at|of|was|costs?|:)?\\s*' + BR_AMT + '(?:\\s+(salary|wages?))?$', 'i')))){ what = m[1] + (m[3] ? ' ' + m[3] : ''); amt = m[2]; }
+  else if((m = s.match(new RegExp('^(?:i |we )?(?:have |just )*(?:paid)\\s+(.+?)\\s+' + BR_AMT + '\\s+(?:for |as |in )?(?:her |his |their )?(.+)$', 'i')))){ what = m[1] + ' ' + m[3]; amt = m[2]; }
+  else if((m = s.match(new RegExp('^(?:the )?(.+?)(?: bill| account)?\\s+(?:of|for)?\\s*' + BR_AMT + '\\s+(?:was |is |has been |got )?paid$', 'i')))){ what = m[1]; amt = m[2]; }
+  else if((m = s.match(new RegExp('^(?:record|add|log|capture|enter|book)\\s+(?:an? )?expense\\s+(?:of\\s+)?' + BR_AMT + '\\s+(?:for|on)\\s+(.+)$', 'i'))) && (d || rep)){ amt = m[1]; what = m[2]; }
+  else return null;
+  amt = brNum(amt); what = String(what || '').replace(/^(?:the|my|some|for)\s+/i, '').trim(); if(!(amt > 0) || !what || what.length > 80 || /^(?:me|us|him|her|them)\b/i.test(what)) return null;
+  var sup = paSupplierIn(what); if(sup && !/\bfor\b/i.test(what)) return paPaySupplier('pay ' + sup.name + ' ' + amt);
+  var u = agentFindUser(what); if(u && /salar|wage|loon/i.test(t)) what = u.name + ' salary';
+  var cat = brCat(what), paid = /card|kaart/.test(via) ? 'Card' : /bank|eft|transfer/.test(via) ? 'Bank' : 'Cash drawer', now = new Date(), today = todayKey();
+  if(d && d.key > today) return { text:'That day has not come yet. Tell me when it is paid and I record it.' };
+  try{ if(d && d.key !== today && peMonthFiled(d.key.slice(0, 7))) return { text:'The books of ' + peMonthName(d.key.slice(0, 7)) + ' are already filed, so I cannot add an expense on ' + d.label + '. Nothing was changed.' }; }catch(e){}
+  var past = d && d.key !== today, lines = []; if(past) lines.push('Date: ' + d.label); if(rep) lines.push('It repeats every month.'); if(cat === 'Stock purchase') lines.push('This records the money only. To add the goods, say: add 20 bread to stock.');
+  return { text:'Record an expense of ' + fmtMoney(amt) + ' for ' + what + ' (' + cat + ', paid from ' + paid.toLowerCase() + ')?', lines:lines, confirmLabel:'Record it', confirm:function(){
+    var at = past ? new Date(d.d.getFullYear(), d.d.getMonth(), d.d.getDate(), 12) : now, doc = { category:cat, amount:amt, note:what, paidFrom:paid, ref:'', createdAt:at.toISOString() }; if(paid === 'Cash drawer' && !past && State.till && State.till.current) doc.tillId = State.till.current.id; if(rep){ doc.repeat = 'monthly'; doc.repeatDay = at.getDate(); }
+    refs.expenses.doc().set(doc); logAudit('create', 'expense', null, 'Blaze recorded expense ' + fmtMoney(amt) + ' (' + cat + ')' + (past ? ' dated ' + d.key : '')); syncNowSafe(); return 'Expense recorded' + (past ? ' on ' + d.label : '') + '.'; } };
+}
+function brOrder(t){
+  var m = t.match(/^(?:(?:i|we) (?:want to |need to )?)?(?:order|make an order (?:of|for)|bestel)\s+(.+?)\s+(?:from|by|van)\s+(.+)$/i); if(!m || !/^\d/.test(m[1])) return null;
+  var sup = paSupplierIn(m[2]); if(!sup) return { text:'I could not find a supplier called ' + m[2] + '. Add them first: add supplier ' + m[2] + '.' };
+  var f = brItems(m[1]); if(f.bad.length || !f.items.length) return brBad(f.bad);
+  var items = f.items.map(function(x){ return { productId:x.p.id, name:x.p.name, qty:x.qty, cost:isFinite(x.cost) ? x.cost : Number(x.p.costPrice) || 0 }; }), tot = brR(items.reduce(function(a, x){ return a + x.qty * x.cost; }, 0));
+  return paFormJob(paAgent('suppliers'), { say:'opening a purchase order for ' + sup.name + ' and filling it in.', lines:items.map(function(x){ return x.qty + ' x ' + x.name + ' at ' + fmtMoney(x.cost); }).concat(['Total: ' + fmtMoney(tot), 'It is saved as a draft. Nothing is sent to the supplier.']),
+    open:function(){ openPOFormSheet(null, { supplierId:sup.id, items:items }); }, button:'poSaveBtn', buttonName:'Save as draft', confirmLabel:'Save the draft order', done:'The draft order for ' + sup.name + ' is saved.' });
+}
+function brReceive(t){
+  var m = t.match(/^(?:(?:i|we) )?(?:have |just )*(?:received|got|bought)\s+(\d.+?)(?:\s+(?:from|van)\s+(.+?))?(?:\s+(?:at|for|@)\s+(?:n\$\s*)?([\d.,]+)\s*(?:each|elk))?$/i); if(!m || (!m[2] && !/^(?:(?:i|we) )?(?:have |just )*received/i.test(t))) return null;
+  var tailCost = m[2] && !m[3] ? m[2].match(/\s+(?:at|for|@)\s+(?:n\$\s*)?([\d.,]+)\s*(?:each|elk)?$/i) : null, supT = tailCost ? m[2].slice(0, tailCost.index) : m[2], cost = m[3] || (tailCost && tailCost[1]);
+  if(m[2] && (paCustomerIn(m[2]) || /^\d+(?:\.\d+)?$/.test(m[1].trim()))) return null;
+  var f = brItems(m[1]); if(!f.items.length) return f.bad.length ? brBad(f.bad) : null; if(f.bad.length) return brBad(f.bad);
+  var sup = supT ? paSupplierIn(supT) : null, lines = f.items.map(function(x){ var q = Number(x.p.stockQty) || 0; return x.p.name + ': ' + q + ' now, ' + brQ(q + x.qty) + ' after'; });
+  f.items.forEach(function(x){ var c = isFinite(x.cost) ? x.cost : cost ? brNum(cost) : NaN; if(isFinite(c) && brR(c) !== brR(x.p.costPrice)) lines.push(x.p.name + ': you say ' + fmtMoney(c) + ' each, the saved cost is ' + fmtMoney(x.p.costPrice) + '. Change it on the product if this is the new cost.'); });
+  lines.push('This adds the goods only' + (supT ? '. For what you owe ' + (sup ? sup.name : supT) + ', add the supplier invoice.' : '.'));
+  return { text:'Add ' + f.items.map(function(x){ return x.qty + ' x ' + x.p.name; }).join(' and ') + ' to your stock?', lines:lines, confirmLabel:'Add to stock', confirm:function(){
+    f.items.forEach(function(x){ var p = (State.products || []).find(function(y){ return y.id === x.p.id; }) || x.p; recordStockMove('manual', x.qty, x.qty * (p.costPrice || 0), x.qty * (p.sellPrice || 0), 'Received ' + p.name + (sup ? ' from ' + sup.name : '')); refs.products.doc(p.id).update({ stockQty:brR((Number(p.stockQty) || 0) + x.qty), updatedAt:new Date().toISOString() }); logAudit('update', 'product', p.id, 'Blaze added ' + x.qty + ' received stock to ' + p.name); });
+    syncNowSafe(); return 'Stock updated.'; } };
+}
+function brLeave(t){
+  var m = t.match(/^(?:please )?(?:book|put|give|record|add)\s+(.+?)\s+(?:on\s+|for\s+)?(?:(annual|sick|family|unpaid)\s+)?leave\b\s*(.*)$/i) || t.match(/^(?:please )?(?:book|record|add|put)\s+(?:(annual|sick|family|unpaid)\s+)?leave\s+(?:for|vir)\s+([a-z]+)\s*(.*)$/i), sick = !m && t.match(/^([a-z]+(?: [a-z]+)?)\s+(?:is|called in)\s+(?:off )?sick\b\s*(.*)$/i); if(!m && !sick) return null;
+  var isB = m && /^(?:annual|sick|family|unpaid)?$/i.test(m[1] || ''), u = agentFindUser(sick ? sick[1] : isB ? m[2] : m[1]), type = sick ? 'sick' : String((isB ? m[1] : m[2]) || 'annual').toLowerCase(), rest = (sick ? sick[2] : m[3]) || '';
+  if(!u) return sick ? null : { text:'I could not find that employee. Check the name under Employee tracking.' };
+  var pts = rest.split(/\s+(?:to|till|until|through|tot)\s+/i), a = brDate(pts[0], true) || (sick ? brDate('today') : null), b = pts[1] ? brDate(pts[1], true) : null; if(!b && pts[1] && a && /^\d{1,2}$/.test(pts[1].trim())){ var bd = new Date(a.d.getFullYear(), a.d.getMonth(), +pts[1]); b = { key:todayKey(bd), label:bd.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric' }) }; }
+  if(!a) return { text:'From which day to which day? For example: book ' + u.name + ' leave from 5 January to 9 January.' }; b = b || a; if(b.key < a.key) return { text:'The last day is before the first day. Please check the dates.' };
+  return paFormJob(paAgent('hr'), { say:'opening the leave form for ' + u.name + ' and filling it in.', lines:['Type: ' + DP_LEAVE_TYPES[type], 'From: ' + a.label, 'To: ' + b.label], open:function(){ openLeaveForm(u.id, { from:a.key, to:b.key, type:type }); }, button:'lfSave', buttonName:'Save', confirmLabel:'Save the leave', done:'I pressed Save for the leave of ' + u.name + '.' });
+}
+/* sentences that mean a command Pesa already knows: returns the command in the known words */
+function brSay(t){
+  var m, p;
+  if((m = t.match(/^(.+?)\s+(?:took|bought|has taken|got|het)\s+(\d.+?)\s+(?:on|op)\s+(?:credit|account|skuld|his account|her account|their account|tick)$/i)) && paCustomerIn(m[1])) return 'sell ' + m[2] + ' to ' + paCustomerIn(m[1]).name + ' on account';
+  if((m = t.match(new RegExp('^(.+?)\\s+(?:gave|gives|sent|transferred|handed)\\s+(?:me |us )?' + BR_AMT + '\\b(.*)$', 'i'))) && paCustomerIn(m[1]) && !/^\s*[a-z]+s?\b/i.test(m[3].replace(/^\s*(?:on|for|towards|by|in|cash|eft|card|bank|dollars?|of)\b.*/i, ''))) return paCustomerIn(m[1]).name + ' paid ' + brNum(m[2]) + (/\b(eft|bank|transfer)\b/i.test(t) || /sent|transferred/i.test(t) ? ' by eft' : /\bcard\b/i.test(t) ? ' by card' : '');
+  if((m = t.match(new RegExp('^(.+?)\\s+paid (?:me |us )?back\\s+' + BR_AMT + '(.*)$', 'i'))) && paCustomerIn(m[1])) return paCustomerIn(m[1]).name + ' paid ' + brNum(m[2]) + (/\b(eft|bank|transfer)\b/i.test(t) ? ' by eft' : /\bcard\b/i.test(t) ? ' by card' : '');
+  if((m = t.match(new RegExp('^(?:i |we )?(?:got|received|collected)\\s+(?:a payment of )?' + BR_AMT + '\\s+(?:from|van)\\s+(.+)$', 'i'))) && paCustomerIn(m[2])) return paCustomerIn(m[2]).name + ' paid ' + brNum(m[1]) + (/\b(eft|bank|transfer)\b/i.test(t) ? ' by eft' : /\bcard\b/i.test(t) ? ' by card' : '');
+  var why = '(broke|broken|expired|spoiled|rotten|sour|went off|gone off|damaged|stolen|missing|went missing|fell|burst|leaked|bad)';
+  var W = function(w){ return /expir|spoil|rotten|sour|off|bad/i.test(w) ? 'expired' : /stolen|missing/i.test(w) ? 'stolen' : 'broken'; };
+  if((m = t.match(new RegExp('^(\\d+)\\s+(?:x )?(.+?)\\s+(?:(?:is|are|was|were|has|have|got|been|just|went) )*' + why + '\\b.*$', 'i'))) && (p = brPick(m[2]))) return 'record wastage ' + m[1] + ' ' + p.name + ' ' + W(m[3]);
+  if((m = t.match(new RegExp('^(?:the |my )?(.+?)\\s+(?:(?:is|are|was|were|has|have|got) )*' + why + '\\b[\\s,.]*(?:and |so |please )*(?:take|remove|write|throw)\\s*(?:off|out|away)?\\s*(\\d+)\\b.*$', 'i'))) && (p = brPick(m[1]))) return 'record wastage ' + m[3] + ' ' + p.name + ' ' + W(m[2]);
+  if((m = t.match(new RegExp('^(?:put|set|change|raise|lower|increase|drop|bring|take)\\s+(?:the )?(?:selling )?price (?:of|for)\\s+(.+?)\\s+(?:up |down |back )?to\\s+' + BR_AMT + '$', 'i')) || t.match(new RegExp('^(?:put|raise|lower|increase|drop)\\s+(?:the )?(.+?) price\\s+(?:up |down )?to\\s+' + BR_AMT + '$', 'i'))) && (p = brPick(m[1]))) return 'change the price of ' + p.name + ' to ' + brNum(m[2]);
+  if((m = t.match(new RegExp('^(increase|raise|put up|lift|lower|decrease|reduce|drop|cut)\\s+(?:the )?(?:price of |prices of |price for )?(.+?)(?: price| prices)?\\s+by\\s+(?:n\\$\\s*)?(\\d+(?:[.,]\\d+)?)\\s*(%|percent|per cent)?$', 'i'))) && !/\b(?:all|every|everything|prices|products)\b/i.test(m[2]) && /price/i.test(t) && (p = brPick(m[2]))){
+    var up = /^(?:increase|raise|put up|lift)/i.test(m[1]) ? 1 : -1, n = brNum(m[3]), np = brR(m[4] ? p.sellPrice * (1 + up * n / 100) : Number(p.sellPrice) + up * n); return np > 0 ? 'change the price of ' + p.name + ' to ' + np : '';
+  }
+  return '';
+}
+function bzFill(text){
+  var t = brNorm(text); if(t.length < 6 || t.length > 400 || BR_ASK.test(t) || /\?\s*$/.test(String(text).trim())) return null;
+  if(/^(?:i|we) have (?!a new|an? new|bought|paid|just|spent|received)/i.test(t)) return null;
+  return brCustomer(t) || brProduct(t) || brOrder(t) || brLeave(t) || brReceive(t) || brExpense(t) || null;
+}
+
+/* ---- reasoning ---- */
+var BR_SRC = 'Worked out from your own records in Pesa.';
+function brSpan(a, b){ var L = dgSales(dgDay(a), dgDay(b)), by = {}; L.forEach(function(s){ dpSaleLines(s).forEach(function(l){ var k = l.it.productId || l.it.name, r = by[k] || (by[k] = { key:k, name:l.it.name, qty:0, rev:0, profit:0 }); r.qty += l.qty; r.rev += l.gross; r.profit += l.profit; }); }); var days = {}; L.forEach(function(s){ days[todayKey(new Date(s.createdAt))] = 1; }); return { n:L.length, t:dgSum(L), by:by, days:Object.keys(days).length }; }
+function brFin(){ return dpFinSummary(todayKey(dgDay(-29)), todayKey()); }
+function brUnit(p){ var net = dpNetPrice(p, Number(p.sellPrice) || 0), c = Number(p.costPrice) || 0; return { net:net, c:c, m:net - c, pct:net > 0 ? (net - c) / net * 100 : 0 }; }
+function brRows(){ var v = smartVelocity(30); return bzeCounted().map(function(p){ var x = v[p.id] || v[p.name] || { qty:0, revenue:0, profit:0 }, u = brUnit(p); return { p:p, qty:x.qty, rev:x.revenue, profit:x.profit, u:u, day:x.qty / 30, stock:Number(p.stockQty) || 0 }; }); }
+function brRow(p){ return brRows().filter(function(r){ return r.p.id === p.id; })[0] || { p:p, qty:0, rev:0, profit:0, u:brUnit(p), day:0, stock:Number(p.stockQty) || 0 }; }
+function brAns(text, lines, more){ return Object.assign({ text:text, lines:lines.filter(Boolean).concat([BR_SRC]) }, more || {}); }
+function brDown(q){
+  var mon = /month|maand/.test(q), k = mon ? 30 : 7, w = 'the last ' + k + ' days', A = brSpan(-(k - 1), 1), B = brSpan(-(2 * k - 1), -(k - 1));
+  if(!B.n) return { text:'I cannot compare yet: there are no sales in the ' + k + ' days before. Ask me again when Pesa has seen more days.' };
+  if(A.t >= B.t) return brAns('Your sales are not down. ' + w.charAt(0).toUpperCase() + w.slice(1) + ' made ' + fmtMoney(A.t) + ', against ' + fmtMoney(B.t) + ' before that.', ['Sales made: ' + A.n + ' now, ' + B.n + ' before.', 'If it feels slow, your profit may be the problem. Ask me: why is my profit low']);
+  var d = B.t - A.t, aa = A.n ? A.t / A.n : 0, ab = B.t / B.n, lessN = (B.n - A.n) * ab, lessA = d - lessN, L = ['Down ' + fmtMoney(d) + ' (' + Math.round(d / B.t * 100) + '%): ' + fmtMoney(A.t) + ' now, ' + fmtMoney(B.t) + ' before.'];
+  var main = A.n === B.n ? 'The number of sales is the same, but each one is smaller.' : lessN >= d * 0.6 ? 'The main reason: fewer sales.' : lessA >= d * 0.6 ? 'The main reason: people buy less each time.' : 'Two reasons: fewer sales, and each one is smaller.';
+  L.push('Number of sales: ' + A.n + ' now, ' + B.n + ' before. Average sale: ' + fmtMoney(aa) + ' now, ' + fmtMoney(ab) + ' before.');
+  var gone = Object.keys(B.by).map(function(x){ var b = B.by[x], a = A.by[x] || { rev:0, qty:0 }; return { k:x, name:b.name, d:b.rev - a.rev, q0:b.qty, q1:a.qty }; }).filter(function(x){ return x.d > 0; }).sort(function(x, y){ return y.d - x.d; }).slice(0, 3);
+  gone.forEach(function(x){ var p = (State.products || []).find(function(y){ return y.id === x.k; }), out = p && p.stockQty != null && Number(p.stockQty) <= 0; L.push(x.name + ': ' + brQ(x.q1) + ' sold now, ' + brQ(x.q0) + ' before, ' + fmtMoney(x.d) + ' less' + (out ? '. It is finished, so you cannot sell it' : p && bzeIsLow(p) ? '. It is low, only ' + brQ(p.stockQty) + ' left' : '') + '.'); });
+  if(A.days < B.days) L.push('You had sales on ' + A.days + ' days, against ' + B.days + ' days before. Were you closed?');
+  var short = gone.map(function(x){ return (State.products || []).find(function(y){ return y.id === x.k; }); }).filter(function(p){ return p && p.stockQty != null && bzeIsLow(p); });
+  L.push('What I would do first: ' + (short.length ? 'restock ' + short.map(function(p){ return p.name; }).join(' and ') + '.' : gone[0] ? 'look at ' + gone[0].name + ' first: check that it is on the shelf and that the price is right.' : 'ask your regular customers what they could not find.'));
+  return brAns(main, L);
+}
+function brProfit(){
+  var F = brFin(); if(!F.salesCount) return { text:'There are no sales in the last 30 days, so I cannot judge your profit yet.' };
+  var gp = brPct(F.gross, F.revenue), top = Object.keys(F.cats).filter(function(c){ return c !== 'Stock purchase'; }).map(function(c){ return [c, F.cats[c]]; }).sort(function(a, b){ return b[1] - a[1]; })[0], rows = brRows().filter(function(r){ return r.qty > 0; }), thin = rows.filter(function(r){ return r.u.c > 0 && r.u.pct < 15; }).sort(function(a, b){ return b.rev - a.rev; }).slice(0, 3), noc = rows.filter(function(r){ return !(r.u.c > 0); });
+  var L = ['Sales' + (F.vat ? ' without VAT' : '') + ': ' + fmtMoney(F.revenue), 'What the goods cost you: ' + fmtMoney(F.cost) + ', so ' + fmtMoney(F.gross) + ' is left (' + gp + '%).', 'Running costs: ' + fmtMoney(F.expenses) + (top ? '. The biggest is ' + top[0] + ', ' + fmtMoney(top[1]) : '') + '.', 'Left for you: ' + fmtMoney(F.net) + ' (' + F.margin + '% of sales).'];
+  thin.forEach(function(r){ L.push(r.u.m < 0 ? 'You lose ' + fmtMoney(-r.u.m) + ' on every ' + r.p.name + '.' : r.p.name + ' earns you only ' + fmtMoney(r.u.m) + ' each (' + brQ(r.u.pct) + '%).'); });
+  if(noc.length) L.push('Careful: ' + noc.length + ' ' + bzeN(noc.length, 'product') + ' you sold ' + (noc.length === 1 ? 'has' : 'have') + ' no cost saved, so your real profit is lower than this.');
+  var run = brPct(F.expenses, F.gross), t = F.net < 0 ? 'You are losing money: ' + fmtMoney(-F.net) + ' in the last 30 days.' : run > 60 ? 'Running costs take most of what you earn: ' + run + '% of your gross profit in the last 30 days.' : gp < 20 ? 'Your goods leave you little: only ' + gp + '% after what they cost you.' : 'You made ' + fmtMoney(F.net) + ' in the last 30 days, which is ' + F.margin + '% of your sales.';
+  L.push('What I would do first: ' + (thin.length ? 'look at the price of ' + thin[0].p.name + '. Ask me: should I raise the price of ' + thin[0].p.name : run > 60 ? 'look at your ' + (top ? top[0].toLowerCase() : 'biggest') + ' cost.' : 'sell more of what earns you most. Ask me: which product makes me the most money'));
+  return brAns(t, L);
+}
+function brRank(q){
+  var rows = brRows().filter(function(r){ return r.qty > 0; }); if(!rows.length) return { text:'Nothing was sold in the last 30 days, so I cannot rank your products yet.' };
+  if(/margin|percent|markup/.test(q)){ var low = /low|worst|bad|small|least|laagste/.test(q), r2 = rows.filter(function(r){ return r.u.c > 0; }).sort(function(a, b){ return low ? a.u.pct - b.u.pct : b.u.pct - a.u.pct; }).slice(0, 5); if(!r2.length) return { text:'No product you sold has a cost saved, so I cannot work out a margin. Fill in the cost on Stock.' };
+    return brAns(r2[0].p.name + ' has the ' + (low ? 'lowest' : 'highest') + ' margin: ' + brQ(r2[0].u.pct) + '%.', r2.map(function(r){ return r.p.name + ': ' + brQ(r.u.pct) + '%, ' + fmtMoney(r.u.m) + ' each'; })); }
+  var worst = /least|worst|smallest|minste/.test(q); rows.sort(function(a, b){ return worst ? a.profit - b.profit : b.profit - a.profit; }); var tot = brRows().reduce(function(a, r){ return a + r.profit; }, 0), h = rows[0];
+  return brAns(h.p.name + ' makes you the ' + (worst ? 'least' : 'most') + ' money: ' + fmtMoney(h.profit) + ' profit in the last 30 days' + (tot > 0 && !worst ? ', ' + Math.round(h.profit / tot * 100) + '% of your gross profit' : '') + '.', rows.slice(0, 5).map(function(r){ return r.p.name + ': ' + fmtMoney(r.profit) + ' profit from ' + brQ(r.qty) + ' sold'; }).concat([!worst && bzeIsLow(h.p) ? 'Careful: ' + h.p.name + ' is ' + (h.stock > 0 ? 'low, only ' + brQ(h.stock) + ' left.' : 'finished.') : '']));
+}
+function brPrice(p, np, word){
+  var r = brRow(p), u = r.u, o = Number(p.sellPrice) || 0, m1 = dpNetPrice(p, np) - u.c, pct = o ? (np - o) / o * 100 : 0; if(!(np > 0) || !o) return null;
+  if(!r.qty) return { text:p.name + ' had no sales in the last 30 days, so I cannot judge a new price. At ' + fmtMoney(np) + ' you would earn ' + fmtMoney(m1) + ' on each one.' };
+  var L = ['Now: ' + fmtMoney(o) + ', you ' + (u.m < 0 ? 'lose ' + fmtMoney(-u.m) : 'earn ' + fmtMoney(u.m)) + ' on each one. ' + brQ(r.qty) + ' sold in 30 days' + (u.m > 0 ? ' makes ' + fmtMoney(u.m * r.qty) : '') + '.', 'At ' + fmtMoney(np) + ': you ' + (m1 < 0 ? 'lose ' + fmtMoney(-m1) + ' on each one.' : 'earn ' + fmtMoney(m1) + ' each. The same sales make ' + fmtMoney(m1 * r.qty) + '.')], t, diff = (m1 - u.m) * r.qty;
+  if(!(u.c > 0)) L.push('No cost is saved for it, so these profits are too high. Fill in the cost first.');
+  if(np > o){ var keep = m1 > 0 && u.m > 0 ? u.m / m1 : 0; if(keep) L.push('You can lose up to ' + Math.floor((1 - keep) * 100) + '% of the buyers and still earn as much as now: ' + Math.ceil(r.qty * keep) + ' sales instead of ' + brQ(r.qty) + '.'); t = (word || 'At ' + fmtMoney(np)) + ' you would make ' + fmtMoney(diff) + ' more a month, if people keep buying the same.'; }
+  else if(m1 <= 0) t = 'No. At ' + fmtMoney(np) + ' you ' + (m1 < 0 ? 'lose ' + fmtMoney(-m1) : 'earn nothing') + ' on each ' + p.name + '.';
+  else { var need = Math.ceil(r.qty * u.m / m1 - 1e-9); t = 'You would earn ' + fmtMoney(-diff) + ' less a month, unless you sell more.'; L.push('To earn the same you must sell ' + need + ' a month instead of ' + brQ(r.qty) + ', which is ' + Math.round((need / r.qty - 1) * 100) + '% more.'); }
+  L.push('I cannot know how your customers will react. Try it for two weeks and ask me again.'); if(np > o) L.push('To do it, say: change the price of ' + p.name + ' to ' + np); return brAns(t, L);
+}
+function brRaise(p){
+  var r = brRow(p), u = r.u, o = Number(p.sellPrice) || 0; if(!(u.c > 0)) return { text:'No cost is saved for ' + p.name + ', so I cannot say. Fill in the cost on Stock and ask me again.', page:'tab-stock', label:'Open Stock' };
+  var want = u.pct < 20 ? u.c / 0.8 * (o / u.net) : o * 1.05, np = Math.max(o + 0.5, Math.ceil(want * 2 - 1e-9) / 2), a = brPrice(p, np, 'At ' + fmtMoney(np)); if(!a) return null;
+  var t = u.m <= 0 ? 'Yes. You lose money on ' + p.name + ' now.' : u.pct < 20 ? 'I think so. ' + p.name + ' earns you only ' + brQ(u.pct) + '%, which is thin.' : 'There is no pressing need. ' + p.name + ' already earns you ' + brQ(u.pct) + '%.'; a.lines = [a.text].concat(a.lines); a.text = t; return a;
+}
+function brLast(p){
+  var r = brRow(p), w = brSpan(-6, 1).by[p.id], d7 = w ? w.qty / 7 : 0, day = r.day; if(p.stockQty == null) return { text:p.name + ' has no stock count, so I cannot tell when it runs out.' }; if(r.stock <= 0) return { text:p.name + ' is already finished.' + (day > 0 ? ' You sold about ' + brQ(day) + ' a day.' : '') };
+  if(!day) return { text:'You have ' + brQ(r.stock) + ' ' + p.name + ' and sold none in the last 30 days, so it will last a long time.' };
+  var n = Math.floor(r.stock / day), on = new Date(Date.now() + n * 864e5).toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' }), need = Math.max(0, Math.ceil(day * 14 - r.stock));
+  return brAns(n < 1 ? p.name + ' may run out today.' : p.name + ' should last about ' + n + ' more ' + bzeN(n, 'day') + ', until around ' + on + '.', [brQ(r.stock) + ' in stock. You sell about ' + brQ(day) + ' a day (last 30 days).', d7 && Math.abs(d7 - day) / day > 0.25 ? 'The last 7 days it was ' + brQ(d7) + ' a day, so it can go ' + (d7 > day ? 'faster' : 'slower') + '.' : '', need ? 'To have enough for 2 weeks, order ' + need + '.' : 'You have enough for 2 weeks.']);
+}
+function brOrderQty(p, q){
+  var k = /month/.test(q) ? 30 : /two weeks|2 weeks/.test(q) ? 14 : 7, r = brRow(p); if(!r.day) return { text:p.name + ' had no sales in the last 30 days, so I would not order any now.' };
+  var use = Math.ceil(r.day * k - 1e-9), need = Math.max(0, use - Math.max(0, r.stock)), c = r.u.c; return brAns(need ? 'Order about ' + need + ' ' + p.name + ' for the next ' + k + ' days.' : 'You do not need to order ' + p.name + ' for the next ' + k + ' days.', ['You sell about ' + brQ(r.day) + ' a day, so ' + k + ' days need ' + use + '. You have ' + brQ(r.stock) + '.', need && c ? 'That costs about ' + fmtMoney(need * c) + '.' : '', need ? 'For a safety margin of one more day, make it ' + Math.ceil(need + r.day) + '.' : '']);
+}
+function brAfford(amt, what){
+  var F = brFin(), by = F.by, cash = (by.cash || 0) + (by.card || 0) + (by.wallet || 0), left = F.net; if(!F.salesCount) return { text:'There are no sales in the last 30 days, so I cannot judge that yet.' }; var day = left / 30;
+  var t = left <= 0 ? 'I would be careful. The shop made no profit in the last 30 days, so ' + fmtMoney(amt) + ' would come out of your own money or your stock money.' : amt <= left ? 'It looks possible: ' + fmtMoney(amt) + ' is less than the ' + fmtMoney(left) + ' the shop made in the last 30 days.' : 'I would be careful: ' + fmtMoney(amt) + ' is more than the ' + fmtMoney(left) + ' the shop made in the last 30 days.', al = what && F.cats[what];
+  return brAns(t, ['Profit in the last 30 days, after goods and running costs: ' + fmtMoney(left) + '.', left > 0 ? 'At that pace it takes about ' + Math.ceil(amt / day) + ' days to earn ' + fmtMoney(amt) + '.' : '', al ? 'You already paid ' + fmtMoney(al) + ' for ' + what + ' in those 30 days. That is counted above.' : '', F.receivables ? 'Customers still owe you ' + fmtMoney(F.receivables) + '. Collecting that helps.' : '', F.payables ? 'You owe suppliers ' + fmtMoney(F.payables) + '. Pay those first.' : '', 'I cannot see your bank balance or cash box, so check that you really have the money.']);
+}
+function brChase(){
+  var l = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; }).map(function(c){ return { c:c, d:customerDaysLate(c) }; }).sort(function(a, b){ return b.c.balance * (1 + b.d / 30) - a.c.balance * (1 + a.d / 30); }); if(!l.length) return { text:'Nobody owes you anything right now.' }; var h = l[0], tot = l.reduce(function(a, x){ return a + Number(x.c.balance); }, 0);
+  return brAns('Start with ' + h.c.name + ': ' + fmtMoney(h.c.balance) + (h.d > 0 ? ', ' + h.d + ' days since the last payment' : '') + (l.length > 1 ? '. That is ' + Math.round(h.c.balance / tot * 100) + '% of what people owe you' : '') + '.', l.slice(0, 5).map(function(x, i){ return (i + 1) + '. ' + x.c.name + ': ' + fmtMoney(x.c.balance) + (x.d > 0 ? ', ' + x.d + ' days' : ''); }).concat(['I put the biggest and oldest debts first. To write to them, say: chase debtors']));
+}
+function brGood(c){
+  var b = dmCustSales(90)[c.id], owe = Number(c.balance) || 0, d = customerDaysLate(c), L = [b && b.n ? 'Bought ' + fmtMoney(b.total) + ' in ' + b.n + ' ' + bzeN(b.n, 'sale') + ' in the last 90 days.' : 'No sales are linked to ' + c.name + ' in the last 90 days.', owe > 0 ? 'Owes you ' + fmtMoney(owe) + (d > 0 ? ', ' + d + ' days since the last payment.' : '.') : 'Owes you nothing.']; if(c.creditLimit > 0) L.push('Credit limit: ' + fmtMoney(c.creditLimit) + (owe > c.creditLimit ? '. Over the limit.' : '.'));
+  var bad = owe > 0 && d >= CREDIT_LATE_DAYS; return brAns(bad ? 'Be careful with more credit for ' + c.name + ' until something is paid.' : b && b.n ? c.name + ' buys from you' + (owe > 0 ? ' and is not late.' : ' and owes nothing.') : 'I have too little to judge ' + c.name + ' by.', L);
+}
+function brSpend(w, q){
+  var n = new Date(), a0 = new Date(n.getFullYear(), n.getMonth(), 1), b0 = new Date(n.getFullYear(), n.getMonth() - 1, 1), endB = new Date(n.getFullYear(), n.getMonth() - 1, Math.min(n.getDate(), new Date(n.getFullYear(), n.getMonth(), 0).getDate()) + 1), cat = brCat(w), lw = brLow(w), hit = function(e){ return brLow(e.note).indexOf(lw) >= 0 || brLow(e.category).indexOf(lw) >= 0 || (cat !== 'Other' && cat !== 'Stock purchase' && e.category === cat); };
+  var sum = function(a, b){ return (State.expenses || []).filter(function(e){ var t = new Date(e.createdAt); return t >= a && t < b && hit(e); }).reduce(function(x, e){ return x + (Number(e.amount) || 0); }, 0); }, x = sum(a0, new Date(n.getTime() + 864e5)), y = sum(b0, a0), z = sum(b0, endB);
+  if(!x && !y) return { text:'I found no expenses for ' + w + ' this month or last month.' }; return brAns('You spent ' + fmtMoney(x) + ' on ' + w + ' this month so far, and ' + fmtMoney(y) + ' in the whole of last month.', ['Up to the same day last month it was ' + fmtMoney(z) + '.', x > z ? 'That is ' + fmtMoney(x - z) + ' more' + (z ? ' (' + Math.round((x / z - 1) * 100) + '%)' : '') + '.' : x < z ? 'That is ' + fmtMoney(z - x) + ' less.' : 'That is the same.']);
+}
+function brKeep(p){
+  var r = brRow(p), tied = Math.max(0, r.stock) * r.u.c; if(!r.qty) return brAns('I would not buy more ' + p.name + '. None were sold in the last 30 days.', [brQ(r.stock) + ' in stock' + (tied ? ' holds ' + fmtMoney(tied) + ' of your money.' : '.'), r.u.m > 0 ? 'To clear it, you can lower the price to ' + fmtMoney(brR(p.sellPrice * 0.8)) + (dpNetPrice(p, p.sellPrice * 0.8) > r.u.c ? ' and still earn something.' : ', which is at or below cost.') : '', 'If people ask for it at certain times of the year, keep a few.']);
+  var days = r.day ? Math.round(r.stock / r.day) : 0; return brAns((r.profit > 0 ? 'Yes, ' + p.name + ' earns its place' : 'Not as it is now: ' + p.name + ' earns you nothing') + (days > 90 ? ', but you have too much of it.' : '.'), [brQ(r.qty) + ' sold in 30 days, ' + fmtMoney(r.profit) + ' profit.', brQ(r.stock) + ' in stock, enough for about ' + days + ' days' + (tied ? ', holding ' + fmtMoney(tied) + ' of your money' : '') + '.', days > 90 ? 'Do not buy more until it is nearly sold.' : '']);
+}
+function brMore(){
+  var v = smartVelocity(30), rows = brRows(), acts = [];
+  rows.filter(function(r){ return r.stock <= 0 && r.qty > 0; }).forEach(function(r){ acts.push({ v:r.profit, s:'Restock ' + r.p.name + '. It is finished, and it made ' + fmtMoney(r.profit) + ' profit in the last 30 days.' }); });
+  rows.filter(function(r){ return r.stock > 0 && r.day > 0 && r.stock / r.day < 5; }).forEach(function(r){ acts.push({ v:r.profit * 0.9, s:'Order ' + r.p.name + ' now. ' + brQ(r.stock) + ' left, about ' + Math.floor(r.stock / r.day) + ' days. It made ' + fmtMoney(r.profit) + ' profit in the last 30 days.' }); });
+  rows.filter(function(r){ return r.qty > 0 && r.u.c > 0 && r.u.pct < 15; }).forEach(function(r){ var np = Math.ceil(r.u.c / 0.8 * (r.p.sellPrice / (r.u.net || 1)) * 2 - 1e-9) / 2, g = (dpNetPrice(r.p, np) - r.u.net) * r.qty; if(g > 0) acts.push({ v:g, s:'Look at the price of ' + r.p.name + '. ' + (r.u.m < 0 ? 'You lose ' + fmtMoney(-r.u.m) : 'You earn only ' + fmtMoney(r.u.m)) + ' on each one. At ' + fmtMoney(np) + ' it is about ' + fmtMoney(g) + ' more a month, if people keep buying.' }); });
+  var late = lateCustomers(); if(late.length){ var o = late.reduce(function(a, c){ return a + Number(c.balance); }, 0); acts.push({ v:o, s:'Collect what is late: ' + late.length + ' ' + bzeN(late.length, 'customer') + ' ' + (late.length === 1 ? 'owes' : 'owe') + ' ' + fmtMoney(o) + '. Start with ' + late[0].name + '.' }); }
+  var dead = rows.filter(function(r){ return !r.qty && r.stock > 0 && r.u.c > 0 && (Date.now() - new Date(r.p.createdAt || 0).getTime()) > 30 * 864e5; }), tied = dead.reduce(function(a, r){ return a + r.stock * r.u.c; }, 0); if(tied) acts.push({ v:tied * 0.5, s:'Sell off what stands still: ' + dead.slice(0, 3).map(function(r){ return r.p.name; }).join(', ') + '. It holds ' + fmtMoney(tied) + ' of your money.' });
+  if(!acts.length){ var best = rows.filter(function(r){ return r.profit > 0; }).sort(function(a, b){ return b.profit - a.profit; })[0]; return best ? brAns('Nothing is going wrong that I can see. To grow, sell more of what earns you most: ' + best.p.name + '.', ['It made ' + fmtMoney(best.profit) + ' profit in the last 30 days. Put it where people see it first.']) : { text:'I need some sales first. Ask me again after a week or two of trading.' }; }
+  acts.sort(function(a, b){ return b.v - a.v; }); return brAns('These help most, the biggest first:', acts.slice(0, 5).map(function(x, i){ return (i + 1) + '. ' + x.s; }));
+}
+function brSpendMuch(){
+  var F = brFin(), P = dpFinSummary(todayKey(dgDay(-59)), todayKey(dgDay(-30))); if(!F.salesCount) return { text:'There are no sales in the last 30 days to compare your costs with.' }; var s = brPct(F.expenses, F.gross), k = Object.keys(F.cats).filter(function(c){ return c !== 'Stock purchase'; }).sort(function(a, b){ return F.cats[b] - F.cats[a]; }).slice(0, 3);
+  return brAns(F.expenses > F.gross ? 'Yes. Your running costs are more than what your goods earn you.' : s > 60 ? 'It is high. Running costs take ' + s + '% of what your goods earn you.' : 'It looks under control. Running costs take ' + s + '% of what your goods earn you.', ['Running costs, last 30 days: ' + fmtMoney(F.expenses) + '. Gross profit: ' + fmtMoney(F.gross) + '.', P.expenses ? 'The 30 days before: ' + fmtMoney(P.expenses) + ' in running costs.' : ''].concat(k.map(function(c){ return c + ': ' + fmtMoney(F.cats[c]); })));
+}
+var _brTopic = null;
+function bzReason(text, again){
+  var q = brLow(brNorm(text)), m, p, c, n; if(q.length < 4 || q.length > 220) return null;
+  if(!again && _brTopic && Date.now() - _brTopic.at < 300000 && (m = q.match(/^(?:and |en )?(?:what about|how about|and|en|wat van)\s+(?:the |my )?(.+)$/)) && (p = brPick(m[1]))){ var r0 = bzReason(_brTopic.q.replace('{p}', p.name), true); if(r0) return r0; }
+  var P = function(name, back){ var x = brPick(String(name).replace(/^(?:my|the|our|more)\s+/, '')); if(x){ if(!again) _brTopic = { q:back, at:Date.now() }; return x; } return null; }, W = function(name){ return brWhich(String(name).replace(/^(?:my|the|our|more)\s+/, '')); };
+  if(/^(?:why|hoekom|waarom|what is the reason|what caused|wat is die rede)\b/.test(q)){
+    if(/\b(?:profit|wins|losing money|no money left|making (?:no|so little|less) money)\b/.test(q)) return brProfit();
+    if(/\b(?:sales?|sell|selling|business|shop|less|slow|quiet|verkope|verkoop|besigheid|turnover|takings)\b/.test(q) && /\b(?:down|low|lower|less|slow|quiet|drop\w*|fall\w*|fewer|bad|minder|laag|stil)\b/.test(q)) return brDown(q);
+  }
+  if(/^am i losing money\b|^am i making a loss\b|^verloor ek geld\b/.test(q)){ var lo = brFin(), ps = brProfit(); if(lo.salesCount) ps.text = lo.net < 0 ? 'Yes. You lost ' + fmtMoney(-lo.net) + ' in the last 30 days.' : 'No. You made ' + fmtMoney(lo.net) + ' in the last 30 days, after goods and running costs.'; return ps; }
+  if(/^(?:which|what|watter) (?:product|item|thing|produk)s? (?:makes?|earns?|brings?|gives?|maak)(?: me| us| my| in)* (?:the )?(?:most|best|least|meeste|minste) ?(?:money|profit|geld|wins)?$|^(?:which|what|watter) (?:is |are )?(?:my |the )?(?:products?|items?|produkte?)?(?: ?is| are| has| have| het)?(?: ?my| the| die)? ?(?:most|least|laagste|hoogste|lowest|highest|best|worst|smallest|biggest) ?(?:profitable|profit|margins?|marge)?(?: products?| items?)?$/.test(q) && /profit|margin|marge|money|geld|wins|earn|make/.test(q)) return brRank(q);
+  if((m = q.match(new RegExp('^(?:what )?(?:if|happens if|will happen if)?\\s*(?:i|we)? ?(?:sell|sold|price|charge|put|make)\\s+(?:the price of )?(.+?)\\s+(?:at|for|to|on)\\s+' + BR_AMT + '(?: each)?(?:\\s*,?\\s*(?:how much|what|will|do|would|instead).*)?$'))) && /^(?:what )?(?:if|happens|will)/.test(q) && (p = P(m[1], q.replace(m[1], '{p}')))) return brPrice(p, brNum(m[2]));
+  if((m = q.match(new RegExp('^(?:what )?(?:if|happens if) (?:i|we) (?:charge|ask|take) ' + BR_AMT + ' (?:for|on) (.+?)(?:,? (?:what|how much|will|do).*)?$'))) && (p = P(m[2], q.replace(m[2], '{p}')))) return brPrice(p, brNum(m[1]));
+  if((m = q.match(/^(?:what (?:if|happens if) |if )(?:i |we )?(?:give|gave|offer|do|take) (?:a |an )?(\d+(?:[.,]\d+)?) ?(?:%|percent|per cent) (?:discount|off|korting) (?:on|for|off)? ?(.+?)(?:,? (?:what|how much).*)?$/)) && (p = P(m[2], q.replace(m[2], '{p}')))) return brPrice(p, brR(p.sellPrice * (1 - brNum(m[1]) / 100)));
+  if((m = q.match(/^(?:should|must|can|moet|kan) (?:i|we|ek|ons) (?:raise|increase|put up|lift|change|verhoog|lower|drop|cut)\s+(?:the |my )?(?:price (?:of|for|on) )?(.+?)(?:(?:'s)? price)?$/)) && (p = P(m[1], q.replace(m[1], '{p}')))) return /\b(?:lower|drop|cut)\b/.test(q) ? brPrice(p, brR(p.sellPrice * 0.95)) : brRaise(p);
+  if((m = q.match(/^(?:for )?how (?:many days|long) (?:will|does|can|would) (?:my |the |our )?(.+?) (?:last|keep|be enough)(?: me| us)?$/) || q.match(/^when (?:will|does|do|would) (?:i |we |my |the |our )*(?:run out of )?(.+?)(?: (?:run out|finish|be finished|be out|sell out))?$/) || q.match(/^(?:hoe lank|hoeveel dae) (?:sal|hou) (?:my |die )?(.+?)(?: (?:hou|nog hou|nog))?$/)) && /last|run|finish|enough|out|hou/.test(q)) return (p = P(m[1], q.replace(m[1], '{p}'))) ? brLast(p) : W(m[1]);
+  if((m = q.match(/^how (?:much|many) (?:of )?(.+?) (?:should|must|do|shall) (?:i|we) (?:need to )?(?:order|buy|get)(?: for)?(.*)$/) || q.match(/^how (?:much|many) (?:should|must|do|shall) (?:i|we) (?:need to )?(?:order|buy|get) (?:of )?(.+?)(?: for (?:next |the next |the |a )?(.*))?$/)) && (p = P(m[1], q.replace(m[1], '{p}')))) return brOrderQty(p, q);
+  if((m = q.match(new RegExp('^(?:can|could|may|kan) (?:i|we|ek|ons) (?:really )?(?:afford|spend|pay|buy|bekostig)\\b(.*?)' + BR_AMT + '(.*)$'))) && !/^\s*(?:you|blaze)\b/.test(m[1])) return brAfford(brNum(m[2]), (function(x){ var k = brCat(x); return k === 'Other' || k === 'Stock purchase' ? '' : k; })(m[1] + ' ' + m[3]));
+  if(/^(?:who|which customer) (?:should|must|do) i (?:chase|call|phone|ask|remind|visit|contact)(?: up)?(?: first)?(?: (?:for|about) (?:money|payment|debt|the money))?$|^wie moet ek eerste (?:bel|vra)/.test(q)) return brChase();
+  if((m = q.match(/^(?:is|how good is|can i trust|should i give|must i give|is it safe to give) (.+?)(?: (?:a |an )?(?:good|reliable|safe|bad) (?:customer|client|payer)| (?:more )?credit| on (?:credit|account))?$/)) && /customer|client|payer|trust|credit|account/.test(q) && (c = paCustomerIn(m[1]))) return brGood(c);
+  if((m = q.match(/^how much (?:did|have) (?:i|we) (?:spend|spent|pay|paid) (?:on|for) (.+?) (?:this month|hierdie maand)?,? ?(?:compared (?:to|with)|vs|versus|against|and) (?:last month|the month before|laas maand)$/))) return brSpend(m[1].replace(/ this month$/, ''), q);
+  if((m = q.match(new RegExp('^if (.+?) (?:pays?|gives?|settles?|betaal)(?: me| us| back)? (half|a third|a quarter|die helfte|' + BR_AMT + ')(?: of it)?,? (?:what|how much|hoeveel|wat).*(?:owe|left|remain|still|skuld).*$'))) && (c = paCustomerIn(m[1]))){
+    var o = Number(c.balance) || 0; if(!(o > 0)) return { text:c.name + ' owes you nothing right now.' }; n = /half|helfte/.test(m[2]) ? o / 2 : /third/.test(m[2]) ? o / 3 : /quarter/.test(m[2]) ? o / 4 : brNum(m[3]); n = brR(n); return { text:n > o ? c.name + ' owes only ' + fmtMoney(o) + ', so ' + fmtMoney(brR(n - o)) + ' would be too much.' : c.name + ' would still owe ' + fmtMoney(brR(o - n)) + '.', lines:['Owes now: ' + fmtMoney(o), 'Payment: ' + fmtMoney(n)] };
+  }
+  if((m = q.match(/^(?:is it worth (?:keeping|selling|stocking|buying)|should i (?:keep|stop|still) (?:selling|buying|stocking|on selling)|should i (?:keep|stock|drop)|must i keep) (.+)$/)) && (p = P(m[1], q.replace(m[1], '{p}')))) return brKeep(p);
+  if(/^(?:what (?:should|can|must|could) (?:i|we) do to|how (?:can|do|could|should|must) (?:i|we)|wat (?:kan|moet) (?:ek|ons) doen om|hoe (?:kan|maak) (?:ek|ons)) (?:make|earn|get|maak|verdien)? ?(?:more|meer) (?:money|profit|geld|wins|sales|verkope)(?: te (?:maak|verdien)| maak| verdien| kry)?$|^how (?:can|do|could|should) (?:i|we) (?:improve|grow|increase|boost) (?:my |our |the )?(?:profits?|business|shop|sales|income)$/.test(q)) return brMore();
+  if(/^am i spending too much$|^are my (?:costs|expenses) too high$|^do i spend too much$|^spandeer ek te veel$/.test(q)) return brSpendMuch();
+  return null;
+}
+/* the known command for a question that means the same */
+function brAskSay(text){
+  var q = brLow(brNorm(text));
+  if(/^(?:how much|what) (?:must|do|should) (?:i|we) (?:have to |need to )?(?:sell|make) (?:a|per|each|every) (?:day|month) to (?:cover|pay)(?: all)? (?:my|our|the) (?:costs|expenses|bills)$|^how much (?:must|do|should) (?:i|we) (?:need to )?sell to break even$/.test(q)) return 'what is my break even';
+  if(/^who (?:is|are) (?:my|our|the) (?:best|top|biggest|most loyal) (?:customers?|clients?)$/.test(q)) return 'my best customers';
+  if(/^(?:what (?:must|should) i do (?:today|first|now)|what is important today|wat moet ek vandag doen)$/.test(q)) return 'plan my day';
+  return '';
+}
+/* one entry: an answer, or { say:... } with the command in known words */
+function bzThink(text){
+  if(typeof isManagerOrOwner !== 'function' || !State.session || !isManagerOrOwner()) return null; var s = '', r = null;
+  try{ r = bzReason(text) || bzFill(text); }catch(e){ r = null; } if(r) return r;
+  try{ var t = brNorm(text); s = brAskSay(text) || (BR_ASK.test(t) ? '' : brSay(t) || (/^\s*voeg\b/i.test(text) ? t : '')); }catch(e){ s = ''; } return s ? { say:s } : null;
+}
+/*BZREASON:END*/
 /*BZWORDS:START (generated by tools/embed_block.py from tools/blaze_words.js, edit that file instead)*/
 /* ---- More ways to ask Blaze (2026-12-17) ----
  * The owner asked: "feed it more possible questions or commands liable to the app".
@@ -37938,6 +38331,12 @@ function bzEveryday(text){
     d = bzeData('till_status', {}); if(d.result) return { text:'No till is open right now.', page:'till', label:'Open Till' };
     return { text:'The open till has taken ' + fmtMoney(d.cash) + ' in cash from ' + d.numberOfSales + ' ' + bzeN(d.numberOfSales, 'sale') + '.', lines:['Card: ' + fmtMoney(d.card), 'Wallet: ' + fmtMoney(d.wallet), 'Credit: ' + fmtMoney(d.credit), 'The opening float and cash paid out are not in this figure.'] };
   }
+  // is one named product low
+  if((m = q.match(/^(?:is|are|is ons|is die)\s+(?:the |my |our |die )?(.+?)\s+(?:running |getting )?(?:low|laag|almost finished|nearly finished|finished|op)(?: (?:on stock|in stock|now|right now|nou))?$/)) && !/^(?:anything|any|something|stock|sales|we|i|iets|voorraad|prices?|profit|money|cash)$/.test(m[1])){
+    var lf = docFindProducts(m[1]);
+    if(lf.length === 1 && lf[0].stockQty != null){ var lp = lf[0], ln = Number(lp.stockQty) || 0, lw = bzeIsLow(lp);
+      return { text:(ln <= 0 ? 'Yes, ' + lp.name + ' is finished.' : (lw ? 'Yes, ' : 'No, ') + lp.name + (lw ? ' is low, ' : ' is not low, ') + ln + ' left.'), page:'tab-stock', label:'Open Stock' }; }
+  }
   // what is low: any wording made only of these words, so "is milk low" and "low sales" stay with the other rules
   if(BZE_LOW.test(q) && !/^(?:get|low)\b/.test(q) && BZE_LOWWORDS.test(q)) return bzeLow();
   if(/^(?:what|wat) (?:stock |voorraad )?(?:is|do (?:i|we) have|have (?:i|we) got|het (?:ek|ons)|is daar)(?: (?:in|on))? (?:my |our |the |die )?(?:stock|voorraad|shop|shelves)(?: (?:now|right now|today|nou))?$/.test(q)){
@@ -38064,9 +38463,10 @@ var BZW_MAILYES = 'Yes, I can send email for you. Tell me who it is for and what
   /* only when Blaze did not understand the words as typed: try them in plain command words, and say how they were read */
   if(typeof docSmartParse === 'function'){
     var dsp = docSmartParse;
-    docSmartParse = function(t){ var y = bzOfferYes(t); if(y) return y; var r = bzParse(t); _bzOffer = r && r.page && !r.open && !r.confirm ? { page:r.page, label:r.label, at:Date.now() } : null; return r; };
+    docSmartParse = function(t){ var y = bzOfferYes(t); if(y) return y; var r = bzParse(t); _bzOffer = r && r.page && !r.open && !r.confirm && !r.run ? { page:r.page, label:r.label, at:Date.now() } : null; return r; };
     var bzParse = function(t){
       // "how do I ..." is a question about Pesa, not a command: answer it with the page that does it
+      var th = null; try{ th = bzThink(t); }catch(e){ th = null; } if(th && !th.say) return paFinish(th); if(th) t = th.say;      // tools/blaze_reason.js
       var ev = null; try{ ev = bzEveryday(t); if(!ev) t = bzeTidy(t); }catch(e){ ev = null; } if(ev) return ev;
       if(BZW_HOW.test(String(t || '').trim())){ var hq = null; try{ if(isManagerOrOwner()) hq = bzHowAct(t); }catch(e){ hq = null; } if(hq && hq.run) return hq; }
       var r = dsp(t);
@@ -38084,6 +38484,7 @@ var BZW_MAILYES = 'Yes, I can send email for you. Tell me who it is for and what
   if(typeof agentBlazeJob === 'function'){
     var bj = agentBlazeJob;
     agentBlazeJob = function(t){
+      try{ if(bzThink(t)) return false; }catch(e){}
       try{ if(bzEveryday(t) || bzeTidy(t) !== String(t || '')) return false; }catch(e){}
       try{ if(BZW_HOW.test(String(t || '').trim()) && isManagerOrOwner()){ var hq = bzHowAct(t); if(hq && hq.run) return false; } }catch(e){}
       try{ var w = bzWords(t); if(w.changed && isManagerOrOwner() && (w.said || paFirst(w.text, paLow(w.text).replace(/[?!.]+$/, '')))) return false; }catch(e){}
@@ -38365,7 +38766,7 @@ function axCalc(q){
   }
   /* margin and markup from a cost and a price */
   var c1 = q.match(new RegExp('(?:cost(?:s| price)?|buy(?:ing)?(?: price)?|bought(?: it)?(?: for| at)?|i pay|kos)\\s*(?:is|of|at|for|=|:)?\\s*' + AX_N)), p1 = q.match(new RegExp('(?:sell(?:ing)?(?: price)?(?: it)?(?: for| at)?|price(?: is)?|sold(?: it)?(?: for| at)?|i charge)\\s*(?:is|of|at|for|=|:)?\\s*' + AX_N));
-  if(c1 && p1 && !/break even/.test(q)){
+  if(c1 && p1 && !/break even/.test(q) && !/\bnew (?:item|product)\b|^(?:add|create|register) /.test(q)){   // a new product is filled in on the product form
     var co = axNum(c1[1]), pc = axNum(p1[1]);
     if(co > 0 && pc > 0){
       var pf = pc - co, ls = ['Profit per item: ' + axM(pf) + '.', 'Margin (profit ÷ price): ' + axPct(pf, pc) + '%.', 'Markup (profit ÷ cost): ' + axPct(pf, co) + '%.'], vr = false; try{ vr = isVatVendor(); }catch(e){}
@@ -41731,7 +42132,7 @@ function ldNext(q, used){
 
 /* ---- everyday sentences, read as the command they mean ---- */
 var LD_SAY = [
-  [/^(?:my |the )?(?:business|shop|sales|trade|things) (?:is|are|has been|have been) (?:very |so |too |really )?(?:slow|quiet|down|bad|low|dropping)(?: (?:today|this week|lately|now|these days))?$|^why (?:is|are) (?:my |the )?(?:business|sales|shop) (?:so )?(?:slow|quiet|down|bad|low)$/, 'compare this week with last week'],
+  [/^(?:my |the )?(?:business|shop|sales|trade|things) (?:is|are|has been|have been) (?:very |so |too |really )?(?:slow|quiet|down|bad|low|dropping)(?: (?:today|this week|lately|now|these days))?$/, 'compare this week with last week'],
   [/^what(?:'s| is| are)? (?:my |the )?(?:running )?low(?: on stock| in stock| now)?$|^wat (?:is|raak) (?:laag|min)$/, 'show low stock'],
   [/^(?:what|wat) (?:do i need|must i|should i|do we need|must we|should we|moet ek) (?:to )?(?:buy|restock|stock up on|get|koop|bestel)(?: today| now| this week)?$/, 'what should I order']
 ];
@@ -42239,7 +42640,9 @@ function pwrDepositJournal(d, ctx){
 async function pwrSlip(title, rows, foot){
   if(!(await ensureJsPDF())){ toast(tr('The PDF engine could not load, check your connection and try again')); return; }
   var lines = []; rows.forEach(function(r){ lines.push(r); });
-  var h = 46 + lines.length * 6 + 16, doc = new window.jspdf.jsPDF({ unit:'mm', format:[80, Math.max(90, h)] }), y = 10, W = 80;
+  var lg = safeImg(State.settings.logoDataUrl), lm = State.settings.logoImgMeta || {}, lh = lg ? 14 : 0, lw = lg ? (lm.w && lm.h ? lh * lm.w / lm.h : 14) : 0; if(lw > 50){ lh = 50 * lh / lw; lw = 50; }
+  var h = 46 + lines.length * 6 + 16 + (lg ? lh + 4 : 0), doc = new window.jspdf.jsPDF({ unit:'mm', format:[80, Math.max(90, h)] }), y = 10, W = 80;
+  if(lg){ try{ doc.addImage(lg, logoImgType(lg), (W - lw) / 2, 5, lw, lh); y = 5 + lh + 7; }catch(e){} }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(String(btShop()).slice(0, 30), W / 2, y, { align:'center' }); y += 7;
   doc.setFontSize(11); doc.text(title, W / 2, y, { align:'center' }); y += 6; doc.setFontSize(9);
   lines.forEach(function(r){ doc.setFont('helvetica', r[2] ? 'bold' : 'normal'); var l = doc.splitTextToSize(String(r[0]), r[1] ? 46 : 70); doc.text(l[0], 5, y); if(r[1]) doc.text(String(r[1]), W - 5, y, { align:'right' }); y += 5.5; });
@@ -42923,6 +43326,7 @@ function pcThread(cid){
   function showAnswer(a){ pcPop('Blaze', '<div style="white-space:pre-line;line-height:1.5;margin-bottom:10px;">' + esc(a.text) + '</div>' + (a.use ? '<button type="button" class="o" data-use>✍️ ' + tr('Put it in my message') + '</button>' : '') + (a.open ? '<button type="button" class="o" data-bz>🤖 ' + tr('Open Blaze') + '</button>' : ''), function(p, close){ var u = p.querySelector('[data-use]'), b = p.querySelector('[data-bz]'); if(u) u.addEventListener('click', function(){ close(); var t = comp.querySelector('#mvText'); t.value = a.text; t.dispatchEvent(new Event('input')); t.focus(); }); if(b) b.addEventListener('click', function(){ closeModal(); openAgentSheet(); }); }); }
   function askBz(q){ var t = Date.now(), a = pcBlaze(q), ai = a.lost && aiReady(); if(ai) a = { text:tr('Blaze is thinking') + '...' };
     PC.bz.push({ id:'bzq' + t, bz:1, fromId:me, to:PC_BZ, body:q, createdAt:new Date(t).toISOString(), readBy:{} }, { id:'bza' + t, bz:1, fromId:PC_BZ, fromName:'Blaze AI Assistant', to:me, body:a.text + (a.open ? '\n\n' + tr('Tap the Blaze button to carry on with this.') : ''), createdAt:new Date(t + 1).toISOString(), readBy:{} }); PC.bz = PC.bz.slice(-40); var x = comp.querySelector('#mvText'); if(x) x.value = ''; paint(); paintComp();
+    if(a.run) setTimeout(function(){ if(document.body.contains(chat)) a.run(); }, 700);
     if(a.page) setTimeout(function(){ if(!document.body.contains(chat)) return; closeModal(); handleDrawerAction(a.page); }, 700);
     if(ai){ var put = function(s){ var m = PC.bz.find(function(y){ return y.id === 'bza' + t; }); if(!m) return; m.body = s; if(document.body.contains(chat)) paint(); };
       aiAsk(q).then(function(r){ var job = (r.pending || []).length || r.open || r.show; put([r.text].concat(r.lines || [], (r.notes || []).map(function(n){ return tr('Note') + ': ' + n; })).filter(Boolean).join('\n') + '\n\n' + tr(job ? 'Tap the Blaze button to carry on with this.' : 'Written by AI. It can make mistakes, so check important figures.')); }, function(e){ put(tr(aiErrorText(e))); }); }
@@ -43136,11 +43540,14 @@ function pcStickerMake(file, done){
   img.src = url;
 }
 /* Blaze in the chat only answers. Anything that would change records is done on his own page, with its Confirm. */
+var _pcFill = null;   /* a form he offered to fill in: opened when the owner says yes. It only fills in; saving still needs Confirm */
 function pcBlaze(q){
+  var fl = _pcFill; _pcFill = null; if(fl && Date.now() - fl.at < 180000 && BZE_YES.test(String(q || '').trim())) return { text:tr('Opening the form and filling it in.'), run:fl.run };
   var a = pcAnswer(q); if(a) return { text:a, use:true };
   if(!isManagerOrOwner()){ var p = pcProducts(q); if(p.length) return { text:p.map(function(x){ return x.name + ': ' + fmtMoney(x.sellPrice) + ', ' + pcStockText(x); }).join('\n'), use:true }; return { text:tr('I can tell you the price and stock of a product. Type its name.') }; }
   var r = null; try{ r = docSmartParse(q); }catch(e){}   /* the same rules as Blaze's own page, so both give the same answer */
   if(!r || !r.text || /^(?:I did not understand|I am not sure)/.test(r.text)) return { text:tr('I did not understand that. Try another way of asking.'), open:true, lost:true };
+  if(r.run && r.run._paSelf && !r.confirm){ _pcFill = { run:r.run, at:Date.now() }; return { text:pcLines(r).replace(/^([^\n]*?: )opening /, '$1' + tr('I can open') + ' ').replace(/ and filling it in/, ' ' + tr('and fill it in')) + '\n\n' + tr('Say yes and I open the form and fill it in.') }; }
   if(r.page && !r.confirm) return { text:pcLines(r) + (r.open ? '' : '\n\n' + tr('Say yes and I open the page.')), use:!r.open, page:r.open ? r.page : '' };
   return { text:pcLines(r), use:!r.confirm && !r.go && !r.run, open:!!(r.confirm || r.go || r.run) };
 }

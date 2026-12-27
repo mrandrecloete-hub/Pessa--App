@@ -341,7 +341,9 @@ function pwrDepositJournal(d, ctx){
 async function pwrSlip(title, rows, foot){
   if(!(await ensureJsPDF())){ toast(tr('The PDF engine could not load, check your connection and try again')); return; }
   var lines = []; rows.forEach(function(r){ lines.push(r); });
-  var h = 46 + lines.length * 6 + 16, doc = new window.jspdf.jsPDF({ unit:'mm', format:[80, Math.max(90, h)] }), y = 10, W = 80;
+  var lg = safeImg(State.settings.logoDataUrl), lm = State.settings.logoImgMeta || {}, lh = lg ? 14 : 0, lw = lg ? (lm.w && lm.h ? lh * lm.w / lm.h : 14) : 0; if(lw > 50){ lh = 50 * lh / lw; lw = 50; }
+  var h = 46 + lines.length * 6 + 16 + (lg ? lh + 4 : 0), doc = new window.jspdf.jsPDF({ unit:'mm', format:[80, Math.max(90, h)] }), y = 10, W = 80;
+  if(lg){ try{ doc.addImage(lg, logoImgType(lg), (W - lw) / 2, 5, lw, lh); y = 5 + lh + 7; }catch(e){} }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(String(btShop()).slice(0, 30), W / 2, y, { align:'center' }); y += 7;
   doc.setFontSize(11); doc.text(title, W / 2, y, { align:'center' }); y += 6; doc.setFontSize(9);
   lines.forEach(function(r){ doc.setFont('helvetica', r[2] ? 'bold' : 'normal'); var l = doc.splitTextToSize(String(r[0]), r[1] ? 46 : 70); doc.text(l[0], 5, y); if(r[1]) doc.text(String(r[1]), W - 5, y, { align:'right' }); y += 5.5; });

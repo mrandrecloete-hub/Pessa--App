@@ -270,7 +270,7 @@ function axCalc(q){
   }
   /* margin and markup from a cost and a price */
   var c1 = q.match(new RegExp('(?:cost(?:s| price)?|buy(?:ing)?(?: price)?|bought(?: it)?(?: for| at)?|i pay|kos)\\s*(?:is|of|at|for|=|:)?\\s*' + AX_N)), p1 = q.match(new RegExp('(?:sell(?:ing)?(?: price)?(?: it)?(?: for| at)?|price(?: is)?|sold(?: it)?(?: for| at)?|i charge)\\s*(?:is|of|at|for|=|:)?\\s*' + AX_N));
-  if(c1 && p1 && !/break even/.test(q)){
+  if(c1 && p1 && !/break even/.test(q) && !/\bnew (?:item|product)\b|^(?:add|create|register) /.test(q)){   // a new product is filled in on the product form
     var co = axNum(c1[1]), pc = axNum(p1[1]);
     if(co > 0 && pc > 0){
       var pf = pc - co, ls = ['Profit per item: ' + axM(pf) + '.', 'Margin (profit ÷ price): ' + axPct(pf, pc) + '%.', 'Markup (profit ÷ cost): ' + axPct(pf, co) + '%.'], vr = false; try{ vr = isVatVendor(); }catch(e){}

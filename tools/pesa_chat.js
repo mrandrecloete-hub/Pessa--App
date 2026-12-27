@@ -374,6 +374,7 @@ function pcThread(cid){
   function showAnswer(a){ pcPop('Blaze', '<div style="white-space:pre-line;line-height:1.5;margin-bottom:10px;">' + esc(a.text) + '</div>' + (a.use ? '<button type="button" class="o" data-use>✍️ ' + tr('Put it in my message') + '</button>' : '') + (a.open ? '<button type="button" class="o" data-bz>🤖 ' + tr('Open Blaze') + '</button>' : ''), function(p, close){ var u = p.querySelector('[data-use]'), b = p.querySelector('[data-bz]'); if(u) u.addEventListener('click', function(){ close(); var t = comp.querySelector('#mvText'); t.value = a.text; t.dispatchEvent(new Event('input')); t.focus(); }); if(b) b.addEventListener('click', function(){ closeModal(); openAgentSheet(); }); }); }
   function askBz(q){ var t = Date.now(), a = pcBlaze(q), ai = a.lost && aiReady(); if(ai) a = { text:tr('Blaze is thinking') + '...' };
     PC.bz.push({ id:'bzq' + t, bz:1, fromId:me, to:PC_BZ, body:q, createdAt:new Date(t).toISOString(), readBy:{} }, { id:'bza' + t, bz:1, fromId:PC_BZ, fromName:'Blaze AI Assistant', to:me, body:a.text + (a.open ? '\n\n' + tr('Tap the Blaze button to carry on with this.') : ''), createdAt:new Date(t + 1).toISOString(), readBy:{} }); PC.bz = PC.bz.slice(-40); var x = comp.querySelector('#mvText'); if(x) x.value = ''; paint(); paintComp();
+    if(a.run) setTimeout(function(){ if(document.body.contains(chat)) a.run(); }, 700);
     if(a.page) setTimeout(function(){ if(!document.body.contains(chat)) return; closeModal(); handleDrawerAction(a.page); }, 700);
     if(ai){ var put = function(s){ var m = PC.bz.find(function(y){ return y.id === 'bza' + t; }); if(!m) return; m.body = s; if(document.body.contains(chat)) paint(); };
       aiAsk(q).then(function(r){ var job = (r.pending || []).length || r.open || r.show; put([r.text].concat(r.lines || [], (r.notes || []).map(function(n){ return tr('Note') + ': ' + n; })).filter(Boolean).join('\n') + '\n\n' + tr(job ? 'Tap the Blaze button to carry on with this.' : 'Written by AI. It can make mistakes, so check important figures.')); }, function(e){ put(tr(aiErrorText(e))); }); }
@@ -587,11 +588,14 @@ function pcStickerMake(file, done){
   img.src = url;
 }
 /* Blaze in the chat only answers. Anything that would change records is done on his own page, with its Confirm. */
+var _pcFill = null;   /* a form he offered to fill in: opened when the owner says yes. It only fills in; saving still needs Confirm */
 function pcBlaze(q){
+  var fl = _pcFill; _pcFill = null; if(fl && Date.now() - fl.at < 180000 && BZE_YES.test(String(q || '').trim())) return { text:tr('Opening the form and filling it in.'), run:fl.run };
   var a = pcAnswer(q); if(a) return { text:a, use:true };
   if(!isManagerOrOwner()){ var p = pcProducts(q); if(p.length) return { text:p.map(function(x){ return x.name + ': ' + fmtMoney(x.sellPrice) + ', ' + pcStockText(x); }).join('\n'), use:true }; return { text:tr('I can tell you the price and stock of a product. Type its name.') }; }
   var r = null; try{ r = docSmartParse(q); }catch(e){}   /* the same rules as Blaze's own page, so both give the same answer */
   if(!r || !r.text || /^(?:I did not understand|I am not sure)/.test(r.text)) return { text:tr('I did not understand that. Try another way of asking.'), open:true, lost:true };
+  if(r.run && r.run._paSelf && !r.confirm){ _pcFill = { run:r.run, at:Date.now() }; return { text:pcLines(r).replace(/^([^\n]*?: )opening /, '$1' + tr('I can open') + ' ').replace(/ and filling it in/, ' ' + tr('and fill it in')) + '\n\n' + tr('Say yes and I open the form and fill it in.') }; }
   if(r.page && !r.confirm) return { text:pcLines(r) + (r.open ? '' : '\n\n' + tr('Say yes and I open the page.')), use:!r.open, page:r.open ? r.page : '' };
   return { text:pcLines(r), use:!r.confirm && !r.go && !r.run, open:!!(r.confirm || r.go || r.run) };
 }

@@ -162,6 +162,12 @@ function bzEveryday(text){
     d = bzeData('till_status', {}); if(d.result) return { text:'No till is open right now.', page:'till', label:'Open Till' };
     return { text:'The open till has taken ' + fmtMoney(d.cash) + ' in cash from ' + d.numberOfSales + ' ' + bzeN(d.numberOfSales, 'sale') + '.', lines:['Card: ' + fmtMoney(d.card), 'Wallet: ' + fmtMoney(d.wallet), 'Credit: ' + fmtMoney(d.credit), 'The opening float and cash paid out are not in this figure.'] };
   }
+  // is one named product low
+  if((m = q.match(/^(?:is|are|is ons|is die)\s+(?:the |my |our |die )?(.+?)\s+(?:running |getting )?(?:low|laag|almost finished|nearly finished|finished|op)(?: (?:on stock|in stock|now|right now|nou))?$/)) && !/^(?:anything|any|something|stock|sales|we|i|iets|voorraad|prices?|profit|money|cash)$/.test(m[1])){
+    var lf = docFindProducts(m[1]);
+    if(lf.length === 1 && lf[0].stockQty != null){ var lp = lf[0], ln = Number(lp.stockQty) || 0, lw = bzeIsLow(lp);
+      return { text:(ln <= 0 ? 'Yes, ' + lp.name + ' is finished.' : (lw ? 'Yes, ' : 'No, ') + lp.name + (lw ? ' is low, ' : ' is not low, ') + ln + ' left.'), page:'tab-stock', label:'Open Stock' }; }
+  }
   // what is low: any wording made only of these words, so "is milk low" and "low sales" stay with the other rules
   if(BZE_LOW.test(q) && !/^(?:get|low)\b/.test(q) && BZE_LOWWORDS.test(q)) return bzeLow();
   if(/^(?:what|wat) (?:stock |voorraad )?(?:is|do (?:i|we) have|have (?:i|we) got|het (?:ek|ons)|is daar)(?: (?:in|on))? (?:my |our |the |die )?(?:stock|voorraad|shop|shelves)(?: (?:now|right now|today|nou))?$/.test(q)){
@@ -288,9 +294,10 @@ var BZW_MAILYES = 'Yes, I can send email for you. Tell me who it is for and what
   /* only when Blaze did not understand the words as typed: try them in plain command words, and say how they were read */
   if(typeof docSmartParse === 'function'){
     var dsp = docSmartParse;
-    docSmartParse = function(t){ var y = bzOfferYes(t); if(y) return y; var r = bzParse(t); _bzOffer = r && r.page && !r.open && !r.confirm ? { page:r.page, label:r.label, at:Date.now() } : null; return r; };
+    docSmartParse = function(t){ var y = bzOfferYes(t); if(y) return y; var r = bzParse(t); _bzOffer = r && r.page && !r.open && !r.confirm && !r.run ? { page:r.page, label:r.label, at:Date.now() } : null; return r; };
     var bzParse = function(t){
       // "how do I ..." is a question about Pesa, not a command: answer it with the page that does it
+      var th = null; try{ th = bzThink(t); }catch(e){ th = null; } if(th && !th.say) return paFinish(th); if(th) t = th.say;      // tools/blaze_reason.js
       var ev = null; try{ ev = bzEveryday(t); if(!ev) t = bzeTidy(t); }catch(e){ ev = null; } if(ev) return ev;
       if(BZW_HOW.test(String(t || '').trim())){ var hq = null; try{ if(isManagerOrOwner()) hq = bzHowAct(t); }catch(e){ hq = null; } if(hq && hq.run) return hq; }
       var r = dsp(t);
@@ -308,6 +315,7 @@ var BZW_MAILYES = 'Yes, I can send email for you. Tell me who it is for and what
   if(typeof agentBlazeJob === 'function'){
     var bj = agentBlazeJob;
     agentBlazeJob = function(t){
+      try{ if(bzThink(t)) return false; }catch(e){}
       try{ if(bzEveryday(t) || bzeTidy(t) !== String(t || '')) return false; }catch(e){}
       try{ if(BZW_HOW.test(String(t || '').trim()) && isManagerOrOwner()){ var hq = bzHowAct(t); if(hq && hq.run) return false; } }catch(e){}
       try{ var w = bzWords(t); if(w.changed && isManagerOrOwner() && (w.said || paFirst(w.text, paLow(w.text).replace(/[?!.]+$/, '')))) return false; }catch(e){}

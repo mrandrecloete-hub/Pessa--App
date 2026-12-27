@@ -114,7 +114,8 @@ function sdLabour(days){
   var worked = rows.filter(function(r){ return r.hours > 0 && r.perHour != null; }), avg = hours ? sales / hours : 0;
   var slow = worked.length >= 3 ? worked.slice().sort(function(a, b){ return a.perHour - b.perHour; })[0] : null;
   if(slow && !(slow.perHour < avg * 0.6)) slow = null;
-  return { rows:rows, hours:Math.round(hours * 10) / 10, sales:sales, wage:wage, pct:sales && paySet ? Math.round(wage * 100 / sales) : null, owner:owner, paySet:paySet, slow:slow };
+  if(State.session && State.session.role === 'hr') slow = null;   // HR works with hours, not with the shop's takings
+  return { rows:rows, hours:Math.round(hours * 10) / 10, sales:sales, wage:wage, pct:sales && paySet ? Math.round(wage * 100 / sales) : null, owner:owner, hr:!!(State.session && State.session.role === 'hr'), paySet:paySet, slow:slow };
 }
 /* everything that needs HR now */
 function sdHrAttention(now){
@@ -168,14 +169,14 @@ function sdPayHtml(P){
       '<div class="sd-sub" style="color:var(--success);margin-top:8px;">' + tr('Hours and leave for this pay month have nothing missing.') + '</div>') + '</div>';
 }
 function sdLabourHtml(L){
-  var hasAny = L.hours > 0 || L.sales > 0;
+  var hasAny = L.hours > 0 || (!L.hr && L.sales > 0);
   var head = L.owner ? (L.paySet ? '<div class="sd-big num">' + (L.pct != null ? L.pct + '%' : tr('No sales yet')) + '</div><div class="sd-sub">' + tr('of sales went to wages in the last 7 days') + ': ' + fmtMoney(L.wage) + ' ' + tr('wages against') + ' ' + fmtMoney(L.sales) + ' ' + tr('sales. Basic pay only, before commission, allowances and tips.') + '</div>'
       : '<div class="sd-sub">' + tr('Set pay rates in Payroll to see wage cost against sales.') + '</div>') : '';
-  var tbl = hasAny ? '<div style="overflow-x:auto;margin-top:8px;"><table class="sd-tbl"><tr><th>' + tr('Day') + '</th><th>' + tr('Staff') + '</th><th>' + tr('Hours') + '</th>' + (L.owner && L.paySet ? '<th>' + tr('Wages') + '</th>' : '') + '<th>' + tr('Sales') + '</th><th>' + tr('Sales per hour') + '</th></tr>' +
-      L.rows.map(function(r){ var mark = L.slow && L.slow.day === r.day; return '<tr' + (mark ? ' style="color:#c47f00;"' : '') + '><td>' + esc(new Date(r.day + 'T12:00:00').toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric' })) + '</td><td>' + r.staff + '</td><td>' + r.hours + '</td>' + (L.owner && L.paySet ? '<td>' + fmtMoney(r.wage) + '</td>' : '') + '<td>' + fmtMoney(r.sales) + '</td><td>' + (r.perHour != null ? fmtMoney(r.perHour) : '') + '</td></tr>'; }).join('') + '</table></div>' +
+  var tbl = hasAny ? '<div style="overflow-x:auto;margin-top:8px;"><table class="sd-tbl"><tr><th>' + tr('Day') + '</th><th>' + tr('Staff') + '</th><th>' + tr('Hours') + '</th>' + (L.owner && L.paySet ? '<th>' + tr('Wages') + '</th>' : '') + (L.hr ? '' : '<th>' + tr('Sales') + '</th><th>' + tr('Sales per hour') + '</th>') + '</tr>' +
+      L.rows.map(function(r){ var mark = L.slow && L.slow.day === r.day; return '<tr' + (mark ? ' style="color:#c47f00;"' : '') + '><td>' + esc(new Date(r.day + 'T12:00:00').toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric' })) + '</td><td>' + r.staff + '</td><td>' + r.hours + '</td>' + (L.owner && L.paySet ? '<td>' + fmtMoney(r.wage) + '</td>' : '') + (L.hr ? '' : '<td>' + fmtMoney(r.sales) + '</td><td>' + (r.perHour != null ? fmtMoney(r.perHour) : '') + '</td>') + '</tr>'; }).join('') + '</table></div>' +
       (L.slow ? '<div class="sd-sub" style="color:#c47f00;">' + esc(tr('Lowest sales for each staff hour') + ': ' + new Date(L.slow.day + 'T12:00:00').toLocaleDateString(uiLocale(), { weekday:'long' }) + ', ' + fmtMoney(L.slow.perHour) + ' ' + tr('an hour') + '. ' + tr('That shift may have had more people than it needed.')) + '</div>' : '')
-    : '<div class="sd-sub">' + tr('No clock ins or sales in the last 7 days yet.') + '</div>';
-  return '<div class="section-title">' + tr(L.owner ? 'Labour cost and sales' : 'Staff hours and sales') + '</div><div class="tillcard">' + head + tbl + '</div>';
+    : '<div class="sd-sub">' + tr(L.hr ? 'No clock ins in the last 7 days yet.' : 'No clock ins or sales in the last 7 days yet.') + '</div>';
+  return '<div class="section-title">' + tr(L.hr ? 'Staff hours' : L.owner ? 'Labour cost and sales' : 'Staff hours and sales') + '</div><div class="tillcard">' + head + tbl + '</div>';
 }
 /* the smart part of the HR dashboard, placed above Today */
 function sdHrDashHtml(){
@@ -229,7 +230,7 @@ function sdHrStyle(){
 function sdHrNice(mx){ if(!(mx > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log(mx) / Math.LN10)), f = mx / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
 /* two lines (sales and labour cost) with a soft fill, for 7, 30, 90 days or the last 12 months */
 function sdHrChartHtml(n){
-  var L = sdLabour(n), rows = L.rows, showW = !!(L.owner && L.paySet), pts = rows;
+  var L = sdLabour(n), rows = L.hr ? L.rows.map(function(r){ return { day:r.day, sales:r.hours, wage:0 }; }) : L.rows, showW = !!(L.owner && L.paySet), pts = rows;
   if(n > 100){
     var by = {}, ord = [];
     rows.forEach(function(r){ var k = r.day.slice(0, 7); if(!by[k]){ by[k] = { day:k + '-15', sales:0, wage:0 }; ord.push(k); } by[k].sales += r.sales; by[k].wage += r.wage; });
@@ -238,10 +239,10 @@ function sdHrChartHtml(n){
   var W = 600, H = 230, pl = 46, pr = 14, pt = 30, pb = 30, iw = W - pl - pr, ih = H - pt - pb, k = Math.max(1, pts.length - 1);
   var mx = sdHrNice(Math.max.apply(null, pts.map(function(r){ return Math.max(r.sales, showW ? r.wage : 0); }).concat([0])));
   var X = function(i){ return pl + (pts.length > 1 ? iw * i / k : iw / 2); }, Y = function(v){ return pt + ih - ih * v / mx; };
-  var s = '<svg class="cv" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Labour cost and sales')) + '">';
+  var s = '<svg class="cv" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr(L.hr ? 'Staff hours' : 'Labour cost and sales')) + '">';
   for(var g = 0; g <= 3; g++){
     var v = mx * g / 3, y = Y(v);
-    s += '<line x1="' + pl + '" y1="' + y + '" x2="' + (W - pr) + '" y2="' + y + '" stroke="rgba(150,255,214,.22)" stroke-width="1"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="12" fill="#EAFBF3">N$' + (v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : Math.round(v)) + '</text>';
+    s += '<line x1="' + pl + '" y1="' + y + '" x2="' + (W - pr) + '" y2="' + y + '" stroke="rgba(150,255,214,.22)" stroke-width="1"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="12" fill="#EAFBF3">' + (L.hr ? (Math.round(v * 10) / 10) + 'h' : 'N$' + (v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : Math.round(v))) + '</text>';
   }
   var line = function(key, col, area){
     var d = pts.map(function(r, i){ return (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(r[key]).toFixed(1); }).join(' ');
@@ -256,11 +257,11 @@ function sdHrChartHtml(n){
   pts.forEach(function(r, i){ if(i % step && i !== pts.length - 1) return; var d = new Date(r.day + 'T12:00:00'), lb = n > 100 ? d.toLocaleDateString(uiLocale(), { month:'short' }) : n > 10 ? d.toLocaleDateString(uiLocale(), { day:'numeric', month:'short' }) : d.toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric' });
     s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="12" fill="#EAFBF3">' + esc(lb) + '</text>'; });
   var bi = 0; pts.forEach(function(r, i){ if(r.sales > pts[bi].sales) bi = i; });
-  if(pts[bi] && pts[bi].sales > 0){ var bx = Math.min(W - 70, Math.max(pl + 50, X(bi))), by2 = Math.max(14, Y(pts[bi].sales) - 22), tx = fmtMoney(pts[bi].sales);
+  if(pts[bi] && pts[bi].sales > 0){ var bx = Math.min(W - 70, Math.max(pl + 50, X(bi))), by2 = Math.max(14, Y(pts[bi].sales) - 22), tx = L.hr ? (Math.round(pts[bi].sales * 10) / 10) + 'h' : fmtMoney(pts[bi].sales);
     s += '<rect x="' + (bx - 52) + '" y="' + (by2 - 14) + '" width="104" height="22" rx="11" fill="rgba(40,26,0,.85)" stroke="#F2C25A"/><text x="' + bx + '" y="' + (by2 + 1) + '" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FFD36A">' + esc(tx) + '</text>'; }
   s += '</svg>';
-  var any = L.hours > 0 || L.sales > 0;
-  return s + (any ? '' : '<div class="none">' + esc(tr('No clock ins or sales in the last 7 days yet.')) + '</div>') + (L.owner && !L.paySet ? '<div class="none">' + esc(tr('Set pay rates in Payroll to see wage cost against sales.')) + '</div>' : '');
+  var any = L.hours > 0 || (!L.hr && L.sales > 0);
+  return s + (any ? '' : '<div class="none">' + esc(tr(L.hr ? 'No clock ins in the last 7 days yet.' : 'No clock ins or sales in the last 7 days yet.')) + '</div>') + (L.owner && !L.paySet ? '<div class="none">' + esc(tr('Set pay rates in Payroll to see wage cost against sales.')) + '</div>' : '');
 }
 function sdHrNewHtml(ctx){
   sdHrStyle();
@@ -286,9 +287,9 @@ function sdHrNewHtml(ctx){
     (P.warn.length ? '<div style="margin-top:8px;">' + P.warn.map(function(x, i){ return '<div class="sd-it"><b class="d" style="background:' + SD_COL[x.level] + ';">' + SD_MARK[x.level] + '</b><div class="tx" style="max-width:none;">' + esc(x.text) + (x.sub ? '<small>' + esc(tr(x.sub)) + '</small>' : '') + '</div>' + (x.go ? '<button class="btn btn-ghost" type="button" data-sdpay="' + i + '">' + esc(tr(x.label)) + '</button>' : '') + '</div>'; }).join('') + '</div>' :
       '<div class="tx" style="color:#9FFFCB;">' + esc(tr('Hours and leave for this pay month have nothing missing.')) + '</div>') + '</div>';
   var Lb = sdLabour(7);
-  h += '<div class="hr-card hr-lc"><div class="hr-ch"><span class="ic">' + sdHrIc('bars') + '</span><b>' + esc(sdCap(tr(Lb.owner ? 'Labour cost and sales' : 'Staff hours and sales'))) + '</b><div class="tabs" id="hrTabs">' +
+  h += '<div class="hr-card hr-lc"><div class="hr-ch"><span class="ic">' + sdHrIc('bars') + '</span><b>' + esc(sdCap(tr(Lb.hr ? 'Staff hours' : Lb.owner ? 'Labour cost and sales' : 'Staff hours and sales'))) + '</b><div class="tabs" id="hrTabs">' +
     [['7', '7D'], ['30', '30D'], ['90', '90D'], ['365', '1Y']].map(function(t, i){ return '<button type="button" data-hrn="' + t[0] + '"' + (i === 0 ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div></div>' +
-    '<div class="lg"><span><i style="background:#3BF0A0;"></i>' + esc(tr('Sales')) + '</span>' + (Lb.owner && Lb.paySet ? '<span><i style="background:#F2A93B;"></i>' + esc(tr('Labour cost')) + '</span>' : '') + '</div>' +
+    '<div class="lg"><span><i style="background:#3BF0A0;"></i>' + esc(tr(Lb.hr ? 'Hours' : 'Sales')) + '</span>' + (Lb.owner && Lb.paySet ? '<span><i style="background:#F2A93B;"></i>' + esc(tr('Labour cost')) + '</span>' : '') + '</div>' +
     '<div id="hrChart">' + sdHrChartHtml(7) + '</div><details><summary>' + esc(tr('Show the daily table')) + '</summary>' + sdLabourHtml(Lb) + '</details></div></div>';
   /* coming up (left) and HR tools (right) */
   var icoFor = function(t){ return /pay day/i.test(t) ? 'card' : /new year|christmas|birthday/i.test(t) ? (/birthday|christmas/i.test(t) ? 'gift' : 'spark') : /family|leave|contract|probation|starts/i.test(t) ? 'people' : 'gift'; };
