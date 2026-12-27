@@ -3616,7 +3616,7 @@ async function crsDoc(orientation){
 }
 async function crsSlidesPdf(c, m){
   var doc = await crsDoc('l'); if(!doc) return null;
-  var pal = pdPal(getActiveTemplate()), W = 297, H = 210, shop = btShop();
+  var pal = pdPal(), W = 297, H = 210, shop = btShop();
   var slides = [{ t:m.title, pts:[c.title + ' (' + c.code + ')', m.mins + ' minutes'], cover:true }].concat(m.slides).concat([{ t:'Practical activity: ' + m.practical.title, pts:m.practical.tasks }]);
   slides.forEach(function(s, i){
     if(i) doc.addPage('a4', 'l');
@@ -3695,7 +3695,7 @@ async function crsCertPdf(uid, cid, kind){
   if(kind === 'completion' && !s.complete){ toast(tr('Finish the course first')); return null; }
   if(kind === 'attendance' && !s.allRead){ toast(tr('Finish all the reading and practicals first')); return null; }
   var rec = crsIssue(uid, cid, kind), doc = await crsDoc('l'); if(!doc) return null;
-  var pal = pdPal(getActiveTemplate()), W = 297, H = 210, shop = btShop(), owner = crsOwnerName(), g = s.overall != null ? crsGrade(s.overall) : null;
+  var pal = pdPal(), W = 297, H = 210, shop = btShop(), owner = crsOwnerName(), g = s.overall != null ? crsGrade(s.overall) : null;
   doc.setFillColor(255, 253, 247); doc.rect(0, 0, W, H, 'F');
   pdSet(doc, 'd', pal.gold); doc.setLineWidth(1.6); doc.rect(8, 8, W - 16, H - 16); pdSet(doc, 'd', pal.mid); doc.setLineWidth(0.35); doc.rect(11.5, 11.5, W - 23, H - 23);
   [[11.5, 11.5], [W - 11.5, 11.5], [11.5, H - 11.5], [W - 11.5, H - 11.5]].forEach(function(p){ pdSet(doc, 'f', pal.gold); doc.circle(p[0], p[1], 2.2, 'F'); });
@@ -3799,7 +3799,7 @@ async function statementPdf(c, S){
   var ok = await ensureJsPDF(); if(!ok){ toast('Couldn’t load the PDF engine, check your connection and try again'); return null; }
   var C = getJsPDF(); if(!C) return null;
   var doc = newPdfDoc(C, { unit:'mm', format:'a4' });
-  var head = drawDocHeader(doc), pal = head.pal, m = head.margin, w = head.contentW, y = head.y;
+  var head = drawDocHeader(doc, { kind:'statement' }), pal = head.pal, m = head.margin, w = head.contentW, y = head.y;
   y = pdTitle(doc, pal, m, y, 'Statement of account');
   y += pdStrip(doc, pal, m, y, w, 'Account', [['Customer', c.name], ['Phone', c.phone || ''], ['Period', (S.fromKey ? fmtDayKey(S.fromKey) : 'Start') + ' to ' + fmtDayKey(S.toKey)], ['Printed', fmtDayKey(todayKey())]]) + 7;
   var rows = [[ '', 'Opening balance', '', '', fmtMoney(S.opening) ]].concat(S.lines.map(function(l){
@@ -4648,7 +4648,7 @@ async function btQuotePdf(q){
   var ready = await ensureJsPDF();
   if(!ready){ toast(tr('Couldn’t load the PDF engine, check your connection and try again')); return null; }
   var C = getJsPDF(), doc = newPdfDoc(C, { unit:'mm', format:'a4' });
-  var h = drawDocHeader(doc), pal = h.pal, t = h.t, m = h.margin, W = h.contentW, y = h.y, S = State.settings;
+  var h = drawDocHeader(doc, { kind:'quote' }), pal = h.pal, t = h.t, m = h.margin, W = h.contentW, y = h.y, S = State.settings;
   var items = q.items || [];
   var subtotal = items.reduce(function(s, i){ return s + (Number(i.qty)||0)*(Number(i.unitPrice)||0); }, 0);
   var total = q.total != null ? q.total : subtotal;
@@ -11224,21 +11224,8 @@ var DOC_TEMPLATES = {
     totalLabel:'TOTAL DUE', defaultNote:'Thank you for choosing us. Kindly settle this invoice by the due date shown above.' }
 };
 
-function getActiveTemplate(){
-  var key = State.settings.invoiceTemplate || 'classic';
-  if(key === 'custom'){
-    var c = State.settings.customTemplate || {};
-    return {
-      key:'custom', name: c.name || 'Custom',
-      primary: hexToRgb(c.primaryHex||'#16463B'),
-      accent: hexToRgb(c.accentHex||'#D98E2B'),
-      muted:[115,120,118], dark:[27,30,29],
-      totalLabel:'TOTAL DUE',
-      defaultNote: c.note || 'Thank you for your business. Payment is due within the terms agreed above.'
-    };
-  }
-  return DOC_TEMPLATES[key] || DOC_TEMPLATES.classic;
-}
+/* the design in use for a kind of document (invoice, quote, receipt, statement); without a kind, the main one. See tools/doc_design.js */
+function getActiveTemplate(kind){ return dsgActive(kind); }
 
 /* ============================== PESA DOCUMENT DESIGN (PDF) ==============================
    One look for every A4 document: emerald header band with a gold swoosh, the Pesa lockup on the left and the
@@ -11246,7 +11233,8 @@ function getActiveTemplate(){
    footer with the business contact and page numbers on every page. Colours follow the chosen document template. */
 function pdMix(a, b, k){ return [Math.round(a[0] + (b[0]-a[0])*k), Math.round(a[1] + (b[1]-a[1])*k), Math.round(a[2] + (b[2]-a[2])*k)]; }
 function pdPal(t){
-  /* one clean document style for every PDF: charcoal, white and light grey, no Pesa mark */
+  /* the clean style every shop starts with: charcoal, white and light grey, no Pesa mark. A chosen design brings its own colours */
+  if(t && t.look) return dsgPal(t);
   var D = [51,51,51], W = [255,255,255];
   return { deep:D, mid:D, light:D, gold:[120,120,120], gold2:[200,200,200], mint:[246,246,246], border:[214,214,214], line:[170,170,170], text:[34,34,34], muted:[100,100,100], teal:D };
 }
@@ -11333,6 +11321,7 @@ function pdOwnFooter(doc, pal, pg, total){ return pdFooterRaw(doc, pal, pg, tota
 function pdBandClean(doc, st, H, compact){
   var S = State.settings, pal = st.pal, x = 14, name = S.shopName || '';
   try{ if(!compact && lhImage() && lhDraw(doc)) return; }catch(e){}
+  if(dsgBand(doc, st, compact)) return;
   if(compact){
     doc.setFont('helvetica','bold'); doc.setFontSize(9); pdSet(doc, 't', pal.muted);
     doc.text(doc.splitTextToSize(name, 120)[0] || '', x, 12);
@@ -11369,8 +11358,9 @@ function pdTitle(doc, pal, x, y, title){
   /* large plain title at the top right, like a finished tax invoice */
   var first = pdPage(doc) === 1, off = first && lhImage() ? 20 : 0, ty = first ? 22 + off + (off ? lhExtra() : 0) : y + 5;
   doc.setFont('helvetica','normal'); doc.setFontSize(first ? 24 : 15); pdSet(doc, 't', pal.text);
+  dsgTitle(doc, pal, title);
   doc.text(String(title), 196, ty, { align:'right' });
-  doc.__titleY = ty;   /* status pills sit just under the title, clear of the details card below */
+  doc.__titleY = ty + (first && doc.__dsgDown || 0);   /* status pills sit just under the title, clear of the details card below */
   return first ? Math.max(y, 40) + off : y + 11;
 }
 function pdCard(doc, pal, x, y, w, h, heading){
@@ -11435,6 +11425,7 @@ function pdTotalRows(doc, pal, x, y, w, rows){
 }
 function pdTotalBar(doc, pal, x, y, w, label, value, h){
   h = h || 10;
+  if(dsgTotal(doc, pal, x, y, w, label, value, h)) return h;
   pdSet(doc, 'f', [244,244,244]); doc.rect(x, y, w, h, 'F');
   doc.setFont('helvetica','bold'); doc.setFontSize(8.6); pdSet(doc, 't', pal.text);
   doc.text(String(tr(label)), x + 4, y + h/2 + 1.4);
@@ -11485,9 +11476,9 @@ function drawLetterheadFooter(doc){
 /** Shared header for every A4 document. Safe to call again on a later page: that page is only drawn once.
  * Returns where the content starts (y), the template (t), its palette (pal) and the page limits. */
 function drawDocHeader(doc, opts){
-  var t = getActiveTemplate(), st = doc.__pd;
+  var plain = !!(opts && opts.plain), t = plain ? DOC_TEMPLATES.classic : getActiveTemplate(opts && opts.kind), st = doc.__pd;
   if(!st){
-    st = doc.__pd = { pal:pdPal(t), t:t, drawn:{}, footed:false, pesa:!!(opts && opts.plain) };
+    st = doc.__pd = { pal:pdPal(t), t:t, drawn:{}, footed:false, pesa:plain };
     var origAdd = doc.addPage.bind(doc);
     doc.addPage = function(){
       var r = origAdd.apply(doc, arguments);
@@ -11518,9 +11509,10 @@ function pdfTable(doc, opts){
   var x = opts.x, y = opts.y, W = opts.width, cols = opts.columns, rowH = opts.rowHeight || 6.2, hdrH = 7, LH = 3.5, limit = opts.limit || 265;
   var bold = opts.boldRows || [], stripe = pdMix(pal.mint, [255,255,255], 0.4);
   var _cap = doc.__cap; if(_cap){ try{ _cap.tables.push({ p:doc.internal.getCurrentPageInfo().pageNumber, y:y, cols:cols.map(function(c){ return { label:String(tr(c.label)), align:c.align || 'left', width:c.width }; }), rows:opts.rows.map(function(r){ return cols.map(function(c, i){ return String(r[i] == null ? '' : r[i]); }); }), bold:bold.slice() }); }catch(e){} _cap.intbl++; }
+  var look = doc.__pd && doc.__pd.t.look ? doc.__pd.t.table : 'grid';      // grid, stripe or line, from the chosen design
   function drawHeader(){
-    pdGrad(doc, x, y, W, hdrH, pal.mid, pal.light);
-    doc.setFont('helvetica','bold'); doc.setFontSize(6.4); doc.setTextColor(255,255,255); pdCS(doc, 0.3);
+    if(look === 'line'){ pdSet(doc, 'd', pal.mid); doc.setLineWidth(0.6); doc.line(x, y + hdrH, x + W, y + hdrH); } else pdGrad(doc, x, y, W, hdrH, pal.mid, pal.light);
+    doc.setFont('helvetica','bold'); doc.setFontSize(6.4); if(look === 'line') pdSet(doc, 't', pal.mid); else doc.setTextColor(255,255,255); pdCS(doc, 0.3);
     var cx = x;
     cols.forEach(function(col){
       var s = String(tr(col.label)).toUpperCase(), r = col.align === 'right';
@@ -11544,12 +11536,12 @@ function pdfTable(doc, opts){
       doc.addPage(); y = pdTop(doc, 16); drawHeader();
       doc.setFont('helvetica', isBold ? 'bold' : 'normal'); doc.setFontSize(7.4);
     }
-    if(ri % 2 === 1){ pdSet(doc, 'f', stripe); doc.rect(x, y, W, rh, 'F'); }
+    if(ri % 2 === 1 && look !== 'line'){ pdSet(doc, 'f', look === 'stripe' ? pal.mint : stripe); doc.rect(x, y, W, rh, 'F'); }
     pdSet(doc, 'd', pal.border); doc.setLineWidth(0.15);
-    doc.line(x, y + rh, x + W, y + rh); doc.line(x, y, x, y + rh); doc.line(x + W, y, x + W, y + rh);
+    doc.line(x, y + rh, x + W, y + rh); if(look === 'grid'){ doc.line(x, y, x, y + rh); doc.line(x + W, y, x + W, y + rh); }
     var cx = x, base = y + (rh - lines*LH)/2 + 2.7;
     cols.forEach(function(col, ci){
-      if(ci > 0) doc.line(cx, y, cx, y + rh);
+      if(ci > 0 && look === 'grid') doc.line(cx, y, cx, y + rh);
       var r = col.align === 'right';
       pdSet(doc, 't', pal.text);
       doc.setFont('helvetica', isBold ? 'bold' : 'normal'); doc.setFontSize(7.4);
@@ -12013,10 +12005,10 @@ function xpLoadFace(name){
 function xpLoadImg(src){
   return new Promise(function(res){ var im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ res(null); }; im.src = src; });
 }
-async function xpPicture(d, type){
+async function xpPicture(d, type, opt){
   try{ drawLetterheadFooter(d); }catch(e){}
   var cap = d.__cap, n = d.getNumberOfPages(), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight(), gap = n > 1 ? 3 : 0;
-  var k = 6; while(k > 2 && k * (n*H + (n-1)*gap) > 14000) k -= 0.5;
+  var k = (opt && opt.k) || 6; while(k > 2 && k * (n*H + (n-1)*gap) > 14000) k -= 0.5;
   var names = {}, imgs = {};
   cap.ops.forEach(function(o){ if(o.k === 'text') names[o.fn] = 1; if(o.k === 'addImage' && typeof o.a[0] === 'string') imgs[o.a[0]] = 1; });
   await Promise.all(Object.keys(names).map(xpLoadFace));
@@ -12068,6 +12060,7 @@ async function xpPicture(d, type){
     });
     ctx.restore();
   }
+  if(opt && opt.canvas) return cv;
   return new Promise(function(res){ cv.toBlob(function(b){ res(b); }, type === 'jpg' ? 'image/jpeg' : 'image/png', 0.92); });
 }
 
@@ -13480,7 +13473,7 @@ function buildInvoicePdf(draft){
   var jsPDFCtor = getJsPDF();
   if(!jsPDFCtor) return null;
   var doc = newPdfDoc(jsPDFCtor, { unit:'mm', format:'a4' }); doc.__draft = draft;
-  var head = drawDocHeader(doc), pal = head.pal, t = head.t, m = head.margin, W = head.contentW, y = head.y;
+  var head = drawDocHeader(doc, { kind:'invoice' }), pal = head.pal, t = head.t, m = head.margin, W = head.contentW, y = head.y;
   var S = State.settings, items = draft.items || [], sellerTin = String((S.fiscal && S.fiscal.tin) || '').trim();
   var subtotal = items.reduce(function(s, it){ return s + (Number(it.qty)||0)*(Number(it.unitPrice)||0); }, 0);
   var pr = payRows(draft, subtotal);
@@ -13557,7 +13550,7 @@ function buildInvoicePdf(draft){
 function buildReceiptPdf(draft){
   var jsPDFCtor = getJsPDF();
   if(!jsPDFCtor) return null;
-  var t = getActiveTemplate();
+  var t = getActiveTemplate('receipt');
   var primary=t.primary, accent=t.accent, muted=t.muted, dark=t.dark;
   var pageW = 72, margin = 4, contentW = pageW - margin*2;
   var items = draft.items || [];
@@ -16227,7 +16220,7 @@ function settingsMoreHtml(){
 }
 function wireSettingsMore(ov){
   ov.querySelectorAll('[data-more]').forEach(function(b){
-    b.addEventListener('click', function(){ var k = b.getAttribute('data-more'); closeModal(); setTimeout(function(){ if(k === 'addemp') openStaffSheet(null); else handleDrawerAction(k); }, 60); });
+    b.addEventListener('click', function(){ var k = b.getAttribute('data-more'); closeModal(); setTimeout(function(){ if(k === 'addemp') openStaffSheet(null); else if(k === 'design') openDocDesign(); else handleDrawerAction(k); }, 60); });
   });
 }
 function settingsTopRowsHtml(){
@@ -16236,6 +16229,7 @@ function settingsTopRowsHtml(){
   }
   var r = '';
   if(isManagerOrOwner()) r += row('addemp','Add employees','Invite staff or set their PIN','team');
+  if(isManagerOrOwner()) r += row('design','Design my documents','Invoices, quotes, receipts and statements','invoices');
   if(isOwner()) r += row('pay','Pay for Pesa','Plans, prices and how to pay','pay');
   if(isManagerOrOwner()) r += row('pesaad','Pesa Ad','Watch the promo video and share it','about');
   return r ? '<div class="rowlist st-top" style="margin-bottom:20px;">'+r+'</div>' : '';
@@ -16246,13 +16240,11 @@ function reopenSettingsSheet(){
   if(had){
     top = sh.scrollTop;
     sh.querySelectorAll('input[id],select[id],textarea[id]').forEach(function(e){ if(e.type === 'file' || /^(stLogoAuto|stOwnBrand|stBkOpen|stTillConn|shLink)$/.test(e.id)) return; keep.push([e.id, e.type === 'checkbox' ? e.checked : e.value, e.type === 'checkbox']); });
-    var tp = sh.querySelector('input[name="stTplRadio"]:checked'); if(tp) keep.push(['tpl', tp.value]);
     sh.querySelectorAll('.st-grp').forEach(function(g, i){ if(g.open) open.push(i); });
   }
   closeModal(); openSettingsSheet();
   sh = document.querySelector('#modalRoot .sheet'); if(!had || !sh) return;
   keep.forEach(function(k){
-    if(k[0] === 'tpl'){ var sw = sh.querySelector('.tpl-swatch[data-tpl="' + k[1] + '"]'); if(sw) sw.click(); return; }
     var e = sh.querySelector('#' + k[0]); if(!e) return; if(k[2]) e.checked = k[1]; else e.value = k[1];
   });
   var f = sh.querySelector('#stFont'); if(f) f.dispatchEvent(new Event('change'));
@@ -16294,8 +16286,9 @@ function openSettingsSheet(){
     '</select></div>' +
     '<div class="banner">'+ICONS.warn+'<span>Languages marked “partly translated” or “not yet translated” show their remaining screens in English until a native speaker reviews them, this matters most for money and invoice wording, so please double-check before relying on them with customers.</span></div>' +
 '', false) +
-    stGrp('Invoices and documents','Business details, logo, font and template',
+    stGrp('Invoices and documents','Design, logo, letterhead and business details',
 ''+
+    '<button class="btn btn-accent btn-block" id="stDesign" type="button" style="min-height:54px;margin-bottom:6px;">'+tr('Design my documents')+'</button><div style="font-size:13px;margin:0 2px 14px;">'+tr('See your own invoice change while you choose. In use now')+': <b>'+esc(DOC_TEMPLATES[dsgNow().id] ? tr(dsgNow().name) : dsgNow().name)+'</b></div>' +
     '<div class="section-title">'+tr('Invoice branding')+'</div>' +
     '<div class="field"><label>'+tr('Business details (shown on invoices)')+'</label><textarea id="stContact" rows="3" placeholder="Address, phone, email, VAT/registration number…">'+esc(s.businessContact||'')+'</textarea></div>' +
     '<div class="field">' +
@@ -16322,37 +16315,6 @@ function openSettingsSheet(){
       Object.keys(FONT_SETS).map(function(k){ return '<option value="'+k+'" '+(currentFontKey()===k?'selected':'')+'>'+esc(FONT_SETS[k].label)+'</option>'; }).join('') +
     '</select></div>' +
     '<div class="banner" style="display:block;"><div id="stFontHead" style="font-family:var(--font-head);font-size:20px;font-weight:700;">Invoice INV-0001</div><div style="margin-top:4px;">Your Mula, Your Pride. N$1,250.00 · 12 items · Windhoek, Namibia</div></div>' +
-    '<div class="section-title">'+tr('Document template')+'</div>' +
-    '<div id="tplGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-      Object.keys(DOC_TEMPLATES).map(function(k){
-        var tpl = DOC_TEMPLATES[k];
-        var active = (s.invoiceTemplate||'classic') === k;
-        var pr = 'rgb('+tpl.primary.join(',')+')', ac = 'rgb('+tpl.accent.join(',')+')';
-        return '<label class="tpl-swatch" data-tpl="'+k+'" style="cursor:pointer;border:2px solid '+(active?'var(--primary)':'var(--border)')+';border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--surface-2);">' +
-          '<input type="radio" name="stTplRadio" value="'+k+'" style="display:none;" '+(active?'checked':'')+'>' +
-          '<div style="display:flex;gap:4px;"><div style="width:22px;height:14px;border-radius:3px;background:'+pr+';"></div><div style="width:22px;height:14px;border-radius:3px;background:'+ac+';"></div></div>' +
-          '<div style="font-size:13px;font-weight:600;color:var(--text);">'+esc(tpl.name)+'</div>' +
-        '</label>';
-      }).join('') +
-      (function(){
-        var active = (s.invoiceTemplate||'classic') === 'custom';
-        var c = s.customTemplate || {};
-        return '<label class="tpl-swatch" data-tpl="custom" style="cursor:pointer;border:2px solid '+(active?'var(--primary)':'var(--border)')+';border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--surface-2);">' +
-          '<input type="radio" name="stTplRadio" value="custom" style="display:none;" '+(active?'checked':'')+'>' +
-          '<div style="display:flex;gap:4px;"><div style="width:22px;height:14px;border-radius:3px;background:'+(c.primaryHex||'#16463B')+';"></div><div style="width:22px;height:14px;border-radius:3px;background:'+(c.accentHex||'#D98E2B')+';"></div></div>' +
-          '<div style="font-size:13px;font-weight:600;color:var(--text);">'+esc(c.name||'Custom')+'</div>' +
-        '</label>';
-      })() +
-    '</div>' +
-    '<div id="tplCustomFields" style="display:'+((s.invoiceTemplate==='custom')?'block':'none')+';margin-top:10px;">' +
-      '<div class="field"><label>'+tr('Template name')+'</label><input id="stTplName" placeholder="My brand" value="'+esc((s.customTemplate&&s.customTemplate.name)||'')+'"></div>' +
-      '<div class="field-row">' +
-        '<div class="field"><label>'+tr('Primary colour')+'</label><input id="stTplPrimary" type="color" value="'+esc((s.customTemplate&&s.customTemplate.primaryHex)||'#16463B')+'" style="height:40px;padding:4px;"></div>' +
-        '<div class="field"><label>'+tr('Accent colour')+'</label><input id="stTplAccent" type="color" value="'+esc((s.customTemplate&&s.customTemplate.accentHex)||'#D98E2B')+'" style="height:40px;padding:4px;"></div>' +
-      '</div>' +
-      '<div class="field"><label>'+tr('Default note / wording')+'</label><textarea id="stTplNote" rows="2" placeholder="Thank you for your business…">'+esc((s.customTemplate&&s.customTemplate.note)||'')+'</textarea></div>' +
-    '</div>' +
-    '<button class="btn btn-ghost btn-block" id="stPreviewBtn" type="button" style="margin-top:10px;">Preview &amp; download sample invoice</button>' +
 '', false) +
     stGrp('Sales and hardware','Cash drawer and tax records',
 ''+
@@ -16401,50 +16363,7 @@ function openSettingsSheet(){
   var ov = openSheet(html); wireSettingsMore(ov);
   var _db = ov.querySelector('#stDelBiz'); if(_db) _db.addEventListener('click', function(){ closeModal(); openDeleteBusinessSheet(WS.id); });
 
-  function readCustomTemplate(){
-    return {
-      name: (ov.querySelector('#stTplName').value||'').trim() || 'Custom',
-      primaryHex: ov.querySelector('#stTplPrimary').value || '#16463B',
-      accentHex: ov.querySelector('#stTplAccent').value || '#D98E2B',
-      note: (ov.querySelector('#stTplNote').value||'').trim()
-    };
-  }
-  function selectedTemplateKey(){
-    var checked = ov.querySelector('input[name="stTplRadio"]:checked');
-    return checked ? checked.value : 'classic';
-  }
-  ov.querySelectorAll('.tpl-swatch').forEach(function(el){
-    el.addEventListener('click', function(){
-      ov.querySelectorAll('.tpl-swatch').forEach(function(x){ x.style.borderColor = 'var(--border)'; });
-      el.style.borderColor = 'var(--primary)';
-      el.querySelector('input[type=radio]').checked = true;
-      var customFields = ov.querySelector('#tplCustomFields');
-      customFields.style.display = (el.getAttribute('data-tpl')==='custom') ? 'block' : 'none';
-    });
-  });
-  ov.querySelector('#stPreviewBtn').addEventListener('click', function(){
-    var key = selectedTemplateKey();
-    var patch = { invoiceTemplate:key };
-    if(key==='custom') patch.customTemplate = readCustomTemplate();
-    var prevSettings = State.settings;
-    State.settings = Object.assign({}, State.settings, { businessSlogan: ov.querySelector('#stSlogan').value.trim() }, patch);
-    var sampleDoc = buildInvoicePdf({
-      number: 'SAMPLE',
-      dateStr: new Date().toISOString(),
-      dueDateStr: '',
-      billToName: 'Jane Customer',
-      billToContact: 'Windhoek, Namibia',
-      items: [
-        { desc:'2kg Maize meal', qty:2, unitPrice:35 },
-        { desc:'Cooking oil 750ml', qty:1, unitPrice:42.5 },
-        { desc:'Bread, white loaf', qty:3, unitPrice:18 }
-      ],
-      notes: ''
-    });
-    State.settings = prevSettings;
-    if(!sampleDoc){ toast('Couldn’t load the PDF engine, check your connection and try again'); return; }
-    saveGeneratedPdf(sampleDoc, 'pesa-sample-invoice.pdf').then(function(ok){ if(ok) toast('Sample invoice downloaded'); });
-  });
+  var dsgB = ov.querySelector('#stDesign'); if(dsgB) dsgB.addEventListener('click', function(){ closeModal(); setTimeout(openDocDesign, 60); });
   ov.querySelector('#stFont').addEventListener('change', function(){
     // preview at once; saved with "Save settings"
     var k = ov.querySelector('#stFont').value, f = FONT_SETS[k]; _fontTry = true;
@@ -16461,10 +16380,8 @@ function openSettingsSheet(){
     var low = parseInt(ov.querySelector('#stLow').value,10); low = isFinite(low) ? Math.max(0, low) : 5;   // 0 is a real choice: warn only when it is finished
     var contact = ov.querySelector('#stContact').value.trim();
     var slogan = ov.querySelector('#stSlogan').value.trim();
-    var tplKey = selectedTemplateKey();
     var lang = ov.querySelector('#stLang').value;
-    var patch = { shopName:name, lowStockDefault:low, businessContact:contact, businessSlogan:slogan, invoiceTemplate:tplKey, language:lang, drawerKick: ov.querySelector('#stDrawer').checked, docFont:ov.querySelector('#stFont').value };
-    if(tplKey==='custom') patch.customTemplate = readCustomTemplate();
+    var patch = { shopName:name, lowStockDefault:low, businessContact:contact, businessSlogan:slogan, language:lang, drawerKick: ov.querySelector('#stDrawer').checked, docFont:ov.querySelector('#stFont').value };
     State.settings = Object.assign({}, State.settings, patch);
     refs.settings.set(State.settings);
     closeModal();
@@ -16793,7 +16710,7 @@ function updateAiDock(){
    - Blaze, the welcome intro, the till lock, menus, pickers, charts, badges and warnings keep their own colours (CLASSIC_KEEP_SEL).
    It is all put back when switched off. */
 var CLASSIC_OLD = '007424790074631900df843500f0e6aa010009600189ce6101adaf5401f75b130252016802cdd4aa02cde06a02d1573402ee8b2e03604440041afc530424db0c0446aae80448de31046e14d0047d0d4b048cfc1604bfe1cf04d33b5d04f89b8805241a62052beb9e0553407e0569c3be056e01e605fe030705ff9c45060feb4e067b2f650696086a06bd81c106ca429f06cfb4f20703a2530740af000769385d08019ee0080a4f840810ed66081a9ad0082edaa8086d476b086e7dff087e991208ab2d2908b83bbd08cd1cdb08cd6a0808cde9dc091b2f3109b5ea510a1037d30a14e6ab0a504e740a7800fe0b0db0ab0b0e069f0b20b5ca0b5163570b98daa00bf4178d0bf53b1f0c39394d0c7b59450cadbd100cb59cf00cbd1f370ce3c6df0ced513e0d64a1120df741970e2085e00e6ac2ed0eb535e00f1bbaf90f681af60f9cd3ab0fbd23f00ffe11120ffe604d1043054e1063b8301063cd4d10640ddc1077e9df10780a701097ffbb10dfc7ae10f68faa1153342e115dbdb51183e68811a2f7b311c45d41121b8950126b4af5127ea27c12bd28a912d0d20312dd40fa130911781326a3f8136e88ee13d1516e140132451426ce2a142887ae1440c37714523956146fe6f414841f701494556914ec3250151c856e15211332157cbd3515a6c17815b611db15d84ad0163060a81640c69d169100d616911d4d16ce468c16f300fe171abc481740c830176f20641776f2c7177970151791a6dd179d316317e1972f18620f0018787bf21911f22e192dc6c0196aefc9196b802519bba5e419ca2fe91a908cf11ab9cec71acce2531add31ce1b842a751c0ebd2f1c3c11e31c5792eb1c5ce5031cde05651d1391e11db9778e1dd2312f1dd256911de489c81deae94f1df12f251e02cbc11e0751771e0836641e5f06021eee62b71f01c1621f03ac141f0b05bb1f0b65101f18fa491f3fcce11f8cb4241f8e84d81fb7c9ad1fc04df620078fa420163eff206bb54a2098915f20d57f2120f524d52103bdef211be95e212175d6213c19c2215024ac21bb105321de97c9221ceef122408d04224c04212250814f226f810b22f13fab236a8666236bfc0823ca314a23dde49624cb206d24d87b252513df7625187d8c25411b4f25488f4425505c67257638ba25ddd49b25fe037d2601cc67263ba517269917bd26a8025c2747e3f7274c7d50275566f727686038276f88ea27ec76992820c69f28298bef28660f9a28ae4370295b0a2429b00b6629f222452a107aa32a4b80212a4e47312b37a9102b45c1cc2b4ccc742b5fb7252b761cc02b9eafbe2ba1e8fc2bd88c712be04fa02bfc1ebe2c4dac0f2c5c68ae2c82f0eb2c9c698e2cd548322cdc44ef2d0d03592d3c49f62d9522122d9a8cfe2db466742deb41a02df3f5902eb6d08b2eb860682ee493e42ef3f7232f0c9f3d2f102ae52f6d59d72f8dd1a92f97df3b2fadf4f32fb023b73087c8ea30891a1c310b9d3b312da67b3161a1e331c8ffc331f2ec423202385e320b2335323773203262346432d1edf232dd7ddd32e0406e32fddedc333e3a9c336dba8c339a7e2833c0b76233e85f29340e4c9734135da9341f1229341f129034433700344f4f19348a1c78349eb75134ff28563540c2c3354aa0083550442835e6ab4d35eb156a35f3812835f5e32435febd54365af13836b79a3636ddf6c536e484a737172db53737bbf4374ced8a376e891737cbec4737d0e6f837e0484d37e6fe8737ff5557380086033816595e38239cd9386db4b138b040e038e51db538e821b43916b60439a7679339c8cd653a33e1c23a38cdb13a3d27153aa3df043aae66b23af721f93b1ea3003ba136983baab6a23bd2f1533bd98c303be381fe3c02ba723c7bae913c9c51fc3cac5d4f3cb8595a3cbd7c363ce185063d0f6d393d5afc3d3d6367143d7377dc3d86ba7c3e30ca843e98a5b93ee9038a3efba0b63f1276b83f635c7b40192079401d510140283b9940cc829940da4ddb413e82124141e020417f1325418927b1419f95e641b04e1041bea93c41cb847441f43f30422d4294422e2f164236dbd04245482442b552bf42d7cc16433c5621435f29bd43a4485243b2747143b4fca143b970fa44042bbf44188af2441da903443293ae4457c971445f855b44b053c444b44d1644bd89284513e2c1453e8909456aaffa45a0b176462aed414644507c470dfa1d470f26fa4710679d47d4163947da9b5447f4abfe47f9f9e2480d164248356e70484fb343486602f9487b7d2148e7cea34902006b4905f68c492281d249239a9f4927c1714956f8d0495f332f4977b5b84999aed8499fd48049bbd48e49c8959d49e75a7b4a15e8b84a454cb24a52ce494a642f654a6968674a81b85d4a9c9bdf4a9d2ccf4aa72ffb4adb38fe4af614a24b0b43744b1c8f2c4b2357584b33d2f04b454e454bb27ae74bbd4c304bc9a4334bcda68a4c5ba18d4c6e46244c9054014cedaa794cf1d4434cf430da4cfd58c94d497ffa4d5a5c2c4d5b80d34d92f9ce4d979c7f4dd188f14ded62ce4e0ac9644e18646f4e2e85154e925dd34ebfde474ee14fca4f0d21474f6625644f6a6cd54f7557364f7d70f24f952cef4faf9c0c4fbec37e506d1e32509634e350d4acc050e3a7e450f6073c512e799c5149a2c95153ad985187c152518e8a115193692e52080aed52153a9c52469ced5262b9865294130c52a423ad52be7f2653047dee533b58e75355b49b5397816c539acdd053d3171b540e019f5462896754a52f5e5558d4e855c77dad55ca26cf55ff03d85623af165638f072566e1dc156826a0056b42c7e56d42dd656d73e7956db4be2579124065791e5e657ba621257d42f69582d51ea594cacfa597c52e0597ee905599e597159abd97d59ce490f59d9c49f5a23b5625a56d6a95af029745b0a4c5d5b4455795b7cf95c5bd2b8785c2f8aee5c2f9cc55c57ca7e5c6e2b475c849e505c8565f05cb71cf55cd4df1c5cfd25f15cfde97a5d1ca3d75d28edd05d684b555d9608c05da76dbe5daef3da5dbea09e5de0d5485e33b8ba5e4dee285ed322045ef582865f3ed96c5f664a035f7e57ec5fa9c2df5fdd03bc60339538608692cc6098864c61368c6e6156799861722bcf61a454cd61bc7d3961c266b261d3cd4e625ba1e262721e9162be856162fb9d6063d289416405cc0a640af4cc6423b05664407a026488ec9664cbcfd264e7452e650e1c62655462b0656551c6659d4335661be2ce66487750664893d966bdd83f66d72e3b66fd7877671a9961675844ab675a2fbe67613b0d6779af37678fe18667ab00c367ce500667ec3af6681d04886832f1f46838535d68b781f568eb606a68fa1c936933a97769343c686953c63369ccdf5b69de16076a4527806a56cf1f6a9cc4556ac28c4c6b2323e16b4f8a736b5323f36b6316066b68c9b46b69f40d6b74fbe36b92faf36ba637066bb765f36bdbf0cb6be2332c6c05e0386c1602096c2bfdf36c38fb596c3913146c3a2de66ce3acdc6d6708ed6d8fa4756da480306db77ae66ddd73156dec10de6dff85b56e5de7646e786da56e857d5a6e9752006eac6d746ece2c786f113bcb6f2981886f3d8a556f41d54c6f6654a56f66c5fc6f86e2ef6f87f09b6f8e5e37700ae7e070262040703247067064c9a470923c1a70992e4f70b618cb7139eeee71a93f5771e3e85471e7186571e8802d7269d92e72831f3f7297ab4b72ac39ec72ad9da472dc5e9873264610736cd7077377a62473b3ca1373bb4a77742b9a8b7491120e74cbaa6c74da35ec750a7d0d758c241275b7699375e3fabe75ea0643763afe7e775d781177656e1c77956c7c77e3a7dc787d7743788d19b078ab405278c1545c78c5756778f9db8379058c407914708a7914c82d7926f44c792f347b7955bb537972327d79853bbc79b758237a1c033b7a3952db7a6b41ad7a8d85337aa4e1da7aaf04c37ad65e407b37b3947b74eb4d7b88d57d7cac2f1c7cbe3f1a7d16f41e7d84cbad7dbb8f9b7ddce2717e05098a7e45c39f7e485a3f7e873bd37ea09a7b7eb8eee17ec0145f7ef82a177f09c94a7f27b45b7f6194e07fb3906e7ff77b53800cc49f80881ef080a1eada80afc4dc80cb9e6380df76d480f08e5c810c4e93814e9e8881568118816ecdff81c43bee81c7383981d5e72f820323ad82228bf9823e5ee9826daa3982f6ae0582fd06f08399a95083d38dd483fcf57a840c42ad840c6193843abe08844fd06e8496eff784c1a464852a557a856f22b0857fd09085b02a8885e25c1a86336d3d8640bf58865a8e8d86738e9786a8777a86c026b587000ba88730d58f876eb25a87c13de587c322a887e4fb26880bb7e1882124df88805ebd8887ea0288972c51889d4c8488ef095788f170ec89070125892ccc6789ddd8e589e26b7989f5cb4b8a03e9138a204d5e8a8b1bb98aa100d78b1f84858bcf7e448bdda1e58c176e458c5827c88c9be4af8cad12658d0707718d0d0b3c8d4856db8d745f7e8d7961648db0d2d88dc964328def11368e27acaf8e3174198e33511e8e6d89b88e98a3388efa54648efb9f558f71f30a8f8878da8fb67f7b8fc9f7338fcb6ea49036072d904a797d904f07c190584fba906db41a9098a65e909fb14890ab758b90ac1b1f90db2ae390fa924e917cab4b91c3b54d91deae3191f576d0923d8c7f923e93a59247e7909296d3609298a98492dfbd0d9303f73e9319451b933a80199341785e937addff938a3cff93c252ab93c3035293eb2455943f37cc94cd950894e0e69294f97f62956eed7b959d389a95b4fff795cd807595d8babe960bd5a397047a039708f61697092fba9733caa0973435ac973db82197603e9397adaeef981fa596982446e498b1e61498cc770498cd8f2e99440d599954ad6499949da8999f787b99a34b8399fea9bd9a90fbe69aa8917e9b084e789b2ca5779b33a2609b4a3c059b5545099b6e396e9b7f4dba9bb0ff0f9bd300959c0e392b9c4540109c91f0789cb3f8b29cf5b28d9cf8a6fd9d020aa59d039e229d2ff4649d327d929d3939579daf57c09e00cff99e33d5a59f43ebc79f4dc49c9f5374099f8f22be9ff7fa56a007ef17a0465f0aa097957da0b17b5aa0baa33ea0c5001fa0d1ade1a11bd35aa12bd4aba14bcd6ba1dcb579a1e6bfc0a27c8533a2b30a95a2f372faa3590576a3fc9e20a48f2f2ba49dde59a49f3282a4bf4d7ea4ed2f88a50055d5a54651f6a56a2479a59b4360a5eb4d7da6097401a6278e33a669fc37a7077cafa714c595a7234b14a758db3ca7a62872a7b9670aa80ac14da81841aca81b1415a82b8969a8b2a89fa8d92cf8a92ae80aa92d843ba936ee0aa951eed5a9b76411aa114b91aa25b618aa70dfacaa7b7a1dab4abeeaab53ed0bab8d88e5abb302a0abf126deac18e7beac8945cdacb272d7acbbdc91acd3cbf5ace4ef90acfff896ad2aa920ad834516ad8dd04ead9d22d0ae3faa1eaea5e61eaedc6d20af062d15afb3d601afb6877cb041faadb0727768b092ed4cb0acd0d7b0b72e5ab0ce9189b0f3f700b10838abb12a4e49b160dbf5b1610e5db1f158c6b2500977b29264b2b2b41b54b2db2b99b2eb9051b305bc45b30a2167b3738357b395fbabb3bdb11cb3dc03eeb45e4f3cb48f6935b4acaf0cb50c3790b53de4a6b53e1a5cb54102fbb601175ab606c506b62507b2b63cc6f6b67ca4afb6a28039b6b307c4b749c5e5b795ec0ab79e017cb7a5d4ebb7c67516b8109e05b82a2222b889dd18b89bdcdab8eecbd4b90461a9b91ca20bb974613fb98e7f6bb9bae3b9b9fc3af7ba0b36ddba0da4caba31ac9dba482367ba558bd5ba7438c3bac59d3cbb084869bb0c5e14bb66fa4abb7ba6b7bba59693bc340511bcb1012dbced746dbcefbf4bbd227badbd785ae7bd839ac3bd9ad3aebdacd0babdc6d752be3b2bc6be552c65be76cea6bed5250dbf49cfe7bf86b846c019073ac02258bdc0299492c08c1cebc0a06c19c0b1c09dc103bf94c17ecb26c1c70fddc2218baac283a2a2c2f56df7c2f962afc312d99ec3356d00c3692606c38759c9c39785f8c3be5c1bc3ebe410c3f07627c3f6e3bac3ffcb02c440159fc45a7c5ac46110f8c465150dc4ac1740c4c3993ac5a0c0a5c5b33abbc60087c3c654e8abc659df05c66a2ec3c66ecc3cc6723083c6a72e39c6a867a2c6a91d7ec6da1114c6de3285c6f645bac723e38cc73100aac734ff54c7bc54dfc7c3b0f8c7d53aadc8366a6ac85632d3c89ce27cc8a3281ec8ae7118c92d254cc9462cc5c95bc65ac96d6d90c993c56bc9970615ca1dda30ca90e293ca99901acab78257cae9c686caecf584cb04c918cb24cb5dcb76b590cc2d2d98cc324bbfcc7ec31ccca53da9ccff8ea0cd5c5ea3cd98af4ecdea1403cdefa8a4cdf3af80ce2d0a7cce4cff73ce7eb079ce81ebb3cec5aa4bcf003f69cf29299bcf76bbdccf8ea74ecf98ebf6cfaa1b54cfb35b31cfceea58d054f869d0c30a90d159517ad1981f01d245c80ed264bf5dd274f4cfd370448ed405c71ad455090bd45601a7d48bed25d4987777d4a4e5aed4aaffddd4d2c935d53eb16bd5a26f1bd5b1c398d60dcbc2d636baa5d6550c31d6a863add6a907ced6a92216d6ad4c61d6ad7ef1d6d26168d70054a8d783c2add7a27241d7bb9801d7ff1f6bd8335bdbd8a1489bd8c84e19d8d17531d8f12260d8fa7398d9015d23d94ff26fd97b9284d9f6ee13da23573fda43aaeada7f749ada800f53dab87f90db072e0ddb98337fdba72aabdba7d33cdbaa7975dc3db68fdcd4c4dcdce51e27dd4c85e9dd5d4de7dd6dcf56dd75ac01ddc61a03de104517de6987d8de885e38de9fcc46dea3207fdeb7aa1edece6c7ddecf5375ded17ea3df4472acdf8e41a2dfcd70a1e02e5ec4e0db59e4e0f130aee18d308ee19f8de9e1cf6232e1dff7d3e1e0f52be1e5e36ae21ed42fe232a5b4e23e0e45e298ecece2f37769e302f06ae36b8f7be36e3360e3a20570e3bfdc94e4422cd6e46be47de4820ba6e49d1dcee4a7fc00e5315827e588693de5a590dae5e5e9b6e6302fb3e6363c4ee650fd1fe661fe60e6a2f50ae6cb1e70e706452be7213bb8e742d28ee7a0ea0ce7c839ece7cc8a7fe804997ee832679ce871fe6ce8d7ea1ce914a3ffe933cc08e93cafdee968cb06e979ad9ae9ec12c4ea079a94ea0feb11ea1a0a51eaa1f5e8eaa338eaeac5ae82eb3b1405eb49a2eeeba97c53ebabcd93ec27cf57ec408e0bec47fceeeca6b889ecbc10baece6f3c0ed2225e1ed5c5741ed600e9bed6deb7ceda33da3edc200f0edd16246ee0d8a9bee419552ee456a71ee6e5835ee703968ee93449eeea50460eee8d2ccef22d14cef8878fbef962863f009de24f0411f86f097c54ff0a3425cf0c78370f0c87cc2f102f9bbf11264acf1445067f15380aff1720c58f172a7b2f1e1b8aef20bee4ef27de2aef2b42e73f2b55a6bf2b718e9f2f60c1bf3235978f3af73fcf3c2ca65f3c93df2f3eb0cc6f4034b02f41d2dd8f451e3c4f486ab7ff4a8fdb5f50c43eff5393440f556a4b5f5ae449df5bc4fe5f5e932dbf615ba69f619338ef6b0014cf6d00c1cf7aa6d69f7aa7582f7b899c1f8388909f8451e1df8605028f8afebe7f8bfca83f8c8205df8da3625f912ae2ff92dca0ff99ad0d4f9a08cb6f9a7f183f9d4d079fa0a9696fa0ee253fa96d72efb1a7dd9fb2f544afb4ede54fba21fd9fbae4e0ffc2bab56fc3bfed9fd50c17efd78766cfd8ae079fdc9b8eafdff203dfe01a319fe318854fe3be1a2fe99d21afeb98688fee2d2ecff0a2ef9ff236c5cff295857ff519234ff5f4734ff77687cff888cbcff943d6cffa69048ffb00e44ffbea9aeffe109f2ffe210fc';
-var CLASSIC_KEEP_SEL = /\.pesa-pride|\.xp-|\.fin-pride|\.mm-|\.fab\b|#fabbtn|\.ag-|\.ag\b|\.bz-|#bzdock|#awline|\.aw-|\.ai-dock|\.pi-|#pesabootmsg|\.bm-|pos-lock|pos-pw|psc-|pos-statcard|badge|chip|\.bad\b|\.low\b|danger|warn|alert|toast|#licgate|\.lic-|scrollbar|\.cartbar|\.selectbar|\.topbar|-bar\b|\.bar\b|fill|prog|ring|dot\b|track|meter|spark|chart|\.lc|\.pk-|\.df-|\.mv-|\.pa-|tooltip|::selection|#classiclook|\.hero-live|\.cs2-|\.pdg/;
+var CLASSIC_KEEP_SEL = /\.pesa-pride|\.xp-|\.fin-pride|\.mm-|\.fab\b|#fabbtn|\.ag-|\.ag\b|\.bz-|#bzdock|#awline|\.aw-|\.dsg-|\.ai-dock|\.pi-|#pesabootmsg|\.bm-|pos-lock|pos-pw|psc-|pos-statcard|badge|chip|\.bad\b|\.low\b|danger|warn|alert|toast|#licgate|\.lic-|scrollbar|\.cartbar|\.selectbar|\.topbar|-bar\b|\.bar\b|fill|prog|ring|dot\b|track|meter|spark|chart|\.lc|\.pk-|\.df-|\.mv-|\.pa-|tooltip|::selection|#classiclook|\.hero-live|\.cs2-|\.pdg/;
 var CLASSIC_BOX = /(\.sheet|\.overlay|#posroot|\.authscreen|\.drawer|-card|-back|-panel|-menu|-pop|popup|dropdown|-picker|-modal|-dialog)([.:\[][^\s>+~]*)?$/;
 var _clOld = null, _classicPaint = [], _classicObs = null, _clNoUndo = false;
 function pesaClassic(){ try{ return document.documentElement.classList.contains('pesa-classic'); }catch(e){ return false; } }
@@ -22594,7 +22511,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.581';
+var APP_VERSION = '2026.10.582';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22937,6 +22854,12 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.582', items:[
+    'Design my documents, in Settings: see your own invoice, quote, receipt or statement change while you choose. Tap a design, a colour, or tell Blaze what you want',
+    'Tell Blaze: get me a modern blue invoice design for a salon. He downloads the design that fits, installs it and puts it on. One tap puts the old one back',
+    '60 designs to download from Pesa, sorted by kind of business, a design from the colours of your logo, and a different design for quotes, receipts or statements when you want one',
+    'Fixed: Black & White, Slate, Warm and Custom made no difference on A4 documents. A chosen design now shows on the document. Classic looks the same as before'
+  ] },
   { v:'2026.10.581', items:[
     'Messages: 36 new Pesa GIFs. Open the smiley, choose GIF and tap one to send it'
   ] },
@@ -44335,6 +44258,278 @@ function awBoard(){
   document.addEventListener('visibilitychange', function(){ if(!document.hidden){ AW.due = 0; try{ awTick(); }catch(e){} } });
 })();
 /*AWLIVE:END*/
+/*DOCDESIGN:START (generated by tools/embed_block.py from tools/doc_design.js, edit that file instead)*/
+/* ---- Document designs: Pesa and Blaze download, install and use them (owner, 2026-12-27: "download and install invoice and different document
+ * templates themselves based on customers' wants and needs ... it must be extreme user friendly") ----
+ * A design is only data: two colours, where the colour goes, how the table and the total look, and a closing line. It is never code, every value is
+ * checked (dsgClean), and it changes the look only: amounts, tax rows and numbers are drawn by the same document builders as before.
+ * More designs are downloaded from Pesa's own address (doc_designs.json). A design in use is saved whole in the settings, so it works without internet
+ * and on every device of the business.
+ *   settings.docDesign    = { main:{...}, quote:{...}, receipt:{...}, statement:{...} }   main is for every document without its own
+ *   settings.docDesignOld = the choice before this one, for "Put the old one back"
+ *   settings.docDesigns   = installed designs
+ * Spec design_t. */
+var DSG_HEAD = ['plain', 'line', 'band', 'side', 'frame', 'ends', 'corner', 'block'], DSG_TABLE = ['grid', 'stripe', 'line'], DSG_TOTAL = ['soft', 'fill', 'line'], DSG_KINDS = ['invoice', 'quote', 'receipt', 'statement'];
+var DSG_KIND_NAME = { invoice:'Invoice', quote:'Quote', receipt:'Receipt', statement:'Statement' };
+var DSG_BUILT = [
+  { id:'classic', name:'Classic', main:'#333333', accent:'#C9962A', head:'plain', table:'grid', total:'soft', tags:['simple', 'plain', 'grey'], built:1 },
+  { id:'mono', name:'Black & White', main:'#232323', accent:'#5F5F5F', head:'plain', table:'line', total:'line', tags:['black', 'white', 'simple', 'ink', 'cheap', 'save', 'printing'], built:1 },
+  { id:'slate', name:'Slate', main:'#23364A', accent:'#4A6E8F', head:'band', table:'grid', total:'fill', tags:['blue', 'dark', 'professional', 'office'], built:1 },
+  { id:'warm', name:'Warm', main:'#5C2620', accent:'#C48440', head:'line', table:'stripe', total:'fill', tags:['brown', 'warm', 'restaurant', 'food'], built:1 }
+];
+var DSG_COLOURS = { blue:'#12507B', navy:'#1B2A49', green:'#1E5B3A', turquoise:'#137A7F', red:'#9B1C31', orange:'#B4482A', yellow:'#8A6100', gold:'#7A5A12', brown:'#5A3A29', pink:'#A63D68', purple:'#5B2A6E', black:'#2B2B2B', grey:'#4A5560' };
+var _dsgLib = null, _dsgLibAt = 0, _dsgTry = null, _dsg = null, _dsgTold = {};
+
+function dsgHex(v, d){ v = String(v || '').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : d; }
+function dsgOf(rgb){ return '#' + rgb.map(function(v){ return ('0' + Math.max(0, Math.min(255, Math.round(v))).toString(16)).slice(-2); }).join('').toUpperCase(); }
+function dsgLum(c){ var a = c.map(function(v){ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; }
+/* white words must stay readable on the main colour, also on a cheap printer: a light colour is made darker until they are */
+function dsgDark(hex){ var c = hexToRgb(hex), n = 0; while(1.05 / (dsgLum(c) + 0.05) < 4.6 && n++ < 40) c = c.map(function(v){ return v * 0.94; }); return dsgOf(c); }
+function dsgPick(v, list){ return list.indexOf(v) > -1 ? v : list[0]; }
+function dsgClean(o){
+  if(!o || typeof o !== 'object') return null;
+  var id = String(o.id || '').toLowerCase(); if(!/^[a-z0-9-]{2,40}$/.test(id)) return null;
+  return { id:id, name:String(o.name || '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 40) || 'My design', main:dsgDark(dsgHex(o.main, '#333333')), accent:dsgHex(o.accent, '#999999'), head:dsgPick(o.head, DSG_HEAD), table:dsgPick(o.table, DSG_TABLE), total:dsgPick(o.total, DSG_TOTAL),
+    tags:(Array.isArray(o.tags) ? o.tags : []).map(function(t){ return String(t).toLowerCase().replace(/[^a-z]/g, '').slice(0, 20); }).filter(Boolean).slice(0, 20), note:String(o.note || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').slice(0, 400) };
+}
+/* what the document builders read */
+function dsgTpl(d){
+  d = dsgClean(d) || DSG_BUILT[0];
+  var old = DOC_TEMPLATES[d.id], base = old || DOC_TEMPLATES.classic;
+  if(d.id === 'classic') return d.note ? Object.assign({}, base, { defaultNote:d.note }) : base;      // the look every shop has today
+  var p = hexToRgb(d.main);
+  return { key:d.id, name:d.name, primary:p, accent:hexToRgb(d.accent), muted:base.muted, dark:base.dark, totalLabel:base.totalLabel, defaultNote:d.note || base.defaultNote, look:d.head, table:d.table, total:d.total };
+}
+/* the choice made before there were designs (Settings, Document template) */
+function dsgLegacy(){
+  var S = State.settings || {}, k = S.invoiceTemplate || 'classic';
+  if(k === 'custom'){ var c = S.customTemplate || {}; return dsgClean({ id:'mine', name:c.name || 'My design', main:c.primaryHex || '#16463B', accent:c.accentHex || '#D98E2B', head:'line', table:'stripe', total:'fill', note:c.note || '' }); }
+  return DSG_BUILT.filter(function(d){ return d.id === k; })[0] || DSG_BUILT[0];
+}
+function dsgNow(kind){ var D = (State.settings || {}).docDesign || {}; return dsgClean((kind && D[kind]) || D.main) || dsgLegacy(); }
+function dsgActive(kind){ return dsgTpl(_dsgTry || dsgNow(kind)); }
+function dsgPal(t){
+  var p = t.primary, W = [255, 255, 255];
+  return { deep:p, mid:p, light:p, gold:t.accent, gold2:pdMix(t.accent, W, 0.4), mint:pdMix(p, W, 0.93), border:pdMix(p, W, 0.78), line:pdMix(p, W, 0.5), text:[34, 34, 34], muted:[95, 95, 95], teal:t.accent, own:true };
+}
+/* the coloured part of the page, drawn under the business name. A company's own letterhead always wins: then only the table and total take the colours */
+function dsgBand(doc, st, compact){
+  var t = st.t, look = t && t.look; if(!look || st.pesa) return false;
+  if(look === 'side'){ pdSet(doc, 'f', t.primary); doc.rect(0, 0, 5, 297, 'F'); pdSet(doc, 'f', t.accent); doc.rect(5, 0, 1, 297, 'F'); }
+  else if(look === 'frame'){ pdSet(doc, 'd', t.primary); doc.setLineWidth(0.5); doc.rect(5, 4, 200, 289, 'S'); pdSet(doc, 'd', t.accent); doc.setLineWidth(0.2); doc.rect(6.2, 5.2, 197.6, 286.6, 'S'); }
+  else if(look === 'line' || ((look === 'band' || look === 'block') && compact)){ pdSet(doc, 'f', t.primary); doc.rect(0, 0, 210, 3, 'F'); pdSet(doc, 'f', t.accent); doc.rect(0, 3, 210, 0.8, 'F'); }
+  else if(look === 'ends'){ [[0, 3.4], [293.6, 3.4]].forEach(function(b){ pdSet(doc, 'f', t.primary); doc.rect(0, b[0], 210, b[1], 'F'); }); pdSet(doc, 'f', t.accent); doc.rect(0, 3.4, 210, 0.8, 'F'); doc.rect(0, 292.8, 210, 0.8, 'F'); }
+  else if(look === 'corner'){ [[210, -1, 0, 1, 20, t.accent], [210, -1, 0, 1, 16, t.primary], [0, 1, 297, -1, 16, t.accent], [0, 1, 297, -1, 12, t.primary]].forEach(function(c){ pdSet(doc, 'f', c[5]); doc.lines([[c[1] * c[4], 0], [-c[1] * c[4], c[3] * c[4]]], c[0], c[2], [1, 1], 'F', true); }); }
+  else if(look === 'block' && !compact){ pdSet(doc, 'f', t.primary); doc.rect(130, 0, 80, 27, 'F'); pdSet(doc, 'f', t.accent); doc.rect(130, 27, 80, 1, 'F'); }
+  if(look !== 'band' || compact) return false;
+  var S = State.settings, x = 14, W = [255, 255, 255];
+  pdSet(doc, 'f', t.primary); doc.rect(0, 0, 210, 27, 'F'); pdSet(doc, 'f', t.accent); doc.rect(0, 27, 210, 1, 'F');
+  if(S.logoDataUrl){
+    var lg = S.logoImgMeta || {}, h = 16, w = 16; if(lg.w && lg.h){ w = h * lg.w / lg.h; if(w > 34){ w = 34; h = w * lg.h / lg.w; } }
+    pdSet(doc, 'f', W); doc.roundedRect(x, 4, w + 3, 19, 1.6, 1.6, 'F'); try{ doc.addImage(S.logoDataUrl, logoImgType(S.logoDataUrl), x + 1.5, 4 + (19 - h) / 2, w, h); }catch(e){}
+    x += w + 7;
+  }
+  var max = 98 - x, ls = pdLines(S.businessContact).slice(0, 4), y = ls.length > 3 ? 7.5 : ls.length ? 9 : 14.5;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); pdSet(doc, 't', W); doc.text(doc.splitTextToSize(S.shopName || '', max)[0] || '', x, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.6); ls.forEach(function(l, i){ doc.text(doc.splitTextToSize(l, max)[0], x, y + 4.6 + i * 3.7); });
+  return true;
+}
+/* the big title at the top right. In the band it is white, and a long one is made smaller so it never runs into the name */
+function dsgTitle(doc, pal, text){
+  var st = doc.__pd, t = st && !st.pesa && st.t, look = t && t.look; if(!look) return;
+  var first = pdPage(doc) === 1, band = (look === 'band' || look === 'block') && first && !lhImage(), room = look === 'block' ? 60 : 92;
+  pdSet(doc, 't', band ? [255, 255, 255] : t.primary);
+  if(band){ var s = 24; doc.setFontSize(s); while(s > 11 && doc.getTextWidth(String(text)) > room) doc.setFontSize(--s); doc.__dsgDown = 4; }
+}
+function dsgTotal(doc, pal, x, y, w, label, value, h){
+  var st = doc.__pd, t = st && !st.pesa && st.t; if(!t || !t.look || t.total === 'soft') return false;
+  if(t.total === 'fill'){ pdSet(doc, 'f', t.primary); doc.rect(x, y, w, h, 'F'); pdSet(doc, 't', [255, 255, 255]); }
+  else { pdSet(doc, 'd', t.primary); doc.setLineWidth(0.7); doc.line(x, y + 0.6, x + w, y + 0.6); doc.setLineWidth(0.25); doc.line(x, y + h - 0.6, x + w, y + h - 0.6); pdSet(doc, 't', t.primary); }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.6); doc.text(String(tr(label)), x + 4, y + h / 2 + 1.4); doc.setFontSize(10); doc.text(String(value), x + w - 3, y + h / 2 + 1.6, { align:'right' });
+  return true;
+}
+
+/* ---- download and install ---- */
+function dsgLoad(){
+  if(_dsgLib && Date.now() - _dsgLibAt < 3600000) return Promise.resolve(_dsgLib);
+  if(navigator.onLine === false) return Promise.resolve(_dsgLib || []);
+  var stop = null, ctl = typeof AbortController === 'function' ? new AbortController() : null; if(ctl) stop = setTimeout(function(){ ctl.abort(); }, 9000);
+  return fetch('doc_designs.json?t=' + Math.floor(Date.now() / 3600000), ctl ? { cache:'no-store', signal:ctl.signal } : { cache:'no-store' }).then(function(r){ return r.ok ? r.json() : Promise.reject(); }).then(function(j){
+    var had = {}; _dsgLib = (Array.isArray(j.designs) ? j.designs : []).slice(0, 200).map(dsgClean).filter(function(d){ if(!d || had[d.id] || d.id === 'mine' || DOC_TEMPLATES[d.id]) return false; had[d.id] = 1; return true; }); _dsgLibAt = Date.now(); return _dsgLib;
+  }).catch(function(){ return _dsgLib || []; }).then(function(l){ if(stop) clearTimeout(stop); return l; });
+}
+function dsgMine(){ return (Array.isArray((State.settings || {}).docDesigns) ? State.settings.docDesigns : []).map(dsgClean).filter(Boolean); }
+function dsgAll(){ var had = {}; return [dsgNow()].concat(DSG_BUILT, dsgMine(), _dsgLib || []).filter(function(d){ if(had[d.id]) return false; had[d.id] = 1; return true; }); }
+function dsgHave(id){ return !!DOC_TEMPLATES[id] || dsgMine().some(function(d){ return d.id === id; }); }
+/* scope 'all' puts it on every document, 'main' on every document that has no design of its own, a kind only on that one */
+function dsgUse(d, scope){
+  d = dsgClean(d); if(!d || !State.session || !isManagerOrOwner()) return false;
+  var S = State.settings, old = S.docDesign || { main:dsgLegacy() }, one = DSG_KINDS.indexOf(scope) > -1, now = one ? Object.assign({}, old) : scope === 'main' ? Object.assign({}, old, { main:d }) : { main:d }; if(one){ now[scope] = d; if(!now.main) now.main = dsgLegacy(); }
+  var list = dsgMine().filter(function(x){ return x.id !== d.id; }); if(!DOC_TEMPLATES[d.id]) list.unshift(d);
+  docBrandPatch({ docDesign:now, docDesignOld:old, docDesigns:list.slice(0, 40) });
+  try{ logAudit('update', 'settings', null, 'Document design: ' + d.name + (one ? ' for ' + DSG_KIND_NAME[scope] : '')); syncNowSafe(); }catch(e){}
+  return true;
+}
+function dsgBack(){ var S = State.settings; if(!S.docDesignOld) return false; docBrandPatch({ docDesign:S.docDesignOld, docDesignOld:S.docDesign || null }); try{ syncNowSafe(); }catch(e){} return true; }
+
+/* ---- what the person wants, in their own words ---- */
+var DSG_WORDS = { modern:'modern|moderne?|stylish|trendy|cool|fancy', simple:'simple|plain|basic|eenvoudige?|einfach|minimal(?:ist)?|clean|neat|netjies', bold:'bold|strong|bright|colou?rful|kleurvolle?|eye.?catching', elegant:'elegant|luxury|luxurious|classy|beautiful|pretty|nice|posh|expensive', formal:'formal|serious|official|professional|professionele?|corporate', ink:'(?:save|saves|saving|less|cheap|little)\\s*(?:on\\s+)?(?:ink|printing|toner)|ink|cheap', warm:'warm|friendly|cosy|cozy', light:'light|soft|gentle', dark:'dark' };
+var DSG_COL_RE = { blue:'blue|blou|blaue?', navy:'navy', green:'green|groen|gr[uü]n', turquoise:'turquoise|teal|cyan', red:'red|rooi|rot|maroon', orange:'orange|oranje', yellow:'yellow|geel|gelb', gold:'gold|golden|goue?', brown:'brown|bruin|braun', pink:'pink|pienk|rosa', purple:'purple|pers|violet|lila', black:'black|swart|schwarz', grey:'gr[ea]y|grys|grau' };
+var DSG_SHOP = 'restaurant|takeaway|bakery|cafe|coffee|bar|shebeen|food|kitchen|butchery|salon|hair|beauty|nails|spa|barber|boutique|fashion|tailor|flowers|wedding|events|garage|mechanic|workshop|construction|builder|plumber|electrician|welding|hardware|electronics|cellphone|computer|pharmacy|clinic|medical|dental|farm|agriculture|garden|nursery|grocery|supermarket|minimarket|lodge|guesthouse|safari|tourism|hotel|lawyer|accountant|consulting|insurance|property|office|school|creche|church|taxi|transport|courier|photo|studio|music|jewellery|furniture|carpenter|laundry|cleaning|liquor|gym|sport|tender|government';
+function dsgWish(q){
+  q = ' ' + String(q || '').toLowerCase() + ' '; var w = { cols:[], words:[], shop:[], hex:null, logo:/\b(?:my|our|the)\s+(?:own\s+)?(?:logo|brand|company|business|shop)(?:'?s)?\s+colou?rs?\b|\b(?:match|like)\w*\s+(?:my|our)\s+(?:logo|brand)\b|\blogo\s+colou?rs?\b/.test(q), kind:null }, h = q.match(/#[0-9a-f]{6}\b/);
+  if(h) w.hex = h[0].toUpperCase();
+  Object.keys(DSG_COL_RE).forEach(function(k){ if(new RegExp('[^a-z](?:dark|light)?\\s?(?:' + DSG_COL_RE[k] + ')(?:ish)?[^a-z]').test(q)) w.cols.push(k); });
+  Object.keys(DSG_WORDS).forEach(function(k){ if(new RegExp('[^a-z](?:' + DSG_WORDS[k] + ')(?:er)?[^a-z]').test(q)) w.words.push(k); });
+  (q.match(new RegExp('\\b(?:' + DSG_SHOP + ')s?\\b', 'g')) || []).forEach(function(x){ w.shop.push(new RegExp('^(?:' + DSG_SHOP + ')$').test(x) ? x : x.replace(/s$/, '')); });
+  var ks = []; if(/\b(?:quotes?|quotations?|kwotasies?|angebote?)\b/.test(q)) ks.push('quote'); if(/\b(?:receipts?|slips?|kwitansies?|quittung(?:en)?|bons?)\b/.test(q)) ks.push('receipt'); if(/\b(?:statements?|state?)\b/.test(q)) ks.push('statement'); if(/\b(?:invoices?|fakture|faktuur|rechnung(?:en)?|documents?|papers?|all|everything)\b/.test(q)) ks.push('main');
+  w.kind = ks.length === 1 && ks[0] !== 'main' ? ks[0] : null; w.keep = /\b(?:invoices?|fakture|faktuur|rechnung(?:en)?)\b/.test(q) && !/\b(?:documents?|papers?|all|everything)\b/.test(q); w.any = !!(w.cols.length || w.words.length || w.shop.length || w.hex || w.logo); return w;
+}
+/* the kind of business, read from its own name and first products, when the person named none */
+function dsgShopWords(){ var c = State.company || {}, s = [State.settings.shopName, c.companyName, c.tradingName].concat((State.products || []).slice(0, 40).map(function(p){ return p.category; })).join(' ').toLowerCase(), m = s.match(new RegExp('\\b(?:' + DSG_SHOP + ')\\b', 'g')) || []; return m.filter(function(x, i){ return m.indexOf(x) === i; }).slice(0, 4); }
+function dsgMatch(w, list, skip){
+  var shop = w.shop.length ? w.shop : dsgShopWords();
+  var l = list.filter(function(d){ return !(skip && skip[d.id]) && d.id !== 'mine'; }).map(function(d, i){ var s = 0, T = d.tags; w.cols.forEach(function(c){ if(T.indexOf(c) > -1) s += 12; }); w.words.forEach(function(x){ if(T.indexOf(x) > -1) s += 5; }); shop.forEach(function(x){ if(T.indexOf(x) > -1) s += w.shop.length ? 7 : 3; }); return { d:d, s:s - i * 0.01 }; }).sort(function(a, b){ return b.s - a.s; });
+  if(!l.length) return null; var d = l[0].d, hex = w.hex || (w.cols.length && !w.cols.some(function(c){ return d.tags.indexOf(c) > -1; }) ? DSG_COLOURS[w.cols[0]] : null);
+  return hex ? dsgClean(Object.assign({}, d, { id:'mine', name:tr('My design'), main:hex, accent:dsgOf(pdMix(hexToRgb(hex), [255, 255, 255], 0.45)) })) : d;
+}
+/* the two strongest colours of the shop's own logo */
+function dsgLogoColours(){
+  var u = safeImg((State.settings || {}).logoDataUrl); if(!u) return Promise.resolve(null);
+  return xpLoadImg(u).then(function(im){
+    if(!im) return null; var c = document.createElement('canvas'), n = 64, b = {}; c.width = n; c.height = n; var x = c.getContext('2d'); x.drawImage(im, 0, 0, n, n); var px = x.getImageData(0, 0, n, n).data, dark = 0;
+    for(var i = 0; i < px.length; i += 4){ if(px[i + 3] < 160) continue; var r = px[i], g = px[i + 1], l = px[i + 2], mx = Math.max(r, g, l), mn = Math.min(r, g, l); if(mx - mn < 28){ if(mx < 110) dark++; continue; }
+      var h = mx === r ? ((g - l) / (mx - mn) + 6) % 6 : mx === g ? (l - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4, k = Math.floor(h * 2) % 12, o = b[k] = b[k] || { n:0, r:0, g:0, b:0 }; o.n++; o.r += r; o.g += g; o.b += l; }
+    var top = Object.keys(b).map(function(k){ return b[k]; }).sort(function(p, q){ return q.n - p.n; }).map(function(o){ return [o.r / o.n, o.g / o.n, o.b / o.n]; });
+    if(!top.length) return dark ? { main:'#2B2B2B', accent:'#8C8C8C' } : null;
+    if(top[1] && dsgLum(top[0]) > 0.4 && dsgLum(top[1]) < dsgLum(top[0])) top = [top[1], top[0]];
+    return { main:dsgDark(dsgOf(top[0])), accent:dsgOf(top[1] || pdMix(top[0], [255, 255, 255], 0.45)) };
+  }).catch(function(){ return null; });
+}
+async function dsgFind(w, skip){
+  var lib = await dsgLoad();
+  if(w.logo){ var c = await dsgLogoColours(); if(c){ var base = dsgMatch(Object.assign({}, w, { cols:[], hex:null }), DSG_BUILT.slice(1).concat(lib), skip) || DSG_BUILT[2]; return { d:dsgClean(Object.assign({}, base, { id:'mine', name:tr('My design'), main:c.main, accent:c.accent })), lib:lib.length }; } }
+  return { d:dsgMatch(w, lib.length ? lib.concat(DSG_BUILT) : DSG_BUILT.concat(dsgMine()), skip), lib:lib.length, nologo:w.logo };
+}
+
+/* ---- a real document as a picture, drawn by the same code that makes the PDF ---- */
+function dsgDay(n){ var d = new Date(); d.setDate(d.getDate() + n); return todayKey(d); }
+function dsgSample(){
+  var it = (State.products || []).filter(function(p){ return Number(p.sellPrice) > 0 && p.name; }).slice(0, 3).map(function(p, i){ return { desc:p.name, qty:i + 1, unitPrice:Number(p.sellPrice) }; });
+  if(!it.length) it = [{ desc:'2kg Maize meal', qty:2, unitPrice:35 }, { desc:'Cooking oil 750ml', qty:1, unitPrice:42.5 }, { desc:'Bread, white loaf', qty:3, unitPrice:18 }];
+  return { number:'SAMPLE', dateStr:new Date().toISOString(), dueDateStr:'', validUntil:'', billToName:'Sample Customer', billToContact:'Windhoek, Namibia', items:it, notes:'' };
+}
+async function dsgDoc(kind, d){
+  if(!(await ensureJsPDF())) return null;
+  var s = dsgSample(); _dsgTry = d;
+  try{
+    if(kind === 'receipt') return buildReceiptPdf(s);
+    if(kind === 'quote') return await btQuotePdf(Object.assign(s, { dateStr:todayKey(), validUntil:dsgDay(14) }));
+    if(kind === 'statement') return await statementPdf({ name:'Sample Customer', phone:'', balance:350 }, { opening:0, lines:[{ at:Date.now() - 864e6, desc:'Sale on credit', debit:500, credit:0, balance:500 }, { at:Date.now() - 432e6, desc:'Payment received', debit:0, credit:150, balance:350 }], charges:500, payments:150, closing:350, age:{ cur:350, b31:0, b61:0, b90:0 }, fromKey:'', toKey:todayKey() });
+    return buildInvoicePdf(s);
+  } finally { _dsgTry = null; }
+}
+async function dsgPicture(kind, d, k){ var doc = await dsgDoc(kind, d); return doc ? xpPicture(doc, 'png', { k:k, canvas:true }) : null; }
+
+/* ---- the page ---- */
+var DSG_CSS = '.dsg-pv{background:#CFE3DA;border-radius:14px;padding:10px;text-align:center;min-height:180px;display:flex;align-items:flex-start;justify-content:center;max-height:36vh;overflow:auto;}.dsg-pv canvas{width:100%;max-width:440px;height:auto;background:#fff;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.3);display:block;}.dsg-pv.r canvas{max-width:240px;}' +
+  '.dsg-seg{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap;}.dsg-seg button{flex:1 1 auto;min-height:48px;border-radius:12px;border:1px solid rgba(43,234,159,.35);background:#0A4335;color:#EAFBF3;font:inherit;font-size:13.5px;font-weight:600;padding:6px 10px;cursor:pointer;}.dsg-seg button.on{background:#2BEA9F;color:#04261C;border-color:#2BEA9F;}' +
+  '.dsg-h{font-weight:700;color:#F2C25A;margin:18px 0 6px;font-size:15px;}.dsg-say{background:#0D5543;border:1px solid rgba(242,194,90,.5);color:#EAFBF3;border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.45;}.dsg-say:empty{display:none;}.dsg-ask{display:flex;gap:8px;}.dsg-ask input{flex:1;min-width:0;}' +
+  '.dsg-roll{flex-wrap:nowrap;overflow-x:auto;}.dsg-roll button{flex:none;white-space:nowrap;}.dsg-list{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;-webkit-overflow-scrolling:touch;}.dsg-t{flex:none;width:118px;border:2px solid rgba(255,255,255,.18);background:#0A4335;border-radius:12px;padding:6px;cursor:pointer;color:#EAFBF3;font:inherit;font-size:12.5px;font-weight:600;text-align:center;}.dsg-t.on{border-color:#2BEA9F;}.dsg-t i{display:block;height:145px;border-radius:6px;background:#fff;overflow:hidden;margin-bottom:6px;}.dsg-t canvas{width:100%;height:auto;display:block;}.dsg-t small{display:block;font-weight:500;font-size:11.5px;color:#BFE6D6;}' +
+  '.dsg-c{display:flex;gap:4px;flex-wrap:wrap;}.dsg-c button{width:48px;height:48px;border-radius:50%;border:3px solid rgba(255,255,255,.25);cursor:pointer;padding:0;}.dsg-c button.on{border-color:#F2C25A;}.dsg-bar{position:sticky;bottom:-1px;z-index:3;display:flex;gap:8px;padding:12px 0 10px;background:#07382B;margin-top:14px;box-shadow:0 60px 0 #07382B;}.dsg-bar .btn{flex:1;min-height:50px;}' +
+  '@media (min-width:900px){.sheet.dsg-wide{max-width:980px !important;width:94vw;}.dsg-two{display:grid;grid-template-columns:420px 1fr;gap:22px;}.dsg-pv{max-height:62vh;}.dsg-list{flex-wrap:wrap;overflow-y:auto;max-height:640px;}.dsg-roll{flex-wrap:wrap;}}';
+var DSG_HEAD_N = { plain:'White', line:'Line', band:'Band', side:'Side', frame:'Frame', ends:'Top and bottom', corner:'Corners', block:'Block' }, DSG_TABLE_N = { grid:'Boxes', stripe:'Stripes', line:'Lines' }, DSG_TOTAL_N = { soft:'Soft', fill:'Colour', line:'Lines' };
+function dsgSeg(id, names, now){ return '<div class="dsg-seg" id="' + id + '" role="group">' + Object.keys(names).map(function(k){ return '<button type="button" data-v="' + k + '" aria-pressed="' + (k === now) + '"' + (k === now ? ' class="on"' : '') + '>' + esc(tr(names[k])) + '</button>'; }).join('') + '</div>'; }
+function dsgSay(t){ var e = document.getElementById('dsgSay'); if(e) e.textContent = t || ''; }
+function openDocDesign(o){
+  o = o || {}; if(!State.session || !isManagerOrOwner() || isRestricted()) return;
+  if(!document.getElementById('dsgCss')){ var st = document.createElement('style'); st.id = 'dsgCss'; st.textContent = DSG_CSS; document.head.appendChild(st); }
+  var kind = DSG_KINDS.indexOf(o.kind) > -1 ? o.kind : 'invoice', Z = _dsg = { d:dsgNow(kind), kind:kind, only:!!(o.kind && o.kind !== 'invoice'), n:0, dirty:false };
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(tr('Design my documents')) + '</h2></div><div class="dsg-say" id="dsgSay" aria-live="polite"></div>' +
+    '<div class="dsg-two"><div>' + dsgSeg('dsgKind', DSG_KIND_NAME, kind) + '<div class="dsg-pv" id="dsgPv" aria-label="' + esc(tr('Preview')) + '"></div><button class="btn btn-ghost btn-block" type="button" id="dsgBig" style="margin-top:8px;">' + esc(tr('See it large or download it')) + '</button></div><div>' +
+    '<div class="dsg-h">' + esc(tr('Tap a design')) + '</div><div class="dsg-seg dsg-roll" id="dsgGroup" role="group">' + DSG_GROUPS.map(function(g, i){ return '<button type="button" data-g="' + g[0] + '"' + (i ? '' : ' class="on"') + '>' + esc(tr(g[1])) + '</button>'; }).join('') + '</div><div class="dsg-list" id="dsgList"></div><div id="dsgNet" style="font-size:13px;"></div>' +
+    '<div class="dsg-h">' + esc(tr('Or tell Blaze what you want')) + '</div><div class="dsg-ask"><input id="dsgQ" type="text" maxlength="120" placeholder="' + esc(tr('For example: modern blue for a salon')) + '"><button class="btn btn-accent" type="button" id="dsgGo">' + esc(tr('Find it')) + '</button></div>' +
+    '<div class="dsg-seg" id="dsgQuick"><button type="button" data-q="modern">' + esc(tr('Modern')) + '</button><button type="button" data-q="simple">' + esc(tr('Simple')) + '</button><button type="button" data-q="elegant">' + esc(tr('Elegant')) + '</button><button type="button" data-q="save ink">' + esc(tr('Saves ink')) + '</button><button type="button" data-q="my logo colours">' + esc(tr('My logo colours')) + '</button></div>' +
+    '<div class="dsg-h">' + esc(tr('Colour')) + '</div><div class="dsg-c" id="dsgCol">' + Object.keys(DSG_COLOURS).map(function(k){ return '<button type="button" data-c="' + DSG_COLOURS[k] + '" aria-label="' + esc(tr(k.charAt(0).toUpperCase() + k.slice(1))) + '" style="background:' + DSG_COLOURS[k] + ';"></button>'; }).join('') + '</div>' +
+    '<label style="display:flex;align-items:center;gap:10px;margin-top:8px;min-height:48px;"><input type="color" id="dsgHex" style="width:56px;height:44px;padding:3px;"><span>' + esc(tr('Any other colour')) + '</span></label>' +
+    '<div class="dsg-h">' + esc(tr('Top of the page')) + '</div>' + dsgSeg('dsgHead', DSG_HEAD_N, '') + '<div class="dsg-h">' + esc(tr('Table')) + '</div>' + dsgSeg('dsgTable', DSG_TABLE_N, '') + '<div class="dsg-h">' + esc(tr('Total')) + '</div>' + dsgSeg('dsgTotal', DSG_TOTAL_N, '') +
+    '<div class="dsg-h">' + esc(tr('Closing words on invoices')) + '</div><textarea id="dsgNote" rows="2" maxlength="400"></textarea>' +
+    '<div class="dsg-h">' + esc(tr('Your own details')) + '</div><div class="actions"><button class="btn btn-ghost btn-block" type="button" id="dsgBrand">' + esc(tr('Logo, letterhead and business details')) + '</button></div></div></div>' +
+    '<div class="dsg-seg" id="dsgOnly"></div><div class="dsg-bar"><button class="btn btn-ghost" type="button" id="dsgOld">' + esc(tr('Put the old one back')) + '</button><button class="btn btn-primary" type="button" id="dsgUse">' + esc(tr('Use this design')) + '</button></div>');
+  ov.querySelector('.sheet').classList.add('dsg-wide'); Z.ov = ov; var $ = function(s){ return ov.querySelector(s); };
+  function mine(patch){ if(Z.d.id === 'classic' && !patch.head && !patch.table && !patch.total && patch.main) patch = Object.assign({ head:'line', total:'fill' }, patch); Z.d = dsgClean(Object.assign({}, Z.d, patch, 'note' in patch && Object.keys(patch).length === 1 ? {} : { id:'mine', name:tr('My design') })); Z.dirty = true; dsgPaint(); }
+  function seg(id, f){ $(id).addEventListener('click', function(e){ var b = e.target.closest('button'); if(b) f(b.getAttribute('data-v')); }); }
+  seg('#dsgKind', function(v){ Z.kind = v; if(v === 'invoice') Z.only = false; if(!Z.dirty) Z.d = dsgNow(v); dsgPaint(); });
+  seg('#dsgHead', function(v){ mine({ head:v }); }); seg('#dsgTable', function(v){ mine({ table:v }); }); seg('#dsgTotal', function(v){ mine({ total:v }); }); seg('#dsgOnly', function(v){ Z.only = v === 'one'; dsgPaint(true); });
+  $('#dsgCol').addEventListener('click', function(e){ var b = e.target.closest('button'); if(b) mine({ main:b.getAttribute('data-c'), accent:dsgOf(pdMix(hexToRgb(b.getAttribute('data-c')), [255, 255, 255], 0.45)) }); });
+  $('#dsgHex').addEventListener('change', function(){ mine({ main:this.value, accent:dsgOf(pdMix(hexToRgb(this.value), [255, 255, 255], 0.45)) }); });
+  $('#dsgNote').addEventListener('change', function(){ mine({ note:this.value.trim() }); });
+  $('#dsgList').addEventListener('click', function(e){ var b = e.target.closest('.dsg-t'), d = b && dsgAll().filter(function(x){ return x.id === b.getAttribute('data-id'); })[0]; if(d){ Z.d = d; Z.dirty = true; dsgSay(''); dsgPaint(); } });
+  $('#dsgGroup').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; Z.group = b.getAttribute('data-g'); ov.querySelectorAll('#dsgGroup button').forEach(function(x){ x.classList.toggle('on', x === b); }); $('#dsgList').scrollLeft = 0; dsgList(); });
+  function ask(q){ q = String(q || '').trim(); if(!q){ $('#dsgQ').focus(); return; } dsgBlaze(q, false); }
+  $('#dsgGo').addEventListener('click', function(){ ask($('#dsgQ').value); }); $('#dsgQ').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(this.value); } });
+  $('#dsgQuick').addEventListener('click', function(e){ var b = e.target.closest('button'); if(b) ask(b.getAttribute('data-q')); });
+  $('#dsgUse').addEventListener('click', function(){ if(dsgUse(Z.d, Z.only ? Z.kind : 'all')){ Z.dirty = false; dsgSay(Z.d.name + ': ' + tr('installed and in use. New documents, and old ones you print again, now look like this. No amounts were changed.')); dsgPaint(true); dsgList(); ov.querySelector('.sheet').scrollTop = 0; } });
+  $('#dsgOld').addEventListener('click', function(){ if(dsgBack()){ Z.d = dsgNow(Z.kind); Z.dirty = false; dsgSay(tr('Your old design is back.')); dsgPaint(); ov.querySelector('.sheet').scrollTop = 0; } });
+  $('#dsgBig').addEventListener('click', function(){ dsgDoc(Z.kind, Z.d).then(function(doc){ if(doc) return saveGeneratedPdf(doc, 'pesa-sample-' + Z.kind + '.pdf'); toast(tr('Couldn’t load the PDF engine, check your connection and try again')); }); });
+  $('#dsgBrand').addEventListener('click', function(){ dsgOpenBrand(); });
+  dsgPaint(); dsgList(); dsgLoad().then(function(l){ if(_dsg !== Z || !document.contains(ov)) return; $('#dsgNet').textContent = l.length ? '' : tr('Connect to the internet to see more designs from Pesa.'); dsgList(); });
+  return ov;
+}
+function dsgOpenBrand(){ closeModal(); openSettingsSheet(); var g = document.getElementById('stContact'); g = g && g.closest('details'); if(g){ g.open = true; setTimeout(function(){ g.scrollIntoView({ block:'start' }); }, 80); } }
+/* shows the choice on the buttons and draws the document again. Only the newest drawing is shown */
+function dsgPaint(still){
+  var Z = _dsg, ov = Z && Z.ov; if(!ov || !document.contains(ov)) return Promise.resolve(); var $ = function(s){ return ov.querySelector(s); }, d = Z.d;
+  [['#dsgKind', Z.kind], ['#dsgHead', d.head], ['#dsgTable', d.table], ['#dsgTotal', d.total]].forEach(function(x){ ov.querySelectorAll(x[0] + ' button').forEach(function(b){ var on = b.getAttribute('data-v') === x[1]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); });
+  ov.querySelectorAll('.dsg-t').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-id') === d.id); }); ov.querySelectorAll('#dsgCol button').forEach(function(b){ b.classList.toggle('on', dsgDark(b.getAttribute('data-c')) === d.main); });
+  $('#dsgHex').value = d.main.toLowerCase(); if(document.activeElement !== $('#dsgNote')) $('#dsgNote').value = d.note || dsgTpl(d).defaultNote;
+  $('#dsgOnly').innerHTML = Z.kind === 'invoice' ? '' : '<button type="button" data-v="all"' + (Z.only ? '' : ' class="on"') + '>' + esc(tr('For all my documents')) + '</button><button type="button" data-v="one"' + (Z.only ? ' class="on"' : '') + '>' + esc(tr({ quote:'Only for quotes', receipt:'Only for receipts', statement:'Only for statements' }[Z.kind])) + '</button>';
+  var D = State.settings.docDesign || {}, own = DSG_KINDS.some(function(k){ return D[k]; }), used = JSON.stringify(dsgNow(Z.kind)) === JSON.stringify(dsgClean(d)) && (Z.kind === 'invoice' ? !own : Z.only === !!D[Z.kind]);
+  $('#dsgUse').textContent = tr(used ? 'In use' : 'Use this design'); $('#dsgUse').disabled = used; $('#dsgOld').style.display = State.settings.docDesignOld ? '' : 'none';
+  if(still) return Promise.resolve();
+  var n = ++Z.n; $('#dsgPv').classList.toggle('r', Z.kind === 'receipt');
+  return dsgPicture(Z.kind, d, Z.kind === 'receipt' ? 8 : 4).then(function(c){ if(n !== Z.n || !document.contains(ov)) return; var v = $('#dsgPv'); v.innerHTML = ''; if(c) v.appendChild(c); else v.textContent = tr('The preview could not be drawn. You can still carry on.'); }, function(){ if(n === Z.n) $('#dsgPv').textContent = tr('The preview could not be drawn. You can still carry on.'); });
+}
+/* the list by kind of business, so a long list stays short */
+var DSG_GROUPS = [['all', 'All', ''], ['food', 'Food and drink', 'restaurant takeaway bakery cafe coffee bar shebeen food kitchen butchery liquor'], ['shop', 'Shops', 'retail grocery supermarket minimarket electronics cellphone computer hardware fashion boutique store'], ['beauty', 'Beauty and health', 'salon hair beauty nails spa barber clinic medical dental pharmacy gym'], ['trade', 'Building and repairs', 'construction builder plumber electrician welding workshop mechanic garage carpenter furniture'], ['travel', 'Travel and transport', 'lodge guesthouse safari tourism hotel taxi transport courier'], ['office', 'Office and school', 'lawyer accountant consulting office insurance property government tender school creche church'], ['event', 'Events and creative', 'wedding events photo music creative studio flowers jewellery'], ['farm', 'Farm and garden', 'farm agriculture garden nursery'], ['ink', 'Saves ink', 'ink']];
+function dsgIn(d, g){ var x = DSG_GROUPS.filter(function(y){ return y[0] === g; })[0]; if(!x || !x[2]) return true; var w = x[2].split(' '); return d.tags.some(function(t){ return w.indexOf(t) > -1; }); }
+/* small pictures of every design, one after the other so the page never waits for them */
+function dsgList(){
+  var Z = _dsg, box = Z && Z.ov && Z.ov.querySelector('#dsgList'); if(!box) return; var g = Z.group || 'all', l = dsgAll().filter(function(d){ return dsgIn(d, g); }), run = Z.run = (Z.run || 0) + 1; Z.pics = Z.pics || {};
+  box.innerHTML = l.map(function(d){ return '<button type="button" class="dsg-t' + (d.id === Z.d.id ? ' on' : '') + '" data-id="' + esc(d.id) + '"><i></i>' + esc(DOC_TEMPLATES[d.id] ? tr(d.name) : d.name) + '<small>' + esc(tr(d.id === dsgNow().id ? 'In use' : dsgHave(d.id) ? 'Installed' : 'Tap to try')) + '</small></button>'; }).join('');
+  (async function(){ for(var i = 0; i < l.length; i++){ var k = JSON.stringify(l[i]), c = Z.pics[k]; if(!c){ await new Promise(function(r){ setTimeout(r, 15); }); if(Z.run !== run || !document.contains(box)) return; try{ c = Z.pics[k] = await dsgPicture('invoice', l[i], 1.2); }catch(e){} } if(Z.run !== run) return; var b = box.children[i]; if(c && b) b.firstChild.appendChild(c); } })();
+}
+
+/* ---- Blaze ---- finds it, downloads it and shows it. save: he was asked in his own bar or page, so he also puts it on; one tap puts the old one back */
+async function dsgBlaze(q, save, another){
+  var w = typeof q === 'string' ? dsgWish(q) : q, Z = _dsg;
+  if(!Z || !Z.ov || !document.contains(Z.ov)){ openDocDesign({ kind:w.kind }); Z = _dsg; } else if(w.kind || save){ Z.kind = w.kind || 'invoice'; Z.only = !!w.kind; }
+  dsgSay(tr('Blaze is looking for the right design.'));
+  if(!another) _dsgTold = {}; _dsgTold[dsgNow(Z.kind).id] = 1; _dsgTold[Z.d.id] = 1;
+  var f = await dsgFind(w, _dsgTold); if(_dsg !== Z || !document.contains(Z.ov)) return null;
+  if(!f.d){ _dsgTold = {}; dsgSay(tr('Those were all the designs. Tap one you like, or choose your own colour.')); return null; }
+  _dsgTold[f.d.id] = 1; Z.d = f.d; Z.dirty = true; Z.wish = w; if(w.shop.length || !w.any) Z.why = 1;
+  var had = dsgHave(f.d.id), did = save ? dsgUse(f.d, Z.only ? Z.kind : w.keep ? 'main' : 'all') : false; if(did) Z.dirty = false;
+  var t = f.d.name + ': ' + (did ? tr(had || !f.lib ? 'Blaze put this design on for you.' : 'Blaze downloaded this design, installed it and put it on for you.') + ' ' + tr('No amounts were changed.') : tr('This one fits what you asked. Tap Use this design to keep it.'));
+  if(f.nologo) t = tr('You have no logo yet, so I cannot take its colours.') + ' ' + t; if(!f.lib) t += ' ' + tr('Connect to the internet to see more designs from Pesa.');
+  if(save && document.getElementById('bzMsg')) try{ var more = tr('Another one'), back = tr('Put the old one back'); agDock(t, null, null, null, [more, back], function(x){ agDockSay(x === back ? 'put my old document design back' : 'another document design'); }); }catch(e){}
+  dsgSay(t); var s = Z.ov.querySelector('.sheet'); if(s) s.scrollTop = 0; await dsgPaint(); dsgList(); return f.d;
+}
+var DSG_DOC_RE = /\b(?:invoices?|quotes?|quotations?|receipts?|slips?|statements?|documents?|papers?|faktuur|fakture|kwotasies?|dokumente?|rechnung(?:en|svorlagen?)?)\b/, DSG_LOOK_RE = /\b(?:templates?|designs?|layouts?|looks?|styles?|themes?|colou?rs?|sjablo(?:on|ne)|ontwerpe?|styl|vorlagen?|kleure?|farben?)\b|vorlage/;
+function dsgAsk(text){
+  var q = String(text || '').toLowerCase().replace(/[?!.]+$/, '').replace(/^(?:(?:hey|hi|please|blaze|ok(?:ay)?|can you|could you|i want|i need|i would like|give me|get me)[\s,]+)+/, '').trim();
+  if(!q || q.length > 160 || /\b(?:poster|price tags?|labels?|dashboard|app|csv|import|customers?|stock|e-?mail|whatsapp|financial|income|bank|vat|slides?|course|website|page)\b/.test(q)) return null;
+  var doc = DSG_DOC_RE.test(q), look = DSG_LOOK_RE.test(q), w = dsgWish(q);
+  if(!(doc && look) && !(doc && w.any && !/\d/.test(q) && /^(?:make|turn|change|design|style|colou?r|maak|verander)\b.*\b(?:my|our|the|all|every)\b/.test(q) && !/\bfor\s+(?!(?:a|an|my|our|the)\b)[a-z]/.test(q))) return null;
+  if(/\b(?:logo|letterhead)\b/.test(q) && !w.logo) return null;
+  if(!isManagerOrOwner() || isRestricted()) return { text:'Only the owner or a manager can change the look of the documents.' };
+  var go = function(f){ f._paSelf = true; return f; };
+  if(/\b(?:old|previous|last|original|undo|go back|put back|terug|zur[uü]ck)\b/.test(q) && !w.cols.length) return State.settings.docDesignOld ? { text:tr('I am putting your old design back.'), open:true, run:go(function(){ dsgBack(); openDocDesign({ kind:w.kind }); dsgSay(tr('Your old design is back.')); }) } : { text:tr('There is no older design to go back to. Here are your designs.'), open:true, run:go(function(){ openDocDesign({ kind:w.kind }); }) };
+  if(/\b(?:another|other|different|next|ander)\b/.test(q) && !w.any) return { text:tr('Let me find you another one. You see it on the page, and one tap puts the old one back.'), open:true, run:go(function(){ return dsgBlaze(Object.assign({}, _dsg && _dsg.wish || w, { kind:w.kind || (_dsg && _dsg.wish || w).kind }), true, true); }) };
+  if(!w.any && /^(?:show|open|see|list|browse|view|which|what|where|wys|zeig)\b/.test(q)) return { text:tr('Here are the designs for your documents. Tap one to see it on your own invoice.'), open:true, run:go(function(){ openDocDesign({ kind:w.kind }); }) };
+  return { text:tr('I am looking for the design that fits, and I put it on your documents. You see it on the page, and one tap puts the old one back.'), open:true, run:go(function(){ return dsgBlaze(w, true); }) };
+}
+/*DOCDESIGN:END*/
 /*BZDO:START (generated by tools/embed_block.py from tools/blaze_do.js, edit that file instead)*/
 /* ---- Blaze does it, or asks for the one thing that is missing (owner, 2026-12-27: "blaze needs to do the most, if he ask it, he must execute it") ----
    doFirst(text) runs before the other rules, on Blaze's page, in his bar and in the team chat. Two parts:
@@ -44437,6 +44632,7 @@ function bdSpecial(p, price, pct, when){
 function bdRules(text){
   var t = text.replace(/[?!.\s]+$/, '').replace(/^(?:(?:hey|hi|please|blaze|ok(?:ay)?)[\s,]+)+/i, '').replace(/^(?:can|could|will|would) you (?:please )?(?=\w)|^(?:i (?:want|need|would like) (?:you )?to|help me(?: to)?|let'?s)\s+/i, '').replace(/[\s,]+(?:please|asseblief|bitte)$/i, '').trim(), q = t.toLowerCase(), m, u, f;
   if(!q || q.length > 240) return null;
+  if((f = dsgAsk(t))) return f;
   if((f = bdProfile(q))) return f;
 
   /* ---- stock ---- */

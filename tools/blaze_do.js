@@ -99,6 +99,7 @@ function bdSpecial(p, price, pct, when){
 function bdRules(text){
   var t = text.replace(/[?!.\s]+$/, '').replace(/^(?:(?:hey|hi|please|blaze|ok(?:ay)?)[\s,]+)+/i, '').replace(/^(?:can|could|will|would) you (?:please )?(?=\w)|^(?:i (?:want|need|would like) (?:you )?to|help me(?: to)?|let'?s)\s+/i, '').replace(/[\s,]+(?:please|asseblief|bitte)$/i, '').trim(), q = t.toLowerCase(), m, u, f;
   if(!q || q.length > 240) return null;
+  if((f = dsgAsk(t))) return f;
   if((f = bdProfile(q))) return f;
 
   /* ---- stock ---- */
