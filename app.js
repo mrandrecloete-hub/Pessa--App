@@ -22589,7 +22589,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.571';
+var APP_VERSION = '2026.10.572';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22932,6 +22932,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.572', items:[
+    'When Blaze works on the screen his own panel steps aside, so you see the whole form being filled in. It comes back when he asks you something or is done. Stop stays at the top'
+  ] },
   { v:'2026.10.571', items:[
     'The Blaze page is shorter and tidy: chats, new chat and menu are small buttons at the top, and all his switches are together in the menu',
     'You can talk to Blaze like a person. Ask are you there, are you still busy, or did you finish, in English, Afrikaans or German, and he tells you what he is doing and for how long',
@@ -33113,11 +33116,22 @@ function agCurTap(cur){
   if(agCurStill() || typeof requestAnimationFrame !== 'function'){ setTimeout(function(){ r.remove(); }, 300); return; }
   var t0 = 0; (function f(ts){ if(!t0) t0 = ts; var k = Math.min(1, (ts - t0) / 420), sz = 12 + k * 38; r.style.width = r.style.height = sz + 'px'; r.style.left = (x - sz / 2) + 'px'; r.style.top = (y - sz / 2) + 'px'; r.style.opacity = String(1 - k); if(k < 1) requestAnimationFrame(f); else r.remove(); })(0);
 }
-function agWatchEnd(){ var o = document.getElementById('agWatchOv'); if(o) o.remove(); _watch.busy = false; }
+/* while Blaze works on the screen his own panel, his figure and his chat page step aside, so the owner sees the whole form (owner, 2026-12-27:
+   "the blaze page must disappear and return when he asked the questions"). They come back when he is done, with his next question or the Confirm
+   button. The thin bar at the top with Stop stays. Between two jobs that follow each other the panel stays away, so it does not flicker. */
+function agAside(on){
+  var h = document.documentElement; clearTimeout(_watch.back);
+  if(on){
+    if(!document.getElementById('bzAsideCss')){ var s = document.createElement('style'); s.id = 'bzAsideCss'; s.textContent = 'html #bzDock,html #bzAlive,html .overlay.ag-dock{transition:none !important;}html.bz-working .overlay.ag-dock *{transition:none !important;}html.bz-working{--bzh:14px !important;}html.bz-working #bzDock,html.bz-working #bzAlive,html.bz-working .overlay.ag-dock{visibility:hidden !important;pointer-events:none !important;}html.bz-working .overlay.ag-dock *{visibility:hidden !important;}'; document.head.appendChild(s); }
+    h.classList.add('bz-working'); return;
+  }
+  _watch.back = setTimeout(function(){ if(!_watch.busy && !(_watch.queue && _watch.queue.length)) h.classList.remove('bz-working'); }, 250);
+}
+function agWatchEnd(){ var o = document.getElementById('agWatchOv'); if(o) o.remove(); _watch.busy = false; agAside(false); }
 function agWatchRun(steps, done, pending){
   /* a new job while Blaze is still showing one: the one on screen finishes at once and the new one follows */
   if(_watch.busy){ agWatchRush(); (_watch.queue = _watch.queue || []).push([steps, done, pending]); return; }
-  _watch.busy = true; _watch.stop = false; _watch.rush = false; _watch.touched = new WeakSet(); _watch.pending = pending || [];
+  _watch.busy = true; agAside(true); _watch.stop = false; _watch.rush = false; _watch.touched = new WeakSet(); _watch.pending = pending || [];
   var mine = function(e){ if(e.isTrusted && e.target && e.target.nodeType === 1) _watch.touched.add(e.target); };
   var tap = function(e){ if(!e.isTrusted || !e.target || !e.target.closest) return; if(e.target.closest('#modalRoot button, #modalRoot [type=submit], #bzDock button')) agWatchRush(); };
   document.addEventListener('keydown', mine, true); document.addEventListener('input', mine, true); document.addEventListener('click', tap, true);
