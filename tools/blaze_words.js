@@ -162,6 +162,13 @@ function bzEveryday(text){
     d = bzeData('till_status', {}); if(d.result) return { text:'No till is open right now.', page:'till', label:'Open Till' };
     return { text:'The open till has taken ' + fmtMoney(d.cash) + ' in cash from ' + d.numberOfSales + ' ' + bzeN(d.numberOfSales, 'sale') + '.', lines:['Card: ' + fmtMoney(d.card), 'Wallet: ' + fmtMoney(d.wallet), 'Credit: ' + fmtMoney(d.credit), 'The opening float and cash paid out are not in this figure.'] };
   }
+  // what is low: any wording made only of these words, so "is milk low" and "low sales" stay with the other rules
+  if(BZE_LOW.test(q) && !/^(?:get|low)\b/.test(q) && BZE_LOWWORDS.test(q)) return bzeLow();
+  if(/^(?:what|wat) (?:stock |voorraad )?(?:is|do (?:i|we) have|have (?:i|we) got|het (?:ek|ons)|is daar)(?: (?:in|on))? (?:my |our |the |die )?(?:stock|voorraad|shop|shelves)(?: (?:now|right now|today|nou))?$/.test(q)){
+    var sp = bzeCounted(); if(!sp.length) return { text:'You have no products with a stock count yet.', page:'tab-stock', label:'Open Stock' };
+    var sz = sp.filter(function(p){ return Number(p.stockQty) <= 0; }).length, sl = sp.filter(bzeIsLow).length - sz;
+    return { text:'You have ' + sp.length + ' ' + bzeN(sp.length, 'product') + ' in your stock list.', lines:['Finished: ' + sz, 'Low: ' + sl, 'To see one, ask: do we still have milk'], page:'tab-stock', label:'Open Stock' };
+  }
   // stock
   if(/^(?:what|which|wat)(?:'s|s| is| has| things| products| items| are)*(?: is| are| has| have)? (?:finished|sold out|out of stock|run out|ran out|empty|klaar|op)(?: on (?:the|my) shel(?:f|ves)| in (?:the|my) shop)?$/.test(q)){
     d = bzeData('out_of_stock', {}); return d.count ? { text:d.count + ' ' + bzeN(d.count, 'product') + (d.count === 1 ? ' is' : ' are') + ' finished: ' + d.products.slice(0, 8).join(', ') + (d.count > 8 ? ' and ' + (d.count - 8) + ' more' : '') + '.' } : { text:'Nothing is finished. Every product still has stock.' };
@@ -178,6 +185,22 @@ function bzEveryday(text){
   return null;
 }
 function bzeN(n, w){ return Number(n) === 1 ? w : w + 's'; }
+var BZE_LOW = /\b(?:low|laag|min|running out|almost (?:finished|done|out)|amper (?:klaar|op))\b/;
+var BZE_LOWWORDS = /^(?:(?:what|what's|whats|which|wat|watter|is|are|the|my|our|we|i|ons|ek|do|have|has|het|a|any|anything|something|enige|iets|products?|produkte|items?|things?|goods|goed|stock|voorraad|low|laag|min|running|getting|run|out|almost|finished|done|amper|klaar|op|on|in|of|shop|winkel|right|now|nou|today|vandag|list|show|see|check|tell|give|me|please|that|there|daar)(?: |$))+$/;
+function bzeCounted(){ return (State.products || []).filter(function(p){ return !p.isMock && !p.isService && p.stockQty != null && isFinite(Number(p.stockQty)); }); }
+function bzeIsLow(p){ return Number(p.stockQty) <= (p.lowStock != null ? Number(p.lowStock) : Number(State.settings.lowStockDefault) || 5) || Number(p.stockQty) <= 0; }
+function bzeLow(){
+  var all = bzeCounted(), low = all.filter(bzeIsLow).sort(function(a, b){ return Number(a.stockQty) - Number(b.stockQty); });
+  if(!all.length) return { text:'You have no products with a stock count yet.', page:'tab-stock', label:'Open Stock' };
+  if(!low.length) return { text:'Nothing is low on stock right now.' };
+  return { text:low.length + ' ' + bzeN(low.length, 'product') + (low.length === 1 ? ' is' : ' are') + ' low on stock:', lines:low.slice(0, 8).map(function(p){ var n = Number(p.stockQty); return p.name + ': ' + (n > 0 ? (Math.round(n * 1000) / 1000) + ' left' : 'finished'); }).concat(low.length > 8 ? ['and ' + (low.length - 8) + ' more'] : []), page:'tab-stock', label:'Open Stock' };
+}
+/* Blaze offered to open a page and the owner says "yes", "open it" or "open and check": open it. Never answers a Confirm, only opens pages */
+var _bzOffer = null, BZE_YES = /^(?:(?:yes|yeah|yep|ja|ok|okay|sure|please|asseblief|go ahead|do|open|show|check|see|look|maak|oop|it|that|this|dit|and|en|me|my|then|now|for|page|blaze)(?:[\s,.!?]+|$))+$/i;
+function bzOfferYes(t){
+  var o = _bzOffer; if(!o || Date.now() - o.at > 180000 || !BZE_YES.test(String(t || '').trim())) return null;
+  _bzOffer = null; return { text:'Opening ' + String(o.label || 'the page').replace(/^Open\s+/, '') + '.', page:o.page, label:o.label, open:true };
+}
 function bzeStock(h){
   function one(p){ var n = Number(p.stockQty); return p.isService ? p.name + ' is a service, so it has no stock count' : p.stockQty == null || !isFinite(n) ? p.name + ' has no stock count' : n > 0 ? p.name + ': ' + (Math.round(n * 1000) / 1000) + ' in stock' : p.name + ' is finished'; }
   if(h.length === 1){ var n = Number(h[0].stockQty); return { text:(h[0].isService || h[0].stockQty == null ? '' : n > 0 ? 'Yes. ' : 'No. ') + one(h[0]) + '.', lines:['Selling price: ' + fmtMoney(h[0].sellPrice)] }; }
@@ -265,7 +288,8 @@ var BZW_MAILYES = 'Yes, I can send email for you. Tell me who it is for and what
   /* only when Blaze did not understand the words as typed: try them in plain command words, and say how they were read */
   if(typeof docSmartParse === 'function'){
     var dsp = docSmartParse;
-    docSmartParse = function(t){
+    docSmartParse = function(t){ var y = bzOfferYes(t); if(y) return y; var r = bzParse(t); _bzOffer = r && r.page && !r.open && !r.confirm ? { page:r.page, label:r.label, at:Date.now() } : null; return r; };
+    var bzParse = function(t){
       // "how do I ..." is a question about Pesa, not a command: answer it with the page that does it
       var ev = null; try{ ev = bzEveryday(t); if(!ev) t = bzeTidy(t); }catch(e){ ev = null; } if(ev) return ev;
       if(BZW_HOW.test(String(t || '').trim())){ var hq = null; try{ if(isManagerOrOwner()) hq = bzHowAct(t); }catch(e){ hq = null; } if(hq && hq.run) return hq; }

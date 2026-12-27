@@ -22510,7 +22510,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.565';
+var APP_VERSION = '2026.10.566';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22853,6 +22853,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.566', items:[
+    'Blaze in the message chat now gives the same answers as on his own page. Before, he used older rules there and missed simple questions',
+    'Ask what is low on stock in your own words and Blaze gives you the list with what is left of each product',
+    'When Blaze offers to open a page, say yes, open it or open and check, and he opens it'
+  ]},
   { v:'2026.10.565', items:[
     'Blaze answers more everyday questions by himself, at once and without internet: do we still have milk, who sold the most today, did we do better than last week, is there anything I should worry about, and sums like 15% of 2340',
     'When Blaze used to say he cannot look something up, he now looks it up. For questions in Afrikaans, Pesa states the figures itself, exactly as recorded',
@@ -37933,6 +37938,13 @@ function bzEveryday(text){
     d = bzeData('till_status', {}); if(d.result) return { text:'No till is open right now.', page:'till', label:'Open Till' };
     return { text:'The open till has taken ' + fmtMoney(d.cash) + ' in cash from ' + d.numberOfSales + ' ' + bzeN(d.numberOfSales, 'sale') + '.', lines:['Card: ' + fmtMoney(d.card), 'Wallet: ' + fmtMoney(d.wallet), 'Credit: ' + fmtMoney(d.credit), 'The opening float and cash paid out are not in this figure.'] };
   }
+  // what is low: any wording made only of these words, so "is milk low" and "low sales" stay with the other rules
+  if(BZE_LOW.test(q) && !/^(?:get|low)\b/.test(q) && BZE_LOWWORDS.test(q)) return bzeLow();
+  if(/^(?:what|wat) (?:stock |voorraad )?(?:is|do (?:i|we) have|have (?:i|we) got|het (?:ek|ons)|is daar)(?: (?:in|on))? (?:my |our |the |die )?(?:stock|voorraad|shop|shelves)(?: (?:now|right now|today|nou))?$/.test(q)){
+    var sp = bzeCounted(); if(!sp.length) return { text:'You have no products with a stock count yet.', page:'tab-stock', label:'Open Stock' };
+    var sz = sp.filter(function(p){ return Number(p.stockQty) <= 0; }).length, sl = sp.filter(bzeIsLow).length - sz;
+    return { text:'You have ' + sp.length + ' ' + bzeN(sp.length, 'product') + ' in your stock list.', lines:['Finished: ' + sz, 'Low: ' + sl, 'To see one, ask: do we still have milk'], page:'tab-stock', label:'Open Stock' };
+  }
   // stock
   if(/^(?:what|which|wat)(?:'s|s| is| has| things| products| items| are)*(?: is| are| has| have)? (?:finished|sold out|out of stock|run out|ran out|empty|klaar|op)(?: on (?:the|my) shel(?:f|ves)| in (?:the|my) shop)?$/.test(q)){
     d = bzeData('out_of_stock', {}); return d.count ? { text:d.count + ' ' + bzeN(d.count, 'product') + (d.count === 1 ? ' is' : ' are') + ' finished: ' + d.products.slice(0, 8).join(', ') + (d.count > 8 ? ' and ' + (d.count - 8) + ' more' : '') + '.' } : { text:'Nothing is finished. Every product still has stock.' };
@@ -37949,6 +37961,22 @@ function bzEveryday(text){
   return null;
 }
 function bzeN(n, w){ return Number(n) === 1 ? w : w + 's'; }
+var BZE_LOW = /\b(?:low|laag|min|running out|almost (?:finished|done|out)|amper (?:klaar|op))\b/;
+var BZE_LOWWORDS = /^(?:(?:what|what's|whats|which|wat|watter|is|are|the|my|our|we|i|ons|ek|do|have|has|het|a|any|anything|something|enige|iets|products?|produkte|items?|things?|goods|goed|stock|voorraad|low|laag|min|running|getting|run|out|almost|finished|done|amper|klaar|op|on|in|of|shop|winkel|right|now|nou|today|vandag|list|show|see|check|tell|give|me|please|that|there|daar)(?: |$))+$/;
+function bzeCounted(){ return (State.products || []).filter(function(p){ return !p.isMock && !p.isService && p.stockQty != null && isFinite(Number(p.stockQty)); }); }
+function bzeIsLow(p){ return Number(p.stockQty) <= (p.lowStock != null ? Number(p.lowStock) : Number(State.settings.lowStockDefault) || 5) || Number(p.stockQty) <= 0; }
+function bzeLow(){
+  var all = bzeCounted(), low = all.filter(bzeIsLow).sort(function(a, b){ return Number(a.stockQty) - Number(b.stockQty); });
+  if(!all.length) return { text:'You have no products with a stock count yet.', page:'tab-stock', label:'Open Stock' };
+  if(!low.length) return { text:'Nothing is low on stock right now.' };
+  return { text:low.length + ' ' + bzeN(low.length, 'product') + (low.length === 1 ? ' is' : ' are') + ' low on stock:', lines:low.slice(0, 8).map(function(p){ var n = Number(p.stockQty); return p.name + ': ' + (n > 0 ? (Math.round(n * 1000) / 1000) + ' left' : 'finished'); }).concat(low.length > 8 ? ['and ' + (low.length - 8) + ' more'] : []), page:'tab-stock', label:'Open Stock' };
+}
+/* Blaze offered to open a page and the owner says "yes", "open it" or "open and check": open it. Never answers a Confirm, only opens pages */
+var _bzOffer = null, BZE_YES = /^(?:(?:yes|yeah|yep|ja|ok|okay|sure|please|asseblief|go ahead|do|open|show|check|see|look|maak|oop|it|that|this|dit|and|en|me|my|then|now|for|page|blaze)(?:[\s,.!?]+|$))+$/i;
+function bzOfferYes(t){
+  var o = _bzOffer; if(!o || Date.now() - o.at > 180000 || !BZE_YES.test(String(t || '').trim())) return null;
+  _bzOffer = null; return { text:'Opening ' + String(o.label || 'the page').replace(/^Open\s+/, '') + '.', page:o.page, label:o.label, open:true };
+}
 function bzeStock(h){
   function one(p){ var n = Number(p.stockQty); return p.isService ? p.name + ' is a service, so it has no stock count' : p.stockQty == null || !isFinite(n) ? p.name + ' has no stock count' : n > 0 ? p.name + ': ' + (Math.round(n * 1000) / 1000) + ' in stock' : p.name + ' is finished'; }
   if(h.length === 1){ var n = Number(h[0].stockQty); return { text:(h[0].isService || h[0].stockQty == null ? '' : n > 0 ? 'Yes. ' : 'No. ') + one(h[0]) + '.', lines:['Selling price: ' + fmtMoney(h[0].sellPrice)] }; }
@@ -38036,7 +38064,8 @@ var BZW_MAILYES = 'Yes, I can send email for you. Tell me who it is for and what
   /* only when Blaze did not understand the words as typed: try them in plain command words, and say how they were read */
   if(typeof docSmartParse === 'function'){
     var dsp = docSmartParse;
-    docSmartParse = function(t){
+    docSmartParse = function(t){ var y = bzOfferYes(t); if(y) return y; var r = bzParse(t); _bzOffer = r && r.page && !r.open && !r.confirm ? { page:r.page, label:r.label, at:Date.now() } : null; return r; };
+    var bzParse = function(t){
       // "how do I ..." is a question about Pesa, not a command: answer it with the page that does it
       var ev = null; try{ ev = bzEveryday(t); if(!ev) t = bzeTidy(t); }catch(e){ ev = null; } if(ev) return ev;
       if(BZW_HOW.test(String(t || '').trim())){ var hq = null; try{ if(isManagerOrOwner()) hq = bzHowAct(t); }catch(e){ hq = null; } if(hq && hq.run) return hq; }
@@ -42892,7 +42921,12 @@ function pcThread(cid){
     reset(); if(t) t.value = ''; pcPrefSet(function(p){ delete p.draft[cid]; }); PC.focus = null; pcSend(cid, d); paintComp();   /* cleared first, because sending draws the page again */ setTimeout(pcRepaint, 40);
   }
   function showAnswer(a){ pcPop('Blaze', '<div style="white-space:pre-line;line-height:1.5;margin-bottom:10px;">' + esc(a.text) + '</div>' + (a.use ? '<button type="button" class="o" data-use>✍️ ' + tr('Put it in my message') + '</button>' : '') + (a.open ? '<button type="button" class="o" data-bz>🤖 ' + tr('Open Blaze') + '</button>' : ''), function(p, close){ var u = p.querySelector('[data-use]'), b = p.querySelector('[data-bz]'); if(u) u.addEventListener('click', function(){ close(); var t = comp.querySelector('#mvText'); t.value = a.text; t.dispatchEvent(new Event('input')); t.focus(); }); if(b) b.addEventListener('click', function(){ closeModal(); openAgentSheet(); }); }); }
-  function askBz(q){ var t = Date.now(), a = pcBlaze(q); PC.bz.push({ id:'bzq' + t, bz:1, fromId:me, to:PC_BZ, body:q, createdAt:new Date(t).toISOString(), readBy:{} }, { id:'bza' + t, bz:1, fromId:PC_BZ, fromName:'Blaze AI Assistant', to:me, body:a.text + (a.open ? '\n\n' + tr('Tap the Blaze button to carry on with this.') : ''), createdAt:new Date(t + 1).toISOString(), readBy:{} }); PC.bz = PC.bz.slice(-40); var x = comp.querySelector('#mvText'); if(x) x.value = ''; paint(); paintComp(); }
+  function askBz(q){ var t = Date.now(), a = pcBlaze(q), ai = a.lost && aiReady(); if(ai) a = { text:tr('Blaze is thinking') + '...' };
+    PC.bz.push({ id:'bzq' + t, bz:1, fromId:me, to:PC_BZ, body:q, createdAt:new Date(t).toISOString(), readBy:{} }, { id:'bza' + t, bz:1, fromId:PC_BZ, fromName:'Blaze AI Assistant', to:me, body:a.text + (a.open ? '\n\n' + tr('Tap the Blaze button to carry on with this.') : ''), createdAt:new Date(t + 1).toISOString(), readBy:{} }); PC.bz = PC.bz.slice(-40); var x = comp.querySelector('#mvText'); if(x) x.value = ''; paint(); paintComp();
+    if(a.page) setTimeout(function(){ if(!document.body.contains(chat)) return; closeModal(); handleDrawerAction(a.page); }, 700);
+    if(ai){ var put = function(s){ var m = PC.bz.find(function(y){ return y.id === 'bza' + t; }); if(!m) return; m.body = s; if(document.body.contains(chat)) paint(); };
+      aiAsk(q).then(function(r){ var job = (r.pending || []).length || r.open || r.show; put([r.text].concat(r.lines || [], (r.notes || []).map(function(n){ return tr('Note') + ': ' + n; })).filter(Boolean).join('\n') + '\n\n' + tr(job ? 'Tap the Blaze button to carry on with this.' : 'Written by AI. It can make mistakes, so check important figures.')); }, function(e){ put(tr(aiErrorText(e))); }); }
+  }
   function voice(){
     if(busy) return; busy = true;
     MsgRec.stop().then(function(r){ recOn = false; if(!r){ busy = false; paintComp(); return; } if(r.dur < 1){ busy = false; toast(tr('That was too short. Try again.')); paintComp(); return; }
@@ -43105,9 +43139,12 @@ function pcStickerMake(file, done){
 function pcBlaze(q){
   var a = pcAnswer(q); if(a) return { text:a, use:true };
   if(!isManagerOrOwner()){ var p = pcProducts(q); if(p.length) return { text:p.map(function(x){ return x.name + ': ' + fmtMoney(x.sellPrice) + ', ' + pcStockText(x); }).join('\n'), use:true }; return { text:tr('I can tell you the price and stock of a product. Type its name.') }; }
-  var r = null; try{ r = agentParse(q); }catch(e){} if(!r || !r.text) return { text:tr('I did not understand that. Try another way of asking.'), open:true };
-  return { text:[r.text].concat((r.lines || []).slice(0, 8).map(function(l){ return typeof l === 'string' ? l : (l && (l.text || l.title)) || ''; })).filter(Boolean).join('\n'), use:!r.confirm && !r.go, open:!!(r.confirm || r.go) };
+  var r = null; try{ r = docSmartParse(q); }catch(e){}   /* the same rules as Blaze's own page, so both give the same answer */
+  if(!r || !r.text || /^(?:I did not understand|I am not sure)/.test(r.text)) return { text:tr('I did not understand that. Try another way of asking.'), open:true, lost:true };
+  if(r.page && !r.confirm) return { text:pcLines(r) + (r.open ? '' : '\n\n' + tr('Say yes and I open the page.')), use:!r.open, page:r.open ? r.page : '' };
+  return { text:pcLines(r), use:!r.confirm && !r.go && !r.run, open:!!(r.confirm || r.go || r.run) };
 }
+function pcLines(r){ return [r.text].concat((r.lines || []).slice(0, 9).map(function(l){ return typeof l === 'string' ? l : (l && (l.text || l.title)) || ''; })).filter(Boolean).join('\n'); }
 /* every 20 seconds: scheduled messages that are due reach the reader, and reminders are shown */
 var _pcDue = Date.now();
 function pcTick(){
