@@ -22594,7 +22594,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.579';
+var APP_VERSION = '2026.10.580';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22937,6 +22937,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.580', items:[
+    'The preview opens in a full window with the page large and clear. Tap Page to see the whole page at once, Read to go back',
+    'Tap the checks line to see every check'
+  ] },
   { v:'2026.10.579', items:[
     'Zoom on every document: the preview, invoices, receipts, quotes, statements, legal pages and report tables. Use minus, plus and the arrows, two fingers, or Ctrl and the mouse wheel',
     'Ask Blaze: zoom in, zoom out, move left, move right, move up, move down, fit to screen',
@@ -31789,12 +31793,12 @@ function pvPopup(label, fill, checksFor){
   return new Promise(function(resolve){
     var back = document.createElement('div'), done = false, cleanup = null;
     back.id = 'pvBack'; back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true'); back.setAttribute('aria-label', tr('Preview'));
-    back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:rgba(2,18,13,.72);display:flex;align-items:center;justify-content:center;padding:14px;';
-    back.innerHTML = '<div id="pvCard" style="width:100%;max-width:380px;max-height:86vh;display:flex;flex-direction:column;background:linear-gradient(160deg,#0F6B4C 0%,#0A4A36 55%,#06291F 100%);border:1.5px solid #E5B454;border-radius:20px;box-shadow:0 14px 34px rgba(0,0,0,.55);overflow:hidden;">' +
-      '<div style="padding:12px 16px 8px;color:#F2C25A;font-weight:800;font-size:16px;">' + esc(tr('Preview')) + '</div>' +
-      '<div id="pvBody" style="flex:1;min-height:120px;max-height:46vh;overflow:auto;padding:0 12px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
-      '<div id="pvChecks" style="padding:6px 14px;color:#CDEFE0;background:rgba(0,0,0,.2);max-height:18vh;overflow:auto;font-size:12.5px;"></div>' +
-      '<div style="display:flex;gap:10px;padding:10px 14px 14px;"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#EAFBF3 !important;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div></div>';
+    back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:rgba(2,18,13,.72);display:flex;align-items:center;justify-content:center;padding:6px;';
+    back.innerHTML = '<div id="pvCard" style="width:100%;max-width:1100px;height:100%;min-height:0;display:flex;flex-direction:column;background:linear-gradient(160deg,#0F6B4C 0%,#0A4A36 55%,#06291F 100%);border:1.5px solid #E5B454;border-radius:20px;box-shadow:0 14px 34px rgba(0,0,0,.55);overflow:hidden;">' +
+      '<div id="pvHead" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;padding:6px 10px 2px;color:#F2C25A;font-weight:800;font-size:15px;flex:none;"><span>' + esc(tr('Preview')) + '</span></div>' +
+      '<div id="pvBody" style="flex:1;min-height:0;overflow:auto;padding:0 6px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
+      '<div id="pvChecks" style="padding:4px 14px;color:#CDEFE0;background:rgba(0,0,0,.2);overflow:hidden;font-size:12.5px;flex:none;cursor:pointer;"></div>' +
+      '<div style="display:flex;gap:10px;padding:6px 10px 8px;flex:none;"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#EAFBF3 !important;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div></div>';
     document.body.appendChild(back);
     function finish(v){ if(done) return; done = true; document.removeEventListener('keydown', onKey, true); try{ if(cleanup) cleanup(); }catch(e){} back.remove(); resolve(v); }
     function onKey(e){ if(e.key === 'Escape'){ e.stopPropagation(); finish(false); } }
@@ -31809,6 +31813,9 @@ function pvPopup(label, fill, checksFor){
       var rows = [];
       try{ rows = await checksFor(); }catch(e){ rows = [{ level:'warn', name:'The check could not finish' }]; }
       if(done) return; cbox.innerHTML = pcHtml(rows);
+      /* one line, so the document gets the window; tap it for every check. Problems open by themselves. */
+      var openChecks = function(on){ cbox.style.maxHeight = on ? '32vh' : 'none'; cbox.style.overflow = 'auto'; Array.prototype.forEach.call(cbox.children, function(el, i){ if(i) el.style.display = on ? '' : 'none'; }); cbox._open = on; };
+      openChecks(rows.some(function(x){ return x.level === 'fail'; })); cbox.title = tr('Show or hide the checks'); cbox.addEventListener('click', function(){ openChecks(!cbox._open); });
       if(rows.some(function(x){ return x.level === 'fail'; })){ go.textContent = tr('Confirm anyway'); go.style.background = '#B03A2E'; }
       try{ logAudit('other', 'check', null, 'Pesa and Blaze checked a document before preview: ' + rows.filter(function(x){ return x.level === 'fail'; }).length + ' problems, ' + rows.filter(function(x){ return x.level === 'warn'; }).length + ' warnings'); }catch(e){}
     })(); else cbox.style.display = 'none';
@@ -44730,16 +44737,23 @@ function dzApply(box, z){
   }
   box._z = z;
   if(z === 1){ v.scrollLeft = 0; } else { v.scrollLeft = cx * z - v.clientWidth / 2; v.scrollTop = cy * z - v.clientHeight / 2; }
-  var lab = box.querySelector('[data-dz="fit"]'); if(lab) lab.textContent = Math.round(z * 100) + '%';
+  if(z === 1) dzFitPages(box);
+  dzLabel(box);
 }
 function dzMove(box, dir){
   var v = box._view, sx = Math.max(60, v.clientWidth * 0.4), sy = Math.max(60, v.clientHeight * 0.4);
   if(dir === 'left') v.scrollLeft -= sx; else if(dir === 'right') v.scrollLeft += sx; else if(dir === 'up') v.scrollTop -= sy; else if(dir === 'down') v.scrollTop += sy;
 }
-function dzAct(box, act){
+/* in the preview the middle button swaps between a page as wide as is easy to read and the whole page */
+function dzLabel(box){
+  if(!box._fit) return;
+  var pv = box._doc && box._doc.id === 'pvBody', z = box._z || 1, t = !pv || z !== 1 ? Math.round(z * 100) + '%' : tr(box._page ? 'Read' : 'Page');
+  if(box._fit.textContent !== t) box._fit.textContent = t;
+}
+function dzAct(box, act, said){
   if(act === 'in') dzApply(box, (box._z || 1) * 1.25);
   else if(act === 'out') dzApply(box, (box._z || 1) / 1.25);
-  else if(act === 'fit'){ dzApply(box, 1); box._view.scrollTop = 0; box._view.scrollLeft = 0; }
+  else if(act === 'fit'){ box._page = said ? true : (box._z || 1) === 1 && !box._page; dzApply(box, 1); box._view.scrollTop = 0; box._view.scrollLeft = 0; }
   else dzMove(box, act);
 }
 function dzGestures(box){
@@ -44774,24 +44788,38 @@ function dzWrap(t){
   bar.style.cssText = 'display:flex;gap:4px;justify-content:center;flex-wrap:nowrap;padding:4px 0 6px;flex:none;';
   [['out', '−', 'Zoom out'], ['fit', '100%', 'Fit to screen'], ['in', '+', 'Zoom in'], ['left', '←', 'Move left'], ['up', '↑', 'Move up'], ['down', '↓', 'Move down'], ['right', '→', 'Move right']].forEach(function(x){
     var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-dz', x[0]); b.textContent = x[1]; b.title = tr(x[2]); b.setAttribute('aria-label', tr(x[2]));
-    b.style.cssText = 'flex:0 1 ' + (x[0] === 'fit' ? '54px' : '38px') + ';min-width:0;height:34px;padding:0;border-radius:9px;border:1px solid #E5B454;background:#06291F;color:#F4FFF9;font:800 ' + (x[0] === 'fit' ? '12px' : '17px') + '/1 system-ui,sans-serif;cursor:pointer;';
+    b.style.cssText = 'flex:0 1 ' + (x[0] === 'fit' ? '58px' : '38px') + ';min-width:0;height:34px;padding:0;border-radius:9px;border:1px solid #E5B454;background:#06291F;color:#F4FFF9;font:800 ' + (x[0] === 'fit' ? '12px' : '17px') + '/1 system-ui,sans-serif;cursor:pointer;';
     b.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); dzAct(box, x[0]); });
+    if(x[0] === 'fit') box._fit = b;
     bar.appendChild(b);
   });
   var v = document.createElement('div'); v.className = 'dz-view'; v.tabIndex = 0;
-  v.style.cssText = 'overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;' + (pv ? 'flex:1;min-height:120px;max-height:46vh;' : 'max-height:62vh;');
+  v.style.cssText = 'overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;' + (pv ? 'flex:1;min-height:0;' : 'max-height:62vh;');
   t.parentNode.insertBefore(box, t); box.appendChild(bar); box.appendChild(v); v.appendChild(t);
   if(pv){ t.style.maxHeight = 'none'; t.style.overflow = 'visible'; t.style.flex = 'none'; t.style.minHeight = '0'; }
   box._view = v; box._doc = t; box._z = 1;
+  if(pv){ var head = document.getElementById('pvHead'); if(head){ bar.style.padding = '0'; bar.style.flex = '1 1 280px'; bar.style.justifyContent = 'flex-end'; head.appendChild(bar); } dzLabel(box); }
   dzGestures(box);
 }
-/* the preview must end above the Blaze bar, or its own buttons sit underneath it */
+/* a page opens wide enough to read (up to 860 px); Page shows the whole of it in the window at once */
+function dzFitPages(box){
+  if(!box || box._z !== 1 || !box._doc || box._doc.id !== 'pvBody') return;
+  var h = box._view.clientHeight - 4, w = Math.min(box._view.clientWidth - 12, 860); if(h < 80 || w < 80) return;
+  Array.prototype.forEach.call(box._doc.querySelectorAll('img, canvas'), function(el){
+    var st = el.style; st.display = 'block'; st.height = 'auto'; st.marginLeft = 'auto'; st.marginRight = 'auto'; st.maxWidth = '100%';
+    if(box._page){ st.width = 'auto'; st.maxHeight = h + 'px'; } else { st.width = w + 'px'; st.maxHeight = 'none'; }
+  });
+}
+/* while a preview is open the Blaze bar folds to its typing line, and the preview ends above it */
 function dzClearDock(){
-  var back = document.getElementById('pvBack'), card = document.getElementById('pvCard'); if(!back || !card) return;
+  var back = document.getElementById('pvBack'), root = document.documentElement;
+  if(root.classList.contains('pv-open') !== !!back) root.classList.toggle('pv-open', !!back);
+  if(!back) return;
+  if(!document.getElementById('dzCss')){ var css = document.createElement('style'); css.id = 'dzCss'; css.textContent = 'html.pv-open #bzDock .bz-top, html.pv-open #bzDock #bzMsg, html.pv-open #bzAlive{display:none !important;}'; document.head.appendChild(css); }
   var dock = document.getElementById('bzDock'), r = dock && dock.getBoundingClientRect(), h = r && r.height && r.top > window.innerHeight / 3 ? Math.ceil(window.innerHeight - r.top) : 0;
-  var pad = (h ? h + 8 : 14) + 'px', max = h ? 'calc(100% - 0px)' : '86vh';
+  var pad = (h ? h + 4 : 6) + 'px';
   if(back.style.paddingBottom !== pad) back.style.paddingBottom = pad;
-  if(card.style.maxHeight !== max) card.style.maxHeight = max;
+  var box = back.querySelector('.dz-box'); if(box) dzFitPages(box);
 }
 var _dzWait = 0;
 function dzScan(){
@@ -44818,7 +44846,7 @@ function dzParse(raw){
     return { text:'Open a document first, then tell me to zoom in, zoom out, or move left, right, up or down.' };
   }
   var say = { 'in':'Zooming in.', out:'Zooming out.', fit:'Fitted to the screen.', left:'Moving left.', right:'Moving right.', up:'Moving up.', down:'Moving down.' };
-  dzAct(box, act);
+  dzAct(box, act, true);
   return { text:say[act] };
 }
 try{ if(typeof agentParse === 'function'){ var dzAP = agentParse; agentParse = function(raw){ var r = null; try{ r = dzParse(raw); }catch(e){ r = null; } return r || dzAP.apply(this, arguments); }; } }catch(e){}
@@ -44826,6 +44854,7 @@ try{
   if(window.MutationObserver && document.body){
     new MutationObserver(function(){ if(!_dzWait) _dzWait = setTimeout(dzScan, 30); }).observe(document.body, { childList:true, subtree:true });
     window.addEventListener('resize', function(){ dzClearDock(); });
+    document.addEventListener('load', function(e){ if(e.target && e.target.id === 'pvImg') dzScan(); }, true);
     dzScan();
   }
 }catch(e){}

@@ -1780,12 +1780,12 @@ function pvPopup(label, fill, checksFor){
   return new Promise(function(resolve){
     var back = document.createElement('div'), done = false, cleanup = null;
     back.id = 'pvBack'; back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true'); back.setAttribute('aria-label', tr('Preview'));
-    back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:rgba(2,18,13,.72);display:flex;align-items:center;justify-content:center;padding:14px;';
-    back.innerHTML = '<div id="pvCard" style="width:100%;max-width:380px;max-height:86vh;display:flex;flex-direction:column;background:linear-gradient(160deg,#0F6B4C 0%,#0A4A36 55%,#06291F 100%);border:1.5px solid #E5B454;border-radius:20px;box-shadow:0 14px 34px rgba(0,0,0,.55);overflow:hidden;">' +
-      '<div style="padding:12px 16px 8px;color:#F2C25A;font-weight:800;font-size:16px;">' + esc(tr('Preview')) + '</div>' +
-      '<div id="pvBody" style="flex:1;min-height:120px;max-height:46vh;overflow:auto;padding:0 12px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
-      '<div id="pvChecks" style="padding:6px 14px;color:#CDEFE0;background:rgba(0,0,0,.2);max-height:18vh;overflow:auto;font-size:12.5px;"></div>' +
-      '<div style="display:flex;gap:10px;padding:10px 14px 14px;"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#EAFBF3 !important;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div></div>';
+    back.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9998;background:rgba(2,18,13,.72);display:flex;align-items:center;justify-content:center;padding:6px;';
+    back.innerHTML = '<div id="pvCard" style="width:100%;max-width:1100px;height:100%;min-height:0;display:flex;flex-direction:column;background:linear-gradient(160deg,#0F6B4C 0%,#0A4A36 55%,#06291F 100%);border:1.5px solid #E5B454;border-radius:20px;box-shadow:0 14px 34px rgba(0,0,0,.55);overflow:hidden;">' +
+      '<div id="pvHead" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;padding:6px 10px 2px;color:#F2C25A;font-weight:800;font-size:15px;flex:none;"><span>' + esc(tr('Preview')) + '</span></div>' +
+      '<div id="pvBody" style="flex:1;min-height:0;overflow:auto;padding:0 6px;text-align:center;color:#CDEFE0;">' + esc(tr('Preparing the preview')) + '</div>' +
+      '<div id="pvChecks" style="padding:4px 14px;color:#CDEFE0;background:rgba(0,0,0,.2);overflow:hidden;font-size:12.5px;flex:none;cursor:pointer;"></div>' +
+      '<div style="display:flex;gap:10px;padding:6px 10px 8px;flex:none;"><button type="button" class="btn btn-ghost" id="pvNo" style="flex:1;color:#EAFBF3 !important;">' + esc(tr('Close')) + '</button><button type="button" class="btn btn-primary" id="pvGo" style="flex:2;">' + esc(tr(label)) + '</button></div></div>';
     document.body.appendChild(back);
     function finish(v){ if(done) return; done = true; document.removeEventListener('keydown', onKey, true); try{ if(cleanup) cleanup(); }catch(e){} back.remove(); resolve(v); }
     function onKey(e){ if(e.key === 'Escape'){ e.stopPropagation(); finish(false); } }
@@ -1800,6 +1800,9 @@ function pvPopup(label, fill, checksFor){
       var rows = [];
       try{ rows = await checksFor(); }catch(e){ rows = [{ level:'warn', name:'The check could not finish' }]; }
       if(done) return; cbox.innerHTML = pcHtml(rows);
+      /* one line, so the document gets the window; tap it for every check. Problems open by themselves. */
+      var openChecks = function(on){ cbox.style.maxHeight = on ? '32vh' : 'none'; cbox.style.overflow = 'auto'; Array.prototype.forEach.call(cbox.children, function(el, i){ if(i) el.style.display = on ? '' : 'none'; }); cbox._open = on; };
+      openChecks(rows.some(function(x){ return x.level === 'fail'; })); cbox.title = tr('Show or hide the checks'); cbox.addEventListener('click', function(){ openChecks(!cbox._open); });
       if(rows.some(function(x){ return x.level === 'fail'; })){ go.textContent = tr('Confirm anyway'); go.style.background = '#B03A2E'; }
       try{ logAudit('other', 'check', null, 'Pesa and Blaze checked a document before preview: ' + rows.filter(function(x){ return x.level === 'fail'; }).length + ' problems, ' + rows.filter(function(x){ return x.level === 'warn'; }).length + ' warnings'); }catch(e){}
     })(); else cbox.style.display = 'none';
