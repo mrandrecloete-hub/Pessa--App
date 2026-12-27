@@ -1,11 +1,12 @@
 /* Mula Pride Documents: keeps the app on the device so it opens and makes documents without internet.
    Change VERSION with every update so the installed app picks up the new files. */
-var VERSION = 'mpd-2026-12-27b';
+var VERSION = 'mpd-2026-12-27c';
 var FILES = ['./', 'index.html', 'drafter.css?v=20261227b', 'drafter.js?v=20261227b', 'manifest.json', 'lib/jszip.min.js', '../../jspdf.umd.min.js',
   'assets/eagle.jpg', 'assets/template.docx', 'assets/stamp-date.ttf', 'assets/icon-32.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-512-maskable.png',
   '../fonts/Inter-Regular.ttf', '../fonts/Inter-Bold.ttf', '../fonts/Montserrat-Bold.ttf'];
 self.addEventListener('install', function(e){
-  e.waitUntil(caches.open(VERSION).then(function(c){ return c.addAll(FILES); }).then(function(){ return self.skipWaiting(); }));
+  /* each file on its own, so one missing file never stops the app from installing */
+  e.waitUntil(caches.open(VERSION).then(function(c){ return Promise.all(FILES.map(function(f){ return c.add(f).catch(function(){}); })); }).then(function(){ return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function(e){
   e.waitUntil(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k.indexOf('mpd-') === 0 && k !== VERSION; }).map(function(k){ return caches.delete(k); })); }).then(function(){ return self.clients.claim(); }));
