@@ -11252,9 +11252,10 @@ function docOwn(){ return !!(State.settings && State.settings.docOwnBrand); }
 function lhImage(){ var S = State.settings || {}, u = safeImg(S.letterheadDataUrl), m = S.letterheadMeta || {}; return u && m.w && m.h ? { url:u, w:m.w, h:m.h } : null; }
 function lhDraw(doc){
   var L = lhImage(); if(!L) return false;
-  var h = 210 * L.h / L.w, w = 210;
-  if(h > 34){ h = 34; w = h * L.w / L.h; }
-  try{ doc.addImage(L.url, logoImgType(L.url), (210 - w) / 2, 0, w, h); }catch(e){ return false; }
+  // a full width picture fills the top of the page; a narrower one starts at the left margin, level with the text
+  var h = 210 * L.h / L.w, w = 210, x = 0, y = 0;
+  if(h > 34){ h = 34; w = h * L.w / L.h; x = 14; y = 6; }
+  try{ doc.addImage(L.url, logoImgType(L.url), x, y, w, h); }catch(e){ return false; }
   return true;
 }
 // a letterhead picture, ready to store. A whole page is cut down to its top part, then blank space at the bottom is trimmed
@@ -11268,6 +11269,18 @@ function lhBuild(file){
     while(last > 20 && blank(last)) last--;
     var out = document.createElement('canvas'); out.width = W; out.height = Math.min(H, last + 12);
     var o = out.getContext('2d'); o.fillStyle = '#ffffff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(c, 0, 0);
+    // a narrow picture also loses its blank sides, so it lines up with the left margin of the page
+    if(out.width / out.height < 210 / 34){
+      var bk = function(col){ for(var r = 0; r <= last; r++){ var i = (r * W + col) * 4; if(px[i] < 244 || px[i+1] < 244 || px[i+2] < 244) return false; } return true; };
+      var l = 0, rt = W - 1;
+      while(l < rt && bk(l)) l++;
+      while(rt > l && bk(rt)) rt--;
+      if(rt > l){
+        var t = document.createElement('canvas'); t.width = rt - l + 1; t.height = out.height;
+        t.getContext('2d').drawImage(out, l, 0, t.width, t.height, 0, 0, t.width, t.height);
+        out = t;
+      }
+    }
     return { url:out.toDataURL('image/jpeg', 0.88), w:out.width, h:out.height, cut:whole };
   });
 }
@@ -22510,7 +22523,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.567';
+var APP_VERSION = '2026.10.568';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22853,6 +22866,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.568', items:[
+    'A narrow letterhead picture now starts at the left of the page, level with your text, instead of sitting in the middle. Full width letterheads are as before'
+  ] },
   { v:'2026.10.567', items:[
     'A friendlier lettering across the whole app and on your documents: Plus Jakarta Sans, with figures that line up in columns. If you chose Modern or Classic in Settings, you keep it'
   ] },
