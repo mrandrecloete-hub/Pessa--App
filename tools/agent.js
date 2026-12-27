@@ -375,7 +375,7 @@ var BZ_DOCK_CSS = '#bzDock{position:fixed;left:8px;right:8px;bottom:8px;max-widt
   '#bzDock .bz-row{display:flex;gap:8px;align-items:stretch;}#bzDock .bz-in{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:14px;background:#0E1613;border:1px solid rgba(255,255,255,.2);color:#9FB3AA;}' +
   '#bzDock .bz-in:focus-within{border-color:#2BEA9F;}#bzIn{all:unset;flex:1;min-width:0;padding:10px 0;font-size:16px;color:#fff;}#bzIn::placeholder{color:#8FA59C;opacity:1;}' +
   '#bzGo{all:unset;box-sizing:border-box;flex:none;cursor:pointer;display:flex;align-items:center;gap:7px;padding:0 16px;border-radius:14px;font-weight:800;font-size:14.5px;color:#04251C;background:linear-gradient(180deg,#2BEA9F,#0FB574);box-shadow:0 0 12px rgba(18,238,154,.45);}' +
-  '#bzMsg.bz-tall{max-height:min(52vh,430px);}#bzDock .bz-form{display:flex;flex-direction:column;gap:10px;margin-top:10px;}#bzDock .bz-f{display:flex;flex-direction:column;gap:4px;}' +
+  '#bzMsg.bz-tall,#bzMsg.bz-long{max-height:min(52vh,430px);}#bzDock .bz-form{display:flex;flex-direction:column;gap:10px;margin-top:10px;}#bzDock .bz-f{display:flex;flex-direction:column;gap:4px;}' +
   '#bzDock .bz-fl{font-size:13px;font-weight:700;color:#DFF7EC;}#bzDock .bz-f.bz-cur .bz-fl{color:#2BEA9F;}' +
   '#bzDock .bz-f input,#bzDock .bz-f textarea,#bzDock .bz-f select{box-sizing:border-box;width:100%;padding:9px 12px;border-radius:12px;background:#0E1613;border:1px solid rgba(255,255,255,.22);color:#fff;font:inherit;font-size:16px;outline:0;}' +
   '#bzDock .bz-f input:focus,#bzDock .bz-f textarea:focus,#bzDock .bz-f select:focus{border-color:#2BEA9F;}#bzDock .bz-f input::placeholder,#bzDock .bz-f textarea::placeholder{color:#7F948B;}#bzDock .bz-f input[type=date]{color-scheme:dark;}#bzDock .bz-f select option{color:#111;background:#fff;}' +
@@ -400,10 +400,14 @@ function bzFormValues(){
 /* [[words]] in Blaze's text are the key words, shown in green */
 function bzMark(t){ return esc(String(t)).replace(/\[\[(.+?)\]\]/g, '<em>$1</em>'); }
 function bzPlain(t){ return String(t).replace(/\[\[(.+?)\]\]/g, '$1'); }
+/* one Blaze window at a time (owner, 2026-12-27: "blaze still confuses me"): when the bar speaks his page closes, and while his page is open the
+   bar is out of sight. A question that was open in the bar is still there when the page closes. */
+function agPageOpen(){ var r = document.getElementById('agentRoot'); return !!(r && r.querySelector('.ag-page')); }
 function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
+  if(text !== 'Working on it' && agPageOpen()) closeAgentPanel();
   var d = document.getElementById('bzDock');
   if(!d){
-    var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}' + BZ_DOCK_CSS +
+    var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = 'html:has(#agentRoot .ag-page) #bzDock{display:none !important;}#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}' + BZ_DOCK_CSS +
       '#bzDock .bz-think{display:flex;align-items:center;gap:6px;padding:4px 0;}#bzDock .bz-think i{width:8px;height:8px;border-radius:50%;background:#2BEA9F;display:inline-block;}#bzDock .bz-think b{margin-left:6px;}' + BZ_THINK_CSS +
       '#bzDock{background:linear-gradient(180deg,rgba(5,13,11,.74),rgba(5,13,11,.9)),url(' + AGENT_ART + ') right center/cover no-repeat,#050D0B;}' +
       '#bzDock .bz-logo{filter:none;}#bzDock .bz-face{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #F2C25A;box-shadow:0 0 8px rgba(43,234,159,.55);object-fit:cover;}'; document.head.appendChild(st);
@@ -421,7 +425,7 @@ function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
   var tx = text || 'Done. What next?', dated = !fm && (BZ_DATE_RE.test(bzPlain(tx)) || (options || []).some(function(o){ return BZ_DATE_RE.test(o); }));
   d.querySelector('#bzMsg').innerHTML = /^\s*$/.test(tx) ? '' : '<div class="bz-q"><i class="bz-qi">' + (dated ? BZ_ICON.cal : BZ_ICON.ask) + '</i><div class="bz-qt"><div class="bz-qh">' + bzMark(tx) + '</div>' +
     (lines || []).map(function(l){ var eg = /^(for example|e\.g\.|example)\b/i.test(String(l)); return '<div class="bz-ln' + (eg ? ' bz-eg' : '') + '">' + (eg ? BZ_ICON.bulb : '') + '<span>' + esc(l) + '</span></div>'; }).join('') + (fm ? bzFormHtml(fm) : '') + '</div></div>';
-  d.querySelector('#bzMsg').classList.toggle('bz-tall', !!fm);
+  d.querySelector('#bzMsg').classList.toggle('bz-tall', !!fm); d.querySelector('#bzMsg').classList.toggle('bz-long', !fm && !!lines && lines.length > 2 && !document.querySelector('#modalRoot .overlay'));      // steps and lists are read at once, without scrolling
   var b = d.querySelector('#bzBtns'); b.innerHTML = '';
   if(fm){
     var fb = document.createElement('button'); fb.type = 'button'; fb.id = 'bzFill'; fb.className = 'btn btn-primary'; fb.textContent = tr(fm.label || 'Fill them in');
@@ -459,7 +463,17 @@ function agJobStartForm(){
    on the list as open, Blaze asks what to do with it and offers buttons, and he understands the normal answers: another product, a price,
    leave it out, add it to stock, cancel. Anything else gets its own answer and the invoice, quote or order waits. */
 function agJobKey(j){ return j.form ? 'raw' : 'list'; }
-function agJobRedo(){ var j = _bzJob; if(!j) return; if(j.form) agOrderBuild(); else agJobBuild(); }
+function agJobRedo(){
+  var j = _bzJob; if(!j) return;
+  if(!j.form){ agJobBuild(); return; }
+  if(j.open || j.field === 'items' || (j.form.items && !j.shown && j.x)){ if((j.raw || []).length) agOrderBuild(); else agDock('What must be on the order for ' + j.x.name + '?', ['For example: 10 bread and 5 milk']); return; }
+  if(j.form.who && !j.x){ agFormAskWho(); return; }
+  /* the answer opened another page: the form comes back with everything that was on it */
+  var had = j.vals; j.vals = null; if(!agFormBoxes().length || !document.getElementById(j.form.save)) j.shown = false; else had = null;
+  agFormNext(); if(!had) return;
+  setTimeout(function(){ if(_bzJob !== j) return; Object.keys(had).forEach(function(id){ if(had[id] !== '') agJobPut(id, had[id]); }); j.shown = true; agFormNext(); }, 60);
+}
+function agJobPark(){ var j = _bzJob; if(!j || !j.form) return; var bx = agFormBoxes(); if(!bx.length) return; j.vals = {}; bx.forEach(function(e){ j.vals[e.id] = e.value; }); }
 /* one item per line on the list; gives back the first item that is not clear, with its place on the list */
 function agJobSort(j){
   var out = [], open = null;
@@ -540,9 +554,26 @@ function agOrderBuild(){
   j.field = null; agFormNext();
 }
 /* he answered something else while a job is open: one tap goes back to it */
-function agJobBackName(){ var j = _bzJob; return j && !j.mail && !j.rep && (j.open || (!j.form && j.list && j.list.length)) ? tr('Back to the') + ' ' + tr(j.form ? j.form.name : j.kind) : ''; }
+function agJobBackName(){ var j = _bzJob; return j && !j.mail && !j.rep ? tr('Back to the') + ' ' + tr(j.form ? j.form.name : j.kind) : ''; }
 /* gives back false when the words are not about the invoice or quote: then they get a normal answer */
+/* Words that are not an answer to the question he asked: a call for help, a new request or a question. They are never written on a form or taken
+   as a name or a product (2026-12-27: "help" landed in the customer's TIN). */
+function agAsk(text, form){
+  var t = String(text || '').trim(); if(!t) return false;
+  if(/\?\s*$/.test(t) || (typeof bdDaily === 'function' && bdDaily(t, true))) return true;
+  if(/^(?:please\s+)?(?:add|create|make|new)\s+(?:a|an|another|new)\s+(?:new\s+)?(?:product|customer|supplier|cashier|employee|worker|user|expense|branch|invoice|quote|special|voucher)\b/i.test(t)) return true;
+  if(/^(?:help|hulp|i (?:want|need|would like|can ?not|can't|do ?n[o']t)\b|the (?:customer|client) (?:wants?|says|needs)\b|(?:my|the) (?:printer|till|app|screen|scanner)\b|(?:sell|refund|pay|print|open|show|tell|explain|teach)\s+\S)/i.test(t)) return true;
+  return typeof BD_NEW !== 'undefined' && BD_NEW.test(t) && !/^(?:order|email|call|close|check)\b/i.test(t) && (form || /\b(?:to|in|into|on) (?:my |the )?(?:stock|shop|cart)\b/i.test(t) || !/^(?:add|remove|delete|change|set|make)\b/i.test(t)) && !/^(?:is|can|will|do)\s*$/i.test(t);
+}
+/* does it look like an answer for this kind of box? */
+function agFits(kind, text){
+  var t = String(text || '').trim();
+  if(/^(?:skip(?: (?:the )?(?:rest|all))?|no|none|nothing|next|yes|ok(?:ay)?|keep(?: it)?|no notes?|today|tomorrow|full|all|everything|paid(?: in full)?)[.!]?$/i.test(t)) return true;
+  if(agAsk(t)) return false;
+  return /^(?:tin|date|due|valid|received|number)$/.test(kind) ? /\d/.test(t) : true;
+}
 function agJobAdd(text){
+  if(_bzJob && !_bzJob.open && agAsk(text) && !(!_bzJob.who && /\d/.test(text) && !/\?\s*$/.test(text))) return false;
   var j = _bzJob, more = /^(?:and|also|add|plus)\b/i.test(text);
   if(j.open && !(more && !/\bstock\b/i.test(text))){
     var a = agOpenRead(text);
@@ -551,7 +582,9 @@ function agJobAdd(text){
   }
   /* "2 brown bread" while he asks for the contact is one more item, not the customer's contact */
   var item = /^(?:contact|tin)$/.test(j.field || '') && /^\d{1,3}\s*x?\s+[A-Za-z]/.test(String(text).trim()) ? docItems(text) : null, isItem = !!(item && item.items.length && !item.bad.length);
-  if(j.field && j.field !== 'open' && !isItem && !/^(?:and|also|add|plus|put|remove|take off|delete)\b/i.test(text)){ agJobAnswer(text); return true; }
+  if(j.field && j.field !== 'open' && !isItem && !/^(?:and|also|add|plus|put|remove|take off|delete)\b/i.test(text)){ if(agAsk(text)) return false; if(!agFits(j.field, text)){ agJobNext(tr(j.field === 'tin' ? 'A TIN is a number.' : j.field === 'received' ? 'Please give an amount in figures.' : 'I did not understand that date.')); return true; } agJobAnswer(text); return true; }
+  var tel = !j.field && j.pending && /^\+?\d[\d ()\-]{6,}$/.test(String(text).trim());      // a phone number while he shows the invoice is the customer's
+  if(tel){ j.more.contact = String(text).trim(); agJobFill(); agJobReview(); return true; }
   var t = text.replace(/^(?:and|also|add|plus|put)\s+/i, '').trim(), m;
   if((m = t.match(/^(?:remove|take off|delete)\s+(.+)$/i))){ var w = m[1].toLowerCase().replace(/^the\s+/, ''); j.list = j.list.filter(function(x){ return x.toLowerCase().indexOf(w) < 0; }); agJobBuild(); return true; }
   if(j.who && j.list.length && !more && !/\d/.test(t)){ var known = docItems(t); if(!known.items.length && !known.ask.length) return false; }      // "looks good" is not a product
@@ -594,6 +627,21 @@ function agDate(s){
 function agJobPut(id, v){ var el = document.getElementById(id); if(el && v != null){ el.value = v; el.dispatchEvent(new Event('input', { bubbles:true })); } }
 function agJobFill(){ var j = _bzJob; agJobFields(j.kind).forEach(function(f){ if(j.more[f[0]] != null) agJobPut(f[2], j.more[f[0]]); }); }
 function agJobDoc(){ var j = _bzJob; return docSaleDocument(j.kind, j.who, j.list.join(', '), j.more); }
+function agJobSave(){
+  var jj = _bzJob; if(!jj || !jj.pending) return;
+  /* what stands on the form is what is saved, also when the owner typed it there himself */
+  agJobFields(jj.kind).forEach(function(f){ var el = document.getElementById(f[2]); if(!el) return; var v = String(el.value || '').trim(); if(f[0] === 'received'){ if(v !== '' && Number(v) >= 0) jj.more.received = Number(v); } else if(v) jj.more[f[0]] = v; else if(f[0] === 'notes') jj.more.notes = ''; });
+  var p = agJobDoc(); if(!p.draft){ agDock(p.text, p.lines); return; }
+  _bzJob = null; agDock(p.confirm() + ' ' + tr('What next?'));
+}
+/* what he already has is enough: the finished invoice or quote is shown at once, with Looks good, Add details and Cancel (owner, 2026-12-27) */
+function agJobReview(problem){
+  var j = _bzJob; if(!j) return; j.field = null;
+  var d = agJobDoc(); if(!d.draft){ agDock(d.text, d.lines); return; }
+  j.pending = d;
+  var left = agJobFields(j.kind).some(function(f){ return j.more[f[0]] === undefined; }), more = tr('Add details'), quit = tr('Cancel');
+  agDock((problem ? problem + ' ' : '') + tr(j.kind === 'quote' ? 'Here is the quote for' : 'Here is the invoice for') + ' [[' + d.draft.billToName + ']]. ' + tr('Nothing is saved yet. Is it right?'), d.lines, 'Looks good', agJobSave, (left ? [more] : []).concat([quit]), function(x){ if(x === quit) agDockSay('cancel'); else { _bzJob.asked = true; agJobNext(); } });
+}
 function agJobNext(problem){
   var j = _bzJob, f = agJobFields(j.kind).filter(function(x){ return j.more[x[0]] === undefined; })[0];
   if(f){
@@ -612,16 +660,10 @@ function agJobNext(problem){
            so it never shows an empty mm/dd/yyyy; the date in words is shown under it */
         return { key:x[0], label:x[1], type:dt ? 'date' : x[0] === 'received' ? 'number' : x[0] === 'notes' ? 'textarea' : 'text', value:(e && e.value) || (x[0] === 'date' ? todayKey() : ''),
           hint:x[0] === 'received' ? tr('For example 50, or type full') : '' }; }), submit:agJobAll };
-    agDock((problem ? problem + ' ' : '') + tr('A few details for the') + ' [[' + j.kind + ']]. ' + tr('Fill in what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest'], agJobAnswer);
+    agDock((problem ? problem + ' ' : '') + tr('A few details for the') + ' [[' + j.kind + ']]. ' + tr('Fill in what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest', tr('Cancel')], function(x){ if(x === tr('Cancel')) agDockSay('cancel'); else agJobAnswer(x); });
     return;
   }
-  j.field = null;
-  var d = agJobDoc(); if(!d.draft){ agDock(d.text, d.lines); return; }
-  j.pending = d;
-  agDock('All details are in. Check the ' + j.kind + ' for ' + d.draft.billToName + ', then tap Confirm to create it.', d.lines, 'Confirm, create the ' + j.kind, function(){
-    var p = _bzJob && _bzJob.pending; if(!p) return; _bzJob = null;
-    var msg = p.confirm(); agDock(msg + ' What next?');
-  });
+  agJobReview();
 }
 /* all the details at once from the Blaze bar's boxes: the same checks as one by one, empty boxes keep what the form shows */
 function agJobAll(vals){
@@ -670,7 +712,7 @@ function agJobBuild(){ /* items first, then the other boxes */
   j.pending = d; j.shown = '';
   closeModal();
   agWatchShow(function(){ if(j.kind === 'quote') openDocForm('quote', d.draft); else openInvoiceSheet(d.draft); agJobFill(); }, 'Filling in the ' + j.kind);
-  agJobNext();
+  if(j.asked) agJobNext(); else agJobReview();
 }
 function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
@@ -694,7 +736,8 @@ function agDockSay(text){
   if(_bzJob && _bzJob.form){
     if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
     if(_bzJob.open){ var fa = agOpenRead(text); if(fa){ agJobSaid(fa); return; } }
-    else if(_bzJob.field){ agFormAnswer(text); return; }
+    else if(agAsk(text, true)) agJobPark();      /* a new request in the middle of a form: it gets its own answer and the form waits */
+    else if(_bzJob.field){ var fel = document.getElementById(_bzJob.field); if(fel && !agFits(fel.type === 'number' || fel.type === 'date' ? fel.type : 'text', text)){ agFormNext(tr(fel.type === 'date' ? 'I did not understand that date.' : 'Please give an amount in figures.')); return; } agFormAnswer(text); return; }
     else if(/^(yes|confirm|save( it)?|ok(ay)?)[.!]?$/i.test(text)){ agFormSave(); return; }
     else _bzJob = null;
   }
@@ -708,19 +751,25 @@ function agDockSay(text){
   }
   if(_bzJob && !_bzJob.form){
     if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text) && !(_bzJob.open && /^forget it\W*$/i.test(text) && _bzJob.list.length > 1)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
-    if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?)[.!]?$/i.test(text) && _bzJob.pending && !_bzJob.field){ var y = document.getElementById('bzYes'); if(y){ y.click(); return; } agJobBuild(); return; }
+    if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?|(?:it |that )?looks? (?:good|right|fine|ok(?:ay)?)|(?:it |that )?is (?:right|correct)|correct|perfect|ja|lyk goed|sieht gut aus)[.!]?$/i.test(text) && _bzJob.pending && !_bzJob.field){ agJobSave(); return; }
+    if(_bzJob.pending && !_bzJob.field && /^(?:no|nope|nee|nein|not (?:yet|right)|wrong)[.!]?$/i.test(text)){ agJobReview(tr('Tell me what to change, for example: add 2 milk, or remove bread.')); return; }
     if(!/^(open|go to|show|send|record|how|what|why|where|who|when|which)\b/i.test(text) && agJobAdd(text)) return;
   }
   var r; try{ r = docSmartParse(text); }catch(e){ r = null; }
   var stuck = _bzJob && _bzJob.open, back = agJobBackName();
   if(stuck && (!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text))){ agOpenAsk(tr('I did not get that.')); return; }
   if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text) || (aiWebOn() && aiWebOverGuess(text, r))){
-    agDock('Let me think about that.'); openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
+    var q3 = docClosest(text);
+    if(!aiReady() && !(aiWebOn() && (aiWebWanted(text) || aiWebSoft(text)))){      /* nothing more to ask: he says so here, in the same bar */
+      agDockShow({ text:tr('I am not sure what you mean. Did you want one of these?'), lines:[], ask:true, choices:q3 }, back); return;
+    }
+    if(back) agDock(tr('Your answer is on my page.'), [], null, null, [back], function(){ closeModal(); agJobRedo(); }); else agDockClose();
+    openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
   }
   agDockShow(r, back);
 }
 function agDockShow(r, back){
-  if(r.ask && r.choices){ agDock(r.text, r.lines, null, null, r.choices.map(function(c){ return tr(c[0]); }), function(x){ var c = r.choices.filter(function(y){ return tr(y[0]) === x; })[0]; agDockSay(c ? c[1] : x); }); return; }
+  if(r.ask && r.choices){ agDock(r.text, r.lines, null, null, r.choices.map(function(c){ return tr(c[0]); }).concat(back ? [back] : []), function(x){ if(back && x === back){ closeModal(); agJobRedo(); return; } var c = r.choices.filter(function(y){ return tr(y[0]) === x; })[0]; agDockSay(c ? c[1] : x); }); return; }
   agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null, (r.next ? [r.next.label] : []).concat(back && !r.confirm ? [back] : []), function(x){ if(back && x === back){ closeModal(); agJobRedo(); } else if(r.next) agDockSay(r.next.say); });
   if(r.confirm) return;
   if(r.run) agWatchShow(r.run); else if(r.page && r.open !== false) handleDrawerAction(r.page); else if(r.go) openSmartSection(r.go);
@@ -768,6 +817,7 @@ function agNewsHelp(a){
 /* Pesa speaks up on its own only when something NEW needs attention, and never in the middle of a job or while a form is open */
 function agPesaCheck(force){
   if(!force && navigator.webdriver) return;
+  if(agPageOpen()) return;   /* he is talking to somebody on his page */
   var st = State.settings || {};
   if(st.agentOff === true || !State.session || _bzJob) return;
   var list = agNewsList().filter(function(a){ return a.level !== 'info'; });
@@ -894,7 +944,7 @@ function agFormNext(problem){
     _bzFormNext = { fields:boxes.map(function(e){ var sel = e.tagName === 'SELECT';
         return { key:e.id, label:agFormLabel(e) + '?', type:sel ? 'select' : e.type === 'date' ? 'date' : e.type === 'number' ? 'number' : e.tagName === 'TEXTAREA' ? 'textarea' : 'text', value:e.value,
           options:sel ? Array.prototype.map.call(e.options, function(o){ return [o.value, o.text]; }) : null, hint:e.id === j.form.need ? tr('Needed') : '' }; }), submit:agFormAll };
-    agDock((problem ? problem + ' ' : '') + tr('Fill in the') + ' [[' + j.form.name + ']]: ' + tr('answer what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest'], agFormAnswer);
+    agDock((problem ? problem + ' ' : '') + tr('Fill in the') + ' [[' + j.form.name + ']]: ' + tr('answer what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest', tr('Cancel')], function(x){ if(x === tr('Cancel')) agDockSay('cancel'); else agFormAnswer(x); });
     return;
   }
   j.field = null;
@@ -1263,6 +1313,7 @@ var AGENT_SHORT = '<style>' +
 /* the tidy page (2026-12-27): small round buttons in the header, the menu over the panel like the chat list, switches as rows, suggestions as rows */
 var AGENT_TIDY = '<style>' +
   '.ag-page .ag-mtop{position:static !important;gap:6px;}.ag-ib{all:unset;box-sizing:border-box;position:relative;flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#DDF5EA;background:rgba(255,255,255,.07);border:1px solid rgba(124,240,196,.3);}' +
+  '.ag-page .ag-mtop{padding-bottom:13px;}.ag-mtop .ag-ib:after{content:attr(data-l);position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);font-size:10px;font-weight:600;line-height:1.1;white-space:nowrap;color:#DDF5EA;}' +
   '.ag-ib:hover{background:rgba(255,255,255,.15);}.ag-ib:focus-visible{outline:2px solid #F2C25A;outline-offset:1px;}.ag-x{width:36px;height:36px;margin-left:0;}' +
   '.ag-more{flex:none;}.ag-more > summary{list-style:none;}.ag-more > summary::-webkit-details-marker{display:none;}.ag-more > summary .ag-fcount{position:absolute;top:-5px;right:-5px;font-size:10.5px;padding:0 5px;background:#F2B529;color:#04251C;}.ag-more > summary .ag-fcount.hot{background:#FF9B8C;color:#3A0A04;}' +
   '.ag-more > .ag-fbody{position:absolute;left:0;right:0;top:0;bottom:0;z-index:40;border-radius:inherit;background:#03231C;padding:12px;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;}' +
@@ -1735,12 +1786,12 @@ function openAgentSheet(keep){
   var ava = agentArtSvg().replace('class="ag-art" viewBox="0 0 820 516" preserveAspectRatio="xMidYMax slice"', 'class="ag-ava" viewBox="250 40 440 440" preserveAspectRatio="xMidYMid slice"');
   var tab = _agFold.tab || (openN.length ? 'notes' : 'set'), tabs = [['set', tr('Settings')], ['notes', tr('Notes') + (openN.length ? ' (' + openN.length + ')' : '')], ['qa', tr('Quick actions')], ['try', tr('Try asking me')]];
   var ic = function(d){ return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
-  var ib = function(id, name, d){ return '<button type="button" class="ag-ib" id="' + id + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + ic(d) + '</button>'; };
+  var ib = function(id, name, d, l){ return '<button type="button" class="ag-ib" data-l="' + esc(l || name) + '" id="' + id + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + ic(d) + '</button>'; };
   var sw = function(id, on, name, sub){ return '<label class="ag-sw"><span><b>' + tr(name) + '</b>' + (sub ? '<small>' + tr(sub) + '</small>' : '') + '</span><input id="' + id + '" type="checkbox" role="switch"' + (on ? ' checked' : '') + '></label>'; };
   var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE + AGENT_HIST_CSS + AGENT_SHORT + AGENT_TIDY + agentLabelCss() +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="ag-mtop">' + ava + '<div class="ag-mtx"><h2 class="ag-hello" aria-label="' + esc(tr('I am') + ' Blaze, ' + tr('your Pesa AI Assistant')) + '"><b>Blaze</b></h2><div class="ag-mline"><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span><span id="agChatTitle"></span></div></div>' +
-      ib('agHistBtn', tr('History'), '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>') + ib('agNewChat', tr('New chat'), '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>') + '__MORE__' +
+    '<div class="ag-mtop">' + ava + '<div class="ag-mtx"><h2 class="ag-hello" aria-label="' + esc(tr('I am') + ' Blaze, ' + tr('your Pesa AI Assistant')) + '"><b>Blaze</b></h2><div class="ag-mline"><span class="ag-pill' + (on ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : 'Ready') + '</span><span id="agChatTitle"></span></div></div>' +
+      ib('agHistBtn', tr('Chats'), '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>') + ib('agNewChat', tr('New chat'), '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', tr('New')) + '__MORE__' +
       '<button type="button" class="ag-x" id="agClose" aria-label="' + esc(tr('Close')) + '" title="' + esc(tr('Close')) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic ag-note" id="agNote" type="button" aria-label="' + esc(tr('Voice note')) + '" title="' + esc(tr('Voice note')) + '">' + ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>') + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
@@ -1748,7 +1799,7 @@ function openAgentSheet(keep){
     '<div class="ag-out" id="agOut" aria-live="polite"></div><div class="ag-cfoot" id="agChatFoot" hidden></div>' +
     docChoiceHtml(DOC_QUICK);
   var more =
-    '<details class="ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary class="ag-ib" aria-label="' + esc(tr('Menu')) + '" title="' + esc(tr('Menu')) + '">' + ic('<path d="M4 7h16M4 12h16M4 17h16"/>') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody"><div class="ag-hhead"><button type="button" id="agMenuBack" aria-label="' + esc(tr('Back')) + '">' + ic('<path d="M15 5l-7 7 7 7"/>') + '</button><h3>' + esc(tr('Menu')) + '</h3></div>' +
+    '<details class="ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary class="ag-ib" data-l="' + esc(tr('Menu')) + '" aria-label="' + esc(tr('Menu')) + '" title="' + esc(tr('Menu')) + '">' + ic('<path d="M4 7h16M4 12h16M4 17h16"/>') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody"><div class="ag-hhead"><button type="button" id="agMenuBack" aria-label="' + esc(tr('Back')) + '">' + ic('<path d="M15 5l-7 7 7 7"/>') + '</button><h3>' + esc(tr('Menu')) + '</h3></div>' +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3ddc97' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
       '<div class="ag-tabs" role="tablist">' + tabs.map(function(t){ return '<button type="button" role="tab" data-ag-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="ag-tp" data-ag-tp="qa"' + (tab === 'qa' ? '' : ' hidden') + '>' + '<div class="ag-grid">' + AGENT_TILES.map(function(t, i){
@@ -1839,7 +1890,7 @@ function openAgentSheet(keep){
     var box = turn();
     box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div>' + agThinkHtml(true);
     seeTurn(box); busy(true);
-    setTimeout(function(){ busy(false); if(box.isConnected) box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div class="ln">' + esc(tr('I am doing this in the Blaze bar at the bottom of the screen.')) + '</div></div>'; binOn(box, null); agDockSay(t); }, BZ_THINK_MS);
+    setTimeout(function(){ busy(false); if(box.isConnected) box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div class="ln">' + esc(tr('I did this on the screen with you.')) + '</div></div>'; binOn(box, null); closeAgentPanel(); agDockSay(t); }, BZ_THINK_MS);
   }
   function show(q, r, box){
     box = box || turn();
@@ -1900,7 +1951,7 @@ function openAgentSheet(keep){
     if(aiWebOn() && ((!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiWebSoft(t)) || aiWebOverGuess(t, r))){ askAi(t); return; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }
     if(r.page && !r.confirm && !r.open && /^I cannot do that one by myself yet/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }   // an action the rules cannot do: Blaze does it with its action tools, and the page is no longer the end of it
-    if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : ['For open questions, turn on Blaze: tap the Blaze line under the question box.'], choices:docClosest(t) };
+    if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : [tr('I can answer more when my online brain is on: tap Menu at the top, then the line about Blaze.')], choices:docClosest(t) };
     show(t, r);
   }
   function askAi(t, orRules){

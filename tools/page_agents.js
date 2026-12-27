@@ -114,8 +114,8 @@ function paMark(a){ _paActive = { name:a.name, at:Date.now() }; try{ paMarkDock(
 function paMarkDock(){
   var d = document.getElementById('bzDock'); if(!d) return;
   var s = d.querySelector('div > span'); if(!s) return;
-  var busy = _paActive && Date.now() - _paActive.at < 20000;
-  var t = busy ? _paActive.name + ' ' + tr('is working') : paHere().agent.name + ' ' + tr('is ready on this page');
+  var busy = !!d.querySelector('.bz-think') || (typeof _watch !== 'undefined' && !!_watch.busy);
+  var t = tr(busy ? 'Working' : 'Ready to help');      // one name in his bar: Blaze. The agents show their names on their own page (owner, 2026-12-27)
   if(s.textContent !== t) s.textContent = t;
 }
 

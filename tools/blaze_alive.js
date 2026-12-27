@@ -103,7 +103,7 @@ function alGone(){ if(AL.raf) cancelAnimationFrame(AL.raf); AL.raf = 0; if(AL.el
 /* he sits on the top edge of the Blaze page or bar; when there is no room above it he is not shown */
 function alPlace(){
   var h = AL.host; if(!h || !h.isConnected) return false; var r = h.getBoundingClientRect(); if(!r.width) return false;
-  var top = Math.round(r.top), want = AL.dock ? Math.min(118, innerWidth * .3) : Math.min(210, innerWidth * .46), room = top - 6, H = Math.min(want, room); if(H < 64) { AL.el.style.display = 'none'; return true; }
+  var top = Math.round(r.top), want = AL.dock ? (document.querySelector('#modalRoot .overlay') ? 0 : Math.min(96, innerWidth * .24)) /* never over a form's boxes and buttons */ : Math.min(210, innerWidth * .46), room = top - 6, H = Math.min(want, room); if(H < 64) { AL.el.style.display = 'none'; return true; }
   var W = H * 530 / 492, left = Math.round(r.right - W - (AL.dock ? 14 : r.width * .04)), key = [Math.round(H), top, left].join();
   if(key === AL.key) return true; AL.key = key; var st = AL.el.style, dpr = Math.min(3, window.devicePixelRatio || 1), pw = Math.round(W * dpr), ph = Math.round(H * dpr);
   st.display = 'block'; st.width = W + 'px'; st.height = H + 'px'; st.left = left + 'px'; st.top = (top - H + 1) + 'px';

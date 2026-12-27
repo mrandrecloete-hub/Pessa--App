@@ -11,9 +11,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JS
  ck(vp.width+': Blaze stays on screen and asks who', await p.isVisible('#bzDock') && /Who is the invoice for/.test(await msg()), await msg());
  ck('he is on the invoice form', await p.isVisible('#invBillName'));
  await say('Maria'); ck('then he asks what goes on it', /What must go on the invoice for/.test(await msg()), await msg());
- await say('2 maize meal'); ck('he fills the form and asks for the contact', /Customer contact/.test(await msg()) && await p.inputValue('#invBillName')==='Maria Nangolo', await msg());
+ await say('2 maize meal'); ck('he fills the form and shows the invoice', /Here is the invoice for/.test(await msg()) && await p.inputValue('#invBillName')==='Maria Nangolo', await msg());
  await say('add 1 brown bread'); ck('more items can be added', /Brown Bread/i.test(await msg()) && /Maize/.test(await msg()), await msg());
- ck('no Confirm while details are missing', !(await p.$('#bzYes')));
+ await p.locator('#bzBtns button',{hasText:'Add details'}).click(); await p.waitForTimeout(600); ck('no Looks good while he asks for details', !(await p.$('#bzYes')));
  await say('081 555 0000'); ck('asks TIN', /TIN/.test(await msg()), await msg());
  await say('1234567890'); await say('today'); ck('asks due date', /Due date/.test(await msg()), await msg());
  await say('someday'); ck('a bad date is asked again', /did not understand/.test(await msg()), await msg());

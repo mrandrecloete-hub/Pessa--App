@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JSON.stringify(x):'')); if(!c) fail++; };
 (async()=>{ const b=await chromium.launch(); const errs=[];
- const ASK=/zorblax is not in your stock list\. What must I do/, DET=/A few details for the/;
+ const ASK=/zorblax is not in your stock list\. What must I do/, DET=/Here is the (?:invoice|quote) for/;
  const open=async()=>{ const p=await (await b.newContext({viewport:{width:900,height:690},serviceWorkers:'block'})).newPage(); p.on('pageerror',e=>errs.push(e.message)); await require('./biz_boot.js')(p,{demo:true}); await p.evaluate(()=>window.__t.closeModal());
   p.msg=()=>p.evaluate(()=>{ const m=document.querySelector('#bzMsg'); return m?m.innerText.replace(/\n+/g,' / '):''; }); p.btns=()=>p.$$eval('#bzBtns button',e=>e.map(x=>x.innerText.trim()));
   p.ready=async()=>{ await p.waitForTimeout(120); await p.waitForFunction(()=>!document.querySelector('#bzMsg .bz-think'),null,{timeout:5000}); return p.msg(); };
@@ -25,8 +25,8 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c?' '+JS
   // the item in the owner's picture, and a near name
   m=await q.fresh('make an invoice for John for 2 brown bred'); ck('a spelling mistake offers the right product', (await q.btns()).includes('Brown Bread'), await q.btns()); m=await q.tap('Brown Bread'); ck('one tap uses it', /2 x Brown Bread/.test(m), m);
   // details: a product is a product, not the customer's contact
-  m=await q.say('3 rice'); ck('a product named while he asks for details goes on the invoice', /3 x Rice 2kg/.test(m)&&/Customer contact/.test(m), m); m=await q.say('0812345678'); ck('a phone number is still the contact', !/Customer contact/.test(m), m);
-  m=await q.say('Skip the rest'); ck('to Confirm', (await q.btns()).some(x=>/Confirm/.test(x)), m); m=await q.say('looks good'); ck('"looks good" is not a product', !/not in your stock/.test(m), m); m=await q.say('and 2 milk stout'); ck('and an extra item can still be asked about', /milk stout is not in your stock/.test(m), m);
+  await q.tap('Add details'); m=await q.say('3 rice'); ck('a product named while he asks for details goes on the invoice', /3 x Rice 2kg/.test(m)&&/Customer contact/.test(m), m); m=await q.say('0812345678'); ck('a phone number is still the contact', !/Customer contact/.test(m), m);
+  m=await q.say('Skip the rest'); ck('to Confirm', (await q.btns()).some(x=>/Looks good/.test(x)), m); m=await q.say('and 2 milk stout'); ck('and an extra item can still be asked about', /milk stout is not in your stock/.test(m), m);
  };
  const three=async()=>{
   let m=await s.fresh(); m=await s.tap('Add it to stock'); await s.waitForSelector('#pfName'); ck('Add product opens with the name in it', await s.inputValue('#pfName')==='Zorblax'); m=await s.tap('Carry on'); ck('carry on before saving: he says he cannot find it yet', /I still cannot find it/.test(m), m);

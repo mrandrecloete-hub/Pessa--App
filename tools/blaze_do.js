@@ -30,15 +30,54 @@ function bdAnswer(text){
   if(Date.now() - n.at > BD_WAIT || !bdStaff()) return null;
   var a = String(text || '').trim().replace(/[.!]+$/, ''); if(!a) return null;
   if(BD_STOP.test(a)) return { text:tr('Cancelled. Nothing was changed.') };
+  if(bdDaily(a, true)) return null;      // "help" is never somebody's name or a product
   var v = BD_KIND[n.kind](a); if(v == null) return null;
   if(v && v.bad) return bdAsk(n.q, n.kind, n.make, Object.assign({}, n.more, { pre:v.bad }));
   return n.make(v);
+}
+/* "please help me understand: ...", "in simple words, ...": the question behind the polite words */
+function bdPlain(text){
+  var t = String(text || '').trim(), m = t.match(/^(?:please help me understand|could you guide me through this|can you guide me through this|in simple words|in plain words|i(?:'|\u2019)?m not sure about this|i am not sure about this|i do ?n(?:o|'|\u2019)t understand)\s*[:,.]\s*(\S.{3,})$/i);
+  return m ? m[1] : '';
+}
+/* Everyday shop words that must work without internet (owner, 2026-12-27). look:true only asks whether the words belong here. */
+function bdDaily(text, look){
+  var q = String(text || '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/^(?:(?:hey|hi|please|blaze|ok(?:ay)?|sorry)[\s,]+)+/, '').replace(/[?!.\s]+$/, '').replace(/[\s,]+(?:please|asseblief|bitte)$/, '').replace(/\s+/g, ' '), id = '', st = bdStaff();
+  if(!q || q.length > 120) return null;
+  if(/^(?:help|help me|i need (?:some )?help|i need your help|can you help(?: me)?|hulp|help my|hilfe|menu|options)$/.test(q)) id = 'help';
+  else if(/^(?:how (?:do|can|must|should) (?:i|we) (?:use|start(?: with)?|begin(?: with)?|work with) (?:pesa|this app|the app|this)|how does (?:pesa|this app|the app|this) work|(?:i am|i'm) new(?: here)?(?:[.,] ?where (?:should|do|must) i start)?|where (?:should|do|must) i start|show me how (?:to use )?(?:pesa|this|the app)(?: works)?)$/.test(q)) id = 'start';
+  else if(/\b(?:discount|afslag|rabatt)\b/.test(q) && !/\d/.test(q) && !/\b(?:report|total|today|month|week|year|who|gave|given|approve[ds]?|remove|supplier)\b/.test(q) && /^(?:discount$|afslag$|rabatt$|(?:i|we) (?:want|need|would)|how|can|may|give|add|put|apply|where|(?:the |my |a )?(?:customer|client))/.test(q)) id = 'disc';
+  else if(!/cash ?back(?:s)? (?:offer|reward)|\b(?:how much|how many|report|policy|today|month|week|supplier|last sale)\b/.test(q) && /\b(?:wants?|needs?|give|get|asks? for|asking for)\b.*\b(?:money|cash) back\b|\b(?:wants?|needs?|asks? for|asking for) (?:a |his |her |their )?refund\b|^(?:how (?:do|can) (?:i|we) )?(?:give|do|make) (?:a |the )?(?:customer |client )?(?:a )?refund$|^(?:how (?:do|can) (?:i|we) )?refund (?:a |the )?(?:customer|client)$|\b(?:customer|client)\b.*\b(?:returned|is returning|wants to return|brought back|brings back)\b/.test(q)) id = 'back';
+  else if(/\b(?:printer|drukker|drucker)\b/.test(q) && /\b(?:not|n't|isn't|won't|doesn't|can't|cannot|stuck|broken|problem|trouble|help|stopped|connect|set ?up|nie|nicht|offline)\b|n't\b/.test(q) || /^(?:it |pesa |i )?(?:does not|doesn't|do not|won't|will not|can't|cannot|can not) print(?: (?:receipts?|slips?|anything))?$/.test(q)) id = 'printer';
+  else if(/^(?:(?:i|we) (?:want|need|have|would like) to |how (?:do|can|must) (?:i|we) |can (?:i|you) |where (?:do|can) i )?(?:re)?print(?: out)? (?:(?:a|the|my|another|some|his|her|their|customer's|the customer's) )?(?:receipts?|(?:till )?slips?|kwitansie)(?: again| for (?:a|the|my) customer)?$|^(?:the )?(?:customer|client) (?:wants|needs|asks for) (?:a |his |her |their |the )?(?:receipt|slip)$/.test(q)) id = 'receipt';
+  else if(/^(?:show me |where is |tell me about |give me )?(?:all )?my money$|^how is my money(?: doing)?$/.test(q)) id = 'money';
+  if(!id) return null; if(look) return { id:id };
+  if(id === 'help') return { text:tr('I can help. Tap one, or tell me in your own words.'), lines:[], ask:true, choices:st ? [['Today’s sales', 'how much did I sell today'], ['How do I sell?', 'how do I record a sale'], ['Add a product', 'add a product'], ['Make an invoice', 'make an invoice'], ['Give a discount', 'give a discount'], ['Money back', 'the customer wants his money back'], ['Printer problem', 'my printer is not working']] : [['Give a discount', 'give a discount'], ['Print a receipt', 'print a receipt'], ['Printer problem', 'my printer is not working']] };
+  if(id === 'start') return { text:tr('Pesa in four steps:'), lines:[tr('1. Stock: add what you sell, with a price and how many you have.'), tr('2. Sell: tap the products, then Charge, and choose how the customer pays.'), tr('3. Reports: see what you sold, what you spent and your profit.'), tr('4. End of day: count the cash and close the till.')], ask:true, choices:st ? [['Add a product', 'add a product'], ['Open Sell', 'open sell'], ['Today’s sales', 'how much did I sell today']] : [['Open Sell', 'open sell']] };
+  if(id === 'disc'){
+    var ln = st ? [] : [tr('A manager or the owner must approve a discount.')];
+    if(cartPositiveTotal() > 0) return bdOpen(tr('Opening the payment page at the discount. Type the percent or the amount, then tap Apply discount.'), function(){ openChargeSheet(); var b = document.getElementById('dscOpen'); if(b) b.click(); }, ln);
+    return bdOpen(tr('Put the products in the cart first. Then tap Charge and Give a discount.'), function(){ closeModal(); setTab('sell'); }, [tr('Or tell me when the cart is full, for example: give 10% discount.')].concat(ln));
+  }
+  if(id === 'back'){
+    if(!bdLastSale()) return { text:tr('There is no sale to refund yet.'), lines:[tr('When there is one: open Sales and refunds, tap the sale, then Refund.')] };
+    if(!st) return { text:tr('A manager or the owner must do a refund. Please call them.') };
+    return bdOpen(tr('Opening your sales. Tap the sale, then Refund. Choose the items and the reason there.'), openSalesLedgerSheet);
+  }
+  if(id === 'receipt'){
+    var ls = bdLastSale(); if(!ls) return { text:tr('There is no sale yet, so there is no receipt to print.'), lines:[tr('After every sale, tap Print to receipt printer, or Receipt PDF.')] };
+    return bdOpen(tr('Opening the last receipt. Tap Print there.'), function(){ openSaleDetailSheet(ls.id); var b = document.getElementById('sdDoc'); if(b) b.click(); }, [(ls.receiptNo || '') + ' ' + fmtMoney(ls.total)].concat(st ? [tr('For an older receipt, open Sales and refunds and tap the sale.')] : []));
+  }
+  if(id === 'printer') return { text:tr('Let us check the printer, one step at a time:'), lines:[tr('1. Is it switched on, with paper in it and near this device?'), tr('2. Use Chrome or Edge. iPhone and iPad cannot connect to a receipt printer this way.'), tr('3. On the Till page, choose how it is connected: Bluetooth, USB cable, COM port or RawBT.'), tr('4. Tap Open drawer there to test it.'), tr('Still nothing? Use Receipt PDF, so your customer still gets a receipt.')], ask:true, choices:st ? [['Open the Till page', 'open till']] : null };
+  if(!st) return { text:tr('Only the owner or a manager can see that.') };
+  var r = docSmartParse('how much did I sell today'), owe = (State.customers || []).reduce(function(a, c){ return a + Math.max(0, Number(c.balance) || 0); }, 0);
+  return { text:r.text, lines:(r.lines || []).concat([tr('Customers owe you') + ' ' + fmtMoney(owe) + '.']), ask:true, choices:[['Profit this month', 'what is my profit this month'], ['Who owes me', 'who owes me'], ['What I spent this month', 'how much did I spend this month']] };
 }
 var _bdIn = false;      // while a job is being worked out, the sentences it passes on go straight to the other rules
 function doFirst(text){
   if(_bdIn) return null;
   _bdIn = true;
-  try{ var r = bdAnswer(text); return r || (bdStaff() && !(!LINK.running && linkSplit(text)) ? bdRules(String(text || '').trim()) : null); } finally { _bdIn = false; }
+  try{ var pl = bdPlain(text); if(pl){ _bdIn = false; return docSmartParse(pl); } var r = bdAnswer(text) || bdDaily(text) || bfAnswer(text); return r || (bdStaff() && !(!LINK.running && linkSplit(text)) ? bdRules(String(text || '').trim()) : null); } finally { _bdIn = false; }
 }
 /* one product by name: calls next(product), asks which one, or says it is not there */
 function bdProduct(name, next){

@@ -22515,7 +22515,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.586';
+var APP_VERSION = '2026.10.587';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22858,6 +22858,14 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.587', items:[
+    'Blaze is easier: one Blaze window at a time, and the answer always comes in the same place',
+    'Fixed: words such as help or a new question are never written on an invoice or a form any more. Blaze answers, and one tap takes you back to the form',
+    'Ask for an invoice or a quote and it is ready at once, with three buttons: Looks good, Add details and Cancel',
+    'Blaze now understands help, give a discount, money back, print a receipt, my printer is not working and show me my money, also without internet',
+    'Blaze answers about 110 everyday questions about running a shop, also without internet',
+    'His bar only says Blaze, his figure stays off your forms, and the buttons at the top of his page have words'
+  ] },
   { v:'2026.10.586', items:[
     'The menu now says Oshiwambo language translation'
   ] },
@@ -32174,7 +32182,7 @@ var BZ_DOCK_CSS = '#bzDock{position:fixed;left:8px;right:8px;bottom:8px;max-widt
   '#bzDock .bz-row{display:flex;gap:8px;align-items:stretch;}#bzDock .bz-in{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:14px;background:#0E1613;border:1px solid rgba(255,255,255,.2);color:#9FB3AA;}' +
   '#bzDock .bz-in:focus-within{border-color:#2BEA9F;}#bzIn{all:unset;flex:1;min-width:0;padding:10px 0;font-size:16px;color:#fff;}#bzIn::placeholder{color:#8FA59C;opacity:1;}' +
   '#bzGo{all:unset;box-sizing:border-box;flex:none;cursor:pointer;display:flex;align-items:center;gap:7px;padding:0 16px;border-radius:14px;font-weight:800;font-size:14.5px;color:#04251C;background:linear-gradient(180deg,#2BEA9F,#0FB574);box-shadow:0 0 12px rgba(18,238,154,.45);}' +
-  '#bzMsg.bz-tall{max-height:min(52vh,430px);}#bzDock .bz-form{display:flex;flex-direction:column;gap:10px;margin-top:10px;}#bzDock .bz-f{display:flex;flex-direction:column;gap:4px;}' +
+  '#bzMsg.bz-tall,#bzMsg.bz-long{max-height:min(52vh,430px);}#bzDock .bz-form{display:flex;flex-direction:column;gap:10px;margin-top:10px;}#bzDock .bz-f{display:flex;flex-direction:column;gap:4px;}' +
   '#bzDock .bz-fl{font-size:13px;font-weight:700;color:#DFF7EC;}#bzDock .bz-f.bz-cur .bz-fl{color:#2BEA9F;}' +
   '#bzDock .bz-f input,#bzDock .bz-f textarea,#bzDock .bz-f select{box-sizing:border-box;width:100%;padding:9px 12px;border-radius:12px;background:#0E1613;border:1px solid rgba(255,255,255,.22);color:#fff;font:inherit;font-size:16px;outline:0;}' +
   '#bzDock .bz-f input:focus,#bzDock .bz-f textarea:focus,#bzDock .bz-f select:focus{border-color:#2BEA9F;}#bzDock .bz-f input::placeholder,#bzDock .bz-f textarea::placeholder{color:#7F948B;}#bzDock .bz-f input[type=date]{color-scheme:dark;}#bzDock .bz-f select option{color:#111;background:#fff;}' +
@@ -32199,10 +32207,14 @@ function bzFormValues(){
 /* [[words]] in Blaze's text are the key words, shown in green */
 function bzMark(t){ return esc(String(t)).replace(/\[\[(.+?)\]\]/g, '<em>$1</em>'); }
 function bzPlain(t){ return String(t).replace(/\[\[(.+?)\]\]/g, '$1'); }
+/* one Blaze window at a time (owner, 2026-12-27: "blaze still confuses me"): when the bar speaks his page closes, and while his page is open the
+   bar is out of sight. A question that was open in the bar is still there when the page closes. */
+function agPageOpen(){ var r = document.getElementById('agentRoot'); return !!(r && r.querySelector('.ag-page')); }
 function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
+  if(text !== 'Working on it' && agPageOpen()) closeAgentPanel();
   var d = document.getElementById('bzDock');
   if(!d){
-    var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = '#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}' + BZ_DOCK_CSS +
+    var st = document.createElement('style'); st.id = 'bzDockCss'; st.textContent = 'html:has(#agentRoot .ag-page) #bzDock{display:none !important;}#modalRoot .overlay{padding-bottom:var(--bzh,150px);} .app{padding-bottom:var(--bzh,150px);} .ai-dock{display:none !important;}' + BZ_DOCK_CSS +
       '#bzDock .bz-think{display:flex;align-items:center;gap:6px;padding:4px 0;}#bzDock .bz-think i{width:8px;height:8px;border-radius:50%;background:#2BEA9F;display:inline-block;}#bzDock .bz-think b{margin-left:6px;}' + BZ_THINK_CSS +
       '#bzDock{background:linear-gradient(180deg,rgba(5,13,11,.74),rgba(5,13,11,.9)),url(' + AGENT_ART + ') right center/cover no-repeat,#050D0B;}' +
       '#bzDock .bz-logo{filter:none;}#bzDock .bz-face{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #F2C25A;box-shadow:0 0 8px rgba(43,234,159,.55);object-fit:cover;}'; document.head.appendChild(st);
@@ -32220,7 +32232,7 @@ function agDock(text, lines, confirmLabel, onConfirm, options, onPick){
   var tx = text || 'Done. What next?', dated = !fm && (BZ_DATE_RE.test(bzPlain(tx)) || (options || []).some(function(o){ return BZ_DATE_RE.test(o); }));
   d.querySelector('#bzMsg').innerHTML = /^\s*$/.test(tx) ? '' : '<div class="bz-q"><i class="bz-qi">' + (dated ? BZ_ICON.cal : BZ_ICON.ask) + '</i><div class="bz-qt"><div class="bz-qh">' + bzMark(tx) + '</div>' +
     (lines || []).map(function(l){ var eg = /^(for example|e\.g\.|example)\b/i.test(String(l)); return '<div class="bz-ln' + (eg ? ' bz-eg' : '') + '">' + (eg ? BZ_ICON.bulb : '') + '<span>' + esc(l) + '</span></div>'; }).join('') + (fm ? bzFormHtml(fm) : '') + '</div></div>';
-  d.querySelector('#bzMsg').classList.toggle('bz-tall', !!fm);
+  d.querySelector('#bzMsg').classList.toggle('bz-tall', !!fm); d.querySelector('#bzMsg').classList.toggle('bz-long', !fm && !!lines && lines.length > 2 && !document.querySelector('#modalRoot .overlay'));      // steps and lists are read at once, without scrolling
   var b = d.querySelector('#bzBtns'); b.innerHTML = '';
   if(fm){
     var fb = document.createElement('button'); fb.type = 'button'; fb.id = 'bzFill'; fb.className = 'btn btn-primary'; fb.textContent = tr(fm.label || 'Fill them in');
@@ -32258,7 +32270,17 @@ function agJobStartForm(){
    on the list as open, Blaze asks what to do with it and offers buttons, and he understands the normal answers: another product, a price,
    leave it out, add it to stock, cancel. Anything else gets its own answer and the invoice, quote or order waits. */
 function agJobKey(j){ return j.form ? 'raw' : 'list'; }
-function agJobRedo(){ var j = _bzJob; if(!j) return; if(j.form) agOrderBuild(); else agJobBuild(); }
+function agJobRedo(){
+  var j = _bzJob; if(!j) return;
+  if(!j.form){ agJobBuild(); return; }
+  if(j.open || j.field === 'items' || (j.form.items && !j.shown && j.x)){ if((j.raw || []).length) agOrderBuild(); else agDock('What must be on the order for ' + j.x.name + '?', ['For example: 10 bread and 5 milk']); return; }
+  if(j.form.who && !j.x){ agFormAskWho(); return; }
+  /* the answer opened another page: the form comes back with everything that was on it */
+  var had = j.vals; j.vals = null; if(!agFormBoxes().length || !document.getElementById(j.form.save)) j.shown = false; else had = null;
+  agFormNext(); if(!had) return;
+  setTimeout(function(){ if(_bzJob !== j) return; Object.keys(had).forEach(function(id){ if(had[id] !== '') agJobPut(id, had[id]); }); j.shown = true; agFormNext(); }, 60);
+}
+function agJobPark(){ var j = _bzJob; if(!j || !j.form) return; var bx = agFormBoxes(); if(!bx.length) return; j.vals = {}; bx.forEach(function(e){ j.vals[e.id] = e.value; }); }
 /* one item per line on the list; gives back the first item that is not clear, with its place on the list */
 function agJobSort(j){
   var out = [], open = null;
@@ -32339,9 +32361,26 @@ function agOrderBuild(){
   j.field = null; agFormNext();
 }
 /* he answered something else while a job is open: one tap goes back to it */
-function agJobBackName(){ var j = _bzJob; return j && !j.mail && !j.rep && (j.open || (!j.form && j.list && j.list.length)) ? tr('Back to the') + ' ' + tr(j.form ? j.form.name : j.kind) : ''; }
+function agJobBackName(){ var j = _bzJob; return j && !j.mail && !j.rep ? tr('Back to the') + ' ' + tr(j.form ? j.form.name : j.kind) : ''; }
 /* gives back false when the words are not about the invoice or quote: then they get a normal answer */
+/* Words that are not an answer to the question he asked: a call for help, a new request or a question. They are never written on a form or taken
+   as a name or a product (2026-12-27: "help" landed in the customer's TIN). */
+function agAsk(text, form){
+  var t = String(text || '').trim(); if(!t) return false;
+  if(/\?\s*$/.test(t) || (typeof bdDaily === 'function' && bdDaily(t, true))) return true;
+  if(/^(?:please\s+)?(?:add|create|make|new)\s+(?:a|an|another|new)\s+(?:new\s+)?(?:product|customer|supplier|cashier|employee|worker|user|expense|branch|invoice|quote|special|voucher)\b/i.test(t)) return true;
+  if(/^(?:help|hulp|i (?:want|need|would like|can ?not|can't|do ?n[o']t)\b|the (?:customer|client) (?:wants?|says|needs)\b|(?:my|the) (?:printer|till|app|screen|scanner)\b|(?:sell|refund|pay|print|open|show|tell|explain|teach)\s+\S)/i.test(t)) return true;
+  return typeof BD_NEW !== 'undefined' && BD_NEW.test(t) && !/^(?:order|email|call|close|check)\b/i.test(t) && (form || /\b(?:to|in|into|on) (?:my |the )?(?:stock|shop|cart)\b/i.test(t) || !/^(?:add|remove|delete|change|set|make)\b/i.test(t)) && !/^(?:is|can|will|do)\s*$/i.test(t);
+}
+/* does it look like an answer for this kind of box? */
+function agFits(kind, text){
+  var t = String(text || '').trim();
+  if(/^(?:skip(?: (?:the )?(?:rest|all))?|no|none|nothing|next|yes|ok(?:ay)?|keep(?: it)?|no notes?|today|tomorrow|full|all|everything|paid(?: in full)?)[.!]?$/i.test(t)) return true;
+  if(agAsk(t)) return false;
+  return /^(?:tin|date|due|valid|received|number)$/.test(kind) ? /\d/.test(t) : true;
+}
 function agJobAdd(text){
+  if(_bzJob && !_bzJob.open && agAsk(text) && !(!_bzJob.who && /\d/.test(text) && !/\?\s*$/.test(text))) return false;
   var j = _bzJob, more = /^(?:and|also|add|plus)\b/i.test(text);
   if(j.open && !(more && !/\bstock\b/i.test(text))){
     var a = agOpenRead(text);
@@ -32350,7 +32389,9 @@ function agJobAdd(text){
   }
   /* "2 brown bread" while he asks for the contact is one more item, not the customer's contact */
   var item = /^(?:contact|tin)$/.test(j.field || '') && /^\d{1,3}\s*x?\s+[A-Za-z]/.test(String(text).trim()) ? docItems(text) : null, isItem = !!(item && item.items.length && !item.bad.length);
-  if(j.field && j.field !== 'open' && !isItem && !/^(?:and|also|add|plus|put|remove|take off|delete)\b/i.test(text)){ agJobAnswer(text); return true; }
+  if(j.field && j.field !== 'open' && !isItem && !/^(?:and|also|add|plus|put|remove|take off|delete)\b/i.test(text)){ if(agAsk(text)) return false; if(!agFits(j.field, text)){ agJobNext(tr(j.field === 'tin' ? 'A TIN is a number.' : j.field === 'received' ? 'Please give an amount in figures.' : 'I did not understand that date.')); return true; } agJobAnswer(text); return true; }
+  var tel = !j.field && j.pending && /^\+?\d[\d ()\-]{6,}$/.test(String(text).trim());      // a phone number while he shows the invoice is the customer's
+  if(tel){ j.more.contact = String(text).trim(); agJobFill(); agJobReview(); return true; }
   var t = text.replace(/^(?:and|also|add|plus|put)\s+/i, '').trim(), m;
   if((m = t.match(/^(?:remove|take off|delete)\s+(.+)$/i))){ var w = m[1].toLowerCase().replace(/^the\s+/, ''); j.list = j.list.filter(function(x){ return x.toLowerCase().indexOf(w) < 0; }); agJobBuild(); return true; }
   if(j.who && j.list.length && !more && !/\d/.test(t)){ var known = docItems(t); if(!known.items.length && !known.ask.length) return false; }      // "looks good" is not a product
@@ -32393,6 +32434,21 @@ function agDate(s){
 function agJobPut(id, v){ var el = document.getElementById(id); if(el && v != null){ el.value = v; el.dispatchEvent(new Event('input', { bubbles:true })); } }
 function agJobFill(){ var j = _bzJob; agJobFields(j.kind).forEach(function(f){ if(j.more[f[0]] != null) agJobPut(f[2], j.more[f[0]]); }); }
 function agJobDoc(){ var j = _bzJob; return docSaleDocument(j.kind, j.who, j.list.join(', '), j.more); }
+function agJobSave(){
+  var jj = _bzJob; if(!jj || !jj.pending) return;
+  /* what stands on the form is what is saved, also when the owner typed it there himself */
+  agJobFields(jj.kind).forEach(function(f){ var el = document.getElementById(f[2]); if(!el) return; var v = String(el.value || '').trim(); if(f[0] === 'received'){ if(v !== '' && Number(v) >= 0) jj.more.received = Number(v); } else if(v) jj.more[f[0]] = v; else if(f[0] === 'notes') jj.more.notes = ''; });
+  var p = agJobDoc(); if(!p.draft){ agDock(p.text, p.lines); return; }
+  _bzJob = null; agDock(p.confirm() + ' ' + tr('What next?'));
+}
+/* what he already has is enough: the finished invoice or quote is shown at once, with Looks good, Add details and Cancel (owner, 2026-12-27) */
+function agJobReview(problem){
+  var j = _bzJob; if(!j) return; j.field = null;
+  var d = agJobDoc(); if(!d.draft){ agDock(d.text, d.lines); return; }
+  j.pending = d;
+  var left = agJobFields(j.kind).some(function(f){ return j.more[f[0]] === undefined; }), more = tr('Add details'), quit = tr('Cancel');
+  agDock((problem ? problem + ' ' : '') + tr(j.kind === 'quote' ? 'Here is the quote for' : 'Here is the invoice for') + ' [[' + d.draft.billToName + ']]. ' + tr('Nothing is saved yet. Is it right?'), d.lines, 'Looks good', agJobSave, (left ? [more] : []).concat([quit]), function(x){ if(x === quit) agDockSay('cancel'); else { _bzJob.asked = true; agJobNext(); } });
+}
 function agJobNext(problem){
   var j = _bzJob, f = agJobFields(j.kind).filter(function(x){ return j.more[x[0]] === undefined; })[0];
   if(f){
@@ -32411,16 +32467,10 @@ function agJobNext(problem){
            so it never shows an empty mm/dd/yyyy; the date in words is shown under it */
         return { key:x[0], label:x[1], type:dt ? 'date' : x[0] === 'received' ? 'number' : x[0] === 'notes' ? 'textarea' : 'text', value:(e && e.value) || (x[0] === 'date' ? todayKey() : ''),
           hint:x[0] === 'received' ? tr('For example 50, or type full') : '' }; }), submit:agJobAll };
-    agDock((problem ? problem + ' ' : '') + tr('A few details for the') + ' [[' + j.kind + ']]. ' + tr('Fill in what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest'], agJobAnswer);
+    agDock((problem ? problem + ' ' : '') + tr('A few details for the') + ' [[' + j.kind + ']]. ' + tr('Fill in what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest', tr('Cancel')], function(x){ if(x === tr('Cancel')) agDockSay('cancel'); else agJobAnswer(x); });
     return;
   }
-  j.field = null;
-  var d = agJobDoc(); if(!d.draft){ agDock(d.text, d.lines); return; }
-  j.pending = d;
-  agDock('All details are in. Check the ' + j.kind + ' for ' + d.draft.billToName + ', then tap Confirm to create it.', d.lines, 'Confirm, create the ' + j.kind, function(){
-    var p = _bzJob && _bzJob.pending; if(!p) return; _bzJob = null;
-    var msg = p.confirm(); agDock(msg + ' What next?');
-  });
+  agJobReview();
 }
 /* all the details at once from the Blaze bar's boxes: the same checks as one by one, empty boxes keep what the form shows */
 function agJobAll(vals){
@@ -32469,7 +32519,7 @@ function agJobBuild(){ /* items first, then the other boxes */
   j.pending = d; j.shown = '';
   closeModal();
   agWatchShow(function(){ if(j.kind === 'quote') openDocForm('quote', d.draft); else openInvoiceSheet(d.draft); agJobFill(); }, 'Filling in the ' + j.kind);
-  agJobNext();
+  if(j.asked) agJobNext(); else agJobReview();
 }
 function agDockSay(text){
   if(!State.session){ agDockClose(); return; }
@@ -32493,7 +32543,8 @@ function agDockSay(text){
   if(_bzJob && _bzJob.form){
     if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
     if(_bzJob.open){ var fa = agOpenRead(text); if(fa){ agJobSaid(fa); return; } }
-    else if(_bzJob.field){ agFormAnswer(text); return; }
+    else if(agAsk(text, true)) agJobPark();      /* a new request in the middle of a form: it gets its own answer and the form waits */
+    else if(_bzJob.field){ var fel = document.getElementById(_bzJob.field); if(fel && !agFits(fel.type === 'number' || fel.type === 'date' ? fel.type : 'text', text)){ agFormNext(tr(fel.type === 'date' ? 'I did not understand that date.' : 'Please give an amount in figures.')); return; } agFormAnswer(text); return; }
     else if(/^(yes|confirm|save( it)?|ok(ay)?)[.!]?$/i.test(text)){ agFormSave(); return; }
     else _bzJob = null;
   }
@@ -32507,19 +32558,25 @@ function agDockSay(text){
   }
   if(_bzJob && !_bzJob.form){
     if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text) && !(_bzJob.open && /^forget it\W*$/i.test(text) && _bzJob.list.length > 1)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
-    if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?)[.!]?$/i.test(text) && _bzJob.pending && !_bzJob.field){ var y = document.getElementById('bzYes'); if(y){ y.click(); return; } agJobBuild(); return; }
+    if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?|(?:it |that )?looks? (?:good|right|fine|ok(?:ay)?)|(?:it |that )?is (?:right|correct)|correct|perfect|ja|lyk goed|sieht gut aus)[.!]?$/i.test(text) && _bzJob.pending && !_bzJob.field){ agJobSave(); return; }
+    if(_bzJob.pending && !_bzJob.field && /^(?:no|nope|nee|nein|not (?:yet|right)|wrong)[.!]?$/i.test(text)){ agJobReview(tr('Tell me what to change, for example: add 2 milk, or remove bread.')); return; }
     if(!/^(open|go to|show|send|record|how|what|why|where|who|when|which)\b/i.test(text) && agJobAdd(text)) return;
   }
   var r; try{ r = docSmartParse(text); }catch(e){ r = null; }
   var stuck = _bzJob && _bzJob.open, back = agJobBackName();
   if(stuck && (!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text))){ agOpenAsk(tr('I did not get that.')); return; }
   if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text) || (aiWebOn() && aiWebOverGuess(text, r))){
-    agDock('Let me think about that.'); openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
+    var q3 = docClosest(text);
+    if(!aiReady() && !(aiWebOn() && (aiWebWanted(text) || aiWebSoft(text)))){      /* nothing more to ask: he says so here, in the same bar */
+      agDockShow({ text:tr('I am not sure what you mean. Did you want one of these?'), lines:[], ask:true, choices:q3 }, back); return;
+    }
+    if(back) agDock(tr('Your answer is on my page.'), [], null, null, [back], function(){ closeModal(); agJobRedo(); }); else agDockClose();
+    openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
   }
   agDockShow(r, back);
 }
 function agDockShow(r, back){
-  if(r.ask && r.choices){ agDock(r.text, r.lines, null, null, r.choices.map(function(c){ return tr(c[0]); }), function(x){ var c = r.choices.filter(function(y){ return tr(y[0]) === x; })[0]; agDockSay(c ? c[1] : x); }); return; }
+  if(r.ask && r.choices){ agDock(r.text, r.lines, null, null, r.choices.map(function(c){ return tr(c[0]); }).concat(back ? [back] : []), function(x){ if(back && x === back){ closeModal(); agJobRedo(); return; } var c = r.choices.filter(function(y){ return tr(y[0]) === x; })[0]; agDockSay(c ? c[1] : x); }); return; }
   agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null, (r.next ? [r.next.label] : []).concat(back && !r.confirm ? [back] : []), function(x){ if(back && x === back){ closeModal(); agJobRedo(); } else if(r.next) agDockSay(r.next.say); });
   if(r.confirm) return;
   if(r.run) agWatchShow(r.run); else if(r.page && r.open !== false) handleDrawerAction(r.page); else if(r.go) openSmartSection(r.go);
@@ -32567,6 +32624,7 @@ function agNewsHelp(a){
 /* Pesa speaks up on its own only when something NEW needs attention, and never in the middle of a job or while a form is open */
 function agPesaCheck(force){
   if(!force && navigator.webdriver) return;
+  if(agPageOpen()) return;   /* he is talking to somebody on his page */
   var st = State.settings || {};
   if(st.agentOff === true || !State.session || _bzJob) return;
   var list = agNewsList().filter(function(a){ return a.level !== 'info'; });
@@ -32693,7 +32751,7 @@ function agFormNext(problem){
     _bzFormNext = { fields:boxes.map(function(e){ var sel = e.tagName === 'SELECT';
         return { key:e.id, label:agFormLabel(e) + '?', type:sel ? 'select' : e.type === 'date' ? 'date' : e.type === 'number' ? 'number' : e.tagName === 'TEXTAREA' ? 'textarea' : 'text', value:e.value,
           options:sel ? Array.prototype.map.call(e.options, function(o){ return [o.value, o.text]; }) : null, hint:e.id === j.form.need ? tr('Needed') : '' }; }), submit:agFormAll };
-    agDock((problem ? problem + ' ' : '') + tr('Fill in the') + ' [[' + j.form.name + ']]: ' + tr('answer what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest'], agFormAnswer);
+    agDock((problem ? problem + ' ' : '') + tr('Fill in the') + ' [[' + j.form.name + ']]: ' + tr('answer what you know and leave the rest empty, then tap Fill them in.'), hint, null, null, ['Skip the rest', tr('Cancel')], function(x){ if(x === tr('Cancel')) agDockSay('cancel'); else agFormAnswer(x); });
     return;
   }
   j.field = null;
@@ -33062,6 +33120,7 @@ var AGENT_SHORT = '<style>' +
 /* the tidy page (2026-12-27): small round buttons in the header, the menu over the panel like the chat list, switches as rows, suggestions as rows */
 var AGENT_TIDY = '<style>' +
   '.ag-page .ag-mtop{position:static !important;gap:6px;}.ag-ib{all:unset;box-sizing:border-box;position:relative;flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#DDF5EA;background:rgba(255,255,255,.07);border:1px solid rgba(124,240,196,.3);}' +
+  '.ag-page .ag-mtop{padding-bottom:13px;}.ag-mtop .ag-ib:after{content:attr(data-l);position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);font-size:10px;font-weight:600;line-height:1.1;white-space:nowrap;color:#DDF5EA;}' +
   '.ag-ib:hover{background:rgba(255,255,255,.15);}.ag-ib:focus-visible{outline:2px solid #F2C25A;outline-offset:1px;}.ag-x{width:36px;height:36px;margin-left:0;}' +
   '.ag-more{flex:none;}.ag-more > summary{list-style:none;}.ag-more > summary::-webkit-details-marker{display:none;}.ag-more > summary .ag-fcount{position:absolute;top:-5px;right:-5px;font-size:10.5px;padding:0 5px;background:#F2B529;color:#04251C;}.ag-more > summary .ag-fcount.hot{background:#FF9B8C;color:#3A0A04;}' +
   '.ag-more > .ag-fbody{position:absolute;left:0;right:0;top:0;bottom:0;z-index:40;border-radius:inherit;background:#03231C;padding:12px;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;}' +
@@ -33534,12 +33593,12 @@ function openAgentSheet(keep){
   var ava = agentArtSvg().replace('class="ag-art" viewBox="0 0 820 516" preserveAspectRatio="xMidYMax slice"', 'class="ag-ava" viewBox="250 40 440 440" preserveAspectRatio="xMidYMid slice"');
   var tab = _agFold.tab || (openN.length ? 'notes' : 'set'), tabs = [['set', tr('Settings')], ['notes', tr('Notes') + (openN.length ? ' (' + openN.length + ')' : '')], ['qa', tr('Quick actions')], ['try', tr('Try asking me')]];
   var ic = function(d){ return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
-  var ib = function(id, name, d){ return '<button type="button" class="ag-ib" id="' + id + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + ic(d) + '</button>'; };
+  var ib = function(id, name, d, l){ return '<button type="button" class="ag-ib" data-l="' + esc(l || name) + '" id="' + id + '" aria-label="' + esc(name) + '" title="' + esc(name) + '">' + ic(d) + '</button>'; };
   var sw = function(id, on, name, sub){ return '<label class="ag-sw"><span><b>' + tr(name) + '</b>' + (sub ? '<small>' + tr(sub) + '</small>' : '') + '</span><input id="' + id + '" type="checkbox" role="switch"' + (on ? ' checked' : '') + '></label>'; };
   var html = ACCT_CSS3 + AGENT_CSS + AGENT_LOOK + AGENT_DOCK + AGENT_ALIVE + AGENT_HIST_CSS + AGENT_SHORT + AGENT_TIDY + agentLabelCss() +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="ag-mtop">' + ava + '<div class="ag-mtx"><h2 class="ag-hello" aria-label="' + esc(tr('I am') + ' Blaze, ' + tr('your Pesa AI Assistant')) + '"><b>Blaze</b></h2><div class="ag-mline"><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span><span id="agChatTitle"></span></div></div>' +
-      ib('agHistBtn', tr('History'), '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>') + ib('agNewChat', tr('New chat'), '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>') + '__MORE__' +
+    '<div class="ag-mtop">' + ava + '<div class="ag-mtx"><h2 class="ag-hello" aria-label="' + esc(tr('I am') + ' Blaze, ' + tr('your Pesa AI Assistant')) + '"><b>Blaze</b></h2><div class="ag-mline"><span class="ag-pill' + (on ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : 'Ready') + '</span><span id="agChatTitle"></span></div></div>' +
+      ib('agHistBtn', tr('Chats'), '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>') + ib('agNewChat', tr('New chat'), '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', tr('New')) + '__MORE__' +
       '<button type="button" class="ag-x" id="agClose" aria-label="' + esc(tr('Close')) + '" title="' + esc(tr('Close')) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       '<button class="ag-mic" id="agClip" type="button" aria-label="' + esc(tr('Attach a file')) + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7L10.2 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7.6"/></svg></button>' + (voiceSupported() ? '<button class="ag-mic ag-note" id="agNote" type="button" aria-label="' + esc(tr('Voice note')) + '" title="' + esc(tr('Voice note')) + '">' + ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>') + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
@@ -33547,7 +33606,7 @@ function openAgentSheet(keep){
     '<div class="ag-out" id="agOut" aria-live="polite"></div><div class="ag-cfoot" id="agChatFoot" hidden></div>' +
     docChoiceHtml(DOC_QUICK);
   var more =
-    '<details class="ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary class="ag-ib" aria-label="' + esc(tr('Menu')) + '" title="' + esc(tr('Menu')) + '">' + ic('<path d="M4 7h16M4 12h16M4 17h16"/>') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody"><div class="ag-hhead"><button type="button" id="agMenuBack" aria-label="' + esc(tr('Back')) + '">' + ic('<path d="M15 5l-7 7 7 7"/>') + '</button><h3>' + esc(tr('Menu')) + '</h3></div>' +
+    '<details class="ag-more" data-fold="more"' + (_agFold.more ? ' open' : '') + '><summary class="ag-ib" data-l="' + esc(tr('Menu')) + '" aria-label="' + esc(tr('Menu')) + '" title="' + esc(tr('Menu')) + '">' + ic('<path d="M4 7h16M4 12h16M4 17h16"/>') + (openN.length ? '<span class="ag-fcount' + (hot ? ' hot' : '') + '">' + openN.length + '</span>' : '') + '</summary><div class="ag-fbody"><div class="ag-hhead"><button type="button" id="agMenuBack" aria-label="' + esc(tr('Back')) + '">' + ic('<path d="M15 5l-7 7 7 7"/>') + '</button><h3>' + esc(tr('Menu')) + '</h3></div>' +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3ddc97' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
       '<div class="ag-tabs" role="tablist">' + tabs.map(function(t){ return '<button type="button" role="tab" data-ag-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="ag-tp" data-ag-tp="qa"' + (tab === 'qa' ? '' : ' hidden') + '>' + '<div class="ag-grid">' + AGENT_TILES.map(function(t, i){
@@ -33638,7 +33697,7 @@ function openAgentSheet(keep){
     var box = turn();
     box.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div>' + agThinkHtml(true);
     seeTurn(box); busy(true);
-    setTimeout(function(){ busy(false); if(box.isConnected) box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div class="ln">' + esc(tr('I am doing this in the Blaze bar at the bottom of the screen.')) + '</div></div>'; binOn(box, null); agDockSay(t); }, BZ_THINK_MS);
+    setTimeout(function(){ busy(false); if(box.isConnected) box.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div class="ln">' + esc(tr('I did this on the screen with you.')) + '</div></div>'; binOn(box, null); closeAgentPanel(); agDockSay(t); }, BZ_THINK_MS);
   }
   function show(q, r, box){
     box = box || turn();
@@ -33699,7 +33758,7 @@ function openAgentSheet(keep){
     if(aiWebOn() && ((!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiWebSoft(t)) || aiWebOverGuess(t, r))){ askAi(t); return; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }
     if(r.page && !r.confirm && !r.open && /^I cannot do that one by myself yet/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }   // an action the rules cannot do: Blaze does it with its action tools, and the page is no longer the end of it
-    if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : ['For open questions, turn on Blaze: tap the Blaze line under the question box.'], choices:docClosest(t) };
+    if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : [tr('I can answer more when my online brain is on: tap Menu at the top, then the line about Blaze.')], choices:docClosest(t) };
     show(t, r);
   }
   function askAi(t, orRules){
@@ -37083,8 +37142,8 @@ function paMark(a){ _paActive = { name:a.name, at:Date.now() }; try{ paMarkDock(
 function paMarkDock(){
   var d = document.getElementById('bzDock'); if(!d) return;
   var s = d.querySelector('div > span'); if(!s) return;
-  var busy = _paActive && Date.now() - _paActive.at < 20000;
-  var t = busy ? _paActive.name + ' ' + tr('is working') : paHere().agent.name + ' ' + tr('is ready on this page');
+  var busy = !!d.querySelector('.bz-think') || (typeof _watch !== 'undefined' && !!_watch.busy);
+  var t = tr(busy ? 'Working' : 'Ready to help');      // one name in his bar: Blaze. The agents show their names on their own page (owner, 2026-12-27)
   if(s.textContent !== t) s.textContent = t;
 }
 
@@ -42672,7 +42731,7 @@ function alGone(){ if(AL.raf) cancelAnimationFrame(AL.raf); AL.raf = 0; if(AL.el
 /* he sits on the top edge of the Blaze page or bar; when there is no room above it he is not shown */
 function alPlace(){
   var h = AL.host; if(!h || !h.isConnected) return false; var r = h.getBoundingClientRect(); if(!r.width) return false;
-  var top = Math.round(r.top), want = AL.dock ? Math.min(118, innerWidth * .3) : Math.min(210, innerWidth * .46), room = top - 6, H = Math.min(want, room); if(H < 64) { AL.el.style.display = 'none'; return true; }
+  var top = Math.round(r.top), want = AL.dock ? (document.querySelector('#modalRoot .overlay') ? 0 : Math.min(96, innerWidth * .24)) /* never over a form's boxes and buttons */ : Math.min(210, innerWidth * .46), room = top - 6, H = Math.min(want, room); if(H < 64) { AL.el.style.display = 'none'; return true; }
   var W = H * 530 / 492, left = Math.round(r.right - W - (AL.dock ? 14 : r.width * .04)), key = [Math.round(H), top, left].join();
   if(key === AL.key) return true; AL.key = key; var st = AL.el.style, dpr = Math.min(3, window.devicePixelRatio || 1), pw = Math.round(W * dpr), ph = Math.round(H * dpr);
   st.display = 'block'; st.width = W + 'px'; st.height = H + 'px'; st.left = left + 'px'; st.top = (top - H + 1) + 'px';
@@ -44557,6 +44616,146 @@ function dsgAsk(text){
   return { text:tr('I am looking for the design that fits, and I put it on your documents. You see it on the page, and one tap puts the old one back.'), open:true, run:go(function(){ return dsgBlaze(w, true); }) };
 }
 /*DOCDESIGN:END*/
+/*BZFAQ:START (generated by tools/embed_block.py from tools/blaze_faq.js, edit that file instead)*/
+
+/* ---- Blaze's answer book (owner, 2026-12-27: "can these words help blaze", a list of 1000 questions with 110 different ones) ----
+   Everyday questions about running a shop with Pesa that he must answer without internet. Before, "what is net sales" gave today's sales and
+   "how do I remove an item from a sale" too. The questions are the owner's; every answer was checked against how Pesa works. A question must
+   be nearly the same words (bfFind), so a job or a question about the shop's own figures is never caught. "ai" at the end: only when his
+   online brain is off, because he does better with it. Specs bfaq_t and clear_t. */
+var BF_BOOK = [
+  /* getting started */
+  ['What can you help me with', 'I can sell, make invoices and quotes, add products, stock, expenses and customers, and answer questions about your sales and profit. Just ask in your own words. Nothing is saved before you say yes.'],
+  ['Can you run my business for me', 'I can do much of the work with you, but you decide. Whatever saves, changes money or stock, or goes to somebody waits for your Confirm tap.'],
+  ['Can you explain things in simple language|Can you explain it like I am a beginner', 'Yes. Tell me the word or the page, for example: what is gross sales, or how do I close the till. I answer in everyday words.'],
+  ['Can you see my business information', 'Yes, the records on this device that your job may see: sales, stock, customers and expenses. I do not guess: when something is not recorded, I say so.'],
+  ['What if I make a mistake|I made a mistake and feel embarrassed', 'It happens to everybody and most things can be put right. A wrong sale: Sales and refunds, tap the sale, then Refund. A wrong expense or product: open it, change it and save. Tell me what went wrong and I take you there.'],
+  ['Can you give me a quick summary|Can you prepare a management summary', 'Yes. Ask me: how much did I sell today, give me a weekly summary, or what is my profit this month.'],
+  ['Do you understand Namibian businesses', 'Yes. I work in Namibian dollars, with VAT the way NamRA asks for it. For a final word on tax, ask NamRA or your accountant.'],
+  ['Can you help me find a feature', 'Yes. Say: open, and then what you need, for example: open expenses, open reports or open suppliers.'],
+  ['Can you explain a screen I am looking at', 'Yes. Open the page and ask me: what can you do here. Or tell me the word on the screen that is not clear.'],
+  /* selling */
+  ['Why is my sale total different from what I expected', 'Check three things in the cart: how many of each product, the price of each product, and a discount or special. Change the quantity with minus and plus before you tap Charge.'],
+  ['Can I search for a product while selling', 'Yes. On Sell, type part of the name in Search products at the top, then tap the product.'],
+  ['What is barcode scanning for', 'It finds a product at once, so you do not type or search. First save the barcode on the product in Stock. Then scan it when you sell.'],
+  ['Can I sell more than one item at once', 'Yes. Tap every product the customer takes. Tap the same one again for one more. Then open the cart, check it and tap Charge.'],
+  ['How do I remove an item from a sale', 'Open the cart and tap minus until the quantity is 0. If the sale is already paid, open Sales and refunds, tap the sale, then Refund.'],
+  ['What does the sale amount mean', 'It is what the customer pays: all the products together, less any discount.'],
+  ['Why does a product not appear in the sell search', 'Check the spelling, or type only a part of the name. If it is still not there, look on Stock: it may have another name or not be added yet.'],
+  /* stock */
+  ['What does stock availability mean', 'It is how many Pesa thinks you still have. It goes down with every sale and up when you add stock or receive an order.'],
+  ['Why is my stock quantity negative', 'More was sold than was put in. Usually stock came in and nobody added it. Count what is on the shelf, open the product in Stock and put the right number in.'],
+  ['How do I check low stock items', 'Open Stock: products that are low have a red mark. Or ask me: what is low on stock.'],
+  ['What is a stock adjustment', 'You correct the number in Pesa, so it is the same as what you counted. For broken, expired or stolen stock use Wastage, so the loss is shown.'],
+  ['Why does the stock count not match the shelf', 'Usual reasons: a sale that was not rung up, stock that came in and was not added, broken or expired items, own use, or theft. Do a Stock take: Pesa shows each difference.'],
+  ['Can I scan a barcode to find stock', 'Yes, if the barcode is saved on the product. Open Stock and use the scan button or a barcode scanner.'],
+  ['What is stock variance', 'It is the difference between what Pesa says you have and what you counted. Pesa says 10 and you count 8: the variance is 2 short.'],
+  ['How do I know when to reorder', 'Ask me: what must I order. I look at how fast each product sells and what is left. You can also set a low stock number on each product, and Pesa warns you.'],
+  /* expenses */
+  ['How do I add an expense|How do I record an expense', 'Open Expenses, tap the plus button, choose the category, type the amount and a note, then tap Add expense. Or tell me, for example: add expense 150 for transport.'],
+  ['What should I write in the expense description', 'Short and clear: what it was for. Write: taxi to fetch stock, and not: money used.'],
+  ['Why should I upload a receipt|Why should I keep receipts', 'It proves what you paid. NamRA or your accountant can ask for it. Type the receipt number on the expense in Pesa and keep the paper.'],
+  ['Can I edit an expense|Why is an expense in the wrong category', 'You can change it. Open Expenses, tap the expense, choose the right category or amount, and save.'],
+  ['Can I delete an expense', 'Yes: open Expenses, tap it, then Delete. It cannot be undone and the activity log shows who did it. If only the amount is wrong, change it instead.'],
+  ['What is a recurring expense', 'A cost that comes back, such as rent every month. I can remind you, for example: remind me to pay the rent tomorrow at 9.'],
+  ['How do I see this month\'s expenses', 'Open Expenses: This month is at the top. Or ask me: how much did I spend this month.'],
+  ['What is the difference between an expense and a purchase of stock', 'Stock is what you buy to sell again. An expense is what it costs to run the shop, such as rent, airtime and transport. Stock lowers your profit only when it is sold.'],
+  ['Can you help me reduce expenses', 'Start with the biggest one. Ask me: what did I spend this month. Then look at what grew, and what you pay for but do not use.'],
+  /* people and tills */
+  ['How do I check an employee\'s sales|How do I check an employee\'s activity for today|Can I compare staff sales', 'Open Employee tracking in the menu, choose Today, Last 7 days or This month, and tap the person. To be fair, compare the same days and the hours worked.'],
+  ['What is a till summary', 'One shift on one till: the money it started with, the cash, card, wallet and credit sales, what was counted, and if it was short or over.'],
+  ['Why is the cash total different from the card total', 'They are two different ways to pay. Cash is what must be in the drawer. Card is what the bank must pay you. Together with wallet and credit they make your sales.'],
+  ['What should I do if a till does not balance|How should I handle a cash shortage', 'First count the cash again. Then check the opening float, cash refunds, and money taken out for expenses. Still short? Write down the real amount and a note. Never change a figure to make it fit.'],
+  ['Can every employee see all business information|Can employees see everything', 'No. Each job sees only what it needs. Open Team to see or change somebody\'s job.'],
+  ['Why is an employee missing from the list', 'Open Team. The person may be switched off, or was never added. For figures, choose a longer time, such as This month.'],
+  ['What is an end of day check', 'You count the cash and compare it with what Pesa expects. Open Till, then Close till and count cash. Do it every day: a mistake is easy to find on the same day.'],
+  /* reports */
+  ['What is a sales report', 'It shows what you sold in the days you choose: how much, which products, how people paid and what profit you made.'],
+  ['What period should I choose for a report', 'A day to check the till, a month to see your profit. To compare, take two periods of the same length.'],
+  ['Why are my report totals different from my dashboard', 'Mostly they show different days. The dashboard shows today, a report shows the dates you chose. Refunds also take money off.'],
+  ['What does gross sales mean|What is gross sales', 'Everything you sold, before refunds and discounts are taken off.'],
+  ['What is net sales|What does net sales mean', 'Your sales after refunds and discounts are taken off.'],
+  ['What is profit|What does profit mean', 'What is left of your sales after you pay for the stock you sold and your expenses. You sell for N$100, the stock cost N$60 and expenses are N$25: your profit is N$15.'],
+  ['Can high sales still mean low profit', 'Yes. If you pay nearly as much for the stock as you sell it for, or your expenses are high, little is left. Ask me: what is my profit this month.'],
+  ['How can I compare two months', 'Ask me: compare this month with last month. Or open Reports and look at the two months. Remember that one month can have more trading days.'],
+  ['What does a trend mean|What is a trend', 'It is which way things go over time: up, down or the same. One good day is not a trend. Look at several weeks.'],
+  /* tax */
+  ['What is a VAT reconciliation', 'You check that the VAT in your books is the same as on your invoices and on the VAT return, so nothing is missing or counted twice.'],
+  ['Why is a VAT warning showing', 'Something for your VAT is missing or does not fit, for example a VAT number or a date that is near. Open the warning and read which record it names.'],
+  ['Can I rely on you to decide my VAT treatment', 'No. I work out the figures and explain them. For how a sale must be taxed, ask NamRA or your accountant.'],
+  ['What is a tax invoice', 'An invoice with the details that VAT rules ask for, such as your name and VAT number, the date, a number, what was sold and the VAT. Check with NamRA what must be on it.'],
+  ['Why should I keep tax records', 'So you can prove your figures when NamRA asks. Keep invoices, receipts and bank statements safe. Ask NamRA or your accountant for how many years.'],
+  ['What if a transaction has no VAT information', 'Look at the invoice or slip first. Do not guess. If the seller is not registered for VAT, there is no VAT to claim.'],
+  ['Can you calculate VAT', 'Yes. For your shop, open NamRA VAT summary and choose the dates. For one amount, ask me, for example: what is 15% of 200.'],
+  ['What does VAT inclusive mean', 'The VAT is already in the price. At 15%, a price of N$115 has N$15 VAT in it. VAT exclusive means the VAT still comes on top.'],
+  ['Why should I review VAT before filing', 'A missing or double invoice changes what you pay. Check your VAT summary against your invoices first, or let your accountant look.'],
+  /* suppliers */
+  ['Why should I keep supplier details up to date', 'Then orders and payments go to the right place, and I can fill in an order for you.'],
+  ['What is a supplier balance', 'What you still owe that supplier: their invoices less what you paid.'],
+  ['How do I check what I owe a supplier', 'Open Suppliers and tap the supplier. You see the invoices, the payments and what is still open.'],
+  ['What if a supplier invoice is duplicated|How can I avoid paying an invoice twice', 'Compare the invoice number, the date and the amount. The same number twice is one invoice, so remove one. Record every payment on the day you pay it.'],
+  ['What is a purchase order', 'A list you send to a supplier of what you want to buy. Tell me: make a purchase order. When the goods arrive, tap Mark as received and your stock goes up.'],
+  ['Why should I compare an invoice with the delivery', 'So you pay only for what you got. Count the goods, then check the numbers and prices on the invoice before you pay.'],
+  ['Can I record a supplier payment', 'Yes. Tell me: record a supplier payment. I ask which supplier and how much, and you confirm.'],
+  ['What if the supplier says I still owe money', 'Ask for a statement. Compare it with the invoices and payments under that supplier in Pesa. Look for a payment that was not recorded.'],
+  /* messages */
+  ['Can you help me write a message to a customer', 'Yes. Tell me who and what, for example: send Maria a payment reminder. You read it before it goes out.', 'ai'],
+  ['How do I write a polite payment reminder', 'For example: Hello Maria, a friendly reminder that N$200 is still open on your account. Please let me know if something is not clear. Thank you. Or tell me: send Maria a payment reminder.', 'ai'],
+  ['How should I respond to an unhappy customer', 'Listen first and say sorry for the trouble. Ask what happened and look at the receipt. Say what you will do and when. Do not promise before you checked.', 'ai'],
+  ['Can you write a thank you message', 'For example: Thank you for buying from us today. We are happy to have you as a customer. See you again soon.', 'ai'],
+  ['What should I say if an order is delayed', 'For example: I am sorry, your order is late. I will tell you by tomorrow at 12:00 when it comes. Give only a day you are sure of.', 'ai'],
+  ['How do I make a short announcement', 'Say the most important thing first, then the day and the time. For your team, tell me: tell the team, and then your words.', 'ai'],
+  ['Can you help me answer a customer asking for a price', 'Yes. Ask me the price first, for example: price of milk. Then send the customer that price.'],
+  ['Should I send a customer\'s private information in a group chat', 'No. Names with amounts, phone numbers and addresses go only to people who need them, never in a group.'],
+  ['Can you make this message sound professional|Can you translate a customer message', 'For that I need my online brain. Tap Menu on my page, then the line about Blaze.', 'ai'],
+  /* when something is wrong */
+  ['The app is loading slowly. What should I do|The app is slow', 'Close other apps and pages, then open Pesa again. Pesa keeps working without internet, so you can go on selling.'],
+  ['I cannot save a record. What should I check', 'Read the message on the form. Mostly a name or an amount is missing, or an amount has letters in it. If it still does not save, tell me which page you are on.'],
+  ['Why does a number look wrong', 'Check the dates first, then refunds, then a product with no cost price. Tell me which number it is and I look with you.'],
+  ['I entered the wrong date. Can I fix it', 'Open the record. If it has a date box, change it and save. An invoice that is finished stays as it is: make a new one with the right date.'],
+  ['I cannot find a transaction. What should I do', 'Open Sales and refunds and choose more days. Search for the receipt number. Also check that you are in the right business.'],
+  ['What should I do if I see a duplicate', 'Look if the number, the time and the amount are the same. If a sale was really rung up twice, refund one: Sales and refunds, tap the sale, then Refund.'],
+  ['Can you recover deleted information', 'Only from a backup. Open Automatic backups or Backup and data safety. A restore replaces what is in Pesa now, so save a new backup first.'],
+  ['Should I share my password with you', 'No. Never give your password or PIN to me or to anybody else.'],
+  ['What information should I send to support', 'The page you were on, what you did, the time, and the exact words of the message. A picture of the screen helps. Never send a password or PIN.'],
+  ['Can you change a financial record without asking', 'No. I always show you what I am going to do, and nothing is saved until you tap Confirm.'],
+  /* talking */
+  ['Good morning, how are you', 'Good day! I am well, thank you, and ready to work. What must I do for you?'],
+  ['Thank you for helping me', 'It is a pleasure. Tell me when you need something else.'],
+  ['I do not understand this report', 'No problem. Tell me the word or the number that is not clear, for example: what is gross sales.'],
+  ['I am stressed about my business', 'I am sorry, a shop is hard work. Let us take one thing at a time. What worries you most: sales, money owed to you, stock or bills?'],
+  ['Can you give me advice', 'Yes. Ask me: what must I do today. I look at your own shop and say what comes first. You decide.'],
+  ['What if you do not know the answer', 'Then I say so. I do not make things up.']
+];
+var BF_DROP = /^(?:a|an|the|is|are|do|does|did|i|my|me|to|of|for|in|on|it|its|be|am|you|your|please|should|can|could|would|will|we|our|with|and|from|s|this|that|so|if)$/;
+function bfWords(t){
+  var o = {}; String(t || '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\bi'm\b/g, 'i am').replace(/n't\b/g, ' not').replace(/\bcannot\b/g, 'can not').replace(/'s\b/g, '').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).forEach(function(w){
+    if(!w || BF_DROP.test(w)) return; if(w.length > 4) w = w.replace(/(?:ies)$/, 'y').replace(/s$/, ''); o[w === 'item' || w === 'article' ? 'product' : w === 'staff' || w === 'worker' || w === 'cashier' ? 'employee' : w] = 1; });
+  return Object.keys(o);
+}
+var _bfIdx = null;
+/* the entry whose words are nearly the same, or null */
+function bfFind(text){
+  var t = String(text || '').trim(); if(t.length < 8 || t.length > 160 || /\d/.test(t)) return null;
+  var w = bfWords(t); if(!w.length) return null;
+  if(!_bfIdx){ _bfIdx = []; BF_BOOK.forEach(function(b, i){ b[0].split('|').forEach(function(q){ _bfIdx.push({ i:i, w:bfWords(q), q:q.toLowerCase().replace(/[^a-z ]+/g, '') }); }); }); }
+  var plain = t.toLowerCase().replace(/[^a-z ]+/g, '').trim(), best = null, top = 0;
+  /* only a question may match: "record a supplier payment" and "can you add an expense" are jobs, he must do them */
+  var ask = t.toLowerCase().replace(/^(?:(?:hey|hi|please|blaze|ok(?:ay)?)[\s,]+)+/, ''), youAsk = /^(?:can|could|will|would) you\b/.test(ask), isQ = /^(?:what|why|how|when|which|who|where|can|could|will|would|should|do|does|is|are|if|i|my|the)\b/.test(ask);
+  _bfIdx.forEach(function(e){
+    if(e.q !== plain && (!isQ || (youAsk && !/^(?:can|do) you\b/.test(e.q)) || (/^i\b/.test(ask) && !/^i\b/.test(e.q)))) return;
+    var n = e.q === plain ? 9 : 0; if(!n && w.length > 1){ var hit = w.filter(function(x){ return e.w.indexOf(x) >= 0; }).length; n = hit / (w.length + e.w.length - hit); }
+    if(n > top){ top = n; best = e; }
+  });
+  /* short questions must have all the same words: "what is net sales" is not "what is my sales" */
+  return best && top >= (Math.min(w.length, best.w.length) <= 3 ? 1 : .75) ? BF_BOOK[best.i] : null;
+}
+function bfAnswer(text){
+  if(!State.session) return null;
+  var b = bfFind(text); if(!b || (b[2] === 'ai' && typeof aiReady === 'function' && aiReady())) return null;
+  return { text:tr(b[1]) };
+}
+/*BZFAQ:END*/
 /*BZDO:START (generated by tools/embed_block.py from tools/blaze_do.js, edit that file instead)*/
 /* ---- Blaze does it, or asks for the one thing that is missing (owner, 2026-12-27: "blaze needs to do the most, if he ask it, he must execute it") ----
    doFirst(text) runs before the other rules, on Blaze's page, in his bar and in the team chat. Two parts:
@@ -44590,15 +44789,54 @@ function bdAnswer(text){
   if(Date.now() - n.at > BD_WAIT || !bdStaff()) return null;
   var a = String(text || '').trim().replace(/[.!]+$/, ''); if(!a) return null;
   if(BD_STOP.test(a)) return { text:tr('Cancelled. Nothing was changed.') };
+  if(bdDaily(a, true)) return null;      // "help" is never somebody's name or a product
   var v = BD_KIND[n.kind](a); if(v == null) return null;
   if(v && v.bad) return bdAsk(n.q, n.kind, n.make, Object.assign({}, n.more, { pre:v.bad }));
   return n.make(v);
+}
+/* "please help me understand: ...", "in simple words, ...": the question behind the polite words */
+function bdPlain(text){
+  var t = String(text || '').trim(), m = t.match(/^(?:please help me understand|could you guide me through this|can you guide me through this|in simple words|in plain words|i(?:'|\u2019)?m not sure about this|i am not sure about this|i do ?n(?:o|'|\u2019)t understand)\s*[:,.]\s*(\S.{3,})$/i);
+  return m ? m[1] : '';
+}
+/* Everyday shop words that must work without internet (owner, 2026-12-27). look:true only asks whether the words belong here. */
+function bdDaily(text, look){
+  var q = String(text || '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/^(?:(?:hey|hi|please|blaze|ok(?:ay)?|sorry)[\s,]+)+/, '').replace(/[?!.\s]+$/, '').replace(/[\s,]+(?:please|asseblief|bitte)$/, '').replace(/\s+/g, ' '), id = '', st = bdStaff();
+  if(!q || q.length > 120) return null;
+  if(/^(?:help|help me|i need (?:some )?help|i need your help|can you help(?: me)?|hulp|help my|hilfe|menu|options)$/.test(q)) id = 'help';
+  else if(/^(?:how (?:do|can|must|should) (?:i|we) (?:use|start(?: with)?|begin(?: with)?|work with) (?:pesa|this app|the app|this)|how does (?:pesa|this app|the app|this) work|(?:i am|i'm) new(?: here)?(?:[.,] ?where (?:should|do|must) i start)?|where (?:should|do|must) i start|show me how (?:to use )?(?:pesa|this|the app)(?: works)?)$/.test(q)) id = 'start';
+  else if(/\b(?:discount|afslag|rabatt)\b/.test(q) && !/\d/.test(q) && !/\b(?:report|total|today|month|week|year|who|gave|given|approve[ds]?|remove|supplier)\b/.test(q) && /^(?:discount$|afslag$|rabatt$|(?:i|we) (?:want|need|would)|how|can|may|give|add|put|apply|where|(?:the |my |a )?(?:customer|client))/.test(q)) id = 'disc';
+  else if(!/cash ?back(?:s)? (?:offer|reward)|\b(?:how much|how many|report|policy|today|month|week|supplier|last sale)\b/.test(q) && /\b(?:wants?|needs?|give|get|asks? for|asking for)\b.*\b(?:money|cash) back\b|\b(?:wants?|needs?|asks? for|asking for) (?:a |his |her |their )?refund\b|^(?:how (?:do|can) (?:i|we) )?(?:give|do|make) (?:a |the )?(?:customer |client )?(?:a )?refund$|^(?:how (?:do|can) (?:i|we) )?refund (?:a |the )?(?:customer|client)$|\b(?:customer|client)\b.*\b(?:returned|is returning|wants to return|brought back|brings back)\b/.test(q)) id = 'back';
+  else if(/\b(?:printer|drukker|drucker)\b/.test(q) && /\b(?:not|n't|isn't|won't|doesn't|can't|cannot|stuck|broken|problem|trouble|help|stopped|connect|set ?up|nie|nicht|offline)\b|n't\b/.test(q) || /^(?:it |pesa |i )?(?:does not|doesn't|do not|won't|will not|can't|cannot|can not) print(?: (?:receipts?|slips?|anything))?$/.test(q)) id = 'printer';
+  else if(/^(?:(?:i|we) (?:want|need|have|would like) to |how (?:do|can|must) (?:i|we) |can (?:i|you) |where (?:do|can) i )?(?:re)?print(?: out)? (?:(?:a|the|my|another|some|his|her|their|customer's|the customer's) )?(?:receipts?|(?:till )?slips?|kwitansie)(?: again| for (?:a|the|my) customer)?$|^(?:the )?(?:customer|client) (?:wants|needs|asks for) (?:a |his |her |their |the )?(?:receipt|slip)$/.test(q)) id = 'receipt';
+  else if(/^(?:show me |where is |tell me about |give me )?(?:all )?my money$|^how is my money(?: doing)?$/.test(q)) id = 'money';
+  if(!id) return null; if(look) return { id:id };
+  if(id === 'help') return { text:tr('I can help. Tap one, or tell me in your own words.'), lines:[], ask:true, choices:st ? [['Today’s sales', 'how much did I sell today'], ['How do I sell?', 'how do I record a sale'], ['Add a product', 'add a product'], ['Make an invoice', 'make an invoice'], ['Give a discount', 'give a discount'], ['Money back', 'the customer wants his money back'], ['Printer problem', 'my printer is not working']] : [['Give a discount', 'give a discount'], ['Print a receipt', 'print a receipt'], ['Printer problem', 'my printer is not working']] };
+  if(id === 'start') return { text:tr('Pesa in four steps:'), lines:[tr('1. Stock: add what you sell, with a price and how many you have.'), tr('2. Sell: tap the products, then Charge, and choose how the customer pays.'), tr('3. Reports: see what you sold, what you spent and your profit.'), tr('4. End of day: count the cash and close the till.')], ask:true, choices:st ? [['Add a product', 'add a product'], ['Open Sell', 'open sell'], ['Today’s sales', 'how much did I sell today']] : [['Open Sell', 'open sell']] };
+  if(id === 'disc'){
+    var ln = st ? [] : [tr('A manager or the owner must approve a discount.')];
+    if(cartPositiveTotal() > 0) return bdOpen(tr('Opening the payment page at the discount. Type the percent or the amount, then tap Apply discount.'), function(){ openChargeSheet(); var b = document.getElementById('dscOpen'); if(b) b.click(); }, ln);
+    return bdOpen(tr('Put the products in the cart first. Then tap Charge and Give a discount.'), function(){ closeModal(); setTab('sell'); }, [tr('Or tell me when the cart is full, for example: give 10% discount.')].concat(ln));
+  }
+  if(id === 'back'){
+    if(!bdLastSale()) return { text:tr('There is no sale to refund yet.'), lines:[tr('When there is one: open Sales and refunds, tap the sale, then Refund.')] };
+    if(!st) return { text:tr('A manager or the owner must do a refund. Please call them.') };
+    return bdOpen(tr('Opening your sales. Tap the sale, then Refund. Choose the items and the reason there.'), openSalesLedgerSheet);
+  }
+  if(id === 'receipt'){
+    var ls = bdLastSale(); if(!ls) return { text:tr('There is no sale yet, so there is no receipt to print.'), lines:[tr('After every sale, tap Print to receipt printer, or Receipt PDF.')] };
+    return bdOpen(tr('Opening the last receipt. Tap Print there.'), function(){ openSaleDetailSheet(ls.id); var b = document.getElementById('sdDoc'); if(b) b.click(); }, [(ls.receiptNo || '') + ' ' + fmtMoney(ls.total)].concat(st ? [tr('For an older receipt, open Sales and refunds and tap the sale.')] : []));
+  }
+  if(id === 'printer') return { text:tr('Let us check the printer, one step at a time:'), lines:[tr('1. Is it switched on, with paper in it and near this device?'), tr('2. Use Chrome or Edge. iPhone and iPad cannot connect to a receipt printer this way.'), tr('3. On the Till page, choose how it is connected: Bluetooth, USB cable, COM port or RawBT.'), tr('4. Tap Open drawer there to test it.'), tr('Still nothing? Use Receipt PDF, so your customer still gets a receipt.')], ask:true, choices:st ? [['Open the Till page', 'open till']] : null };
+  if(!st) return { text:tr('Only the owner or a manager can see that.') };
+  var r = docSmartParse('how much did I sell today'), owe = (State.customers || []).reduce(function(a, c){ return a + Math.max(0, Number(c.balance) || 0); }, 0);
+  return { text:r.text, lines:(r.lines || []).concat([tr('Customers owe you') + ' ' + fmtMoney(owe) + '.']), ask:true, choices:[['Profit this month', 'what is my profit this month'], ['Who owes me', 'who owes me'], ['What I spent this month', 'how much did I spend this month']] };
 }
 var _bdIn = false;      // while a job is being worked out, the sentences it passes on go straight to the other rules
 function doFirst(text){
   if(_bdIn) return null;
   _bdIn = true;
-  try{ var r = bdAnswer(text); return r || (bdStaff() && !(!LINK.running && linkSplit(text)) ? bdRules(String(text || '').trim()) : null); } finally { _bdIn = false; }
+  try{ var pl = bdPlain(text); if(pl){ _bdIn = false; return docSmartParse(pl); } var r = bdAnswer(text) || bdDaily(text) || bfAnswer(text); return r || (bdStaff() && !(!LINK.running && linkSplit(text)) ? bdRules(String(text || '').trim()) : null); } finally { _bdIn = false; }
 }
 /* one product by name: calls next(product), asks which one, or says it is not there */
 function bdProduct(name, next){
