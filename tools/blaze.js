@@ -391,7 +391,7 @@ function blazeToolRun(name, input){
   }
   if(name === 'top_products'){
     var days = input.period === 'year' ? 365 : input.period === 'month' ? 30 : 7, v = smartVelocity(days);
-    var arr = Object.keys(v).map(function(k){ return v[k]; }).sort(function(a, b){ return b.qty - a.qty; }).slice(0, 6).map(function(x){ return { name:x.name, unitsSold:Math.round(x.qty * 100) / 100, sales:bzMoney(x.revenue) }; });
+    var arr = Object.keys(v).map(function(k){ return v[k]; }).filter(function(x){ return !isPriceOff({ productId:x.key }); }).sort(function(a, b){ return b.qty - a.qty; }).slice(0, 6).map(function(x){ return { name:x.name, unitsSold:Math.round(x.qty * 100) / 100, sales:bzMoney(x.revenue) }; });
     return bzOut(arr.length ? { lastDays:days, products:arr } : { result:'no sales in that time' }, arr.reduce(function(a, x){ return a.concat([x.unitsSold, x.sales]); }, []));
   }
   if(name === 'sales_by_staff'){

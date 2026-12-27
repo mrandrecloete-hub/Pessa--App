@@ -365,7 +365,7 @@ function docFetchRequest(raw){
   var ss = (State.sales || []).filter(function(s){ var d = new Date(s.createdAt).getTime(); return d >= start.getTime() && (!end || d < end.getTime()); }).sort(function(a, b){ return new Date(a.createdAt) - new Date(b.createdAt); });
   if(!ss.length) return { text:'There are no sales for ' + label + '.' };
   var tot = ss.reduce(function(a, s){ return a + (Number(s.total) || 0); }, 0);
-  return { text:'Found ' + ss.length + ' sales for ' + label + ', total ' + money(tot) + '.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Sales for ' + label, ['Date', 'Time', 'Items', 'Paid by', 'Total'], ss.map(function(s){ var d = new Date(s.createdAt); return [d.toISOString().slice(0, 10), d.toTimeString().slice(0, 5), (s.items || []).reduce(function(a, i){ return a + (Number(i.qty) || 0); }, 0), s.paymentMethod || '', Number(s.total) || 0]; }), 'sales', 'sales'); return 'Here is the list. Use Download or Print.'; } };
+  return { text:'Found ' + ss.length + ' sales for ' + label + ', total ' + money(tot) + '.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Sales for ' + label, ['Date', 'Time', 'Items', 'Paid by', 'Total'], ss.map(function(s){ var d = new Date(s.createdAt); return [d.toISOString().slice(0, 10), d.toTimeString().slice(0, 5), saleUnits(s.items), s.paymentMethod || '', Number(s.total) || 0]; }), 'sales', 'sales'); return 'Here is the list. Use Download or Print.'; } };
 }
 
 
@@ -485,7 +485,7 @@ function dgPeriod(q){
 function dgSales(a, b){ var gone = {}; (State.sales || []).forEach(function(s){ if(s.type === 'void' && s.refundOf) gone[s.refundOf] = 1; }); return (State.sales || []).filter(function(s){ if(s.type === 'void' || gone[s.id]) return false; var d = new Date(s.createdAt).getTime(); return d >= a.getTime() && d < b.getTime(); }); }
 function dgSum(list){ return list.reduce(function(x, s){ return x + (Number(s.total) || 0); }, 0); }
 function dgTop(list){
-  var by = {}; list.forEach(function(s){ if(s.type === 'refund') return; (s.items || []).forEach(function(i){ var k = i.productId || i.name; if(!k) return; var r = by[k] || (by[k] = { name:i.name || '', qty:0, rev:0 }); r.qty += Number(i.qty) || 0; r.rev += (i.lineTotal != null ? Number(i.lineTotal) : (Number(i.qty) || 0) * (Number(i.unitPrice) || 0)); }); });
+  var by = {}; list.forEach(function(s){ if(s.type === 'refund') return; (s.items || []).forEach(function(i){ if(isPriceOff(i)) return; var k = i.productId || i.name; if(!k) return; var r = by[k] || (by[k] = { name:i.name || '', qty:0, rev:0 }); r.qty += Number(i.qty) || 0; r.rev += (i.lineTotal != null ? Number(i.lineTotal) : (Number(i.qty) || 0) * (Number(i.unitPrice) || 0)); }); });
   return Object.keys(by).map(function(k){ return by[k]; }).filter(function(r){ return r.qty > 0; }).sort(function(x, y){ return y.rev - x.rev; });
 }
 function dgMoney(x){ return fmtMoney(Math.round((Number(x) || 0) * 100) / 100); }
@@ -1310,7 +1310,7 @@ function docMoreRequest(raw){
   if((m = q.match(/^(?:what(?:'s| is| are)?\s+(?:my\s+|the\s+)?)?(?:(?:best|top)[\s-]*sell(?:ing|ers?)(?:\s+(?:products?|items?))?|(?:top|best)\s+(\d+)\s+(?:selling\s+)?(?:products?|items?)|most\s+sold(?:\s+(?:products?|items?))?|what sells (?:the )?(?:best|most))(?:\s+(today|this week|this month|last 30 days|this year))?$/)) || (m = q.match(/^(?:show\s+|list\s+)?(?:my\s+)?(?:best|top)\s+(?:selling\s+)?(?:products?|items?)(?:\s+(today|this week|this month|this year))?$/))){
     var per = m[2] || m[1] && isNaN(m[1]) ? (m[2] || m[1]) : '', nTop = Math.min(15, +(m[1] && !isNaN(m[1]) ? m[1] : 5) || 5), days = /today/.test(per) ? 1 : /week/.test(per) ? 7 : /year/.test(per) ? 365 : 30, cut = new Date(); cut.setHours(0, 0, 0, 0); cut.setDate(cut.getDate() - (days - 1));
     var tally = {};
-    (State.sales || []).forEach(function(sl){ var d = sl.createdAt ? new Date(sl.createdAt) : null; if(!d || d < cut || sl.voided || sl.refunded === true) return; (sl.items || []).forEach(function(it){ var k = it.productId || it.name; if(!tally[k]) tally[k] = { name:it.name, qty:0, total:0 }; tally[k].qty += Number(it.qty) || 0; tally[k].total += Number(it.lineTotal) || (Number(it.qty) || 0) * (Number(it.unitPrice) || 0); }); });
+    (State.sales || []).forEach(function(sl){ var d = sl.createdAt ? new Date(sl.createdAt) : null; if(!d || d < cut || sl.voided || sl.refunded === true) return; (sl.items || []).forEach(function(it){ if(isPriceOff(it)) return; var k = it.productId || it.name; if(!tally[k]) tally[k] = { name:it.name, qty:0, total:0 }; tally[k].qty += Number(it.qty) || 0; tally[k].total += Number(it.lineTotal) || (Number(it.qty) || 0) * (Number(it.unitPrice) || 0); }); });
     var rows = Object.keys(tally).map(function(k){ return tally[k]; }).sort(function(a, b){ return b.qty - a.qty; }).slice(0, nTop);
     var label = days === 1 ? 'today' : days === 7 ? 'in the last 7 days' : days === 365 ? 'this year' : 'in the last 30 days';
     if(!rows.length) return { text:'I found no sales ' + label + ', so there are no best sellers to show yet.' };

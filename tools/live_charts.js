@@ -196,7 +196,7 @@ function lcPayList(method){
     salePayParts(s).forEach(function(q){ var m = LC_PAY[q.method] && q.method !== 'other' ? q.method : 'other'; if(m === method) amt += q.amount; });
     if(Math.abs(amt) < 0.005) return;
     tot += amt;
-    var n = (s.items || []).reduce(function(a, it){ return a + (it.qty || 0); }, 0);
+    var n = saleUnits(s.items);
     rows.push({ t:fmtDateTime(s.createdAt), s:n + ' ' + (n === 1 ? tr('item') : tr('items')) + (Math.abs(amt - s.total) > 0.005 ? ' · ' + tr('Split payment') + ', ' + tr('sale total') + ' ' + fmtMoney(s.total) : '') + (s.customerName ? ' · ' + s.customerName : ''), v:fmtMoney(amt), go:function(){ openSaleDetailSheet(s.id); } });
   });
   lcListSheet(tr(LC_PAY[method] || method) + ': ' + tr('this month'), esc(rows.length + ' ' + (rows.length === 1 ? tr('sale') : tr('sales')) + ', ' + tr('total') + ' ' + fmtMoney(tot) + '. ' + tr('Tap a sale to open it.')), rows, tr('No sales paid this way this month.'));

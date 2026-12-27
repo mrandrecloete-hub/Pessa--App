@@ -5230,7 +5230,7 @@ function btStaffStats(from, to){
   btSalesBetween(from, to).forEach(function(s){
     var k = s.cashierName || 'Unknown', m = by[k] || (by[k] = { name:k, count:0, revenue:0, profit:0, items:0, credit:0 });
     m.count++; m.revenue += Number(s.total)||0; m.profit += dpSaleProfit(s); m.credit += s.paymentMethod === 'credit' ? 1 : 0;
-    (s.items||[]).forEach(function(it){ m.items += Number(it.qty)||0; });
+    m.items += saleUnits(s.items);
   });
   State.tillSessions.forEach(function(t){
     if(!t.closedAt) return; var d = todayKey(new Date(t.closedAt)); if(d < from || d > to) return;
@@ -5543,6 +5543,7 @@ var EL_SIN = /\b(beer|beers|lager|cider|wine|whisky|whiskey|vodka|brandy|gin|rum
 function eliteAuditCart(cart){
   var out = [];
   (cart || []).forEach(function(it){
+    if(isPriceOff(it)) return;   // money taken off has no selling price of its own, nothing to check
     var p = State.products.find(function(x){ return x.id === it.productId; }) || {};
     var price = Number(it.unitPrice) || 0, cost = Number(it.cost) || 0;
     if(price <= 0) out.push({ kind:'ZERO_PRICE', name:it.name, level:'critical', text:'has no selling price' });
@@ -7121,7 +7122,7 @@ function inRange(iso, from, to){ var t = new Date(iso).getTime(); return (!from 
 function staffStats(u, from, to){
   var sales = State.sales.filter(function(s){ return (s.cashierName === u.name) && inRange(s.createdAt, from, to); });
   var by = { cash:{n:0,t:0}, card:{n:0,t:0}, wallet:{n:0,t:0}, credit:{n:0,t:0} }, items = 0, cashBack = 0, pos = 0;
-  sales.forEach(function(s){ salePayParts(s).forEach(function(q, qi){ var m = by[q.method] || (by[q.method] = {n:0,t:0}); if(!qi) m.n++; m.t += q.amount; }); cashBack += s.cashBack||0; if(s.viaPos) pos++; (s.items||[]).forEach(function(i){ items += i.qty||0; }); });
+  sales.forEach(function(s){ salePayParts(s).forEach(function(q, qi){ var m = by[q.method] || (by[q.method] = {n:0,t:0}); if(!qi) m.n++; m.t += q.amount; }); cashBack += s.cashBack||0; if(s.viaPos) pos++; items += saleUnits(s.items); });
   var total = sales.reduce(function(a,s){ return a + s.total; }, 0);
   var tills = State.tillSessions.filter(function(t){ return t.cashierId === u.id && inRange(t.openedAt, from, to); });
   var closed = tills.filter(function(t){ return t.status === 'closed'; });
@@ -7848,7 +7849,7 @@ function workReportSnapshot(u, kind, period){
     figures:{ count:s.count, total:s.total, avg:s.avg, items:s.items, cashBack:s.cashBack, pos:s.pos,
       by:{ cash:s.by.cash, card:s.by.card, wallet:s.by.wallet, credit:s.by.credit },
       tills:s.tills.map(function(t){ return { openedAt:t.openedAt, closedAt:t.closedAt||'', openingFloat:t.openingFloat||0, expectedCash:t.expectedCash!=null?t.expectedCash:null, countedCash:t.countedCash!=null?t.countedCash:null, variance:t.variance!=null?t.variance:null, status:t.status }; }),
-      sales:s.sales.slice(0,400).map(function(x){ return { at:x.createdAt, who:posSaleWho(x), method:x.paymentMethod||'cash', total:x.total, items:(x.items||[]).reduce(function(a,i){ return a+(i.qty||0); },0) }; }),
+      sales:s.sales.slice(0,400).map(function(x){ return { at:x.createdAt, who:posSaleWho(x), method:x.paymentMethod||'cash', total:x.total, items:saleUnits(x.items) }; }),
       waste:s.waste.map(function(w){ return { at:w.createdAt, name:w.productName||'', qty:w.qty, reason:w.reason||'' }; }) } };
 }
 function workReportPeriodLabel(r){
@@ -8429,7 +8430,7 @@ function tillTotals(tillId){
     salePayParts(s).forEach(function(q){ totals[q.method] = mRound2((totals[q.method]||0) + q.amount); });
     var vA = saleVoucherAmt(s); if(vA && m !== 'voucher') totals.voucher = mRound2((totals.voucher||0) + vA);
     cashBack = mRound2(cashBack + (s.cashBack || 0));
-    var qty = (s.items||[]).reduce(function(a,it){ return a+it.qty; }, 0);
+    var qty = saleUnits(s.items);
     items[m] = (items[m]||0) + qty;
   });
   var itemTotal = Object.keys(items).reduce(function(a, k){ return a + items[k]; }, 0);   // also what was paid by voucher or split
@@ -8961,7 +8962,10 @@ var LIST_PAGE = 120;
 
 function cartTotal(){ var c = 0; State.cart.forEach(function(i){ c += mMul(i.unitPrice, i.qty); }); return c / 100; }
 function cartCost(){ var c = 0; State.cart.forEach(function(i){ c += mMul(i.cost || 0, i.qty); }); return c / 100; }
-function cartCount(){ return State.cart.reduce(function(s,i){ return s + (i.byWeight ? 1 : i.promo ? 0 : i.qty); }, 0); }
+/* a line that only takes money off (a discount, loyalty points or a special) is not an item that was sold */
+function isPriceOff(it){ return !!it && (Number(it.unitPrice) < 0 || /^(discount|loyalty|promo)-/.test(String(it.productId || ''))); }
+function saleUnits(items){ return Math.round((items || []).reduce(function(a, it){ return a + (isPriceOff(it) ? 0 : Number(it.qty) || 0); }, 0) * 1000) / 1000; }
+function cartCount(){ return State.cart.reduce(function(s,i){ return s + (i.byWeight ? 1 : isPriceOff(i) ? 0 : i.qty); }, 0); }
 
 
 /* ---------- tick boxes and Select all / Deselect all wherever stock is picked ---------- */
@@ -13632,7 +13636,7 @@ function buildReceiptPdf(draft){
       doc.setFont('helvetica','normal'); doc.setFontSize(5.4); doc.setTextColor(muted[0],muted[1],muted[2]);
       doc.text(label, margin+2, y); doc.setTextColor(dark[0],dark[1],dark[2]); doc.text(value, pageW-margin-2, y, { align:'right' }); y += 2.8;
     }
-    sum('Items', String(items.reduce(function(a,it){ return a + (Number(it.qty)||0); }, 0)));
+    sum('Items', String(saleUnits(items)));
     if(fz) fz.pools.forEach(function(q){ sum(q.label, fmtMoney(q.amount)); });
     else if(vatNo && rcptTax.registered && rcptTax.stdGross !== 0){
       sum('VAT ('+rcptTax.rate+'%) included', fmtMoney(rcptTax.vat));
@@ -15737,7 +15741,7 @@ function renderDashboard(){
   } else {
     html += '<div class="rowlist">' + State.sales.slice(0,5).map(function(s){
       var pmLabel = saleIsSplit(s)?tr('Split payment'):s.paymentMethod==='cash'?tr('Cash'):(s.paymentMethod==='card'?tr('Card'):(s.paymentMethod==='wallet'?esc(s.walletProvider||tr('Mobile wallet')):(s.paymentMethod==='voucher'?tr('Voucher')+(s.voucher?' · '+esc(s.voucher.platform||''):''):tr('Credit'))));
-      var itemCount = (s.items||[]).reduce(function(a,i){return a+i.qty;},0);
+      var itemCount = saleUnits(s.items);
       return '<div class="row" style="cursor:default;">' +
         '<div class="avatar">'+ICONS.cart.replace(/width="26" height="26"/,'width="16" height="16"')+'</div>' +
         '<div class="main"><div class="title">'+itemCount+' item'+(itemCount===1?'':'s')+'</div><div class="sub">'+pmLabel+' · '+fmtDateTime(s.createdAt)+'</div></div>' +
@@ -21331,7 +21335,7 @@ function brainAnswer(raw){
     return { text:'You spent '+fmtMoney(ex)+' on expenses '+per.label+'.' };
   }
   if(/(best|top|most popular|bestseller|best seller|popular)/.test(q)){
-    var v = smartVelocity(30), arr = Object.keys(v).map(function(k){ return v[k]; }).sort(function(a,b){ return b.qty - a.qty; }).slice(0,5);
+    var v = smartVelocity(30), arr = Object.keys(v).map(function(k){ return v[k]; }).filter(function(x){ return !isPriceOff({ productId:x.key }); }).sort(function(a,b){ return b.qty - a.qty; }).slice(0,5);
     if(!arr.length) return { text:'There are no sales in the last 30 days yet.' };
     return { text:'Your best sellers over the last 30 days:', lines:arr.map(function(a,i){ return (i+1)+'. '+a.name+': '+a.qty+' sold, '+fmtMoney(a.revenue); }) };
   }
@@ -22511,7 +22515,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.583';
+var APP_VERSION = '2026.10.584';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22854,6 +22858,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.584', items:[
+    'Fixed: a discount, loyalty points or a special no longer counts as an item sold, on the till, the cart, the receipt, staff figures and sales lists',
+    'Fixed: the wrong warning about no selling price no longer shows when you give a discount. A product that really has no price still gives the warning'
+  ] },
   { v:'2026.10.583', items:[
     'Messages: 50 moving gift stickers. Open the smiley, choose Stickers and tap one to send it'
   ] },
@@ -28775,7 +28783,7 @@ function blazeToolRun(name, input){
   }
   if(name === 'top_products'){
     var days = input.period === 'year' ? 365 : input.period === 'month' ? 30 : 7, v = smartVelocity(days);
-    var arr = Object.keys(v).map(function(k){ return v[k]; }).sort(function(a, b){ return b.qty - a.qty; }).slice(0, 6).map(function(x){ return { name:x.name, unitsSold:Math.round(x.qty * 100) / 100, sales:bzMoney(x.revenue) }; });
+    var arr = Object.keys(v).map(function(k){ return v[k]; }).filter(function(x){ return !isPriceOff({ productId:x.key }); }).sort(function(a, b){ return b.qty - a.qty; }).slice(0, 6).map(function(x){ return { name:x.name, unitsSold:Math.round(x.qty * 100) / 100, sales:bzMoney(x.revenue) }; });
     return bzOut(arr.length ? { lastDays:days, products:arr } : { result:'no sales in that time' }, arr.reduce(function(a, x){ return a.concat([x.unitsSold, x.sales]); }, []));
   }
   if(name === 'sales_by_staff'){
@@ -30307,7 +30315,7 @@ function docFetchRequest(raw){
   var ss = (State.sales || []).filter(function(s){ var d = new Date(s.createdAt).getTime(); return d >= start.getTime() && (!end || d < end.getTime()); }).sort(function(a, b){ return new Date(a.createdAt) - new Date(b.createdAt); });
   if(!ss.length) return { text:'There are no sales for ' + label + '.' };
   var tot = ss.reduce(function(a, s){ return a + (Number(s.total) || 0); }, 0);
-  return { text:'Found ' + ss.length + ' sales for ' + label + ', total ' + money(tot) + '.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Sales for ' + label, ['Date', 'Time', 'Items', 'Paid by', 'Total'], ss.map(function(s){ var d = new Date(s.createdAt); return [d.toISOString().slice(0, 10), d.toTimeString().slice(0, 5), (s.items || []).reduce(function(a, i){ return a + (Number(i.qty) || 0); }, 0), s.paymentMethod || '', Number(s.total) || 0]; }), 'sales', 'sales'); return 'Here is the list. Use Download or Print.'; } };
+  return { text:'Found ' + ss.length + ' sales for ' + label + ', total ' + money(tot) + '.', confirmLabel:'Open list', confirm:function(){ docFetchSheet('Sales for ' + label, ['Date', 'Time', 'Items', 'Paid by', 'Total'], ss.map(function(s){ var d = new Date(s.createdAt); return [d.toISOString().slice(0, 10), d.toTimeString().slice(0, 5), saleUnits(s.items), s.paymentMethod || '', Number(s.total) || 0]; }), 'sales', 'sales'); return 'Here is the list. Use Download or Print.'; } };
 }
 
 
@@ -30427,7 +30435,7 @@ function dgPeriod(q){
 function dgSales(a, b){ var gone = {}; (State.sales || []).forEach(function(s){ if(s.type === 'void' && s.refundOf) gone[s.refundOf] = 1; }); return (State.sales || []).filter(function(s){ if(s.type === 'void' || gone[s.id]) return false; var d = new Date(s.createdAt).getTime(); return d >= a.getTime() && d < b.getTime(); }); }
 function dgSum(list){ return list.reduce(function(x, s){ return x + (Number(s.total) || 0); }, 0); }
 function dgTop(list){
-  var by = {}; list.forEach(function(s){ if(s.type === 'refund') return; (s.items || []).forEach(function(i){ var k = i.productId || i.name; if(!k) return; var r = by[k] || (by[k] = { name:i.name || '', qty:0, rev:0 }); r.qty += Number(i.qty) || 0; r.rev += (i.lineTotal != null ? Number(i.lineTotal) : (Number(i.qty) || 0) * (Number(i.unitPrice) || 0)); }); });
+  var by = {}; list.forEach(function(s){ if(s.type === 'refund') return; (s.items || []).forEach(function(i){ if(isPriceOff(i)) return; var k = i.productId || i.name; if(!k) return; var r = by[k] || (by[k] = { name:i.name || '', qty:0, rev:0 }); r.qty += Number(i.qty) || 0; r.rev += (i.lineTotal != null ? Number(i.lineTotal) : (Number(i.qty) || 0) * (Number(i.unitPrice) || 0)); }); });
   return Object.keys(by).map(function(k){ return by[k]; }).filter(function(r){ return r.qty > 0; }).sort(function(x, y){ return y.rev - x.rev; });
 }
 function dgMoney(x){ return fmtMoney(Math.round((Number(x) || 0) * 100) / 100); }
@@ -31252,7 +31260,7 @@ function docMoreRequest(raw){
   if((m = q.match(/^(?:what(?:'s| is| are)?\s+(?:my\s+|the\s+)?)?(?:(?:best|top)[\s-]*sell(?:ing|ers?)(?:\s+(?:products?|items?))?|(?:top|best)\s+(\d+)\s+(?:selling\s+)?(?:products?|items?)|most\s+sold(?:\s+(?:products?|items?))?|what sells (?:the )?(?:best|most))(?:\s+(today|this week|this month|last 30 days|this year))?$/)) || (m = q.match(/^(?:show\s+|list\s+)?(?:my\s+)?(?:best|top)\s+(?:selling\s+)?(?:products?|items?)(?:\s+(today|this week|this month|this year))?$/))){
     var per = m[2] || m[1] && isNaN(m[1]) ? (m[2] || m[1]) : '', nTop = Math.min(15, +(m[1] && !isNaN(m[1]) ? m[1] : 5) || 5), days = /today/.test(per) ? 1 : /week/.test(per) ? 7 : /year/.test(per) ? 365 : 30, cut = new Date(); cut.setHours(0, 0, 0, 0); cut.setDate(cut.getDate() - (days - 1));
     var tally = {};
-    (State.sales || []).forEach(function(sl){ var d = sl.createdAt ? new Date(sl.createdAt) : null; if(!d || d < cut || sl.voided || sl.refunded === true) return; (sl.items || []).forEach(function(it){ var k = it.productId || it.name; if(!tally[k]) tally[k] = { name:it.name, qty:0, total:0 }; tally[k].qty += Number(it.qty) || 0; tally[k].total += Number(it.lineTotal) || (Number(it.qty) || 0) * (Number(it.unitPrice) || 0); }); });
+    (State.sales || []).forEach(function(sl){ var d = sl.createdAt ? new Date(sl.createdAt) : null; if(!d || d < cut || sl.voided || sl.refunded === true) return; (sl.items || []).forEach(function(it){ if(isPriceOff(it)) return; var k = it.productId || it.name; if(!tally[k]) tally[k] = { name:it.name, qty:0, total:0 }; tally[k].qty += Number(it.qty) || 0; tally[k].total += Number(it.lineTotal) || (Number(it.qty) || 0) * (Number(it.unitPrice) || 0); }); });
     var rows = Object.keys(tally).map(function(k){ return tally[k]; }).sort(function(a, b){ return b.qty - a.qty; }).slice(0, nTop);
     var label = days === 1 ? 'today' : days === 7 ? 'in the last 7 days' : days === 365 ? 'this year' : 'in the last 30 days';
     if(!rows.length) return { text:'I found no sales ' + label + ', so there are no best sellers to show yet.' };
@@ -35417,7 +35425,7 @@ function lcPayList(method){
     salePayParts(s).forEach(function(q){ var m = LC_PAY[q.method] && q.method !== 'other' ? q.method : 'other'; if(m === method) amt += q.amount; });
     if(Math.abs(amt) < 0.005) return;
     tot += amt;
-    var n = (s.items || []).reduce(function(a, it){ return a + (it.qty || 0); }, 0);
+    var n = saleUnits(s.items);
     rows.push({ t:fmtDateTime(s.createdAt), s:n + ' ' + (n === 1 ? tr('item') : tr('items')) + (Math.abs(amt - s.total) > 0.005 ? ' · ' + tr('Split payment') + ', ' + tr('sale total') + ' ' + fmtMoney(s.total) : '') + (s.customerName ? ' · ' + s.customerName : ''), v:fmtMoney(amt), go:function(){ openSaleDetailSheet(s.id); } });
   });
   lcListSheet(tr(LC_PAY[method] || method) + ': ' + tr('this month'), esc(rows.length + ' ' + (rows.length === 1 ? tr('sale') : tr('sales')) + ', ' + tr('total') + ' ' + fmtMoney(tot) + '. ' + tr('Tap a sale to open it.')), rows, tr('No sales paid this way this month.'));
