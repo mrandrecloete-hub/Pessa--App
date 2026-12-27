@@ -58,8 +58,8 @@
     g.box.setAttribute('aria-valuemin', '0');
     g.box.setAttribute('aria-valuemax', '100');
     g.box.tabIndex = 0;
-    g.box.style.cssText = 'position:fixed;right:2px;top:50%;transform:translateY(-50%);width:22px;z-index:2147483000;display:none;box-sizing:content-box;background:rgba(3,26,20,.72);border:1px solid rgba(242,194,90,.6);border-radius:13px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;';
-    g.thumb.style.cssText = 'position:absolute;left:2px;width:18px;top:0;border-radius:10px;background:#F2C25A;box-shadow:0 3px 10px rgba(0,0,0,.45);cursor:grab;display:flex;align-items:center;justify-content:center;color:#3D2A02;';
+    g.box.style.cssText = 'position:fixed;right:2px;top:50%;transform:translateY(-50%);width:22px;z-index:2147483000;display:none;box-sizing:content-box;background:rgba(3,26,20,.72);border:1px solid rgba(43,212,160,.65);border-radius:13px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;';
+    g.thumb.style.cssText = 'position:absolute;left:2px;width:18px;top:0;border-radius:10px;background:#2BD4A0;box-shadow:0 3px 10px rgba(0,0,0,.45);cursor:grab;display:flex;align-items:center;justify-content:center;color:#04251C;';
     g.thumb.innerHTML = '<svg width="12" height="22" viewBox="0 0 12 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 7h8M2 11h8M2 15h8"/></svg>';
     g.box.appendChild(g.thumb);
     function drag(y){
