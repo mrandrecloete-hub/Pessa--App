@@ -362,14 +362,15 @@ function paOpenAgentsSheet(){
   var html = '<div class="sheet-head"><h2>' + esc(tr('Blaze page agents')) + '</h2></div>' +
     '<div class="banner">' + esc(tr('Every page has its own agent. Tell Blaze what to do and the agent of that page does it there: it opens the form, fills it in and presses the button. Anything that saves, sends, records money or changes stock waits for your Confirm tap.')) + '</div>' +
     '<div class="rowlist">' + list.map(function(a){
-      return '<div class="row" data-pa="' + esc(a.id) + '" style="cursor:pointer;"><div class="main"><div class="title">' + esc(a.name) + '</div><div class="sub">' + esc((a.tips || []).slice(0, 2).join(' \u00b7 ')) + '</div></div></div>';
+      return '<div class="row" data-pa="' + esc(a.id) + '" style="cursor:pointer;"><div class="main"><div class="title">' + esc(a.name) + '</div><div class="sub">' + esc((atFor(a).length ? atFor(a).map(function(t){ return tr(t[0]); }) : (a.tips || []).slice(0, 2)).join(' \u00b7 ')) + '</div></div></div>';
     }).join('') + '</div>';
   var ov = openSheet(html);
   ov.querySelectorAll('[data-pa]').forEach(function(el){
     el.addEventListener('click', function(){
       var a = paAgent(el.getAttribute('data-pa')); if(!a) return;
       paOpen(a); paMark(a);
-      agDock(a.name + ': ' + tr('I am on') + ' ' + a.page + '. ' + tr('Tell me what to do here.'), (a.tips || []).slice(0, 3));
+      var tl = atFor(a).map(function(t){ return tr(t[0]); });
+      agDock(a.name + ': ' + tr('I am on') + ' ' + a.page + '. ' + tr('Tell me what to do here.'), tl.length ? [tr('Or tap one of my smart tools:')] : (a.tips || []).slice(0, 3), null, null, tl.length ? tl : null, tl.length ? function(x){ agDockSay(x); } : null);
     });
   });
 }
