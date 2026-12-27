@@ -22,6 +22,19 @@ const D=(process.env.PESA_OUT||require('os').tmpdir()+'/pesa-tests/');
     ok(await top() < down, name + ': tap up scrolls back');
     await p.click('#sideScroll button[aria-label="Scroll down"]', {delay:700}); await p.waitForTimeout(1500);
     ok(await p.evaluate(()=>{ const s=document.querySelector('#modalRoot .sheet'); return s.scrollTop + s.clientHeight > s.scrollHeight - 6; }), name + ': hold down goes to the end');
+    // the navigation bar: the side menu on a computer, the slide out menu on a phone
+    await p.evaluate(()=>{ const b=document.querySelector('#modalRoot .overlay'); if(b) document.getElementById('modalRoot').innerHTML=''; });
+    if (name === 'phone') await p.click('#menuBtn');
+    const menu = name === 'phone' ? '.drawer' : '#appSidebar';
+    await p.waitForTimeout(1200);
+    const mtop = () => p.evaluate(s=>document.querySelector(s).scrollTop, menu);
+    ok(await p.isVisible('#navScroll'), name + ': buttons show on the navigation bar');
+    await p.screenshot({path:D+'sidescroll_nav_'+name+'.png'});
+    await p.click('#navScroll button[aria-label="Scroll menu down"]'); await p.waitForTimeout(900);
+    const md = await mtop(); ok(md > 100, name + ': menu tap down scrolls the menu (' + md + ')');
+    await p.click('#navScroll button[aria-label="Scroll menu up"]'); await p.waitForTimeout(900);
+    ok(await mtop() < md, name + ': menu tap up scrolls back');
+    if (name === 'phone') ok(!(await p.isVisible('#sideScroll')), name + ': page buttons hide while the menu is open');
     ok(!errs.length, name + ': no page errors ' + errs.join('; '));
     await ctx.close();
   }
