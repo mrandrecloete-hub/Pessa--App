@@ -22854,7 +22854,8 @@ function openHealthSheet(){
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
   { v:'2026.10.564', items:[
-    'Blaze shows up to three pictures with his answers from the web, without being asked. Prices, rates, contacts and shop questions stay without pictures. The answer never waits long for them'
+    'Blaze shows up to three pictures with his answers from the web, without being asked. Prices, rates, contacts and shop questions stay without pictures. The answer never waits long for them',
+    'The privacy agreement now says what Blaze may send out when you ask about your shop, and how to stop it'
   ]},
   { v:'2026.10.563', items:[
     'The confidentiality and privacy agreement now says what is sent out when Blaze searches the web and when Pesa looks for product pictures. Everyone is asked to read and accept version 1.2 once'
@@ -25008,6 +25009,7 @@ var PRIVACY_SECTIONS = [
   { h:'6. Other services you choose to use', items:[
     'Password reset emails are sent through an email service that you set up. It receives only the email address and the reset code',
     'When you share an invoice or report through WhatsApp or email, that app receives what you choose to share',
+    'When you ask Blaze about your shop, he may send your question, recent messages in that chat, your shop name, notes you saved and what he looks up in your records to Blaze’s computer, or to your Pesa AI server and the AI service it uses. This can include totals and the names of customers, suppliers and staff, with amounts they owe or sold. With the standard addresses, the Pesa team runs that computer and server, so this is an exception to point 2. To stop this, tick Never send shop data off this device in Pesa AI settings',
     'When you ask Blaze to look something up on the web, the words of your question go to your own Pesa AI server and the search service it uses, or to Wikipedia, Wikimedia, an exchange rate service or a weather service. Pictures he finds load from Google or Wikimedia. Your sales, customers and other business records are not sent for this. You can switch it off in Pesa AI settings',
     'When Pesa looks for a product picture, it sends the product name or barcode to Open Food Facts, its sister databases or Wikimedia. You can switch off finding pictures by itself under Product pictures',
     'Your online project for the Advanced Pesa Connection is held by you, under that provider’s own terms'
