@@ -242,8 +242,9 @@ def t_calc():
     q = ask(R.choice(['what is %s', 'calculate %s', 'work out %s']) % ex.replace('*', 'x'))
     return [('calc', {'expression': ex})], [{'expression': ex, 'result': v}], '%s = %s.' % (ex.replace('*', 'x'), format(v, ',')) if False else '%s is %s.' % (ex.replace('*', 'x'), str(v))
 def t_recall_memory():
-    q = ask(R.choice(['what did I tell you about the supplier', 'do you remember my note about prices', 'what notes do I have about rent']))
-    w = R.choice(['supplier', 'prices', 'rent']); note = {'supplier': 'Windhoek Wholesalers delivers on Tuesdays', 'prices': 'Review bread price every month', 'rent': 'Rent is due on the 28th'}[w]
+    w = R.choice(['supplier', 'prices', 'rent'])      # the topic comes first, so the question and the look up are about the same thing
+    q = ask(R.choice(['what did I tell you about the %s', 'do you remember my note about the %s', 'what notes do I have about %s', 'wat het ek jou vertel van die %s', 'what did I say about the %s again']) % w)
+    note = {'supplier': 'Windhoek Wholesalers delivers on Tuesdays', 'prices': 'Review bread price every month', 'rent': 'Rent is due on the 28th'}[w]
     return [('recall_memory', {'query': w})], [[note]], 'You asked me to remember: %s.' % note
 def t_analyze_csv():
     q = ask(R.choice(['total of the file I attached', 'what is in my csv', 'add up the amount column in the file', 'analyze the attached sheet']))

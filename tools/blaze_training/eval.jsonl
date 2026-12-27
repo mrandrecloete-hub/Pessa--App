@@ -28,34 +28,34 @@
 {"q": "hey, my receivables thanks", "tool": "customers_owing", "args": {}, "biz": "retail"}
 {"q": "quick one: my debtors", "tool": "customers_owing", "args": {}, "biz": "retail"}
 {"q": "ja Blaze, my receivables now", "tool": "customers_owing", "args": {}, "biz": "retail"}
-{"q": "do you remember my note about prices asb", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "asseblief, do you remember my note about prices dankie", "tool": "recall_memory", "args": {"query": "rent"}, "biz": "retail"}
-{"q": "yoh, what did I tell you about the supplier?", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "hi Blaze, what notes do I have about rent asb", "tool": "recall_memory", "args": {"query": "supplier"}, "biz": "retail"}
-{"q": "sorry, do you remember my note about prices?", "tool": "recall_memory", "args": {"query": "rent"}, "biz": "retail"}
-{"q": "quick one: what did I tell you about the supplier", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
-{"q": "please save a note: Mr Haufiku pays at month end dankie", "tool": "remember", "args": {"text": "Mr Haufiku pays at month end"}, "biz": "retail"}
-{"q": "pls remember that bread price must be reviewed on Monday boss", "tool": "remember", "args": {"text": "bread price must be reviewed on Monday"}, "biz": "retail"}
-{"q": "please note this down, rent is due on the 28th pls", "tool": "remember", "args": {"text": "rent is due on the 28th"}, "biz": "retail"}
+{"q": "tell me, what did I tell you about the prices thanks", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "what did i say about the prices again asb", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "hi Blaze, what notes do I have about prices asb", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "sorry, what notes do i have about supplier?", "tool": "recall_memory", "args": {"query": "supplier"}, "biz": "retail"}
+{"q": "quick one: do you remember my note about the rent", "tool": "recall_memory", "args": {"query": "rent"}, "biz": "retail"}
+{"q": "sorry, what notes do I have about prices", "tool": "recall_memory", "args": {"query": "prices"}, "biz": "retail"}
+{"q": "quick one: remember that Mr Haufiku pays at month end?", "tool": "remember", "args": {"text": "Mr Haufiku pays at month end"}, "biz": "retail"}
+{"q": "please please save a note: the supplier delivers on Tuesdays pls", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
 {"q": "remember that bread price must be reviewed on monday now", "tool": "remember", "args": {"text": "bread price must be reviewed on Monday"}, "biz": "retail"}
 {"q": "remember that rent is due on the 28th", "tool": "remember", "args": {"text": "rent is due on the 28th"}, "biz": "retail"}
 {"q": "asseblief, please save a note: Mr Haufiku pays at month end thanks", "tool": "remember", "args": {"text": "Mr Haufiku pays at month end"}, "biz": "retail"}
-{"q": "ok so total of the file I attached pls", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "sorry, remember that the supplier delivers on Tuesdays pls", "tool": "remember", "args": {"text": "the supplier delivers on Tuesdays"}, "biz": "retail"}
 {"q": "quick one: total of the file I attached?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
 {"q": "ok so total of the file I attached?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
 {"q": "asseblief, analyze the attached sheet?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
 {"q": "eish, analyze the attached sheet thanks", "tool": "analyze_csv", "args": {}, "biz": "retail"}
 {"q": "sorry, analyze the attached sheet?", "tool": "analyze_csv", "args": {}, "biz": "retail"}
-{"q": "Blaze, how much did I sell the month before this one", "tool": "sales_by_period", "args": {"period": "last_month"}, "biz": "retail"}
-{"q": "ja Blaze, hw much did i sell yesterday asb", "tool": "sales_by_period", "args": {"period": "yesterday"}, "biz": "retail"}
-{"q": "sorry, how much did I sell so far today now", "tool": "sales_by_period", "args": {"period": "today"}, "biz": "retail"}
-{"q": "sorry, what did the shop make this month now", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
-{"q": "hi Blaze, how much did the shop take in today so far", "tool": "sales_by_period", "args": {"period": "today"}, "biz": "retail"}
-{"q": "what are my sales for the month?", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
-{"q": "asseblief, best sellers month to date please", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
-{"q": "which stock moves fastest for the year?", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
-{"q": "hey, wat verkoop die beste year to date?", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
-{"q": "yoh, wat sells the most hierdie maand thanks", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
+{"q": "what is in my csv boss", "tool": "analyze_csv", "args": {}, "biz": "retail"}
+{"q": "tell me, what is my average sale yday?", "tool": "sales_by_period", "args": {"period": "yesterday"}, "biz": "retail"}
+{"q": "hey, how much money came in hierdie maand?", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
+{"q": "blaze, tell me the sales figure this month pls", "tool": "sales_by_period", "args": {"period": "month"}, "biz": "retail"}
+{"q": "please how far with sales gister?", "tool": "sales_by_period", "args": {"period": "yesterday"}, "biz": "retail"}
+{"q": "total takings year to date pls", "tool": "sales_by_period", "args": {"period": "year"}, "biz": "retail"}
+{"q": "ok so sales figure vandag pls boss", "tool": "sales_by_period", "args": {"period": "today"}, "biz": "retail"}
+{"q": "hi Blaze, my top sellers for the month dankie", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
+{"q": "eish, what should I never run out of this month?", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
+{"q": "tell me, which items sold the most for the year now", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
+{"q": "sorry, what are my fastest moving products hierdie maand?", "tool": "top_products", "args": {"period": "month"}, "biz": "retail"}
 {"q": "pls wat sells the most in the past week dankie", "tool": "top_products", "args": {"period": "week"}, "biz": "retail"}
 {"q": "eish, what are my fastest moving products hierdie jaar dankie", "tool": "top_products", "args": {"period": "year"}, "biz": "retail"}
 {"q": "yoh, staff performance this week?", "tool": "sales_by_staff", "args": {"period": "week"}, "biz": "retail"}

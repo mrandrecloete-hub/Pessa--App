@@ -207,9 +207,10 @@ function paPaySupplier(text){
 }
 function paWastage(text){
   var m = text.replace(/[?!.]+$/, '').match(/^(?:please\s+)?(?:record|log|add|write off)\s+(?:wastage|waste|shrinkage)\s+(?:of\s+)?(\d+(?:[.,]\d+)?)\s*(?:x\s+)?(.+)$/i); if(!m) return null;
-  var a = paAgent('wastage'), p = agentFindProduct(m[2]), qty = paNum(m[1]), low = paLow(m[2]);
+  var a = paAgent('wastage'), qty = paNum(m[1]), low = paLow(m[2]), p = agentFindProduct(m[2]);
+  if(!p){ var nm = m[2].replace(/,?\s*(?:because|as|since|they|it|which|that)\s.*$/i, '').replace(/[,\s]+(?:expired|spoiled|rotten|sour|off|stale|damaged|broken|stolen|missing|bad)$/i, '').trim(); if(nm) p = docPick(nm); }   // "3 milk, they are sour" when the product is "Milk 1L"; only when one product fits
   if(!p) return { agent:a, text:a.name + ': ' + tr('I could not find that product. Use the name as it is on the Stock page.') };
-  var reason = /expir|spoil|rotten|off\b|stale/.test(low) ? 'spoilage' : /theft|stolen|missing/.test(low) ? 'theft' : /damag|broke/.test(low) ? 'damage' : 'other';
+  var reason = /expir|spoil|rotten|sour|off\b|stale/.test(low) ? 'spoilage' : /theft|stolen|missing/.test(low) ? 'theft' : /damag|broke/.test(low) ? 'damage' : 'other';
   return paFormJob(a, { say:tr('opening Record wastage for') + ' ' + qty + ' x ' + p.name + ' (' + reason + ').', lines:[tr('This takes') + ' ' + qty + ' ' + tr('off the stock of') + ' ' + p.name + '.'],
     open:function(){ openRecordWastageSheet(function(){}); }, fields:[['wProd', p.id, 'Product'], ['wQty', qty, 'Quantity'], ['wReason', reason, 'Reason']], button:'wSaveBtn', buttonName:'Save', confirmLabel:'Record wastage', done:tr('Wastage is recorded and the stock is updated.') });
 }

@@ -272,3 +272,10 @@ Code in `tools/blaze_lead.js` (BZLEAD block, embed with `python3 tools/embed_blo
 New server actions, all with `x-pesa-key`: `webread` ({urls, query}, public https pages only, private addresses and redirects to them refused, 700 KB, 9 s, about 1500 characters back) and `getimage` ({url}, only gstatic.com, upload.wikimedia.org and thumb.wikimedia.org, 600 KB). Both share a limit of three times `AI_HOURLY_LIMIT`. `ping` answers ready when only a search key is set.
 **The owner must deploy again:** `supabase functions deploy assistant --no-verify-jwt`. For web pictures set `SEARCH_PROVIDER` to `serper`. An older server keeps working, without page reading and with saving of search pictures limited. Tests: `node tests/ai_web_t.mjs`, `npm test -- blazeweb`.
 Pictures beside answers (2026.10.564): `aiPicsBeside` decides, at most 3, the answer waits at most 2.5 seconds for them. It costs one extra picture search for each such question.
+
+## Launch check (2026.10.565)
+The published model (`blaze-v2-q8.gguf`) was scored on `eval.jsonl` with the prompt and tool list the app sends: 176 of 202 single questions, 4 of 49 whole jobs. Five of the wrong single questions were a fault in the exam itself (the note topic, below), so 181 of 202 is the fair score. It looks older than the action training, so it must be trained again before it does jobs by itself.
+- `bzEveryday` (tools/blaze_words.js) answers everyday questions from the look ups before any model is asked. Spec `everyday_t`.
+- `blazeMustLook` (tools/blaze.js): a refusal on a question that names shop figures starts his answer for him, once, and only a look up that was on offer counts. 17 of 32 refusals became the right look up.
+- `blazePlain`: for Afrikaans questions, and when an amount in his answer is not in the records, Pesa states the figures itself. Spec `blazelook_t`.
+- The training data taught the wrong topic for "what did I tell you about ..." two times out of three. Fixed in `make_dataset.py`. Run it with `--extra teach_more.jsonl`.
