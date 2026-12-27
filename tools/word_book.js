@@ -114,7 +114,7 @@ function wbStyle(){
 function openWordBook(q){
   wbStyle();
   var edit = wbCanEdit(), all = wbAll(), nChecked = all.filter(function(w){ return w.checked; }).length;
-  var html = '<div class="sheet-head"><h2>' + esc(tr('Oshiwambo words')) + '</h2></div>' +
+  var html = '<div class="sheet-head"><h2>' + esc(tr('Oshiwambo language translation')) + '</h2></div>' +
     '<p class="note">' + esc(tr('English to Oshiwambo and Oshiwambo to English. Works without internet. Words marked Not checked have not been checked by a native speaker yet, so check them before using them with customers.')) + '</p>' +
     '<p class="note" id="wbCount">' + esc(all.length + ' ' + tr('words') + ', ' + nChecked + ' ' + tr('checked by a speaker')) + '</p>' +
     '<div class="field"><input id="wbQ" type="search" autocomplete="off" placeholder="' + esc(tr('Type a word in English or Oshiwambo')) + '" value="' + esc(q || '') + '"></div>' +

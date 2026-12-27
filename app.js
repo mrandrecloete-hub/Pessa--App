@@ -15889,7 +15889,7 @@ function menuRowsHtml(){
     ['hub-tools', 'hub-stock', 'hub-money', 'hub-team', 'hub-pesa', 'hub-help'].forEach(function(k){ if(menuHubItems(k).length) rows += drawerRowHtml(k, MENU_HUBS[k].icon, MENU_HUBS[k].name, menuHubCount(k)); });
   }
   rows += '<div class="drawer-sub">More</div>';
-  rows += drawerRowHtml('words', ICONS.book, 'Oshiwambo words');
+  rows += drawerRowHtml('words', ICONS.book, 'Oshiwambo language translation');
   rows += drawerRowHtml('bio', BIO_ICON, 'Fingerprint or face');
   rows += drawerRowHtml('settings', GEAR_ICON_SMALL, 'Settings', pfDue() ? '!' : null);
   rows += drawerRowHtml('logout', LOGOUT_ICON, 'Log out');
@@ -22515,7 +22515,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.585';
+var APP_VERSION = '2026.10.586';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22858,6 +22858,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.586', items:[
+    'The menu now says Oshiwambo language translation'
+  ] },
   { v:'2026.10.585', items:[
     'Loan ready report: the pictures are small again and the figures line up'
   ] },
@@ -44861,7 +44864,7 @@ function wbStyle(){
 function openWordBook(q){
   wbStyle();
   var edit = wbCanEdit(), all = wbAll(), nChecked = all.filter(function(w){ return w.checked; }).length;
-  var html = '<div class="sheet-head"><h2>' + esc(tr('Oshiwambo words')) + '</h2></div>' +
+  var html = '<div class="sheet-head"><h2>' + esc(tr('Oshiwambo language translation')) + '</h2></div>' +
     '<p class="note">' + esc(tr('English to Oshiwambo and Oshiwambo to English. Works without internet. Words marked Not checked have not been checked by a native speaker yet, so check them before using them with customers.')) + '</p>' +
     '<p class="note" id="wbCount">' + esc(all.length + ' ' + tr('words') + ', ' + nChecked + ' ' + tr('checked by a speaker')) + '</p>' +
     '<div class="field"><input id="wbQ" type="search" autocomplete="off" placeholder="' + esc(tr('Type a word in English or Oshiwambo')) + '" value="' + esc(q || '') + '"></div>' +
