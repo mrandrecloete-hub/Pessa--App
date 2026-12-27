@@ -110,7 +110,8 @@ function brExpense(t){
   var s = t, via = '', m = s.match(/[\s,]*\b(?:and )?(?:i |we )?(?:paid |pay )?(?:it )?(?:by|with|from|using|via|met|per)\s+(?:the |my |a )?(cash|card|bank|eft|transfer|drawer|till|kontant|kaart)(?: drawer| account| transfer)?\b/i); if(m){ via = m[1].toLowerCase(); var cut = s.replace(m[0], ' '); s = /\bpaid\b/i.test(m[0]) && !/\b(?:paid|bought|spent)\b/i.test(cut) ? s.replace(m[0], ' paid ') : cut; }
   var d = brDate(s, false); if(d) s = s.replace(d.cut, ' ');
   var rep = /\b(?:every|each) month\b|\bmonthly\b/i.test(s); if(rep) s = s.replace(/\b(?:every|each) month\b|\bmonthly\b/ig, ' ');
-  s = s.replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim(); var amt, what;
+  s = s.replace(/[\s,.;]*\b(?:and )?(?:please )?(?:write|note|put|jot|record|save|add|log|enter|book|skryf|teken) (?:it|that|this|dit) ?(?:down|in|as an expense|for me|neer|aan|op)?(?: please| asseblief)?[\s.!]*$/i, '');
+  s = s.replace(/\s+/g, ' ').replace(/\s+,/g, ',').replace(/[\s,]+$/, '').trim(); var amt, what;
   if((m = s.match(new RegExp('^(?:i |we )?(?:have |just )*(?:paid|spent|spend|pay|bought|buy)\\s+' + BR_AMT + '\\s+(?:worth of |for |on |of )?(.+)$', 'i')))){ amt = m[1]; what = m[2]; if(/^bought|^(?:i|we) (?:have |just )*bought/i.test(s) && !/n\$/i.test(m[0]) && !/worth of|for/i.test(m[0])) return null; }
   else if((m = s.match(new RegExp('^(?:i |we )?(?:have |just )*(?:paid|spent|bought|buy)\\s+(?:for )?(.+?)\\s+(?:for|at|of|was|costs?|:)?\\s*' + BR_AMT + '(?:\\s+(salary|wages?))?$', 'i')))){ what = m[1] + (m[3] ? ' ' + m[3] : ''); amt = m[2]; }
   else if((m = s.match(new RegExp('^(?:i |we )?(?:have |just )*(?:paid)\\s+(.+?)\\s+' + BR_AMT + '\\s+(?:for |as |in )?(?:her |his |their )?(.+)$', 'i')))){ what = m[1] + ' ' + m[3]; amt = m[2]; }

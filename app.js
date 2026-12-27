@@ -13275,7 +13275,7 @@ function checkLowStockAlerts(changes){
   }catch(e){ /* alerts must never break a sale */ }
 }
 function notifyStatusCopy(){
-  var base = tr('Alerts show on this device while Pesa is open or was used recently: a product dropping to its low-stock level after a sale or wastage, and a short summary when the till is closed. They are not emails or SMS and are not sent to anyone else. Each staff phone switches this on for itself.');
+  var base = tr(roleDesk((State.session||{}).role) ? 'Shows a new message on this device while Pesa is open or was used recently. It is not an email or SMS and is not sent to anyone else.' : 'Alerts show on this device while Pesa is open or was used recently: a product dropping to its low-stock level after a sale or wastage, and a short summary when the till is closed. They are not emails or SMS and are not sent to anyone else. Each staff phone switches this on for itself.');
   if(notifySupported() && Notification.permission === 'denied'){
     return tr('Notifications are blocked for Pesa in this browser’s site settings. Allow them there, then switch this on again.') + ' ' + base;
   }
@@ -13327,14 +13327,14 @@ function wireEmailAlertSettings(ov){
 /* where alerts and documents are sent, and the keys for it, are only for the owner and managers */
 function notificationSettingsHtml(){ return notifyDeviceHtml() + (isRestricted() ? '' : emailAlertSettingsHtml() + pdfLinkSettingsHtml() + waSettingsHtml()); }
 function notifyDeviceHtml(){
-  if(roleDesk((State.session||{}).role)) return '';
+  var desk = roleDesk((State.session||{}).role);   // HR, Finance and Accountant get their messages here, not stock and till news
   var html = '<div class="section-title">'+tr('Notifications')+'</div>';
   if(!notifySupported()){
-    return html + '<div class="banner">'+tr('This browser can’t show device notifications, so the switch is hidden. Low-stock warnings still appear inside Pesa as messages and under Needs attention on the dashboard.')+'</div>';
+    return html + '<div class="banner">'+tr(desk ? 'This browser can’t show device notifications, so the switch is hidden. Your messages still appear inside Pesa.' : 'This browser can’t show device notifications, so the switch is hidden. Low-stock warnings still appear inside Pesa as messages and under Needs attention on the dashboard.')+'</div>';
   }
   var on = notifyActive();
   return html +
-    '<div class="field"><label>'+tr('Low-stock and till alerts on this device')+'</label>' +
+    '<div class="field"><label>'+tr(desk ? 'Message alerts on this device' : 'Low-stock and till alerts on this device')+'</label>' +
       '<div class="segbtns" id="stNotifySeg">' +
         '<button type="button" class="segbtn'+(on?'':' active')+'" data-notify="off">'+tr('Off')+'</button>' +
         '<button type="button" class="segbtn'+(on?' active':'')+'" data-notify="on">'+tr('On')+'</button>' +
@@ -37981,7 +37981,8 @@ function brExpense(t){
   var s = t, via = '', m = s.match(/[\s,]*\b(?:and )?(?:i |we )?(?:paid |pay )?(?:it )?(?:by|with|from|using|via|met|per)\s+(?:the |my |a )?(cash|card|bank|eft|transfer|drawer|till|kontant|kaart)(?: drawer| account| transfer)?\b/i); if(m){ via = m[1].toLowerCase(); var cut = s.replace(m[0], ' '); s = /\bpaid\b/i.test(m[0]) && !/\b(?:paid|bought|spent)\b/i.test(cut) ? s.replace(m[0], ' paid ') : cut; }
   var d = brDate(s, false); if(d) s = s.replace(d.cut, ' ');
   var rep = /\b(?:every|each) month\b|\bmonthly\b/i.test(s); if(rep) s = s.replace(/\b(?:every|each) month\b|\bmonthly\b/ig, ' ');
-  s = s.replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim(); var amt, what;
+  s = s.replace(/[\s,.;]*\b(?:and )?(?:please )?(?:write|note|put|jot|record|save|add|log|enter|book|skryf|teken) (?:it|that|this|dit) ?(?:down|in|as an expense|for me|neer|aan|op)?(?: please| asseblief)?[\s.!]*$/i, '');
+  s = s.replace(/\s+/g, ' ').replace(/\s+,/g, ',').replace(/[\s,]+$/, '').trim(); var amt, what;
   if((m = s.match(new RegExp('^(?:i |we )?(?:have |just )*(?:paid|spent|spend|pay|bought|buy)\\s+' + BR_AMT + '\\s+(?:worth of |for |on |of )?(.+)$', 'i')))){ amt = m[1]; what = m[2]; if(/^bought|^(?:i|we) (?:have |just )*bought/i.test(s) && !/n\$/i.test(m[0]) && !/worth of|for/i.test(m[0])) return null; }
   else if((m = s.match(new RegExp('^(?:i |we )?(?:have |just )*(?:paid|spent|bought|buy)\\s+(?:for )?(.+?)\\s+(?:for|at|of|was|costs?|:)?\\s*' + BR_AMT + '(?:\\s+(salary|wages?))?$', 'i')))){ what = m[1] + (m[3] ? ' ' + m[3] : ''); amt = m[2]; }
   else if((m = s.match(new RegExp('^(?:i |we )?(?:have |just )*(?:paid)\\s+(.+?)\\s+' + BR_AMT + '\\s+(?:for |as |in )?(?:her |his |their )?(.+)$', 'i')))){ what = m[1] + ' ' + m[3]; amt = m[2]; }
