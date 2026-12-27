@@ -282,6 +282,9 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   /* one tap speed: no 300ms tap delay or double tap zoom wait on phones, taps answer at once */
   html,body,button,a,select,label,summary,[role=button],[data-add],.btn,.qa,.drawer-row,.fab{ touch-action:manipulation; }
+  @font-face{ font-family:'Pesa Jakarta'; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/PlusJakartaSans-Regular.ttf) format('truetype'); }
+  @font-face{ font-family:'Pesa Jakarta'; font-weight:700; font-style:normal; font-display:swap; src:url(fonts/PlusJakartaSans-Bold.ttf) format('truetype'); }
+  @font-face{ font-family:'Pesa Jakarta'; font-weight:400; font-style:italic; font-display:swap; src:url(fonts/PlusJakartaSans-Italic.ttf) format('truetype'); }
   @font-face{ font-family:'Pesa Inter'; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/Inter-Regular.ttf) format('truetype'); }
   @font-face{ font-family:'Pesa Inter'; font-weight:700; font-style:normal; font-display:swap; src:url(fonts/Inter-Bold.ttf) format('truetype'); }
   @font-face{ font-family:'Pesa Inter'; font-weight:400; font-style:italic; font-display:swap; src:url(fonts/Inter-Italic.ttf) format('truetype'); }
@@ -291,7 +294,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   @font-face{ font-family:'Pesa Lora'; font-weight:400; font-style:normal; font-display:swap; src:url(fonts/Lora-Regular.ttf) format('truetype'); }
   @font-face{ font-family:'Pesa Lora'; font-weight:700; font-style:normal; font-display:swap; src:url(fonts/Lora-Bold.ttf) format('truetype'); }
   @font-face{ font-family:'Pesa Lora'; font-weight:400; font-style:italic; font-display:swap; src:url(fonts/Lora-Italic.ttf) format('truetype'); }
-  :root{ --font-head: 'Pesa Playfair', Georgia, 'Times New Roman', serif; --font-sans: 'Pesa Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif; }
+  :root{ --font-head: 'Pesa Jakarta', system-ui, sans-serif; --font-sans: 'Pesa Jakarta', 'Pesa Inter', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif; }
   body{
     margin:0; background:var(--bg); color:var(--text);
     font-family:var(--font-sans);
@@ -1053,7 +1056,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .app.pg-bg .btn-accent, .app.inv-bg .btn-accent, .overlay .sheet:not(.vs-dark):not(.ac-dark) .btn-accent{ background:linear-gradient(135deg,#F2C25A,#D99A1E); color:#3D2A02; border:0; }
   .app.pg-bg .section-title, .app.inv-bg .section-title, .overlay .sheet:not(.vs-dark):not(.ac-dark) .section-title{ color:#CDEFE0; }
   .app.pg-bg .banner, .overlay .sheet:not(.vs-dark):not(.ac-dark) .banner, .overlay .sheet:not(.vs-dark):not(.ac-dark) .tillcard, .overlay .sheet:not(.vs-dark):not(.ac-dark) .card, .overlay .sheet:not(.vs-dark):not(.ac-dark) .row{ background:rgba(255,255,255,.07); border-color:rgba(124,240,196,.24); color:#EAFBF3; }
-  .overlay .sheet:not(.vs-dark):not(.ac-dark) .sheet-head h2{ color:#fff; font-family:Inter,system-ui,sans-serif; }
+  .overlay .sheet:not(.vs-dark):not(.ac-dark) .sheet-head h2{ color:#fff; font-family:var(--font-sans),system-ui,sans-serif; }
   .overlay .sheet:not(.vs-dark):not(.ac-dark) .sheet-backrow{ background:rgba(255,255,255,.1); color:#EAFBF3; border-color:rgba(124,240,196,.3); }
   .app.pg-bg .tk-ic, .app.pg-bg .tk-stat.y .tk-ic{ background:radial-gradient(circle at 32% 28%,#2FC79A,#07533F); box-shadow:0 8px 14px -6px rgba(0,0,0,.6),inset 0 2px 3px rgba(255,255,255,.4); }
   .app.pg-bg .tk-l{ color:#DDF5EA; } .app.pg-bg .tk-v{ color:#7CF0C4; } .app.pg-bg .tk-stat.y .tk-v{ color:#F2C25A; } .app.pg-bg .tk-bt h2{ color:#fff; } .app.pg-bg .tk-bs{ color:#EAFBF3; }
@@ -1961,9 +1964,9 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
 
 <style>
   /* the plain screen shown for a moment while Pesa starts: no animation of any kind */
-  #pesaBootMsg{ position:fixed; top:0; right:0; bottom:0; left:0; z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; background:radial-gradient(120% 80% at 50% 0%, #14A37A 0%, #0B7A5C 38%, #043d2f 100%); font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; }
+  #pesaBootMsg{ position:fixed; top:0; right:0; bottom:0; left:0; z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; background:radial-gradient(120% 80% at 50% 0%, #14A37A 0%, #0B7A5C 38%, #043d2f 100%); font-family:var(--font-sans),system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; }
   #pesaBootMsg .bm-img{ width:132px; height:132px; background:var(--logo-img) center/contain no-repeat; }
-  #pesaBootMsg .bm-title{ margin-top:14px; font-family:'Pesa Playfair',Georgia,'Times New Roman',serif; font-weight:700; font-size:clamp(34px,10.5vw,48px); letter-spacing:.07em; color:#FFF1BE; }
+  #pesaBootMsg .bm-title{ margin-top:14px; font-family:var(--font-head); font-weight:700; font-size:clamp(34px,10.5vw,48px); letter-spacing:.07em; color:#FFF1BE; }
   #pesaBootMsg .bm-sub{ margin-top:10px; font-size:12px; font-weight:600; letter-spacing:.3em; text-transform:uppercase; color:rgba(255,255,255,.85); }
   /* the owner asked on 2026-12-19 for this line every time Pesa opens */
   #pesaBootMsg .bm-pow{ position:absolute; left:16px; right:16px; bottom:calc(34px + env(safe-area-inset-bottom,0px)); text-align:center; font-size:13px; font-weight:700; letter-spacing:.04em; color:rgba(255,255,255,.9); }
@@ -3070,7 +3073,7 @@ html body #modalRoot .overlay .sheet.sheet.fx-dash.fx-dash.fin-pride .fx-m>.ic,h
 html.pesa-pride.pesa-pride body .sheet.pay-pg .sheet-backrow{border-radius:12px !important;padding:8px 14px 8px 10px !important;font-size:14px !important;font-weight:700 !important;box-shadow:none !important;}
 html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-hero{position:relative;gap:14px;margin:0 0 12px;padding:14px 16px;border-radius:20px;background:linear-gradient(115deg,#0F6B4C 0%,#0A4A36 55%,#06291F 100%);border:1px solid rgba(242,194,90,.55);box-shadow:0 8px 24px rgba(0,0,0,.35);}
 html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-hero img{width:56px;height:56px;border-radius:50%;border:2px solid #F2C25A;box-shadow:0 0 0 4px rgba(242,194,90,.14);}
-html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-hero h2{font-size:22px;line-height:1.15;font-weight:800;color:#FFFFFF;font-family:'Pesa Playfair',Georgia,serif;}
+html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-hero h2{font-size:22px;line-height:1.15;font-weight:800;color:#FFFFFF;font-family:var(--font-head);}
 html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-tag{font-size:13.5px;font-weight:600;color:#FFE3A3;margin-top:2px;}
 html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-per{gap:10px;margin:0 0 12px;}
 html.pesa-pride.pesa-pride body .sheet.pay-pg .pay-per .btn{min-height:46px;border-radius:14px !important;font-size:15px;font-weight:700;gap:8px;padding:0 10px;box-shadow:none;}
@@ -3133,16 +3136,16 @@ html.pesa-pride.pesa-pride body #app.app .stat .v,html.pesa-pride.pesa-pride bod
 html.pesa-pride.pesa-pride body #app.app .stat .l,html.pesa-pride.pesa-pride body #app.app .stat .lbl,html.pesa-pride.pesa-pride body #app.app .tk-stat .l,html.pesa-pride.pesa-pride body #app.app .pt .l{color:#BFEBD6 !important;}
 html.pesa-pride.pesa-pride body #app.app .pcard .pprice{color:#FFD983 !important;font-size:17px;font-weight:800;}
 html.pesa-pride.pesa-pride body .pp-hd{padding:18px 104px 20px 18px;min-height:96px;border-radius:24px;border:1.5px solid transparent;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 160' preserveAspectRatio='none' fill='none' stroke='%23FFDF94' stroke-width='1.4'%3E%3Cpath vector-effect='non-scaling-stroke' stroke-opacity='0.55' d='M0 112 C100 62 300 62 400 112 S700 162 800 112'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-opacity='0.48' d='M0 121 C100 77 300 77 400 121 S700 165 800 121'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-opacity='0.42' d='M0 130 C100 92 300 92 400 130 S700 168 800 130'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-opacity='0.35' d='M0 139 C100 107 300 107 400 139 S700 171 800 139'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-opacity='0.28' d='M0 148 C100 122 300 122 400 148 S700 174 800 148'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-opacity='0.20' d='M0 157 C100 137 300 137 400 157 S700 177 800 157'/%3E%3C/svg%3E") var(--ppw,0px) bottom/300px 78px repeat-x padding-box,radial-gradient(70% 130% at 100% 0%,rgba(242,194,90,.34),rgba(242,194,90,0) 70%) padding-box,linear-gradient(115deg,#13805A 0%,#0A5039 52%,#052B20 100%) padding-box,linear-gradient(120deg,#FFE7A8,#C98F23 34%,rgba(242,194,90,.25) 60%,#FFE08A) border-box;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 14px 30px rgba(0,0,0,.42);}
-html.pesa-pride.pesa-pride body .pp-hd h2,html.pesa-pride.pesa-pride body .pp-hd h2 span,html.pesa-pride.pesa-pride body .fx-head h2,html.pesa-pride.pesa-pride body .fx-head h2 span,html.pesa-pride.pesa-pride body .hr-hd h2,html.pesa-pride.pesa-pride body .hr-hd h2 span{font-family:'Pesa Playfair',Georgia,serif !important;font-size:27px;letter-spacing:.005em;}
+html.pesa-pride.pesa-pride body .pp-hd h2,html.pesa-pride.pesa-pride body .pp-hd h2 span,html.pesa-pride.pesa-pride body .fx-head h2,html.pesa-pride.pesa-pride body .fx-head h2 span,html.pesa-pride.pesa-pride body .hr-hd h2,html.pesa-pride.pesa-pride body .hr-hd h2 span{font-family:var(--font-head) !important;font-size:27px;letter-spacing:.005em;}
 html.pesa-pride.pesa-pride body .pp-hd::after{width:70px;height:70px;right:16px;box-shadow:0 0 0 5px rgba(242,194,90,.16),0 8px 18px rgba(0,0,0,.45);}
-html.pesa-pride.pesa-pride body .dkd .dkd-h{font-family:'Pesa Playfair',Georgia,serif !important;letter-spacing:.005em;}
+html.pesa-pride.pesa-pride body .dkd .dkd-h{font-family:var(--font-head) !important;letter-spacing:.005em;}
 html.pesa-pride.pesa-pride body #app.app .dkd .hero-card{border:1.5px solid #E5B454 !important;border-radius:22px !important;box-shadow:0 14px 30px rgba(0,0,0,.45) !important;}
 html.pesa-pride.pesa-pride body .btn.btn-primary,html.pesa-pride.pesa-pride body .segbtn.active,html.pesa-pride.pesa-pride body .tk-pill.active,html.pesa-pride.pesa-pride body .tk-act.main{background:linear-gradient(180deg,#6BF5B2 0%,#2FD487 45%,#17A668 100%) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 14px rgba(0,0,0,.3) !important;}
 html.pesa-pride.pesa-pride body .btn.btn-accent,html.pesa-pride.pesa-pride body .fab{background:linear-gradient(180deg,#FFEDB5 0%,#F2C25A 48%,#CB8D1C 100%) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 6px 14px rgba(0,0,0,.32) !important;}
 html.pesa-pride.pesa-pride body .btn.btn-ghost:not(.danger),html.pesa-pride.pesa-pride body .segbtn:not(.active),html.pesa-pride.pesa-pride body .tk-pill:not(.active),html.pesa-pride.pesa-pride body .tk-act.alt{background:linear-gradient(180deg,#125F46,#0A4030) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12) !important;}
 html.pesa-pride.pesa-pride body .btn,html.pesa-pride.pesa-pride body .segbtn,html.pesa-pride.pesa-pride body .tk-pill,html.pesa-pride.pesa-pride body .tk-act{border-radius:14px !important;}
 html.pesa-pride.pesa-pride body .overlay .sheet{border-top:2px solid #E5B454 !important;}
-html.pesa-pride.pesa-pride body .sheet-head h2{font-family:'Pesa Playfair',Georgia,serif !important;}
+html.pesa-pride.pesa-pride body .sheet-head h2{font-family:var(--font-head) !important;}
 html.pesa-pride.pesa-pride body .hr-pay button.pp{background:linear-gradient(180deg,#FFEDB5 0%,#F2C25A 48%,#CB8D1C 100%) !important;color:#2A1B00 !important;border-color:transparent !important;}
 html.pesa-pride.pesa-pride body .all-clear,html.pesa-pride.pesa-pride body .all-clear span{color:#8FF0C0 !important;}
 html.pesa-pride.pesa-pride body .section-title{letter-spacing:.07em;}
@@ -3266,4 +3269,4 @@ html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !import
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.566"></script>
+<script src="app.js?v=2026.10.567"></script>

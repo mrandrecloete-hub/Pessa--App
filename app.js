@@ -466,8 +466,8 @@ var OneWindow = (function(){
   function show(){
     if(cover) return;
     cover = document.createElement('div'); cover.id = 'pesaOneWin';
-    cover.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#063B2D;color:#fff;font:500 16px/1.5 Inter,system-ui,sans-serif;text-align:center;');
-    cover.innerHTML = '<div style="max-width:380px;"><div style="font:700 24px/1.3 Inter,system-ui,sans-serif;margin-bottom:10px;">' + t('Pesa is open in another window') + '</div><div style="margin-bottom:20px;">' + t('Pesa works in one window at a time, so a sale is never overwritten by an older copy.') + '</div><button type="button" id="pesaOneGo" style="border:0;border-radius:14px;padding:14px 22px;font:700 16px Inter,system-ui,sans-serif;background:#F2B53A;color:#3D2A02;cursor:pointer;">' + t('Use Pesa here') + '</button></div>';
+    cover.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#063B2D;color:#fff;font:500 16px/1.5 var(--font-sans),system-ui,sans-serif;text-align:center;');
+    cover.innerHTML = '<div style="max-width:380px;"><div style="font:700 24px/1.3 var(--font-sans),system-ui,sans-serif;margin-bottom:10px;">' + t('Pesa is open in another window') + '</div><div style="margin-bottom:20px;">' + t('Pesa works in one window at a time, so a sale is never overwritten by an older copy.') + '</div><button type="button" id="pesaOneGo" style="border:0;border-radius:14px;padding:14px 22px;font:700 16px var(--font-sans),system-ui,sans-serif;background:#F2B53A;color:#3D2A02;cursor:pointer;">' + t('Use Pesa here') + '</button></div>';
     (document.body || document.documentElement).appendChild(cover);
     cover.querySelector('#pesaOneGo').addEventListener('click', function(){
       if(passive){ try{ sessionStorage.setItem('pesa_one_take', '1'); }catch(e){} location.reload(); return; }
@@ -7154,7 +7154,7 @@ var TK_CSS = '<style>' +
   '.tk-banner{position:relative;overflow:hidden;border-radius:24px;border:1px solid var(--border);background:var(--tk-card);padding:14px 14px 14px 16px;margin:2px 0 12px;box-shadow:0 12px 26px -18px rgba(8,70,50,.5);}' +
   '.tk-banner:before{content:"";position:absolute;right:-40px;bottom:-46px;width:260px;height:120px;border-radius:50%;background:radial-gradient(closest-side,rgba(43,212,160,.28),rgba(43,212,160,0));transform:rotate(-12deg);}' +
   '.tk-banner:after{content:"";position:absolute;right:-20px;bottom:-14px;width:200px;height:60px;border-radius:50%;background:linear-gradient(90deg,rgba(242,181,58,0),rgba(242,181,58,.45));transform:rotate(-10deg);}' +
-  '.tk-bt{position:relative;z-index:1;display:flex;align-items:center;gap:10px;}.tk-bt h2{margin:0;font-size:22px;letter-spacing:.02em;text-transform:uppercase;font-weight:800;font-family:Inter,system-ui,sans-serif;}' +
+  '.tk-bt{position:relative;z-index:1;display:flex;align-items:center;gap:10px;}.tk-bt h2{margin:0;font-size:22px;letter-spacing:.02em;text-transform:uppercase;font-weight:800;font-family:var(--font-sans),system-ui,sans-serif;}' +
   '.tk-bs{position:relative;z-index:1;display:flex;gap:12px;align-items:flex-start;margin-top:8px;padding-right:46px;font-size:14px;line-height:1.45;color:var(--text);}.tk-bs svg{flex:none;margin-top:2px;color:var(--tk-g);}' +
   '.tk-go{position:absolute;z-index:2;right:12px;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:linear-gradient(160deg,#BDEBD7,#7FD0B0);color:#06513C;display:grid;place-items:center;cursor:pointer;}' +
   '.tk-pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px;}@media (max-width:420px){.tk-pills{grid-template-columns:repeat(2,minmax(0,1fr));}}' +
@@ -10944,17 +10944,17 @@ function resizeImageFile(file, maxDim, quality){
    Three professional pairings. The chosen one styles the headings and text in
    the app, and every PDF (invoices, receipts, reports, VAT summary, About). */
 var FONT_SETS = {
-  elegant:{ label:'Elegant: Playfair Display headings with Inter text', cssHead:"'Pesa Playfair', Georgia, serif", cssBody:"'Pesa Inter', 'Inter', system-ui, sans-serif",
-    head:'PlayfairDisplay-Bold', body:{ normal:'Inter-Regular', bold:'Inter-Bold', italic:'Inter-Italic' } },
+  elegant:{ label:'Friendly: Plus Jakarta Sans throughout', cssHead:"'Pesa Jakarta', system-ui, sans-serif", cssBody:"'Pesa Jakarta', 'Pesa Inter', system-ui, sans-serif",
+    head:'PlusJakartaSans-Bold', body:{ normal:'PlusJakartaSans-Regular', bold:'PlusJakartaSans-Bold', italic:'PlusJakartaSans-Italic' } },
   modern:{ label:'Modern: Montserrat headings with Inter text', cssHead:"'Pesa Montserrat', 'Pesa Inter', system-ui, sans-serif", cssBody:"'Pesa Inter', 'Inter', system-ui, sans-serif",
     head:'Montserrat-Bold', body:{ normal:'Inter-Regular', bold:'Inter-Bold', italic:'Inter-Italic' } },
   classic:{ label:'Classic: Lora throughout', cssHead:"'Pesa Lora', Georgia, serif", cssBody:"'Pesa Lora', Georgia, serif",
     head:'Lora-Bold', body:{ normal:'Lora-Regular', bold:'Lora-Bold', italic:'Lora-Italic' } }
 };
-// PDFs use the Modern pairing (closest to the PESA document design) unless a font was chosen on purpose.
+// PDFs use Plus Jakarta Sans unless another font was chosen on purpose.
 function pdfFontKey(){
   var k = State && State.settings && State.settings.docFont;
-  return FONT_SETS[k] ? k : 'modern';
+  return FONT_SETS[k] ? k : 'elegant';
 }
 function currentFontKey(){
   var k = (State && State.settings && State.settings.docFont) || null;
@@ -15257,7 +15257,7 @@ var DKD_CSS = '<style>' +
   '.dkd:before,.dkd:after{content:"";position:absolute;pointer-events:none;background:var(--dkd-logo) center/contain no-repeat;opacity:.11;}' +
   '.dkd:before{right:-34px;top:70px;width:min(62%,300px);aspect-ratio:1;}.dkd:after{left:-70px;top:62%;width:min(60%,280px);aspect-ratio:1;opacity:.07;}' +
   '.dkd>*{position:relative;z-index:1;}' +
-  '.dkd-gold{width:54px;height:3px;border-radius:3px;background:linear-gradient(90deg,#F2C25A,#D99A1E);margin:2px 0 10px;}.dkd-h{margin:0;font-size:34px;line-height:1.05;font-weight:800;color:#fff;letter-spacing:-.01em;font-family:Inter,system-ui,sans-serif;}.dkd-tag{margin:8px 0 14px;font-size:15px;line-height:1.4;color:#8FF0C8;}' +
+  '.dkd-gold{width:54px;height:3px;border-radius:3px;background:linear-gradient(90deg,#F2C25A,#D99A1E);margin:2px 0 10px;}.dkd-h{margin:0;font-size:34px;line-height:1.05;font-weight:800;color:#fff;letter-spacing:-.01em;font-family:var(--font-sans),system-ui,sans-serif;}.dkd-tag{margin:8px 0 14px;font-size:15px;line-height:1.4;color:#8FF0C8;}' +
   '.dkd .card,.dkd .stat,.dkd .paysplit .pt,.dkd .qa-btn,.dkd .row,.dkd .att-row{background:linear-gradient(165deg,rgba(60,210,160,.16),rgba(8,60,44,.55));border:1px solid rgba(150,255,214,.26);border-radius:20px;box-shadow:0 12px 24px -16px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.10);color:#EAFBF3;}' +
   '.dkd .att-row{padding:10px 12px;margin-bottom:8px;}.dkd .qa-btn:active,.dkd .row:active{background:rgba(255,255,255,.14);}' +
   '.dkd .qa-ico{background:rgba(43,212,160,.18);}.dkd .section-title{color:#CDEFE0;letter-spacing:.08em;}.dkd .section-title:first-child{margin-top:2px;}' +
@@ -16095,11 +16095,11 @@ function openPesaAdSheet(){
   var html = '<div class="sheet-head"><h2>'+tr('Pesa Ad')+'</h2></div>' +
     '<div style="display:flex;justify-content:center;margin-bottom:12px;"><video id="adVideo" controls playsinline preload="metadata" poster="media/pesa-promo-poster.jpg" style="width:100%;max-width:360px;max-height:64vh;border-radius:16px;background:#06231c;display:block;"><source src="media/pesa-promo.mp4" type="video/mp4"><source src="media/pesa-promo.webm" type="video/webm"></video></div>' +
     '<div id="adVidNote" class="banner" style="display:none;">'+tr('The video needs an internet connection the first time it plays. Connect and try again.')+'</div>' +
-    '<div style="font-family:Inter,system-ui,sans-serif;font-size:24px;font-weight:800;letter-spacing:-.3px;margin:6px 0 6px;">'+tr('Pesa. Your Mula, Your Pride.')+'</div>' +
+    '<div style="font-family:var(--font-sans),system-ui,sans-serif;font-size:24px;font-weight:800;letter-spacing:-.3px;margin:6px 0 6px;">'+tr('Pesa. Your Mula, Your Pride.')+'</div>' +
     '<p style="margin:0 0 10px;line-height:1.5;">'+tr('A shop app built in Namibia, for Namibia. Sell, track stock, manage credit, make invoices and see your day at a glance, on your phone, tablet or computer, even with no internet.')+'</p>' +
     '<div class="rowlist" style="margin-bottom:10px;">' + PESA_AD_POINTS.map(function(p){ return '<div class="row"><div class="main"><div class="title" style="font-weight:600;">'+esc(tr(p))+'</div></div></div>'; }).join('') + '</div>' +
     '<p style="margin:0 0 10px;font-weight:600;">'+tr('Free 14 day trial.')+'</p>' +
-    '<div class="field"><label>'+tr('Words to post with the video')+'</label><textarea id="adCaption" rows="10" readonly style="width:100%;font-family:Inter,system-ui,sans-serif;font-size:16px;font-weight:500;line-height:1.65;letter-spacing:.1px;padding:16px 18px;border:0;border-left:5px solid #f0c04a;border-radius:14px;background:linear-gradient(160deg,#0f3a2c,#10241c);color:#f4fff9;resize:none;">'+esc(cap)+'</textarea></div>' +
+    '<div class="field"><label>'+tr('Words to post with the video')+'</label><textarea id="adCaption" rows="10" readonly style="width:100%;font-family:var(--font-sans),system-ui,sans-serif;font-size:16px;font-weight:500;line-height:1.65;letter-spacing:.1px;padding:16px 18px;border:0;border-left:5px solid #f0c04a;border-radius:14px;background:linear-gradient(160deg,#0f3a2c,#10241c);color:#f4fff9;resize:none;">'+esc(cap)+'</textarea></div>' +
     '<div class="actions" style="flex-wrap:wrap;">' +
       '<button class="btn btn-primary" id="adShare" type="button">'+tr('Share video')+'</button>' +
       '<button class="btn btn-ghost" id="adWa" type="button">'+tr('Share on WhatsApp')+'</button>' +
@@ -19117,7 +19117,7 @@ var ACCT_CSS3 = '<style>' +
   '.ac-top{display:flex;align-items:center;gap:10px;margin:2px 0 14px;}.ac-top img{height:40px;width:auto;}.ac-word{font-size:30px;font-weight:800;letter-spacing:-.01em;color:#fff;}' +
   '.ac-pill{margin-left:auto;border:1px solid rgba(124,240,196,.35);border-radius:999px;padding:7px 12px;font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;line-height:1.45;color:#CFF5E4;text-align:left;white-space:nowrap;}@media (min-width:600px){.ac-pill{font-size:9.5px;letter-spacing:.14em;}}' +
   '.ac-gold{width:54px;height:3px;border-radius:3px;background:linear-gradient(90deg,#F2C25A,#D99A1E);margin:6px 0 12px;}' +
-  '.ac-h{font-family:Inter,system-ui,sans-serif;margin:0;font-size:40px;line-height:1.05;font-weight:800;color:#fff;letter-spacing:-.01em;}.ac-tag{margin:10px 0 16px;font-size:16px;line-height:1.45;color:#8FF0C8;}' +
+  '.ac-h{font-family:var(--font-sans),system-ui,sans-serif;margin:0;font-size:40px;line-height:1.05;font-weight:800;color:#fff;letter-spacing:-.01em;}.ac-tag{margin:10px 0 16px;font-size:16px;line-height:1.45;color:#8FF0C8;}' +
   '.ac-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 16px;}@media (min-width:760px){.ac-tiles{grid-template-columns:repeat(3,minmax(0,1fr));}}@media (min-width:1000px){.ac-tiles{grid-template-columns:repeat(6,minmax(0,1fr));}}' +
   '.ac-hubtile{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:236px;padding:16px 14px 52px;border-radius:24px;border:1px solid rgba(150,255,214,.30);background:linear-gradient(165deg,rgba(60,210,160,.22),rgba(8,60,44,.62));box-shadow:0 14px 30px -16px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.14);color:#fff;font:inherit;cursor:pointer;transition:transform .08s ease-out,border-color .15s;}' +
   '.ac-hubtile:hover,.ac-hubtile:focus-visible{border-color:#F2C25A;}.ac-hubtile:active{transform:scale(.98);}' +
@@ -19760,7 +19760,7 @@ var VS_CSS = '<style>' +
   '.vs-card{background:linear-gradient(165deg,rgba(60,210,160,.16),rgba(8,60,44,.55));border:1px solid rgba(150,255,214,.26);border-radius:26px;padding:14px 14px 16px;box-shadow:0 18px 40px -18px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.10);' +
     '--surface:rgba(255,255,255,.07);--surface-2:rgba(255,255,255,.12);--text:#F6FFFA;--text-muted:#CDEFE0;--border:rgba(124,240,196,.26);--primary:#2BD4A0;color:#EAFBF3;}' +
   '.vs-head{display:flex;align-items:center;gap:12px;margin:2px 0 12px;}.vs-pct{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#1FA97F,#074B38);box-shadow:0 6px 14px -6px rgba(0,0,0,.6),0 0 0 3px rgba(242,194,90,.55);}' +
-  '.vs-head h2{margin:0;font-size:25px;line-height:1.1;font-weight:800;color:#fff;font-family:Inter,system-ui,sans-serif;}' +
+  '.vs-head h2{margin:0;font-size:25px;line-height:1.1;font-weight:800;color:#fff;font-family:var(--font-sans),system-ui,sans-serif;}' +
   '.vs-info{display:flex;gap:12px;align-items:flex-start;border-radius:20px;background:rgba(255,255,255,.07);border:1px solid rgba(124,240,196,.22);padding:12px;margin-bottom:10px;font-size:12.5px;line-height:1.5;color:#DDF5EA;}.vs-info .ic{flex:none;width:62px;height:62px;border-radius:16px;background:rgba(43,212,160,.16);display:grid;place-items:center;}' +
   '.vs-info small{display:block;margin-top:6px;font-size:11.5px;color:#CDEFE0;}' +
   '.vs-warn{display:flex;gap:10px;align-items:center;border-radius:16px;background:rgba(242,194,90,.12);border:1px solid rgba(242,194,90,.4);padding:11px 12px;margin-bottom:12px;font-size:12.5px;line-height:1.45;color:#F6E7BD;}.vs-warn svg{flex:none;}' +
@@ -22510,7 +22510,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.566';
+var APP_VERSION = '2026.10.567';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22594,9 +22594,9 @@ function pesaAutoTry(){
 function pesaShowUpdateBar(v){
   if(document.getElementById('pesaUpdBar')) return;
   var b = document.createElement('div'); b.id = 'pesaUpdBar';
-  b.setAttribute('style', 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9998;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:16px;background:linear-gradient(135deg,#075E47,#0B7A5C 55%,#14A37A);color:#fff;box-shadow:0 14px 30px -12px rgba(0,60,40,.7);font:600 13.5px Inter,system-ui,sans-serif;max-width:520px;margin:0 auto;');
+  b.setAttribute('style', 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9998;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:16px;background:linear-gradient(135deg,#075E47,#0B7A5C 55%,#14A37A);color:#fff;box-shadow:0 14px 30px -12px rgba(0,60,40,.7);font:600 13.5px var(--font-sans),system-ui,sans-serif;max-width:520px;margin:0 auto;');
   b.innerHTML = '<span style="flex:1;min-width:0;">' + esc(tr('A newer version of Pesa is ready')) + ' (' + esc(v) + ')</span>' +
-    '<button type="button" id="pesaUpdGo" style="border:0;border-radius:12px;padding:8px 14px;font:800 13px Inter,system-ui,sans-serif;background:#F2B53A;color:#3D2A02;cursor:pointer;">' + esc(tr('Update now')) + '</button>' +
+    '<button type="button" id="pesaUpdGo" style="border:0;border-radius:12px;padding:8px 14px;font:800 13px var(--font-sans),system-ui,sans-serif;background:#F2B53A;color:#3D2A02;cursor:pointer;">' + esc(tr('Update now')) + '</button>' +
     '<button type="button" id="pesaUpdX" aria-label="' + esc(tr('Close')) + '" style="border:0;background:transparent;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0 4px;">×</button>';
   document.body.appendChild(b);
   b.querySelector('#pesaUpdX').addEventListener('click', function(){ b.remove(); });
@@ -22853,6 +22853,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.567', items:[
+    'A friendlier lettering across the whole app and on your documents: Plus Jakarta Sans, with figures that line up in columns. If you chose Modern or Classic in Settings, you keep it'
+  ] },
   { v:'2026.10.566', items:[
     'Blaze in the message chat now gives the same answers as on his own page. Before, he used older rules there and missed simple questions',
     'Ask what is low on stock in your own words and Blaze gives you the list with what is left of each product',
@@ -33123,7 +33126,7 @@ function pesaIntroStart(){
   _intro.running = true; _intro.seen = true;
   var still = false; try{ still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
   var st = document.createElement('style'); st.id = 'pesaIntroCss';
-  st.textContent = '#pesaIntro{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;background:radial-gradient(ellipse at 50% 50%,#03603f 0%,#014a33 48%,#012d21 100%);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;opacity:1;}' +
+  st.textContent = '#pesaIntro{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;background:radial-gradient(ellipse at 50% 50%,#03603f 0%,#014a33 48%,#012d21 100%);font-family:var(--font-sans),system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;opacity:1;}' +
     '#pesaIntro.out{opacity:0;pointer-events:none;}' +
     '#pesaIntro .pi-st{position:relative;width:min(100vw,calc(100vh * .839),560px);padding-top:min(119.1vw,100vh,667px);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 14%,#000 86%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 10%,#000 90%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0,#000 14%,#000 86%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 10%,#000 90%,transparent 100%);mask-composite:intersect;}' +
     '#pesaIntro .pi-st>*{position:absolute;left:0;width:100%;}' +
