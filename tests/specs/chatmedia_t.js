@@ -46,8 +46,13 @@ const { chromium } = require('playwright');
   await shot('maker'); await p.click('[data-stk]'); await wait(900);
   ck('the sticker is sent', (await mine()).some(m => m.stk && /^data:image\/(webp|png)/.test(m.img)));
   await p.click('#mvEmo'); await wait(200); await p.click('[data-tab="stk"]'); await wait();
-  ck('and kept for next time', await p.locator('.mv-grid2 img').count() === 1); await shot('stickers');
-  await p.click('#mvEmoX'); await wait(200);
+  ck('and kept for next time', await p.locator('.mv-grid2 img[data-i]').count() === 1);
+  ck('50 Pesa stickers are offered', await p.locator('[data-ps]').count() === 50);
+  await p.locator('[data-ps="heart"]').scrollIntoViewIfNeeded(); await wait(900); await shot('stickers');
+  ck('every Pesa sticker file loads', await p.evaluate(async () => (await Promise.all([...document.querySelectorAll('[data-ps]')].map(i => fetch(i.getAttribute('src')).then(async r => r.ok && (await r.blob()).size < 200001)))).every(Boolean)));
+  const n0 = (await mine()).length; await p.locator('[data-ps="birthday-cake"]').click(); await wait(1200);
+  const got = await mine();
+  ck('tapping a Pesa sticker sends it', got.length === n0 + 1 && got.filter(m => m.stk && m.img.indexOf('data:image/webp') === 0).length >= 1);
   // files
   await p.click('#mvClip'); await wait(200); await shot('attach');
   ck('the paperclip offers photo, camera and file', await p.locator('[data-att="photo"],[data-att="cam"],[data-att="doc"]').count() === 3);

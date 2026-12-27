@@ -22511,7 +22511,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.582';
+var APP_VERSION = '2026.10.583';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22854,6 +22854,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.583', items:[
+    'Messages: 50 moving gift stickers. Open the smiley, choose Stickers and tap one to send it'
+  ] },
   { v:'2026.10.582', items:[
     'Design my documents, in Settings: see your own invoice, quote, receipt or statement change while you choose. Tap a design, a colour, or tell Blaze what you want',
     'Tell Blaze: get me a modern blue invoice design for a salon. He downloads the design that fits, installs it and puts it on. One tap puts the old one back',
@@ -43797,12 +43800,20 @@ function pcThread(cid){
       var gif = kind === 'gif';
       pcMediaList(kind).catch(function(){ return []; }).then(function(l){
         if(!body.isConnected || PC.tab !== kind) return;
-        body.innerHTML = '<div class="mv-grid2"><button type="button" class="add">＋<br>' + tr(gif ? 'Add a GIF' : 'Create sticker') + '</button>' + l.map(function(x, i){ return '<div><img data-i="' + i + '" src="' + esc(safeImg(x.data)) + '" alt="' + tr(gif ? 'GIF' : 'Sticker') + '"><button type="button" class="del" data-del="' + i + '" aria-label="' + tr('Remove') + '">×</button></div>'; }).join('') + '</div>' + (gif ? '<div class="note">' + tr('Pesa GIFs') + '</div><div class="mv-grid2">' + PC_GIFS.map(function(g){ return '<div><img data-pg="' + g[0] + '" loading="lazy" src="media/gifs/' + g[0] + '.gif" alt="' + esc(g[1]) + '"></div>'; }).join('') + '</div>' : '') + '<div class="note">' + tr(gif ? 'Add GIFs saved on this phone. They stay here to use again. Up to 900 KB each.' : 'Make stickers from your own photos. They stay on this phone to use again.') + '</div>';
+        body.innerHTML = '<div class="mv-grid2"><button type="button" class="add">＋<br>' + tr(gif ? 'Add a GIF' : 'Create sticker') + '</button>' + l.map(function(x, i){ return '<div><img data-i="' + i + '" src="' + esc(safeImg(x.data)) + '" alt="' + tr(gif ? 'GIF' : 'Sticker') + '"><button type="button" class="del" data-del="' + i + '" aria-label="' + tr('Remove') + '">×</button></div>'; }).join('') + '</div>' + (gif ? '<div class="note">' + tr('Pesa GIFs') + '</div><div class="mv-grid2">' + PC_GIFS.map(function(g){ return '<div><img data-pg="' + g[0] + '" loading="lazy" src="media/gifs/' + g[0] + '.gif" alt="' + esc(g[1]) + '"></div>'; }).join('') + '</div>' : '<div class="note">' + tr('Pesa stickers') + '</div><div class="mv-grid2">' + PC_STICKERS.map(function(k){ return '<div><img data-ps="' + k[0] + '" loading="lazy" src="media/stickers/' + k[0] + '.webp" alt="' + esc(k[1]) + '"></div>'; }).join('') + '</div>') + '<div class="note">' + tr(gif ? 'Add GIFs saved on this phone. They stay here to use again. Up to 900 KB each.' : 'Make stickers from your own photos. They stay on this phone to use again.') + '</div>';
         body.querySelector('.add').addEventListener('click', function(){ comp.querySelector(gif ? '#mvGifIn' : '#mvStkIn').click(); });
         body.querySelectorAll('[data-i]').forEach(function(im){ im.addEventListener('click', function(){ var x = l[Number(im.getAttribute('data-i'))]; sendPic(x.data, x.w, x.h, gif ? { gif:1 } : { stk:1 }); }); });
         body.querySelectorAll('[data-pg]').forEach(function(im){ im.addEventListener('click', function(){
           if(im.getAttribute('data-busy')) return; im.setAttribute('data-busy', '1');
           fetch(im.getAttribute('src')).then(function(r){ if(!r.ok) throw new Error('x'); return r.blob(); }).then(function(b){ readGif(b, function(u, w, h){ sendPic(u, w, h, { gif:1 }); }); }).catch(function(){ im.removeAttribute('data-busy'); toast(tr('Could not load that GIF. Check the connection and try again')); });
+        }); });
+        body.querySelectorAll('[data-ps]').forEach(function(im){ im.addEventListener('click', function(){
+          if(im.getAttribute('data-busy')) return; im.setAttribute('data-busy', '1');
+          fetch(im.getAttribute('src')).then(function(r){ if(!r.ok) throw new Error('x'); return r.blob(); }).then(msgBlobToDataUrl).then(function(u){
+            u = String(u).replace(/^data:[^;]*;/, 'data:image/webp;');
+            if(u.indexOf('data:image/webp;base64,UklGR') !== 0 || u.length > MSG_IMG_MAX) throw new Error('x');
+            sendPic(u, 220, 220, { stk:1 });
+          }).catch(function(){ im.removeAttribute('data-busy'); toast(tr('Could not load that sticker. Check the connection and try again')); });
         }); });
         body.querySelectorAll('[data-del]').forEach(function(b){ b.addEventListener('click', function(){ pcMediaDrop(l[Number(b.getAttribute('data-del'))].id).then(function(){ mediaTab(body, kind); }); }); });
       });
@@ -43857,6 +43868,8 @@ var PC_EMO = [["😀","Smileys","😀||grinning face;😃||grinning face with bi
 /* ---- emojis, GIFs, stickers and files ---- */
 /* Pesa's own GIFs, drawn by tools/make_gifs.py. File name in media/gifs/, then what it says. */
 var PC_GIFS = [['thank-you','Thank you'], ['thanks-for-shopping','Thanks for shopping'], ['welcome','Welcome'], ['hello','Hello'], ['good-morning','Good morning'], ['good-night','Good night'], ['payment-received','Payment received'], ['payment-due','Payment reminder'], ['paid','Paid in full'], ['money-in','Money in'], ['order-received','Order received'], ['order-ready','Order ready'], ['on-the-way','On the way'], ['delivered','Delivered'], ['new-stock','New stock in'], ['low-stock','Low stock'], ['out-of-stock','Out of stock'], ['sale','Sale on today'], ['special','Special offer'], ['we-are-open','We are open'], ['we-are-closed','We are closed'], ['yes','Yes, done'], ['no','Sorry, no'], ['sorry','So sorry'], ['well-done','Well done'], ['great-sales','Great sales'], ['congratulations','Congratulations'], ['happy-birthday','Happy birthday'], ['merry-christmas','Merry Christmas'], ['happy-new-year','Happy New Year'], ['happy-weekend','Happy weekend'], ['call-me','Call me'], ['one-moment','One moment'], ['on-it','I am on it'], ['love-it','Love it'], ['meeting','Meeting time']];
+/* The owner's gift stickers, cut from his sheet by tools/make_stickers.py. File name in media/stickers/, then what it shows. */
+var PC_STICKERS = [['heart','Heart'], ['two-hearts','Two hearts'], ['chocolates','Chocolates'], ['red-roses','Red roses'], ['teddy-heart','Teddy heart'], ['rose','Rose'], ['heart-balloons','Heart balloons'], ['love-letter','Love letter'], ['teddy-couple','Teddy couple'], ['queen-heart','Queen of hearts'], ['chocolate-cake','Chocolate cake'], ['birthday-cake','Birthday cake'], ['balloons','Balloons'], ['blue-gift','Blue gift'], ['white-gift','White gift'], ['party-popper','Party popper'], ['champagne','Champagne'], ['cheers','Cheers'], ['party-hat','Party hat'], ['confetti','Confetti'], ['panda','Panda'], ['teddy-bear','Teddy bear'], ['kitten','Kitten'], ['puppy','Puppy'], ['penguin','Penguin'], ['heart-eyes','Heart eyes'], ['hug','Hug'], ['kiss','Kiss'], ['cool','Cool'], ['angel','Angel'], ['diamond','Diamond'], ['crown','Crown'], ['trophy','Trophy'], ['gold-bars','Gold bars'], ['watch','Watch'], ['car','Sports car'], ['plane','Airplane'], ['yacht','Yacht'], ['phone','Phone'], ['money-bag','Money bag'], ['black-bouquet','Black bouquet'], ['pink-roses','Pink roses'], ['sunflowers','Sunflowers'], ['heart-of-roses','Heart of roses'], ['white-teddy','White teddy'], ['hamper','Hamper'], ['coffee','Coffee'], ['chocolate-bar','Chocolate bar'], ['rose-dome','Rose in glass'], ['red-bow','Red bow']];
 var PC_FILE_MAX = 900000, PC_GIF_MAX = 900000;   /* bytes: what one synced record can carry */
 var PC_TONES = ['', '\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
 var PC_EL = null, PC_DRAWS = {};
