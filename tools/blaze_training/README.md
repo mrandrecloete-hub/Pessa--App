@@ -35,3 +35,6 @@ Edit `TOOLS` in `supabase/functions/_shared/aihandler.mjs` (an action tool has `
 
 ## The bigger Blaze (Qwen3 4B, for a computer with 8 GB of memory or more)
 Open `Blaze_Qwen3_4B.ipynb` in Colab and upload a zip of `train.jsonl`, `eval.jsonl`, `tools.json`, `eval.py` and `train_colab.py` named `blaze_training_files.zip`. Qwen3 4B is Apache 2.0 and uses the same ChatML markers, so the app's prompt is unchanged. It is for the Blaze computer only: the file is over the 2 GB browser limit, so phones keep the small model. Try the untrained model on the computer first to check it answers fast enough.
+
+## Free training on Kaggle
+`Blaze_Kaggle.ipynb` does the whole job in one background run (Save Version, Save & Run All): trial, training with a 6 hour limit, laptop file, scores. Accelerator GPU T4 x2, Internet on, and a private dataset made from a zip with `train.jsonl`, `eval.jsonl`, `eval.py`, `tools.json`, `act_intent.json` and `train_colab.py`. The training script was tested on a tiny stand in model only; the notebook itself has not run on Kaggle yet.

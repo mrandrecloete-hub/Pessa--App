@@ -3,8 +3,9 @@ Run make_dataset.py first, then:  python train_colab.py [--test]
 For the bigger Blaze:             python train_colab.py --base Qwen/Qwen3-4B --run-dir /content/drive/MyDrive/blaze/run-qwen3
 The same ChatML text is used for both models, so Pesa's prompt needs no change. A base over 2B parameters is trained in 4 bit
 so it fits a T4. With --run-dir on Google Drive, a run that Colab disconnects carries on from its last checkpoint.
+--max-hours 8 stops the training in time and keeps the best model so far, for places with a session limit (Kaggle).
 --test does a very short run on 64 rows to prove everything works before the real run."""
-import argparse, gc, json, os, random
+import argparse, gc, json, os, random, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = 'Qwen/Qwen2.5-1.5B-Instruct'
@@ -27,10 +28,10 @@ def encode(text, ids):
     return inp, lab
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--test', action='store_true'); ap.add_argument('--data', default=os.path.join(HERE, 'train.jsonl')); ap.add_argument('--out', default='/content/blaze-merged'); ap.add_argument('--base', default=BASE); ap.add_argument('--run-dir', default='/content/blaze-run')
+    ap = argparse.ArgumentParser(); ap.add_argument('--test', action='store_true'); ap.add_argument('--data', default=os.path.join(HERE, 'train.jsonl')); ap.add_argument('--out', default='/content/blaze-merged'); ap.add_argument('--base', default=BASE); ap.add_argument('--run-dir', default='/content/blaze-run'); ap.add_argument('--max-hours', type=float, default=0)
     a = ap.parse_args()
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainingArguments
+    from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
     from peft import LoraConfig, get_peft_model, PeftModel
     if not torch.cuda.is_available(): raise SystemExit('No GPU. In Colab: Runtime, Change runtime type, T4 GPU.')
     tok = AutoTokenizer.from_pretrained(a.base)
@@ -71,7 +72,14 @@ def main():
                              num_train_epochs=epochs, learning_rate=2e-4, lr_scheduler_type='cosine', warmup_steps=max(1, int(steps * 0.03)), fp16=True,
                              gradient_checkpointing=True, logging_steps=10, eval_strategy='epoch' if a.test else 'steps', save_strategy='epoch' if a.test else 'steps', eval_steps=100, save_steps=100, save_total_limit=2,
                              load_best_model_at_end=True, metric_for_best_model='eval_loss', report_to='none')
-    trainer = Trainer(model=model, args=args, train_dataset=train, eval_dataset=val, data_collator=collate)
+    began = time.time()
+    class StopInTime(TrainerCallback):
+        def on_step_end(self, args, state, control, **kw):
+            if a.max_hours and time.time() - began > a.max_hours * 3600:
+                print('Time limit reached at step %d of %d. Keeping the best model so far.' % (state.global_step, state.max_steps))
+                control.should_evaluate = control.should_save = control.should_training_stop = True
+            return control
+    trainer = Trainer(model=model, args=args, train_dataset=train, eval_dataset=val, data_collator=collate, callbacks=[StopInTime()])
     done = os.path.isdir(a.run_dir) and any(d.startswith('checkpoint-') for d in os.listdir(a.run_dir))
     if done and not a.test: print('Carrying on from the last checkpoint in', a.run_dir)
     trainer.train(resume_from_checkpoint=bool(done and not a.test))
