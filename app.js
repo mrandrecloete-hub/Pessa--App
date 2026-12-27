@@ -2138,7 +2138,7 @@ var EMAIL_CFG_KEY = 'pesa_emailjs_v1', RESET_KEY = 'pesa_reset_v1', RESET_MINUTE
 function emailCfg(){
   var c = {};
   try{ c = JSON.parse(localStorage.getItem(EMAIL_CFG_KEY) || '{}') || {}; }catch(e){}
-  var svc = c.service || EMAILJS_DEFAULTS.service, tpl = c.template || EMAILJS_DEFAULTS.template, key = c.key || EMAILJS_DEFAULTS.key;
+  var svc = emOk('service', c.service) || EMAILJS_DEFAULTS.service, tpl = emOk('template', c.template) || EMAILJS_DEFAULTS.template, key = emOk('key', c.key) || EMAILJS_DEFAULTS.key;
   return (svc && tpl && key) ? { service:svc, template:tpl, key:key } : null;
 }
 async function sendEmailJs(params){
@@ -2318,14 +2318,33 @@ function wireAccountSection(ov){
 }
 
 /* ---- Settings (Owner): email service used for reset codes ---- */
+/* what is wrong with a value in one of the EmailJS boxes, '' when it looks right (owner, 2026-12-27: the browser had put an email address in the
+   Template ID box). EmailJS lets people choose their own IDs, so only what can never be right is refused. */
+function emWrong(kind, v){
+  v = String(v || '').trim(); if(!v) return '';
+  if(v.indexOf('@') >= 0) return tr(kind === 'template' ? 'That is an email address. This box needs the Template ID from EmailJS, for example template_ab12cd3.' : kind === 'service' ? 'That is an email address. This box needs the Service ID from EmailJS, for example service_ab12cd3.' : 'That is an email address. This box needs the Public Key from EmailJS, under Account.');
+  if(/\s/.test(v)) return tr('There is a space in it. Copy the code from EmailJS again.');
+  if(kind !== 'service' && /^service_/i.test(v)) return tr('That is the Service ID. It belongs in the Service ID box.');
+  if(kind !== 'template' && /^template_/i.test(v)) return tr('That is a Template ID. It belongs in the Template ID box.');
+  return '';
+}
+function emOk(kind, v){ return emWrong(kind, v) ? '' : String(v || ''); }
+/* the warning stands under the box itself, also when the settings open with a wrong value already saved */
+function emWatch(ov, id, kind){
+  var el = ov.querySelector('#' + id); if(!el) return function(){ return ''; };
+  var n = document.createElement('div'); n.id = id + 'Bad'; n.setAttribute('role', 'alert'); n.style.cssText = 'display:none;margin-top:6px;padding:8px 10px;border-radius:10px;font-size:13px;font-weight:600;line-height:1.4;background:#5A1512;color:#FFE1DC;border:1px solid #FF9B8C;'; el.parentNode.appendChild(n);
+  function check(){ var t = emWrong(kind, el.value); n.textContent = t; n.style.display = t ? 'block' : 'none'; el.setAttribute('aria-invalid', t ? 'true' : 'false'); return t; }
+  el.addEventListener('input', check); el.addEventListener('change', check); check(); setTimeout(check, 900);      // a browser fills boxes in a moment after they open
+  return check;
+}
 function emailServiceSettingsHtml(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(EMAIL_CFG_KEY) || '{}') || {}; }catch(e){}
   var on = !!emailCfg();
   return '<div class="section-title">'+tr('Password reset email')+'</div>' +
     '<div class="banner">'+(on ? ICONS.check : ICONS.warn)+'<span>'+(on ? tr('Email sending is set up on this device. “Forgot password” will send reset codes.') : tr('Not set up yet. To let people reset a forgotten password by email, connect a free EmailJS account below.'))+'</span></div>' +
-    '<div class="field"><label>EmailJS Service ID</label><input id="emSvc" placeholder="service_xxxxxxx" value="'+esc(c.service||'')+'"></div>' +
-    '<div class="field"><label>EmailJS Template ID</label><input id="emTpl" placeholder="template_xxxxxxx" value="'+esc(c.template||'')+'"></div>' +
-    '<div class="field"><label>EmailJS Public Key</label><input id="emKey" placeholder="Public key" value="'+esc(c.key||'')+'"></div>' +
+    '<div class="field"><label>EmailJS Service ID</label><input id="emSvc" name="ejs-service" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="service_xxxxxxx" value="'+esc(c.service||'')+'"></div>' +
+    '<div class="field"><label>EmailJS Template ID</label><input id="emTpl" name="ejs-reset-template" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="template_xxxxxxx" value="'+esc(c.template||'')+'"></div>' +
+    '<div class="field"><label>EmailJS Public Key</label><input id="emKey" name="ejs-public" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Public key" value="'+esc(c.key||'')+'"></div>' +
     '<div class="field"><label>'+tr('Send a test email to')+'</label><input id="emTo" type="email" placeholder="you@example.com"></div>' +
     '<div class="actions"><button class="btn btn-ghost" id="emSave" type="button">'+tr('Save email settings')+'</button><button class="btn btn-ghost" id="emTest" type="button">'+tr('Send test email')+'</button></div>' +
     '<details style="margin-top:10px;font-size:12.5px;color:var(--text-muted);line-height:1.6;"><summary style="cursor:pointer;font-weight:700;color:var(--text);">'+tr('How to set this up (5 minutes, free)')+'</summary>' +
@@ -2340,6 +2359,7 @@ function emailServiceSettingsHtml(){
 }
 function wireEmailServiceSettings(ov){
   var save = ov.querySelector('#emSave'); if(!save) return;
+  var bad = [emWatch(ov, 'emSvc', 'service'), emWatch(ov, 'emTpl', 'template'), emWatch(ov, 'emKey', 'key')], anyBad = function(){ return bad.map(function(f){ return f(); }).filter(Boolean)[0] || ''; };
   var msg = ov.querySelector('#emMsg');
   function say(t, ok){ msg.innerHTML = '<div class="banner">'+(ok?ICONS.check:ICONS.warn)+'<span>'+esc(t)+'</span></div>'; }
   function persist(){
@@ -2347,8 +2367,9 @@ function wireEmailServiceSettings(ov){
     try{ localStorage.setItem(EMAIL_CFG_KEY, JSON.stringify(cfg)); }catch(e){}
     return cfg;
   }
-  save.addEventListener('click', function(){ var c = persist(); say(c.service && c.template && c.key ? tr('Email settings saved.') : tr('Saved, but all three values are needed before emails can be sent.'), !!(c.service && c.template && c.key)); });
+  save.addEventListener('click', function(){ var w = anyBad(); if(w) return say(tr('Not saved.') + ' ' + w, false); var c = persist(); say(c.service && c.template && c.key ? tr('Email settings saved.') : tr('Saved, but all three values are needed before emails can be sent.'), !!(c.service && c.template && c.key)); });
   ov.querySelector('#emTest').addEventListener('click', async function(){
+    var w = anyBad(); if(w) return say(w, false);
     persist();
     var me = State.users.find(function(x){ return x.id === (State.session||{}).userId; }) || {};
     var to = ov.querySelector('#emTo').value.trim() || (isEmail(me.email) ? me.email : '');
@@ -13043,7 +13064,7 @@ function emailAlertCfg(){
   var a = {}, c = {};
   try{ a = JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}; }catch(e){}
   try{ c = JSON.parse(localStorage.getItem(EMAIL_CFG_KEY) || '{}') || {}; }catch(e){}
-  var svc = c.service || EMAILJS_DEFAULTS.service, key = c.key || EMAILJS_DEFAULTS.key, tpl = a.template || '';
+  var svc = emOk('service', c.service) || EMAILJS_DEFAULTS.service, key = emOk('key', c.key) || EMAILJS_DEFAULTS.key, tpl = emOk('template', a.template);
   return { on:!!a.on, to:String(a.to || ''), template:tpl, service:svc, key:key, ready: !!(a.on && isEmail(a.to) && svc && key && tpl) };
 }
 /** Direct sending of documents: needs the EmailJS service, public key and the message template (the same one email alerts use). */
@@ -13286,7 +13307,7 @@ function emailAlertSettingsHtml(){
     '<div class="banner" id="eaNote">'+(c.ready ? ICONS.check : ICONS.info)+'<span>'+tr('The same low stock, till and smart alerts can also be emailed to you, so you see them even when Pesa is closed. Emails are sent from this device through your own EmailJS account (set up above), so the alert text passes through that service. The same alert is emailed at most once every 6 hours and no more than 10 emails a day.')+'</span></div>' +
     '<div class="field"><label>'+tr('Email alerts on this device')+'</label><div class="segbtns" id="eaSeg"><button type="button" class="segbtn'+(a.on?'':' active')+'" data-ea="off">'+tr('Off')+'</button><button type="button" class="segbtn'+(a.on?' active':'')+'" data-ea="on">'+tr('On')+'</button></div></div>' +
     '<div class="field"><label>'+tr('Send alerts to')+'</label><input id="eaTo" type="email" placeholder="you@example.com" value="'+esc(a.to || (isEmail(me.email) ? me.email : ''))+'"></div>' +
-    '<div class="field"><label>'+tr('EmailJS message Template ID (alerts and Send now)')+'</label><input id="eaTpl" placeholder="template_xxxxxxx" value="'+esc(a.template||'')+'"></div>' +
+    '<div class="field"><label>'+tr('EmailJS message Template ID (alerts and Send now)')+'</label><input id="eaTpl" name="ejs-alert-template" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="template_xxxxxxx" value="'+esc(a.template||'')+'"></div>' +
     '<div class="field"><label>'+tr('Attach the PDF when using Send now')+'</label><div class="segbtns" id="eaAttSeg"><button type="button" class="segbtn'+(a.attach?'':' active')+'" data-eaatt="off">'+tr('Off')+'</button><button type="button" class="segbtn'+(a.attach?' active':'')+'" data-eaatt="on">'+tr('On')+'</button></div><div class="small" style="font-size:12px;color:var(--text-muted);margin-top:4px;">'+tr('Needs a paid EmailJS plan (Personal or higher). In the template add an Attachment of type Variable with the parameter name document. The free plan allows only 50 KB per message, which is smaller than a Pesa PDF.')+'</div></div>' +
     '<div class="actions"><button class="btn btn-ghost" id="eaSave" type="button">'+tr('Save email alerts')+'</button><button class="btn btn-ghost" id="eaTest" type="button">'+tr('Send test alert')+'</button></div>' +
     '<details style="margin-top:10px;font-size:12.5px;color:var(--text-muted);line-height:1.6;"><summary style="cursor:pointer;font-weight:700;color:var(--text);">'+tr('How to set this up (2 minutes)')+'</summary><ol style="padding-left:18px;margin:8px 0;"><li>In EmailJS, create a second Email Template for alerts.</li><li>Set “To email” to <b>{{to_email}}</b>, Subject to <b>{{subject}}</b> and the body to <b>{{message}}</b>.</li><li>Paste its Template ID above. The Service ID and Public Key are the ones from Password reset email.</li><li>Tap Save email alerts, then Send test alert.</li></ol></details>' +
@@ -13294,31 +13315,36 @@ function emailAlertSettingsHtml(){
 }
 function wireEmailAlertSettings(ov){
   var save = ov.querySelector('#eaSave'); if(!save) return;
+  var tplBad = emWatch(ov, 'eaTpl', 'template');
   var attach = emailAttachOn();
   var msg = ov.querySelector('#eaMsg'), on = (function(){ try{ return !!(JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}).on; }catch(e){ return false; } })();
   function say(t, ok){ msg.innerHTML = '<div class="banner">'+(ok?ICONS.check:ICONS.warn)+'<span>'+esc(t)+'</span></div>'; }
   function paint(){ ov.querySelectorAll('[data-ea]').forEach(function(b){ b.classList.toggle('active', (b.getAttribute('data-ea') === 'on') === on); }); }
+  function needs(c){ return tr(!c.service && !c.key ? 'The Service ID and the Public Key are still missing. Paste them under Password reset email, higher on this page, and tap Save email settings.' : !c.service ? 'The Service ID is still missing. Paste it under Password reset email, higher on this page, and tap Save email settings.' : 'The Public Key is still missing. Paste it under Password reset email, higher on this page, and tap Save email settings.'); }
   function persist(){
-    var cfg = { on:on, attach:attach, to:ov.querySelector('#eaTo').value.trim(), template:ov.querySelector('#eaTpl').value.trim() };
+    var cfg = { on:on, attach:attach, to:ov.querySelector('#eaTo').value.trim(), template:emOk('template', ov.querySelector('#eaTpl').value.trim()) };
     try{ localStorage.setItem(EMAIL_ALERT_KEY, JSON.stringify(cfg)); }catch(e){}
     return cfg;
   }
   ov.querySelectorAll('[data-ea]').forEach(function(b){ b.addEventListener('click', function(){ on = b.getAttribute('data-ea') === 'on'; paint(); persist(); }); });
   ov.querySelectorAll('[data-eaatt]').forEach(function(b){ b.addEventListener('click', function(){ attach = b.getAttribute('data-eaatt') === 'on'; ov.querySelectorAll('[data-eaatt]').forEach(function(x){ x.classList.toggle('active', (x.getAttribute('data-eaatt') === 'on') === attach); }); persist(); }); });
   save.addEventListener('click', function(){
-    persist(); var c = emailAlertCfg();
+    persist(); var c = emailAlertCfg(), w = tplBad(); if(w) return say(w, false);
     if(c.ready) return say(tr('Email alerts saved. They will be sent to')+' '+c.to+'.', true);
-    say(!isEmail(c.to) ? tr('Enter a valid email address') : (!c.service || !c.key ? tr('Set up the password reset email above first (Service ID and Public Key).') : (!c.template ? tr('Add the alert Template ID.') : tr('Saved. Switch email alerts on to start.'))), false);
+    say(!isEmail(c.to) ? tr('Enter a valid email address') : (!c.service || !c.key ? needs(c) : (!c.template ? tr('Add the alert Template ID.') : tr('Saved. Switch email alerts on to start.'))), false);
   });
   ov.querySelector('#eaTest').addEventListener('click', async function(){
     persist(); var c = emailAlertCfg();
-    if(!isEmail(c.to) || !c.service || !c.key || !c.template) return say(tr('Fill in the address and the Template ID first, and set up the password reset email above.'), false);
+    var w = tplBad(); if(w) return say(w, false);
+    if(!isEmail(c.to)) return say(tr('Enter a valid email address'), false);
+    if(!c.service || !c.key) return say(needs(c), false);
+    if(!c.template) return say(tr('Add the alert Template ID.'), false);
     say(tr('Sending…'), true);
     var shop = State.settings.shopName || 'Pesa';
     try{
       var r = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method:'POST', headers:{ 'Content-Type':'application/json' },
         body: JSON.stringify({ service_id:c.service, template_id:c.template, user_id:c.key, template_params:{ to_email:c.to, subject:'Pesa test alert (' + shop + ')', message:'Email alerts are working. You will get low stock, till and smart alerts here.', shop_name:shop, app_name:'Pesa' } }) });
-      say(r.ok ? tr('Test alert sent to')+' '+c.to+'.' : tr('The email could not be sent. Check the values and your internet connection.'), r.ok);
+      say(r.ok ? tr('Test alert sent to')+' '+c.to+'.' : tr('The email could not be sent. Check the values and your internet connection.') + ' (' + String(await r.text().catch(function(){ return r.status; })).slice(0, 120) + ')', r.ok);
     }catch(e){ say(tr('The email could not be sent. Check the values and your internet connection.'), false); }
   });
 }
@@ -22515,7 +22541,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.588';
+var APP_VERSION = '2026.10.589';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -22858,6 +22884,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.589', items:[
+    'Email settings: Pesa now warns under the box when an email address or a wrong code is in it, does not save it, and says exactly what is still missing',
+    'The browser is asked not to fill those boxes in by itself, and a failed test alert shows the reason EmailJS gave'
+  ] },
   { v:'2026.10.588', items:[
     'Blaze is easier: one Blaze window at a time, and the answer always comes in the same place',
     'Fixed: words such as help or a new question are never written on an invoice or a form any more. Blaze answers, and one tap takes you back to the form',
