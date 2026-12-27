@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mula Pride Documents</title>
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b0b0e"><meta name="color-scheme" content="dark">
+<link rel="icon" href="../img/icon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="drafter.css?v=20261227a">
+</head>
+<body>
+<header class="top">
+  <img src="assets/eagle.jpg" alt="" width="58" height="36">
+  <div class="tt"><b>MULA PRIDE</b><small>DOCUMENTS</small></div>
+  <nav class="tabs" aria-label="Sections">
+    <button data-tab="edit" class="on">New</button>
+    <button data-tab="list">My documents</button>
+    <button data-tab="set">Settings</button>
+  </nav>
+</header>
+
+<main>
+<!-- ================= drafting ================= -->
+<section id="tab-edit" class="tab on">
+  <div class="types" id="types" role="radiogroup" aria-label="Document type"></div>
+  <div id="stampWarn" class="warn" hidden>Your stamp isn't on this device yet, so documents come out without it. <button class="lnk" data-go="set">Add your stamp</button></div>
+  <form id="form" autocomplete="off" onsubmit="return false"></form>
+  <div class="bar">
+    <button class="btn ghost" id="bNew" type="button">Start over</button>
+    <button class="btn ghost" id="bSave" type="button">Save draft</button>
+    <button class="btn" id="bPreview" type="button">Preview and download</button>
+  </div>
+</section>
+
+<!-- ================= list ================= -->
+<section id="tab-list" class="tab">
+  <h2>My documents</h2>
+  <p class="muted">Saved on this device only. Nothing is sent anywhere.</p>
+  <input id="q" class="in" type="search" placeholder="Search by name, number or subject">
+  <div id="docList"></div>
+</section>
+
+<!-- ================= settings ================= -->
+<section id="tab-set" class="tab">
+  <h2>Your stamp</h2>
+  <p class="muted">Your company stamp stays on this phone or computer. It is not on the website, so nobody else can put it on a document.</p>
+  <div class="stampbox"><canvas id="stampPrev" width="341" height="195" aria-label="Stamp preview"></canvas>
+    <div><label class="btn ghost file">Load stamp picture<input type="file" id="stampFile" accept="image/png,image/jpeg,image/webp"></label>
+    <button class="btn ghost" type="button" id="stampDel">Remove from this device</button>
+    <label class="chk"><input type="checkbox" id="stampDate" checked> Put each document's own date in the stamp</label></div></div>
+
+  <h2>Company details</h2>
+  <div class="grid" id="setCompany"></div>
+  <h2>Who signs</h2>
+  <div class="grid" id="setSigner"></div>
+  <h2>Invoices and quotations</h2>
+  <div class="grid" id="setMoney"></div>
+  <h2>Blaze (optional)</h2>
+  <p class="muted">Blaze can write a first draft of the text from a short description. It uses the Blaze computer you set up for Pesa. The address and key stay on this device.</p>
+  <div class="grid" id="setBlaze"></div>
+  <div class="row"><button class="btn ghost" type="button" id="bzTest">Test Blaze</button><span id="bzTestOut" class="muted"></span></div>
+  <h2>Backup</h2>
+  <p class="muted">Keep a copy of your saved documents and settings, or move them to another device. The stamp and the Blaze key are not in the backup file.</p>
+  <div class="row"><button class="btn ghost" type="button" id="bExport">Download backup</button><label class="btn ghost file">Restore backup<input type="file" id="bImport" accept="application/json,.json"></label></div>
+</section>
+</main>
+
+<!-- preview -->
+<div class="modal" id="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvT">
+  <div class="mhead"><b id="pvT">Preview</b><button class="x" id="pvClose" aria-label="Close the preview">✕</button></div>
+  <div class="pages" id="pvPages"></div>
+  <div class="mbar">
+    <button class="btn" id="bPdf" type="button">Download PDF</button>
+    <button class="btn ghost" id="bDocx" type="button">Download Word</button>
+    <button class="btn ghost" id="bShare" type="button">Share PDF</button>
+  </div>
+</div>
+<!-- blaze -->
+<div class="modal small" id="bz" hidden role="dialog" aria-modal="true" aria-labelledby="bzT">
+  <div class="mhead"><b id="bzT">Draft with Blaze</b><button class="x" id="bzClose" aria-label="Close">✕</button></div>
+  <div class="mbody">
+    <label class="f"><span>What should it say?</span><textarea id="bzAsk" rows="5" placeholder="For example: thank Nancy's Kitchen for meeting us on Monday and offer a free demo of the booking system next week"></textarea></label>
+    <p class="muted small">Blaze writes only the main text. Check every fact before you send it. Anything it does not know is left in [square brackets].</p>
+    <div id="bzOut" class="bzout" hidden></div>
+  </div>
+  <div class="mbar"><button class="btn" id="bzGo" type="button">Write it</button><button class="btn ghost" id="bzUse" type="button" hidden>Use this text</button></div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="../../jspdf.umd.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="drafter.js?v=20261227a"></script>
+</body></html>
