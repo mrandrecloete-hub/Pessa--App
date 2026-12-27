@@ -454,16 +454,107 @@ function agJobStartForm(){
   _bzFormNext = { fields:(j.who ? [] : [{ key:'who', label:tr('Who is it for?'), type:'text', hint:tr('Customer name') }]).concat([{ key:'items', label:tr('What must go on it?'), type:'text', hint:tr('For example: 2 bread and 1 milk') }]),
     submit:function(v){ var jj = _bzJob; if(!jj || jj.mail || jj.form) return; if(!v.items && !(v.who && !jj.who)){ agJobBuild(); return; } agJobAdd(jj.who ? (v.items || '') : ((v.who || '') + (v.items ? ': ' + v.items : ''))); } };
 }
-function agJobAdd(text){
-  var j = _bzJob;
-  if(j.choose){
-    var said = agPlain(text), hits = j.choose.options.filter(function(o){ return agPlain(o) === said; });
-    if(!hits.length) hits = j.choose.options.filter(function(o){ return said.split(' ').every(function(w){ return (' ' + agPlain(o)).indexOf(' ' + w) >= 0; }); });
-    if(said && hits.length === 1) return agJobPick(hits[0]);
+/* ---- an item Blaze cannot place (owner, 2026-12-27: "after pesa says not in stock, it gets stuck, when i say something else") ----
+   Before, every next sentence was taken as one more product, so "leave it out" gave "leave it out: not in your stock list". Now the item stays
+   on the list as open, Blaze asks what to do with it and offers buttons, and he understands the normal answers: another product, a price,
+   leave it out, add it to stock, cancel. Anything else gets its own answer and the invoice, quote or order waits. */
+function agJobKey(j){ return j.form ? 'raw' : 'list'; }
+function agJobRedo(){ var j = _bzJob; if(!j) return; if(j.form) agOrderBuild(); else agJobBuild(); }
+/* one item per line on the list; gives back the first item that is not clear, with its place on the list */
+function agJobSort(j){
+  var out = [], open = null;
+  (j[agJobKey(j)] || []).forEach(function(el){
+    var e = docInvoiceExtras(el), d = e.text ? docItems(e.text) : { items:[], bad:[] };
+    if(!d.bad.length){ out.push(el); return; }
+    d.items.forEach(function(i){ var p = i.productId && State.products.filter(function(x){ return x.id === i.productId; })[0]; out.push(i.qty + ' ' + i.desc + (p && Number(p.sellPrice) === i.unitPrice ? '' : ' at ' + i.unitPrice)); });
+    d.bad.forEach(function(b){ if(!open) open = { name:b.name, qty:b.qty > 0 ? b.qty : 1, options:b.options || null, at:out.length }; out.push((b.qty > 0 ? b.qty : 1) + ' ' + b.name); });
+    if(e.text !== el && el.indexOf(e.text) === 0) out.push(el.slice(e.text.length).replace(/^[\s,;]+/, ''));      // "due in 14 days" stays
+  });
+  j[agJobKey(j)] = out; return open;
+}
+/* products with nearly the same name: a shared word, or one or two letters different */
+function agNear(name){
+  var far = function(a, b){ var p = [], i, k; for(k = 0; k <= b.length; k++) p[k] = k; for(i = 1; i <= a.length; i++){ var q = [i]; for(k = 1; k <= b.length; k++) q[k] = Math.min(p[k] + 1, q[k - 1] + 1, p[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1)); p = q; } return p[b.length]; };
+  var ws = agPlain(name).split(' ').filter(function(w){ return w.length > 2 && !/^\d/.test(w); });
+  return (State.products || []).map(function(p){
+    var pw = agPlain(p.name).split(' '), n = 0;
+    ws.forEach(function(w){ if(pw.some(function(x){ return x.length > 2 && (x === w || (w.length > 3 && x.length > 3 && far(w, x) <= (w.length > 6 ? 2 : 1))); })) n++; });
+    return { name:p.name, n:n };
+  }).filter(function(x){ return x.n; }).sort(function(a, b){ return b.n - a.n; }).slice(0, 3).map(function(x){ return x.name; });
+}
+function agOpenAsk(problem){
+  var j = _bzJob, o = j && j.open; if(!o) return;
+  var kind = j.form ? j.form.name : j.kind, out = tr('Leave it out'), stock = tr('Add it to stock'), quit = tr('Cancel'), pre = problem ? problem + ' ' : '';
+  var rest = (j[agJobKey(j)] || []).filter(function(x, i){ return i !== o.at; }), lines = rest.length ? [tr('On it so far') + ': ' + rest.join(', ')] : [];
+  var pick = function(x){ agJobSaid(x === out ? { act:'drop' } : x === stock ? { act:'stock' } : x === quit ? { act:'cancel' } : { act:'swap', items:[o.qty + ' ' + x] }); };
+  if(o.options){ agDock(pre + 'Which ' + o.name + ' do you mean? Tap one.', lines, null, null, o.options.concat([out]), pick); return; }
+  if(!j.form) _bzFormNext = { label:'Put it on', fields:[{ key:'price', label:tr('Price for one, to put it on anyway (N$)'), type:'number', hint:tr('For example 20') }],
+    submit:function(v){ var n = agPrice(v.price); if(n == null) agOpenAsk(tr('Please give a price.')); else agJobSaid({ act:'price', price:n }); } };
+  agDock(pre + '[[' + o.name + ']] ' + tr('is not in your stock list. What must I do?'), lines, null, null, o.near.concat([out]).concat(isManagerOrOwner() ? [stock] : []).concat([quit]), pick);
+}
+function agPrice(t){ var m = String(t || '').replace(/\s/g, '').match(/^(?:n\$|nad|\$)?(\d+(?:[.,]\d{1,2})?)$/i), n = m ? Number(m[1].replace(',', '.')) : 0; return n > 0 ? n : null; }
+/* what did the owner answer about the open item? null when it is about something else */
+function agOpenRead(text){
+  var j = _bzJob, o = j.open, t = agPlain(String(text || '').replace(/[?!.]+\s*$/, '')).replace(/^(?:(?:please|blaze|ok(?:ay)?|then|so|well|no|nee|nein)\s*,\s*|(?:please|blaze|then|so)\s+)+/, '').replace(/[\s,]+(?:please|thanks|then|asseblief|bitte)$/, '').trim();
+  if(!t) return null;
+  var nm = agPlain(o.name), it = function(x){ x = x.replace(/^(?:the|die|das|den)\s+/, '').trim(); return !x || /^(?:it|that|this|them|these|one|that one|this one|item|product|dit|es)$/.test(x) || x === nm || x === o.qty + ' ' + nm; }, m;
+  if(/^(?:close|end|quit|exit)(?:\s+(?:it|this|the (?:invoice|quote|order)))?$/.test(t)) return { act:'cancel' };
+  if(/^(?:try|check|look)\s+again$/.test(t)) return { act:'redo' };
+  if(j.wait && /^(?:done|ready|ok(?:ay)?|yes|ja|saved|added|i (?:have |did )?(?:add|save)(?:ed)?(?: it)?|it is (?:added|saved)|carry on|continue|go on|klaar|fertig)(?:\s+with\s+.+)?$/.test(t)) return { act:'redo' };
+  if(/^(?:no|none|nothing|nee|nein|skip|carry on|continue|go on|proceed|weglassen|überspringen|not needed|none of (?:these|them|those))(?:\s+with(?:out| the (?:rest|others?)).*)?$/.test(t)) return { act:'drop' };
+  if((m = t.match(/^(?:just\s+)?(?:leave|skip|drop|remove|forget|ignore|delete|without|no|take|los|laat|sonder|ohne|lass)\s*(.*?)\s*(out|off|away|uit|weg|for now|about it)?$/)) && it(m[1]) && !(/^take/.test(t) && !m[2])) return { act:'drop' };
+  if(/\b(?:add|put|save|create|sit|voeg)\b.*\b(?:stock|products?|voorraad)\b/.test(t) && (t.indexOf(nm) >= 0 || /\b(?:it|that|this|dit)\b/.test(t))) return { act:'stock' };
+  if((m = t.match(/^(?:(?:it|that|one|the|price|is|its|it's|sell|put|make|on|at|for|each|teen|vir|für)\s+)*((?:n\$|nad|\$)?\s*\d+(?:[.,]\d{1,2})?)\s*(?:n\$|nad|dollars?)?\s*(?:each|per \w+|for one|elk|je)?$/)) && !j.form){ var n = agPrice(m[1]); if(n != null) return { act:'price', price:n }; }
+  var say = t.replace(/^(?:(?:i mean|i meant|i want|use|take|make it|make that|change (?:it|that) to|replace (?:it|that) with|put|give|rather|instead|only|just|with|the|die)\s+)+/, '').replace(/\s+(?:only|instead|rather|alone|one)$/, '').trim(), hits = (o.options || []).concat(o.near || []).filter(function(x){ return (' ' + agPlain(x)).indexOf(' ' + say) >= 0 || say.split(' ').every(function(w){ return (' ' + agPlain(x)).indexOf(' ' + w) >= 0; }); });
+  if(hits.length === 1) return { act:'swap', items:[o.qty + ' ' + hits[0]] };
+  var d = docItems(say), counted = /\d/.test(say);
+  if(!d.items.length && !(d.bad.length && (d.bad[0].options || /^\d+\s*x?\s*\S+(?:\s+\S+){0,3}$/.test(say)))) return null;
+  if(!counted && d.items.length === 1 && !d.bad.length){
+    var on = (j[agJobKey(j)] || []).some(function(x, i){ return i !== o.at && docItems(x).items.some(function(q){ return q.productId && q.productId === d.items[0].productId; }); });
+    return on ? { act:'drop' } : { act:'swap', items:[o.qty + ' ' + d.items[0].desc] };      // "brown bread only": it is on the list already
   }
-  if(j.field && !/^(?:and|also|add|plus|put|remove|take off|delete)\b/i.test(text)) return agJobAnswer(text);
+  return { act:'swap', items:counted ? say.split(/\s*(?:,|;|\+|\band\b)\s*/i).filter(Boolean) : [o.qty + ' ' + say] };
+}
+function agJobSaid(a){
+  var j = _bzJob, o = j && j.open; if(!o) return;
+  var k = agJobKey(j), put = function(l){ j[k] = j[k].slice(0, o.at).concat(l, j[k].slice(o.at + 1)); };
+  if(a.act === 'cancel'){ agDockSay('cancel'); return; }
+  if(a.act === 'stock'){
+    j.wait = true; agWatchShow(function(){ openProductSheet(null); var e = document.getElementById('pfName'); if(e) e.value = o.name.charAt(0).toUpperCase() + o.name.slice(1); }, 'Opening Add product');
+    agDock(tr('Fill in the price and the stock for') + ' [[' + o.name + ']] ' + tr('and save it. Then tap Carry on.'), [], null, null, [tr('Carry on'), tr('Leave it out')], function(x){ agJobSaid({ act:x === tr('Leave it out') ? 'drop' : 'redo' }); }); return;
+  }
+  if(a.act === 'drop') put([]); else if(a.act === 'swap') put(a.items); else if(a.act === 'price') put([o.qty + ' ' + o.name + ' at ' + a.price]);
+  j.open = null; if(a.act !== 'redo') j.wait = false; agJobRedo();
+}
+/* asks about the first unclear item, true when there is one */
+function agOpenFind(){
+  var j = _bzJob, o = agJobSort(j); j.open = o; if(!o) return false;
+  o.near = o.options ? [] : agNear(o.name); if(!j.form) j.field = 'open';
+  agOpenAsk(j.wait ? tr('I still cannot find it.') : ''); j.wait = false; return true;
+}
+function agOrderBuild(){
+  var j = _bzJob; if(agOpenFind()) return;
+  var d = docItems(j.raw.join(', ')); j.open = null;
+  if(!d.items.length){ j.raw = []; agDock('What must be on the order for ' + j.x.name + '?', ['For example: 10 bread and 5 milk']); return; }
+  j.list = d.items.map(function(i){ var p = State.products.filter(function(x){ return x.id === i.productId; })[0]; return { productId:i.productId, name:i.desc, qty:i.qty, cost:p ? Number(p.costPrice) || 0 : i.unitPrice }; });
+  j.field = null; agFormNext();
+}
+/* he answered something else while a job is open: one tap goes back to it */
+function agJobBackName(){ var j = _bzJob; return j && !j.mail && !j.rep && (j.open || (!j.form && j.list && j.list.length)) ? tr('Back to the') + ' ' + tr(j.form ? j.form.name : j.kind) : ''; }
+/* gives back false when the words are not about the invoice or quote: then they get a normal answer */
+function agJobAdd(text){
+  var j = _bzJob, more = /^(?:and|also|add|plus)\b/i.test(text);
+  if(j.open && !(more && !/\bstock\b/i.test(text))){
+    var a = agOpenRead(text);
+    if(a){ agJobSaid(a); return true; }
+    if(!/^(?:remove|take off|delete)\s/i.test(text)) return false;
+  }
+  /* "2 brown bread" while he asks for the contact is one more item, not the customer's contact */
+  var item = /^(?:contact|tin)$/.test(j.field || '') && /^\d{1,3}\s*x?\s+[A-Za-z]/.test(String(text).trim()) ? docItems(text) : null, isItem = !!(item && item.items.length && !item.bad.length);
+  if(j.field && j.field !== 'open' && !isItem && !/^(?:and|also|add|plus|put|remove|take off|delete)\b/i.test(text)){ agJobAnswer(text); return true; }
   var t = text.replace(/^(?:and|also|add|plus|put)\s+/i, '').trim(), m;
-  if((m = t.match(/^(?:remove|take off|delete)\s+(.+)$/i))){ var w = m[1].toLowerCase().replace(/^the\s+/, ''); j.list = j.list.filter(function(x){ return x.toLowerCase().indexOf(w) < 0; }); return agJobBuild(); }
+  if((m = t.match(/^(?:remove|take off|delete)\s+(.+)$/i))){ var w = m[1].toLowerCase().replace(/^the\s+/, ''); j.list = j.list.filter(function(x){ return x.toLowerCase().indexOf(w) < 0; }); agJobBuild(); return true; }
+  if(j.who && j.list.length && !more && !/\d/.test(t)){ var known = docItems(t); if(!known.items.length && !known.ask.length) return false; }      // "looks good" is not a product
   if(!j.who){
     var fc = docFindCustomerIn(t);
     if((m = t.match(/^(?:for\s+|to\s+)?([^:,]+?)\s*(?::|,|\bwith\b)\s*(.+)$/i))){ j.who = m[1].trim(); t = m[2]; }
@@ -473,19 +564,11 @@ function agJobAdd(text){
   }
   t = t.replace(/^[\s,:;\-]*(?:for\s+|of\s+|and\s+)?/i, '').trim();
   if(t) j.list = j.list.concat(t.split(/\s*(?:,|;|\+|\band\b)\s*/i).filter(Boolean));
-  agJobBuild();
+  agJobBuild(); return true;
 }
 function agPlain(s){ return String(s || '').toLowerCase().replace(/\(demo\)/g, '').replace(/\s+/g, ' ').trim(); }
-/* swaps the short name ("bread") for the product the owner picked, then carries on */
-function agJobPick(product){
-  var j = _bzJob; if(!j || !j.choose) return;
-  var name = j.choose.name, low = name.toLowerCase();
-  for(var i = 0; i < j.list.length; i++){
-    var at = j.list[i].toLowerCase().indexOf(low);
-    if(at > -1){ j.list[i] = j.list[i].slice(0, at) + product + j.list[i].slice(at + name.length); break; }
-  }
-  j.choose = null; agJobBuild();
-}
+/* the product the owner picked for a short name ("bread") */
+function agJobPick(product){ var j = _bzJob; if(j && j.open) agJobSaid({ act:'swap', items:[j.open.qty + ' ' + product] }); }
 /* the other boxes on the form, asked one at a time: [key, question, form box] */
 function agJobFields(kind){
   return kind === 'quote'
@@ -577,19 +660,12 @@ function agJobBuild(){ /* items first, then the other boxes */
   var j = _bzJob; j.field = null;
   if(!j.list.length){ j.pending = null; var q = agJobAsk(); agJobStartForm(); agDock(q[0], [q[1]]); return; }
   var d = agJobDoc();
-  j.choose = null;
+  j.open = null;
   if(!d.draft){
     j.pending = null;
-    if(d.ask && d.ask.length){
-      j.choose = d.ask[0];
-      agDock('Which ' + j.choose.name + ' do you mean? Tap one.', null, null, null, j.choose.options);
-      return;
-    }
-    if(/customers match/i.test(d.text)){ j.who = ''; agDock(d.text, d.lines); return; }
-    /* drop only what was not found, keep the rest of the list */
-    var gone = (d.lines || []).map(function(l){ return l.split(':')[0].toLowerCase(); });
-    j.list = j.list.filter(function(x){ return !gone.some(function(g){ return g && x.toLowerCase().indexOf(g) > -1; }); });
-    agDock(d.text, d.lines); return;
+    if(/customers match/i.test(d.text)){ j.who = ''; agDock(d.text, [], null, null, d.lines, agDockSay); return; }
+    if(agOpenFind()) return;
+    j.list = []; agDock(d.text, d.lines); return;
   }
   j.pending = d; j.shown = '';
   closeModal();
@@ -616,9 +692,10 @@ function agDockSay(text){
   }
   if(_bzJob && _bzJob.form){
     if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
-    if(_bzJob.field){ agFormAnswer(text); return; }
-    if(/^(yes|confirm|save( it)?|ok(ay)?)[.!]?$/i.test(text)){ agFormSave(); return; }
-    _bzJob = null;
+    if(_bzJob.open){ var fa = agOpenRead(text); if(fa){ agJobSaid(fa); return; } }
+    else if(_bzJob.field){ agFormAnswer(text); return; }
+    else if(/^(yes|confirm|save( it)?|ok(ay)?)[.!]?$/i.test(text)){ agFormSave(); return; }
+    else _bzJob = null;
   }
   var nj = agJobMatch(text);
   if(nj){
@@ -628,16 +705,18 @@ function agDockSay(text){
     if(nj.rest) agJobAdd(nj.rest); else { var q = agJobAsk(); agWatchShow(function(){ openInvoiceOrQuote(nj.kind); }, 'Opening a new ' + nj.kind); agJobStartForm(); agDock(q[0], [q[1]]); }
     return;
   }
-  if(_bzJob){
-    if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
+  if(_bzJob && !_bzJob.form){
+    if(/^(cancel|stop|never ?mind|forget it)\b/i.test(text) && !(_bzJob.open && /^forget it\W*$/i.test(text) && _bzJob.list.length > 1)){ _bzJob = null; closeModal(); agDock('Cancelled. Nothing was saved.'); return; }
     if(/^(yes|confirm|save( it)?|finish( it)?|done|create it|ok(ay)?)[.!]?$/i.test(text) && _bzJob.pending && !_bzJob.field){ var y = document.getElementById('bzYes'); if(y){ y.click(); return; } agJobBuild(); return; }
-    if(!/^(open|go to|show|send|record|how|what|why|where)\b/i.test(text)){ agJobAdd(text); return; }
+    if(!/^(open|go to|show|send|record|how|what|why|where|who|when|which)\b/i.test(text) && agJobAdd(text)) return;
   }
   var r; try{ r = docSmartParse(text); }catch(e){ r = null; }
+  var stuck = _bzJob && _bzJob.open, back = agJobBackName();
+  if(stuck && (!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text))){ agOpenAsk(tr('I did not get that.')); return; }
   if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text) || (aiWebOn() && aiWebOverGuess(text, r))){
     agDock('Let me think about that.'); openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
   }
-  agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null, r.next ? [r.next.label] : null, r.next ? function(){ agDockSay(r.next.say); } : null);
+  agDock(r.text, r.lines, r.confirmLabel, r.confirm ? function(){ Promise.resolve().then(r.confirm).then(function(m){ agDock((m || 'Done.') + ' What next?'); }, function(){ agDock('That did not work. Nothing was changed.'); }); } : null, (r.next ? [r.next.label] : []).concat(back && !r.confirm ? [back] : []), function(x){ if(back && x === back){ closeModal(); agJobRedo(); } else if(r.next) agDockSay(r.next.say); });
   if(r.confirm) return;
   if(r.run) agWatchShow(r.run); else if(r.page && r.open !== false) handleDrawerAction(r.page); else if(r.go) openSmartSection(r.go);
 }
@@ -856,10 +935,7 @@ function agFormAnswer(text){
     agFormNext(); return;
   }
   if(j.field === 'items'){
-    var d = docItems(t);
-    if(d.problems.length || !d.items.length){ agDock('Please check these and type the order again.', d.problems.length ? d.problems : ['For example: 10 bread and 5 milk']); return; }
-    j.list = d.items.map(function(i){ var p = State.products.filter(function(x){ return x.id === i.productId; })[0]; return { productId:i.productId, name:i.desc, qty:i.qty, cost:p ? Number(p.costPrice) || 0 : i.unitPrice }; });
-    j.field = null; agFormNext(); return;
+    j.raw = t.split(/\s*(?:,|;|\+|\band\b)\s*/i).filter(Boolean); agOrderBuild(); return;
   }
   var el = document.getElementById(j.field);
   if(!el){ _bzJob = null; agDock('The form was closed, so nothing was saved. Ask me again.'); return; }

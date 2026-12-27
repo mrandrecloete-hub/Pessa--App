@@ -294,3 +294,6 @@ The page has one header line (chats, new chat, menu, close), the question box wi
 
 ## His panel steps aside while he works (2026-12-27)
 At the owner's request the Blaze bar, his figure and his chat page are hidden while `agWatchRun` shows his work, and the form gets the whole height (`agAside`, class `bz-working` on the page). They return 250 ms after the last job, with his question or Confirm. The top bar with Stop stays. Spec: `aside_t`.
+
+## An item that is not in stock is a question, not a dead end (2026-12-27)
+On an invoice, quote or supplier order an item Blaze cannot place stays open (`_bzJob.open`). `agOpenAsk` asks what to do with buttons and a price box, `agOpenRead` reads the answer (another product, a price, leave it out, add to stock, cancel). Anything else goes to the normal parser, with a "Back to the invoice" button. Spec: `stuck_t`.

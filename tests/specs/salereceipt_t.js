@@ -73,7 +73,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   // Download receipt
   await sell();
   const [dl2] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }).catch(() => null), p.click('#saleReceiptBtn')]);
-  await p.waitForTimeout(800);
+  await p.waitForTimeout(1200);      // longer than the 900 ms in which a second Complete sale is ignored
   ck('Download receipt saves a PDF with no format question', !!dl2 && /^receipt-.*\.pdf$/.test(dl2.suggestedFilename()), dl2 && dl2.suggestedFilename());
   ck('Download receipt closes the box', await p.evaluate(() => !document.querySelector('#saleSkipBtn')));
   // Not now
