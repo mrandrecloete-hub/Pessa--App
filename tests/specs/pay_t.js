@@ -22,11 +22,13 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.click('[data-payper="yearly"]'); ck('Pro yearly is N$3,000 (2 months free)', /N\$3,000\.00/.test(await p.innerText('#payAmt')), await p.innerText('#payAmt'));
  await p.click('[data-payplan="business"]'); ck('Business yearly is N$6,000', /N\$6,000\.00/.test(await p.innerText('#payAmt')));
  const ref=await p.evaluate(()=>window.__t.licRef()); ck('shows this business reference', ref && (await txt()).includes(ref), ref);
+ ck('no account to pay into yet: says no need to pay, and no proof of payment button', !(await p.$('#payWa'))&&/You do not need to pay yet/.test(await p.innerText('#payNoDetails')));
+ // details filled in
+ await p.evaluate(()=>{ Object.assign(window.__t.PAY_DETAILS,{accountName:'Pesa Namibia',bankName:'Test Bank',accountNumber:'1234567890',branchCode:'123456'}); });
+ await p.click('[data-payplan="business"]');
  const href=await p.getAttribute('#payWa','href'); const dec=decodeURIComponent(href.split('text=')[1]||'');
  ck('WhatsApp message has plan, amount, reference', /Pesa Business \(yearly\)/.test(dec)&&/N\$6,000\.00/.test(dec)&&dec.includes(ref)&&/Pay Shop/.test(dec), dec);
  ck('WhatsApp goes to the Pesa number', /wa\.me\/264/.test(href), href);
- // details filled in
- await p.evaluate(()=>{ Object.assign(window.__t.PAY_DETAILS,{accountName:'Pesa Namibia',bankName:'Test Bank',accountNumber:'1234567890',branchCode:'123456'}); });
  await p.click('[data-payper="monthly"]'); t=await txt();
  ck('details appear once filled in', /Test Bank/.test(t)&&/1234567890/.test(t)&&!(await p.$('#payNoDetails')), t);
  ck('copy buttons present', (await p.$$('[data-paycopy]')).length>=4);
