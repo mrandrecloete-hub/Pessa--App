@@ -40,6 +40,7 @@ function paAgents(){
     { id:'wastage', name:'Wastage agent', page:'Wastage', key:'wastage', words:/\b(wastage|waste|shrinkage)\b/, sheet:/wastage/i, acts:[paWastage], tips:['record wastage 3 Bread expired'] },
     { id:'branches', name:'Branches agent', page:'Branches', key:'branches', words:/\bbranch(es)?\b/, sheet:/branch/i, acts:[paAddBranch], tips:['add branch Main Street at 12 Main Street, Windhoek'] },
     { id:'inbox', name:'Messages agent', page:'Messages', key:'inbox', words:/\b(messages?|inbox|chat)\b/, sheet:/message|inbox|compose/i, tips:['message everyone the shop opens at 9 tomorrow'] },
+    { id:'forensic', name:'Forensics agent', page:'Forensics', key:'forensic', words:/\bforensi\w*/, sheet:/^forensic/i, tips:['is anyone stealing?', 'check for fraud', 'any sign of money laundering?', 'make the forensic report'] },
     { id:'settings', name:'Settings agent', page:'Settings', key:'settings', words:/\bsettings?\b/, sheet:/^settings/i, tips:['set my business phone', 'turn on dark mode', 'set low stock alert to 5'] },
     { id:'email', name:'Email agent', page:'Email', key:'settings', words:/\be-?mails?\b/, tips:['email name@mail.com saying the order is ready', 'email the last invoice to name@mail.com', 'email statement for Maria to name@mail.com'] }
   ];
@@ -61,7 +62,7 @@ function paAgents(){
 /* only the agents whose page this person can open: an owner has no My page, and the licence page is off until it is used */
 function paMine(list){
   var tabs = null; try{ tabs = State.session ? roleTabs(State.session.role) : null; }catch(e){}
-  return list.filter(function(a){ return !(tabs && (a.key === 'tab-me' || a.key === 'tab-records') && tabs.indexOf(a.key.slice(4)) < 0) && !(a.key === 'licence' && !licOn()); });
+  return list.filter(function(a){ return !(tabs && (a.key === 'tab-me' || a.key === 'tab-records') && tabs.indexOf(a.key.slice(4)) < 0) && !(a.key === 'licence' && !licOn()) && !(a.key === 'forensic' && !isOwner()); });
 }
 function paAgent(id){ paAgents(); return _paList.find(function(a){ return a.id === id; }); }
 function paTopSheet(){

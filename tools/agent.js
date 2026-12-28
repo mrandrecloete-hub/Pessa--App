@@ -196,7 +196,7 @@ ICON3D.agent = AGENT_ICON; ICON3D_KEY.agent = 'agent';
 var AGENT_PAGES = [
   [/point of sale|\bpos\b/, 'terminal', 'Point of sale'], [/\bhr\b|human resource|leave and attendance/, 'dept-hr', 'HR department'], [/finance/, 'dept-fin', 'Finance and Accounting'],
   [/pay for pesa/, 'pay', 'Pay for Pesa'], [/pesa ad\b/, 'pesaad', 'Pesa Ad'], [/set ?up guide/, 'setup', 'Setup guide'],
-  [/security/, 'security', 'Security'], [/activity log|audit/, 'audit', 'Activity log'], [/licen[cs]e/, 'licence', 'Licence'], [/voucher/, 'vouchers', 'Vouchers'], [/text size|display/, 'display', 'Text size'], [/search help/, 'helpsearch', 'Search help'],
+  [/security/, 'security', 'Security'], [/activity log|audit/, 'audit', 'Activity log'], [/forensi/, 'forensic', 'Forensics'], [/licen[cs]e/, 'licence', 'Licence'], [/voucher/, 'vouchers', 'Vouchers'], [/text size|display/, 'display', 'Text size'], [/search help/, 'helpsearch', 'Search help'],
   [/stock take|stocktake|count stock/, 'stocktake', 'Stock take'], [/purchase order/, 'pos', 'Purchase orders'], [/supplier/, 'suppliers', 'Suppliers'],
   [/trial balance|accountant|accounting|bookkeeping|books\b|ledger/, 'accountant', 'Accountant'], [/\bvat\b/, 'vat', 'VAT'],
   [/branch/, 'branches', 'Branches'], [/wastage|shrinkage/, 'wastage', 'Wastage'], [/reconcil/, 'tab-reconcile', 'Reconciliation'],

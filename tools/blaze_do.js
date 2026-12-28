@@ -77,7 +77,7 @@ var _bdIn = false;      // while a job is being worked out, the sentences it pas
 function doFirst(text){
   if(_bdIn) return null;
   _bdIn = true;
-  try{ var pl = bdPlain(text); if(pl){ _bdIn = false; return docSmartParse(pl); } var r = bdAnswer(text) || bdDaily(text) || bfAnswer(text); return r || (bdStaff() && !(!LINK.running && linkSplit(text)) ? bdRules(String(text || '').trim()) : null); } finally { _bdIn = false; }
+  try{ var pl = bdPlain(text); if(pl){ _bdIn = false; return docSmartParse(pl); } var r = frnAnswer(text) || bdAnswer(text) || bdDaily(text) || bfAnswer(text); return r || (bdStaff() && !(!LINK.running && linkSplit(text)) ? bdRules(String(text || '').trim()) : null); } finally { _bdIn = false; }
 }
 /* one product by name: calls next(product), asks which one, or says it is not there */
 function bdProduct(name, next){

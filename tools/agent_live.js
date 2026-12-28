@@ -7,7 +7,7 @@
 var AW = { on:false, q:[], round:[], res:{}, log:[], n:0, since:0, now:null, last:null, due:0, busyAt:0, seen:null, ui:null, key:'' };
 var AW_STEP = 6000, AW_SHOW = 900;
 /* records → the agents that must look again */
-var AW_MAP = { sales:['tab-sell', 'tab-stock', 'tab-reports'], products:['tab-stock'], customers:['tab-credit'], expenses:['tab-expenses'], wastage:['wastage'], suppliers:['suppliers'], supplierInvoices:['suppliers'], supplierPayments:['suppliers'], purchaseOrders:['pos'], invoices:['tab-invoices'], tillSessions:['tab-till'], clockLogs:['tab-team'], messages:['inbox'], stockTakes:['stocktake'], branches:['branches'], giftCards:['vouchers'] };
+var AW_MAP = { sales:['tab-sell', 'forensic', 'tab-stock', 'tab-reports'], products:['tab-stock'], customers:['tab-credit'], expenses:['tab-expenses', 'forensic'], wastage:['wastage'], suppliers:['suppliers'], supplierInvoices:['suppliers', 'forensic'], supplierPayments:['suppliers', 'forensic'], purchaseOrders:['pos'], invoices:['tab-invoices'], tillSessions:['tab-till', 'forensic'], clockLogs:['tab-team'], messages:['inbox'], stockTakes:['stocktake'], branches:['branches'], giftCards:['vouchers'] };
 function awMay(){ try{ return smStaff() && agentOn(); }catch(e){ return false; } }
 function awJobs(a){ return atFor(a).filter(function(t){ return !t[1].ask; }).map(function(t){ return { a:a, t:t, id:a.key + '|' + t[0] }; }); }
 function awFront(key){ var a = paAgents().find(function(x){ return x.key === key; }); if(!a) return; var j = awJobs(a); AW.q = j.concat(AW.q.filter(function(x){ return x.a.key !== key; })).slice(0, 40); }
