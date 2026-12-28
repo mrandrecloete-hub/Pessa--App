@@ -2,7 +2,8 @@
 // The device turns the password into two keys. One proves who is logging in, the other locks the shop's connection and never leaves the device.
 // deps: { ready, db, mail, sha256, pepper, ipHash, now, code }
 const cleanEmail = v => { const s = String(v || '').trim().toLowerCase(); return s.length <= 200 && /^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(s) ? s : ''; };
-export const LIMITS = { codesPerEmail:4, codesPerIp:8, codesDay:40, loginsPerWho:40, loginsPerIp:80, loginsDay:5000, staff:60, codeMinutes:15, iters:310000 };
+export const LIMITS = { codesPerEmail:4, codesPerIp:8, codesDay:40, loginsPerWho:40, loginsPerIp:80, loginsDay:5000, staff:60, codeMinutes:15, resetMinutes:30, resetsPerEmail:4, keyMails:2, iters:310000 };
+const APP = 'https://app.pesanamibia.com/index.html';
 const out = (status, body) => ({ status, body });
 const err = (status, e) => out(status, { error:e });
 export const nameKey = v => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 80);
@@ -31,6 +32,18 @@ export async function handleAccount(req, deps){
     catch(e){ return err(502, 'mail_failed'); }
     return out(200, { ok:true });
   }
+  // the reset link is signed, short lived and dies by itself once the password changes. It does not open the shop: that still needs the recovery key.
+  const resetSig = (exp, row) => deps.sha256('pesa-account-reset:' + deps.pepper + ':' + email + ':' + exp + ':' + row.auth_hash);
+  if(a === 'forgot'){
+    if(!await db.take(await who(email), deps.ipHash || '', 'reset', LIMITS.resetsPerEmail, LIMITS.codesPerIp, LIMITS.codesDay)) return err(429, 'code_limit');
+    const row = await db.get(email, '');
+    if(row){
+      const exp = deps.now() + LIMITS.resetMinutes * 60000, link = APP + '#reset=' + exp + '.' + await resetSig(exp, row) + '.' + encodeURIComponent(email);
+      try{ await deps.mail({ to:email, subject:'Reset your Pesa password', text:'Open this link to choose a new password:\n\n' + link + '\n\nYou will need your recovery key. The link works for ' + LIMITS.resetMinutes + ' minutes.\n\nIf you did not ask for this, ignore this email. Your password stays as it is.' }); }
+      catch(e){ return err(502, 'mail_failed'); }
+    }
+    return out(200, { ok:true });   // the same answer for an address Pesa does not know
+  }
   const name = nameKey(b.name);
   if(a === 'prelogin'){
     const r = await db.get(email, name);
@@ -51,6 +64,13 @@ export async function handleAccount(req, deps){
   // from here on the caller must show it holds the shop's connection
   if(!hex64(b.proof)) return err(403, 'not_this_shop');
   const proof = await proofHash(b.proof), owner = await db.get(email, '');
+  if(a === 'reset'){
+    const c = cred(b), exp = Number(b.exp); if(!c) return err(400, 'bad_request');
+    if(!owner || !(exp > deps.now()) || String(b.sig || '') !== await resetSig(exp, owner)) return err(403, 'bad_link');
+    if(owner.proof_hash !== proof) return err(403, 'bad_key');
+    await db.put({ email, name_key:'', salt:c.salt, iters:c.iters, auth_hash:await authHash(b.authKey), vault:c.vault, proof_hash:proof, user_id:owner.user_id, fails:0, locked_until:null });
+    return out(200, { ok:true, userId:owner.user_id });
+  }
   if(a === 'create'){
     const c = cred(b), code = String(b.code || '').trim(); if(!c) return err(400, 'bad_request');
     if(!/^\d{6}$/.test(code)) return err(403, 'bad_code');
@@ -62,6 +82,14 @@ export async function handleAccount(req, deps){
     return out(200, { ok:true });
   }
   if(!owner || owner.proof_hash !== proof) return err(403, 'not_this_shop');
+  if(a === 'keymail'){   // only when the owner asks: the key is emailed and not kept
+    const key = String(b.key || '');
+    if(!/^[A-Z0-9-]{20,40}$/.test(key) || await deps.sha256('pesa-account-proof|' + key) !== b.proof) return err(400, 'bad_request');
+    if(!await db.take(await who(email), deps.ipHash || '', 'key', LIMITS.keyMails, LIMITS.codesPerIp, LIMITS.codesDay)) return err(429, 'too_many');
+    try{ await deps.mail({ to:email, subject:'Your Pesa recovery key', text:'Your recovery key is ' + key + '\n\nYou need it if you forget your password. Anyone who has this key can open your shop, so keep this email private. Never forward it.' }); }
+    catch(e){ return err(502, 'mail_failed'); }
+    return out(200, { ok:true });
+  }
   if(a === 'staff'){
     const c = cred(b), userId = String(b.userId || '').slice(0, 80); if(!c || !name || !userId) return err(400, 'bad_request');
     const rows = await db.staff(email);

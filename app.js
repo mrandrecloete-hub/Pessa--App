@@ -23225,7 +23225,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.610';
+var APP_VERSION = '2026.10.611';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23568,6 +23568,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.611', items:[
+    'Forgot your password? Pesa emails you a link, then you type your recovery key and choose a new password',
+    'Save your recovery key as a PDF, or have it emailed to you once if you choose'
+  ] },
   { v:'2026.10.610', items:[
     'Shops with large logo and letterhead pictures can now be copied online, so log in from other devices turns on'
   ] },
@@ -46233,7 +46237,7 @@ try{
 var ACCT_URL = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/account';
 var ACCT_DB_URL = 'https://trinqddnhirohnqotbax.supabase.co', ACCT_DB_KEY = 'sb_publishable_z5lV6ghhcgso7OiQAo0w8g_lPsYzbvA';   // public by design: the table only answers for the shop whose hidden name the caller already knows
 var ACCT_ITERS = 310000;
-var ACCT_SAY = { bad_email:'Check the email address.', bad_code:'That code is not right, or it is too old. Ask for a new one.', code_limit:'Too many codes were asked for today. Try again tomorrow.', mail_failed:'The email could not be sent. Try again in a few minutes.', wrong:'The email, name or password is not right.', locked:'Too many wrong tries. Wait 15 minutes and try again.', too_many:'Too many tries today. Try again later.', in_use:'This email is already used by another shop.', same_name:'Another person in the shop already logs in with that name. Change one of the names first.', not_this_shop:'This device is not connected to the shop that owns that log in.', not_ready:'Log in from other devices is not ready yet. Try again later.' };
+var ACCT_SAY = { bad_email:'Check the email address.', bad_code:'That code is not right, or it is too old. Ask for a new one.', code_limit:'Too many codes were asked for today. Try again tomorrow.', mail_failed:'The email could not be sent. Try again in a few minutes.', wrong:'The email, name or password is not right.', locked:'Too many wrong tries. Wait 15 minutes and try again.', too_many:'Too many tries today. Try again later.', in_use:'This email is already used by another shop.', same_name:'Another person in the shop already logs in with that name. Change one of the names first.', not_this_shop:'This device is not connected to the shop that owns that log in.', not_ready:'Log in from other devices is not ready yet. Try again later.', bad_link:'This reset link is used or too old. Ask for a new one.', bad_key:'That recovery key is not the one for this shop.' };
 function acctSay(e){ return tr(ACCT_SAY[e] || (navigator.onLine === false ? 'There is no internet connection.' : 'Could not reach the Pesa server. Check the internet and try again.')); }
 async function acctCall(action, body){
   var r, j = {};
@@ -46342,7 +46346,7 @@ function openAccountLoginSheet(who){
     (who === 'owner' ? '<div style="text-align:center;"><button class="btn btn-ghost" id="alLost" type="button">' + tr('I forgot my password') + '</button></div>' : '<div style="font-size:12.5px;color:var(--text-muted);text-align:center;">' + tr('Forgot it? Ask the owner to set a new one.') + '</div>');
   var ov = openSheet(html);
   ov.querySelectorAll('[data-alwho]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openAccountLoginSheet(b.getAttribute('data-alwho')); }); });
-  var lost = ov.querySelector('#alLost'); if(lost) lost.addEventListener('click', function(){ closeModal(); openRecoveryKeySheet(); });
+  var lost = ov.querySelector('#alLost'); if(lost) lost.addEventListener('click', function(){ closeModal(); openForgotSheet(ov.querySelector('#alEmail').value); });
   var go = ov.querySelector('#alGo');
   async function attempt(){
     var email = ov.querySelector('#alEmail').value.trim().toLowerCase(), n = ov.querySelector('#alName'), name = n ? acctNameKey(n.value) : '', pass = ov.querySelector('#alPass').value;
@@ -46378,6 +46382,97 @@ function openRecoveryKeySheet(){
   });
 }
 
+/* ---- forgot password: a link by email, then the recovery key and a new password ---- */
+function openForgotSheet(email){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Forgot your password') + '</h2></div>' +
+    '<div class="banner">' + tr('Pesa emails you a link. On that page you type your recovery key and choose a new password.') + '</div>' +
+    '<div class="field"><label for="alEmail">' + tr('Your email') + '</label><input id="alEmail" type="email" autocapitalize="none" value="' + esc(String(email || '').trim()) + '"></div>' +
+    '<div id="alMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="alLink" type="button">' + tr('Email me a reset link') + '</button></div>' +
+    '<div style="text-align:center;"><button class="btn btn-ghost" id="alNoMail" type="button">' + tr('I cannot open my email') + '</button></div>');
+  ov.querySelector('#alNoMail').addEventListener('click', function(){ closeModal(); openRecoveryKeySheet(); });
+  ov.querySelector('#alLink').addEventListener('click', function(){
+    var em = ov.querySelector('#alEmail').value.trim().toLowerCase(), btn = this; if(!em) return acctBox(ov, false, tr('Fill in every box.'));
+    btn.disabled = true;
+    acctCall('forgot', { email:em }).then(function(){ btn.disabled = false; acctBox(ov, true, tr('If this email has log in turned on, a link is on its way. Check the spam folder too.')); }, function(e){ btn.disabled = false; acctBox(ov, false, acctSay(e.code)); });
+  });
+}
+async function acctNewPass(userId, hash){
+  var u = State.users.find(function(x){ return x.id === userId; }) || State.users.find(function(x){ return x.role === 'owner' && x.active !== false; });
+  if(!u) return null;
+  await refs.users.doc(u.id).update({ passHash:hash, mustChange:false });
+  var a = acctOn(); if(a) await acctSaveSettings({ on:true, email:a.email, mark:String(hash).slice(-16) });
+  return u;
+}
+function openResetSheet(t){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Choose a new password') + '</h2></div>' +
+    '<div class="banner">' + esc(tr('For') + ' ' + t.email + '. ' + tr('Type your recovery key and a new password.')) + '</div>' +
+    '<div class="field"><label for="alKey">' + tr('Recovery key') + '</label><input id="alKey" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:monospace;"></div>' +
+    '<div class="field"><label for="alNew">' + tr('New password') + '</label><input id="alNew" type="password" autocomplete="new-password"></div>' +
+    '<div class="field"><label for="alNew2">' + tr('New password again') + '</label><input id="alNew2" type="password" autocomplete="new-password"></div>' +
+    '<div id="alMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="alReset" type="button">' + tr('Save new password') + '</button></div>');
+  var go = ov.querySelector('#alReset');
+  go.addEventListener('click', async function(){
+    var code = Sync.normCode(ov.querySelector('#alKey').value), pass = ov.querySelector('#alNew').value;
+    if(code.length < 24) return acctBox(ov, false, tr('Type the whole recovery key.'));
+    if(pwProblem(pass)) return acctBox(ov, false, pwProblem(pass));
+    if(pass !== ov.querySelector('#alNew2').value) return acctBox(ov, false, tr('The two passwords are not the same.'));
+    go.disabled = true; acctBox(ov, true, tr('Checking…'));
+    try{
+      var conn = { url:ACCT_DB_URL, key:ACCT_DB_KEY, code:code }, here = Sync.usable() && Sync.cfg().code === code;
+      if(here) conn = { url:Sync.cfg().url, key:Sync.cfg().key, code:code };
+      var salt = crypto.getRandomValues(new Uint8Array(16)), k = await acctKeys(pass, salt, ACCT_ITERS), iv = crypto.getRandomValues(new Uint8Array(12));
+      var ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv:iv }, k.wrap, new TextEncoder().encode(JSON.stringify(conn)));
+      var got = await acctCall('reset', { email:t.email, exp:t.exp, sig:t.sig, proof:await acctProof(code), salt:pwB64(salt), iters:ACCT_ITERS, authKey:k.auth, vault:{ iv:pwB64(iv), c:pwB64(new Uint8Array(ct)) } });
+      try{ sessionStorage.removeItem('pesa_acct_reset'); }catch(e){}
+      var hash = await pwHash(pass);
+      if(here){ await acctNewPass(got.userId, hash); Sync.syncNow(); closeModal(); toast(tr('New password saved.')); return; }
+      acctBox(ov, true, tr('Fetching your shop. Keep this page open, a big shop can take a minute.'));
+      try{ sessionStorage.setItem('pesa_acct_newpass', JSON.stringify({ code:code, userId:got.userId, hash:hash })); }catch(e){}
+      var u = await acctConnect(conn, got.userId, pass);
+      if(u){ await acctNewPass(u.id, hash); try{ sessionStorage.removeItem('pesa_acct_newpass'); }catch(e){} acctEnter(u); toast(tr('New password saved.')); }
+    }catch(e){ suppressAuthRoute = false; go.disabled = false; acctBox(ov, false, e.message === 'nothing' ? tr('Your new password is saved, but the shop could not be fetched. Check the internet and log in.') : acctSay(e.code)); }
+  });
+}
+function acctReadLink(){
+  try{
+    var m = /^#reset=(\d{10,16})\.([a-f0-9]{64})\.(.+)$/.exec(String(location.hash)); if(!m) return false;
+    sessionStorage.setItem('pesa_acct_reset', JSON.stringify({ exp:Number(m[1]), sig:m[2], email:decodeURIComponent(m[3]).toLowerCase() }));
+    history.replaceState(null, '', location.pathname + location.search); return true;
+  }catch(e){ return false; }
+}
+/* opens the reset page once the records on this device are loaded, in its own place if another shop is here */
+function acctShowReset(){
+  var t = null; try{ t = JSON.parse(sessionStorage.getItem('pesa_acct_reset') || 'null'); }catch(e){}
+  if(!t) return;
+  if(!(State.ready && State.ready.users)) return void setTimeout(acctShowReset, 300);
+  var a = acctOn();
+  if(State.company && !(a && a.email === t.email)) return startNewBusiness();
+  openResetSheet(t);
+}
+acctReadLink();
+setTimeout(acctShowReset, 900);
+window.addEventListener('hashchange', function(){ if(acctReadLink()) acctShowReset(); });
+/* a password reset that moved to this shop's own place on the device */
+setTimeout(function again(){
+  var p = null; try{ p = JSON.parse(sessionStorage.getItem('pesa_acct_newpass') || 'null'); }catch(e){}
+  if(!p || !Sync.usable() || Sync.cfg().code !== p.code) return;
+  if(!(State.ready && State.ready.users)) return void setTimeout(again, 300);
+  sessionStorage.removeItem('pesa_acct_newpass'); acctNewPass(p.userId, p.hash).then(function(){ Sync.syncNow(); });
+}, 1200);
+
+/* ---- the recovery key as a paper, or by email when the owner asks ---- */
+async function acctKeyPdf(email){
+  var Ctor = getJsPDF(); if(!Ctor) return toast(tr('The PDF tool is still loading. Try again in a moment.'));
+  var doc = newPdfDoc(Ctor, { unit:'mm', format:'a4' }), y = 30;
+  function line(t, size, bold, gap){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); var rows = doc.splitTextToSize(t, 170); doc.text(rows, 20, y); y += rows.length * size * 0.45 + gap; }
+  line(tr('Pesa recovery key'), 20, true, 6);
+  line((State.company && State.company.companyName) || '', 13, true, 3);
+  line(tr('Email') + ': ' + email, 12, false, 10);
+  line(Sync.cfg().code, 18, true, 10);
+  line(tr('You need this key if you forget your password. Keep this page somewhere safe. Anyone who has the key can open your shop.'), 11, false, 0);
+  if(await docPreview(doc, tr('Recovery key'))) doc.save('Pesa recovery key.pdf');
+}
+
 setTimeout(function(){ try{ if(sessionStorage.getItem('pesa_acct_login')){ sessionStorage.removeItem('pesa_acct_login'); if(!State.company) openAccountLoginSheet('owner'); } }catch(e){} }, 600);
 
 /* ---- the owner's page ---- */
@@ -46397,6 +46492,8 @@ async function openAccountOwnerSheet(replace){
   if(a) html += '<div class="banner" style="display:block;">' + esc(tr('On. You log in on any device with') + ' ' + a.email + ' ' + tr('and your Pesa password.')) + '</div>' +
     '<div class="section-title">' + tr('Recovery key') + '</div><div class="banner" style="display:block;font-family:monospace;font-size:15px;">' + esc(Sync.cfg().code) + '</div>' +
     '<div style="font-size:12.5px;color:var(--text-muted);margin:-6px 0 12px;">' + tr('Write it down and keep it safe. It opens your shop if you forget your password. Never give it to anyone.') + '</div>' +
+    '<div class="actions"><button class="btn btn-primary" type="button" id="alPdf">' + tr('Save as PDF') + '</button><button class="btn btn-ghost" type="button" id="alKeyMail">' + tr('Email me the key') + '</button></div>' +
+    '<div style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 6px;">' + tr('An emailed key can be read by anyone who gets into your email, and the email service may keep a record of it. Pesa does not keep it.') + '</div><div id="alMsg"></div>' +
     '<div class="section-title">' + tr('Staff log ins') + '</div>' +
     (staff.length ? staff.map(function(u){ return '<div class="field" data-alrow="' + esc(u.id) + '" style="display:flex;align-items:center;gap:8px;justify-content:space-between;"><span><b>' + esc(u.name) + '</b><br><small data-alstate>' + tr('Checking…') + '</small></span><button type="button" class="btn btn-ghost" data-alset="' + esc(u.id) + '">' + tr('Set password') + '</button></div><div data-albox="' + esc(u.id) + '"></div>'; }).join('') : '<div class="banner">' + tr('No staff yet. Add them under Team first.') + '</div>') +
     '<div style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">' + tr('Staff log in with your email, their name and this password. Cashiers still use their PIN at the till. A removed person loses their log in.') + '</div>' +
@@ -46431,6 +46528,12 @@ async function openAccountOwnerSheet(replace){
     });
     return;
   }
+  q('#alPdf').addEventListener('click', function(){ acctKeyPdf(a.email); });
+  q('#alKeyMail').addEventListener('click', async function(){
+    var btn = this; btn.disabled = true;
+    try{ await acctCall('keymail', { email:a.email, key:Sync.cfg().code, proof:await acctProof(Sync.cfg().code) }); acctBox(ov, true, tr('Sent to') + ' ' + a.email); }
+    catch(e){ btn.disabled = false; acctBox(ov, false, acctSay(e.code)); }
+  });
   q('#alAgain').addEventListener('click', function(){ closeModal(); openAccountOwnerSheet(true); });
   q('#alOff').addEventListener('click', async function(){
     try{ await acctCall('off', { email:a.email, proof:await acctProof(Sync.cfg().code) }); await acctSaveSettings({ on:false, email:'' }); closeModal(); toast(tr('Log in from other devices is off.')); }

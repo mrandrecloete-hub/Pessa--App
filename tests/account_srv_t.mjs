@@ -24,6 +24,24 @@ ok((await h.call('login', { email:E, authKey:A('a') })).body.error === 'locked',
 await h.call('start', { email:E }); r = await h.call('create', cred({ email:E, proof:Q, code:'123456' })); ok(r.status === 409 && r.body.error === 'in_use', 'another shop on the same email is warned first', r);
 r = await h.call('create', cred({ email:E, proof:Q, code:'123456', replace:true, authKey:A('d') })); ok(r.status === 200 && (await h.call('login', { email:E, authKey:A('a') })).status === 403, 'and can replace it only on purpose');
 ok((await h.call('off', { email:E, proof:P })).status === 403 && (await h.call('off', { email:E, proof:Q })).status === 200 && h.rows.size === 0, 'only the shop itself can turn it off');
+// forgot password and emailing the key
+const { createHash } = await import('node:crypto'); const sha = s => createHash('sha256').update(s).digest('hex');
+const KEY = 'ABCD-EFGH-JKLM-NPQR-STUV', KP = sha('pesa-account-proof|' + KEY);
+h = mkAccount(); await h.call('start', { email:E }); await h.call('create', cred({ email:E, proof:KP, code:'123456', userId:'u1' })); h.sent.length = 0;
+ok((await h.call('forgot', { email:'no@one.com' })).status === 200 && h.sent.length === 0, 'an unknown address gets the same answer and no email');
+ok((await h.call('forgot', { email:E })).status === 200 && h.sent.length === 1, 'the owner gets a reset link');
+const m = /#reset=(\d+)\.([a-f0-9]{64})\./.exec(h.sent[0].text), link = { email:E, exp:Number(m[1]), sig:m[2] };
+ok(!h.sent[0].text.includes(KEY), 'the reset email does not carry the key');
+ok((await h.call('reset', cred({ ...link, proof:Q, authKey:A('e') }))).body.error === 'bad_key', 'the link alone is not enough');
+ok((await h.call('reset', cred({ ...link, sig:A('0'), proof:KP, authKey:A('e') }))).body.error === 'bad_link', 'a made up link is refused');
+r = await h.call('reset', cred({ ...link, proof:KP, authKey:A('e') })); ok(r.status === 200 && r.body.userId === 'u1', 'link and key set a new password', r);
+ok((await h.call('login', { email:E, authKey:A('e') })).status === 200 && (await h.call('login', { email:E, authKey:A('a') })).status === 403, 'the new password works and the old one does not');
+ok((await h.call('reset', cred({ ...link, proof:KP }))).body.error === 'bad_link', 'the link works once');
+await h.call('forgot', { email:E }); const m2 = /#reset=(\d+)\.([a-f0-9]{64})\./.exec(h.sent[1].text); h.tick(31 * 60000);
+ok((await h.call('reset', cred({ email:E, exp:Number(m2[1]), sig:m2[2], proof:KP }))).body.error === 'bad_link', 'an old link is refused');
+h.sent.length = 0; ok((await h.call('keymail', { email:E, proof:Q, key:KEY })).status === 403, 'another shop cannot ask for the key email');
+ok((await h.call('keymail', { email:E, proof:KP, key:KEY })).status === 200 && h.sent[0].to === E && h.sent[0].text.includes(KEY), 'the owner can have the key emailed');
+ok(!JSON.stringify([...h.rows.values()]).includes(KEY), 'and it is not kept');
 h = mkAccount(); let g = 0; for(let i = 0; i < 20; i++) if((await h.call('start', { email:'v@x.com' })).status === 200) g++; ok(g === 4, 'nobody can flood an address with codes', g);
 ok((await mkAccount({ ready:false }).call('start', { email:E })).status === 503, 'without its secrets it does nothing');
 console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exit(fails ? 1 : 0);

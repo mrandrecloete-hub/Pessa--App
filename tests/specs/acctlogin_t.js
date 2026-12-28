@@ -54,6 +54,20 @@ const { chromium } = require('playwright'); const boot = require('./biz_boot.js'
   await c.waitForFunction(() => window.__t.State.session, null, { timeout:90000 });
   const cs = await c.evaluate(() => { const S = window.__t.State; return { co:S.company.companyName, who:S.session.name, role:S.session.role }; });
   ok(cs.who === 'Maria Shilongo' && cs.role === 'cashier' && cs.co === 'Mula Test Shop', 'the employee is in as herself', cs);
+  // forgot password: the emailed link, then the recovery key and a new password, on a new device
+  const key = await a.evaluate(() => JSON.parse(localStorage.getItem('pesa_sync_cfg_v1'))[localStorage.getItem('pesa_active_ws_v1') || 'default'].code);
+  const before = acct.sent.length; await acct.call('forgot', { email:'own@shop.com' });
+  const hash = /#reset=\S+/.exec(acct.sent[before].text)[0];
+  const d = await device(); await d.addInitScript(() => { try{ localStorage.setItem('pesaNoPreview', '1'); }catch(e){} });
+  await d.clock.install({ time:1800000000000 }).catch(() => {});
+  await d.goto('http://localhost:8933/index.html' + hash); await d.clock.runFor(3000).catch(() => {}); await d.waitForSelector('#alKey', { timeout:30000 });
+  await d.fill('#alKey', key); await d.fill('#alNew', 'brand-new-pass-7'); await d.fill('#alNew2', 'brand-new-pass-7'); await d.clock.resume(); await d.click('#alReset');
+  await d.waitForFunction(() => window.__t.State.session, null, { timeout:90000 });
+  ok(await d.evaluate(() => window.__t.State.session.role === 'owner' && window.__t.State.company.companyName === 'Mula Test Shop'), 'after the reset the owner is in the shop');
+  const e = await device(); await e.addInitScript(() => { try{ localStorage.setItem('pesaNoPreview', '1'); }catch(x){} });
+  await e.goto('http://localhost:8933/index.html'); await e.waitForSelector('[data-acctlogin]'); await click(e, '[data-acctlogin]'); await e.waitForSelector('#alEmail');
+  await e.fill('#alEmail', 'own@shop.com'); await e.fill('#alPass', 'brand-new-pass-7'); await e.click('#alGo');
+  await e.waitForSelector('#cnAgree, .hero-card', { timeout:90000 }); ok(true, 'and the new password logs in');
   // removed staff lose the log in
   await a.evaluate(async () => { const T = window.__t, u = T.State.users.find(x => x.name === 'Maria Shilongo'); await T.refs.users.doc(u.id).update({ active:false }); });
   await a.keyboard.press('Escape'); await a.waitForTimeout(22000);
