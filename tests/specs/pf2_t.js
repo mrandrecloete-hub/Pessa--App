@@ -26,6 +26,8 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
   await p.screenshot({path:D+'pf2_dash.png'});
   // reminder pop up on open (after 5s)
   await p.evaluate(()=>window.__t.pfSave({remindAt:0})); await p.evaluate(()=>window.__t.closeModal());
+  await p.evaluate(()=>window.__t.pfRemindStart(0)); await p.waitForTimeout(300); ck('no pop up for a cashier who has sold nothing yet', !(await p.$('#prgo')));
+  await p.evaluate(()=>{ const T=window.__t; for(let i=0;i<10;i++) T.State.sales.push({id:'pf'+i,total:1,items:[],cashierId:T.State.session.userId,createdAt:new Date().toISOString()}); });
   await p.evaluate(()=>window.__t.pfRemindStart(0)); await p.waitForSelector('#prgo',{timeout:3000});
   ck('reminder pop up appears', true); await p.screenshot({path:D+'pf2_remind.png'});
   await p.click('#prlater'); await p.waitForTimeout(200);

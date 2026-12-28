@@ -46,8 +46,9 @@ function el(){ const e = { _h:'', value:'', checked:false, l:{}, kids:{}, addEve
 let sheet = null; t.openSheet = function(h){ sheet = el(); sheet.html = h; return sheet; }; t.aiReady = () => false; t.copyText = () => {}; t.closeModal = () => {};
 t.document = { getElementById: () => null, createElement: () => ({}), head: { appendChild(){} } };
 t.openWordBook('bread');
+sheet.querySelector('#wbQ').value = 'bread'; sheet.querySelector('#wbQ').l.input();   // a real page takes this from value="bread"; the stand in does not
 const list = sheet.querySelector('#wbList').innerHTML;
-ck('the page opens with the search filled in and shows Bread with its speaker', /Oshiwambo words/.test(sheet.html) && /value="bread"/.test(sheet.html) && /TESTNDO1/.test(list) && /Checked by Speaker A/.test(list), list.slice(0, 300));
+ck('the page opens with the search filled in and shows Bread with its speaker', /Oshiwambo language translation/.test(sheet.html) && /value="bread"/.test(sheet.html) && /TESTNDO1/.test(list) && /Checked by Speaker A/.test(list), list.slice(0, 300));
 ck('owners get Add a word, the speaker file and the import', /wbAdd/.test(sheet.html) && /wbDown/.test(sheet.html) && /wbUp/.test(sheet.html));
 const q = sheet.querySelector('#wbQ'); q.value = 'dashboard'; q.l.input();
 ck('typing redraws the list, and a built in word says Not checked', /Not checked/.test(sheet.querySelector('#wbList').innerHTML) && /Pesa's own screens/.test(sheet.querySelector('#wbList').innerHTML));
