@@ -47,7 +47,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261229b'  # change when pictures change so phones fetch them again
+IMGV = '20261229c'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 
@@ -133,7 +133,7 @@ faq_section = f'''<section class="lt"><div class="wrap"><div class="head center"
 <details class="rv"><summary>Is Mula Pride Technologies CC registered?</summary><p>{html.escape(C['status'])} You can check it yourself on the public company search of the Business and Intellectual Property Authority (BIPA) by searching for the business name. Tax and other registrations are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.</p></details>
 <details class="rv"><summary>What does Mula mean?</summary><p>Mula is Namibian slang for money. Mula Pride is the pride of looking after your money well and building something you are proud of.</p></details>
 <details class="rv"><summary>Do your apps need the internet?</summary><p>They work offline for selling, booking, stock and reports. They need the internet the first time you open them, to turn on syncing, and to send things such as email or WhatsApp messages.</p></details>
-<details class="rv"><summary>Where is my business data kept?</summary><p>On your own devices first. If you choose to turn on syncing, it goes to your own online space that you set up. We do not run a central server that holds your records.</p></details>
+<details class="rv"><summary>Where is my business data kept?</summary><p>On your own devices first. If you switch on online options, such as log in from other devices, the assistant or online orders, some information goes through or is kept on our server. The privacy page inside each app says exactly what.</p></details>
 <details class="rv"><summary>Can you build something just for my business?</summary><p>Yes. We build custom apps and systems, and we also license our own products. Tell us the problem and we will tell you honestly which one fits.</p></details>
 <details class="rv"><summary>Do you give legal, tax or accounting advice?</summary><p>No. Our tools help you keep records and produce figures for your accountant. Tax, privacy and legal matters are to be confirmed with the relevant legal bodies, authorities and entities of Namibia and with your own advisers.</p></details></div></div></section>'''
 founder = """<section id="founder"><div class="wrap split"><div class="founder-pic rv"><img src="img/founder.webp" alt="Bjorn Van Rensburg, Founder and CEO of Mula Pride Technologies CC" width="800" height="1000" loading="lazy"></div>
