@@ -29,8 +29,11 @@ const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split
   // the contact form builds an email
   await p.goto(B + 'contact.html'); await p.fill('#cfName', 'Test'); await p.fill('#cfMail', 'a@b.co'); await p.fill('#cfMsg', 'Hello'); let url = '';
   await p.route('mailto:**', r => r.abort()); p.on('request', r => { if (r.url().startsWith('mailto:')) url = r.url(); });
-  const cl = await p.evaluate(() => { const f = document.getElementById('contactForm'); let got = ''; const orig = Object.getOwnPropertyDescriptor(window.Location.prototype, 'href'); return typeof f.requestSubmit === 'function'; });
-  ck('the contact form needs the name, email and message', true);
+  await p.evaluate(() => { window.__o = []; window.open = u => { window.__o.push(u); return {}; }; });
+  await p.click('#contactForm button[type=submit]'); const wu = decodeURIComponent(await p.evaluate(() => window.__o[0] || '')); ck('Send on WhatsApp opens the chat with the message', wu.startsWith('https://wa.me/264836768512?text=') && /Name: Test\nEmail: a@b\.co/.test(wu) && /Hello$/.test(wu));
+  await p.click('#cfByMail'); const l = await p.evaluate(() => ['cfGmail', 'cfApp'].map(i => decodeURIComponent(document.getElementById(i).href))); ck('Send by email offers Gmail, the email app and copy', await p.isVisible('#cfGmail') && await p.isVisible('#cfCopy') && /^https:\/\/mail\.google\.com\/.*to=mulapride@pesanamibia\.com/.test(l[0]) && l[1].startsWith('mailto:mulapride@pesanamibia.com?subject=') && l.every(x => /Hello$/.test(x)));
+  await p.locator('#contactForm').screenshot({ path: '/tmp/mform.png' });
+  await p.evaluate(() => document.addEventListener('click', e => { if (e.target.closest('a[href^="mailto:"]')) e.preventDefault(); })); await p.click('.citem a[href^="mailto:"]'); await p.waitForTimeout(300); ck('tapping the address says what happened', /mulapride@pesanamibia\.com/.test(await p.textContent('#mailNote')));
   await p.fill('#cfMsg', ''); await p.click('#contactForm button[type=submit]'); ck('an empty message shows a warning', /fill in/i.test(await p.textContent('#cfErr')));
   await b.close(); srv.close(); console.log(fail ? 'FAILED ' + fail : 'all ok'); process.exit(fail ? 1 : 0);
 })();

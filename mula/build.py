@@ -47,7 +47,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261228a'  # change when pictures change so phones fetch them again
+IMGV = '20261228b'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 
@@ -226,19 +226,20 @@ products_page = f'''
 # ---------------------------------------------------------------- contact
 contact_page = f'''
 <section class="phero"><div class="wrap"><div class="crumbs"><a href="index.html">Home</a> / Contact</div><span class="eyebrow">Contact</span><h1>Let us talk.</h1><p class="lead">Tell us about your business, your idea or your problem. We read every message.</p></div></section>
-<section><div class="wrap contact"><div><h2 class="h2" style="font-size:32px">Get in touch.</h2><p class="lead" style="font-size:17px">Write to us, or fill in the form and your own email app opens with the message ready to send.</p>
+<section><div class="wrap contact"><div><h2 class="h2" style="font-size:32px">Get in touch.</h2><p class="lead" style="font-size:17px">Write to us, or fill in the form and send it on WhatsApp or by email.</p>
 <div class="clist"><div class="citem">{ic('chat','g')}<div><b>WhatsApp</b><a href="https://wa.me/{C['whatsapp']}" target="_blank" rel="noopener">{C['whatsapp_show']}</a></div></div><div class="citem">{ic('mail')}<div><b>Email</b><a href="mailto:{C['email']}">{C['email']}</a></div></div><div class="citem">{ic('pin','g')}<div><b>Office</b><span>{C['address']}</span></div></div><div class="citem">{ic('layers')}<div><b>Our products</b><span><a href="{C['retail']}">Pesa Retail Namibia</a> and <a href="{C['hosp']}">RoyalStay Hospitality</a></span></div></div></div></div>
 <div class="panel"><form id="contactForm" novalidate><div class="f2"><div><label for="cfName">Your name</label><input id="cfName" autocomplete="name" required></div><div><label for="cfMail">Your email</label><input id="cfMail" type="email" autocomplete="email" required></div></div>
 <div class="f2"><div><label for="cfPhone">Phone (optional)</label><input id="cfPhone" type="tel" autocomplete="tel"></div><div><label for="cfFirm">Business (optional)</label><input id="cfFirm" autocomplete="organization"></div></div>
 <div><label for="cfTopic">What is it about?</label><select id="cfTopic"><option>Pesa Retail Namibia</option><option>RoyalStay Hospitality</option><option>A custom app or system</option><option>Consultancy</option><option>Training</option><option>Licensing or a partnership</option><option>Something else</option></select></div>
 <div><label for="cfMsg">Your message</label><textarea id="cfMsg" required></textarea></div><div id="cfErr" role="alert" style="color:var(--red2);font-size:14px"></div>
-<button class="btn" type="submit">Send the message {sv('arrow')}</button><p class="note" id="cfOk" hidden>Your email app should have opened with the message ready. Press send there. If nothing opened, write to {C['email']}.</p><p class="note">This form does not store or send anything on this website. It prepares an email in your own email app.</p></form></div></div></section>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn" type="submit">Send on WhatsApp {sv('arrow')}</button><button class="btn ghost" type="button" id="cfByMail">Send by email</button></div>
+<div id="cfOk" hidden style="margin-top:14px"><p class="note" style="margin:0 0 10px"><b>Your message is ready.</b> Choose how to send it to {C['email']}, then press send there.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn ghost" id="cfGmail" href="#" target="_blank" rel="noopener">Open Gmail</a><a class="btn ghost" id="cfApp" href="#">Open my email app</a><button class="btn ghost" type="button" id="cfCopy">Copy the message</button></div></div><p class="note">This website does not store or send your message. It prepares it for your own WhatsApp or email.</p></form></div></div></section>
 {faq_section}'''
 
 # ---------------------------------------------------------------- legal
 privacy_page = f'''
 <section class="phero"><div class="wrap"><div class="crumbs"><a href="index.html">Home</a> / Privacy</div><h1>Privacy</h1><p class="lead">Short and plain. This website collects nothing.</p></div></section>
-<section><div class="wrap prose"><h2 style="margin-top:0">This website</h2><p>This website does not use cookies, tracking, analytics or advertising. It does not collect your name or any other information. The contact form only prepares an email in your own email app. Nothing is stored or sent from this website until you press send in your email app.</p>
+<section><div class="wrap prose"><h2 style="margin-top:0">This website</h2><p>This website does not use cookies, tracking, analytics or advertising. It does not collect your name or any other information. The contact form only prepares a message for your own WhatsApp or email. This website does not store or send it. It goes to us only when you press send in WhatsApp or in your email.</p>
 <h2>If you write to us</h2><p>If you email us, we receive what you send, such as your name, your email address and your message. We use it to reply to you and to run our business. We do not sell it.</p>
 <h2>Our apps</h2><p>Pesa Retail Namibia and RoyalStay Hospitality keep your records on your own devices first. Each app has its own terms, privacy and support pages inside the app. Optional syncing goes to a space that you set up and control.</p>
 <h2>Questions</h2><p>Write to <a href="mailto:{C['email']}" style="color:var(--green2)">{C['email']}</a>.</p>
