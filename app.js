@@ -8610,7 +8610,7 @@ function frnScan(days){
   /* ---- theft ---- */
   var g = frnBy(refs2.filter(function(r){ var o = byId[r.refundOf]; return o && o.cashierName && o.cashierName === r.cashierName && !owner[r.cashierName] && cashOf(o) > 0 && frnT(r.createdAt) - frnT(o.createdAt) >= 0 && frnT(r.createdAt) - frnT(o.createdAt) <= 600000; }), function(r){ return r.cashierName; });
   Object.keys(g).forEach(function(n){ if(g[n].length >= 3) add('fast', n, g[n].length >= 6 ? 'high' : 'med', g[n].map(function(r){ return frnEv(r.createdAt, rn(byId[r.refundOf]) + (r.reason ? ', ' + r.reason : ''), Math.abs(r.total), r.refundOf); })); });
-  tillPeopleFlags(Math.min(30, days)).forEach(function(f){ var p = f.key.split('|'); out.push({ id:'people', key:'people|' + p[0] + frnKey(p[1]), group:'theft', who:p[1], level:f.level, ev:[frnEv(new Date().toISOString(), f.title.slice(p[1].length + 2) + '. ' + f.body)], amt:0, n:Number(p[2]) || 1 }); });
+  tillPeopleFlags(Math.min(30, days)).forEach(function(f){ var p = f.key.split('|'); out.push({ id:'people', key:'people|' + p[0] + frnKey(p[1]), group:'theft', who:p[1], level:f.level, ev:[frnEv('', f.title.slice(p[1].length + 2) + '. ' + f.body)], amt:0, n:Number(p[2]) || 1 }); });
   g = frnBy(L('tillSessions').filter(function(t){ return t.status === 'closed' && inR(t.closedAt) && Number(t.variance) <= -5 && !owner[t.cashierName]; }), function(t){ return t.cashierName; });
   Object.keys(g).forEach(function(n){ var tot = -frnSum(g[n].map(function(t){ return { amt:t.variance }; })); if(g[n].length >= 3) add('short', n, g[n].length >= 6 || tot >= 500 ? 'high' : 'med', g[n].map(function(t){ return frnEv(t.closedAt, tr('Till closed short') + (t.varianceNote ? ', ' + t.varianceNote : ''), Math.abs(t.variance)); })); });
   var hrs = new Array(24).fill(0); sales.forEach(function(s){ hrs[new Date(s.createdAt).getHours()]++; });
@@ -8761,34 +8761,125 @@ function frnAnswer(text){
   return { text:tr('Worth checking. These are signs, not proof') + ':', lines:l.slice(0, 6).map(function(f){ return frnTitle(f) + (f.amt ? ', ' + fmtMoney(f.amt) : '') + '.'; }), confirmLabel:'Show me the evidence', confirm:function(){ openForensicSheet(gs.length === 1 && !u ? gs[0] : ''); return tr('Here is the evidence.'); } };
 }
 
+/* ---- what the agent makes of it: which sign first, who is in more than one, what is new ---- */
+function frnNames(f){ return f.who ? f.who.split(' + ') : []; }
+function frnThink(R){
+  var open = R.list.filter(function(f){ return f.st !== 'ok'; }), link = {}, seen = frnSeen();
+  open.forEach(function(f){ frnNames(f).forEach(function(n){ var k = frnKey(n); (link[k] = link[k] || { n:n, l:[] }).l.push(f); }); });
+  open.forEach(function(f){
+    var last = f.ev.reduce(function(a, e){ return Math.max(a, frnT(e.at)); }, 0), more = frnNames(f).reduce(function(a, n){ return Math.max(a, link[frnKey(n)].l.length); }, 0);
+    f.fresh = !!seen && !(seen[f.key] >= f.n);      // on the first visit nothing is called new f.links = more;
+    f.score = (f.level === 'high' ? 50 : 20) + Math.min(25, Math.log(1 + (f.amt || 0)) / Math.LN10 * 5) + Math.min(20, Math.max(0, more - 1) * 7) + (last && Date.now() - last < 14 * 86400000 ? 8 : 0) + (f.st === 'case' ? 5 : 0);
+  });
+  open.sort(function(a, b){ return b.score - a.score; });
+  var who = Object.keys(link).map(function(k){ return link[k]; }).filter(function(x){ return x.l.length > 1; }).sort(function(a, b){ return b.l.length - a.l.length; }).slice(0, 6);
+  return { open:open, who:who, first:open.filter(function(f){ return f.level === 'high'; }).length, fresh:open.filter(function(f){ return f.fresh; }).length };
+}
+function frnSeenKey(){ return 'pesa_frn_seen_' + WS.id + '_' + (State.session ? State.session.userId : ''); }
+function frnSeen(){ try{ return JSON.parse(localStorage.getItem(frnSeenKey()) || 'null'); }catch(e){ return null; } }
+function frnMarkSeen(list){ var m = {}; list.forEach(function(f){ m[f.key] = f.n; }); try{ localStorage.setItem(frnSeenKey(), JSON.stringify(m)); }catch(e){} }
+/* the page where the owner can check each sign */
+var FRN_GO = { bill2:'suppliers', pay2:'suppliers', twin:'suppliers', bank:'suppliers', over:'suppliers', late:'suppliers', both:'suppliers', exp2:'tab-expenses', slip:'tab-expenses', edits:'tab-expenses', digits:'tab-expenses', short:'tab-till', people:'audit', night:'audit', chain:'audit', clock:'audit', gone:'audit', locks:'security', ghost:'tab-team', jump:'tab-team', noitem:'stocktake', spike:'tab-reports', gift:'vouchers' };
+
 /* ---- the page ---- */
-var FRN_CSS = '.frn-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:10px 0;}.frn-g button{border:1px solid var(--border);border-top:3px solid var(--c);border-radius:12px;background:rgba(255,255,255,.05);color:inherit;padding:8px 6px;font:inherit;font-size:12px;min-height:60px;cursor:pointer;}.frn-g button b{display:block;font-size:20px;}.frn-g button[aria-pressed=true]{background:rgba(255,255,255,.16);}.frn-f{width:100%;text-align:left;border-left:4px solid var(--c)!important;}.frn-t{display:inline-block;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;border:1px solid currentColor;}.frn-sec{margin:12px 0 4px;font-weight:700;font-size:13px;}.frn-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}.frn-acts .wide{grid-column:1/-1;}';
+var FRN_CSS = '.frn-hero{position:relative;overflow:hidden;display:flex;gap:14px;align-items:center;border-radius:22px;padding:16px;margin:4px 0 12px;color:#F1FFF8;background:radial-gradient(120% 140% at 0% 0%,#0d6b49 0%,#063a28 46%,#02160f 100%);border:1px solid rgba(255,214,102,.45);box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14);}' +
+  '.frn-radar{flex:0 0 132px;width:132px;height:132px;}.frn-radar .sw{transform-origin:60px 60px;}.frn-radar .bl{transform-box:fill-box;transform-origin:center;}.frn-ht{min-width:0;flex:1;}.frn-big{font-size:40px;line-height:1;font-weight:800;color:#FFE08A;}.frn-hl{font-size:15px;font-weight:700;margin-top:2px;}.frn-hs{font-size:12px;opacity:.9;margin-top:6px;}.frn-live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#14F0A6;margin-right:6px;}' +
+  '.frn-card{border:1px solid var(--border);border-radius:18px;padding:12px 14px;margin:0 0 12px;background:rgba(255,255,255,.05);}.frn-card h3{margin:0 0 6px;font-size:14px;font-weight:800;}.frn-card ul{margin:0;padding:0;list-style:none;}.frn-card li{padding:5px 0 5px 20px;position:relative;font-size:14px;line-height:1.4;}.frn-card li:before{content:"";position:absolute;left:3px;top:12px;width:8px;height:8px;border-radius:50%;background:var(--c,#FFD666);}' +
+  '.frn-g{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:0 0 12px;}.frn-g button{grid-column:span 2;border:1px solid var(--border);border-top:3px solid var(--c);border-radius:14px;background:rgba(255,255,255,.06);color:inherit;padding:9px 6px;font:inherit;font-size:12px;min-height:64px;cursor:pointer;}.frn-g button:nth-child(n+4){grid-column:span 3;}.frn-g button b{display:block;font-size:22px;}.frn-g button[aria-pressed=true]{background:rgba(255,214,102,.2);border-color:#FFD666;}' +
+  '.frn-bars{display:flex;align-items:flex-end;gap:2px;height:72px;border-bottom:1px solid var(--border);}.frn-bars button{flex:1;height:100%;min-width:0;padding:0;border:0;background:none;display:flex;align-items:flex-end;cursor:pointer;}.frn-bars i{display:block;width:100%;max-width:24px;margin:0 auto;border-radius:4px 4px 0 0;background:#14B885;}.frn-bars button[aria-pressed=true] i{background:#FFD666;}.frn-ax{display:flex;justify-content:space-between;font-size:11px;opacity:.85;margin-top:4px;}.frn-say{font-size:13px;margin-top:6px;min-height:18px;}' +
+  '.frn-chips{display:flex;flex-wrap:wrap;gap:8px;}.frn-chips button{border:1px solid var(--border);border-radius:99px;background:rgba(255,255,255,.07);color:inherit;font:inherit;font-size:13px;padding:9px 13px;min-height:40px;cursor:pointer;}.frn-chips button[aria-pressed=true]{border-color:#FFD666;background:rgba(255,214,102,.2);}.frn-askr{display:flex;gap:8px;margin-top:8px;}.frn-askr input{flex:1;min-width:0;padding:0 14px!important;}' +
+  '.frn-f{width:100%;text-align:left;border-left:4px solid var(--c)!important;}.frn-t{display:inline-block;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;border:1px solid currentColor;white-space:nowrap;}.frn-new{background:#FFD666;color:#1b1400;border-color:#FFD666;margin-left:6px;}.frn-sec{margin:12px 0 4px;font-weight:700;font-size:13px;}.frn-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}.frn-acts .wide{grid-column:1/-1;}' +
+  '@media (prefers-reduced-motion:no-preference){.frn-radar .sw{animation:frnsw 4.5s linear infinite;}.frn-radar .bl{animation:frnbl 2.2s ease-in-out infinite;}.frn-live{animation:frnbl 1.8s ease-in-out infinite;}.frn-in{animation:frnin .45s ease both;}.frn-bars i{animation:frnup .6s ease both;transform-origin:bottom;}}@keyframes frnsw{to{transform:rotate(360deg);}}@keyframes frnbl{50%{opacity:.35;}}@keyframes frnin{from{opacity:0;transform:translateY(10px);}}@keyframes frnup{from{transform:scaleY(0);}}';
 function frnCss(){ if(!document.getElementById('frnCss')){ var s = document.createElement('style'); s.id = 'frnCss'; s.textContent = FRN_CSS; document.head.appendChild(s); } }
 function frnCol(f){ return FRN_GROUPS.find(function(g){ return g[0] === f.group; })[2]; }
 function frnLevel(f){ return f.st === 'ok' ? tr('Checked, fine') : f.st === 'case' ? tr('Investigating') : tr(f.level === 'high' ? 'Check first' : 'Worth checking'); }
-function openForensicSheet(group){
-  if(!isOwner()){ toast(tr('Only the owner can see this.')); return; }
-  frnCss(); if(typeof group === 'string') FRN.group = group;
-  var R = frnScan(), open = R.list.filter(function(f){ return f.st !== 'ok'; }), show = open.filter(function(f){ return !FRN.group || f.group === FRN.group; }), done = R.list.filter(function(f){ return f.st === 'ok' && (!FRN.group || f.group === FRN.group); });
-  var row = function(f){ return '<button class="row frn-f" type="button" style="--c:' + frnCol(f) + '" data-frn="' + esc(f.key) + '"><div class="main"><div class="title" style="white-space:normal;">' + esc(frnTitle(f)) + '</div><div class="sub">' + (f.amt ? fmtMoney(f.amt) + ' · ' : '') + f.ev.length + ' ' + tr(f.ev.length === 1 ? 'record' : 'records') + '</div></div><div class="trail"><span class="frn-t" style="color:' + (f.st === 'ok' ? 'var(--success)' : f.level === 'high' ? '#FF8FB0' : '#FFD873') + '">' + esc(frnLevel(f)) + '</span></div></button>'; };
-  var html = '<div class="sheet-head"><h2>' + tr('Forensics') + '</h2></div>' +
-    '<div class="banner" style="display:block;"><b>' + tr('Forensics agent') + '</b>: ' + esc(R.n + ' ' + tr('records examined') + ', ' + open.length + ' ' + tr('to check')) + '. ' + tr('These are signs worth checking, not proof that anyone did anything wrong. There is often a simple reason.') + '</div>' +
-    '<div class="field"><label>' + tr('Period') + '</label><select id="frnDays">' + [30, 90, 365].map(function(d){ return '<option value="' + d + '"' + (d === FRN.days ? ' selected' : '') + '>' + tr('Last') + ' ' + d + ' ' + tr('days') + '</option>'; }).join('') + '</select></div>' +
-    '<div class="frn-g">' + FRN_GROUPS.map(function(g){ return '<button type="button" data-fxg="' + g[0] + '" aria-pressed="' + (FRN.group === g[0]) + '" style="--c:' + g[2] + '"><b>' + open.filter(function(f){ return f.group === g[0]; }).length + '</b>' + tr(g[1]) + '</button>'; }).join('') + '</div>' +
-    (show.length ? '<div class="rowlist">' + show.map(row).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Nothing to check here') + '</div><div class="s">' + tr('Pesa sees only what was recorded. A sale that was never rung up leaves no trace, so count stock often.') + '</div></div>') +
+/* every dot is a real sign: its colour is its group, and the nearer to the middle the sooner it should be checked */
+function frnRadar(open){
+  var dots = open.slice(0, 24).map(function(f, i){ var a = (i * 137.5) * Math.PI / 180, r = f.level === 'high' ? 14 + (i % 3) * 7 : 36 + (i % 3) * 6; return '<circle class="bl" style="animation-delay:' + (i % 7) * 0.3 + 's" cx="' + (60 + r * Math.cos(a)).toFixed(1) + '" cy="' + (60 + r * Math.sin(a)).toFixed(1) + '" r="4" fill="' + frnCol(f) + '" stroke="#02160f" stroke-width="1.4"/>'; }).join('');
+  return '<svg class="frn-radar" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="frnRg"><stop offset="0" stop-color="#0c7a53"/><stop offset="1" stop-color="#02160f"/></radialGradient><linearGradient id="frnSg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14F0A6" stop-opacity="0"/><stop offset="1" stop-color="#14F0A6" stop-opacity=".65"/></linearGradient></defs>' +
+    '<circle cx="60" cy="60" r="57" fill="url(#frnRg)" stroke="#FFD666" stroke-width="2"/>' + [19, 38].map(function(r){ return '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="#7CF0C4" stroke-opacity=".3"/>'; }).join('') + '<path d="M60 4V116M4 60H116" stroke="#7CF0C4" stroke-opacity=".2"/><path class="sw" d="M60 60L60 4A56 56 0 0 1 108.5 32Z" fill="url(#frnSg)"/>' +
+    (open.length ? dots : '<path d="M42 61l13 13 25-28" fill="none" stroke="#14F0A6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>') + '</svg>';
+}
+function frnBuckets(open, days){
+  var mon = days > 90, n = mon ? 12 : Math.ceil(days / 7), out = [], now = new Date();
+  for(var i = n - 1; i >= 0; i--){ var a = mon ? new Date(now.getFullYear(), now.getMonth() - i, 1).getTime() : now.getTime() - (i + 1) * 7 * 86400000, b = mon ? new Date(now.getFullYear(), now.getMonth() - i + 1, 1).getTime() : now.getTime() - i * 7 * 86400000 + (i ? 0 : 60000); out.push({ a:a, b:b, n:0 }); }
+  open.forEach(function(f){ f.ev.forEach(function(e){ var t = frnT(e.at), x = t && out.find(function(o){ return t >= o.a && t < o.b; }); if(x) x.n++; }); });
+  return out;
+}
+function frnThoughts(T, R){
+  var l = [], f = T.open[0]; if(!f) return [[tr('I looked through all your records of this period and found nothing that stands out.'), '#14F0A6'], [tr('Pesa sees only what was recorded. A sale that was never rung up leaves no trace, so count stock often.'), '#FFD666']];
+  l.push([tr('Start with') + ': ' + frnTitle(f) + (f.amt ? ' (' + fmtMoney(f.amt) + ')' : '') + '. ' + tr(FRN_T[f.id][4]), frnCol(f)]);
+  if(T.who.length) l.push([T.who[0].n + ' ' + tr('is in') + ' ' + T.who[0].l.length + ' ' + tr('signs at once. Look at them together, because several weak signs can be one story.'), '#FFD666']);
+  var h = R.days / 2 * 86400000, a = 0, b = 0; T.open.forEach(function(x){ x.ev.forEach(function(e){ var t = frnT(e.at); if(t) (Date.now() - t < h ? a++ : b++); }); });
+  var whole = (State.sales || []).some(function(x){ return frnT(x.createdAt) && frnT(x.createdAt) < Date.now() - R.days * 0.95 * 86400000; });      // a shop that is younger than the period has no first half to compare with
+  if(a + b >= 8 && whole) l.push([tr(a > b * 1.5 ? 'Most of it happened in the second half of this period, so it is getting more.' : b > a * 1.5 ? 'Most of it happened in the first half of this period, so it is getting less.' : 'It is spread evenly over this period.'), '#00D4FF']);
+  if(T.fresh) l.push([T.fresh + ' ' + tr(T.fresh === 1 ? 'sign is new since you last looked.' : 'signs are new since you last looked.'), '#14F0A6']);
+  return l;
+}
+function frnPaint(ov, still){
+  var top = ov.querySelector('#frnTop'), low = ov.querySelector('#frnLow'); if(!top || !low) return;
+  var R = frnScan(), T = frnThink(R), hit = function(f){ return (!FRN.group || f.group === FRN.group) && (!FRN.who || frnNames(f).some(function(n){ return frnKey(n) === FRN.who; })); };
+  if(FRN.fresh) T.open.forEach(function(f){ if(FRN.fresh[f.key]) f.fresh = true; }); else FRN.fresh = {}; T.open.forEach(function(f){ if(f.fresh) FRN.fresh[f.key] = 1; }); T.fresh = T.open.filter(function(f){ return f.fresh; }).length;
+  var show = T.open.filter(hit), done = R.list.filter(function(f){ return f.st === 'ok' && hit(f); }), inn = still ? '' : ' frn-in', B = frnBuckets(T.open, R.days), mx = B.reduce(function(a, x){ return Math.max(a, x.n); }, 0), day = function(t){ return new Date(t).toLocaleDateString(undefined, { day:'numeric', month:'short' }); };
+  FRN.b = B; FRN.shown = R;
+  top.innerHTML = '<div class="frn-hero' + inn + '">' + frnRadar(T.open) + '<div class="frn-ht"><div class="frn-big">' + (T.open.length ? T.first || T.open.length : tr('All clear')) + '</div><div class="frn-hl">' + tr(!T.open.length ? 'Nothing stands out' : T.first ? 'to check first' : 'worth checking') + '</div><div class="frn-hs"><i class="frn-live"></i>' + tr('Forensics agent is watching') + '<br>' + R.n + ' ' + tr('records examined') + ', ' + T.open.length + ' ' + tr('to check') + '<br>' + tr('Checked at') + ' ' + new Date(R.at).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) + '</div></div></div>' +
+    '<div class="frn-card' + inn + '" id="frnThink"><h3>' + tr('What I make of it') + '</h3><ul>' + frnThoughts(T, R).map(function(x){ return '<li style="--c:' + x[1] + '">' + esc(x[0]) + '</li>'; }).join('') + '</ul></div>';
+  var row = function(f){ return '<button class="row frn-f" type="button" style="--c:' + frnCol(f) + '" data-frn="' + esc(f.key) + '"><div class="main"><div class="title" style="white-space:normal;">' + esc(frnTitle(f)) + (f.fresh ? '<span class="frn-t frn-new">' + tr('New') + '</span>' : '') + '</div><div class="sub">' + (f.amt ? fmtMoney(f.amt) + ' · ' : '') + f.ev.length + ' ' + tr(f.ev.length === 1 ? 'record' : 'records') + '</div></div><div class="trail"><span class="frn-t" style="color:' + (f.st === 'ok' ? 'var(--success)' : f.level === 'high' ? '#FF8FB0' : '#FFD873') + '">' + esc(frnLevel(f)) + '</span></div></button>'; };
+  low.innerHTML = '<div class="field"><label>' + tr('Period') + '</label><select id="frnDays">' + [30, 90, 365].map(function(d){ return '<option value="' + d + '"' + (d === FRN.days ? ' selected' : '') + '>' + tr('Last') + ' ' + d + ' ' + tr('days') + '</option>'; }).join('') + '</select></div>' +
+    '<div class="frn-g">' + FRN_GROUPS.map(function(g){ return '<button type="button" data-fxg="' + g[0] + '" aria-pressed="' + (FRN.group === g[0]) + '" style="--c:' + g[2] + '"><b>' + T.open.filter(function(f){ return f.group === g[0]; }).length + '</b>' + tr(g[1]) + '</button>'; }).join('') + '</div>' +
+    (T.who.length ? '<div class="frn-card"><h3>' + tr('In more than one sign') + '</h3><div class="frn-chips">' + T.who.map(function(x){ var k = frnKey(x.n); return '<button type="button" data-frnw="' + esc(k) + '" aria-pressed="' + (FRN.who === k) + '">' + esc(x.n) + ' · <b>' + x.l.length + '</b></button>'; }).join('') + '</div></div>' : '') +
+    (mx ? '<div class="frn-card"><h3>' + tr('When it happened') + '</h3><div class="frn-bars">' + B.map(function(x, i){ return '<button type="button" data-frnb="' + i + '" aria-pressed="false" aria-label="' + esc(day(x.a) + ': ' + x.n + ' ' + tr('records')) + '"><i style="height:' + (x.n ? Math.max(5, x.n / mx * 100) : 0).toFixed(1) + '%"></i></button>'; }).join('') + '</div><div class="frn-ax"><span>' + day(B[0].a) + '</span><span>' + tr('Today') + '</span></div><div class="frn-say" id="frnSay">' + tr('Tap a bar to see its records.') + '</div></div>' : '') +
+    (show.length ? '<div class="frn-sec">' + tr('In the order I would check them') + '</div><div class="rowlist">' + show.map(row).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Nothing to check here') + '</div><div class="s">' + tr('Pesa sees only what was recorded. A sale that was never rung up leaves no trace, so count stock often.') + '</div></div>') +
     (done.length ? '<div class="frn-sec">' + tr('Already checked') + '</div><div class="rowlist">' + done.map(row).join('') + '</div>' : '') +
     '<div class="frn-acts"><button class="btn btn-primary wide" type="button" id="frnPdf">' + tr('Evidence report (PDF)') + '</button></div>' +
-    '<div style="font-size:12px;color:var(--text-muted);margin-top:10px;">' + tr('Only you, the owner, can see this page. It works from your own records on this device. For a police case or a report to the FIC, speak to a lawyer or a forensic accountant.') + '</div>';
-  var ov = openSheet(html);
-  ov.querySelector('#frnDays').addEventListener('change', function(){ FRN.days = Number(this.value); openForensicSheet(); });
-  ov.querySelectorAll('[data-fxg]').forEach(function(b){ b.addEventListener('click', function(){ var g = b.getAttribute('data-fxg'); openForensicSheet(FRN.group === g ? '' : g); }); });
-  ov.querySelectorAll('[data-frn]').forEach(function(b){ b.addEventListener('click', function(){ frnDetail(b.getAttribute('data-frn')); }); });
-  ov.querySelector('#frnPdf').addEventListener('click', function(){ if(uiOnce('frnPdf', 3000)) frnReport(); });
+    '<div style="font-size:12px;color:var(--text-muted);margin-top:10px;">' + tr('These are signs worth checking, not proof that anyone did anything wrong. There is often a simple reason.') + ' ' + tr('Only you, the owner, can see this page. It works from your own records on this device. For a police case or a report to the FIC, speak to a lawyer or a forensic accountant.') + '</div>';
+  low.querySelector('#frnDays').addEventListener('change', function(){ FRN.days = Number(this.value); frnPaint(ov, true); });
+  low.querySelectorAll('[data-fxg]').forEach(function(b){ b.addEventListener('click', function(){ var g = b.getAttribute('data-fxg'); FRN.group = FRN.group === g ? '' : g; frnPaint(ov, true); }); });
+  low.querySelectorAll('[data-frnw]').forEach(function(b){ b.addEventListener('click', function(){ var g = b.getAttribute('data-frnw'); FRN.who = FRN.who === g ? '' : g; frnPaint(ov, true); }); });
+  low.querySelectorAll('[data-frn]').forEach(function(b){ b.addEventListener('click', function(){ frnDetail(b.getAttribute('data-frn')); }); });
+  low.querySelectorAll('[data-frnb]').forEach(function(b){ var say = function(){ var x = FRN.b[Number(b.getAttribute('data-frnb'))], amt = [], m = {}; T.open.forEach(function(f){ f.ev.forEach(function(e){ var t = frnT(e.at); if(t && t >= x.a && t < x.b){ m[tr(FRN_T[f.id][1])] = 1; amt.push(e); } }); });
+      low.querySelectorAll('[data-frnb]').forEach(function(o){ o.setAttribute('aria-pressed', String(o === b)); }); low.querySelector('#frnSay').textContent = day(x.a) + ' ' + tr('to') + ' ' + day(x.b - 60001) + ': ' + x.n + ' ' + tr(x.n === 1 ? 'record' : 'records') + (x.n ? '. ' + Object.keys(m).slice(0, 3).join(', ') : ''); };
+    b.addEventListener('click', say); b.addEventListener('mouseenter', say); });
+  low.querySelector('#frnPdf').addEventListener('click', function(){ if(uiOnce('frnPdf', 3000)) frnReport(); });
+  frnMarkSeen(R.list);
 }
+function openForensicSheet(group, keep){
+  if(!isOwner()){ toast(tr('Only the owner can see this.')); return; }
+  frnCss(); if(typeof group === 'string'){ FRN.group = group; FRN.who = ''; } if(!keep) FRN.fresh = null;
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Forensics') + '</h2></div><div id="frnTop"></div>' +
+    '<div class="frn-card" id="frnAsk"><h3>' + tr('Ask the agent') + '</h3><div class="frn-chips">' + ['Is anyone stealing?', 'Any fake suppliers?', 'Any money laundering?'].map(function(q){ return '<button type="button" data-frnq="' + esc(q) + '">' + tr(q) + '</button>'; }).join('') + '</div><div class="frn-askr"><input id="frnQ" maxlength="200" aria-label="' + esc(tr('Ask the agent')) + '" placeholder="' + esc(tr('Type a name or a question')) + '"><button class="btn btn-primary" type="button" id="frnGo">' + tr('Ask') + '</button></div><div class="frn-say" id="frnA" aria-live="polite"></div></div><div id="frnLow"></div>');
+  frnPaint(ov);
+  function ask(q){
+    q = String(q || '').trim(); if(!q) return; var a = ov.querySelector('#frnA'), u = agentFindUser(q), k = frnKey(q), open = frnThink(frnScan()).open, l = null;
+    var named = open.filter(function(f){ return frnNames(f).some(function(n){ var y = frnKey(n); return y.length > 2 && (k.indexOf(y) > -1 || (k.length > 2 && y.indexOf(k) > -1)); }) || (u && frnNames(f).some(function(n){ return frnKey(n) === frnKey(u.name); })); });
+    if(named.length) l = named; else { var r = frnAnswer(/\?\s*$/.test(q) ? q : q + '?'); if(r){ a.innerHTML = '<b>' + esc(r.text) + '</b>' + ((r.lines || []).length ? '<ul>' + r.lines.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''); return; } }
+    if(l) a.innerHTML = '<b>' + tr('Worth checking. These are signs, not proof') + ':</b><ul>' + l.slice(0, 8).map(function(f){ return '<li style="--c:' + frnCol(f) + '">' + esc(frnTitle(f) + (f.amt ? ', ' + fmtMoney(f.amt) : '')) + '</li>'; }).join('') + '</ul>';
+    else a.textContent = u ? u.name + ': ' + tr('No sign of this in your records of the last') + ' ' + FRN.days + ' ' + tr('days') + '.' : tr('I can answer about theft, fraud, embezzlement, money laundering, or a person or supplier by name.');
+  }
+  ov.querySelectorAll('[data-frnq]').forEach(function(b){ b.addEventListener('click', function(){ ask(b.getAttribute('data-frnq')); }); });
+  ov.querySelector('#frnGo').addEventListener('click', function(){ ask(ov.querySelector('#frnQ').value); }); ov.querySelector('#frnQ').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(this.value); } });
+}
+/* it works by itself: the open page follows every new record, and a new sign to check first is told once, to the owner only */
+function frnWatch(){
+  try{
+    if(!State.session || !isOwner() || document.hidden) return;
+    var top = document.getElementById('frnTop');
+    if(top){ var s = FRN.shown, sc = frnScan(); if(s !== sc && s) frnPaint(top.closest('.overlay'), true); return; }
+    if(FRN.told && Date.now() - FRN.told < 60000) return; if(!FRN.told){ FRN.told = Date.now(); return; } FRN.told = Date.now();
+    var mr = document.getElementById('modalRoot'); if((mr && mr.querySelector('.overlay')) || (typeof POS !== 'undefined' && POS.open)) return;
+    var T = frnThink(frnScan()), seen = frnSeen() || {}, l = T.open.filter(function(f){ return f.level === 'high' && !(seen[f.key] >= f.n); }); if(!l.length) return;
+    T.open.forEach(function(f){ if(f.level === 'high') seen[f.key] = f.n; }); FRN.fresh = null; try{ localStorage.setItem(frnSeenKey(), JSON.stringify(seen)); }catch(e){}
+    FRN.alert = l.length; toast(tr('Forensics agent') + ': ' + (l.length === 1 ? frnTitle(l[0]) : l.length + ' ' + tr('new signs to check first')));
+    var b = document.getElementById('dgForensic'); if(b) b.textContent = tr('Forensics agent') + ': ' + T.open.length + ' ' + tr('to check') + ' →';
+  }catch(e){}
+}
+setInterval(frnWatch, 5000);
 function frnDetail(key){
-  if(!isOwner()) return; var f = frnScan().list.find(function(x){ return x.key === key; }); if(!f){ openForensicSheet(); return; } var t = FRN_T[f.id];
+  if(!isOwner()) return; var f = frnScan().list.find(function(x){ return x.key === key; }); if(!f){ openForensicSheet(undefined, true); return; } var t = FRN_T[f.id];
+  var T = frnThink(frnScan()), rel = T.open.filter(function(x){ return x.key !== f.key && frnNames(x).some(function(n){ return frnNames(f).some(function(m){ return frnKey(m) === frnKey(n); }); }); });
   var ov = openSheet('<div class="sheet-head"><h2>' + esc(frnTitle(f)) + '</h2></div><div><span class="frn-t" style="color:' + frnCol(f) + '">' + tr(FRN_GROUPS.find(function(g){ return g[0] === f.group; })[1]) + '</span> <span class="frn-t">' + esc(frnLevel(f)) + '</span></div>' +
-    (t[2] ? '<div class="frn-sec">' + tr('What was seen') + '</div><div>' + tr(t[2]) + '</div>' : '') + '<div class="frn-sec">' + tr('It can be innocent') + '</div><div>' + tr(t[3]) + '</div><div class="frn-sec">' + tr('What to do now') + '</div><div>' + tr(t[4]) + '</div>' +
+    (t[2] ? '<div class="frn-sec">' + tr('What was seen') + '</div><div>' + tr(t[2]) + '</div>' : '') + '<div class="frn-sec">' + tr('It can be innocent') + '</div><div>' + tr(t[3]) + '</div><div class="frn-sec">' + tr('What to do now') + '</div><div>' + tr(t[4]) + '</div>' + (FRN_GO[f.id] ? '<button class="btn btn-ghost btn-block" type="button" id="frnGoP" style="margin-top:8px;">' + tr('Open the page to check it') + ' →</button>' : '') +
+    (rel.length ? '<div class="frn-sec">' + tr('Also seen with the same name') + '</div><div class="rowlist">' + rel.slice(0, 5).map(function(x){ return '<button class="row frn-f" type="button" style="--c:' + frnCol(x) + '" data-frn="' + esc(x.key) + '"><div class="main"><div class="title" style="white-space:normal;">' + esc(frnTitle(x)) + '</div></div></button>'; }).join('') + '</div>' : '') +
     '<div class="frn-sec">' + tr('Evidence') + ' (' + f.ev.length + ')' + (f.amt ? ', ' + fmtMoney(f.amt) : '') + '</div><div class="rowlist">' + f.ev.slice(0, 60).map(function(e){ var o = e.sale && State.sales.some(function(s){ return s.id === e.sale; }); return '<' + (o ? 'button type="button" data-fxs="' + esc(e.sale) + '"' : 'div') + ' class="row" style="width:100%;text-align:left;"><div class="main"><div class="title" style="white-space:normal;font-size:13px;">' + esc(e.text) + '</div>' + (e.at ? '<div class="sub">' + esc(frnDate(e.at)) + '</div>' : '') + '</div>' + (e.amt != null ? '<div class="trail"><div class="amt num">' + fmtMoney(e.amt) + '</div></div>' : '') + '</' + (o ? 'button' : 'div') + '>'; }).join('') + '</div>' +
     '<div class="field" style="margin-top:12px;"><label>' + tr('What did you find? (your note)') + '</label><input id="frnNote" maxlength="300" value="' + esc(f.review ? f.review.note || '' : '') + '"></div>' +
     '<div class="frn-acts"><button class="btn btn-primary" type="button" id="frnOk">' + tr('Checked, it is fine') + '</button><button class="btn btn-ghost" type="button" id="frnCase">' + tr('Keep investigating') + '</button><button class="btn btn-ghost wide" type="button" id="frnBack">' + tr('Back') + '</button></div>');
@@ -8799,9 +8890,11 @@ function frnDetail(key){
     var ks = Object.keys(m); if(ks.length > 200) ks.sort(function(a, b){ return frnT(m[a].at) - frnT(m[b].at); }).slice(0, ks.length - 200).forEach(function(k){ delete m[k]; });
     State.settings = Object.assign({}, State.settings, { frnCases:m }); refs.settings.set(State.settings); FRN.last = null;
     logAudit('other', 'forensics', null, 'Forensics: the owner reviewed a finding');      // no name here, because managers can read the Activity log
-    toast(tr('Saved')); openForensicSheet();
+    toast(tr('Saved')); openForensicSheet(undefined, true);
   }
-  ov.querySelector('#frnOk').addEventListener('click', function(){ mark('ok'); }); ov.querySelector('#frnCase').addEventListener('click', function(){ mark('case'); }); ov.querySelector('#frnBack').addEventListener('click', function(){ openForensicSheet(); });
+  ov.querySelector('#frnOk').addEventListener('click', function(){ mark('ok'); }); ov.querySelector('#frnCase').addEventListener('click', function(){ mark('case'); }); ov.querySelector('#frnBack').addEventListener('click', function(){ openForensicSheet(undefined, true); });
+  var gb = ov.querySelector('#frnGoP'); if(gb) gb.addEventListener('click', function(){ closeModal(); handleDrawerAction(FRN_GO[f.id]); });
+  ov.querySelectorAll('[data-frn]').forEach(function(b){ b.addEventListener('click', function(){ frnDetail(b.getAttribute('data-frn')); }); });
 }
 /* the report carries a SHA-256 fingerprint of its findings, which also goes into the sealed Activity log: a changed copy no longer matches */
 function frnDate(d){ if(!d) return ''; if(/^\d{4}-\d\d-\d\d$/.test(d)) return d; var x = new Date(d), z = function(n){ return ('0' + n).slice(-2); }; return isNaN(x) ? '' : x.getFullYear() + '-' + z(x.getMonth() + 1) + '-' + z(x.getDate()) + ' ' + z(x.getHours()) + ':' + z(x.getMinutes()); }      // evidence always shows the year
@@ -22997,7 +23090,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.597';
+var APP_VERSION = '2026.10.598';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23340,6 +23433,12 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.598', items:[
+    'The Forensics page has a new look with a live radar: every dot is a real sign, and the nearer to the middle, the sooner you should check it',
+    'The agent tells you in plain words what to start with, who is in more than one sign, and when it happened',
+    'Ask the agent on the page about theft, fake suppliers, money laundering, or a person or supplier by name',
+    'It works by itself: the open page follows every new record, and a new sign to check first is told to the owner once'
+  ] },
   { v:'2026.10.597', items:[
     'New Forensics agent on the risk management card, for the owner only: it looks through your records for signs of theft, fraud, embezzlement, money laundering and changed records',
     'Every sign shows its evidence, an innocent explanation and what to do now. Mark it as checked with a note, or keep investigating',
