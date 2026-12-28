@@ -2154,6 +2154,9 @@ async function sendEmailJs(params){
     return { ok:false, reason:'failed', detail:t };
   }catch(e){ return { ok:false, reason:'network' }; }
 }
+/* the shop name is printed on invoices and is the sender customers see, so an email address typed there by mistake is refused */
+function nameIsEmail(v){ return /^\S+@\S+\.\S+$/.test(String(v || '').trim()); }
+var NAME_EMAIL_MSG = 'That is an email address. Type your shop name the way customers know it. It is printed on your invoices.';
 function isEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v||'').trim()); }
 function randomCode6(){
   try{ var a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, '0'); }
@@ -6775,6 +6778,7 @@ function wireRegisterCompany(root){
     // Only the essentials are required, everything else can be filled in later,
     // once the business has it, from Settings → Company details.
     if(!companyName) return fail(tr('Enter your business name.'));
+    if(nameIsEmail(companyName) || nameIsEmail(v('#rcTradingName'))){ fail(tr(NAME_EMAIL_MSG)); try{ root.querySelector('#rcCompanyName').focus(); }catch(e){} return; }
     if(pwProblem(pw)) return fail(pwProblem(pw));
     if(pw !== pw2) return fail(tr('Passwords don’t match.'));
     var btn = root.querySelector('#rcSubmit');
@@ -8251,6 +8255,7 @@ function openCompanyDetailsSheet(){
   ov.querySelector('#ccSave').addEventListener('click', function(){
     var v = function(id){ return ov.querySelector(id).value.trim(); };
     if(!v('#ccName')){ toast(tr('Enter your business name.')); return; }
+    var badN = ['#ccName', '#ccTrading'].filter(function(id){ return nameIsEmail(v(id)); })[0]; if(badN){ toast(tr(NAME_EMAIL_MSG)); ov.querySelector(badN).focus(); return; }
     if(v('#ccEmail') && !isEmail(v('#ccEmail'))){ toast(tr('Check the business email. It should look like name@example.com.')); ov.querySelector('#ccEmail').focus(); return; }
     refs.company.set(Object.assign({}, State.company, bipaFields(v('#ccReg'), v('#ccLegal'), State.company), {
       companyName: v('#ccName'), tradingName: v('#ccTrading'), vatNumber: v('#ccVat'),
@@ -12877,13 +12882,13 @@ function openSendSheet(ctx){
     '<div class="section-title">'+tr('Send by')+'</div>' +
     '<div class="actions" style="margin-top:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
       (!ctx.waOnly && emailSendCfg() ? '<button class="btn btn-primary" type="button" data-channel="emailnow">'+tr('Send now by email')+'</button>' : '') +
-      (ctx.waOnly ? '' : '<button class="btn '+(emailSendCfg() ? 'btn-ghost' : 'btn-primary')+'" type="button" data-channel="email">'+(emailSendCfg() ? tr('Email with PDF') : tr('Email'))+'</button>') +
-      ((ctx.emailOnly || ctx.waOnly) ? '' : '<button class="btn btn-ghost" type="button" data-channel="gmail">'+tr('Gmail')+'</button>') +
+      (ctx.waOnly || (pmCfg() && !ctx.showEmailApp) ? '' : '<button class="btn '+(emailSendCfg() ? 'btn-ghost' : 'btn-primary')+'" type="button" data-channel="email">'+(emailSendCfg() ? tr('Email with PDF') : tr('Email'))+'</button>') +
+      ((ctx.emailOnly || ctx.waOnly || pmCfg()) ? '' : '<button class="btn btn-ghost" type="button" data-channel="gmail">'+tr('Gmail')+'</button>') +
       (!ctx.emailOnly && waReady() ? '<button class="btn btn-primary" type="button" data-channel="wanow">'+tr('Send now by WhatsApp')+'</button>' : '') +
       (ctx.emailOnly ? '' : '<button class="btn btn-ghost" type="button" data-channel="whatsapp">'+(waReady() ? tr('WhatsApp app') : tr('WhatsApp'))+'</button>') +
       ((ctx.emailOnly || ctx.waOnly) ? '' : '<button class="btn btn-ghost" type="button" data-channel="sms">'+tr('SMS')+'</button>') +
     '</div>' +
-    '<div class="banner" style="margin-top:12px;">'+(pmCfg() ? tr('Send now emails the document straight from Pesa with the PDF attached. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : emailSendCfg() ? tr('Send now emails straight from Pesa. The PDF is attached only if your EmailJS plan allows attachments (turn that on under Notifications in Settings); otherwise the details are sent without it. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : tr('This opens your own email, WhatsApp or SMS app with everything filled in. Check it, then tap Send there. Pesa does not send messages by itself.'))+'</div>' +
+    '<div class="banner" style="margin-top:12px;">'+(pmCfg() ? tr('Send now emails the document straight from Pesa with the PDF attached. WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : emailSendCfg() ? tr('Send now emails straight from Pesa. The PDF is attached only if your EmailJS plan allows attachments (turn that on under Notifications in Settings); otherwise the details are sent without it. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : tr('This opens your own email, WhatsApp or SMS app with everything filled in. Check it, then tap Send there. Pesa does not send messages by itself.'))+'</div>' +
     '<div id="sdResult"></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" type="button" id="sdDone">'+tr('Done')+'</button></div>' +
   '</div>';
@@ -13075,6 +13080,10 @@ function openSendSheet(ctx){
         again.addEventListener('click', function(){ sendEmail(); }); result.appendChild(again);
       }
     } else showResult(why && (pmCfg() || why === 'bad_token') ? (okN ? tr('Sent to') + ' ' + okN + ' ' + tr('of') + ' ' + list.length + '. ' : '') + tr(pmWhy(why)) : why === 'daily_limit' ? tr('Today’s limit of 30 direct emails on this device is used up. Use Email with PDF instead.') : tr('The email could not be sent. Check your internet connection and the EmailJS settings, or use Email with PDF.'), null, body);
+    if(okN < list.length && pmCfg() && !overlay.querySelector('[data-channel="email"]')){   // with Pesa email the own email app is only offered when a send did not go
+      var own = document.createElement('button'); own.type = 'button'; own.id = 'sdOwnApp'; own.className = 'btn btn-ghost btn-block'; own.style.cssText = 'margin-top:8px;'; own.textContent = tr('Email with PDF');
+      own.addEventListener('click', function(){ sendEmail(); }); result.appendChild(own);
+    }
   }
   async function sendWaNow(btn){
     var phone = phoneIn.value.trim();
@@ -16962,7 +16971,7 @@ function openSettingsSheet(){
         State.branches.map(function(b){ return '<option value="'+b.id+'" '+(State.settings.currentBranchId===b.id?'selected':'')+'>'+esc(b.name)+'</option>'; }).join('') +
       '</select></div>'
     ) : '') +
-    '<div class="field"><label>'+tr('Shop name')+'</label><input id="stName" value="'+esc(s.shopName)+'"></div>' +
+    '<div class="field"><label>'+tr('Shop name')+'</label><input id="stName" value="'+esc(s.shopName)+'">' + (nameIsEmail(s.shopName) ? '<div class="banner" id="stNameBad" style="margin-top:6px;">'+ICONS.warn+'<span>'+esc(tr(NAME_EMAIL_MSG))+'</span></div>' : '') + '</div>' +
     '<div class="field"><label>'+tr('Default low-stock alert')+'</label><input id="stLow" type="number" min="0" inputmode="numeric" value="'+s.lowStockDefault+'"></div>' +
     '<div class="banner">Applies to products that don’t have their own low-stock number set.</div>' +
 '', false) +
@@ -17067,6 +17076,7 @@ function openSettingsSheet(){
   var stTaxBtn = ov.querySelector('#stTaxBtn'); if(stTaxBtn) stTaxBtn.addEventListener('click', openFiscalSheet);
   ov.querySelector('#stSave').addEventListener('click', function(){
     var name = ov.querySelector('#stName').value.trim() || 'My Shop';
+    if(nameIsEmail(name) && name !== State.settings.shopName){ var ng = ov.querySelector('#stName').closest('.st-grp'); if(ng) ng.open = true; toast(tr(NAME_EMAIL_MSG)); ov.querySelector('#stName').focus(); return; }
     var low = parseInt(ov.querySelector('#stLow').value,10); low = isFinite(low) ? Math.max(0, low) : 5;   // 0 is a real choice: warn only when it is finished
     var contact = ov.querySelector('#stContact').value.trim();
     var slogan = ov.querySelector('#stSlogan').value.trim();
@@ -23207,7 +23217,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.606';
+var APP_VERSION = '2026.10.607';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23550,6 +23560,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.607', items:[
+    'Pesa no longer accepts an email address as a shop name, because the name is printed on invoices',
+    'Once Pesa email is connected, Send now by email is the only email button on the send page'
+  ] },
   { v:'2026.10.606', items:[
     'Connect Pesa email right on the send page, then send with the PDF attached in one tap',
     'A Gmail or email app message no longer says a PDF is attached before you add it'
@@ -38224,11 +38238,11 @@ function paEmailAct(text, q){
   async function showReady(why){
     if(job.prepare){ try{ await job.prepare(); }catch(e){} }
     if(job.plain){ paMailSheet(to, job.ctx.subject, job.ctx.emailBody('', false), why); audit('prepared'); return why + ' ' + tr('The email is ready on the screen: tap Open in email app or Open in Gmail, then Send.'); }
-    var ctx = Object.assign({}, job.ctx, { defaultRecipient:'manual', manualEmail:to, manualName:job.name || '' });
+    var ctx = Object.assign({}, job.ctx, { defaultRecipient:'manual', manualEmail:to, manualName:job.name || '', showEmailApp:true });
     try{ closeModal(); }catch(e){}
     try{ closeAgentPanel(); }catch(e){}
     openSendSheet(ctx);
-    return why + ' ' + tr('The send page is open with') + ' ' + to + ' ' + tr('filled in. Tap Email or Gmail there to send it.');
+    return why + ' ' + tr('The send page is open with') + ' ' + to + ' ' + tr(pmCfg() ? 'filled in. Tap Email with PDF there to send it.' : 'filled in. Tap Email or Gmail there to send it.');
   }
   if(ready) return { agent:a, text:a.name + ': ' + tr('send') + ' ' + (job.plain ? tr('this email') : job.what) + ' ' + tr('to') + ' ' + to + '? ' + tr('It goes only when you tap Send email.'), lines:lines, confirmLabel:'Send email', confirm:async function(){
     try{
