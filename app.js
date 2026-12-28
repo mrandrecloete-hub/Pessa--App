@@ -6808,7 +6808,7 @@ function wireRegisterCompany(root){
         var newUserRef = refs.users.doc();
         await newUserRef.set({ name: ownerName, email: ownerContact.toLowerCase(), role:'owner', passHash: passHash, active:true, createdAt: new Date().toISOString() });
         var displayName = tradingName || companyName;
-        State.settings.shopName = displayName; accUse();
+        State.settings.shopName = displayName; State.settings.startedV = APP_VERSION; accUse();
         if(startLang && !State.settings.language) State.settings.language = startLang;
         // optional logo, letterhead and style chosen on the sign up page; a picture that cannot be read never stops the sign up
         var pick = function(id){ var el = root.querySelector(id); return el && el.files && el.files[0]; };
@@ -23375,7 +23375,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.613';
+var APP_VERSION = '2026.10.614';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23718,9 +23718,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.614', items:[
+    'What is new now shows only the changes made since your business started'
+  ] },
   { v:'2026.10.613', items:[
-    'New businesses now ask for access first, on WhatsApp or by email, and accept the user agreement. When Mula Pride approves, the app opens by itself',
-    'The free trial is 14 days from the approval, or the time agreed with you. Businesses that already use Pesa get 14 days from 29 December 2026',
+    'Businesses that already use the app get 14 days free from 29 December 2026',
     'Accounting: tapping a closed month opens its details again, not the log in window'
   ] },
   { v:'2026.10.612', items:[
@@ -25797,9 +25799,17 @@ var CHANGELOG = [
     'Confidentiality and privacy agreement'
   ]}
 ];
-function openWhatsNewSheet(){
+/** Version a is newer than version b. */
+function verNewer(a, b){ var x = String(a).split('.'), y = String(b).split('.'); for(var i = 0; i < 3; i++){ var d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0); if(d) return d > 0; } return false; }
+/** The changes a business should read: only what came after it started (a new business has none), and after the version it last saw. */
+function whatsNewList(seen){
+  var st = State.settings || {}, from = st.startedV || (st.accessPass ? '2026.10.613' : '');   // the first approved businesses began on this version
+  return CHANGELOG.filter(function(c){ return (!from || verNewer(c.v, from)) && (!seen || verNewer(c.v, seen)); });
+}
+function openWhatsNewSheet(seen){
+  var list = whatsNewList(typeof seen === 'string' ? seen : '');
   var html = '<div class="sheet-head"><h2>'+tr('What’s new in Pesa')+'</h2></div>' +
-    CHANGELOG.map(function(c){ return '<div style="font-weight:700;margin:8px 0 4px;">'+tr('Version')+' '+esc(c.v)+'</div><ul style="margin:0 0 10px;padding-left:20px;font-size:13.5px;line-height:1.65;color:var(--text-muted);">' + c.items.map(function(i){ return '<li>'+esc(tr(i))+'</li>'; }).join('') + '</ul>'; }).join('') +
+    (list.length ? '' : '<p id="wnNone">'+tr('You already have the newest version.')+'</p>') + list.map(function(c){ return '<div style="font-weight:700;margin:8px 0 4px;">'+tr('Version')+' '+esc(c.v)+'</div><ul style="margin:0 0 10px;padding-left:20px;font-size:13.5px;line-height:1.65;color:var(--text-muted);">' + c.items.map(function(i){ return '<li>'+esc(tr(i))+'</li>'; }).join('') + '</ul>'; }).join('') +
     '<div class="actions"><button class="btn btn-primary btn-block" id="wnOk" type="button">'+tr('Got it')+'</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#wnOk').addEventListener('click', closeModal);
@@ -25810,7 +25820,7 @@ function maybeShowWhatsNew(){
   try{
     var seen = localStorage.getItem('pesa_seen_version');
     localStorage.setItem('pesa_seen_version', APP_VERSION);
-    if(seen && seen !== APP_VERSION) setTimeout(openWhatsNewSheet, 600);
+    if(seen && seen !== APP_VERSION && whatsNewList(seen).length) setTimeout(function(){ openWhatsNewSheet(seen); }, 600);
   }catch(e){}
 }
 
