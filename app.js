@@ -8749,6 +8749,9 @@ var FRN_WORDS = [['theft', /\b(theft|thie(?:f|ves)|steal(?:s|ing)?|stole|stolen|
 function frnAnswer(text){
   var q = String(text || '').trim(), hit = FRN_WORDS.filter(function(w){ return w[1].test(q); }), whole = /\bforensi\w*/i.test(q);
   if(!hit.length && !whole) return null;
+  if(_bdNeed) return null;      // it is the answer to something Blaze just asked, such as what happened to the milk: stolen
+  if(!whole && !/\?\s*$/.test(q) && !/^(?:(?:hey|hi|blaze|pesa|please|ok)[\s,]+)*(?:is|are|was|were|has|have|did|do|does|any|anyone|anybody|someone|somebody|who|check|scan|find|look|search|show|detect|see|investigate|tell|kyk|soek|wie|iemand|steel|gibt|hat|stiehlt|jemand|pr\u00fcfe?|suche?|zeige?)\b/i.test(q)) return null;      // "3 milk were stolen" is a write off, not a question
+  if(/\b(?:some(?:one|body)|they|he|she|iemand|jemand)\b.{0,20}\b(?:stole|steel|gesteel|gestohlen)\b.*\d/i.test(q)) return null;
   if(/^(?:what (?:is|are|does)|how (?:do|can|to|should)|why|explain|teach|wat is|was ist)\b/i.test(q) || /\b(record|write off|wastage|add|sell|email|message|remind)\b/i.test(q)) return null;      // a question about the word, or another job
   if(!isOwner()) return { text:tr('Only the owner can see this.') };
   if(/\breport|pdf|verslag|bericht\b/i.test(q)) return { text:tr('Shall I make the evidence report?'), confirmLabel:'Make the report', confirm:function(){ return frnReport().then(function(ok){ return tr(ok ? 'The evidence report is ready.' : 'That did not work. Nothing was changed.'); }); } };
