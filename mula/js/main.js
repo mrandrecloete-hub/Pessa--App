@@ -55,6 +55,22 @@
     document.getElementById('cfCopy').addEventListener('click', function(){ var m = message(), b = this; if(m) copy(m, function(ok){ b.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(function(){ b.textContent = 'Copy the message'; }, 2500); }); });
     f.addEventListener('input', function(){ document.getElementById('cfOk').hidden = true; });
   }
+  // the helper on the home page: two choices give one answer and a message that is ready to send
+  var pl = document.getElementById('plan');
+  if(pl){
+    var B = { shop:'a shop', lodge:'a lodge or hotel', food:'a restaurant or bar', other:'a business' }, J = { run:'run it better every day', web:'get a website', app:'build my own app', fix:'fix a problem' }, pick = { biz:'shop', job:'run' };
+    var ROYAL = ['RoyalStay Hospitality', 'Bookings, front desk, tables, kitchen and invoices in one app that also works offline. You ask for access and we approve you.', 'See RoyalStay', 'https://mrandrecloete-hub.github.io/royalstay-website/', 'Please tell me about RoyalStay.'];
+    var RUN = { shop:['Pesa Retail Namibia', 'Till, stock, credit, invoices and books in one app. It works offline. From N$300 a month, and you can try it for 14 days after we approve your request.', 'See Pesa', 'https://pesanamibia.com/site/', 'Please tell me about Pesa Retail.'], lodge:ROYAL, food:ROYAL, other:['A short review of your day', 'Tell us how the work runs today. We look for where time and money leak, and say honestly whether a ready app or a custom one fits.', 'How we advise', 'services.html#consultancy', 'Please help me find the right system.'] };
+    var DEMO = { lodge:'demos/lodge.html', food:'demos/restaurant.html', other:'demos/builder.html' };
+    var show = function(){
+      var a = pick.job === 'run' ? RUN[pick.biz] : pick.job === 'web' ? ['A website made for you', 'Your story, your prices and a WhatsApp button, on a page that opens fast on a phone. Look at a sample first.', DEMO[pick.biz] ? 'Open a sample' : 'What you get', DEMO[pick.biz] || 'services.html#websites', 'Please send me the steps and a price.'] : pick.job === 'app' ? ['Your own app', 'We map how you work, show you sample screens before building, and make one app for phone, tablet and computer.', 'How we build apps', 'services.html#apps', 'I would like to talk about my idea.'] : ['Talk to a person first', 'Describe the problem in your own words. We answer in plain language, with a clear next step.', 'What support means', 'services.html#support', 'The problem is: '];
+      var m = 'Hello Mula Pride. I run ' + B[pick.biz] + ' and I want to ' + J[pick.job] + '. ' + a[4], g = function(i){ return document.getElementById(i); };
+      g('paT').textContent = a[0]; g('paD').textContent = a[1]; g('paL').textContent = a[2]; g('paL').href = a[3]; g('paM').textContent = m; g('paW').href = 'https://wa.me/' + SITE.wa + '?text=' + encodeURIComponent(m);
+      ['paT', 'paD'].forEach(function(i){ var e = g(i); e.classList.remove('sw'); void e.offsetWidth; e.classList.add('sw'); });
+    };
+    pl.addEventListener('click', function(ev){ var b = ev.target.closest('.opts button'); if(!b) return; var o = b.parentNode; [].forEach.call(o.children, function(x){ x.setAttribute('aria-pressed', x === b); }); pick[o.getAttribute('data-q')] = b.getAttribute('data-v'); show(); });
+    show();
+  }
   // documents page: filter by group
   var df = document.getElementById('docFilter');
   if(df){ df.addEventListener('click', function(ev){ var a = ev.target.closest('a'); if(!a) return; ev.preventDefault(); var f = a.getAttribute('data-f'); [].forEach.call(df.querySelectorAll('a'), function(x){ x.classList.toggle('on', x === a); }); [].forEach.call(document.querySelectorAll('.doc'), function(d){ d.hidden = !!f && d.getAttribute('data-cat') !== f; }); }); }
