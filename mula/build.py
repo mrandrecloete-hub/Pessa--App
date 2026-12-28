@@ -10,8 +10,8 @@ CONFIG = dict(
     company='Mula Pride Technologies CC',
     email='ecrypted5@gmail.com',                       # also set in js/main.js
     address='Unit 30, La Rene Complex, Kleine Kuppe, Windhoek, Namibia',
-    base='https://pesanamibia.abrdns.com/mula/',
-    retail='https://pesanamibia.abrdns.com/', hosp='https://pesanamibia.abrdns.com/royalstay/', pesa_site='https://pesanamibia.abrdns.com/site/',
+    base='https://pesanamibia.com/mula/',
+    retail='https://app.pesanamibia.com/', hosp='https://pesanamibia.abrdns.com/royalstay/', pesa_site='https://pesanamibia.com/site/',
     whatsapp='264836768512', whatsapp_show='+264 83 676 8512',
     regno='CC/2026/14761',                             # as shown on the BIPA business name search
     status='Registered with BIPA as a Close Corporation. Registration number CC/2026/14761, registered on 7 December 2026.',

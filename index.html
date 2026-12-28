@@ -2,6 +2,8 @@
 <meta name="referrer" content="no-referrer">
 <script>/* always the secure address: offline use and the locked cloud copy only work there. Not when records were already kept on the plain address, so they never seem to be gone */
 try{ if(location.protocol === 'http:' && /[a-z]\.[a-z]{2,}$/i.test(location.hostname) && !/\.(local|lan|test|internal)$/i.test(location.hostname) && !localStorage.getItem('pesa_workspaces_v1')) location.replace('https:' + location.href.slice(5)); }catch(e){}</script>
+<script>/* Pesa moved to app.pesanamibia.com (2026-12-28). A device with nothing saved here goes straight there. Where anything is saved, this address stays open: records belong to the address they were made on */
+try{ if(/^(pesanamibia\.abrdns\.com|(www\.)?pesanamibia\.com)$/i.test(location.hostname) && window.top === window.self && navigator.onLine !== false && localStorage.length === 0) location.replace('https://app.pesanamibia.com/index.html' + location.search + location.hash); }catch(e){}</script>
 <script>/* the shop app is installed as the page /index.html (its own area), so the bare address goes to that page and the browser always sees the page inside the app's area */
 try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') location.replace('/index.html' + location.search + location.hash); }catch(e){}</script>
 <script>
@@ -3302,4 +3304,4 @@ html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !import
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.603"></script>
+<script src="app.js?v=2026.10.604"></script>

@@ -6417,6 +6417,7 @@ function checkAuthAndRoute(){
   if(!_whatsNewChecked){ _whatsNewChecked = true; maybeShowWhatsNew(); }
   try{ if(_welcomeFor !== State.session.userId){ _welcomeFor = State.session.userId; welcomeAtSignIn(); } }catch(e){}
   (function(uid0){ setTimeout(function(){ try{ if(State.session && State.session.userId === uid0) pfRemindStart(0); }catch(e){} }, 5000); })(State.session ? State.session.userId : null);
+  (function(uid0){ setTimeout(function(){ try{ moveNotice(uid0, 0); }catch(e){} }, 3500); })(State.session ? State.session.userId : null);
   (function(uid0){ setTimeout(function(){ try{ bkShowOnOpen(uid0, 0); }catch(e){} }, 1800); })(State.session ? State.session.userId : null);
 }
 /* Optional (Settings, Backups): show the saved backup files each time the owner or a manager opens Pesa.
@@ -6672,6 +6673,7 @@ function renderRegisterCompanyHtml(){
       regOtherBusinessesHtml() +
       '<div id="regBizSec">' +
       regSecHtml('building', tr('Register your business')) +
+      moveRegHtml() +
       '<div class="banner"><span class="bi">'+regIc('bulb')+'</span><span>'+tr('Add your business name and a password to start. Add your registration number, VAT, address and contact details later in Settings.')+'</span></div>' +
       regF(tr('Business name'), 'building', '<input id="rcCompanyName" placeholder="e.g. Nangolo General Dealer">', false, true) +
       '<div class="field-row">' +
@@ -16695,7 +16697,38 @@ function openCashierSettingsSheet(){
   var pvb = ov.querySelector('#stPrivacyBtn'); if(pvb) pvb.addEventListener('click', function(){ closeModal(); openPrivacySheet(); });
 }
 
-var PESA_PUBLIC_URL = 'https://pesanamibia.abrdns.com/';
+var PESA_PUBLIC_URL = 'https://app.pesanamibia.com/';
+/* ---- Pesa moved to its own address (2026-12-28). Records belong to the address they were made on, so on an old address the owner gets a safe way to move them. ---- */
+function pesaOldAddress(){ try{ return !!window.__oldAddress || /^(pesanamibia\.abrdns\.com|(www\.)?pesanamibia\.com|pesanamibia\.[a-z0-9-]+\.workers\.dev)$/i.test(location.hostname); }catch(e){ return false; } }
+function moveRegHtml(){
+  if(!pesaOldAddress()) return '';
+  return '<div class="banner" id="moveReg" style="display:block;"><b>'+tr('Pesa has a new address')+'</b><div style="margin:4px 0 10px;">'+tr('Please register your business at the new address. Records made here stay here.')+'</div><a class="btn btn-primary btn-block" id="moveRegGo" style="text-decoration:none;justify-content:center;" href="'+esc(PESA_PUBLIC_URL)+'">'+tr('Open the new address')+'</a></div>';
+}
+function openMoveSheet(){
+  var step = function(n, t, b){ return '<div class="row" style="align-items:flex-start;"><div class="main"><div class="title">'+n+'. '+esc(tr(t))+'</div><div class="sub" style="white-space:normal;">'+esc(tr(b))+'</div></div></div>'; };
+  var ov = openSheet('<div class="sheet-head"><h2>'+tr('Pesa has a new address')+'</h2></div>' +
+    '<div class="banner" style="display:block;">'+tr('The new address is')+' <b>app.pesanamibia.com</b>. '+tr('Your records are safe here, and they stay here until you move them.')+'</div>' +
+    '<div class="rowlist" style="margin-top:8px;">' +
+      step(1, 'Save a backup file', 'Do this on the device that has all your records. Stop selling on every device until the move is done.') +
+      step(2, 'Register at the new address', 'Open it on the same device and register with the same business name.') +
+      step(3, 'Put your records back', 'At the new address open Settings, then Backup and data safety, tap Restore from backup and choose the file.') +
+      step(4, 'Check before you sell', 'Compare your stock, customers and today’s sales with this address. Give each worker a new password or PIN on the Team page.') +
+    '</div>' +
+    '<div class="banner" style="display:block;margin-top:8px;"><b>'+tr('Do not clear this browser or remove this app until you have checked your records at the new address.')+'</b></div>' +
+    '<div class="actions" style="flex-direction:column;"><button class="btn btn-primary btn-block" id="mvSave" type="button">'+tr('Save a backup file')+'</button>' +
+      '<a class="btn btn-ghost btn-block" id="mvOpen" style="text-decoration:none;justify-content:center;" target="_blank" rel="noopener" href="'+esc(PESA_PUBLIC_URL)+'">'+tr('Open the new address')+'</a>' +
+      '<button class="btn btn-ghost btn-block" id="mvLater" type="button">'+tr('Not now')+'</button></div>');
+  ov.querySelector('#mvSave').addEventListener('click', function(){ secReauth(tr('Save a backup file'), function(){ exportData(); bkMarkOutside(); }); });
+  ov.querySelector('#mvLater').addEventListener('click', closeModal);
+}
+/* the owner sees it once a day on an old address, after any other sheet is closed */
+function moveNotice(uid0, tries){
+  if(!pesaOldAddress() || !State.session || State.session.userId !== uid0 || !isOwner()) return;
+  var k = 'pesa_move_seen_' + WS.id; try{ if(localStorage.getItem(k) === todayKey()) return; }catch(e){}
+  if(pfBusy()){ if(tries < 12) setTimeout(function(){ try{ moveNotice(uid0, tries + 1); }catch(e){} }, 5000); return; }
+  try{ localStorage.setItem(k, todayKey()); }catch(e){}
+  openMoveSheet();
+}
 function appShareLink(){
   var c = State.settings && State.settings.shareLink;
   if(c && /^https?:\/\//i.test(c)) return c;
@@ -23094,7 +23127,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.603';
+var APP_VERSION = '2026.10.604';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23437,6 +23470,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.604', items:[
+    'Pesa has its own address: app.pesanamibia.com. Share links and the website use it',
+    'On the old address the owner gets clear steps to move the records safely'
+  ] },
   { v:'2026.10.603', items:[
     'Shops can now reach us: the Support page, About Pesa and the feedback page have our WhatsApp number and email',
     'Pay for Pesa says plainly that you do not need to pay yet, until the payment details are ready'
@@ -34837,7 +34874,7 @@ function entToggleBreak(u){
  * puts the same items in the cart at the shop's current prices, to be charged like any other sale. Pesa does not host the page: the owner sends
  * the file or puts it on any web hosting. Prices are always read from Pesa again when the order is received, never from the customer's message. */
 var SHOP_API = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/shop';   // the address of the Pesa shop function (supabase/functions/shop, see docs/provisioning/SHOP.md). Blank until it is deployed: live pages are then off and the buttons say so
-var SHOP_VIEWER = 'https://pesanamibia.abrdns.com/site/shop.html';   // the live page (site/shop.html), shown as ?s=<shop name>
+var SHOP_VIEWER = 'https://pesanamibia.com/site/shop.html';   // the live page (site/shop.html), shown as ?s=<shop name>
 function shopCfg(){ var c = (State.settings && State.settings.pesaShop) || {}; return { phone:String(c.phone || ''), intro:String(c.intro || ''), how:String(c.how || ''), fees:String(c.fees || ''), payUrl:String(c.payUrl || ''), pics:c.pics !== false, all:!!c.all, slug:String(c.slug || ''), token:String(c.token || ''), published:!!c.published, sig:String(c.sig || ''), at:String(c.at || '') }; }
 function shopSave(patch){ btSave({ pesaShop:Object.assign({}, (State.settings && State.settings.pesaShop) || {}, patch) }); }
 /** The note and the delivery fees travel together in the page's one "how" line (up to 200 characters): the note, then " | Fees: Area 30; Area 40". */

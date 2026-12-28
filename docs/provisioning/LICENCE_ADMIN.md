@@ -21,7 +21,7 @@ deploying the full function and its secrets. Build both files with `python3 tool
    - `RESEND_API_KEY` : the Resend key
    - `MAIL_FROM` : for example `Mula Pride Technologies <licences@your-domain>`
    - `ADMIN_EMAIL` : your admin login email (also where notices, previews and copies are sent)
-   - `ADMIN_PAGE_URL` : where you will open the admin page, for example `https://pesanamibia.abrdns.com/tools/licence_admin.html`
+   - `ADMIN_PAGE_URL` : where you will open the admin page, for example `https://pesanamibia.com/tools/licence_admin.html`
    - optional `SELLER_WHATSAPP` (shown in customer emails) and `MAIL_REPLY_TO`
    Supabase fills `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` by itself. Never type the service role key anywhere else.
 6. **Deploy.** `supabase link --project-ref <ref>` then `supabase functions deploy licence --no-verify-jwt`. (No JWT check at the gateway because the apps call it without a login; the function checks your login itself on every admin action.) The address is `https://<ref>.supabase.co/functions/v1/licence`.
