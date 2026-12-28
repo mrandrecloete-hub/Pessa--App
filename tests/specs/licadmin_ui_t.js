@@ -23,7 +23,9 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); const dialogs = []; let answers = [];
   p.on('dialog', async d => { dialogs.push(d.message()); await d.accept(d.type() === 'prompt' ? (answers.length ? answers.shift() : '') : undefined); });
   await p.goto('http://localhost:8933/tools/licence_admin.html');
-  ck('first it asks for the project, and nothing else is shown', await p.isVisible('#setup') && !(await p.isVisible('#login')) && !(await p.isVisible('#app')));
+  ck('it opens straight at the sign in, with the server already filled in', await p.isVisible('#login') && !(await p.isVisible('#setup')) && !(await p.isVisible('#app')));
+  await p.click('#lSetup');
+  ck('Change project asks for the project, and nothing else is shown', await p.isVisible('#setup') && !(await p.isVisible('#login')) && !(await p.isVisible('#app')));
   await p.fill('#sUrl', 'https://proj.supabase.co'); await p.fill('#sAnon', ANON); await p.click('#sSave');
   ck('then the sign in', await p.isVisible('#login') && !(await p.isVisible('#app')));
   await p.fill('#lEmail', 'owner@mula.test'); await p.fill('#lPass', 'wrong'); await p.click('#lGo'); await p.waitForSelector('#lMsg .msg.bad');
@@ -48,6 +50,14 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await p.click('#tabs button:has-text("Ready to send")'); await p.waitForSelector('.req.ready_to_send'); await p.click('.req.ready_to_send button:has-text("Send to customer")'); await p.waitForFunction(() => /Sent to/.test(document.getElementById('reqMsg').innerText));
   ck('Send to customer: customer emailed with key and two PDFs, owner copied, marked issued', rows[0].status === 'issued' && mails.filter(m => m.to === 'cust@x.test').length === 1 && mails.some(m => /^COPY/.test(m.subject)) && mails.filter(m => m.to === 'cust@x.test')[0].attachments.length === 2);
   const csvd = p.waitForEvent('download'); await p.click('#csv'); const cs = fs.readFileSync(await (await csvd).path(), 'utf8'); ck('CSV downloads with the record and no licence key', /PESA-UIUI-0001/.test(cs) && !/PESA1\./.test(cs));
+  // the simple way: no email set up at all
+  deps.mail = null; const sent = mails.length;
+  await handle({ method:'POST', action:'request', query:{}, headers:{}, body:{ ref:'PESA-NMAA-0002', shop:'No Mail Shop', email:'', plan:'pro', period:'monthly', app:'pesa' } }, deps);
+  await p.reload(); await p.waitForSelector('.req.awaiting_payment'); await p.click('.req.awaiting_payment button.gold'); await p.waitForSelector('.req.ready_to_send');
+  const st = () => handle({ method:'GET', action:'status', query:{ ref:'PESA-NMAA-0002' }, headers:{} }, deps);
+  ck('without email: Confirm payment works, and the shop gets nothing yet', (await st()).body.status === 'pending' && /Now tap Send to customer/.test(await p.innerText('#reqMsg')));
+  await p.click('.req.ready_to_send button:has-text("Send to customer")'); await p.waitForFunction(() => /switches on by itself/.test(document.getElementById('reqMsg').innerText));
+  const got = (await st()).body; ck('then Send to customer: the app can collect its licence, no email address needed, no email sent', got.status === 'issued' && /^PESA1\./.test(got.key) && got.plan === 'pro' && mails.length === sent, got);
   await p.click('#logout'); ck('signing out hides everything', !(await p.isVisible('#app')) && await p.isVisible('#login'));
   ck('no page errors', errs.length === 0, errs);
   await b.close(); console.log(fail ? 'FAILED ' + fail : 'ALL OK'); process.exit(fail ? 1 : 0);

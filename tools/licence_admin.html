@@ -60,8 +60,11 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
 (function(){
   'use strict';
   var $ = function(id){ return document.getElementById(id); };
-  var cfg = { url:'', anon:'' }, token = '', data = [], tab = 'awaiting_payment', keyInfo = null;
+  // The server of Mula Pride Technologies. This key is the public one and is meant to be seen: every admin action needs the owner's sign in.
+  var HOME = { url:'https://trinqddnhirohnqotbax.supabase.co', anon:'sb_publishable_z5lV6ghhcgso7OiQAo0w8g_lPsYzbvA' };
+  var cfg = { url:'', anon:'' }, token = '', data = [], tab = 'awaiting_payment', keyInfo = null, hasMail = false;
   try{ cfg = JSON.parse(localStorage.getItem('licadmin_cfg') || '{}') || cfg; }catch(e){}
+  if(!cfg.url || !cfg.anon) cfg = HOME;
   try{ token = sessionStorage.getItem('licadmin_tok') || ''; }catch(e){}   // the sign in lasts only while this tab is open
 
   function el(tag, attrs, kids){ var n = document.createElement(tag); Object.keys(attrs || {}).forEach(function(k){ if(k === 'text') n.textContent = attrs[k]; else if(k === 'cls') n.className = attrs[k]; else n.setAttribute(k, attrs[k]); }); (kids || []).forEach(function(c){ n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return n; }
@@ -82,7 +85,7 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
   function show(){
     var ready = !!(cfg.url && cfg.anon);
     $('setup').hidden = ready; $('login').hidden = !ready || !!token; $('app').hidden = !token; $('logout').hidden = !token;
-    if(token){ loadKeys(); loadReqs(); }
+    if(token){ call('me').then(function(m){ hasMail = !!m.mail; $('who').textContent = m.email; drawReqs(); }).catch(function(){}); loadKeys(); loadReqs(); }
   }
   function signOut(){ token = ''; try{ sessionStorage.removeItem('licadmin_tok'); }catch(e){} $('who').textContent = ''; show(); }
   $('logout').onclick = signOut;
@@ -108,14 +111,14 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
   function drawKeys(){
     var box = $('keyBox'), acts = $('keyActs'); box.textContent = ''; acts.textContent = '';
     if(!keyInfo.exists){
-      box.appendChild(el('p', { cls:'hint', text:'No signing keys yet. One key pair serves both Pesa and RoyalStay. The private key is made on the server and kept in Supabase Vault. You will never see it.' }));
+      box.appendChild(el('p', { cls:'hint', text:'Do this once. The server makes your secret stamp and keeps it locked away. You never have to copy it.' }));
       acts.appendChild(el('button', { id:'kMake', text:'Set up signing keys' }));
       $('kMake').onclick = function(){ makeKeys(''); };
       return;
     }
     var kv = el('div', { cls:'kv' }, [ el('b', { text:'Made' }), el('span', { text:keyInfo.created_at }), el('b', { text:'Fingerprint' }), el('span', { cls:'mono', text:keyInfo.fingerprint }), el('b', { text:'Public key' }), el('code', { id:'pubTxt', text:JSON.stringify(keyInfo.public_key) }) ]);
     box.appendChild(kv);
-    box.appendChild(el('p', { cls:'hint', text:'The public key goes into LIC_PUBLIC_KEY in app.js and royalstay/app.js (tools/apply_public_key.js does it). It is safe to share.' }));
+    box.appendChild(el('p', { cls:'hint', text:'Your stamp is ready. Download the encrypted backup once and keep it safe. You do not need the rest for daily work.' }));
     acts.appendChild(el('button', { cls:'ghost', id:'kCopy', text:'Copy public key' }));
     acts.appendChild(el('button', { cls:'ghost', id:'kBackup', text:'Download encrypted backup' }));
     acts.appendChild(el('button', { cls:'bad', id:'kReplace', text:'Replace keys…' }));
@@ -134,7 +137,7 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
   function makeKeys(confirmText){
     msg('keyMsg', 'Making keys…', 'warn');
     call('keys_create', { confirm:confirmText }).then(function(r){
-      msg('keyMsg', (r.replaced ? 'Keys replaced. ' : 'Keys made. ') + (r.emailed ? 'The public key and fingerprint were emailed to you.' : 'The email could not be sent (' + (r.mailError || 'email not set up') + '). Copy the public key from this page.'), r.emailed ? 'good' : 'warn'); loadKeys();
+      msg('keyMsg', (r.replaced ? 'Keys replaced. ' : 'Keys made. ') + (r.emailed ? 'The public key and fingerprint were emailed to you.' : r.mailError ? 'The email could not be sent (' + r.mailError + ').' : 'Now tap Download encrypted backup.'), r.mailError ? 'warn' : 'good'); loadKeys();
     }).catch(function(e){ msg('keyMsg', e.message, 'bad'); });
   }
 
@@ -174,10 +177,10 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
       var go = el('button', { cls:'gold', text:'Confirm payment' });
       go.onclick = function(){
         var amt = f.querySelector('.iAmt').value; if(amt === '' || isNaN(Number(amt))){ msg2(out, 'Type the amount that arrived in the bank.', 'bad'); return; }
-        if(!confirm('Confirm ONLY if the money is already in the bank.\n\n' + (r.shop || r.ref) + ': ' + money(amt) + '\n\nThis makes the key and emails YOU a preview. The customer gets nothing yet.')) return;
+        if(!confirm('Confirm ONLY if the money is already in the bank.\n\n' + (r.shop || r.ref) + ': ' + money(amt) + '\n\nThis makes the licence' + (hasMail ? ' and emails YOU a preview' : '') + '. The customer gets nothing yet.')) return;
         go.disabled = true; msg2(out, 'Working…', 'warn');
         call('confirm', { id:r.id, amount:Number(amt), paidDate:f.querySelector('.iDate').value, method:f.querySelector('.iMeth').value, bankRef:f.querySelector('.iBank').value })
-          .then(function(){ msg('reqMsg', 'Payment confirmed for ' + (r.shop || r.ref) + '. A preview was emailed to you. Check it, then open Ready to send and tap Send to customer.'); tab = 'ready_to_send'; loadReqs(); })
+          .then(function(j){ msg('reqMsg', 'Payment confirmed for ' + (r.shop || r.ref) + '. ' + (j.previewed ? 'A preview was emailed to you. Check it, then tap' : 'Now tap') + ' Send to customer.'); tab = 'ready_to_send'; loadReqs(); })
           .catch(function(e){ go.disabled = false; msg2(out, e.message, 'bad'); });
       };
       acts.appendChild(go);
@@ -187,10 +190,10 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
       var send = el('button', { text:'Send to customer' });
       send.onclick = function(){
         var to = em.querySelector('.iMail').value.trim();
-        if(!confirm('Send the licence key and both PDFs to ' + (to || 'the customer') + ' now?\n\nYou get a copy. This cannot be undone.')) return;
+        if(!confirm((hasMail ? 'Send the licence key and both PDFs to ' + (to || 'the customer') + ' now?\n\nYou get a copy.' : 'Switch on the licence for ' + (r.shop || r.ref) + ' now?\n\nTheir Pesa unlocks by itself when it is online. No email is sent.') + ' This cannot be undone.')) return;
         send.disabled = true; msg2(out, 'Sending…', 'warn');
         call('send', { id:r.id, confirm:true, email:to })
-          .then(function(j){ msg('reqMsg', 'Sent to ' + (to || 'the customer') + ' and marked issued.' + (j.copyError ? ' ' + j.copyError : ' A copy was emailed to you.')); tab = 'issued'; loadReqs(); })
+          .then(function(j){ if(j.emailed === false) msg('reqMsg', 'Done. ' + (r.shop || r.ref) + ' is marked issued, and their Pesa switches on by itself when it is online. No email was sent.'); else msg('reqMsg', 'Sent to ' + (to || 'the customer') + ' and marked issued.' + (j.copyError ? ' ' + j.copyError : ' A copy was emailed to you.')); tab = 'issued'; loadReqs(); })
           .catch(function(e){ send.disabled = false; msg2(out, e.message, 'bad'); });
       };
       acts.appendChild(send);

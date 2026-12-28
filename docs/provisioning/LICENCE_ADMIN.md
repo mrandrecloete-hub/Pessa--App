@@ -3,6 +3,14 @@
 One Supabase project and one signing key pair serve both Pesa and RoyalStay Hospitality. Everything here is yours to set up once.
 The private key is made on the server and kept in Supabase Vault. It is never emailed, shown, returned by a function, logged, or put in the repo or a browser.
 
+## The simple way (no email account needed)
+
+The function `docs/provisioning/licence-function-small.ts` works without Resend, a domain or PDFs. Only one secret is needed: `ADMIN_EMAIL`.
+The owner opens `tools/licence_admin.html` (the server address is filled in already), signs in, taps **Set up signing keys** once and downloads the
+encrypted backup. A shop taps **I have paid**, the owner checks the bank, taps **Confirm payment** and **Send to customer**, and the shop's app collects
+its licence by itself. No emails are sent, so the owner opens the admin page to see new requests. The emails and PDFs below can be added later by
+deploying the full function and its secrets. Build both files with `python3 tools/build_licence_function.py <path to esbuild>`.
+
 ## What you set up in Supabase (in this order)
 
 1. **Project.** Create (or use) your own Supabase project, separate from any shop's sync project.

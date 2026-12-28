@@ -18,7 +18,8 @@
    db   = { byRef(ref), byId(id), insert(row), update(id, patch), claim(id, fromStatuses, patch) -> row or null, all(),
             keyCurrent() -> row or null, keyInsert(row), keyRetire(id) }
    vault = { put(name, secret), get(name), del(name) }
-   mail = async ({ to, subject, text, attachments:[{ filename, base64 }] }) or null */
+   mail = async ({ to, subject, text, attachments:[{ filename, base64 }] }) or null. Without mail everything still works: no preview and no
+          email to the customer, and the shop's app collects its licence by itself after Send to customer. */
 import { PLANS_BY_APP, REF_RE, appForPlan, computeExp, signLicence, priceFor, generateKeyPair, fingerprint, encryptBackup } from './sign.mjs';
 
 const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/;
@@ -85,7 +86,7 @@ export async function handle(req, deps){
   try{ who = token ? await deps.verifyAdmin(token) : ''; }catch(e){ who = ''; }
   if(!who || !deps.adminEmail || String(who).toLowerCase() !== String(deps.adminEmail).toLowerCase()) return res(401, { error:'not_allowed' });
 
-  if(action === 'me') return res(200, { ok:true, email:who });
+  if(action === 'me') return res(200, { ok:true, email:who, mail:!!deps.mail });
 
   if(action === 'keys_status'){
     const k = await deps.db.keyCurrent();
@@ -150,7 +151,6 @@ export async function handle(req, deps){
     if(!row){ const cur = await deps.db.byId(id); return res(cur ? 409 : 404, { error:cur ? 'wrong_status' : 'not_found', message:cur ? 'This request is ' + cur.status.replace(/_/g, ' ') + ', so payment cannot be confirmed now.' : '' }); }
     const undo = () => deps.db.update(id, { status:'awaiting_payment' });
     try{
-      if(!deps.mail || !deps.adminEmail){ await undo(); return res(500, { error:'email_not_set_up', message:'Email is not set up (RESEND_API_KEY, MAIL_FROM, ADMIN_EMAIL), so there is no way to send you the preview.' }); }
       const keyRow = await deps.db.keyCurrent(); if(!keyRow){ await undo(); return res(409, { error:'no_keys', message:'Set up the signing keys first.' }); }
       const priv = JSON.parse(await deps.vault.get(keyRow.vault_name));
       const rows = await deps.db.byRef(row.ref), prev = latestIssued(rows.filter(r => r.app === row.app));
@@ -160,13 +160,12 @@ export async function handle(req, deps){
       const paid = paidDate || t.from, method = clip(b.method, 40) || 'EFT / bank transfer', bankRef = clip(b.bankRef, 60);
       const seq = rows.filter(r => r.status === 'issued').length + 1;
       const patch = { key, exp:t.exp, from_date:t.from, paid_amount:amount, paid_date:paid, method, bank_ref:bankRef, seq, confirmed_at:now() };
-      const d = docData(Object.assign({}, row, patch));
-      const docs = deps.makeDocs();
+      if(deps.mail){ const d = docData(Object.assign({}, row, patch)), docs = deps.makeDocs();
       await deps.mail({ to:deps.adminEmail, subject:'PREVIEW, not sent to the customer: ' + (row.shop || row.ref) + ' ' + PLANS_BY_APP[row.app][row.plan].name,
         text:'This is a PREVIEW for you only. The customer has NOT been sent anything.\n\nBusiness: ' + (row.shop || '') + '\nCustomer email: ' + (row.email || '(none, add it before sending)') + '\nPlan: ' + PLANS_BY_APP[row.app][row.plan].name + ' (' + row.period + ')\nAmount confirmed: ' + MONEY(amount) + '\nValid ' + t.from + ' to ' + t.exp + '\n\nThe two PDFs are attached exactly as the customer will get them. If they look right, open the admin page and tap Send to customer:\n' + (deps.adminUrl || '') ,
-        attachments:attachmentsFor(docs, d) });
+        attachments:attachmentsFor(docs, d) }); }
       await deps.db.update(id, Object.assign(patch, { status:'ready_to_send' }));
-      return res(200, { ok:true, status:'ready_to_send', exp:t.exp, from:t.from, previewed:true });
+      return res(200, { ok:true, status:'ready_to_send', exp:t.exp, from:t.from, previewed:!!deps.mail });
     }catch(e){
       try{ await undo(); }catch(e2){}
       console.error('confirm failed', String(e && e.message || e).slice(0, 160));
@@ -184,8 +183,8 @@ export async function handle(req, deps){
     const undo = () => deps.db.update(id, { status:'ready_to_send' });
     try{
       const to = email || clip(row.email, 120);
+      if(!deps.mail){ const at = now(); await deps.db.update(id, { status:'issued', issued_at:at, email:to }); return res(200, { ok:true, status:'issued', issued_at:at, emailed:false }); }
       if(!to || !EMAIL_RE.test(to)){ await undo(); return res(400, { error:'no_customer_email', message:'This customer has no email address. Type one in the box and tap Send again.' }); }
-      if(!deps.mail){ await undo(); return res(500, { error:'email_not_set_up' }); }
       const full = Object.assign({}, row, { email:to }), d = docData(full), docs = deps.makeDocs(), product = productOf(row.app), plan = PLANS_BY_APP[row.app][row.plan];
       const files = attachmentsFor(docs, d);
       const text = 'Hello ' + (row.shop || '') + ',\n\nThank you for your payment of ' + MONEY(row.paid_amount) + '. Your ' + plan.name + ' licence is active until ' + row.exp + '.\n\nYour licence key:\n' + row.key + '\n\nTo switch it on: open ' + product + ' and sign in as the owner, tap the menu, then Settings, then Licence and subscription, paste the key into the Licence key box and tap Activate key. ' + product + ' also switches it on by itself when you open the app with an internet connection.\n\nAttached you will find two documents:\n1. Proof of payment\n2. Licence certificate, which carries your licence key and the same steps\n\nThis key only works for the business with Licence reference ' + row.ref + '. Please keep it private.\n\nIf you need help, message us on WhatsApp ' + (deps.seller && deps.seller.whatsapp) + '.\n\nKind regards,\n' + (deps.seller && deps.seller.name);
@@ -194,7 +193,7 @@ export async function handle(req, deps){
       await deps.db.update(id, { status:'issued', issued_at:issuedAt, email:to });
       let copyError = '';
       if(deps.adminEmail){ try{ await deps.mail({ to:deps.adminEmail, subject:'COPY, sent to ' + to + ': ' + (row.shop || row.ref), text:'This is your copy. The licence below was sent to ' + to + ' on ' + issuedAt + '.\n\n' + text, attachments:files }); }catch(e){ copyError = 'The customer was sent the licence, but your copy could not be emailed.'; } }
-      return res(200, { ok:true, status:'issued', issued_at:issuedAt, copyError });
+      return res(200, { ok:true, status:'issued', issued_at:issuedAt, emailed:true, copyError });
     }catch(e){
       try{ await undo(); }catch(e2){}
       console.error('send failed', String(e && e.message || e).slice(0, 160));
