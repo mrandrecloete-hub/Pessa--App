@@ -1,0 +1,18 @@
+{
+  "name": "Jungle Escape",
+  "short_name": "Jungle Escape",
+  "description": "A 3D jungle runner: escape the beast, jump logs and snakes, and grab coins, skateboards, jetpacks and extra lives. A game by Mula Pride Technologies.",
+  "id": "/mula/games/jungle-escape/",
+  "start_url": "/mula/games/jungle-escape/",
+  "scope": "/mula/games/jungle-escape/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0b1d10",
+  "theme_color": "#0b1d10",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
