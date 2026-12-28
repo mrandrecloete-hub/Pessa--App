@@ -382,6 +382,7 @@ function pwrNewLayby(){
       items:State.cart.map(function(i){ var o = { productId:i.productId, name:i.name, qty:i.qty, unitPrice:i.unitPrice, cost:i.cost || 0, unit:i.unit || '', taxCategory:(pwrProd(i.productId) || i).taxCategory || 'STANDARD' }; ['promo', 'discount', 'discountBy', 'byWeight', 'serials', 'noSerial'].forEach(function(k){ if(i[k]) o[k] = i[k]; }); return o; }) };
     var id = pwrPut('laybys', null, doc), l = Object.assign({ id:id }, doc);
     pwrLaybyPay(l, dep, how); pwrLog('layby', id, 'Lay by ' + doc.no + ' for ' + name + ', ' + fmtMoney(total));
+    cartWatchPaid();
     State.cart = []; closeModal(); renderCartBar(); toast(tr('Lay by started') + ' ' + doc.no); pwrLaybySheet(id);
   });
 }

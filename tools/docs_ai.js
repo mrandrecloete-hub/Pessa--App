@@ -848,6 +848,9 @@ function docEndDayRequest(raw){
 /* ---- Blaze: cash up the till, birthdays and loyalty, and the profit and loss in plain words ---- */
 function dtTill(){ try{ return State.till && State.till.current; }catch(e){ return null; } }
 function dtExpected(session, payout){ var t = tillTotals(session.id); var now = (State.tillSessions || []).find(function(x){ return x.id === session.id; }) || session; return mRound2(tillExpected(now, t) - (payout || 0)); }
+function docTillFill(sess, counted, payout){
+  setTimeout(function(){ closeModal(); setTimeout(function(){ openCloseTillSheet(sess); setTimeout(function(){ try{ [['tcPayout', payout], ['tcCounted', counted]].forEach(function(x){ var e = document.getElementById(x[0]); if(e && x[1]){ e.value = x[1]; e.dispatchEvent(new Event('input', { bubbles:true })); } }); }catch(e){} }, 400); }, 250); }, 300);
+}
 function docTillRequest(raw){
   var t = String(raw || '').trim().replace(/[?!.]+$/, ''), q = t.toLowerCase(), m;
   var asks = /^(?:please\s+)?(?:close|cash up|count|close up|do)(?: (?:my|the|our))?(?: (?:till|drawer|register|cash up|cash-up|cashup))?$|^(?:cash[- ]?up|closing the till|close the till|how much (?:cash )?should (?:be )?(?:is )?in (?:the |my )?(?:till|drawer))$/.test(q);
@@ -856,7 +859,9 @@ function docTillRequest(raw){
   var sess = dtTill(); if(!sess) return { text:'No till is open, so there is nothing to cash up. Open one on the Till page first.' };
   var payout = cnt && cnt[2] ? parseFloat(String(cnt[2]).replace(',', '.')) : 0, exp = dtExpected(sess, payout), tt = tillTotals(sess.id);
   var base = ['Opening float ' + dgMoney(sess.openingFloat || 0) + ', cash sales ' + dgMoney(tt.totals.cash) + ', card ' + dgMoney(tt.totals.card) + (tt.cashBack ? ', cash back ' + dgMoney(tt.cashBack) : '') + '.'];
+  if(!cnt && tillBlind(sess)) return { text:'Count the cash in the drawer first, then type it on the close screen. Pesa shows what should be there after your count.', confirmLabel:'Open the close screen', confirm:function(){ docTillFill(sess); return 'Opening the close screen. Count, type the cash and confirm there.'; } };
   if(!cnt) return { text:'The drawer should hold ' + dgMoney(exp) + ' if nothing was paid out. Count the cash and tell me: counted 1250 in the drawer.', lines:base, confirmLabel:'Open the close screen', confirm:function(){ setTimeout(function(){ closeModal(); setTimeout(function(){ openCloseTillSheet(sess); }, 250); }, 300); return 'Opening the close screen. Count, type the cash and confirm there.'; } };
+  if(tillBlind(sess)) return { text:'You counted ' + dgMoney(parseFloat(String(cnt[1]).replace(',', '.'))) + '. I will put it on the close screen. Pesa shows the difference there after you tap I have counted.', confirmLabel:'Open the close screen', confirm:function(){ docTillFill(sess, parseFloat(String(cnt[1]).replace(',', '.')), payout); return 'Opening the close screen with your count filled in. Check it and tap I have counted yourself.'; } };
   var counted = parseFloat(String(cnt[1]).replace(',', '.')), v = mRound2(counted - exp), lim = 0; try{ lim = tillVarianceLimit(); }catch(e){}
   var word = Math.abs(v) < 0.01 ? 'It balances.' : v < 0 ? 'The cash is short by ' + dgMoney(Math.abs(v)) + '.' : 'The cash is over by ' + dgMoney(v) + '.';
   return { text:'Expected ' + dgMoney(exp) + ', counted ' + dgMoney(counted) + '. ' + word + (Math.abs(v) >= lim && lim > 0 ? ' A difference this size needs a reason on the close screen. A difference is a warning to look into, not a finding about anyone.' : ''), lines:base, confirmLabel:'Open the close screen', confirm:function(){

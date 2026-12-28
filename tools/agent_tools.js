@@ -81,7 +81,7 @@ function atDouble(){
 function atTill(){ var L = smLoss(smDay(-29), smDay(1)); return atHot(atSay(tr('Cash and stock gaps in the last 30 days') + ':', smLossLines(L)), L.flags.length); }
 function atDrawer(){
   var l = (State.tillSessions || []).filter(function(t){ return t.status === 'open'; }); if(!l.length) return atSay(tr('No till is open right now.'), [], [['Open the till', 'open the till']]);
-  return atSay(tr('This much cash should be in the drawer now') + ':', l.map(function(t){ return smWho(t.cashierName) + ': ' + smM(tillExpected(t, tillTotals(t.id))); }));
+  return atSay(tr('This much cash should be in the drawer now') + ':', l.map(function(t){ return smWho(t.cashierName) + ': ' + (tillBlind(t) ? tr('Count first') : smM(tillExpected(t, tillTotals(t.id)))); }));
 }
 function atLost(){
   var l = (State.wastage || []).filter(function(w){ return smIn(w.createdAt, smDay(-29), smDay(1)); }), v = function(w){ return (Number(w.qty) || 0) * (Number(w.unitCost) || 0); }; if(!l.length) return atSay(tr('No wastage was recorded in the last 30 days.'));
