@@ -1,5 +1,4 @@
 # Folder addresses for Cloudflare hosting (see wrangler.jsonc). A new folder with its own index.html needs two lines here.
-/ /index.html 200
 /hospitality /hospitality/ 301
 /hospitality/ /hospitality/index.html 200
 /mula/books /mula/books/ 301

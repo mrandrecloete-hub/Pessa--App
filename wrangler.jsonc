@@ -2,6 +2,14 @@
 // "html_handling": "none" serves every address exactly as written; the folder addresses are listed in _redirects. What is not published is in .assetsignore.
 {
   "name": "pesanamibia",
+  "main": "src/cloudflare-host.mjs",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./", "html_handling": "none", "not_found_handling": "none" }
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "pesanamibia.com", "custom_domain": true },
+    { "pattern": "www.pesanamibia.com", "custom_domain": true },
+    { "pattern": "app.pesanamibia.com", "custom_domain": true }
+  ],
+  "assets": { "directory": "./", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/"] }
 }
