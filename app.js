@@ -23225,7 +23225,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.611';
+var APP_VERSION = '2026.10.612';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23568,6 +23568,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.612', items:[
+    'When you turn on log in from other devices, Pesa emails you your recovery key to keep. Untick the box if you do not want that'
+  ] },
   { v:'2026.10.611', items:[
     'Forgot your password? Pesa emails you a link, then you type your recovery key and choose a new password',
     'Save your recovery key as a PDF, or have it emailed to you once if you choose'
@@ -46504,6 +46507,7 @@ async function openAccountOwnerSheet(replace){
     '<div class="actions"><button class="btn btn-ghost btn-block" id="alSend" type="button">' + tr('Email me a code') + '</button></div>' +
     '<div class="field"><label for="alCode">' + tr('Code from the email') + '</label><input id="alCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>' +
     '<div class="field"><label for="alPass">' + tr('Your Pesa password') + '</label><input id="alPass" type="password" autocomplete="current-password"></div>' +
+    '<label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 6px;font-size:13.5px;"><input type="checkbox" id="alMailKey" checked style="width:auto;margin-top:3px;"><span>' + tr('Email me my recovery key to keep. Anyone who gets into this email could use it.') + '</span></label>' +
     '<div id="alMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="alOnGo" type="button">' + tr('Turn on') + '</button></div>';
   var ov = openSheet(html), q = function(s){ return ov.querySelector(s); };
   if(q('#alSend')){
@@ -46519,7 +46523,14 @@ async function openAccountOwnerSheet(replace){
       if(!(await pwCheck(pass, me.passHash))){ btn.disabled = false; return acctBox(ov, false, tr('Incorrect password.')); }
       if(pwProblem(pass)){ btn.disabled = false; return acctBox(ov, false, pwProblem(pass) + ' ' + tr('Change your password in your profile first.')); }
       acctBox(ov, true, tr('Copying your shop. Keep this page open.'));
-      try{ await acctTurnOn(me, em, code, pass, useOther); closeModal(); openAccountOwnerSheet(); toast(tr('Log in from other devices is on. Write down your recovery key.')); }
+      var wantKey = q('#alMailKey').checked;
+      try{
+        await acctTurnOn(me, em, code, pass, useOther);
+        var mailed = false;   // the log in is on either way; a failed email only means the owner saves the key by hand
+        if(wantKey) try{ await acctCall('keymail', { email:em, key:Sync.cfg().code, proof:await acctProof(Sync.cfg().code) }); mailed = true; }catch(x){}
+        closeModal(); openAccountOwnerSheet();
+        toast(tr(mailed ? 'Log in from other devices is on. Your recovery key was emailed to you.' : wantKey ? 'Log in is on, but the key email was not sent. Save your recovery key now.' : 'Log in from other devices is on. Write down your recovery key.'));
+      }
       catch(e){
         btn.disabled = false;
         if(e.code === 'in_use'){ useOther = true; return acctBox(ov, false, tr('This email already opens another shop. Press Turn on again to use it for this shop instead.')); }

@@ -27,6 +27,7 @@ const { chromium } = require('playwright'); const boot = require('./biz_boot.js'
   await a.fill('#alPass', 'ownerpass99'); await a.click('#alOnGo');
   await a.waitForSelector('[data-alset], #alAgain', { timeout:60000, state:'attached' });
   ok(acct.rows.has('own@shop.com|'), 'log in is on');
+  await a.waitForTimeout(800); ok(acct.sent.length === 2 && acct.sent[1].to === 'own@shop.com' && /recovery key/i.test(acct.sent[1].subject), 'the recovery key is emailed when it is turned on');
   const stored = JSON.stringify([...cloud.store.values()]); ok(cloud.store.size > 5 && !stored.includes('Maize Meal') && !stored.includes('Mula Test Shop'), 'the shop is copied online, locked', cloud.store.size);
   const rec = await a.evaluate(() => document.querySelector('.sheet').textContent); ok(/[A-Z0-9]{4}(-[A-Z0-9]{4}){4}/.test(rec), 'the recovery key is shown');
   // an employee gets a log in from the owner
