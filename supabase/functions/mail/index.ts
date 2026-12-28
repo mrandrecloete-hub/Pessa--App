@@ -36,7 +36,7 @@ Deno.serve(async (request) => {
     let body = {}; if(request.method === 'POST'){ if(Number(headers['content-length'] || 0) > 4300000) return new Response('{"error":"pdf_too_big"}', { status:413, headers:CORS }); try{ body = await request.json(); }catch(e){ body = {}; } }
     const ip = (headers['x-forwarded-for'] || '').split(',')[0].trim();
     out = await handleMail({ method:request.method, action:u.searchParams.get('a') || '', headers, body }, { ready:!!(KEY && /^[^\s<>"]+@[^\s<>"]+$/.test(FROM)), db, mail, sha256, pepper:SRK, ipHash:ip ? await sha256('pesa-mail-ip:' + SRK + ip) : '', now:() => Date.now(),
-      code:() => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), token:() => hex(crypto.getRandomValues(new Uint8Array(32))), support:Deno.env.get('MAIL_REPLY_TO') || 'ecrypted5@gmail.com' });
+      code:() => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), token:() => hex(crypto.getRandomValues(new Uint8Array(32))), support:Deno.env.get('MAIL_REPLY_TO') || 'mulapride@pesanamibia.com' });
   }catch(e){ out = { status:500, body:{ error:'server_error' } }; console.error('server error', String(e && e.message || e).slice(0, 80)); }
   return new Response(JSON.stringify(out.body), { status:out.status, headers:Object.assign({ 'content-type':'application/json', 'cache-control':'no-store' }, CORS) });
 });

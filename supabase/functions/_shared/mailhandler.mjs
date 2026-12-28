@@ -60,8 +60,10 @@ export async function handleMail(req, deps){
   const t = await db.take(await whoOf(shop.email), deps.ipHash || '', 'send', LIMITS.sendsPerShop, LIMITS.sendsPerIp, LIMITS.daySends, LIMITS.monthAll); if(t !== 'ok') return err(429, t);
   const name = fromName(b.shop || shop.shop);
   try{
-    await deps.mail({ name:name + ' via Pesa', to, replyTo:shop.email, subject, attachments:b.pdf ? [{ filename:safeName(b.filename), base64:b.pdf }] : [],
-      text:body.text.trim() + '\n\n--\nSent by ' + name + ' (' + shop.email + ') with Pesa. Your reply goes to them.\nNot expecting this email? Tell us: ' + deps.support });
+    // Mail to the shop's own address comes from Pesa to the shop (owner, 2026-12-28); mail to anyone else carries the shop's name
+    const own = to === shop.email;
+    await deps.mail({ name:own ? 'Pesa' : name + ' via Pesa', to, replyTo:shop.email, subject, attachments:b.pdf ? [{ filename:safeName(b.filename), base64:b.pdf }] : [],
+      text:body.text.trim() + '\n\n--\n' + (own ? 'Sent by Pesa to ' + name + ' (' + shop.email + ').' : 'Sent by ' + name + ' (' + shop.email + ') with Pesa. Your reply goes to them.') + '\nNot expecting this email? Tell us: ' + deps.support });
   }catch(e){ return err(502, 'mail_failed'); }
   return out(200, { ok:true, attached:!!b.pdf, linksRemoved:body.removed });
 }
