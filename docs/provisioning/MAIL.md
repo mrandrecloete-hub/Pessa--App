@@ -1,0 +1,14 @@
+# Pesa email: documents from the pesanamibia.com address
+
+One setup by the seller, for all shops. Shops need no EmailJS account: they confirm their own email address with a code in Settings, Notifications and email, Pesa email.
+The option stays hidden in Pesa until both secrets below are saved.
+
+1. Resend: open a free account and add the domain `pesanamibia.com`. Let Resend add its records to Cloudflare, or add them by hand. Wait for **Verified**. These records do not touch Cloudflare Email Routing (receiving).
+2. Resend, API keys: create a key with **Sending access** for `pesanamibia.com` only.
+3. Supabase, the licence project: run `09_pesa_mail.sql` (done 2026-12-28) and deploy `supabase/functions/mail` without JWT checking (done 2026-12-28).
+4. Supabase, Edge Functions, Secrets: add `RESEND_API_KEY` (the key) and `MAIL_SHOP_FROM` (`invoices@pesanamibia.com`). Type the key only there, never in Pesa, a chat or a file.
+5. For licence emails from the admin page also add `MAIL_FROM` (`Pesa <licence@pesanamibia.com>`).
+
+Safety: one receiver per email, PDF only, web links removed except to pesanamibia.com, 20 emails a day per shop, 80 a day and 2,900 a month for all shops (Resend's free plan allows 100 and 3,000). No customer address or message is stored in our tables.
+Stop a shop: in the table `pesa_mail_shops` set `blocked` to true. More emails: move to a paid Resend plan and raise `LIMITS` in `_shared/mailhandler.mjs`.
+Tests: `node tests/mail_srv_t.mjs` and `tests/specs/pesamail_t.js`.

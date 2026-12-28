@@ -6854,7 +6854,7 @@ function openTempResult(u, secret, r){
   var why = { not_configured:'Email sending is not set up on this device. Set it up in Settings under Email alerts.', daily_limit:'This device has reached its limit of emails for today.', network:'There is no internet connection.', failed:'The email service did not accept the message.' };
   var html = '<div class="sheet-head"><h2>' + tr(r.ok ? 'Login sent' : 'Login not sent') + '</h2></div>' +
     '<div class="banner" style="display:block;">' + (r.ok ? esc(tr('The username and temporary login were sent to') + ' ' + u.email + '. ' + tr('Ask them to check their spam folder too.'))
-      : esc(tr(why[r.reason] || why.failed) + ' ' + tr('The account is saved. Try again, or give the details to the employee yourself.'))) + '</div>' +
+      : esc(tr(why[r.reason] || (pmCfg() || r.reason === 'bad_token' ? pmWhy(r.reason) : why.failed)) + ' ' + tr('The account is saved. Try again, or give the details to the employee yourself.'))) + '</div>' +
     '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Username') + '</span><span class="v" id="tlUser">' + esc(u.username) + '</span></div></div>' +
     (r.ok ? '' : '<div class="actions"><button class="btn btn-primary btn-block" id="tlRetry" type="button">' + tr('Try sending again') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="tlCopy" type="button">' + tr('Copy message') + '</button></div>') +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="tlDone" type="button">' + tr('Done') + '</button></div>';
@@ -12882,7 +12882,7 @@ function openSendSheet(ctx){
       (ctx.emailOnly ? '' : '<button class="btn btn-ghost" type="button" data-channel="whatsapp">'+(waReady() ? tr('WhatsApp app') : tr('WhatsApp'))+'</button>') +
       ((ctx.emailOnly || ctx.waOnly) ? '' : '<button class="btn btn-ghost" type="button" data-channel="sms">'+tr('SMS')+'</button>') +
     '</div>' +
-    '<div class="banner" style="margin-top:12px;">'+(emailSendCfg() ? tr('Send now emails straight from Pesa. The PDF is attached only if your EmailJS plan allows attachments (turn that on under Notifications in Settings); otherwise the details are sent without it. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : tr('This opens your own email, WhatsApp or SMS app with everything filled in. Check it, then tap Send there. Pesa does not send messages by itself.'))+'</div>' +
+    '<div class="banner" style="margin-top:12px;">'+(pmCfg() ? tr('Send now emails the document straight from Pesa with the PDF attached. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : emailSendCfg() ? tr('Send now emails straight from Pesa. The PDF is attached only if your EmailJS plan allows attachments (turn that on under Notifications in Settings); otherwise the details are sent without it. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : tr('This opens your own email, WhatsApp or SMS app with everything filled in. Check it, then tap Send there. Pesa does not send messages by itself.'))+'</div>' +
     '<div id="sdResult"></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" type="button" id="sdDone">'+tr('Done')+'</button></div>' +
   '</div>';
@@ -13045,7 +13045,7 @@ function openSendSheet(ctx){
     var list = emailIn.value.split(/[;,]/).map(function(a){ return a.trim(); }).filter(Boolean);
     if(!list.length || !list.every(looksLikeEmail)){ toast(tr('Enter a valid email address')); emailIn.focus(); return; }
     if(list.length > 5){ toast(tr('Send to 5 addresses or fewer at a time')); return; }
-    var name = recipientName(), okN = 0, why = '', pdfWhy = '', attachedAll = true, file = null;
+    var name = recipientName(), okN = 0, why = '', pdfWhy = '', attachedAll = true, linksOut = 0, file = null;
     btn.disabled = true; showResult(tr('Sending…'), null, null); toast(tr('Sending…'));
     var needFile = !!ctx.buildFile && (emailAttachOn() || pdfLinkReady());
     if(needFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
@@ -13058,11 +13058,12 @@ function openSendSheet(ctx){
     var plain = ctx.emailBody(name, false) + linkText, body = attachPdf ? ctx.emailBody(name, true) + linkText : plain;
     for(var i = 0; i < list.length; i++){
       var res = await emailSendNow(list[i], ctx.subject, body, attachPdf ? { file:file } : null, plain);
-      if(res.ok){ okN++; if(attachPdf && !res.attached){ attachedAll = false; pdfWhy = res.pdfWhy; } } else why = res.reason;
+      if(res.ok){ okN++; linksOut += res.links || 0; if(attachPdf && !res.attached){ attachedAll = false; pdfWhy = res.pdfWhy; } } else why = res.reason;
     }
     btn.disabled = false;
     if(okN){ logSend('email', 'sent from Pesa through the email service to ' + okN + ' address(es)' + (attachPdf && attachedAll ? ' with the PDF' : (linkText ? ' with a PDF link' : ''))); }
     var pdfNote = !ctx.buildFile ? '' : needFile && !file ? tr('The PDF could not be made, so the details went without it.') : emailPdfNote({ attached:attachPdf && attachedAll, wanted:attachPdf, why:pdfWhy, size:file ? file.size : 0, link:!!linkText, linkWhy:linkWhy });
+    if(linksOut) pdfNote += ' ' + tr('Web links in the message were left out for safety.');
     toast(okN === list.length ? tr('Email sent to') + ' ' + list.join(', ') : tr('The email could not be sent'));
     if(okN === list.length){
       showResult(tr('Sent to')+' '+list.join(', ')+'.' + (pdfNote ? ' ' + pdfNote : ''), null, null);
@@ -13070,7 +13071,7 @@ function openSendSheet(ctx){
         var again = document.createElement('button'); again.type = 'button'; again.id = 'sdPdfAgain'; again.className = 'btn btn-primary'; again.style.cssText = 'margin-top:8px;'; again.textContent = tr('Email with PDF');
         again.addEventListener('click', function(){ sendEmail(); }); result.appendChild(again);
       }
-    } else showResult(why === 'daily_limit' ? tr('Today’s limit of 30 direct emails on this device is used up. Use Email with PDF instead.') : tr('The email could not be sent. Check your internet connection and the EmailJS settings, or use Email with PDF.'), null, body);
+    } else showResult(why && (pmCfg() || why === 'bad_token') ? (okN ? tr('Sent to') + ' ' + okN + ' ' + tr('of') + ' ' + list.length + '. ' : '') + tr(pmWhy(why)) : why === 'daily_limit' ? tr('Today’s limit of 30 direct emails on this device is used up. Use Email with PDF instead.') : tr('The email could not be sent. Check your internet connection and the EmailJS settings, or use Email with PDF.'), null, body);
   }
   async function sendWaNow(btn){
     var phone = phoneIn.value.trim();
@@ -13605,13 +13606,71 @@ function emailAlertCfg(){
   return { on:!!a.on, to:String(a.to || ''), template:tpl, service:svc, key:key, ready: !!(a.on && isEmail(a.to) && svc && key && tpl) };
 }
 /** Direct sending of documents: needs the EmailJS service, public key and the message template (the same one email alerts use). */
-function emailSendCfg(){ var c = emailAlertCfg(); return (c.service && c.key && c.template) ? c : null; }
-function emailAttachOn(){ try{ return !!(JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}).attach; }catch(e){ return false; } }
+/* ---- Pesa email: documents go from the pesanamibia.com address, in the shop's name, through the mail service (supabase/functions/mail).
+   The shop confirms its own email address once on each device that sends. The private token stays on that device; replies go to the shop. ---- */
+var PESA_MAIL_URL = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/mail', _pmPending = '';
+function pmKey(){ return 'pesa_mail_v1_' + WS.id; }
+function pmCfg(){ try{ var c = JSON.parse(localStorage.getItem(pmKey()) || 'null'); return c && /^[a-f0-9]{64}$/.test(c.token || '') && isEmail(c.email) ? c : null; }catch(e){ return null; } }
+async function pmCall(action, body){
+  var c = pmCfg(), h = { 'Content-Type':'application/json' }, ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function(){ ctl.abort(); }, 45000) : 0; if(c) h['x-pesa-token'] = c.token;
+  try{
+    var o = body ? { method:'POST', headers:h, body:JSON.stringify(body) } : {}; if(ctl) o.signal = ctl.signal;
+    var r = await fetch(PESA_MAIL_URL + '?a=' + action, o), j = {}; try{ j = await r.json(); }catch(e){}
+    if(r.ok) return Object.assign({ ok:true }, j);
+    if(j.error === 'bad_token') try{ localStorage.removeItem(pmKey()); }catch(e){}
+    return { ok:false, reason:j.error || 'mail_failed' };
+  }catch(e){ return { ok:false, reason:ctl && ctl.signal.aborted ? 'unsure' : 'network' }; }
+  finally{ clearTimeout(t); }
+}
+async function pmSend(to, subject, message, file, plain){
+  var uri = file ? await fileToDataUrl(file) : '', b64 = uri.indexOf('base64,') > 0 ? uri.slice(uri.indexOf('base64,') + 7) : '';
+  var r = await pmCall('send', { to:to, subject:subject, text:file && !b64 && plain ? plain : message, shop:(State.settings && State.settings.shopName) || '', pdf:b64, filename:file ? file.name : '' });
+  return r.ok ? { ok:true, attached:!!r.attached, wanted:!!file, links:r.linksRemoved || 0 } : { ok:false, reason:r.reason };
+}
+function pmWhy(why){
+  return ({
+    shop_limit:'Your shop has used its 20 emails for today, so it was not sent. Use Email with PDF or WhatsApp instead.', service_full:'Pesa email has reached its limit for all shops for now, so it was not sent. Use Email with PDF or WhatsApp instead.',
+    code_limit:'Too many codes were asked for today. Try again tomorrow.', bad_email:'Enter a valid email address', bad_code:'That code is wrong or too old. Check it, or ask for a new one.',
+    bad_token:'This device is no longer connected to Pesa email. Connect it again in Settings, Notifications and email.', blocked:'Pesa email is switched off for this address. Contact Pesa support.',
+    pdf_too_big:'The PDF is too big to send.', bad_pdf:'The PDF could not be read, so nothing was sent.', not_ready:'Pesa email is not available yet.', network:'Could not reach Pesa email. Check your internet connection.',
+    unsure:'Pesa got no answer in time. The email may or may not have gone, so check before you send it again.'
+  })[why] || 'The email service did not take the email, so it was not sent. Try again later, or use Email with PDF.';
+}
+function pmSettingsHtml(){
+  var c = pmCfg();
+  return '<div id="pmBox"'+(c ? '' : ' style="display:none;"')+'><div class="section-title">'+tr('Pesa email')+'</div>' +
+    '<div class="banner">'+(c ? ICONS.check : ICONS.info)+'<span>'+(c ? tr('This device sends documents in your shop’s name from Pesa’s address. Replies go to')+' <b>'+esc(c.email)+'</b>.' : tr('Send invoices, receipts and reports with the PDF attached, in your shop’s name, from Pesa’s address. Replies come to you. No other account is needed.'))+' '+tr('Up to 20 emails a day for your shop. The email passes through Pesa’s mail service, which does not keep a copy of it, and through Resend, the company that delivers it and keeps it for a time.')+'</span></div>' +
+    (c ? '<div class="actions"><button class="btn btn-ghost" id="pmTest" type="button">'+tr('Send me a test')+'</button><button class="btn btn-ghost" id="pmOff" type="button">'+tr('Disconnect this device')+'</button></div>' :
+      '<div class="field"><label>'+tr('Your shop’s email address')+'</label><input id="pmEmail" type="email" autocomplete="email" placeholder="you@example.com" value="'+esc(_pmPending || (isEmail((State.settings||{}).email) ? State.settings.email : ''))+'"></div>' +
+      '<div class="actions"><button class="btn btn-primary" id="pmStart" type="button">'+tr('Send me a code')+'</button></div>' +
+      '<div id="pmStep2"'+(_pmPending ? '' : ' style="display:none;"')+'><div class="field"><label>'+tr('6-digit code from the email')+'</label><input id="pmCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456"></div>' +
+      '<div class="actions"><button class="btn btn-primary" id="pmConfirm" type="button">'+tr('Confirm')+'</button></div></div>') +
+    '<div id="pmMsg"></div></div>';
+}
+function wirePmSettings(ov){
+  var box = ov.querySelector('#pmBox'); if(!box) return;
+  var $ = function(s){ return box.querySelector(s); }, say = function(t, ok){ var m = $('#pmMsg'); if(m) m.innerHTML = '<div class="banner">'+(ok?ICONS.check:ICONS.warn)+'<span>'+esc(t)+'</span></div>'; };
+  function again(t, ok){ var d = document.createElement('div'); d.innerHTML = pmSettingsHtml(); var n = d.firstChild; n.style.display = ''; box.replaceWith(n); wirePmSettings(ov); box = n; say(t, ok); }
+  async function run(b, f){ b.disabled = true; say(tr('Sending…'), true); try{ await f(); }finally{ b.disabled = false; } }
+  if(!pmCfg()) pmCall('status').then(function(r){ if(r.ok && r.ready) box.style.display = ''; });   // the option only shows once the service is switched on
+  var st = $('#pmStart'), cf = $('#pmConfirm'), ts = $('#pmTest'), of = $('#pmOff');
+  if(st) st.addEventListener('click', function(){ var e = $('#pmEmail').value.trim().toLowerCase(); if(!isEmail(e)) return say(tr('Enter a valid email address'), false);
+    run(st, async function(){ var r = await pmCall('start', { email:e }); if(!r.ok) return say(tr(pmWhy(r.reason)), false); _pmPending = e; $('#pmStep2').style.display = ''; say(tr('A code is on its way to') + ' ' + e + '. ' + tr('Check spam too.'), true); $('#pmCode').focus(); }); });
+  if(cf) cf.addEventListener('click', function(){ var c = $('#pmCode').value.trim(); if(!/^\d{6}$/.test(c)) return say(tr('Enter the 6-digit code from the email.'), false);
+    run(cf, async function(){ var r = await pmCall('confirm', { email:_pmPending, code:c, shop:(State.settings && State.settings.shopName) || '' }); if(!r.ok) return say(tr(pmWhy(r.reason)), false);
+      try{ localStorage.setItem(pmKey(), JSON.stringify({ token:r.token, email:r.email })); }catch(e){ return say(tr('This browser could not save the connection.'), false); }
+      _pmPending = ''; logAudit('other', 'settings', null, 'Pesa email connected on this device, replies to ' + r.email); again(tr('Connected. Send now by email is ready to use.'), true); }); });
+  if(ts) ts.addEventListener('click', function(){ run(ts, async function(){ var to = pmCfg(); if(!to) return; var r = await pmSend(to.email, tr('Pesa email is working'), tr('This is a test from Pesa. Your invoices and receipts will arrive like this, with the PDF attached.')); say(r.ok ? tr('Test email sent to') + ' ' + to.email + '.' : tr(pmWhy(r.reason)), r.ok); }); });
+  if(of) of.addEventListener('click', function(){ run(of, async function(){ await pmCall('forget', {}); try{ localStorage.removeItem(pmKey()); }catch(e){} logAudit('other', 'settings', null, 'Pesa email disconnected on this device'); again(tr('Disconnected.'), true); }); });
+}
+function emailSendCfg(){ if(pmCfg()) return { pesa:true }; var c = emailAlertCfg(); return (c.service && c.key && c.template) ? c : null; }
+function emailAttachOn(){ if(pmCfg()) return true; try{ return !!(JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}).attach; }catch(e){ return false; } }
 function fileToDataUrl(file){ return new Promise(function(res){ try{ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result || '')); }; fr.onerror = function(){ res(''); }; fr.readAsDataURL(file); }catch(e){ res(''); } }); }
 /** Sends one email straight away through EmailJS. attach = { file } adds the PDF as the "document" attachment variable
  * (EmailJS paid plans only). Resolves { ok, attached } or { ok:false, reason }. At most 30 a day on this device. */
 async function emailSendNow(to, subject, message, attach, plain){   // plain: the wording without "attached", for when the PDF is refused
   var c = emailSendCfg(); if(!c) return { ok:false, reason:'not_configured' };
+  if(c.pesa) return pmSend(to, subject, message, attach && attach.file, plain);
   var day = new Date().toISOString().slice(0,10), k = 'pesa_email_send_count_v1', n = 0;
   try{ var o = JSON.parse(localStorage.getItem(k) || '{}') || {}; n = o.day === day ? (o.n || 0) : 0; }catch(e){}
   if(n >= 30) return { ok:false, reason:'daily_limit' };
@@ -13636,6 +13695,7 @@ async function emailSendNow(to, subject, message, attach, plain){   // plain: th
 }
 /* what happened to the PDF, in plain words. EmailJS only says that it took the email, never whether its template passes the PDF on. */
 function emailPdfNote(o){
+  if(o.attached && pmCfg()) return tr('The PDF went with it.');
   if(o.attached) return tr('The PDF went with it.') + (o.link ? ' ' + tr('A link to the PDF was added.') : '') + ' ' + tr('If the email arrives without the PDF, open your message template in EmailJS, tap Attachments and add a Variable Attachment with the parameter name document.');
   var no = '';
   if(o.wanted) no = tr('EmailJS did not take the PDF ({0} KB), so the details went without it. Its free plan takes no attachments, and the Personal plan takes up to 500 KB.').replace('{0}', Math.max(1, Math.round((o.size || 0) * 4 / 3 / 1024))) + (o.why && o.why !== 'refused' ? ' (' + o.why + ')' : '');
@@ -13686,7 +13746,7 @@ function pdfLinkCfg(){
   var url = String(c.url || '').trim(), key = String(c.key || '').trim();
   return { url:url, key:key, on:c.on !== false, ready: c.on !== false && /^https:\/\/[^\s]+$/i.test(url) && key.length >= 8 && /^[\x20-\x7e]+$/.test(key) };
 }
-function pdfLinkReady(){ try{ return pdfLinkCfg().ready; }catch(e){ return false; } }
+function pdfLinkReady(){ if(pmCfg()) return false; try{ return pdfLinkCfg().ready; }catch(e){ return false; } }
 /** Uploads one PDF to the shop's own Supabase storage and returns a link that stops working after some days.
  * Resolves { ok, link, days } or { ok:false, reason }. At most 30 a day on this device. */
 async function pdfLinkMake(file, filename){
@@ -13895,7 +13955,7 @@ function wireEmailAlertSettings(ov){
   });
 }
 /* where alerts and documents are sent, and the keys for it, are only for the owner and managers */
-function notificationSettingsHtml(){ return notifyDeviceHtml() + (isRestricted() ? '' : emailAlertSettingsHtml() + pdfLinkSettingsHtml() + waSettingsHtml()); }
+function notificationSettingsHtml(){ return notifyDeviceHtml() + (isRestricted() ? '' : pmSettingsHtml() + emailAlertSettingsHtml() + pdfLinkSettingsHtml() + waSettingsHtml()); }
 function notifyDeviceHtml(){
   var desk = roleDesk((State.session||{}).role);   // HR, Finance and Accountant get their messages here, not stock and till news
   var html = '<div class="section-title">'+tr('Notifications')+'</div>';
@@ -13912,6 +13972,7 @@ function notifyDeviceHtml(){
     '<div class="banner" id="stNotifyNote">'+esc(notifyStatusCopy())+'</div>';
 }
 function wireNotificationSettings(ov){
+  try{ wirePmSettings(ov); }catch(e){}
   try{ wireEmailAlertSettings(ov); }catch(e){}
   try{ wireWaSettings(ov); }catch(e){}
   try{ wirePdfLinkSettings(ov); }catch(e){}
@@ -23127,7 +23188,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.604';
+var APP_VERSION = '2026.10.605';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23470,6 +23531,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.605', items:[
+    'Pesa is prepared for sending emails from its own address. The option appears in Settings once we switch it on',
+    'The privacy agreement explains how Pesa email works'
+  ] },
   { v:'2026.10.604', items:[
     'Pesa has its own address: app.pesanamibia.com. Share links and the website use it',
     'On the old address the owner gets clear steps to move the records safely'
@@ -25767,7 +25832,7 @@ function openNearbySheet(){
 /* ============================== PRIVACY AND CONFIDENTIALITY ============================== */
 // Plain language agreement every user accepts after registering or signing
 // in for the first time on a device. No hyphen or dash characters in the text.
-var PRIVACY_VERSION = '1.2';
+var PRIVACY_VERSION = '1.3';
 var PRIVACY_INTRO = 'Pesa respects your business. This agreement explains, in plain words, how your information is kept confidential and safe. It is between you and Pesa, developed by Björn Van Rensburg.';
 var PRIVACY_SECTIONS = [
   { h:'1. Your business information belongs to you', items:[
@@ -25776,7 +25841,7 @@ var PRIVACY_SECTIONS = [
   ]},
   { h:'2. The developer cannot see your financial records', items:[
     'In the installed app, your records are stored on your own device. If you switch on the Advanced Pesa Connection, they are also stored in your own private online project that you create and control',
-    'The developer has no server, no account and no automatic copy of your records, and has no way to open or read them',
+    'The developer keeps no copy of your records and has no way to open them. The services that receive something when you use them are listed in section 6',
     'The app does not send usage reports, tracking or analytics to the developer',
     'The only exception is the Claude preview copy of Pesa, which keeps its data in Claude storage. Use the installed app at its own web address for your real business'
   ]},
@@ -25799,6 +25864,7 @@ var PRIVACY_SECTIONS = [
   { h:'6. Other services you choose to use', items:[
     'Password reset emails are sent through an email service that you set up. It receives only the email address and the reset code',
     'When you share an invoice or report through WhatsApp or email, that app receives what you choose to share',
+    'If you connect Pesa email, the emails you send with it (the receiver, the message and the PDF) pass through the mail service run by the Pesa team, which does not keep a copy of them, and through Resend, the company outside Namibia that delivers them and keeps them for a time. We keep your shop’s name and email address, and for about a month when emails were sent, so we can count the daily limits and stop misuse. You can disconnect it in Settings',
     'When you ask Blaze about your shop, he may send your question, recent messages in that chat, your shop name, notes you saved and what he looks up in your records to Blaze’s computer, or to your Pesa AI server and the AI service it uses. This can include totals and the names of customers, suppliers and staff, with amounts they owe or sold. With the standard addresses, the Pesa team runs that computer and server, so this is an exception to point 2. To stop this, tick Never send shop data off this device in Pesa AI settings',
     'When you ask Blaze to look something up on the web, the words of your question go to your own Pesa AI server and the search service it uses, or to Wikipedia, Wikimedia, an exchange rate service or a weather service. Pictures he finds load from Google or Wikimedia. Your sales, customers and other business records are not sent for this. You can switch it off in Pesa AI settings',
     'When Pesa looks for a product picture, it sends the product name or barcode to Open Food Facts, its sister databases or Wikimedia. You can switch off finding pictures by itself under Product pictures',
@@ -38152,7 +38218,7 @@ function paEmailAct(text, q){
       if(!res.ok) return await showReady(paMailWhy(res));
       audit('emailed');
       try{ syncNowSafe(); }catch(e){}
-      return tr('Sent to') + ' ' + to + '.' + (job.ctx.buildFile ? ' ' + ((withPdf || withLink) && !file ? tr('The PDF could not be made, so the details went without it.') : emailPdfNote({ attached:!!res.attached, wanted:att, why:res.pdfWhy, size:file ? file.size : 0, link:!!link, linkWhy:linkWhy })) : '') + ' ' + tr('If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
+      return tr('Sent to') + ' ' + to + '.' + (job.ctx.buildFile ? ' ' + ((withPdf || withLink) && !file ? tr('The PDF could not be made, so the details went without it.') : emailPdfNote({ attached:!!res.attached, wanted:att, why:res.pdfWhy, size:file ? file.size : 0, link:!!link, linkWhy:linkWhy })) : '') + ' ' + tr(pmCfg() ? 'If it does not arrive, ask them to check spam.' : 'If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
     }catch(e){ return tr('The email could not be sent because of an error in Pesa:') + ' ' + String(e && e.message || e).slice(0, 120) + '. ' + tr('Nothing was sent.'); }
   } };
   return { agent:a, text:a.name + ': ' + tr('Pesa cannot send emails by itself yet, so I will get this one ready for you to send to') + ' ' + to + '. ' + tr('To let me send straight away, add your EmailJS details in Settings, Notifications and email.'), lines:lines, confirmLabel:'Get it ready', confirm:async function(){
@@ -38164,6 +38230,7 @@ function paEmailAct(text, q){
 /* why a direct send did not go, in plain words */
 function paMailPending(){ return _paMail && Date.now() - _paMail.at < 5 * 60000 ? _paMail : null; }
 function paMailWhy(res){
+  if(res && (pmCfg() || res.reason === 'bad_token')) return tr(pmWhy(res.reason));
   if(!res || res.reason === 'not_configured') return tr('Email sending is not set up yet: add your EmailJS service ID, public key and message template in Settings, Notifications and email.');
   if(res.reason === 'daily_limit') return tr('Today\u2019s limit of 30 emails from this phone is used up, so it was not sent.');
   if(res.reason === 'network') return tr('There is no internet connection, so it was not sent.');
