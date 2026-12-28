@@ -2,18 +2,23 @@
 const { chromium } = require('playwright'); const boot = require('./biz_boot.js'); const cloudMock = require('./cloud_mock.js'); const path = require('path');
 (async () => {
   const { mkAccount } = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'account_mock.mjs')).href);
-  const acct = mkAccount(), cloud = cloudMock({ step:1 }); let fails = 0; const errors = [];
+  const acct = mkAccount(), cloud = cloudMock({ step:1 }); let fails = 0, tooBig = 0; const errors = [];
   const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m + (c || x === undefined ? '' : ' ' + JSON.stringify(x))); if(!c) fails++; };
   const br = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath:process.env.CHROMIUM_PATH } : {});
   async function device(vw){
     const ctx = await br.newContext({ viewport:vw || { width:390, height:800 }, serviceWorkers:'block' });
     await ctx.route('**/functions/v1/account*', async r => { const q = r.request(), u = new URL(q.url()); if(q.method() === 'OPTIONS') return r.fulfill({ status:204 }); const o = await acct.call(u.searchParams.get('a'), JSON.parse(q.postData() || '{}'), q.method()); await r.fulfill({ status:o.status, contentType:'application/json', body:JSON.stringify(o.body) }); });
-    await ctx.route('**/rest/v1/pesa_docs*', r => cloud.handler(r));
+    await ctx.route('**/rest/v1/pesa_docs*', r => { const q = r.request();   // the real table refuses a record of 2 MB or more
+      if(q.method() === 'POST' && JSON.parse(q.postData()).some(w => w.data && JSON.stringify(w.data).length >= 2000000)){ tooBig++; return r.fulfill({ status:400, contentType:'application/json', body:'{"message":"pesa_size"}' }); }
+      return cloud.handler(r); });
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); return p;
   }
   const click = (p, s) => p.evaluate(s2 => document.querySelector(s2).click(), s);
   // the shop's own device
   const a = await device(); await boot(a, { name:'Mula Test Shop', pw:'ownerpass99', demo:true, owner:'Bjorn', email:'own@shop.com' });
+  // large pictures like a real shop's logo and letterhead: random bytes, so they pack no better than a PNG
+  const pic = 'data:image/png;base64,' + require('crypto').randomBytes(1100000).toString('base64');
+  await a.evaluate(async v => { const T = window.__t; T.State.settings.logoSrcDataUrl = v; await T.refs.settings.set(T.State.settings); }, pic);
   await a.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-acct', 'open'); document.body.appendChild(b); b.click(); b.remove(); });
   await a.waitForSelector('#alSend'); await a.click('#alSend'); await a.waitForTimeout(500);
   ok(acct.sent.length === 1 && acct.sent[0].to === 'own@shop.com', 'the code is emailed to the owner');
@@ -40,6 +45,7 @@ const { chromium } = require('playwright'); const boot = require('./biz_boot.js'
   await b.waitForSelector('.hero-card', { timeout:30000 });
   const got = await b.evaluate(() => { const S = window.__t.State; return { co:S.company && S.company.companyName, n:S.products.length, who:S.session && S.session.role }; });
   ok(got.co === 'Mula Test Shop' && got.n === 5 && got.who === 'owner', 'the owner is in the same shop on the new device', got);
+  ok(tooBig === 0 && await b.evaluate(v => window.__t.State.settings.logoSrcDataUrl === v, pic), 'large pictures arrive whole and within the size limit', { tooBig });
   // the employee on another new device
   const c = await device(); await c.addInitScript(() => { try{ localStorage.setItem('pesaNoPreview', '1'); }catch(e){} });
   await c.goto('http://localhost:8933/index.html'); await c.waitForSelector('[data-acctlogin]'); await click(c, '[data-acctlogin]');

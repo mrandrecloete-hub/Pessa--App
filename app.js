@@ -942,11 +942,16 @@ var E2E = {
   },
   seal:async function(code, coll, id, obj){
     var iv = crypto.getRandomValues(new Uint8Array(12));
-    var ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv:iv, additionalData:E2E.enc(coll + '|' + id) }, await E2E.key(code), E2E.enc(JSON.stringify(obj)));
-    return { e:2, iv:E2E.b64(iv), c:E2E.b64(ct) };
+    var plain = E2E.enc(JSON.stringify(obj)), z = 0;
+    // a very large record (logo and letterhead pictures) is packed smaller first, so it fits the cloud table's size limit
+    if(plain.length > 1200000 && window.CompressionStream){ plain = new Uint8Array(await new Response(new Blob([plain]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); z = 1; }
+    var ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv:iv, additionalData:E2E.enc(coll + '|' + id) }, await E2E.key(code), plain);
+    var env = { e:2, iv:E2E.b64(iv), c:E2E.b64(ct) }; if(z) env.z = 1;
+    return env;
   },
   open:async function(code, coll, id, env){
     var pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:E2E.unb64(env.iv), additionalData:E2E.enc(coll + '|' + id) }, await E2E.key(code), E2E.unb64(env.c));
+    if(env.z === 1) pt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     return JSON.parse(new TextDecoder().decode(pt));
   }
 };
@@ -23220,7 +23225,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.609';
+var APP_VERSION = '2026.10.610';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23563,6 +23568,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.610', items:[
+    'Shops with large logo and letterhead pictures can now be copied online, so log in from other devices turns on'
+  ] },
   { v:'2026.10.609', items:[
     'Log in to your shop on any phone, computer or till: turn it on once in Settings under Cloud sync and backup',
     'The owner logs in with email and password, staff with the shop email, their name and their own password. No cloud details to copy any more'
