@@ -8,7 +8,7 @@ import demos
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CONFIG = dict(
     company='Mula Pride Technologies CC',
-    email='ecrypted5@gmail.com',                       # also set in js/main.js
+    email='mulapride@pesanamibia.com',                       # also set in js/main.js
     address='Unit 30, La Rene Complex, Kleine Kuppe, Windhoek, Namibia',
     base='https://pesanamibia.com/mula/',
     retail='https://app.pesanamibia.com/', hosp='https://pesanamibia.abrdns.com/royalstay/', pesa_site='https://pesanamibia.com/site/',
@@ -47,7 +47,7 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261214e'  # change when pictures change so phones fetch them again
+IMGV = '20261228a'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
 

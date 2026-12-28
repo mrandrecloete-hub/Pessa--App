@@ -1,7 +1,7 @@
 /* Mula Pride Documents: keeps the app on the device so it opens and makes documents without internet.
    Change VERSION with every update so the installed app picks up the new files. */
-var VERSION = 'mpd-2026-12-27c';
-var FILES = ['./', 'index.html', 'drafter.css?v=20261227b', 'drafter.js?v=20261227b', 'manifest.json', 'lib/jszip.min.js', '../../jspdf.umd.min.js',
+var VERSION = 'mpd-2026-12-28a';
+var FILES = ['./', 'index.html', 'drafter.css?v=20261227b', 'drafter.js?v=20261228a', 'manifest.json', 'lib/jszip.min.js', '../../jspdf.umd.min.js',
   'assets/eagle.jpg', 'assets/template.docx', 'assets/stamp-date.ttf', 'assets/icon-32.png', 'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-512-maskable.png',
   '../fonts/Inter-Regular.ttf', '../fonts/Inter-Bold.ttf', '../fonts/Montserrat-Bold.ttf'];
 self.addEventListener('install', function(e){

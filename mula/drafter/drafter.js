@@ -30,7 +30,7 @@ function qtyS(q){ return (Math.round(q * 1000) / 1000).toString(); }
 /* ---------------- settings ---------------- */
 var DEF = {
   company:'Mula Pride Technologies CC', regNo:'CC/2026/14761', addr1:'Unit 30, La Rene Complex', addr2:'Kleine Kuppe, Windhoek, Namibia',
-  postal:'P O Box 3428, Rehoboth, Namibia', phone:'+264 83 676 8512 (WhatsApp)', email:'ecrypted5@gmail.com', tagline:'Software  \u2022  Systems  \u2022  Proudly Namibian',
+  postal:'P O Box 3428, Rehoboth, Namibia', phone:'+264 83 676 8512 (WhatsApp)', email:'mulapride@pesanamibia.com', tagline:'Software  \u2022  Systems  \u2022  Proudly Namibian',
   signName:'Bjorn Van Rensburg', signTitle:'Founder and CEO', members:'Bjorn Andre Van Rensburg (100% members\u2019 interest)',
   vatNo:'', vatRate:'15', bank:'', dueDays:'14', validDays:'30',
   quoteTerms:'This quotation is valid until the date shown. Prices are in Namibian dollars (N$). Work starts once you accept the quotation in writing.',

@@ -324,7 +324,7 @@ async function handle(req, deps) {
   }
 }
 
-var SELLER = { name: "Mula Pride Technologies CC", email: Deno.env.get("MAIL_REPLY_TO") || Deno.env.get("ADMIN_EMAIL") || "", whatsapp: Deno.env.get("SELLER_WHATSAPP") || "081 821 1692", place: "Windhoek, Namibia" };
+var SELLER = { name: "Mula Pride Technologies CC", email: Deno.env.get("MAIL_REPLY_TO") || Deno.env.get("ADMIN_EMAIL") || "", whatsapp: Deno.env.get("SELLER_WHATSAPP") || "083 676 8512", place: "Windhoek, Namibia" };
 var CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, apikey", "access-control-allow-methods": "GET, POST, OPTIONS" };
 var URL_ = Deno.env.get("SUPABASE_URL");
 var SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");

@@ -9,7 +9,7 @@ import { make } from '../_shared/licdocs.mjs';
 import { ASSETS } from '../_shared/assets.mjs';
 import { jsPDF } from 'npm:jspdf@2.5.1';
 
-const SELLER = { name:'Mula Pride Technologies CC', email:Deno.env.get('MAIL_REPLY_TO') || Deno.env.get('ADMIN_EMAIL') || '', whatsapp:Deno.env.get('SELLER_WHATSAPP') || '081 821 1692', place:'Windhoek, Namibia' };
+const SELLER = { name:'Mula Pride Technologies CC', email:Deno.env.get('MAIL_REPLY_TO') || Deno.env.get('ADMIN_EMAIL') || '', whatsapp:Deno.env.get('SELLER_WHATSAPP') || '083 676 8512', place:'Windhoek, Namibia' };
 const CORS = { 'access-control-allow-origin':'*', 'access-control-allow-headers':'content-type, authorization, apikey', 'access-control-allow-methods':'GET, POST, OPTIONS' };
 const URL_ = Deno.env.get('SUPABASE_URL'), SRK = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), ANON = Deno.env.get('SUPABASE_ANON_KEY');
 const H = { apikey:SRK, Authorization:'Bearer ' + SRK, 'Content-Type':'application/json' };
