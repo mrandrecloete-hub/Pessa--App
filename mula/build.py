@@ -47,9 +47,17 @@ def sv(name):
 
 NAV = [('index.html', 'Home'), ('about.html', 'About'), ('services.html', 'Services'), ('products.html', 'Products'), ('documents.html', 'Documents'), ('contact.html', 'Contact')]
 import re
-IMGV = '20261229a'  # change when pictures change so phones fetch them again
+IMGV = '20261229b'  # change when pictures change so phones fetch them again
 def _v(h):
     return re.sub(r'(img/[\w.-]+\.(?:webp|png|jpg|svg))(?!\?)(?=["\s,])', r'\1?v=' + IMGV, h)
+
+VALUES = [('Pride', 'In our work, our country and the people who use what we make.'), ('Honesty', 'We say what our tools can do and what they cannot.'), ('Respect', 'For your time, your records and your questions, however small.'), ('Craft', 'Simple on the surface and careful underneath.')]
+QUALITY = [('Tested before it goes live', 'Our apps go through automatic checks before every update, and our web pages are checked on phone and computer.'), ('You see it first', 'We show you sample screens before we build, so there are no surprises.'), ('A person answers', 'WhatsApp +264 83 676 8512 or email. You talk to the people who do the work.'), ('Your records stay yours', 'Our apps keep them on your own devices first, and you can take a backup.'), ('A registered company', 'Close Corporation CC/2026/14761, registered with BIPA on 7 December 2026.'), ('No false claims', 'We never claim an approval we do not have. See <a href="documents.html">our documents</a>.')]
+def trust(fname):
+    """Values and quality, above the footer of every page. The About page already explains the values itself."""
+    li = lambda rows: ''.join('<li><h3>%s</h3><p>%s</p></li>' % r for r in rows)
+    vals = '' if fname == 'about.html' else '<h2 class="h2">Our values.</h2><ul class="vals">%s</ul>' % li(VALUES)
+    return '<section class="lt trust" id="quality"><div class="wrap">%s<h2 class="h2">Quality you can count on.</h2><ul class="qual">%s</ul></div></section>' % (vals, li(QUALITY))
 
 def page(fname, title, desc, body, extra_head='', og=None):
     nav = ''.join('<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if h == fname else '', t) for h, t in NAV)
@@ -66,7 +74,7 @@ def page(fname, title, desc, body, extra_head='', og=None):
 <body><a class="skip" href="#main">Skip to the content</a>
 <header class="hdr"><div class="wrap"><a class="brand" href="index.html" aria-label="{C['company']}, home"><img src="img/emblem.webp" alt="" width="65" height="40"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a>
 <nav class="nav" id="nav" aria-label="Main">{nav}</nav><a class="btn sm" href="contact.html">Talk to us</a><button class="burger" aria-label="Open the menu" aria-expanded="false" aria-controls="nav"><span></span></button></div></header>
-<main id="main">{body}</main>
+<main id="main">{body}{trust(fname)}</main>
 <a class="wa" href="https://wa.me/{C['whatsapp']}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.6-4.8A9 9 0 1 1 8 19.5z"/><path d="M8.8 8.2c.3-.6 1-.5 1.3.1l.7 1.6-.7.9c.7 1.5 1.8 2.6 3.2 3.2l.8-.8 1.7.8c.5.3.3 1.4-.6 1.8-2.6 1-7.4-3.700-6.4-7.600z"/></svg><span>WhatsApp</span></a>
 <footer><div class="wrap"><div class="fgrid">
 <div><a class="brand" href="index.html"><img src="img/emblem.webp" alt="" width="65" height="40"><span><b><i>MULA</i> <u>PRIDE</u></b><small>TECHNOLOGIES CC</small></span></a><p style="margin-top:18px;max-width:34ch">The home of the Pesa family of products, and of the companies and ideas still to come. Proudly Namibian.</p></div>
@@ -156,7 +164,6 @@ home = f'''
 <section class="lt" style="padding-top:0"><div class="wrap"><div class="shead"><h2 class="h2">Nine ways we help.</h2></div>
 <div class="rows">{''.join('<a href="services.html#%s"><b>%s</b><span>%s</span>%s</a>' % (r[0], SHORT[r[0]][0], SHORT[r[0]][1], sv('arrow')) for r in svc_more)}</div></div></section>
 {founder}
-<section class="keep"><div class="wrap"><h2 class="h2">What we will not compromise on.</h2><div class="k3"><div><h3>It works offline</h3><p>Our apps sell, book and count even when the internet drops.</p></div><div><h3>Your records are yours</h3><p>They stay on your own devices first, not on a server we run.</p></div><div><h3>Plain language</h3><p>We say what a tool does, what it does not do, and what still needs a professional.</p></div></div></div></section>
 {cta_band()}'''
 
 # ---------------------------------------------------------------- about
