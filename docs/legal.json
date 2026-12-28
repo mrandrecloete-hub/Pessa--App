@@ -1,6 +1,6 @@
 {
-  "version": "1.1",
-  "updated": "4 October 2026",
+  "version": "1.2",
+  "updated": "28 December 2026",
   "seller": "Pesa, developed by Björn Van Rensburg",
   "docs": {
     "terms": {
@@ -8,7 +8,7 @@
       "intro": "These terms are the agreement between you (the business using Pesa) and Pesa, developed by Björn Van Rensburg (we, us). Please read them. By registering a business or using Pesa you accept them, and you confirm that you may accept them for your business.",
       "sections": [
         { "h": "1. The service", "items": [
-          "Pesa is business software for shops. It runs on your own computers and devices, and stores your records there. If you switch on the Advanced Pesa Connection, your records are also kept in your own online project that you create and control",
+          "Pesa is business software for shops. It runs on your own computers and devices, and stores your records there. If you switch on the Advanced Pesa Connection, your records are also kept in your own online project that you create and control. If you switch on log in from other devices, a locked copy of your records is also kept on the Pesa server so your other devices can fetch them",
           "Some features need an internet connection, for example cloud sync, password reset emails and loading the PDF engine for the first time",
           "Pesa records and controls card sales but does not process card payments or connect to a bank. You take card payments on your own card machine"
         ]},
