@@ -6086,7 +6086,6 @@ var REG_IC = {
   device:'<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'
 };
 var REG_TOWNS = ['Windhoek','Swakopmund','Walvis Bay','Oshakati','Ongwediva','Ondangwa','Rundu','Katima Mulilo','Keetmanshoop','Mariental','Otjiwarongo','Tsumeb','Grootfontein','Lüderitz','Gobabis','Okahandja','Rehoboth','Henties Bay','Outjo','Opuwo','Eenhana','Nkurenkuru','Omaruru','Karibib','Usakos','Oranjemund','Khorixas','Karasburg'];
-var REG_MAP_SVG = '<img class="reg-map" src="./namibia-emblem.webp" alt="" draggable="false">';
 function regIc(n, cls){
   return '<svg class="'+(cls||'ico')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(REG_IC[n]||'')+'</svg>';
 }
@@ -6124,7 +6123,6 @@ function regHeroHtml(){
     '<div class="reg-brand"><span class="brandmark reg-logo" role="img" aria-label="RoyalStay"></span>' +
       '<div><div class="reg-pesa">RoyalStay</div><div class="reg-nam">Namibia</div></div></div>' +
     '<div class="reg-slogan">Run your whole property from one app</div>' +
-    REG_MAP_SVG +
     '<svg class="reg-wave" viewBox="0 0 440 38" preserveAspectRatio="none" aria-hidden="true">' +
       '<path d="M0 38V20C90 -6 200 4 290 20S410 34 440 12V38Z" fill="#F4F7FF"/>' +
       '<path d="M0 20C90 -6 200 4 290 20S410 34 440 12" fill="none" stroke="#FFD96B" stroke-width="2" opacity=".9"/></svg>' +
@@ -20357,7 +20355,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.57';
+var APP_VERSION = '2026.11.58';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20666,6 +20664,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.58', items:[
+    'The Namibian coat of arms is removed from the bottom of the pages and from the sign up page'
+  ]},
   { v:'2026.11.57', items:[
     'Lodge shops, powered by Pesa: your farmstall and curio shop each have their own Pesa till inside RoyalStay, with the same staff logins and the same stock list',
     'Give stock to a shop with the new Sold in lodge shop box on a product, or with Pick from stock under Lodge shops',

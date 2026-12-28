@@ -6429,7 +6429,7 @@ function bkShowOnOpen(uid0, tries){
 var _whatsNewChecked = false;
 
 function showAuthScreen(view){
-  try{ if(typeof pesaIntroStart === 'function') pesaIntroStart(); }catch(e){}
+  try{ if(view !== 'register' && typeof pesaIntroStart === 'function') pesaIntroStart(); }catch(e){}   // never over the sign up page (owner, 2026-12-28)
   var _lg = document.getElementById('licGate'); if(_lg) _lg.remove();
   empSignupActive = (view === 'employee');
   var authEl = document.getElementById('authScreen');
@@ -6658,6 +6658,8 @@ function regHeroHtml(){
     '<div class="reg-brand"><span class="brandmark reg-logo" role="img" aria-label="Pesa Retail Namibia"></span>' +
       '<div><div class="reg-pesa">Pesa Retail</div><div class="reg-nam">Namibia</div></div></div>' +
     '<div class="reg-slogan">Your Mula, Your Pride</div>' +
+    '<div class="reg-hello"><img class="reg-scene" src="assets/signup-devices.webp" width="825" height="633" alt="" draggable="false">' +   // the owner's own picture (2026-12-28); no robot on this page
+      '<div class="reg-hi" style="border-color:rgba(242,194,90,.5);"><b style="color:#fff;">'+tr('Welcome! Let us open your shop')+'</b><span style="color:#E9F7EF;">'+tr('It starts with a name you love.')+'</span></div></div>' +
     '<svg class="reg-wave" viewBox="0 0 440 38" preserveAspectRatio="none" aria-hidden="true">' +
       '<path d="M0 38V20C90 -6 200 4 290 20S410 34 440 12V38Z" fill="#F4FFFA"/>' +
       '<path d="M0 20C90 -6 200 4 290 20S410 34 440 12" fill="none" stroke="#FFD96B" stroke-width="2" opacity=".9"/></svg>' +
@@ -6671,7 +6673,7 @@ function renderRegisterCompanyHtml(){
       regOtherBusinessesHtml() +
       '<div id="regBizSec">' +
       regSecHtml('building', tr('Register your business')) +
-      '<div class="banner"><span class="bi">'+regIc('bulb')+'</span><span>'+tr('Just your business name and a password to start. Add your registration number, VAT, address and contact details later in Settings.')+'</span></div>' +
+      '<div class="banner"><span class="bi">'+regIc('bulb')+'</span><span>'+tr('Add your business name and a password to start. Add your registration number, VAT, address and contact details later in Settings.')+'</span></div>' +
       regF(tr('Business name'), 'building', '<input id="rcCompanyName" placeholder="e.g. Nangolo General Dealer">', false, true) +
       '<div class="field-row">' +
         regF(tr('Password'), 'lock', '<input id="rcOwnerPassword" type="password" placeholder="Min. 4 chars">', false, true) +
@@ -23093,7 +23095,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.600';
+var APP_VERSION = '2026.10.601';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23436,6 +23438,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.601', items:[
+    'New sign up page: a picture of Pesa on a computer, laptop and phone welcomes you, and the form is easier to follow on a computer',
+    'Blaze’s welcome no longer covers the sign up page. It still plays once when you open Pesa to sign in, and you can switch it off'
+  ] },
   { v:'2026.10.600', items:[
     'The Namibian coat of arms is removed from the bottom of the pages and from the sign up page',
     'Pay for Pesa on a phone: the payment reference has its own line, and no longer prints over its label',

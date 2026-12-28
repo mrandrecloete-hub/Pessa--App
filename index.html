@@ -3207,6 +3207,30 @@ html.pesa-pride body:not(#v1):not(#v2) #content .me-msg{background-color:#0A4A36
 html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .t{color:#FFFFFF !important;}
 html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !important;}
 </style>
+<style id="regScene">
+  /* sign up page: the owner's picture of Pesa on a computer, laptop and phone, with the welcome under it (2026-12-28). Still, no motion, no robot. */
+  html body .authscreen .regpage .reg-hero{ padding-bottom:2px; }
+  .regpage .reg-hello{ position:relative; z-index:2; margin-top:12px; }
+  .regpage .reg-scene{ display:block; border-radius:0 22px 22px 0; width:100%; height:172px; object-fit:cover; object-position:50% 72%; }
+  .regpage .reg-hi{ padding:8px 2px 0; }
+  .regpage .reg-hi b{ display:block; font-size:clamp(17px,5.1vw,22px); line-height:1.2; font-weight:800; }
+  .regpage .reg-hi span{ display:block; margin-top:3px; font-size:13px; line-height:1.35; }
+  @media (min-width:600px) and (max-width:899px){ .regpage .reg-scene{ height:270px; } }
+  @media (max-width:899px){ html body .authscreen .regpage .reg-body > #regBizSec > .reg-sec{ margin-top:14px; } }
+  @media (min-width:900px){
+    /* form on the left, the name and the picture on the right, running out to the edge of the page */
+    html body .authscreen{ overflow-x:hidden; }
+    html body .authscreen .regpage{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:clamp(32px,5vw,72px); max-width:1160px; width:calc(100% - 64px); margin-left:auto; margin-right:auto; align-items:start; }
+    html body .authscreen .regpage .reg-hero{ grid-column:2; grid-row:1; padding-left:0; padding-right:0; }
+    html body .authscreen .regpage .reg-body{ grid-column:1; grid-row:1; display:block; width:100%; max-width:none; padding-top:40px; }
+    .regpage .reg-body > .actions, .regpage .reg-body > div[style], .regpage .reg-body > #rcError{ max-width:none !important; }
+    .regpage .reg-hello{ margin-top:-72px; z-index:1; }
+    .regpage .reg-scene{ width:calc(100% + 120px); max-width:none; height:auto; margin-left:-60px; border-radius:0; }
+    .regpage .reg-hi{ position:relative; margin-top:-14px; box-sizing:border-box; padding:18px 22px 20px; background:linear-gradient(to bottom,rgba(9,52,39,.35),rgba(9,44,34,.8)) !important; border:1px solid; border-top:0; border-radius:0 0 18px 18px; }
+    .regpage .reg-hi b{ font-size:clamp(22px,2.3vw,30px); } .regpage .reg-hi span{ margin-top:6px; font-size:16px; }
+  }
+  @media (min-width:1290px){ .regpage .reg-scene{ -webkit-mask-image:linear-gradient(to right,#000 86%,transparent 100%); mask-image:linear-gradient(to right,#000 86%,transparent 100%); } }
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -3278,4 +3302,4 @@ html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !import
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.600"></script>
+<script src="app.js?v=2026.10.601"></script>
