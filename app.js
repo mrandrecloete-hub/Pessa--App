@@ -12873,6 +12873,7 @@ function openSendSheet(ctx){
       '<div class="field"'+(ctx.waOnly ? ' style="display:none;"' : '')+'><label>'+tr('Email')+'</label><input id="sdEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com, another@example.com"></div>' +
       '<div class="field"'+(ctx.emailOnly ? ' style="display:none;"' : '')+'><label>'+tr('Mobile number')+'</label><input id="sdPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="081 234 5678"></div>' +
     '</div>' +
+    '<div id="sdPm"></div>' +
     '<div class="section-title">'+tr('Send by')+'</div>' +
     '<div class="actions" style="margin-top:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
       (!ctx.waOnly && emailSendCfg() ? '<button class="btn btn-primary" type="button" data-channel="emailnow">'+tr('Send now by email')+'</button>' : '') +
@@ -12982,6 +12983,7 @@ function openSendSheet(ctx){
         // fall through to the download + mailto path below
       }
     }
+    body = ctx.emailBody(name, false);   // the PDF is not in the message yet, so it must not say so
     var url = buildMailtoUrl(to, ctx.subject, body);
     openExternalUrl(url);
     if(file){
@@ -13019,6 +13021,7 @@ function openSendSheet(ctx){
         return;
       }catch(e){ why = String((e && e.message) || ''); }
     }
+    body = ctx.emailBody(name, false);   // a link cannot attach the PDF, so the message must not say that it is attached
     // otherwise: a Gmail message with the details filled in, and the PDF saved (and draggable) so it can be added
     var url = 'https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=' + encodeURIComponent(to.replace(/;/g, ',').replace(/\s+/g, '')) + '&su=' + encodeURIComponent(ctx.subject || '') + '&body=' + encodeURIComponent(body || '');
     openExternalUrl(url);
@@ -13123,6 +13126,20 @@ function openSendSheet(ctx){
     toast(tr('Opening WhatsApp…'));
     showResult(tr('Opening WhatsApp…') + (saved ? ' ' + tr('The PDF was saved to your Downloads. In the chat tap the paperclip, choose Document, pick the PDF and send.') : '') + (n ? '' : ' ' + tr('No number entered, so choose the contact in the app.')), url, text);
   }
+  /* not connected yet: the owner or a manager can connect Pesa email right here, and comes back to the same document with Send now ready */
+  if(ctx.buildFile && !ctx.waOnly && !emailSendCfg() && !isRestricted()) pmAvailable().then(function(ready){
+    var spot = overlay.querySelector('#sdPm'); if(!ready || !spot || !document.body.contains(overlay) || pmCfg()) return;
+    spot.innerHTML = '<div class="banner" style="display:block;margin-top:12px;"><b>'+esc(tr('Send with the PDF attached, straight from Pesa'))+'</b><div style="margin:4px 0 10px;">'+esc(tr('Confirm your email address once. After that, one tap sends it.'))+'</div><button class="btn btn-primary btn-block" id="sdPmGo" type="button">'+esc(tr('Connect Pesa email'))+'</button></div>';
+    spot.querySelector('#sdPmGo').addEventListener('click', function(){
+      spot.innerHTML = pmSettingsHtml(); spot.firstChild.style.display = '';
+      wirePmSettings(spot, function(){
+        var who = sel.value, em = emailIn.value, ph = phoneIn.value; close();
+        var nv = openSendSheet(Object.assign({}, ctx, { defaultRecipient:who })); nv.querySelector('#sdEmail').value = em; nv.querySelector('#sdPhone').value = ph;
+        toast(tr('Connected. Send now by email is ready to use.'));
+      });
+      try{ spot.scrollIntoView({ block:'nearest', behavior:'smooth' }); }catch(e){}
+    });
+  });
   overlay.querySelectorAll('[data-channel]').forEach(function(b){
     b.addEventListener('click', function(){
       var ch = b.getAttribute('data-channel');
@@ -13622,6 +13639,8 @@ async function pmCall(action, body){
   }catch(e){ return { ok:false, reason:ctl && ctl.signal.aborted ? 'unsure' : 'network' }; }
   finally{ clearTimeout(t); }
 }
+var _pmOn = { at:0, ready:false };
+async function pmAvailable(){ if(Date.now() - _pmOn.at < 600000) return _pmOn.ready; var r = await pmCall('status'); if(r.ok) _pmOn = { at:Date.now(), ready:!!r.ready }; return !!(r.ok && r.ready); }
 async function pmSend(to, subject, message, file, plain){
   var uri = file ? await fileToDataUrl(file) : '', b64 = uri.indexOf('base64,') > 0 ? uri.slice(uri.indexOf('base64,') + 7) : '';
   var r = await pmCall('send', { to:to, subject:subject, text:file && !b64 && plain ? plain : message, shop:(State.settings && State.settings.shopName) || '', pdf:b64, filename:file ? file.name : '' });
@@ -13647,7 +13666,7 @@ function pmSettingsHtml(){
       '<div class="actions"><button class="btn btn-primary" id="pmConfirm" type="button">'+tr('Confirm')+'</button></div></div>') +
     '<div id="pmMsg"></div></div>';
 }
-function wirePmSettings(ov){
+function wirePmSettings(ov, onDone){
   var box = ov.querySelector('#pmBox'); if(!box) return;
   var $ = function(s){ return box.querySelector(s); }, say = function(t, ok){ var m = $('#pmMsg'); if(m) m.innerHTML = '<div class="banner">'+(ok?ICONS.check:ICONS.warn)+'<span>'+esc(t)+'</span></div>'; };
   function again(t, ok){ var d = document.createElement('div'); d.innerHTML = pmSettingsHtml(); var n = d.firstChild; n.style.display = ''; box.replaceWith(n); wirePmSettings(ov); box = n; say(t, ok); }
@@ -13659,7 +13678,7 @@ function wirePmSettings(ov){
   if(cf) cf.addEventListener('click', function(){ var c = $('#pmCode').value.trim(); if(!/^\d{6}$/.test(c)) return say(tr('Enter the 6-digit code from the email.'), false);
     run(cf, async function(){ var r = await pmCall('confirm', { email:_pmPending, code:c, shop:(State.settings && State.settings.shopName) || '' }); if(!r.ok) return say(tr(pmWhy(r.reason)), false);
       try{ localStorage.setItem(pmKey(), JSON.stringify({ token:r.token, email:r.email })); }catch(e){ return say(tr('This browser could not save the connection.'), false); }
-      _pmPending = ''; logAudit('other', 'settings', null, 'Pesa email connected on this device, replies to ' + r.email); again(tr('Connected. Send now by email is ready to use.'), true); }); });
+      _pmPending = ''; logAudit('other', 'settings', null, 'Pesa email connected on this device, replies to ' + r.email); if(onDone) return onDone(); again(tr('Connected. Send now by email is ready to use.'), true); }); });
   if(ts) ts.addEventListener('click', function(){ run(ts, async function(){ var to = pmCfg(); if(!to) return; var r = await pmSend(to.email, tr('Pesa email is working'), tr('This is a test from Pesa. Your invoices and receipts will arrive like this, with the PDF attached.')); say(r.ok ? tr('Test email sent to') + ' ' + to.email + '.' : tr(pmWhy(r.reason)), r.ok); }); });
   if(of) of.addEventListener('click', function(){ run(of, async function(){ await pmCall('forget', {}); try{ localStorage.removeItem(pmKey()); }catch(e){} logAudit('other', 'settings', null, 'Pesa email disconnected on this device'); again(tr('Disconnected.'), true); }); });
 }
@@ -23188,7 +23207,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.605';
+var APP_VERSION = '2026.10.606';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23531,6 +23550,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.606', items:[
+    'Connect Pesa email right on the send page, then send with the PDF attached in one tap',
+    'A Gmail or email app message no longer says a PDF is attached before you add it'
+  ] },
   { v:'2026.10.605', items:[
     'Pesa is prepared for sending emails from its own address. The option appears in Settings once we switch it on',
     'The privacy agreement explains how Pesa email works'
