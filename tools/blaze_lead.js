@@ -70,7 +70,7 @@ function ldSelling(){ try{ return State.tab === 'sell' || !!(State.cart && State
 function ldFree(){
   try{
     if(document.hidden || !ldStaff() || !agentReady() || !lkVisible() || ldSelling() || lkTyping()) return false;
-    if(document.querySelector('#modalRoot .overlay,#authModalRoot .overlay,#agentRoot > *,#pesaIntro') || document.getElementById('bzDock') || _bzJob || LINK.chain.length) return false;
+    if(document.querySelector('#modalRoot .overlay,#authModalRoot .overlay,#agentRoot > *') || document.getElementById('bzDock') || _bzJob || LINK.chain.length) return false;
     if(!smAuto() && ldPro() && smMorningOn() && localStorage.getItem(smMorningKey()) !== todayKey()) return false;   // the morning report goes first
     return true;
   }catch(e){ return false; }
