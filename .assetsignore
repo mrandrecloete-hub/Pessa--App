@@ -15,3 +15,22 @@ CNAME
 /android-camera-studio
 /pdfmaster
 /pdfmaster-desktop
+# internal notes and source blocks: the apps do not load them. Only the two owner pages stay (they need the owner's sign in)
+/docs
+/tools/*
+!/tools/approve.html
+!/tools/licence_admin.html
+/royalstay/docs
+/royalstay/tools
+/royalstay/tests
+/royalstay/src
+/hospitality/docs
+/hospitality/tools
+/hospitality/tests
+/hospitality/src
+/mula/build.py
+/mula/check.js
+/mula/__pycache__
+*.md
+/royalstay/supabase
+/hospitality/supabase

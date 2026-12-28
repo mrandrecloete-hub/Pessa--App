@@ -1,0 +1,26 @@
+import { mkAccess } from './access_mock.mjs'; import { cleanPhone, LIMITS } from '../supabase/functions/_shared/accesshandler.mjs';
+let bad = 0; const ok = (c, n, x) => { console.log((c ? '  ok   ' : '  FAIL ') + n + (c ? '' : ' -> ' + JSON.stringify(x))); if(!c) bad++; };
+const S = 'a'.repeat(64), base = { id:'ABCD2345', secret:S, app:'pesa', business:'Kudu Shop', person:'Anna', phone:'081 234 5678', email:'anna@shop.na', channel:'email', terms:'1.4' };
+let h = await mkAccess(), r = await h.call('request', base);
+ok(r.status === 200 && r.body.mailed && h.sent[0].to === 'me@mula.na' && h.sent[0].replyTo === 'anna@shop.na' && /approve\.html#ABCD2345/.test(h.sent[0].text), 'a request by email reaches the owner with the approval page', [r, h.sent]);
+ok(h.rows.get('ABCD2345').phone === '264812345678' && !JSON.stringify([...h.rows.values()]).includes(S), 'the phone is tidied and the secret is only kept as a fingerprint');
+ok((await h.call('request', base)).body.status === 'pending' && h.sent.length === 1, 'sending the same request again changes nothing');
+ok((await h.call('request', { ...base, secret:'b'.repeat(64) })).status === 409, 'nobody can take over a request number');
+r = await h.call('check', { id:base.id, secret:S }); ok(r.body.status === 'pending' && !r.body.pass, 'before approval there is no pass');
+ok((await h.call('check', { id:base.id, secret:'b'.repeat(64) })).status === 404, 'a wrong secret learns nothing');
+for(const t of ['', 'bad', 'other']) for(const a of ['list', 'approve', 'refuse', 'link', 'me']) if((await h.call(a, { id:base.id, days:14 }, t)).status !== 401) ok(false, 'open to strangers: ' + a);
+ok(h.rows.get(base.id).status === 'pending', 'only the signed in owner can list, approve or refuse');
+for(const d of [-1, 366, 1.5, 'x', undefined]) if((await h.call('approve', { id:base.id, days:d }, 'good')).status !== 400) ok(false, 'days ' + d); ok(true, 'odd numbers of days are refused');
+r = await h.call('approve', { id:base.id, days:14 }, 'good'); const link = r.body.link; ok(r.status === 200 && r.body.mailed && h.sent[1].to === 'anna@shop.na' && h.sent[1].text.includes(link) && link.startsWith('https://app.pesanamibia.com/index.html#open='), 'approve makes a link and emails the shop');
+r = await h.call('check', { id:base.id, secret:S }); const pay = JSON.parse(Buffer.from(r.body.pass.split('.')[1], 'base64url')); ok(pay.plan === 'access' && pay.app === 'pesa' && pay.ref === base.id && (Date.parse(pay.exp) - Date.parse(pay.iat)) / 864e5 === 14, 'the waiting app gets its pass, for 14 days', pay);
+ok((await h.call('approve', { id:base.id, days:365 }, 'good')).status === 409 && (await h.call('refuse', { id:base.id }, 'good')).status === 409, 'an approved request cannot be decided twice');
+const tok = link.split('#open=')[1]; let n = 0; for(let i = 0; i < 6; i++) if((await h.call('open', { token:tok })).status === 200) n++; ok(n === LIMITS.openUses, 'the link works ' + LIMITS.openUses + ' times, then it is used up', n);
+const l2 = (await h.call('link', { id:base.id }, 'good')).body.link.split('#open=')[1]; ok((await h.call('open', { token:l2 })).status === 200, 'the owner can make a new link'); h.tick(15 * 864e5); ok((await h.call('open', { token:l2 })).status === 404, 'a link stops after 14 days');
+const l = (await h.call('list', {}, 'good')).body.requests; ok(l.length === 1 && !('pass' in l[0]) && !('secret_hash' in l[0]) && !('open_hash' in l[0]), 'the list holds no secrets');
+h = await mkAccess(); await h.call('request', { ...base, channel:'whatsapp', email:'' }); ok(h.sent.length === 0, 'a WhatsApp request sends no email'); r = await h.call('approve', { id:base.id, days:0 }, 'good'); ok(r.body.exp === '' && !r.body.mailed, 'access without an end date is possible, and no email address means no email');
+h = await mkAccess(); await h.call('request', base); await h.call('refuse', { id:base.id, note:'no' }, 'good'); r = await h.call('check', { id:base.id, secret:S }); ok(r.body.status === 'refused' && !r.body.pass, 'a refused request gets no pass'); ok((await h.call('link', { id:base.id }, 'good')).status === 409, 'and no link');
+for(const [o, e] of [[{ app:'x' }, 'bad_request'], [{ id:'abc' }, 'bad_request'], [{ business:' ' }, 'no_name'], [{ person:'' }, 'no_name'], [{ terms:'' }, 'no_agreement'], [{ email:'nope' }, 'bad_email'], [{ email:'' }, 'bad_email'], [{ channel:'whatsapp', phone:'12' }, 'bad_phone']]){ const x = await h.call('request', { ...base, id:'ZZZZ2222', ...o }); ok(x.status === 400 && x.body.error === e, 'refused: ' + JSON.stringify(o), x); }
+h = await mkAccess(); n = 0; for(let i = 0; i < 12; i++) if((await h.call('request', { ...base, id:'ABCD234' + 'ABCDEFGHJKLM'[i] })).status === 200) n++; ok(n === LIMITS.ipDay, 'one place can only ask ' + LIMITS.ipDay + ' times a day', n);
+r = await (h = await mkAccess()).call('request', { ...base, business:'A\r\nBcc: x@y.na' }); ok(!/[\r\n]/.test(h.sent[0].subject), 'a name cannot add mail lines');
+ok(cleanPhone('+264 81 234 5678') === '264812345678' && cleanPhone('0027821234567') === '27821234567' && cleanPhone('hello') === '', 'phone numbers from Namibia and abroad'); ok((await h.call('request', base, '', 'GET')).status === 405, 'only POST');
+console.log(bad ? 'FAILED' : 'ALL OK'); process.exit(bad ? 1 : 0);

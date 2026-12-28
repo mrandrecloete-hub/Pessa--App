@@ -335,7 +335,7 @@ async function openAccountOwnerSheet(replace){
   }); });
 }
 document.addEventListener('click', function(e){
-  var t = e.target && e.target.closest ? e.target.closest('[data-acct],[data-acctlogin]') : null; if(!t) return;
+  var t = e.target && e.target.closest ? e.target.closest('[data-acct="open"],[data-acctlogin]') : null; if(!t) return;
   if(t.hasAttribute('data-acctlogin')){
     if(State.company){ try{ sessionStorage.setItem('pesa_acct_login', '1'); }catch(x){} startNewBusiness(); }   // another shop is on this device: this one gets its own place
     else openAccountLoginSheet('owner');

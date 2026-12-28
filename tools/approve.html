@@ -1,7 +1,91 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>Licence approvals moved</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#F1F7F4;color:#10241C}main{max-width:560px;margin:40px auto;padding:0 16px}.card{background:#fff;border:1px solid #CFE5D8;border-radius:12px;padding:18px}a{color:#0B4A38;font-weight:700}</style></head>
-<body><main><div class="card"><h1 style="margin-top:0;font-size:20px">Licence approvals have moved</h1>
-<p>Payments are now handled in two steps, Confirm payment and then Send to customer, on the licence admin page. Nothing is sent to a customer until you tap Send.</p>
-<p><a href="licence_admin.html">Open the licence admin page</a></p></div></main></body></html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://trinqddnhirohnqotbax.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Approve access</title>
+<style>
+:root{--g:#0B4A38;--gold:#C9962A;--ink:#10241C;--mut:#4F6359;--line:#CFE5D8;--tint:#F1F7F4;--bad:#A33622}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--tint)}
+header{background:var(--g);color:#fff;padding:14px 16px;border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:10px}h1{margin:0;font-size:19px}h2{margin:0;font-size:18px}
+main{max-width:640px;margin:0 auto;padding:14px 14px 60px;display:grid;gap:14px}.card{background:#fff;border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:12px;padding:14px;display:grid;gap:10px}
+.card.approved{border-left-color:#2F7D4F}.card.refused{border-left-color:#999}label{font-size:14px;color:var(--mut);display:grid;gap:4px}input,select{font:inherit;padding:11px;border:1px solid var(--line);border-radius:10px;width:100%;background:#fff;color:var(--ink)}
+label.tick{display:flex;align-items:center;gap:10px}label.tick input{width:22px;height:22px;flex:none}
+button,a.b{font:inherit;font-weight:700;padding:12px 16px;border:0;border-radius:10px;background:var(--g);color:#fff;cursor:pointer;text-decoration:none;text-align:center;display:block}.ghost{background:#fff!important;color:var(--g)!important;border:1px solid var(--g)!important}.bad{background:#fff!important;color:var(--bad)!important;border:1px solid var(--bad)!important}.wa{background:#157A42!important}button:disabled{opacity:.5}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts>*{flex:1 1 150px}.tabs{display:flex;gap:6px}.tabs button{padding:8px 12px;flex:1}
+.msg{padding:10px 12px;border-radius:8px;background:#E3F3EA;color:#1D5A37}.msg.no{background:#FBE9E5;color:var(--bad)}.kv{display:grid;grid-template-columns:110px 1fr;gap:3px 10px;overflow-wrap:anywhere}.kv b{color:var(--mut);font-weight:600}.hint{margin:0;color:var(--mut);font-size:14px}[hidden]{display:none!important}
+</style></head><body>
+<header><h1>Approve access</h1><button class="ghost" id="out" style="padding:8px 12px" hidden>Sign out</button></header>
+<main>
+<section class="card" id="login" hidden><h2>Sign in</h2><p class="hint">With your licence admin email and password. Only you can approve.</p>
+<label>Email<input id="em" type="email" autocomplete="username"></label><label>Password<input id="pw" type="password" autocomplete="current-password"></label>
+<label class="tick"><input type="checkbox" id="keep" checked><span>Keep me signed in on this device. Only on your own phone or computer.</span></label><button id="go">Sign in</button></section>
+<div id="note" role="status"></div>
+<div id="app" hidden style="display:grid;gap:14px"><div class="tabs" id="tabs"></div><div id="list" style="display:grid;gap:12px"></div>
+<div class="acts"><button class="ghost" id="again">Refresh</button><a class="b ghost" href="licence_admin.html">Payments and licences</a></div></div>
+</main>
+<script>
+(function(){
+  'use strict';
+  // The server of Mula Pride Technologies. This key is the public one: every action here needs the owner's sign in, and the server checks it.
+  var URL_ = 'https://trinqddnhirohnqotbax.supabase.co', ANON = 'sb_publishable_z5lV6ghhcgso7OiQAo0w8g_lPsYzbvA', KEY = 'pesa_approver_v1';
+  var NAMES = { pesa:'Pesa Retail', royalstay:'RoyalStay', hospitality:'Pesa Hospitality' };
+  var $ = function(i){ return document.getElementById(i); }, token = '', refresh = '', rows = [], tab = 'pending', links = {}, busy = false;
+  var want = function(){ return (/^#([A-HJ-NP-Z2-9]{8})$/.exec(location.hash) || [])[1] || ''; };
+  function read(st){ try{ return JSON.parse(st.getItem(KEY) || 'null'); }catch(e){ return null; } }
+  function keep(on){ try{ localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); if(on !== null) (on ? localStorage : sessionStorage).setItem(KEY, JSON.stringify({ r:refresh, k:on })); }catch(e){} }
+  function el(tag, a, kids){ var n = document.createElement(tag); Object.keys(a || {}).forEach(function(k){ if(k === 'text') n.textContent = a[k]; else if(k === 'cls') n.className = a[k]; else if(k === 'on') n.onclick = a[k]; else n.setAttribute(k, a[k]); }); (kids || []).forEach(function(c){ if(c) n.appendChild(c); }); return n; }
+  function say(t, no){ $('note').textContent = ''; if(t) $('note').appendChild(el('div', { cls:'msg' + (no ? ' no' : ''), text:t })); }
+  function auth(grant, body){ return fetch(URL_ + '/auth/v1/token?grant_type=' + grant, { method:'POST', headers:{ 'content-type':'application/json', apikey:ANON }, body:JSON.stringify(body) }).then(function(r){ return r.json().then(function(j){ if(!r.ok || !j.access_token) throw Object.assign(new Error('auth'), { status:r.status }); token = j.access_token; refresh = j.refresh_token || ''; }); }); }
+  function renew(){ var on = !!read(localStorage); return auth('refresh_token', { refresh_token:refresh }).then(function(){ keep(on); }); }
+  function call(a, body, second){
+    return fetch(URL_ + '/functions/v1/access?a=' + a, { method:'POST', headers:{ 'content-type':'application/json', apikey:ANON, authorization:'Bearer ' + token }, body:JSON.stringify(body || {}) }).then(function(r){
+      if(r.status === 401 && !second && refresh) return renew().then(function(){ return call(a, body, true); }, function(e){ if(e.status) leave(); throw e; });
+      if(r.status === 401){ leave(); throw new Error('This sign in is not the owner.'); }
+      return r.json().then(function(j){ if(!r.ok) throw new Error(j.error === 'already_approved' ? 'This request is already approved.' : j.error === 'not_found' ? 'This request was not found.' : 'It did not work. Please try again.'); return j; });
+    });
+  }
+  function leave(){ token = refresh = ''; rows = []; links = {}; keep(null); show(); }
+  function show(){ var on = !!token; $('login').hidden = on; $('app').hidden = !on; $('app').style.display = on ? 'grid' : 'none'; $('out').hidden = !on; }
+  $('out').onclick = function(){ if(token) fetch(URL_ + '/auth/v1/logout?scope=local', { method:'POST', headers:{ apikey:ANON, authorization:'Bearer ' + token } }).catch(function(){}); leave(); say('You are signed out.'); };
+  $('go').onclick = function(){
+    var b = this; b.disabled = true; say('Signing in…');
+    auth('password', { email:$('em').value.trim(), password:$('pw').value }).then(function(){ $('pw').value = ''; keep($('keep').checked); show(); return load(); })
+      .catch(function(e){ say(e.message === 'auth' ? 'Wrong email or password.' : e.message === 'Failed to fetch' ? 'No internet. Please try again.' : e.message, true); }).then(function(){ b.disabled = false; });
+  };
+  $('pw').onkeydown = function(e){ if(e.key === 'Enter') $('go').click(); };
+  function load(){ say('Loading…'); return call('list').then(function(j){ rows = j.requests; var w = rows.filter(function(r){ return r.id === want(); })[0]; if(w) tab = w.status; say(want() && !w ? 'Request ' + want() + ' has not arrived yet. Ask the customer to keep the app open with internet on, then tap Refresh.' : ''); draw(); }); }
+  $('again').onclick = function(){ load().catch(fail); };
+  function fail(e){ if(token || e.message !== 'auth') say(e.message === 'Failed to fetch' ? 'No internet. Please try again.' : e.message === 'auth' ? 'Please sign in again.' : e.message, true); }
+  function wa(r, text){ return 'https://wa.me/' + r.phone + '?text=' + encodeURIComponent(text); }
+  function nice(d){ return d ? new Date(d).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' }) : ''; }
+  function approvedText(r, L){ return 'Hello ' + r.person + ', ' + r.business + ' is approved to use ' + NAMES[r.app] + '.' + (L.exp ? ' Your free trial runs until ' + nice(L.exp) + '.' : '') + '\n\nThe app opens by itself if it is waiting on your screen. Or open this link on the device you will use:\n' + L.link; }
+  function act(name, r, body, done){ if(busy) return; busy = true; say('One moment…'); call(name, Object.assign({ id:r.id }, body || {})).then(function(j){ say(''); done(j); draw(); }).catch(fail).then(function(){ busy = false; }); }
+  function card(r){
+    var kv = el('div', { cls:'kv' }), add = function(k, v){ if(v) { kv.appendChild(el('b', { text:k })); kv.appendChild(el('span', { text:v })); } };
+    add('Name', r.person); add('Phone', r.phone ? '+' + r.phone : ''); add('Email', r.email); add('App', NAMES[r.app]); add('Asked', new Date(r.created_at).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' }) + (r.channel === 'email' ? ', by email' : ', on WhatsApp')); add('Agreement', 'Accepted (' + r.terms + ')'); add('Request', r.id);
+    if(r.status === 'approved') add('Trial until', r.exp ? nice(r.exp) : 'No end date');
+    var c = el('section', { cls:'card ' + r.status, 'data-id':r.id }, [el('h2', { text:r.business }), kv]), hello = 'Hello ' + r.person + ', this is Mula Pride Technologies about your request for ' + NAMES[r.app] + ' (' + r.business + ').';
+    var talk = el('div', { cls:'acts' }, [r.phone && el('a', { cls:'b ghost', target:'_blank', rel:'noopener', href:wa(r, hello), text:'Talk on WhatsApp' }), r.email && el('a', { cls:'b ghost', href:'mailto:' + r.email + '?subject=' + encodeURIComponent('Your request for ' + NAMES[r.app]) + '&body=' + encodeURIComponent(hello), text:'Write an email' })]);
+    if(r.status !== 'approved'){
+      var sel = el('select', { 'data-days':'1' }, [[14, '14 days free'], [30, '30 days free'], [60, '60 days free'], [90, '90 days free'], [0, 'No end date (your own business)']].map(function(o){ return el('option', { value:o[0], text:o[1] }); }));
+      c.appendChild(talk); c.appendChild(el('label', {}, [document.createTextNode('Free trial'), sel]));
+      c.appendChild(el('div', { cls:'acts' }, [el('button', { text:'Approve', 'data-ok':'1', on:function(){ act('approve', r, { days:Number(sel.value) }, function(j){ r.status = 'approved'; r.exp = j.exp; links[r.id] = j; tab = 'approved'; }); } }),
+        r.status === 'pending' && el('button', { cls:'bad', text:'Refuse', 'data-no':'1', on:function(){ if(confirm('Refuse ' + r.business + '?')) act('refuse', r, {}, function(){ r.status = 'refused'; }); } })]));
+      return c;
+    }
+    var L = links[r.id];
+    if(!L){ c.appendChild(talk); c.appendChild(el('button', { cls:'ghost', text:'Send a new link', 'data-link':'1', on:function(){ act('link', r, {}, function(j){ links[r.id] = j; }); } })); return c; }
+    c.appendChild(el('div', { cls:'msg', text:'Approved. If the app is waiting on their screen it opens by itself.' + (L.mailed ? ' The link was also emailed to them.' : r.email ? ' The email could not be sent, so please send the link yourself.' : '') }));
+    c.appendChild(el('div', { cls:'acts' }, [r.phone && el('a', { cls:'b wa', target:'_blank', rel:'noopener', 'data-wa':'1', href:wa(r, approvedText(r, L)), text:'Send approval on WhatsApp' }),
+      el('button', { cls:'ghost', text:'Copy the message', on:function(){ var b = this; navigator.clipboard.writeText(approvedText(r, L)).then(function(){ b.textContent = 'Copied'; }, function(){ prompt('Copy this link:', L.link); }); } })]));
+    return c;
+  }
+  function draw(){
+    var T = $('tabs'), B = $('list'), w = want(); T.textContent = ''; B.textContent = '';
+    [['pending', 'Waiting'], ['approved', 'Approved'], ['refused', 'Refused']].forEach(function(t){ T.appendChild(el('button', { cls:tab === t[0] ? '' : 'ghost', 'aria-pressed':String(tab === t[0]), text:t[1] + ' (' + rows.filter(function(r){ return r.status === t[0]; }).length + ')', on:function(){ tab = t[0]; draw(); } })); });
+    var L = rows.filter(function(r){ return r.status === tab; }); L.sort(function(a, b){ return (b.id === w) - (a.id === w); });
+    if(!L.length) B.appendChild(el('p', { cls:'hint', text:tab === 'pending' ? 'Nobody is waiting.' : 'Nothing here yet.' })); L.forEach(function(r){ B.appendChild(card(r)); });
+  }
+  window.addEventListener('hashchange', function(){ if(token) load().catch(fail); });
+  var s = read(localStorage) || read(sessionStorage); if(s && s.r){ refresh = s.r; say('One moment…'); renew().then(function(){ show(); return load(); }).catch(function(e){ if(e.status) leave(); else show(); say(e.status ? 'Please sign in again.' : 'No internet. Open this page again when you are online.', true); }); } else show();
+})();
+</script></body></html>

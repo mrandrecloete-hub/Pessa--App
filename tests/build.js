@@ -9,13 +9,16 @@ for(const f of fs.readdirSync('fonts'))if(f.endsWith('.ttf')||f.endsWith('.woff2
 let s=fs.readFileSync('index.html','utf8');
 // the app code lives in app.js; the test build puts it back inline so the test hooks can be added
 s=s.replace(/<script src="app\.js[^"]*"><\/script>/,()=>'<script>'+fs.readFileSync('app.js','utf8')+'</script>');
+// most specs register a business at once, so the test copy starts without the access request and the licence lock; specs switch them on with setAcc and setLic
+s=s.replace(/^var (LIC_PUBLIC_KEY) = \{.*?\};/m,'var $1 = null;').replace(/^var (LIC_ENFORCE_FROM|LIC_SERVER|ACCESS_SERVER) = '[^']+'/gm,"var $1 = ''");
 const end=s.lastIndexOf('})();\n</script>');
 const body=s.slice(0,end);
 const names=new Set();
 for(const re of [/^function (\w+)\(/gm,/^(?:var|const|let) (\w+)\b/gm,/^async function (\w+)\(/gm])for(const m of body.matchAll(re))names.add(m[1]);
 names.delete('window');
 const items=[...names].sort().map(n=>`${n}:(typeof ${n}!=='undefined'?${n}:undefined)`).join(',');
-const extras="setLic:function(o){ if(o.pub!==undefined) LIC_PUBLIC_KEY=o.pub; if(o.enforce!==undefined) LIC_ENFORCE_FROM=o.enforce; if(o.server!==undefined) LIC_SERVER=o.server; _licInfo=null; _licNotified=false; },"+
+const extras="setAcc:function(o){ ACCESS_SERVER=o.server; LIC_PUBLIC_KEY=o.pub; _accPass=null; _accInfo=null; accInit(); if(document.querySelector('.regpage')) showAuthScreen('register'); },"+
+"setLic:function(o){ if(o.pub!==undefined) LIC_PUBLIC_KEY=o.pub; if(o.enforce!==undefined) LIC_ENFORCE_FROM=o.enforce; if(o.server!==undefined) LIC_SERVER=o.server; _licInfo=null; _licNotified=false; },"+
 "setShop:function(o){ if(o.api!==undefined) SHOP_API=o.api; if(o.viewer!==undefined) SHOP_VIEWER=o.viewer; },"+
 "setContact:function(o){ DEV_EMAIL=o.email||''; DEV_WHATSAPP=o.wa||''; },"+
 "trainState:function(){return _trainState;},"+

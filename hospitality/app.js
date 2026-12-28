@@ -6133,17 +6133,17 @@ function renderRegisterCompanyHtml(){
     regHeroHtml() +
     '<div class="reg-body">' +
       regOtherBusinessesHtml() +
-      '<div id="regBizSec">' +
+      (accOn() && !accReady() ? accHtml() : ('<div id="regBizSec">' +
       regSecHtml('building', tr('Register your business')) +
       '<div class="banner"><span class="bi">'+regIc('bulb')+'</span><span>'+tr('Just your business name and a password to start. Add your registration number, VAT, address and contact details later in Settings.')+'</span></div>' +
-      regF(tr('Business name'), 'building', '<input id="rcCompanyName" placeholder="e.g. Oryx Guest House">', false, true) +
+      regF(tr('Business name'), 'building', '<input id="rcCompanyName" value="'+esc(accOn() ? accGet().business || '' : '')+'" placeholder="e.g. Oryx Guest House">', false, true) +
       '<div class="field-row">' +
         regF(tr('Password'), 'lock', '<input id="rcOwnerPassword" type="password" placeholder="4+ characters">', false, true) +
         regF(tr('Confirm password'), 'lock', '<input id="rcOwnerPassword2" type="password" placeholder="Repeat it">', false, true) +
       '</div>' +
       '</div>' +
       '<div id="rcError"></div>' +
-      '<div class="actions"><button class="btn btn-primary btn-block reg-go" id="rcSubmit">'+regIc('userplus')+'<span>'+tr('Register &amp; continue')+'</span>'+regIc('chev')+'</button></div>' +
+      '<div class="actions"><button class="btn btn-primary btn-block reg-go" id="rcSubmit">'+regIc('userplus')+'<span>'+tr('Register &amp; continue')+'</span>'+regIc('chev')+'</button></div>')) +
       '<div style="text-align:center;margin-top:10px;"><button class="btn btn-ghost" type="button" data-forgot="1">'+tr('Forgot password?')+'</button></div>' +
       accountPickerHtml() +
       joinSyncHtml() +
@@ -6218,7 +6218,9 @@ function wireRegisterCompany(root){
       if(t.closest('#regOwnerSec')) setStep(2); else if(t.closest('#regBizSec')) setStep(1);
     });
   })();
+  if(accWire(root)) return;   // not approved yet: the request form is shown instead
   root.querySelector('#rcSubmit').addEventListener('click', function(){
+    if(accOn() && !accReady()){ showAuthScreen('register'); return; }
     var v = function(id){ var el = root.querySelector(id); return el && el.value ? el.value.trim() : ''; };
     var companyName = v('#rcCompanyName'), regNumber = v('#rcRegNumber'), address = v('#rcAddress'),
         town = v('#rcTown'), region = v('#rcRegion'), phone = v('#rcPhone'),
@@ -6250,8 +6252,9 @@ function wireRegisterCompany(root){
         var newUserRef = refs.users.doc();
         await newUserRef.set({ name: ownerName, email: ownerContact.toLowerCase(), role:'owner', passHash: passHash, active:true, createdAt: new Date().toISOString() });
         var displayName = tradingName || companyName;
-        State.settings.shopName = displayName;
+        State.settings.shopName = displayName; accUse();
         try{ await refs.settings.set(State.settings); }catch(e2){}
+        accDone();
         State.session = { userId: newUserRef.id, name: ownerName, role:'owner' };
         welcomeMark(newUserRef.id);   // the first session gets the one time pilot and backup prompts
         saveSessionLocal(newUserRef.id);
@@ -17869,10 +17872,10 @@ function openVatSummarySheet(){
    Licensing stays switched OFF until the seller's public key is pasted into LIC_PUBLIC_KEY below, so nothing locks
    by accident. Honest limit: a program that runs on the customer's own device can always be changed by a skilled
    person; this stops casual sharing and unpaid use, which is what a small business product needs. */
-var LIC_PUBLIC_KEY = null;     // paste the public key from the issuer tool here, for example {"kty":"EC","crv":"P-256","x":"...","y":"..."}
+var LIC_PUBLIC_KEY = {"kty":"EC","crv":"P-256","x":"dLhM4RrqAxwKPpJTwAUD4FhseMX2fxT569qRQsG2ZZk","y":"c-IDZv40ZbuEIxB15i2oPQpcXHFqmjPV-sHJNCJnX2E"};   // public on purpose: it only checks keys, it cannot make them
 var LIC_TRIAL_DAYS = 14, LIC_GRACE_DAYS = 7;
-var LIC_ENFORCE_FROM = '';     // "YYYY-MM-DD": businesses created before this day start their trial on it
-var LIC_SERVER = '';           // the web address of the licence server (supabase/functions/licence). Blank: keys are sent by hand on WhatsApp
+var LIC_ENFORCE_FROM = '2026-12-29';     // "YYYY-MM-DD": businesses created before this day start their trial on it
+var LIC_SERVER = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/licence';           // the web address of the licence server (supabase/functions/licence). Blank: keys are sent by hand on WhatsApp
 // users = most active staff accounts (the owner counts), branches = most branches (the main shop counts). 0 means no limit.
 var LIC_PLANS = {
   starter:  { name:'Starter',  users:3,  branches:1 },
@@ -17920,7 +17923,8 @@ function licVerify(raw){
     }, function(){ return { error:tr('Could not check the key on this device.') }; });
 }
 /** Re checks the key saved with the business settings (and caches the answer). */
-function licRefresh(){
+function licRefresh(){ return Promise.all([licKeyRefresh(), accRefresh()]); }
+function licKeyRefresh(){
   var key = licNorm(State.settings && State.settings.licenseKey);
   if(!key){ _licInfo = null; return Promise.resolve(); }
   if(_licInfo && _licInfo.rawKey === key) return Promise.resolve();
@@ -17938,6 +17942,7 @@ function licStatus(){
     if(now <= end + LIC_GRACE_DAYS * DAY) return { state:'grace', plan:p.plan, exp:p.exp, daysLeft:left, graceLeft:LIC_GRACE_DAYS + left };
     return { state:'expired', plan:p.plan, exp:p.exp, reason:'subscription' };
   }
+  var pass = accTrial(now); if(pass) return pass;   // approved shops: the trial that was agreed with them
   var start = Math.max(new Date(State.company.createdAt || 0).getTime() || 0, LIC_ENFORCE_FROM ? new Date(LIC_ENFORCE_FROM + 'T00:00:00').getTime() : 0);
   var tEnd = start + LIC_TRIAL_DAYS * DAY, tLeft = Math.ceil((tEnd - now) / DAY);
   if(now <= tEnd) return { state:'trial', daysLeft:tLeft, exp:licDate(tEnd) };
@@ -18072,6 +18077,151 @@ function licBannerHtml(){
     (isOwner() ? '<button class="btn btn-primary" type="button" id="licPayNow" style="margin-top:8px;">' + esc(tr(s.state === 'active' ? 'Renew now' : 'Pay for Pesa Hospitality')) + '</button>' : esc(tr('Ask the owner to renew.'))) + '</div>';
 }
 
+var ACCESS_SERVER = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/access', ACCESS_APP = 'hospitality', ACCESS_NAME = 'Pesa Hospitality';   // see ACCESS below. Blank ACCESS_SERVER: anyone can register
+/*ACCESS:START (generated by tools/embed_block.py from tools/access_gate.js, edit that file instead)*/
+/* ============================== ASKING FOR ACCESS ==============================
+   A new business asks Mula Pride Technologies for access, on WhatsApp or by email, and accepts the user agreement.
+   The owner approves on tools/approve.html, and the app opens here by itself with a signed pass (same key and format as a licence).
+   The pass carries the end of the free trial, or no end. Businesses that are already registered are not asked.
+   Server: supabase/functions/access. ACCESS_SERVER, ACCESS_APP and ACCESS_NAME stand just above this block. */
+var ACC_WA = '264836768512', ACC_ADMIN = 'https://app.pesanamibia.com/tools/approve.html', ACC_KEY = 'pesa_access_v1_' + ACCESS_APP;
+var _accPass = null, _accInfo = null, _accTimer = 0, _accNet = true, _accLast = '';
+function accOn(){ return !!(ACCESS_SERVER && LIC_PUBLIC_KEY); }
+function accGet(){ try{ return JSON.parse(localStorage.getItem(ACC_KEY) || 'null') || {}; }catch(e){ return {}; } }
+function accPut(o){ try{ if(o) localStorage.setItem(ACC_KEY, JSON.stringify(o)); else localStorage.removeItem(ACC_KEY); }catch(e){} }
+/** Checks a pass on this device: resolves its details, or null. */
+function accVerify(raw){
+  var p = String(raw || '').split('.'), d, sig, o;
+  if(p.length !== 3 || p[0] !== 'PESA1' || !LIC_PUBLIC_KEY || !pwSubtle()) return Promise.resolve(null);
+  try{ d = licUnb64(p[1]); sig = licUnb64(p[2]); o = JSON.parse(new TextDecoder().decode(d)); }catch(e){ return Promise.resolve(null); }
+  return crypto.subtle.importKey('jwk', LIC_PUBLIC_KEY, { name:'ECDSA', namedCurve:'P-256' }, false, ['verify'])
+    .then(function(k){ return crypto.subtle.verify({ name:'ECDSA', hash:'SHA-256' }, k, sig, d); })
+    .then(function(ok){ return ok && o && o.v === 1 && o.plan === 'access' && o.app === ACCESS_APP && /^(\d{4}-\d{2}-\d{2})?$/.test(o.exp || '') ? o : null; }, function(){ return null; });
+}
+function accEnd(o){ return o.exp ? new Date(o.exp + 'T23:59:59').getTime() : 0; }
+/** The pass that is waiting to be used for a new business, or null. */
+function accReady(){ return _accPass && (!_accPass.exp || accEnd(_accPass) >= licNow()) ? _accPass : null; }
+/** Keeps the checked pass of the business that is open, next to its licence (see licRefresh and licStatus). */
+function accRefresh(){
+  var raw = String((State.settings && State.settings.accessPass) || '');
+  if(!raw){ _accInfo = null; return Promise.resolve(); }
+  if(_accInfo && _accInfo.raw === raw) return Promise.resolve();
+  return accVerify(raw).then(function(o){ _accInfo = { raw:raw, payload:o }; });
+}
+/** What the pass says for licStatus: null when there is none, so the older rule counts. */
+function accTrial(now){
+  var raw = String((State.settings && State.settings.accessPass) || ''); if(!raw) return null;
+  if(!_accInfo || _accInfo.raw !== raw) return { state:'checking' };
+  var o = _accInfo.payload; if(!o) return null;
+  if(!o.exp) return { state:'off' };   // access without an end date
+  var end = accEnd(o); return now <= end ? { state:'trial', daysLeft:Math.max(1, Math.floor((end - now) / 86400000)), exp:o.exp } : { state:'expired', reason:'trial', exp:o.exp };
+}
+function accCall(action, body){
+  return fetch(ACCESS_SERVER + '?a=' + action, { method:'POST', keepalive:true, headers:{ 'content-type':'text/plain' }, body:JSON.stringify(body) })
+    .then(function(r){ return r.json().then(function(j){ j.http = r.status; return j; }); }).catch(function(){ return { http:0, error:'network' }; });
+}
+function accShown(){ var a = document.getElementById('authScreen'); return !State.company && a && a.querySelector('.regpage') && a.style.display !== 'none'; }
+function accRedraw(){ if(accShown()) showAuthScreen('register'); }
+/** Takes in a pass from the server. Resolves true when it is good. */
+function accTake(pass, business){
+  return accVerify(pass).then(function(o){
+    if(!o) return false;
+    var r = accGet(); r.pass = pass; r.status = 'approved'; r.business = business || r.business || ''; accPut(r); _accPass = o; clearTimeout(_accTimer);
+    accRedraw(); toast(tr('You are approved. Welcome!')); return true;
+  });
+}
+function accWaUrl(r){
+  return 'https://wa.me/' + ACC_WA + '?text=' + encodeURIComponent('Hello Mula Pride, I would like access to ' + ACCESS_NAME + '.\n\nBusiness: ' + r.business + '\nName: ' + r.person + '\nRequest: ' + r.id + '\nI have read and accept the user agreement.\n\nFor Mula Pride to approve: ' + ACC_ADMIN + '#' + r.id);
+}
+function accSend(r){ return accCall('request', { id:r.id, secret:r.secret, app:ACCESS_APP, business:r.business, person:r.person, phone:r.phone, email:r.email, channel:r.channel, terms:'terms and privacy ' + PRIVACY_VERSION, lang:(State.settings && State.settings.language) || 'en' }); }
+var ACC_WHY = { bad_email:'Check the email address.', bad_phone:'Check the phone number.', no_name:'Fill in your business name and your name.', too_many:'Too many requests today. Please message us on WhatsApp.' };
+/** Asks the server whether the request is approved. While the page is open it asks again by itself. */
+function accPoll(){
+  clearTimeout(_accTimer); var r = accGet(); if(!accOn() || !r.id || r.status !== 'pending' || accReady()) return Promise.resolve();
+  return (r.sent ? accCall('check', { id:r.id, secret:r.secret }) : accSend(r)).then(function(j){
+    var c = accGet(); if(c.id !== r.id || c.status !== 'pending') return;
+    _accNet = j.http !== 0; var n = document.getElementById('accNet'); if(n) n.hidden = _accNet;
+    if(j.status === 'approved' && j.pass) return accTake(j.pass, j.business);
+    if(!c.sent && j.http === 200){ c.sent = 1; accPut(c); }
+    else if(!c.sent && ACC_WHY[j.error]){ c.status = 'draft'; accPut(c); _accLast = ACC_WHY[j.error]; accRedraw(); return; }
+    else if(!c.sent && j.http === 409){ c.status = 'draft'; accPut(c); accRedraw(); return; }
+    if(j.status === 'refused'){ c.status = 'refused'; accPut(c); accRedraw(); return; }
+    if(c.sent && j.http === 404){ c.sent = 0; accPut(c); }   // the server does not know it any more: ask again
+    clearTimeout(_accTimer); if(accShown() && !document.hidden) _accTimer = setTimeout(accPoll, Date.now() - (c.at || 0) < 900000 ? 6000 : 30000);
+  });
+}
+/** The part of the sign up page that new visitors see until they are approved. */
+function accHtml(){
+  var r = accGet(), T = function(s){ return esc(tr(s)); }, h = '<div id="accBox">' + (typeof moveRegHtml === 'function' ? moveRegHtml() : '') + regSecHtml('shield', T(r.status === 'pending' ? 'Your request is with us' : 'Ask for access'));
+  if(r.status === 'pending'){
+    var wa = r.channel !== 'email';
+    return h + '<div class="banner" style="display:block;" role="status"><b>' + esc(r.business) + '</b><div style="margin-top:4px;">' + T(wa ? 'Send us the WhatsApp message, so we can talk about the user agreement and your free trial.' : 'We have your request and will reply to your email about the user agreement and your free trial.') + '</div></div>' +
+      '<div style="text-align:center;margin:14px 0;"><div style="font-size:12px;">' + T('Request number') + '</div><div style="font-family:monospace;font-size:24px;font-weight:800;letter-spacing:.12em;">' + esc(r.id) + '</div></div>' +
+      '<div class="banner" id="accNet"' + (_accNet ? ' hidden' : '') + '>' + ICONS.warn + '<span>' + T('No internet. We check again when you are online.') + '</span></div>' +
+      '<p style="text-align:center;font-size:14px;">' + T('As soon as we approve you, this page opens by itself. You can close it and come back later on this device.') + '</p>' +
+      '<div class="actions" style="flex-direction:column;"><a class="btn ' + (wa ? 'btn-primary' : 'btn-ghost') + ' btn-block" id="accWaAgain" style="text-decoration:none;justify-content:center;" target="_blank" rel="noopener" href="' + esc(accWaUrl(r)) + '">' + T('Open WhatsApp') + '</a>' +
+      '<button class="btn btn-ghost btn-block" id="accCheck" type="button">' + T('Check now') + '</button><button class="btn btn-ghost btn-block" id="accNew" type="button">' + T('Change my details') + '</button></div></div>';
+  }
+  if(r.status === 'refused') h += '<div class="banner">' + ICONS.warn + '<span>' + T('This request was not approved. Message us on WhatsApp if you think this is a mistake, or ask again.') + '</span></div>';
+  h += '<div class="banner"><span class="bi">' + regIc('bulb') + '</span><span>' + T('Tell us about your business. We talk to you about the user agreement and the free trial, and then switch on your access.') + '</span></div>' +
+    regF(T('Business name'), 'building', '<input id="accBiz" maxlength="80" autocomplete="organization" value="' + esc(r.business || '') + '">', false, true) +
+    regF(T('Your name'), 'user', '<input id="accName" maxlength="80" autocomplete="name" value="' + esc(r.person || '') + '">', false, true) +
+    '<div class="field-row">' + regF(T('WhatsApp number'), 'phone', '<input id="accPhone" type="tel" autocomplete="tel" placeholder="081 234 5678" value="' + esc(r.phone || '') + '">') +
+      regF(T('Email'), 'mail', '<input id="accMail" type="email" autocomplete="email" placeholder="name@example.com" value="' + esc(r.email || '') + '">') + '</div>' +
+    '<label for="accAgree" style="display:flex;gap:10px;align-items:center;margin:10px 0;cursor:pointer;"><input type="checkbox" id="accAgree" style="width:22px;height:22px;flex:none;"><span>' + T('I have read and accept the user agreement.') + '</span></label>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="accTerms" type="button">' + T('Read the user agreement') + '</button></div>' +
+    '<div id="accErr" role="alert">' + (_accLast ? '<div class="banner">' + ICONS.warn + '<span>' + T(_accLast) + '</span></div>' : '') + '</div>' +
+    '<div class="actions" style="flex-direction:column;"><button class="btn btn-primary btn-block" id="accWa" type="button">' + T('Ask on WhatsApp') + '</button><button class="btn btn-ghost btn-block" id="accEm" type="button">' + T('Ask by email') + '</button></div>' +
+    '<p style="font-size:12px;text-align:center;">' + T('We keep these details to answer your request and look after your account. We do not sell or share them.') + '</p></div>';
+  _accLast = ''; return h;
+}
+/** Connects the buttons. Returns true while the visitor still has to ask, so the sign up form is not there. */
+function accWire(root){
+  var box = root.querySelector('#accBox'); if(!box) return false;
+  var $ = function(id){ return box.querySelector('#' + id); };
+  if($('accCheck')){
+    $('accCheck').addEventListener('click', function(){ var b = this; b.disabled = true; accPoll().then(function(){ if(document.body.contains(b)){ b.disabled = false; toast(tr(_accNet ? 'Not approved yet.' : 'No internet. We check again when you are online.')); } }); });
+    $('accNew').addEventListener('click', function(){ var r = accGet(); accPut({ status:'draft', business:r.business, person:r.person, phone:r.phone, email:r.email }); clearTimeout(_accTimer); showAuthScreen('register'); });
+    accPoll(); return true;
+  }
+  $('accTerms').addEventListener('click', function(){ openLegalDoc('terms'); });
+  function ask(channel){
+    var v = function(i){ return $(i).value.trim(); }, fail = function(m, f){ $('accErr').innerHTML = '<div class="banner">' + ICONS.warn + '<span>' + esc(tr(m)) + '</span></div>'; if(f) $(f).focus(); };
+    var r = { business:v('accBiz'), person:v('accName'), phone:v('accPhone'), email:v('accMail') };
+    if(!r.business || !r.person) return fail('Fill in your business name and your name.', r.business ? 'accName' : 'accBiz');
+    if((channel === 'whatsapp' || r.phone) && r.phone.replace(/\D/g, '').length < 9) return fail(r.phone ? 'Check the phone number.' : 'Fill in your WhatsApp number.', 'accPhone');
+    if((channel === 'email' || r.email) && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email)) return fail(r.email ? 'Check the email address.' : 'Fill in your email address.', 'accMail');
+    if(!$('accAgree').checked) return fail('Read the user agreement and tick the box first.', 'accAgree');
+    var u = new Uint8Array(40), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; crypto.getRandomValues(u);
+    r.id = Array.prototype.map.call(u.slice(0, 8), function(x){ return A.charAt(x % 32); }).join(''); r.secret = Array.prototype.map.call(u.slice(8), function(x){ return (x < 16 ? '0' : '') + x.toString(16); }).join('');
+    r.channel = channel; r.status = 'pending'; r.at = Date.now(); accPut(r); _accNet = true;
+    showAuthScreen('register');   // sends the request at once
+    if(channel === 'whatsapp') openExternalUrl(accWaUrl(r));   // still inside the tap, so the browser does not block it
+  }
+  $('accWa').addEventListener('click', function(){ ask('whatsapp'); }); $('accEm').addEventListener('click', function(){ ask('email'); });
+  return true;
+}
+/** When the business is registered its pass goes with its settings, and a next business has to ask again. */
+function accUse(){ if(accOn() && _accPass) State.settings.accessPass = accGet().pass; }
+function accDone(){ if(!accOn()) return; accPut(null); _accPass = null; }
+/** At the start: a saved pass, an approval link (#open=...), and coming back from WhatsApp. */
+function accInit(){
+  if(!accOn()) return;
+  var r = accGet(); if(r.pass) accVerify(r.pass).then(function(o){ _accPass = o; if(o) accRedraw(); });
+  function link(){
+    var m = /^#open=([a-f0-9]{64})$/.exec(location.hash); if(!m) return;
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    if(accReady()) return;
+    accCall('open', { token:m[1] }).then(function(j){
+      if(j.pass) return accTake(j.pass, j.business);
+      if(!accReady()) toast(tr(j.http ? 'This approval link was already used or has expired. Ask us for a new one.' : 'No internet. Open the approval link again when you are online.'));
+    });
+  }
+  link(); window.addEventListener('hashchange', link);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && accShown()) accPoll(); }); window.addEventListener('online', function(){ if(accShown()) accPoll(); });
+}
+/*ACCESS:END*/
+accInit();
 /* ============================== PAY FOR PESA ==============================
    Prices and the payment details live here, in one place. Leave a payment detail empty and the
    screen says "coming soon" instead of showing it. Pesa Hospitality never takes a payment itself: the shop pays you,
@@ -20211,7 +20361,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.15';
+var APP_VERSION = '2026.11.16';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20520,6 +20670,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.16', items:[
+    'New properties now ask for access first, on WhatsApp or by email, and accept the user agreement. When Mula Pride approves, the app opens by itself',
+    'The free trial is 14 days from the approval. Businesses that already use the app get 14 days from 29 December 2026'
+  ] },
   { v:'2026.11.15', items:[
     'The Namibian coat of arms is removed from the bottom of the pages and from the sign up page'
   ]},
@@ -20822,7 +20976,7 @@ function openNearbySheet(){
 /* ============================== PRIVACY AND CONFIDENTIALITY ============================== */
 // Plain language agreement every user accepts after registering or signing
 // in for the first time on a device. No hyphen or dash characters in the text.
-var PRIVACY_VERSION = '1.1';
+var PRIVACY_VERSION = '1.2';
 var PRIVACY_INTRO = 'Pesa Hospitality respects your business. This agreement explains, in plain words, how your information is kept confidential and safe. It is between you and Pesa Hospitality, provided by Pesa Hospitality.';
 var PRIVACY_SECTIONS = [
   { h:'1. Your business information belongs to you', items:[
@@ -20866,6 +21020,7 @@ var PRIVACY_SECTIONS = [
     'For questions or concerns about privacy, contact the Pesa Hospitality Representative Team through the support page in the app'
   ]},
   { h:'9. What we keep about your subscription', items:[
+    'When you ask for access, we keep your business name, your name, your phone number or email address, the date and that you accepted the user agreement, so that we can answer you and switch on your access',
     'When you subscribe or ask for support, we keep your Licence reference, your business name, the contact details you send us and your proof of payment',
     'We use them only to issue your licence, give you support and keep our records. We do not sell or share them',
     'We keep them for as long as we need them for your subscription and our records, and then delete them',
@@ -21065,8 +21220,8 @@ var ABOUT_FEATURES = [
   'Terms, privacy and support pages that say plainly what Pesa Hospitality does and does not do'
 ];
 
-var DEV_EMAIL = '';   // contact details are removed for now; buttons and lines that use them hide themselves while these are empty
-var DEV_WHATSAPP = '';
+var DEV_EMAIL = 'mulapride@pesanamibia.com';   // contact details are removed for now; buttons and lines that use them hide themselves while these are empty
+var DEV_WHATSAPP = '+264 83 676 8512';
 
 // "Working with and without internet" section shown on the About page.
 // Same rule as the rest of this page: no hyphen or dash characters.
