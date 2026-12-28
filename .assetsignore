@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+.assetsignore
+.wrangler
+node_modules
+wrangler.jsonc
+package.json
+package-lock.json
+CNAME
+/tests
+/src
+/supabase
+/pesa-server
+/android-camera-studio
+/pdfmaster
+/pdfmaster-desktop

@@ -1,0 +1,20 @@
+# Folder addresses for Cloudflare hosting (see wrangler.jsonc). A new folder with its own index.html needs two lines here.
+/ /index.html 200
+/hospitality /hospitality/ 301
+/hospitality/ /hospitality/index.html 200
+/mula/books /mula/books/ 301
+/mula/books/ /mula/books/index.html 200
+/mula/drafter /mula/drafter/ 301
+/mula/drafter/ /mula/drafter/index.html 200
+/mula/games/jungle-escape /mula/games/jungle-escape/ 301
+/mula/games/jungle-escape/ /mula/games/jungle-escape/index.html 200
+/mula /mula/ 301
+/mula/ /mula/index.html 200
+/nampromo /nampromo/ 301
+/nampromo/ /nampromo/index.html 200
+/royalstay /royalstay/ 301
+/royalstay/ /royalstay/index.html 200
+/site /site/ 301
+/site/ /site/index.html 200
+/word-of-hope /word-of-hope/ 301
+/word-of-hope/ /word-of-hope/index.html 200

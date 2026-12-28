@@ -1,0 +1,7 @@
+// Cloudflare hosting (Workers static files). Not Cloudflare Pages: Pages sends /index.html back to /, and Pesa sends / to /index.html, so the app would never open.
+// "html_handling": "none" serves every address exactly as written; the folder addresses are listed in _redirects. What is not published is in .assetsignore.
+{
+  "name": "pesanamibia",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./", "html_handling": "none", "not_found_handling": "none" }
+}
