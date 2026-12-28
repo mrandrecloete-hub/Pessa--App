@@ -48,8 +48,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('bad reference refused', (await P('request', { ref:'nope', plan:'pro' })).status === 400);
   ck('a plan from the other app is refused', (await P('request', { ref:REF, plan:'standard', app:'pesa' })).status === 400);
   const r1 = await P('request', { ref:REF, shop:'Throwaway Shop', email:'shop@customer.test', plan:'pro', period:'yearly', app:'pesa' });
-  ck('request saved as awaiting payment with every field', r1.status === 200 && rows.length === 1 && rows[0].status === 'awaiting_payment' && rows[0].app === 'pesa' && rows[0].amount_due === 2990 && rows[0].shop === 'Throwaway Shop' && rows[0].email === 'shop@customer.test' && rows[0].period === 'yearly', rows);
-  const notice = mails[mails.length - 1]; ck('owner gets a notice with the details and a link to the admin page', notice.to === 'owner@mula.test' && /Throwaway Shop/.test(notice.text) && /PESA-ABCD-EFGH/.test(notice.text) && /N\$2,990\.00/.test(notice.text) && /yearly/.test(notice.text) && /https:\/\/x\.test\/admin/.test(notice.text) && /awaiting payment/.test(notice.text), notice.text);
+  ck('request saved as awaiting payment with every field', r1.status === 200 && rows.length === 1 && rows[0].status === 'awaiting_payment' && rows[0].app === 'pesa' && rows[0].amount_due === 3000 && rows[0].shop === 'Throwaway Shop' && rows[0].email === 'shop@customer.test' && rows[0].period === 'yearly', rows);
+  const notice = mails[mails.length - 1]; ck('owner gets a notice with the details and a link to the admin page', notice.to === 'owner@mula.test' && /Throwaway Shop/.test(notice.text) && /PESA-ABCD-EFGH/.test(notice.text) && /N\$3,000\.00/.test(notice.text) && /yearly/.test(notice.text) && /https:\/\/x\.test\/admin/.test(notice.text) && /awaiting payment/.test(notice.text), notice.text);
   const before = mails.length; await P('request', { ref:REF, shop:'Throwaway Shop', plan:'business', period:'monthly', app:'pesa' });
   ck('asking again updates the same request and sends no second notice', rows.length === 1 && rows[0].plan === 'business' && mails.length === before);
   ck('app is told pending, and gets no key', (await P('status', {}, { ref:REF })).body.status === 'pending' && !(await P('status', {}, { ref:REF })).body.key);
@@ -59,7 +59,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   const early = await A('send', { id, confirm:true }); ck('Send is refused before Confirm payment', early.status === 409 && rows[0].status === 'awaiting_payment' && mails.length === before, early.body);
   ck('Confirm needs an amount', (await A('confirm', { id })).status === 400);
   const mailsBefore = mails.length;
-  const c = await A('confirm', { id, amount:6990, paidDate:'2026-12-14', method:'EFT / bank transfer', bankRef:'FNB 123' });
+  const c = await A('confirm', { id, amount:6000, paidDate:'2026-12-14', method:'EFT / bank transfer', bankRef:'FNB 123' });
   ck('Confirm payment: status ready to send, key made', c.status === 200 && rows[0].status === 'ready_to_send' && /^PESA1\./.test(rows[0].key), c.body);
   const pv = mails.slice(mailsBefore);
   ck('exactly one preview email, to the owner only, with both PDFs', pv.length === 1 && pv[0].to === 'owner@mula.test' && /PREVIEW/.test(pv[0].subject) && pv[0].attachments.length === 2 && pv[0].attachments.every(a => a.base64.length > 2000), pv.map(m => m.to));
@@ -94,10 +94,10 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   ck('Reject: closed, nothing sent, app gets nothing', (await A('reject', { id:jid, note:'no payment found' })).status === 200 && rows.find(x => x.id === jid).status === 'rejected' && !mails.some(m => m.to === 'n@m.test') && (await P('status', {}, { ref:'PESA-REJ0-0001' })).body.status === 'none');
   ck('a rejected request cannot be confirmed or sent', (await A('confirm', { id:jid, amount:1 })).status === 409 && (await A('send', { id:jid, confirm:true })).status === 409);
   await P('request', { ref:'PESA-CAN0-0001', shop:'Changed Mind', plan:'pro', period:'monthly' }); const cid = rows.find(x => x.ref === 'PESA-CAN0-0001').id;
-  await A('confirm', { id:cid, amount:299 }); ck('Cancel works from ready to send and removes the key', (await A('cancel', { id:cid })).status === 200 && rows.find(x => x.id === cid).status === 'cancelled' && !rows.find(x => x.id === cid).key);
+  await A('confirm', { id:cid, amount:300 }); ck('Cancel works from ready to send and removes the key', (await A('cancel', { id:cid })).status === 200 && rows.find(x => x.id === cid).status === 'cancelled' && !rows.find(x => x.id === cid).key);
   // renewal adds to the end date
   await P('request', { ref:REF, shop:'Throwaway Shop', email:'shop@customer.test', plan:'business', period:'monthly', app:'pesa' }); const nid = rows.filter(x => x.ref === REF && x.status === 'awaiting_payment')[0].id;
-  await A('confirm', { id:nid, amount:699 }); const p2 = await verifyLicence(pub, rows.find(x => x.id === nid).key);
+  await A('confirm', { id:nid, amount:600 }); const p2 = await verifyLicence(pub, rows.find(x => x.id === nid).key);
   ck('renewing early starts from the current end date', p2.exp > pay.exp, [p2.exp, pay.exp]);
 
   // --- records and CSV

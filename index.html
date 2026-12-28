@@ -765,6 +765,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .overlay{ position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(10,14,12,0.55); z-index:40; display:flex; align-items:flex-end; justify-content:center; }
   .overlay.center{ align-items:center; padding:20px; }
   #licGate{ position:fixed; top:0; right:0; bottom:0; left:0; z-index:35; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:20px; overflow:auto; }
+  #licGate .btn.btn-ghost{ color:#F2FFF8 !important; } #licGate .banner div{ color:#F2FFF8 !important; }
   .licgate-card{ width:100%; max-width:440px; background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:24px; text-align:center; color:var(--text); }
   .sheet{
     width:100%; max-width:480px; background:var(--surface); border-radius:20px 20px 0 0;
@@ -3288,4 +3289,4 @@ html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !import
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.598"></script>
+<script src="app.js?v=2026.10.599"></script>

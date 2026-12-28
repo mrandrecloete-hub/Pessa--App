@@ -270,8 +270,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 
   /* ---------- client documents: proof of payment and licence certificate ---------- */
   var SELLER = { name:'Pesa Namibia', email:'ecrypted5@gmail.com', whatsapp:'081 821 1692', place:'Windhoek, Namibia' };
-  var PRICES = { pro:{ m:299, y:2990 }, business:{ m:699, y:6990 } };
-  var LIMITS = { free:'Up to 2 staff accounts, 1 branch', pro:'Up to 5 staff accounts, 1 shop', business:'Up to 20 staff accounts, up to 3 branches' };
+  var PRICES = { pro:{ m:300, y:3000 }, business:{ m:600, y:6000 } };
+  var LIMITS = { pro:'Owner and up to 3 employees, 1 shop', business:'Unlimited employees and branches' };
   var lastIssue = null;
   function cap(w){ return w.charAt(0).toUpperCase() + w.slice(1); }
   function money(n){ n = Number(n) || 0; return 'N$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }

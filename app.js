@@ -20550,14 +20550,13 @@ function openVatSummarySheet(){
    person; this stops casual sharing and unpaid use, which is what a small business product needs. */
 var LIC_PUBLIC_KEY = null;     // paste the public key from the issuer tool here, for example {"kty":"EC","crv":"P-256","x":"...","y":"..."}
 var LIC_TRIAL_DAYS = 14, LIC_GRACE_DAYS = 7;
-var LIC_DROP_TO_FREE = true;   // true: when the trial or a plan ends, Pesa keeps working on Pesa Free. false: lock the app instead
 var LIC_ENFORCE_FROM = '';     // "YYYY-MM-DD": businesses created before this day start their trial on it
 var LIC_SERVER = '';           // the web address of the licence server (supabase/functions/licence). Blank: keys are sent by hand on WhatsApp
-// users = most active staff accounts (the owner counts), branches = most branches (the main shop counts). 0 means no limit.
+// There is no free plan: 14 days free, then a paid plan. users = most active accounts: the owner plus the employees (so 4 = 3 employees),
+// branches = most branches (the main shop counts). 0 means no limit.
 var LIC_PLANS = {
-  free:     { name:'Pesa Free',     users:2,  branches:1 },
-  pro:      { name:'Pesa Pro',      users:5,  branches:1 },
-  business: { name:'Pesa Business', users:20, branches:3 }
+  pro:      { name:'Pesa Pro',      users:4,  branches:1 },
+  business: { name:'Pesa Business', users:0,  branches:0 }
 };
 var LIC_OPEN = { name:'Pesa', users:0, branches:0 };   // used during the trial and while licensing is off: nothing is limited
 var _licInfo = null;           // the saved key after checking: { rawKey, payload } or { rawKey, error }
@@ -20624,11 +20623,14 @@ function licStatus(){
   if(now <= tEnd) return { state:'trial', daysLeft:tLeft, exp:licDate(tEnd) };
   return { state:'expired', reason:'trial', exp:licDate(tEnd) };
 }
-function licPlanName(s){ if(s.state === 'expired') return tr(LIC_PLANS.free.name); return s.plan ? tr(LIC_PLANS[s.plan].name) : ''; }
+/** What a plan includes, in words. */
+function licStaffText(p){ return p.users ? tr('Owner and up to {0} employees').replace('{0}', p.users - 1) : tr('Unlimited employees'); }
+function licBranchText(p){ return !p.branches ? tr('unlimited branches') : p.branches === 1 ? tr('1 shop') : tr('up to {0} branches').replace('{0}', p.branches); }
+function licPlanName(s){ return s.plan ? tr(LIC_PLANS[s.plan].name) : ''; }
 /** The limits that apply right now. During the trial everything is open. */
 function licLimits(){
   var s = licStatus();
-  if(s.state === 'expired') return LIC_PLANS.free;   // an ended trial or plan drops to Pesa Free: nothing is locked or deleted
+  if(s.state === 'expired') return LIC_PLANS[s.plan] || LIC_PLANS.pro;   // Pesa is locked then (licRenderGate); nothing is deleted
   return (s.state === 'active' || s.state === 'grace') ? LIC_PLANS[s.plan] : LIC_OPEN;
 }
 /** Used before adding a staff member or a branch. Returns false (and explains) when the plan is full. */
@@ -20654,8 +20656,7 @@ function licMailUrl(s){ return buildMailtoUrl(DEV_EMAIL, 'Pesa licence ' + licRe
  *  owner can always make a backup from the lock screen. */
 function licRenderGate(s){
   var g = document.getElementById('licGate');
-  // An ended trial or plan no longer locks Pesa: it drops to Pesa Free (see licLimits). The full lock screen is kept for a switch.
-  if(!s || s.state !== 'expired' || LIC_DROP_TO_FREE){ if(g) g.remove(); return; }
+  if(!s || s.state !== 'expired'){ if(g) g.remove(); return; }
   if(!g){ g = document.createElement('div'); g.id = 'licGate'; document.body.appendChild(g); try{ closeModal(); }catch(e){} }
   var owner = isOwner();
   g.innerHTML = '<div class="licgate-card">' +
@@ -20664,12 +20665,13 @@ function licRenderGate(s){
     '<p style="color:var(--text-muted);font-size:14px;line-height:1.5;margin:0 0 14px;">' + tr('Your records are safe and nothing has been deleted. Subscribe to carry on selling with Pesa.') + ' ' + tr('Plans start at {0} a month.').replace('{0}', fmtMoney(PAY_PLANS.pro.monthly)) + '</p>' +
     '<div class="banner" style="display:block;text-align:left;margin-bottom:12px;"><div style="font-size:12px;color:var(--text-muted);">' + tr('Licence reference') + '</div><div style="font-family:monospace;font-size:18px;font-weight:700;letter-spacing:.04em;">' + esc(licRef()) + '</div></div>' +
     (owner
-      ? '<div class="actions" style="flex-direction:column;">' + (hasDevWa() ? '<a class="btn btn-primary btn-block" style="text-decoration:none;justify-content:center;" target="_blank" rel="noopener" href="' + esc(licWhatsAppUrl(s)) + '">' + tr('Subscribe on WhatsApp') + '</a>' : '') +
+      ? '<div class="actions" style="flex-direction:column;"><button class="btn btn-primary btn-block" id="lgPay" type="button">' + tr('Pay for Pesa') + '</button>' + (hasDevWa() ? '<a class="btn btn-ghost btn-block" style="text-decoration:none;justify-content:center;" target="_blank" rel="noopener" href="' + esc(licWhatsAppUrl(s)) + '">' + tr('Subscribe on WhatsApp') + '</a>' : '') +
         '<button class="btn btn-ghost btn-block" id="lgKey" type="button">' + tr('I have a licence key') + '</button>' +
         '<button class="btn btn-ghost btn-block" id="lgBackup" type="button">' + tr('Download a backup of my data') + '</button></div>'
       : '<p style="font-size:14px;">' + tr('Please ask the owner of the business to renew the subscription.') + '</p>' +
         '<div class="actions"><button class="btn btn-ghost btn-block" id="lgOut" type="button">' + tr('Log out') + '</button></div>') +
     '</div>';
+  var py = g.querySelector('#lgPay'); if(py) py.addEventListener('click', openPaySheet);
   var k = g.querySelector('#lgKey'); if(k) k.addEventListener('click', openLicenceSheet);
   var b = g.querySelector('#lgBackup'); if(b) b.addEventListener('click', function(){ try{ openBackupsSheet(); }catch(e){} });
   var o = g.querySelector('#lgOut'); if(o) o.addEventListener('click', logout);
@@ -20741,9 +20743,9 @@ function licPoll(){
 }
 function licBannerText(s){
   if(s.state === 'trial') return tr('Free trial: {0} days left.').replace('{0}', Math.max(0, s.daysLeft));
-  if(s.state === 'grace') return tr('Your subscription ended. Pesa drops to Pesa Free in {0} days unless you renew.').replace('{0}', Math.max(0, s.graceLeft));
+  if(s.state === 'grace') return tr('Your subscription ended. Pesa locks in {0} days unless you renew. Your records stay safe.').replace('{0}', Math.max(0, s.graceLeft));
   if(s.state === 'active') return tr('Your subscription ends in {0} days.').replace('{0}', Math.max(0, s.daysLeft));
-  if(s.state === 'expired') return tr('Your plan has ended, so Pesa is now on Pesa Free. Your records are safe. Subscribe to get Pro or Business back.');
+  if(s.state === 'expired') return tr('Your free time or plan has ended. Your records are safe. Subscribe to carry on.');
   return '';
 }
 /** A strip at the top of the dashboard when the trial is running or the subscription is close to ending. */
@@ -20761,8 +20763,8 @@ function licBannerHtml(){
    screen says "coming soon" instead of showing it. Pesa never takes a payment itself: the shop pays you,
    sends proof, and you send back a licence key. */
 var PAY_PLANS = {
-  pro:      { monthly:299, yearly:2990 },    // per shop, 2 months free when paid yearly
-  business: { monthly:699, yearly:6990 }     // up to 3 branches, 2 months free when paid yearly
+  pro:      { monthly:300, yearly:3000 },    // per shop, 2 months free when paid yearly
+  business: { monthly:600, yearly:6000 }     // unlimited employees and branches, 2 months free when paid yearly
 };
 var PAY_SETUP = 1500;                          // setup and training, once
 var PAY_METHOD_LINE = 'Paid by bank transfer or debit order to Mula Pride Technologies CC.';
@@ -20823,7 +20825,7 @@ function openPaySheet(){
     var plans = Object.keys(PAY_PLANS).map(function(k){
       var pl = LIC_PLANS[k], pr = PAY_PLANS[k], on = sel.plan === k;
       return '<button type="button" class="row" data-payplan="'+k+'" style="width:100%;text-align:left;'+(on ? 'border-color:var(--primary);box-shadow:0 0 0 2px var(--primary) inset;' : '')+'">' +
-        (k === 'business' ? '<span class="pay-ribbon">'+tr('Most Popular')+'</span>' : '')+'<span class="pay-planic" aria-hidden="true">'+(k === 'business' ? PAYG_ICO.brief : PAYG_ICO.crown)+'</span><div class="main"><div class="title">'+esc(tr(pl.name))+(on ? ' ✓' : '')+'</div><div class="sub">'+(pl.users ? tr('Up to {0} staff accounts').replace('{0}', pl.users) : tr('Unlimited staff accounts'))+' · '+(pl.branches ? tr('up to {0} branches').replace('{0}', pl.branches) : tr('unlimited branches'))+'</div></div>' +
+        (k === 'business' ? '<span class="pay-ribbon">'+tr('Most Popular')+'</span>' : '')+'<span class="pay-planic" aria-hidden="true">'+(k === 'business' ? PAYG_ICO.brief : PAYG_ICO.crown)+'</span><div class="main"><div class="title">'+esc(tr(pl.name))+(on ? ' ✓' : '')+'</div><div class="sub">'+licStaffText(pl)+' · '+licBranchText(pl)+'</div></div>' +
         '<div class="trail"><b style="font-size:18px;">'+fmtMoney(sel.period === 'yearly' ? pr.yearly : pr.monthly)+'</b><div class="sub">'+(sel.period === 'yearly' ? tr('per year') : tr('per month'))+'</div></div></button>';
     }).join('');
     var det = '';
@@ -20846,7 +20848,7 @@ function openPaySheet(){
       '<div class="pay-per"><button type="button" class="btn '+(sel.period === 'monthly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="monthly">'+PAYG_ICO.cal+'<span>'+tr('Monthly')+'</span></button><button type="button" class="btn '+(sel.period === 'yearly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="yearly">'+PAYG_ICO.cal+'<span>'+tr('Yearly:')+' <em>'+tr('2 months free')+'</em></span></button></div>' +
       '<div class="rowlist">'+plans+'</div>' +
       '<div class="small" style="margin:6px 0 0;font-size:12px;color:var(--text-muted);">'+tr(PAY_METHOD_LINE)+'</div>' +
-      '<div class="small" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);">'+tr('Pesa Free is N$0 for very small traders. Setup and training is N$1,500 once. Yearly plans give 2 months free. Lodges and guesthouses: see RoyalStay Hospitality.')+'</div>' +
+      '<div class="small" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);">'+tr('Every new shop gets 14 days free. Setup and training is N$1,500 once. Yearly plans give 2 months free. Lodges and guesthouses: see RoyalStay Hospitality.')+'</div>' +
       '<div class="section-title">'+tr('How to pay')+'</div>' +
       '<div class="banner pay-amt" style="display:flex;"><span class="pay-amtic" aria-hidden="true">'+PAYG_ICO.coins+'</span><div><div style="font-size:12px;color:var(--text-muted);">'+tr('Amount to pay')+'</div><div class="num" id="payAmt" style="font-size:22px;font-weight:800;">'+fmtMoney(amt)+'</div></div></div>' +
       det +
@@ -20929,7 +20931,7 @@ function openLicenceSheet(){
   var planRows = Object.keys(LIC_PLANS).map(function(k){
     var p = LIC_PLANS[k], pp = PAY_PLANS[k];
     return '<div class="row"><div class="main"><div class="title">' + esc(tr(p.name)) + (s.plan === k && s.state !== 'trial' ? ' ✓' : '') + '</div>' +
-      '<div class="sub">' + (p.users ? tr('Up to {0} staff accounts').replace('{0}', p.users) : tr('Unlimited staff accounts')) + ' · ' + (p.branches ? tr('up to {0} branches').replace('{0}', p.branches) : tr('unlimited branches')) + '</div></div>' +
+      '<div class="sub">' + licStaffText(p) + ' · ' + licBranchText(p) + '</div></div>' +
       '<div class="trail"><b style="font-size:18px;">' + (pp ? fmtMoney(pp.monthly) : fmtMoney(0)) + '</b><div class="sub">' + (pp ? tr('per month') + ' · ' + fmtMoney(pp.yearly) + ' ' + tr('per year') : tr('free')) + '</div></div></div>';
   }).join('');
   var html = '<div class="sheet-head"><h2>' + tr('Licence and subscription') + '</h2></div>' +
@@ -23090,7 +23092,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.598';
+var APP_VERSION = '2026.10.599';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23433,6 +23435,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.599', items:[
+    'New prices: Pesa Pro is N$300 a month for the owner and up to 3 employees, and Pesa Business is N$600 a month with no limit on employees or branches',
+    'Every new shop gets 14 days free. There is no free plan after that. Your records are never deleted, and the owner can always make a backup',
+    'The Forensics page is now fully translated into Afrikaans and German'
+  ] },
   { v:'2026.10.598', items:[
     'The Forensics page has a new look with a live radar: every dot is a real sign, and the nearer to the middle, the sooner you should check it',
     'The agent tells you in plain words what to start with, who is in more than one sign, and when it happened',

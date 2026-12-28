@@ -25,10 +25,10 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.evaluate(()=>window.__t.openPaySheet()); await p.waitForSelector('#payPaid');
  ck('I have paid button shown', true); ck('email shown for documents', /owner@shop\.com/.test(await p.innerText('#payRoot')));
  await p.click('[data-payplan="pro"]'); await p.click('#payPaid'); await p.waitForSelector('#payWaiting');
- ck('server has pending request with ref, shop, email, plan', rows.length===1 && rows[0].ref===ref && rows[0].shop==='Auto Shop' && rows[0].email==='owner@shop.com' && rows[0].plan==='pro' && rows[0].amount_due===299, rows);
+ ck('server has pending request with ref, shop, email, plan', rows.length===1 && rows[0].ref===ref && rows[0].shop==='Auto Shop' && rows[0].email==='owner@shop.com' && rows[0].plan==='pro' && rows[0].amount_due===300, rows);
  await p.click('#payCheck'); await p.waitForTimeout(600);
  ck('still waiting while not approved', !!(await p.$('#payWaiting')) && (await p.evaluate(()=>window.__t.licStatus().state))!=='active');
- const id0=rows[0].id; mails=[]; const c1=await admin('confirm',{id:id0,amount:299}); await p.click('#payCheck'); await p.waitForTimeout(600);
+ const id0=rows[0].id; mails=[]; const c1=await admin('confirm',{id:id0,amount:300}); await p.click('#payCheck'); await p.waitForTimeout(600);
  ck('Confirm payment only emails the owner a preview, nothing goes to the customer', c1.body.ok && mails.length===1 && mails[0].to==='owner@mula.test' && /PREVIEW/.test(mails[0].subject) && !mails.some(m=>m.to==='owner@shop.com'), c1.body);
  ck('app still waiting while only confirmed, not sent', !!(await p.$('#payWaiting')) && (await p.evaluate(()=>window.__t.licStatus().state))!=='active');
  const r=await admin('send',{id:id0,confirm:true});
