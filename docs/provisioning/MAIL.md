@@ -14,3 +14,5 @@ Stop a shop: in the table `pesa_mail_shops` set `blocked` to true. More emails: 
 Tests: `node tests/mail_srv_t.mjs` and `tests/specs/pesamail_t.js`.
 
 RoyalStay uses the same service (since RoyalStay 2026.11.64). It sends `app: 'royalstay'`, so guests see `The lodge via RoyalStay` from `royalstay@` on the same domain, and replies go to the lodge. Both apps share the 80 emails a day. Test: `royalstay/tests/specs/rsmail_t.js`.
+
+The `account` function (log in from other devices) serves both apps in the same way (since RoyalStay 2026.11.65). RoyalStay's log ins are stored under `royalstay:` and the email address, so one address can have a shop and a lodge. Tests: `tests/account_srv_t.mjs`, `tests/specs/acctlogin_t.js` and `royalstay/tests/specs/acctlogin_t.js` (that one needs `tests/account_mock.mjs` and `supabase/functions/_shared` from the root).

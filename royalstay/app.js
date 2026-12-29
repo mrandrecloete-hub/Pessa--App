@@ -2026,12 +2026,13 @@ function renderForgotHtml(){
       '<div id="fpStep2" style="display:none;">' +
         '<div class="banner" id="fpSentNote"></div>' +
         '<div class="field"><label>'+tr('6-digit reset code')+'</label><input id="fpCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456"></div>' +
-        '<div class="field"><label>'+tr('New password')+'</label><input id="fpNew" type="password" autocomplete="new-password" placeholder="'+tr('At least 4 characters')+'"></div>' +
+        '<div class="field"><label>'+tr('New password')+'</label><input id="fpNew" type="password" autocomplete="new-password" placeholder="'+tr('At least 8 characters')+'"></div>' +
         '<div class="field"><label>'+tr('Confirm new password')+'</label><input id="fpNew2" type="password" autocomplete="new-password" placeholder="'+tr('Repeat password')+'"></div>' +
         '<div id="fpError2"></div>' +
         '<div class="actions"><button class="btn btn-primary btn-block" id="fpChange" type="button">'+tr('Change password')+'</button></div>' +
         '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" id="fpResend" type="button">'+tr('Resend code')+'</button></div>' +
       '</div>' +
+      (Store.mode() === 'local' ? '<div class="actions" style="margin-top:12px;"><button class="btn btn-ghost btn-block" id="fpKey" type="button">'+tr('I am the owner and have a recovery key')+'</button></div>' : '') +
       '<div class="actions" style="margin-top:12px;"><button class="btn btn-ghost btn-block" id="fpBack" type="button">'+tr('Back to sign in')+'</button></div>' +
     '</div>' +
   '</div>';
@@ -2040,6 +2041,7 @@ function wireForgot(root){
   var $ = function(id){ return root.querySelector(id); };
   function banner(el, msg){ el.innerHTML = msg ? '<div class="banner">'+ICONS.warn+'<span>'+esc(msg)+'</span></div>' : ''; }
   var chosen = null, cooldownTimer = null;
+  if($('#fpKey')) $('#fpKey').addEventListener('click', function(){ openForgotSheet($('#fpEmail').value); });
   $('#fpBack').addEventListener('click', function(){ showAuthScreen(State.company ? 'login' : 'register'); });
 
   async function sendCode(){
@@ -2235,7 +2237,7 @@ function syncSettingsHtml(){
   return '<div class="section-title">'+tr('Advanced RoyalStay Connection settings')+'</div>' +
     '<div class="banner" style="display:block;">'+(on
       ? tr('Sync is ON. Every change is saved on this device first, then sent to the cloud automatically. Your other devices receive it within seconds.')
-      : tr('This connects your devices. Turn it on so your shop’s data is the same on every phone and computer, and safe in the cloud. It works automatically and also while you are offline, changes send when the internet returns.'))+
+      : tr('This connects your devices. Turn it on so your lodge’s data is the same on every phone and computer, and safe in the cloud. It works automatically and also while you are offline, changes send when the internet returns.'))+
       '<div id="syncStatusLine" style="margin-top:8px;">'+syncStatusLineHtml()+'</div></div>' +
     (on
       ? '<div class="field"><label>'+tr('Your sync code (keep it private)')+'</label><input id="syCodeShow" readonly value="'+esc(c.code)+'" style="font-family:monospace;letter-spacing:0.5px;"></div>' +
@@ -2293,7 +2295,8 @@ function wireSyncSettings(ov){
 function joinSyncHtml(){
   if(Store.mode() !== 'local') return '';
   return '<div class="section-title" style="margin-top:22px;">'+tr('Already use RoyalStay on another device?')+'</div>' +
-    '<div class="actions"><button class="btn btn-ghost btn-block" type="button" data-joinsync="1">'+tr('Connect to an existing business')+'</button></div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block" type="button" data-acctlogin="1">'+tr('Log in to my lodge')+'</button></div>' +
+    '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" type="button" data-joinsync="1">'+tr('Use my own cloud project')+'</button></div>' +
     '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" type="button" data-joinnearby="1">'+tr('Connect with nearby Wi-Fi (no internet)')+'</button></div>';
 }
 function openJoinSyncSheet(){
@@ -5841,6 +5844,7 @@ var BT_HELP_TOPICS = [
   ['Record an expense', 'expense cost spend rent electricity', function(){ setTab('expenses'); }],
   ['Back up my data', 'backup restore save copy folder drive', function(){ openBackupsSheet(); }, true],
   ['Change my password', 'password change pin forgot', function(){ openAccountSheet(); }],
+  ['Log in from other devices', 'device login log in phone tablet computer another second sync recovery key', function(){ if(isOwner()) openAccountOwnerSheet(); else toast(tr('Only the owner can do this.')); }],
   ['Fingerprint or face unlock', 'fingerprint face biometric unlock passkey', function(){ openAccountSheet(); }],
   ['Print barcode labels', 'barcode label print sticker price tag', function(){ openLabelsSheet(); }, true],
   ['Loyalty points for customers', 'loyalty points rewards discount regular', function(){ openLoyaltySheet(); }, true],
@@ -6349,12 +6353,13 @@ function renderRegisterCompanyHtml(){
     regHeroHtml() +
     '<div class="reg-body">' +
       regOtherBusinessesHtml() +
+      (Store.mode() === 'local' ? '<div class="actions" style="margin:0 0 14px;"><button class="btn btn-ghost btn-block" type="button" data-acctlogin="1">'+tr('Already have a lodge here? Log in')+'</button></div>' : '') +
       (accOn() && !accReady() ? accHtml() : ('<div id="regBizSec">' +
       regSecHtml('building', tr('Register your business')) +
       '<div class="banner"><span class="bi">'+regIc('bulb')+'</span><span>'+tr('Just your business name and a password to start. Add your registration number, VAT, address and contact details later in Settings.')+'</span></div>' +
       regF(tr('Business name'), 'building', '<input id="rcCompanyName" value="'+esc(accOn() ? accGet().business || '' : '')+'" placeholder="e.g. Kudu Lantern Guesthouse">', false, true) +
       '<div class="field-row">' +
-        regF(tr('Password'), 'lock', '<input id="rcOwnerPassword" type="password" placeholder="4+ characters">', false, true) +
+        regF(tr('Password'), 'lock', '<input id="rcOwnerPassword" type="password" placeholder="8+ characters">', false, true) +
         regF(tr('Confirm password'), 'lock', '<input id="rcOwnerPassword2" type="password" placeholder="Repeat it">', false, true) +
       '</div>' +
       '</div>' +
@@ -7753,7 +7758,8 @@ function renderLoginHtml(){
 function newHereHtml(){
   return '<div class="newhere"><div class="nh-t">'+tr('New here?')+'</div><div class="nh-b">' +
     '<button class="btn btn-ghost" id="empSignupBtn" type="button">'+tr('I have an invite code')+'</button>' +
-    '<button class="btn btn-ghost" id="loginRegisterBtn" type="button" data-newbiz="1">'+tr('Register a new business')+'</button></div>' +
+    '<button class="btn btn-ghost" id="loginRegisterBtn" type="button" data-newbiz="1">'+tr('Register a new business')+'</button>' +
+    (Store.mode() === 'local' ? '<button class="btn btn-ghost" type="button" data-acctlogin="1">'+tr('Log in to another lodge')+'</button>' : '') + '</div>' +
     '<div style="text-align:center;margin-top:14px;"><button type="button" data-erase-device="1" style="all:unset;cursor:pointer;font-size:12.5px;color:var(--text-muted);text-decoration:underline;">'+tr('Forgot the passwords? Erase everything on this device')+'</button></div></div>';
 }
 /* ---- erase everything on this device, from the outside (sign in and register screens), for when every password is forgotten ----
@@ -7872,7 +7878,7 @@ function wireLoginView(root){
         unlockBtn.disabled = true;
         pwCheck(val, u.passHash).then(function(okPw){
           if(okPw){
-            authOk(u.id); pwUpgrade(u, val);
+            authOk(u.id); pwUpgrade(u, val); acctSeen(u, val);
             State.session = { userId:u.id, name:u.name, role:u.role };
             _bioLockPending = false;
             saveSessionLocal(u.id);
@@ -8009,7 +8015,7 @@ function openStaffSheet(user){
       f.innerHTML = '<div class="field"><label>'+tr('4-digit PIN (used to log in)')+'</label><input id="sfEmail" style="display:none;"><input id="sfPass" type="password" inputmode="numeric" maxlength="4" placeholder="e.g. 4821"></div>';
     } else {
       f.innerHTML = '<div class="field"><label>'+tr('Phone or email (optional, used to log in)')+'</label><input id="sfEmail" placeholder="081 234 5678 or name@example.com"></div>' +
-        '<div class="field"><label>'+tr('Password')+'</label><input id="sfPass" type="password" placeholder="At least 4 characters"></div>';
+        '<div class="field"><label>'+tr('Password')+'</label><input id="sfPass" type="password" placeholder="'+tr('At least 8 characters')+'"></div>';
     }
   }
   renderCredFields();
@@ -15580,7 +15586,7 @@ function openSettingsSheet(){
 '', false) +
     stGrp('Cloud sync and backup','Keep your data safe and on every device',
 ''+
-    (isOwner() ? syncSettingsHtml() : '') +
+    (isOwner() ? acctSettingsHtml() + syncSettingsHtml() : '') +
     '<div class="section-title">Backup &amp; data safety</div>' +
     '<div class="banner">'+(Store.isCloud()?'Your data is stored in your own private RoyalStay cloud space and kept only for you, no one else can see it unless you export and share a file yourself.':'Your data is stored only on this device. Export a backup regularly and keep a copy somewhere safe, clearing your browser data would otherwise erase it.')+'</div>' +
     '<div class="actions">' +
@@ -19245,7 +19251,7 @@ var LESSONS = [
       tip:'You can read the full agreement any time under Menu, Terms, privacy and support, and on the About RoyalStay page.' },
     { title:'Promise one: your records belong to your property', text:'Your bookings, guests, tabs, sales and credit accounts belong strictly to your property. RoyalStay has no access to them.',
       where:'Menu → About RoyalStay → Your privacy and confidentiality' },
-    { title:'Promise two: your own device first', text:'RoyalStay saves your data to your own computer or device first. If you turn on cloud syncing, your records go to a private online database that you control through Supabase. Our own server is used for access requests and licences.',
+    { title:'Promise two: your own device first', text:'RoyalStay saves your data to your own computer or device first. If you turn on cloud syncing, your records go to a private online database that you control through Supabase. If you turn on log in from other devices, a locked copy that we cannot read without your password or recovery key is kept on our server. The privacy agreement lists what our server keeps.',
       where:'Settings → Advanced RoyalStay Connection settings' },
     { title:'Promise three: no hidden backdoors', text:'The application does not send usage tracking, background analytics or financial reports back to RoyalStay.',
       where:'Menu → About RoyalStay → Your privacy and confidentiality',
@@ -21183,7 +21189,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.64';
+var APP_VERSION = '2026.11.65';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21517,6 +21523,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.65', items:[
+    'Log in from other devices: open your lodge on another phone, tablet or computer with your email and password, and give each staff member their own log in. Your records are locked before they leave the device. Turn it on in Settings, Cloud sync and backup',
+    'If two devices give away the same room while the internet is off, both bookings are kept and the home page warns you to move one'
+  ] },
   { v:'2026.11.64', items:[
     'Send booking confirmations, quotes, bills and receipts by email with the PDF attached. Connect once with a code to your own email address, and the replies of guests come to you. Documents with a logo are now much smaller',
     'All documents now have the blue and gold of RoyalStay. The green design can still be chosen in Settings, Document template'
@@ -21994,7 +22004,7 @@ function openNearbySheet(){
 /* ============================== PRIVACY AND CONFIDENTIALITY ============================== */
 // Plain language agreement every user accepts after registering or signing
 // in for the first time on a device. No hyphen or dash characters in the text.
-var PRIVACY_VERSION = '1.3';
+var PRIVACY_VERSION = '1.4';
 var PRIVACY_INTRO = 'RoyalStay respects your business. This agreement explains, in plain words, how your information is kept confidential and safe. It is between you and RoyalStay, provided by RoyalStay Hospitality.';
 var PRIVACY_SECTIONS = [
   { h:'1. Your business information belongs to you', items:[
@@ -22003,7 +22013,8 @@ var PRIVACY_SECTIONS = [
   ]},
   { h:'2. What the developer can and cannot see', items:[
     'In the installed app, your records are stored on your own device. If you switch on the Advanced RoyalStay Connection, they are also stored in your own private online project that you create and control',
-    'The developer keeps no copy of your business records. What we keep when you ask for access or subscribe is listed in section 9',
+    'If you switch on log in from other devices, your records, including guest details, are locked on your device and a locked copy is kept on the RoyalStay server, run by the RoyalStay team and hosted by Supabase outside Namibia. We keep your log in email and your staff log in names. We never receive your password. We cannot read the records without your password or your recovery key. If you ask us to email you the recovery key, it passes through our server once, is not kept there, and is in the email. A weak or shared password makes the locked copy easier to open, so choose a strong one',
+    'Apart from what this agreement lists, the developer keeps no copy of your business records. What we keep when you ask for access or subscribe is listed in section 9',
     'The app does not send usage reports, tracking or analytics to the developer',
     'The only exception is the Claude preview copy of RoyalStay, which keeps its data in Claude storage. Use the installed app at its own web address for your real business'
   ]},
@@ -22024,7 +22035,7 @@ var PRIVACY_SECTIONS = [
     'Owners decide which staff can use the app and what each role can see'
   ]},
   { h:'6. Other services you choose to use', items:[
-    'Password reset emails are sent through an email service that you set up. It receives only the email address and the reset code',
+    'Password reset emails are sent through an email service that you set up. It receives only the email address and the reset code. If you switch on log in from other devices, the code, the reset link and the recovery key go to your email through Resend, the company outside Namibia that delivers them and may keep them for a time',
     'When you share an invoice or report through WhatsApp or email, that app receives what you choose to share',
     'If you connect RoyalStay email, the emails you send with it (the receiver, the message and the PDF) pass through the mail service run by the RoyalStay team, which does not keep a copy of them, and through Resend, the company outside Namibia that delivers them and keeps them for a time. We keep your lodge’s name and email address, and for about a month when emails were sent, so we can count the daily limits and stop misuse. You can disconnect it in Settings',
     'Your online project for the Advanced RoyalStay Connection is held by you, under that provider’s own terms'
@@ -22048,8 +22059,8 @@ var PRIVACY_SECTIONS = [
 ];
 
 /*LEGAL:START (generated by tools/build_legal.py from docs/legal.json, edit that file)*/
-var LEGAL_VERSION = "1.1";
-var LEGAL_DOCS = {"terms": {"title": "Terms of Service", "intro": "These terms are the agreement between you (the business using RoyalStay) and RoyalStay, provided by RoyalStay Hospitality (we, us). Please read them. By registering a business or using RoyalStay you accept them, and you confirm that you may accept them for your business.", "sections": [{"h": "1. The service", "items": ["RoyalStay is business software for shops. It runs on your own computers and devices, and stores your records there. If you switch on the Advanced RoyalStay Connection, your records are also kept in your own online project that you create and control", "Some features need an internet connection, for example cloud sync, password reset emails and loading the PDF engine for the first time", "RoyalStay records and controls card sales but does not process card payments or connect to a bank. You take card payments on your own card machine"]}, {"h": "2. Free trial", "items": ["Every new business gets a free trial of 14 days from the day it is registered, with every feature open and no payment details needed", "When the trial ends you need a licence to carry on. Nothing is deleted when a trial ends. You can still make a backup of your records"]}, {"h": "3. Your licence", "items": ["We give you a non exclusive, non transferable right to use RoyalStay for one business, for the period and plan on your licence key", "A licence key is tied to your business's Licence reference. You may not share your key with another business, resell or rent RoyalStay, copy it for others, or remove or work around the licence checks", "Your employees may use RoyalStay for your business, within the limits of your plan"]}, {"h": "4. Plans, prices and payment", "items": ["The plans, what each includes, and their prices are shown on our price list or told to you when you subscribe. Prices are in Namibian dollars unless we say otherwise", "You pay in advance for the period you choose, by electronic transfer or mobile wallet. We send your licence key after we confirm your payment", "We may change prices. A change never affects a period you have already paid for, and we will tell you before it applies to your next renewal"]}, {"h": "5. Renewal and what happens when a licence ends", "items": ["Nothing renews by itself and we do not keep your payment details. To carry on, you renew and we send a new key", "RoyalStay warns you before your licence ends. After it ends there is a short grace period of 7 days, then RoyalStay locks until you renew", "While locked your records stay where they are and the owner can still download a backup. Renewing opens RoyalStay again with everything as you left it"]}, {"h": "6. Your data and backups", "items": ["Your business records belong to you. We cannot see them, open them or recover them, as explained in the confidentiality and privacy agreement", "You are responsible for backing up your data. Because it is stored on your own devices first, losing a device, clearing the browser data, or uninstalling the app can erase it if there is no backup", "Cloud sync is not a backup. A wrong change on one device is copied to the others"]}, {"h": "7. Your responsibilities", "items": ["Keep your records accurate and use RoyalStay lawfully", "Tax and other filings are your responsibility. VAT figures and reports in RoyalStay are working figures built from what you record. They are not tax, accounting or legal advice, so check them with NamRA or your accountant", "Keep passwords, PINs, sync codes and licence keys private, and decide carefully who in your business gets each role", "You are responsible for handling your customers' personal details lawfully and with care"]}, {"h": "8. Acceptable use", "items": ["Do not use RoyalStay for anything unlawful, to harm others, or to try to break, overload or get around the app or its licence checks", "Do not copy, change or reverse engineer RoyalStay except where the law allows it"]}, {"h": "9. Support and updates", "items": ["We give support by WhatsApp and email. We work to answer quickly and fix faults, but we do not promise a fixed response time unless we agree one with you in writing", "We release updates to fix faults, improve security and add features. Keep RoyalStay up to date. We may change or retire a feature, and we will tell you in advance when the change is large"]}, {"h": "10. Ownership", "items": ["We own RoyalStay, its code, design, name and logo. You own your data", "If you send us ideas or feedback, we may use them to improve RoyalStay without paying you"]}, {"h": "11. No guarantee, and limits on our responsibility", "items": ["We take care to make RoyalStay reliable, but it is provided as it is. We do not promise that it will be error free, always available, or fit for a particular purpose", "As far as the law allows, we are not responsible for indirect or consequential loss, loss of profit, loss of business or loss of data, including loss that happens because there was no backup", "As far as the law allows, our total responsibility to you for any claim is limited to what you paid us in the 3 months before the claim", "Nothing in these terms limits a responsibility that the law does not allow us to limit"]}, {"h": "12. Ending the agreement", "items": ["You can stop at any time by not renewing. There is no cancellation fee. Your licence works until the end of the period you paid for", "We may suspend or end a licence if you break these terms, use RoyalStay unlawfully, share a key, or a payment is reversed or found to be fraudulent. We will tell you why where we can", "Refunds are explained in the refunds and cancellation terms"]}, {"h": "13. Changes to these terms", "items": ["We may update these terms. When we do, RoyalStay shows the new version and asks you to accept it. If you do not accept, you can stop using RoyalStay and make a backup of your records"]}, {"h": "14. Governing law and contact", "items": ["These terms are governed by the laws of Namibia, and the Namibian courts may hear any dispute. We will first try to settle any problem with you in good faith", "Questions about these terms: contact the RoyalStay Representative Team through the support page in the app"]}]}, "refunds": {"title": "Refunds and cancellation", "intro": "We want you to be sure before you pay, so every new business starts with a free 14 day trial. This page explains how cancelling and refunds work once you subscribe.", "sections": [{"h": "1. Cancelling", "items": ["You can cancel at any time by simply not renewing. Nothing renews by itself and there is no cancellation fee", "Your licence keeps working until the end of the period you paid for. After that RoyalStay locks, your records are kept, and you can still download a backup"]}, {"h": "2. When we refund", "items": ["A payment made twice or by mistake is refunded in full", "If a fault stops RoyalStay from working and we cannot fix it within 14 days of you telling us about it, we refund the unused full months of your current period", "We also refund whenever the law requires it"]}, {"h": "3. When we do not refund", "items": ["Once a licence key has been issued, payments for a period that has started are not refunded because you changed your mind, stopped using RoyalStay, or did not use all of the period. This is why the free trial exists", "We do not refund a licence that was ended because these terms were broken"]}, {"h": "4. Upgrading and downgrading", "items": ["You can move to a bigger plan at any time. You pay the difference for the rest of your period and we send a new key", "A move to a smaller plan starts at your next renewal"]}, {"h": "5. How to ask for a refund", "items": ["Send your Licence reference, the date of the payment, your proof of payment and a short note of what went wrong, to the RoyalStay Representative Team through the support page in the app", "We answer within 5 working days. Approved refunds are paid back to the account or wallet that paid, within 10 working days"]}]}, "support": {"title": "Support", "intro": "Stuck, or something not working? Message us and we will help.", "sections": [{"h": "How to reach us", "items": ["Contact details will be shown here when they are published by the RoyalStay Representative Team"]}, {"h": "What to send so we can help faster", "items": ["Your business name and Licence reference (Menu, Licence and subscription)", "What you were doing and what happened instead. A screenshot helps", "The kind of computer or device you use and whether it was online"]}, {"h": "Before you message", "items": ["Try Search help in the menu, and the Training lessons", "Never send us your password, PIN, sync code or backup file unless we ask and you agree. We can fix most things without them"]}]}};
+var LEGAL_VERSION = "1.2";
+var LEGAL_DOCS = {"terms": {"title": "Terms of Service", "intro": "These terms are the agreement between you (the business using RoyalStay) and RoyalStay, provided by RoyalStay Hospitality (we, us). Please read them. By registering a business or using RoyalStay you accept them, and you confirm that you may accept them for your business.", "sections": [{"h": "1. The service", "items": ["RoyalStay is business software for lodges, guest houses, hotels, restaurants and bars. It runs on your own computers and devices, and stores your records there. If you switch on the Advanced RoyalStay Connection, your records are also kept in your own online project that you create and control. If you switch on log in from other devices, a locked copy of your records is also kept on the RoyalStay server so your other devices can fetch them", "Some features need an internet connection, for example cloud sync, password reset emails and loading the PDF engine for the first time", "RoyalStay records and controls card sales but does not process card payments or connect to a bank. You take card payments on your own card machine"]}, {"h": "2. Free trial", "items": ["Every new business gets a free trial of 14 days from the day it is registered, with every feature open and no payment details needed", "When the trial ends you need a licence to carry on. Nothing is deleted when a trial ends. You can still make a backup of your records"]}, {"h": "3. Your licence", "items": ["We give you a non exclusive, non transferable right to use RoyalStay for one business, for the period and plan on your licence key", "A licence key is tied to your business's Licence reference. You may not share your key with another business, resell or rent RoyalStay, copy it for others, or remove or work around the licence checks", "Your employees may use RoyalStay for your business, within the limits of your plan"]}, {"h": "4. Plans, prices and payment", "items": ["The plans, what each includes, and their prices are shown on our price list or told to you when you subscribe. Prices are in Namibian dollars unless we say otherwise", "You pay in advance for the period you choose, by electronic transfer or mobile wallet. We send your licence key after we confirm your payment", "We may change prices. A change never affects a period you have already paid for, and we will tell you before it applies to your next renewal"]}, {"h": "5. Renewal and what happens when a licence ends", "items": ["Nothing renews by itself and we do not keep your payment details. To carry on, you renew and we send a new key", "RoyalStay warns you before your licence ends. After it ends there is a short grace period of 7 days, then RoyalStay locks until you renew", "While locked your records stay where they are and the owner can still download a backup. Renewing opens RoyalStay again with everything as you left it"]}, {"h": "6. Your data and backups", "items": ["Your business records belong to you. We cannot see them, open them or recover them, as explained in the confidentiality and privacy agreement", "You are responsible for backing up your data. Because it is stored on your own devices first, losing a device, clearing the browser data, or uninstalling the app can erase it if there is no backup", "Cloud sync is not a backup. A wrong change on one device is copied to the others"]}, {"h": "7. Your responsibilities", "items": ["Keep your records accurate and use RoyalStay lawfully", "Tax and other filings are your responsibility. VAT figures and reports in RoyalStay are working figures built from what you record. They are not tax, accounting or legal advice, so check them with NamRA or your accountant", "Keep passwords, PINs, sync codes and licence keys private, and decide carefully who in your business gets each role", "You are responsible for handling your customers' personal details lawfully and with care"]}, {"h": "8. Acceptable use", "items": ["Do not use RoyalStay for anything unlawful, to harm others, or to try to break, overload or get around the app or its licence checks", "Do not copy, change or reverse engineer RoyalStay except where the law allows it"]}, {"h": "9. Support and updates", "items": ["We give support by WhatsApp and email. We work to answer quickly and fix faults, but we do not promise a fixed response time unless we agree one with you in writing", "We release updates to fix faults, improve security and add features. Keep RoyalStay up to date. We may change or retire a feature, and we will tell you in advance when the change is large"]}, {"h": "10. Ownership", "items": ["We own RoyalStay, its code, design, name and logo. You own your data", "If you send us ideas or feedback, we may use them to improve RoyalStay without paying you"]}, {"h": "11. No guarantee, and limits on our responsibility", "items": ["We take care to make RoyalStay reliable, but it is provided as it is. We do not promise that it will be error free, always available, or fit for a particular purpose", "As far as the law allows, we are not responsible for indirect or consequential loss, loss of profit, loss of business or loss of data, including loss that happens because there was no backup", "As far as the law allows, our total responsibility to you for any claim is limited to what you paid us in the 3 months before the claim", "Nothing in these terms limits a responsibility that the law does not allow us to limit"]}, {"h": "12. Ending the agreement", "items": ["You can stop at any time by not renewing. There is no cancellation fee. Your licence works until the end of the period you paid for", "We may suspend or end a licence if you break these terms, use RoyalStay unlawfully, share a key, or a payment is reversed or found to be fraudulent. We will tell you why where we can", "Refunds are explained in the refunds and cancellation terms"]}, {"h": "13. Changes to these terms", "items": ["We may update these terms. When we do, RoyalStay shows the new version and asks you to accept it. If you do not accept, you can stop using RoyalStay and make a backup of your records"]}, {"h": "14. Governing law and contact", "items": ["These terms are governed by the laws of Namibia, and the Namibian courts may hear any dispute. We will first try to settle any problem with you in good faith", "Questions about these terms: contact the RoyalStay Representative Team through the support page in the app"]}]}, "refunds": {"title": "Refunds and cancellation", "intro": "We want you to be sure before you pay, so every new business starts with a free 14 day trial. This page explains how cancelling and refunds work once you subscribe.", "sections": [{"h": "1. Cancelling", "items": ["You can cancel at any time by simply not renewing. Nothing renews by itself and there is no cancellation fee", "Your licence keeps working until the end of the period you paid for. After that RoyalStay locks, your records are kept, and you can still download a backup"]}, {"h": "2. When we refund", "items": ["A payment made twice or by mistake is refunded in full", "If a fault stops RoyalStay from working and we cannot fix it within 14 days of you telling us about it, we refund the unused full months of your current period", "We also refund whenever the law requires it"]}, {"h": "3. When we do not refund", "items": ["Once a licence key has been issued, payments for a period that has started are not refunded because you changed your mind, stopped using RoyalStay, or did not use all of the period. This is why the free trial exists", "We do not refund a licence that was ended because these terms were broken"]}, {"h": "4. Upgrading and downgrading", "items": ["You can move to a bigger plan at any time. You pay the difference for the rest of your period and we send a new key", "A move to a smaller plan starts at your next renewal"]}, {"h": "5. How to ask for a refund", "items": ["Send your Licence reference, the date of the payment, your proof of payment and a short note of what went wrong, to the RoyalStay Representative Team through the support page in the app", "We answer within 5 working days. Approved refunds are paid back to the account or wallet that paid, within 10 working days"]}]}, "support": {"title": "Support", "intro": "Stuck, or something not working? Message us and we will help.", "sections": [{"h": "How to reach us", "items": ["Contact details will be shown here when they are published by the RoyalStay Representative Team"]}, {"h": "What to send so we can help faster", "items": ["Your business name and Licence reference (Menu, Licence and subscription)", "What you were doing and what happened instead. A screenshot helps", "The kind of computer or device you use and whether it was online"]}, {"h": "Before you message", "items": ["Try Search help in the menu, and the Training lessons", "Never send us your password, PIN, sync code or backup file unless we ask and you agree. We can fix most things without them"]}]}};
 /*LEGAL:END*/
 function legalDocHtml(key){
   var d = key === 'privacy' ? { intro:PRIVACY_INTRO, sections:PRIVACY_SECTIONS.map(function(x){ return { h:x.h, items:x.items }; }) } : LEGAL_DOCS[key];
@@ -22276,7 +22287,8 @@ var ABOUT_CONNECTION = [
     'Step 5: Tap Turn on sync. The status shows Sync is ON, and the sync code appears. Keep this code private'
   ]},
   { h:'Connecting another device', items:[
-    'Step 1: Open RoyalStay on the other device. On the Register page, tap Connect to an existing business',
+    'The easy way: in Settings, under Log in from other devices, tap Turn on. Then open RoyalStay on the other device, tap Log in to my lodge and use your email and password. The steps below are only for your own online project',
+    'Step 1: Open RoyalStay on the other device. On the Register page, tap Use my own cloud project',
     'Step 2: Enter the same URL, key and sync code, then tap Connect and download',
     'Step 3: The device downloads the business. Then sign in with your own password or PIN',
     'Each new business or device needs internet for this step only'
@@ -28810,6 +28822,8 @@ function openLodgeReport(m){
 /* what reception must see on the dashboard */
 function lgAlerts(){
   var t = todayKey(), all = vList('hosBookings'), a = [], add = function(l, txt){ if(l.length) a.push('<button class="row" type="button" data-vq="stay" data-id="' + l[0].id + '" style="width:100%;text-align:left;border-color:#F2C25A;"><div class="main"><div class="title">' + l.length + ' ' + tr(txt) + '</div><div class="sub">' + esc(l.slice(0, 3).map(function(b){ return b.guestName; }).join(', ')) + '</div></div><div class="trail">' + tr('Open') + '</div></button>'); };
+  // two devices without internet can each give away the same room: say so where everyone looks first
+  var live = all.filter(function(b){ return lgLive(b) && b.checkOut > t; }); add(live.filter(function(b){ return live.some(function(x){ return x !== b && x.roomId === b.roomId && x.checkIn < b.checkOut && x.checkOut > b.checkIn; }); }), 'bookings share a room on the same night. Move one of them');
   add(all.filter(function(b){ return lgIsHold(b) && b.holdUntil && b.holdUntil <= t; }), 'room holds end today or have ended'); add(all.filter(function(b){ return b.status === 'reserved' && !b.hold && b.checkIn < t; }), 'guests did not arrive on their day'); add(all.filter(function(b){ return b.status === 'in' && b.checkOut < t; }), 'guests should have left already');
   add(all.filter(function(b){ return b.status === 'cancelled' && lgHeld(b) > 0.004; }), 'cancelled bookings still have money to settle');
   return a.length ? '<div class="section-title">' + tr('Needs your attention') + '</div><div class="rowlist">' + a.join('') + '</div>' : '';
@@ -28825,6 +28839,354 @@ function lgAlerts(){
 }catch(e){ console.error(e); } })();
 /*LODGE:END*/
 
+/*ACCTLOGIN:START (generated by tools/embed_block.py from tools/account_login.js, edit that file instead)*/
+/* RoyalStay's copy of Pesa's log in from other devices. The service keeps the two apart: every call says app:'royalstay'. */
+/* ============================== log in to the lodge from any device ==============================
+   The owner turns it on once (email, emailed code, the RoyalStay password). After that the owner logs in on any device with email and password, and staff with the lodge email,
+   their name and their own password. The password never leaves the device: PBKDF2 gives one half that proves who it is and one half that locks the lodge's connection
+   (cloud address, key and sync code). The records themselves travel end to end encrypted through Sync as before. */
+var ACCT_URL = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/account';
+var ACCT_DB_URL = 'https://trinqddnhirohnqotbax.supabase.co', ACCT_DB_KEY = 'sb_publishable_z5lV6ghhcgso7OiQAo0w8g_lPsYzbvA';   // public by design: the table only answers for the lodge whose hidden name the caller already knows
+var ACCT_ITERS = 310000;
+var ACCT_SAY = { bad_email:'Check the email address.', bad_code:'That code is not right, or it is too old. Ask for a new one.', code_limit:'Too many codes were asked for today. Try again tomorrow.', mail_failed:'The email could not be sent. Try again in a few minutes.', wrong:'The email, name or password is not right.', locked:'Too many wrong tries. Wait 15 minutes and try again.', too_many:'Too many tries today. Try again later.', in_use:'This email is already used by another lodge.', same_name:'Another person in the lodge already logs in with that name. Change one of the names first.', not_this_shop:'This device is not connected to the lodge that owns that log in.', not_ready:'Log in from other devices is not ready yet. Try again later.', bad_link:'This reset link is used or too old. Ask for a new one.', bad_key:'That recovery key is not the one for this lodge.' };
+function acctSay(e){ return tr(ACCT_SAY[e] || (navigator.onLine === false ? 'There is no internet connection.' : 'Could not reach the RoyalStay server. Check the internet and try again.')); }
+async function acctCall(action, body){
+  var r, j = {};
+  try{ r = await fetch(ACCT_URL + '?a=' + action, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(Object.assign({ app:'royalstay' }, body)) }); }
+  catch(e){ var n = new Error('network'); n.code = 'network'; throw n; }
+  try{ j = await r.json(); }catch(e){}
+  if(!r.ok){ var x = new Error(j.error || 'failed'); x.code = j.error || 'failed'; throw x; }
+  return j;
+}
+function acctHex(u){ return Array.prototype.map.call(new Uint8Array(u), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
+async function acctSha(t){ return acctHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))); }
+function acctProof(code){ return acctSha('pesa-account-proof|' + code); }
+function acctNameKey(v){ return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+async function acctKeys(password, salt, iters){
+  var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(password)), 'PBKDF2', false, ['deriveBits']);
+  var bits = new Uint8Array(await crypto.subtle.deriveBits({ name:'PBKDF2', salt:salt, iterations:iters, hash:'SHA-256' }, base, 512));
+  return { auth:acctHex(bits.slice(0, 32)), wrap:await crypto.subtle.importKey('raw', bits.slice(32), { name:'AES-GCM' }, false, ['encrypt', 'decrypt']) };
+}
+async function acctCred(password){
+  var salt = crypto.getRandomValues(new Uint8Array(16)), k = await acctKeys(password, salt, ACCT_ITERS), iv = crypto.getRandomValues(new Uint8Array(12)), c = Sync.cfg();
+  var ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv:iv }, k.wrap, new TextEncoder().encode(JSON.stringify({ url:c.url, key:c.key, code:c.code })));
+  return { salt:pwB64(salt), iters:ACCT_ITERS, authKey:k.auth, vault:{ iv:pwB64(iv), c:pwB64(new Uint8Array(ct)) } };
+}
+async function acctOpen(k, vault){
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name:'AES-GCM', iv:pwUnB64(vault.iv) }, k.wrap, pwUnB64(vault.c))));
+}
+function acctOn(){ var a = State.settings.accountLogin; return a && a.on && a.email ? a : null; }
+function acctSaveSettings(v){ State.settings.accountLogin = v; return refs.settings.set(State.settings); }
+
+/* make sure the lodge's records travel to RoyalStay's server, locked. A lodge that already uses its own cloud project keeps it. */
+async function acctEnsureSync(){
+  if(!Sync.usable()) await Sync.enable(ACCT_DB_URL, ACCT_DB_KEY, Sync.cfg().code || Sync.genCode());
+  for(var i = 0; i < 400; i++){ await Sync.syncNow(); if(!Sync.pendingCount()) return; if(Sync.lastError()) break; await new Promise(function(r){ setTimeout(r, 300); }); }
+  var e = new Error('upload'); e.code = 'upload'; throw e;
+}
+async function acctTurnOn(owner, email, code, password, replace){
+  await acctEnsureSync();
+  var cred = await acctCred(password);
+  await acctCall('create', Object.assign({ email:email, code:code, userId:owner.id, replace:!!replace, proof:await acctProof(Sync.cfg().code) }, cred));
+  await acctSaveSettings({ on:true, email:email, mark:String(owner.passHash || '').slice(-16) });
+  try{ localStorage.removeItem('pesa_acct_kept_' + WS.id); }catch(e){}
+  Sync.syncNow();
+}
+async function acctSetStaff(u, password){
+  var a = acctOn(); if(!a || !Sync.usable()){ var e = new Error('not_this_shop'); e.code = 'not_this_shop'; throw e; }
+  var cred = await acctCred(password);
+  await acctCall('staff', Object.assign({ email:a.email, name:u.name, userId:u.id, proof:await acctProof(Sync.cfg().code) }, cred));
+}
+/* after a right password on a connected device: staff get their log in by themselves; the owner is told when theirs is out of date */
+function acctSeen(u, password){
+  try{
+    var a = acctOn(); if(!a || !u || !Sync.usable() || pwProblem(password)) return;
+    if(u.role === 'owner'){ if(a.mark && a.mark !== String(u.passHash || '').slice(-16)) toast(tr('Your password changed. Turn on log in from other devices again in Settings, so the new one works everywhere.')); return; }
+    if(u.mustChange) return;
+    var mk = 'pesa_acct_me_' + WS.id + '_' + u.id;
+    acctSha(a.email + '|' + acctNameKey(u.name) + '|' + password + '|' + Sync.cfg().code).then(function(h){
+      var mark = h.slice(0, 24); if(localStorage.getItem(mk) === mark) return;
+      return acctSetStaff(u, password).then(function(){ localStorage.setItem(mk, mark); });
+    }).catch(function(){});
+  }catch(e){}
+}
+/* people who were removed lose their log in from other devices */
+async function acctPrune(){
+  var a = acctOn(); if(!a || !Sync.usable() || !State.session || State.session.role !== 'owner' || !(State.ready && State.ready.users)) return;
+  if(!State.users.some(function(u){ return u.role === 'owner' && u.active !== false; })) return;
+  var ids = State.users.filter(function(u){ return u.active !== false && !u.pending; }).map(function(u){ return u.id; }).sort(), k = 'pesa_acct_kept_' + WS.id, now = ids.join(',');
+  if(localStorage.getItem(k) === now) return;
+  try{ await acctCall('keep', { email:a.email, userIds:ids, proof:await acctProof(Sync.cfg().code) }); localStorage.setItem(k, now); }catch(e){}
+}
+setInterval(function(){ if(!document.hidden && navigator.onLine !== false) acctPrune(); }, 20000);
+
+/* ---- the new device ---- */
+function acctWait(test, ms){
+  return new Promise(function(res, rej){ var t0 = Date.now(); (function look(){ var v = test(); if(v) return res(v); if(Date.now() - t0 > ms) return rej(new Error('nothing')); setTimeout(look, 300); })(); });
+}
+function acctOtherWs(code){
+  var all = {}; try{ all = JSON.parse(localStorage.getItem('pesa_sync_cfg_v1') || '{}') || {}; }catch(e){}
+  return WS.list().filter(function(w){ return w.id !== WS.id && w.name && all[w.id] && all[w.id].on && all[w.id].code === code; })[0] || null;
+}
+async function acctConnect(c, userId, secret){
+  var there = acctOtherWs(c.code);
+  if(there){ try{ sessionStorage.setItem('pesa_autologin', JSON.stringify({ ws:there.id, userId:userId, secret:secret })); }catch(e){} switchBusiness(there.id); return null; }
+  suppressAuthRoute = true;
+  try{
+    await Sync.join(c.url, c.key, c.code);
+    await acctWait(function(){ if(!Sync.lastError() && State.company && State.users.length) return true; Sync.syncNow(); return false; }, 120000);
+    return await acctWait(function(){ return State.users.find(function(x){ return x.active !== false && (userId ? x.id === userId : x.role === 'owner'); }); }, 30000);
+  }catch(e){ Sync.disable(); suppressAuthRoute = false; throw e; }
+}
+function acctEnter(u){
+  suppressAuthRoute = false;
+  if(u){ State.session = { userId:u.id, name:u.name, role:u.role }; saveSessionLocal(u.id); logAudit('other', 'staff', u.id, 'Logged in on a new device'); }
+  closeModal(); checkAuthAndRoute();
+}
+function acctBox(ov, ok, text){ var m = ov.querySelector('#alMsg'); if(m) m.innerHTML = '<div class="banner">' + (ok ? ICONS.check : ICONS.warn) + '<span>' + esc(text) + '</span></div>'; }
+function openAccountLoginSheet(who){
+  who = who === 'staff' ? 'staff' : 'owner';
+  var tab = function(k, t){ return '<button type="button" class="btn ' + (who === k ? 'btn-primary' : 'btn-ghost') + '" data-alwho="' + k + '">' + tr(t) + '</button>'; };
+  var html = '<div class="sheet-head"><h2>' + tr('Log in to my lodge') + '</h2></div>' +
+    '<div class="actions">' + tab('owner', 'I am the owner') + tab('staff', 'I work there') + '</div><div style="height:10px;"></div>' +
+    '<div class="field"><label for="alEmail">' + tr(who === 'owner' ? 'Your email' : 'Lodge owner email') + '</label><input id="alEmail" type="email" autocapitalize="none" autocomplete="username"></div>' +
+    (who === 'staff' ? '<div class="field"><label for="alName">' + tr('Your name, as it is in the lodge') + '</label><input id="alName" autocomplete="name"></div>' : '') +
+    '<div class="field"><label for="alPass">' + tr('Password') + '</label><input id="alPass" type="password" autocomplete="current-password"></div>' +
+    '<div id="alMsg"></div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block" id="alGo" type="button">' + tr('Log in') + '</button></div>' +
+    (who === 'owner' ? '<div style="text-align:center;margin-top:12px;"><button class="btn btn-ghost" id="alLost" type="button">' + tr('I forgot my password') + '</button></div>' : '<div style="font-size:12.5px;color:var(--text-muted);text-align:center;margin-top:12px;">' + tr('Forgot it? Ask the owner to set a new one.') + '</div>');
+  var ov = openSheet(html);
+  ov.querySelectorAll('[data-alwho]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openAccountLoginSheet(b.getAttribute('data-alwho')); }); });
+  var lost = ov.querySelector('#alLost'); if(lost) lost.addEventListener('click', function(){ closeModal(); openForgotSheet(ov.querySelector('#alEmail').value); });
+  var go = ov.querySelector('#alGo');
+  async function attempt(){
+    var email = ov.querySelector('#alEmail').value.trim().toLowerCase(), n = ov.querySelector('#alName'), name = n ? acctNameKey(n.value) : '', pass = ov.querySelector('#alPass').value;
+    if(!email || !pass || (who === 'staff' && !name)) return acctBox(ov, false, tr('Fill in every box.'));
+    go.disabled = true; acctBox(ov, true, tr('Checking…'));
+    try{
+      var pre = await acctCall('prelogin', { email:email, name:name }), k = await acctKeys(pass, pwUnB64(pre.salt), pre.iters);
+      var got = await acctCall('login', { email:email, name:name, authKey:k.auth }), c = await acctOpen(k, got.vault);
+      acctBox(ov, true, tr('Fetching your lodge. Keep this page open, a big lodge can take a minute.'));
+      var u = await acctConnect(c, got.userId, pass);
+      if(u) acctEnter(u);
+    }catch(e){ suppressAuthRoute = false; go.disabled = false; acctBox(ov, false, e.message === 'nothing' ? tr('Your log in is right, but the lodge could not be fetched. Check the internet and try again.') : acctSay(e.code)); }
+  }
+  go.addEventListener('click', attempt);
+  ov.querySelector('#alPass').addEventListener('keydown', function(e){ if(e.key === 'Enter') attempt(); });
+}
+function openRecoveryKeySheet(){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Use your recovery key') + '</h2></div>' +
+    '<div class="banner">' + tr('Type the recovery key you wrote down when you turned on log in from other devices. Then choose a new password.') + '</div>' +
+    '<div class="field"><label for="alKey">' + tr('Recovery key') + '</label><input id="alKey" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:monospace;"></div>' +
+    '<div class="field"><label for="alNew">' + tr('New password') + '</label><input id="alNew" type="password" autocomplete="new-password"></div>' +
+    '<div id="alMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="alKeyGo" type="button">' + tr('Fetch my lodge') + '</button></div>');
+  var go = ov.querySelector('#alKeyGo');
+  go.addEventListener('click', async function(){
+    var code = Sync.normCode(ov.querySelector('#alKey').value), pass = ov.querySelector('#alNew').value;
+    if(code.length < 24) return acctBox(ov, false, tr('Type the whole recovery key.'));
+    if(pwProblem(pass)) return acctBox(ov, false, pwProblem(pass));
+    go.disabled = true; acctBox(ov, true, tr('Fetching your lodge. Keep this page open, a big lodge can take a minute.'));
+    try{
+      var u = await acctConnect({ url:ACCT_DB_URL, key:ACCT_DB_KEY, code:code }, '', pass);
+      if(u){ var hash = await pwHash(pass); await refs.users.doc(u.id).update({ passHash:hash }); acctEnter(u); toast(tr('New password saved. Turn on log in from other devices again in Settings, so it works everywhere.')); }
+    }catch(e){ go.disabled = false; acctBox(ov, false, tr('No lodge was found for that key, or the internet is off.')); }
+  });
+}
+
+/* ---- forgot password: a link by email, then the recovery key and a new password ---- */
+function openForgotSheet(email){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Forgot your password') + '</h2></div>' +
+    '<div class="banner">' + tr('RoyalStay emails you a link. On that page you type your recovery key and choose a new password.') + '</div>' +
+    '<div class="field"><label for="alEmail">' + tr('Your email') + '</label><input id="alEmail" type="email" autocapitalize="none" value="' + esc(String(email || '').trim()) + '"></div>' +
+    '<div id="alMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="alLink" type="button">' + tr('Email me a reset link') + '</button></div>' +
+    '<div style="text-align:center;"><button class="btn btn-ghost" id="alNoMail" type="button">' + tr('I cannot open my email') + '</button></div>');
+  ov.querySelector('#alNoMail').addEventListener('click', function(){ closeModal(); openRecoveryKeySheet(); });
+  ov.querySelector('#alLink').addEventListener('click', function(){
+    var em = ov.querySelector('#alEmail').value.trim().toLowerCase(), btn = this; if(!em) return acctBox(ov, false, tr('Fill in every box.'));
+    btn.disabled = true;
+    acctCall('forgot', { email:em }).then(function(){ btn.disabled = false; acctBox(ov, true, tr('If this email has log in turned on, a link is on its way. Check the spam folder too.')); }, function(e){ btn.disabled = false; acctBox(ov, false, acctSay(e.code)); });
+  });
+}
+async function acctNewPass(userId, hash){
+  var u = State.users.find(function(x){ return x.id === userId; }) || State.users.find(function(x){ return x.role === 'owner' && x.active !== false; });
+  if(!u) return null;
+  await refs.users.doc(u.id).update({ passHash:hash, mustChange:false });
+  var a = acctOn(); if(a) await acctSaveSettings({ on:true, email:a.email, mark:String(hash).slice(-16) });
+  return u;
+}
+function openResetSheet(t){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Choose a new password') + '</h2></div>' +
+    '<div class="banner">' + esc(tr('For') + ' ' + t.email + '. ' + tr('Type your recovery key and a new password.')) + '</div>' +
+    '<div class="field"><label for="alKey">' + tr('Recovery key') + '</label><input id="alKey" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:monospace;"></div>' +
+    '<div class="field"><label for="alNew">' + tr('New password') + '</label><input id="alNew" type="password" autocomplete="new-password"></div>' +
+    '<div class="field"><label for="alNew2">' + tr('New password again') + '</label><input id="alNew2" type="password" autocomplete="new-password"></div>' +
+    '<div id="alMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="alReset" type="button">' + tr('Save new password') + '</button></div>');
+  var go = ov.querySelector('#alReset');
+  go.addEventListener('click', async function(){
+    var code = Sync.normCode(ov.querySelector('#alKey').value), pass = ov.querySelector('#alNew').value;
+    if(code.length < 24) return acctBox(ov, false, tr('Type the whole recovery key.'));
+    if(pwProblem(pass)) return acctBox(ov, false, pwProblem(pass));
+    if(pass !== ov.querySelector('#alNew2').value) return acctBox(ov, false, tr('The two passwords are not the same.'));
+    go.disabled = true; acctBox(ov, true, tr('Checking…'));
+    try{
+      var conn = { url:ACCT_DB_URL, key:ACCT_DB_KEY, code:code }, here = Sync.usable() && Sync.cfg().code === code;
+      if(here) conn = { url:Sync.cfg().url, key:Sync.cfg().key, code:code };
+      var salt = crypto.getRandomValues(new Uint8Array(16)), k = await acctKeys(pass, salt, ACCT_ITERS), iv = crypto.getRandomValues(new Uint8Array(12));
+      var ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv:iv }, k.wrap, new TextEncoder().encode(JSON.stringify(conn)));
+      var got = await acctCall('reset', { email:t.email, exp:t.exp, sig:t.sig, proof:await acctProof(code), salt:pwB64(salt), iters:ACCT_ITERS, authKey:k.auth, vault:{ iv:pwB64(iv), c:pwB64(new Uint8Array(ct)) } });
+      try{ sessionStorage.removeItem('pesa_acct_reset'); }catch(e){}
+      var hash = await pwHash(pass);
+      if(here){ await acctNewPass(got.userId, hash); Sync.syncNow(); closeModal(); toast(tr('New password saved.')); return; }
+      acctBox(ov, true, tr('Fetching your lodge. Keep this page open, a big lodge can take a minute.'));
+      try{ sessionStorage.setItem('pesa_acct_newpass', JSON.stringify({ code:code, userId:got.userId, hash:hash })); }catch(e){}
+      var u = await acctConnect(conn, got.userId, pass);
+      if(u){ await acctNewPass(u.id, hash); try{ sessionStorage.removeItem('pesa_acct_newpass'); }catch(e){} acctEnter(u); toast(tr('New password saved.')); }
+    }catch(e){ suppressAuthRoute = false; go.disabled = false; acctBox(ov, false, e.message === 'nothing' ? tr('Your new password is saved, but the lodge could not be fetched. Check the internet and log in.') : acctSay(e.code)); }
+  });
+}
+function acctReadLink(){
+  try{
+    var m = /^#reset=(\d{10,16})\.([a-f0-9]{64})\.(.+)$/.exec(String(location.hash)); if(!m) return false;
+    sessionStorage.setItem('pesa_acct_reset', JSON.stringify({ exp:Number(m[1]), sig:m[2], email:decodeURIComponent(m[3]).toLowerCase() }));
+    history.replaceState(null, '', location.pathname + location.search); return true;
+  }catch(e){ return false; }
+}
+/* opens the reset page once the records on this device are loaded, in its own place if another lodge is here */
+function acctShowReset(){
+  var t = null; try{ t = JSON.parse(sessionStorage.getItem('pesa_acct_reset') || 'null'); }catch(e){}
+  if(!t) return;
+  if(!(State.ready && State.ready.users)) return void setTimeout(acctShowReset, 300);
+  var a = acctOn();
+  if(State.company && !(a && a.email === t.email)) return startNewBusiness();
+  openResetSheet(t);
+}
+acctReadLink();
+setTimeout(acctShowReset, 900);
+window.addEventListener('hashchange', function(){ if(acctReadLink()) acctShowReset(); });
+/* a password reset that moved to this lodge's own place on the device */
+setTimeout(function again(){
+  var p = null; try{ p = JSON.parse(sessionStorage.getItem('pesa_acct_newpass') || 'null'); }catch(e){}
+  if(!p || !Sync.usable() || Sync.cfg().code !== p.code) return;
+  if(!(State.ready && State.ready.users)) return void setTimeout(again, 300);
+  sessionStorage.removeItem('pesa_acct_newpass'); acctNewPass(p.userId, p.hash).then(function(){ Sync.syncNow(); });
+}, 1200);
+
+/* ---- the recovery key as a paper, or by email when the owner asks ---- */
+async function acctKeyPdf(email){
+  var Ctor = getJsPDF(); if(!Ctor) return toast(tr('The PDF tool is still loading. Try again in a moment.'));
+  var doc = newPdfDoc(Ctor, { unit:'mm', format:'a4' }), y = 30;
+  function line(t, size, bold, gap){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); var rows = doc.splitTextToSize(t, 170); doc.text(rows, 20, y); y += rows.length * size * 0.45 + gap; }
+  line(tr('RoyalStay recovery key'), 20, true, 6);
+  line((State.company && State.company.companyName) || '', 13, true, 3);
+  line(tr('Email') + ': ' + email, 12, false, 10);
+  line(Sync.cfg().code, 18, true, 10);
+  line(tr('You need this key if you forget your password. Keep this page somewhere safe. Anyone who has the key can open your lodge.'), 11, false, 0);
+  if(await docPreview(doc, tr('Recovery key'))) doc.save('RoyalStay recovery key.pdf');
+}
+
+setTimeout(function(){ try{ if(sessionStorage.getItem('pesa_acct_login')){ sessionStorage.removeItem('pesa_acct_login'); if(!State.company) openAccountLoginSheet('owner'); } }catch(e){} }, 600);
+
+/* ---- the owner's page ---- */
+function acctSettingsHtml(){
+  if(Store.mode() !== 'local' || !isOwner()) return '';
+  var a = acctOn();
+  return '<div class="section-title">' + tr('Log in from other devices') + '</div>' +
+    '<div class="banner" style="display:block;">' + (a ? esc(tr('On. Log in on any device with') + ' ' + a.email) : tr('Off. Turn it on to open your lodge on another phone, tablet or computer with your email and password.')) + '</div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block" type="button" data-acct="open">' + tr(a ? 'Manage log ins' : 'Turn on') + '</button></div>';
+}
+async function openAccountOwnerSheet(replace){
+  var me = State.users.find(function(x){ return State.session && x.id === State.session.userId; });
+  if(!me || me.role !== 'owner') return toast(tr('Only the owner can do this.'));
+  var a = acctOn(), email = (a && a.email) || me.email || (State.company && State.company.email) || '';
+  var staff = State.users.filter(function(u){ return u.role !== 'owner' && u.active !== false && !u.pending; });
+  var html = '<div class="sheet-head"><h2>' + tr('Log in from other devices') + '</h2></div>';
+  if(a) html += '<div class="banner" style="display:block;">' + esc(tr('On. You log in on any device with') + ' ' + a.email + ' ' + tr('and your RoyalStay password.')) + '</div>' +
+    '<div class="section-title">' + tr('Recovery key') + '</div><div class="banner" style="display:block;font-family:monospace;font-size:15px;">' + esc(Sync.cfg().code) + '</div>' +
+    '<div style="font-size:12.5px;color:var(--text-muted);margin:-6px 0 12px;">' + tr('Write it down and keep it safe. It opens your lodge if you forget your password. Never give it to anyone.') + '</div>' +
+    '<div class="actions"><button class="btn btn-primary" type="button" id="alPdf">' + tr('Save as PDF') + '</button><button class="btn btn-ghost" type="button" id="alKeyMail">' + tr('Email me the key') + '</button></div>' +
+    '<div style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 6px;">' + tr('An emailed key can be read by anyone who gets into your email, and the email service may keep a record of it. RoyalStay does not keep it.') + '</div><div id="alMsg"></div>' +
+    '<div class="section-title">' + tr('Staff log ins') + '</div>' +
+    (staff.length ? staff.map(function(u){ return '<div class="field" data-alrow="' + esc(u.id) + '" style="display:flex;align-items:center;gap:8px;justify-content:space-between;"><span><b>' + esc(u.name) + '</b><br><small data-alstate>' + tr('Checking…') + '</small></span><button type="button" class="btn btn-ghost" data-alset="' + esc(u.id) + '">' + tr('Set password') + '</button></div><div data-albox="' + esc(u.id) + '"></div>'; }).join('') : '<div class="banner">' + tr('No staff yet. Add them under Team first.') + '</div>') +
+    '<div style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">' + tr('Staff log in with your email, their name and this password. Cashiers still use their PIN on the lodge’s own devices. A removed person loses their log in.') + '</div>' +
+    '<details style="margin-bottom:10px;"><summary style="cursor:pointer;font-weight:700;">' + tr('Change the email or password, or turn it off') + '</summary><div class="actions"><button class="btn btn-ghost" type="button" id="alAgain">' + tr('Set up again') + '</button><button class="btn btn-ghost" type="button" id="alOff">' + tr('Turn off') + '</button></div></details>';
+  if(!a || replace) html = '<div class="sheet-head"><h2>' + tr('Log in from other devices') + '</h2></div>' +
+    '<div class="banner" style="display:block;">' + tr('Your records are locked on this device and then kept on the RoyalStay server, so your other devices can fetch them. Bookings and sales still work without internet.') + '</div>' +
+    '<div class="field"><label for="alEmail">' + tr('Your email') + '</label><input id="alEmail" type="email" autocapitalize="none" value="' + esc(email) + '"></div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="alSend" type="button">' + tr('Email me a code') + '</button></div><div style="height:10px;"></div>' +
+    '<div class="field"><label for="alCode">' + tr('Code from the email') + '</label><input id="alCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>' +
+    '<div class="field"><label for="alPass">' + tr('Your RoyalStay password') + '</label><input id="alPass" type="password" autocomplete="current-password"></div>' +
+    '<label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 6px;font-size:13.5px;"><input type="checkbox" id="alMailKey" checked style="width:auto;margin-top:3px;"><span>' + tr('Email me my recovery key to keep. Anyone who gets into this email could use it.') + '</span></label>' +
+    '<div id="alMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="alOnGo" type="button">' + tr('Turn on') + '</button></div>';
+  var ov = openSheet(html), q = function(s){ return ov.querySelector(s); };
+  if(q('#alSend')){
+    var useOther = false;
+    q('#alSend').addEventListener('click', function(){
+      var em = q('#alEmail').value.trim().toLowerCase(); this.disabled = true; var btn = this;
+      acctCall('start', { email:em }).then(function(){ acctBox(ov, true, tr('Code sent. Check your email, also the spam folder.')); btn.disabled = false; }, function(e){ acctBox(ov, false, acctSay(e.code)); btn.disabled = false; });
+    });
+    q('#alOnGo').addEventListener('click', async function(){
+      var btn = this, em = q('#alEmail').value.trim().toLowerCase(), code = q('#alCode').value.trim(), pass = q('#alPass').value;
+      if(!em || !code || !pass) return acctBox(ov, false, tr('Fill in every box.'));
+      btn.disabled = true;
+      if(!(await pwCheck(pass, me.passHash))){ btn.disabled = false; return acctBox(ov, false, tr('Incorrect password.')); }
+      if(pwProblem(pass)){ btn.disabled = false; return acctBox(ov, false, pwProblem(pass) + ' ' + tr('Change your password in your profile first.')); }
+      acctBox(ov, true, tr('Copying your lodge. Keep this page open.'));
+      var wantKey = q('#alMailKey').checked;
+      try{
+        await acctTurnOn(me, em, code, pass, useOther);
+        var mailed = false;   // the log in is on either way; a failed email only means the owner saves the key by hand
+        if(wantKey) try{ await acctCall('keymail', { email:em, key:Sync.cfg().code, proof:await acctProof(Sync.cfg().code) }); mailed = true; }catch(x){}
+        closeModal(); openAccountOwnerSheet();
+        toast(tr(mailed ? 'Log in from other devices is on. Your recovery key was emailed to you.' : wantKey ? 'Log in is on, but the key email was not sent. Save your recovery key now.' : 'Log in from other devices is on. Write down your recovery key.'));
+      }
+      catch(e){
+        btn.disabled = false;
+        if(e.code === 'in_use'){ useOther = true; return acctBox(ov, false, tr('This email already opens another lodge. Press Turn on again to use it for this lodge instead.')); }
+        acctBox(ov, false, e.code === 'upload' ? tr('The lodge could not be copied') + ': ' + String(Sync.lastError() || '').slice(0, 140) : acctSay(e.code));
+      }
+    });
+    return;
+  }
+  q('#alPdf').addEventListener('click', function(){ acctKeyPdf(a.email); });
+  q('#alKeyMail').addEventListener('click', async function(){
+    var btn = this; btn.disabled = true;
+    try{ await acctCall('keymail', { email:a.email, key:Sync.cfg().code, proof:await acctProof(Sync.cfg().code) }); acctBox(ov, true, tr('Sent to') + ' ' + a.email); }
+    catch(e){ btn.disabled = false; acctBox(ov, false, acctSay(e.code)); }
+  });
+  q('#alAgain').addEventListener('click', function(){ closeModal(); openAccountOwnerSheet(true); });
+  q('#alOff').addEventListener('click', async function(){
+    try{ await acctCall('off', { email:a.email, proof:await acctProof(Sync.cfg().code) }); await acctSaveSettings({ on:false, email:'' }); closeModal(); toast(tr('Log in from other devices is off.')); }
+    catch(e){ toast(acctSay(e.code)); }
+  });
+  var have = {};
+  function paint(){ ov.querySelectorAll('[data-alrow]').forEach(function(r){ r.querySelector('[data-alstate]').textContent = tr(have[r.getAttribute('data-alrow')] ? 'Can log in' : 'Not yet'); }); }
+  acctProof(Sync.cfg().code).then(function(p){ return acctCall('list', { email:a.email, proof:p }); }).then(function(r){ r.userIds.forEach(function(i){ have[i] = 1; }); paint(); }, function(e){ ov.querySelectorAll('[data-alstate]').forEach(function(s){ s.textContent = acctSay(e.code); }); });
+  ov.querySelectorAll('[data-alset]').forEach(function(b){ b.addEventListener('click', function(){
+    var id = b.getAttribute('data-alset'), u = State.users.find(function(x){ return x.id === id; }), box = ov.querySelector('[data-albox="' + id + '"]');
+    box.innerHTML = '<div class="field"><label>' + esc(tr('New password for') + ' ' + u.name) + '</label><input type="text" autocomplete="off" data-alpw></div><div data-alerr></div><div class="actions"><button type="button" class="btn btn-primary btn-block" data-alsave>' + tr('Save') + '</button></div>';
+    var input = box.querySelector('[data-alpw]'), err = box.querySelector('[data-alerr]'); input.focus();
+    function no(t){ err.innerHTML = '<div class="banner">' + ICONS.warn + '<span>' + esc(t) + '</span></div>'; }
+    box.querySelector('[data-alsave]').addEventListener('click', async function(){
+      var pass = input.value, btn = this; if(pwProblem(pass)) return no(pwProblem(pass));
+      btn.disabled = true;
+      try{
+        await acctSetStaff(u, pass);
+        if(u.role !== 'cashier') await refs.users.doc(u.id).update({ passHash:await pwHash(pass), mustChange:false });   // one password for that person, everywhere
+        have[id] = 1; paint(); box.innerHTML = ''; toast(tr('Saved. Tell them the password yourself.')); Sync.syncNow();
+      }catch(e){ btn.disabled = false; no(acctSay(e.code)); }
+    });
+  }); });
+}
+document.addEventListener('click', function(e){
+  var t = e.target && e.target.closest ? e.target.closest('[data-acct="open"],[data-acctlogin]') : null; if(!t) return;
+  if(t.hasAttribute('data-acctlogin')){
+    if(State.company){ try{ sessionStorage.setItem('pesa_acct_login', '1'); }catch(x){} startNewBusiness(); }   // another lodge is on this device: this one gets its own place
+    else openAccountLoginSheet('owner');
+    return;
+  }
+  closeModal(); openAccountOwnerSheet();
+});
+/*ACCTLOGIN:END*/
 Store.ready.then(function(){
   initRefs();
   subscribeAll();

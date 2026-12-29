@@ -42,6 +42,18 @@ ok((await h.call('reset', cred({ email:E, exp:Number(m2[1]), sig:m2[2], proof:KP
 h.sent.length = 0; ok((await h.call('keymail', { email:E, proof:Q, key:KEY })).status === 403, 'another shop cannot ask for the key email');
 ok((await h.call('keymail', { email:E, proof:KP, key:KEY })).status === 200 && h.sent[0].to === E && h.sent[0].text.includes(KEY), 'the owner can have the key emailed');
 ok(!JSON.stringify([...h.rows.values()]).includes(KEY), 'and it is not kept');
+// one email address, a shop in Pesa and a lodge in RoyalStay
+h = mkAccount(); const RS = { app:'royalstay' };
+await h.call('start', { email:E }); await h.call('create', cred({ email:E, proof:P, code:'123456', userId:'p1', authKey:A('a') }));
+await h.call('start', { email:E, ...RS }); ok(/RoyalStay/.test(h.sent[1].subject) && h.sent[1].app === 'RoyalStay' && !/Pesa/.test(h.sent[1].text) && /Pesa/.test(h.sent[0].subject), 'each app names itself in its emails', h.sent);
+r = await h.call('create', cred({ email:E, proof:Q, code:'123456', userId:'l1', authKey:A('b'), ...RS })); ok(r.status === 200 && h.rows.size === 2, 'the same email can have a lodge too', r);
+ok((await h.call('login', { email:E, authKey:A('a') })).body.userId === 'p1' && (await h.call('login', { email:E, authKey:A('b'), ...RS })).body.userId === 'l1', 'each password opens its own app');
+ok((await h.call('login', { email:E, authKey:A('b') })).status === 403 && (await h.call('login', { email:E, authKey:A('a'), ...RS })).status === 403, 'and not the other one');
+await h.call('start', { email:E }); ok((await h.call('create', cred({ email:E, proof:Q, code:'123456', replace:true, ...RS }))).status === 403, 'a code from one app does not work in the other');
+ok((await h.call('off', { email:'royalstay:' + E, proof:Q })).status === 400, 'the lodge cannot be reached through a made up address');
+h.sent.length = 0; await h.call('forgot', { email:E, ...RS }); ok(/royalstay\/index\.html#reset=/.test(h.sent[0].text), 'the reset link opens RoyalStay');
+const m3 = /#reset=(\d+)\.([a-f0-9]{64})\./.exec(h.sent[0].text); ok((await h.call('reset', cred({ email:E, exp:Number(m3[1]), sig:m3[2], proof:P }))).status === 403, 'and does nothing in Pesa');
+ok((await h.call('off', { email:E, proof:Q, ...RS })).status === 200 && (await h.call('login', { email:E, authKey:A('a') })).status === 200, 'turning the lodge off leaves the shop on');
 h = mkAccount(); let g = 0; for(let i = 0; i < 20; i++) if((await h.call('start', { email:'v@x.com' })).status === 200) g++; ok(g === 4, 'nobody can flood an address with codes', g);
 ok((await mkAccount({ ready:false }).call('start', { email:E })).status === 503, 'without its secrets it does nothing');
 console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exit(fails ? 1 : 0);

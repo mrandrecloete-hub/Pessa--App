@@ -27,7 +27,7 @@ const hex = u => Array.from(u, b => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async t => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))));
 const mail = async m => {
   const r = await fetch('https://api.resend.com/emails', { method:'POST', signal:AbortSignal.timeout(20000), headers:{ Authorization:'Bearer ' + KEY, 'Content-Type':'application/json' },
-    body:JSON.stringify({ from:'"Pesa" <' + FROM + '>', to:[m.to], subject:m.subject, text:m.text }) });
+    body:JSON.stringify({ from:'"' + (m.app === 'RoyalStay' ? 'RoyalStay' : 'Pesa') + '" <' + (m.app === 'RoyalStay' ? 'royalstay@' + FROM.split('@')[1] : FROM) + '>', to:[m.to], subject:m.subject, text:m.text }) });
   if(!r.ok){ console.error('mail refused', r.status); throw new Error('mail ' + r.status); }
 };
 Deno.serve(async (request) => {

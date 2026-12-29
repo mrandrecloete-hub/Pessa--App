@@ -531,6 +531,8 @@ function openLodgeReport(m){
 /* what reception must see on the dashboard */
 function lgAlerts(){
   var t = todayKey(), all = vList('hosBookings'), a = [], add = function(l, txt){ if(l.length) a.push('<button class="row" type="button" data-vq="stay" data-id="' + l[0].id + '" style="width:100%;text-align:left;border-color:#F2C25A;"><div class="main"><div class="title">' + l.length + ' ' + tr(txt) + '</div><div class="sub">' + esc(l.slice(0, 3).map(function(b){ return b.guestName; }).join(', ')) + '</div></div><div class="trail">' + tr('Open') + '</div></button>'); };
+  // two devices without internet can each give away the same room: say so where everyone looks first
+  var live = all.filter(function(b){ return lgLive(b) && b.checkOut > t; }); add(live.filter(function(b){ return live.some(function(x){ return x !== b && x.roomId === b.roomId && x.checkIn < b.checkOut && x.checkOut > b.checkIn; }); }), 'bookings share a room on the same night. Move one of them');
   add(all.filter(function(b){ return lgIsHold(b) && b.holdUntil && b.holdUntil <= t; }), 'room holds end today or have ended'); add(all.filter(function(b){ return b.status === 'reserved' && !b.hold && b.checkIn < t; }), 'guests did not arrive on their day'); add(all.filter(function(b){ return b.status === 'in' && b.checkOut < t; }), 'guests should have left already');
   add(all.filter(function(b){ return b.status === 'cancelled' && lgHeld(b) > 0.004; }), 'cancelled bookings still have money to settle');
   return a.length ? '<div class="section-title">' + tr('Needs your attention') + '</div><div class="rowlist">' + a.join('') + '</div>' : '';
