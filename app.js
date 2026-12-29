@@ -23412,7 +23412,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.618';
+var APP_VERSION = '2026.10.619';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23755,6 +23755,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.619', items:[
+    'The RoyalStay website now opens at pesanamibia.com/lodge/'
+  ] },
   { v:'2026.10.618', items:[
     'Settings is clearer: the technical parts now sit in one closed Advanced section, the backup buttons are together, nothing is listed twice, and Blaze has his own row',
     'Email alerts for low stock and the till now go through Pesa email. You only need your email address and the code we send you'

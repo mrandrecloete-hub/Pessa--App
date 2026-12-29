@@ -59,7 +59,7 @@
   var pl = document.getElementById('plan');
   if(pl){
     var B = { shop:'a shop', lodge:'a lodge or hotel', food:'a restaurant or bar', other:'a business' }, J = { run:'run it better every day', web:'get a website', app:'build my own app', fix:'fix a problem' }, pick = { biz:'shop', job:'run' };
-    var ROYAL = ['RoyalStay Hospitality', 'Bookings, front desk, tables, kitchen and invoices in one app that also works offline. You ask for access and we approve you.', 'See RoyalStay', 'https://mrandrecloete-hub.github.io/royalstay-website/', 'Please tell me about RoyalStay.'];
+    var ROYAL = ['RoyalStay Hospitality', 'Bookings, front desk, tables, kitchen and invoices in one app that also works offline. You ask for access and we approve you.', 'See RoyalStay', 'https://pesanamibia.com/lodge/', 'Please tell me about RoyalStay.'];
     var RUN = { shop:['Pesa Retail Namibia', 'Till, stock, credit, invoices and books in one app. It works offline. From N$300 a month, and you can try it for 14 days after we approve your request.', 'See Pesa', 'https://pesanamibia.com/site/', 'Please tell me about Pesa Retail.'], lodge:ROYAL, food:ROYAL, other:['A short review of your day', 'Tell us how the work runs today. We look for where time and money leak, and say honestly whether a ready app or a custom one fits.', 'How we advise', 'services.html#consultancy', 'Please help me find the right system.'] };
     var DEMO = { lodge:'demos/lodge.html', food:'demos/restaurant.html', other:'demos/builder.html' };
     var show = function(){
