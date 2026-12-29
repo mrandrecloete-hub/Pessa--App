@@ -88,7 +88,7 @@
   B.forEach(function (x, i) { var b = el('button', '', x[0]); b.type = 'button'; b.addEventListener('click', function () { bz(i); }); $('bPick').append(b); }); bz(0);
 
   /* price finder. The prices are the ones in the app */
-  var PL = { lite: ['RoyalStay Lite', 500, 'Rooms, bookings and the guest bill, for up to 5 rooms.', 'Up to 5 rooms', '2 staff logins'], starter: ['RoyalStay Starter', 950, 'For a guest house with 6 to 10 rooms.', '6 to 10 rooms', '5 staff logins'], standard: ['RoyalStay Standard', 1650, 'For a lodge with a restaurant, up to 30 rooms.', '11 to 30 rooms, restaurant included', '15 staff logins'], premium: ['RoyalStay Premium', 2500, 'For a large lodge, or one with several departments.', 'Any number of rooms, every department', 'Unlimited staff logins'] };
+  var PL = { lite: ['RoyalStay Lite', 500, 'Rooms, bookings and billing, for up to 5 rooms.', 'Up to 5 rooms', '2 staff logins'], starter: ['RoyalStay Starter', 950, 'For a property with 6 to 10 rooms.', '6 to 10 rooms', '5 staff logins'], standard: ['RoyalStay Standard', 1650, 'For a lodge with a restaurant, up to 30 rooms.', '11 to 30 rooms, restaurant included', '15 staff logins'], premium: ['RoyalStay Premium', 2500, 'For a large lodge, or one with several departments.', 'Any number of rooms, every department', 'Unlimited staff logins'] };
   var S = { rooms: 8, run: 0, yr: false };
   function price() {
     var k = S.run === 2 || S.rooms > 30 ? 'premium' : S.run === 1 || S.rooms > 10 ? 'standard' : S.rooms > 5 ? 'starter' : 'lite', p = PL[k], m = p[1], once = k === 'lite' ? 1000 : 2500;
