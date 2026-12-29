@@ -79,7 +79,7 @@ function frnScan(days){
   Object.keys(g).forEach(function(n){ if(g[n].length >= 3) add('nosh', n, g[n].length >= 6 ? 'high' : 'med', g[n].map(function(a){ return frnEv(a.createdAt, a.summary + ', ' + bk.find(function(x){ return x.id === a.entityId; }).roomName); })); });
   g = frnBy(bk.filter(function(b){ return b.rateManual && Number(b.normalTotal) > 0 && b.status !== 'cancelled' && inR(b.rateAt || b.createdAt) && !owner[b.rateBy] && frnRate(b) <= b.normalTotal * 0.85; }), function(b){ return b.rateBy; });
   Object.keys(g).forEach(function(n){ if(g[n].length >= 3) add('rate', n, g[n].length >= 8 ? 'high' : 'med', g[n].map(function(b){ return frnEv(b.rateAt || b.createdAt, bn(b) + ', ' + tr('normal price') + ' ' + fmtMoney(b.normalTotal) + ', ' + tr('saved at') + ' ' + fmtMoney(frnRate(b)), b.normalTotal - frnRate(b)); })); });
-  var bp = []; bk.forEach(function(b){ lgPays(b).forEach(function(p){ if(inR(p.at)) bp.push({ b:b, p:p }); }); });
+  var bp = []; bk.concat(L('appointments').map(function(a){ return Object.assign(lgSpa(a), { roomName:tr('Spa'), checkIn:a.date, checkOut:a.date }); })).forEach(function(b){ lgPays(b).forEach(function(p){ if(p.method !== 'moved' && inR(p.at)) bp.push({ b:b, p:p }); }); });
   g = frnBy(bp.filter(function(x){ return x.p.amount < 0 && !owner[x.p.by]; }), function(x){ return x.p.by; });
   Object.keys(g).forEach(function(n){ if(g[n].length >= 3) add('gave', n, g[n].length >= 6 ? 'high' : 'med', g[n].map(function(x){ return frnEv(x.p.at, bn(x.b) + (x.p.approvedBy ? ', ' + tr('approved by') + ' ' + x.p.approvedBy : ''), -x.p.amount); })); });
 

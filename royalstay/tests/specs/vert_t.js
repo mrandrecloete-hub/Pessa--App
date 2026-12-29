@@ -82,7 +82,7 @@ const charge = async p => { await p.waitForSelector('[data-pm="cash"]'); await p
    ck('announcement saved', await p.evaluate(()=>window.__t.State.hosNews.length===1));
    await go('v-menu'); await p.click('#vxAdd'); await p.fill('#miName','Oryx steak'); await p.fill('#miPrice','180'); await p.click('#vxSave'); await p.waitForTimeout(900);
    ck('menu item added', await p.evaluate(()=>window.__t.State.products.some(x=>x.name==='Oryx steak' && x.category==='Menu')));
-   await addStaff(p,'Selma Waiter','Waiter'); await asEmployee(p,'Selma');
+   await addStaff(p,'Selma Desk','Receptionist'); await asEmployee(p,'Selma');
    const emp = await p.evaluate(()=>({ txt:document.body.innerText, menu:(function(t){ return (function(t){ return t.menuRowsHtml() + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(t) + ['hub-tools','hub-stock','hub-money','hub-team','hub-pesa'].map(function(h){ return t.menuHubItems(h).map(function(i){ return t.drawerRowHtml(i.k,i.icon,i.label,i.count); }).join(''); }).join(''); })(window.__t) }));
    ck('front desk employee sees Front desk today', /front desk today/i.test(emp.txt));
    ck('their menu has bookings and tabs but not licences', /Room bookings/.test(emp.menu) && /Tables and tabs/.test(emp.menu) && !/Licences and levy/.test(emp.menu));

@@ -13,6 +13,19 @@ function lgCfg(){ return Object.assign({ seasons:[], plans:[], childPct:50, sing
 function lgSet(patch){ btSave({ lodge:Object.assign({}, (State.settings || {}).lodge || {}, patch) }); }
 function lgNum(v){ var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
 function lgBk(id){ return vList('hosBookings').find(function(x){ return x.id === id; }); }
+/* a spa appointment can hold a deposit exactly as a stay does: both keep their payments in pm_ fields, on the guest's own account */
+function lgSpa(a){ return Object.assign({}, a, { guestName:a.clientName, phone:a.clientPhone, spa:true }); }
+function lgHo(id){ var b = lgBk(id); if(b) return b; var a = vList('appointments').find(function(x){ return x.id === id; }); return a ? lgSpa(a) : null; }
+function lgHoPatch(b, doc){ vPatch(b.spa ? 'appointments' : 'hosBookings', b.id, doc); }
+function lgHolders(){ return vList('hosBookings').concat(vList('appointments').filter(function(a){ return a.payV; }).map(lgSpa)); }
+function lgPayName(m){ return m === 'moved' ? 'Moved from another booking' : (LG_PAY.find(function(x){ return x[0] === m; }) || ['', ''])[1]; }
+/* money held on one booking is carried to another (spa to room, or a new date). The till is not touched: the money came in once */
+function lgMoveHeld(from, to){
+  lgSettleOld(from); from = lgHo(from.id); to = lgHo(to.id); var n = lgHeld(from); if(!(n > 0)) return 0; lgSettleOld(to); to = lgHo(to.id);
+  if(lgCust(from).id !== lgCust(to).id){ lgAccount(from, -n, { method:'', kind:'payout', note:'Moved to ' + (to.spa ? 'another appointment' : 'stay ' + lgRef(to)) }); lgAccount(to, n, { method:'', note:'Moved from the appointment of ' + from.guestName }); }
+  [[from, -n], [to, n]].forEach(function(x){ var one = { payV:1 }; one['pm_' + uid('p')] = { at:new Date().toISOString(), amount:x[1], method:'moved', ref:'', by:State.session ? State.session.name : '', tillId:'' }; one.deposit = mRound2(lgPaid(Object.assign({}, x[0], one))); lgHoPatch(x[0], one); });
+  logAudit('other', from.spa ? 'appointment' : 'booking', from.id, 'Moved ' + fmtMoney(n) + ' paid by ' + from.guestName + ' to ' + (to.spa ? 'another appointment' : to.roomName)); return n;
+}
 function lgRef(b){ return b.ref || String(b.id || '').replace(/[^A-Za-z0-9]/g, '').slice(-6).toUpperCase(); }
 function lgLive(b){ return b.status === 'reserved' || b.status === 'in'; }
 function lgIsHold(b){ return b.status === 'reserved' && !!b.hold; }
@@ -64,40 +77,40 @@ function lgAccount(b, amount, entry){
 function lgAddPayment(b, amount, method, ref, by){
   amount = mRound2(amount); if(!amount) return b; lgSettleOld(b);
   var till = State.till && State.till.current, at = new Date().toISOString(), name = (LG_PAY.find(function(x){ return x[0] === method; }) || ['', 'Other'])[1];
-  lgAccount(b, amount, amount > 0 ? { method:method, note:'Paid for stay ' + lgRef(b) + ', ' + name + (ref ? ', ' + ref : '') } : { method:method, kind:'payout', note:'Money given back for stay ' + lgRef(b) + ', ' + name });
+  lgAccount(b, amount, amount > 0 ? { method:method, note:(b.spa ? 'Paid for the spa' : 'Paid for stay ' + lgRef(b)) + ', ' + name + (ref ? ', ' + ref : '') } : { method:method, kind:'payout', note:(b.spa ? 'Money given back for the spa' : 'Money given back for stay ' + lgRef(b)) + ', ' + name });
   var one = { payV:1 }; one['pm_' + uid('p')] = { at:at, amount:amount, method:method, ref:ref || '', by:State.session ? State.session.name : '', approvedBy:by || '', tillId:till ? till.id : '' };
-  one.deposit = mRound2(lgPaid(Object.assign({}, lgBk(b.id) || b, one))); vPatch('hosBookings', b.id, one);
-  logAudit(amount > 0 ? 'create' : 'other', 'booking', b.id, (amount > 0 ? 'Received ' : 'Gave back ') + fmtMoney(Math.abs(amount)) + ' (' + name + ') for ' + b.guestName + (by ? '. Approved by ' + by : '')); syncNowSafe();
-  return lgBk(b.id) || b;
+  one.deposit = mRound2(lgPaid(Object.assign({}, lgHo(b.id) || b, one))); lgHoPatch(b, one);
+  logAudit(amount > 0 ? 'create' : 'other', b.spa ? 'appointment' : 'booking', b.id, (amount > 0 ? 'Received ' : 'Gave back ') + fmtMoney(Math.abs(amount)) + ' (' + name + ') for ' + b.guestName + (by ? '. Approved by ' + by : '')); syncNowSafe();
+  return lgHo(b.id) || b;
 }
 /* a deposit typed on a booking before this version was never put on the guest's account: do it once, on the day it is needed */
 function lgSettleOld(b){
-  var f = lgBk(b.id) || b; if(f.payV) return; if(!(Number(f.deposit) > 0)){ vPatch('hosBookings', f.id, { payV:1 }); return; }
+  var f = lgHo(b.id) || b; if(f.payV) return; if(!(Number(f.deposit) > 0)){ lgHoPatch(f, { payV:1 }); return; }
   var at = f.createdAt || new Date().toISOString(), amt = mRound2(f.deposit);
-  lgAccount(f, amt, { note:'Deposit for stay ' + lgRef(f) + ', recorded earlier' }); vPatch('hosBookings', f.id, { payV:1, pm_old:{ at:at, amount:amt, method:'', ref:'', by:'', tillId:'' } });
+  lgAccount(f, amt, { note:(f.spa ? 'Deposit for the spa' : 'Deposit for stay ' + lgRef(f)) + ', recorded earlier' }); lgHoPatch(f, { payV:1, pm_old:{ at:at, amount:amt, method:'', ref:'', by:'', tillId:'' } });
 }
 /* the till: money for stays received at this till counts with its own takings */
 (function(){ var base = tillTotals; tillTotals = function(tillId){
   var t = base(tillId), add = 0; if(!tillId) return t;
-  vList('hosBookings').forEach(function(b){ lgPays(b).forEach(function(p){ if(p.tillId === tillId && t.totals[p.method] != null){ t.totals[p.method] = mRound2(t.totals[p.method] + p.amount); add = mRound2(add + p.amount); } }); });
+  lgHolders().forEach(function(b){ lgPays(b).forEach(function(p){ if(p.tillId === tillId && t.totals[p.method] != null){ t.totals[p.method] = mRound2(t.totals[p.method] + p.amount); add = mRound2(add + p.amount); } }); });
   t.stays = add; t.early = mRound2(vSum((State.sales || []).filter(function(s){ return s.tillId === tillId; }), function(s){ return s.depositUsed; }));
   t.totals.credit = mRound2((t.totals.credit || 0) - t.early); return t;
 }; var card = tillSummaryCardHtml; tillSummaryCardHtml = function(s, t){
-  return card(s, t) + (t.early ? '<div class="banner" style="display:block;margin-top:8px;">' + tr('Settled with money guests paid earlier') + ': <b>' + fmtMoney(t.early) + '</b></div>' : '') + (t.stays ? '<div class="banner" style="display:block;margin-top:8px;">' + tr('Payments for stays, included in the amounts above') + ': <b>' + fmtMoney(t.stays) + '</b></div>' : '');
+  return card(s, t) + (t.early ? '<div class="banner" style="display:block;margin-top:8px;">' + tr('Settled with money guests paid earlier') + ': <b>' + fmtMoney(t.early) + '</b></div>' : '') + (t.stays ? '<div class="banner" style="display:block;margin-top:8px;">' + tr('Payments for stays and the spa, included in the amounts above') + ': <b>' + fmtMoney(t.stays) + '</b></div>' : '');
 }; })();
-function lgPaymentsOn(day){ var o = { total:0 }; vList('hosBookings').forEach(function(b){ lgPays(b).forEach(function(p){ if(todayKey(new Date(p.at)) === day){ o[p.method || 'other'] = mRound2((o[p.method || 'other'] || 0) + p.amount); o.total = mRound2(o.total + p.amount); } }); }); return o; }
+function lgPaymentsOn(day){ var o = { total:0 }; lgHolders().forEach(function(b){ lgPays(b).forEach(function(p){ if(p.method !== 'moved' && todayKey(new Date(p.at)) === day){ o[p.method || 'other'] = mRound2((o[p.method || 'other'] || 0) + p.amount); o.total = mRound2(o.total + p.amount); } }); }); return o; }
 
 /* what the charge screen takes off because it was paid before */
 function lgAdvance(total){
   var seen = {}, parts = [], left = total;
-  (State.cart || []).forEach(function(i){ if(!i.bookingId || seen[i.bookingId]) return; seen[i.bookingId] = 1; var b = lgBk(i.bookingId); if(!b) return; lgSettleOld(b); b = lgBk(i.bookingId); var a = Math.min(left, lgHeld(b)); if(a > 0.004){ a = mRound2(a); parts.push({ id:b.id, amount:a }); left = mRound2(left - a); } });
-  if(!parts.length) return null; return { amount:mRound2(vSum(parts, function(p){ return p.amount; })), parts:parts, cust:lgCust(lgBk(parts[0].id)) };
+  (State.cart || []).forEach(function(i){ var id = i.bookingId || i.apptId; if(!id || seen[id]) return; seen[id] = 1; var b = lgHo(id); if(!b) return; lgSettleOld(b); b = lgHo(id); var a = Math.min(left, lgHeld(b)); if(a > 0.004){ a = mRound2(a); parts.push({ id:b.id, amount:a }); left = mRound2(left - a); } });
+  if(!parts.length) return null; return { amount:mRound2(vSum(parts, function(p){ return p.amount; })), parts:parts, cust:lgCust(lgHo(parts[0].id)) };
 }
 function lgAdvanceUsed(sale){
-  (sale.depositParts || []).forEach(function(p){ var b = lgBk(p.id); if(b) vPatch('hosBookings', p.id, { depositUsed:mRound2((Number(b.depositUsed) || 0) + p.amount) }); });
+  (sale.depositParts || []).forEach(function(p){ var b = lgHo(p.id); if(b) lgHoPatch(b, { depositUsed:mRound2((Number(b.depositUsed) || 0) + p.amount) }); });
   // a sale that is wholly on credit already goes on the account by itself; in a split sale only the part paid earlier must be taken off it
   if(sale.depositUsed > 0 && sale.paymentMethod !== 'credit' && sale.depositParts && sale.depositParts.length){
-    var b0 = lgBk(sale.depositParts[0].id), c = lgCust(b0), nb = mRound2((Number(c.balance) || 0) + sale.depositUsed);
+    var b0 = lgHo(sale.depositParts[0].id), c = lgCust(b0), nb = mRound2((Number(c.balance) || 0) + sale.depositUsed);
     refs.customers.doc(c.id).update({ balance:nb }); c.balance = nb;
     refs.customers.doc(c.id).collection('ledger').add({ type:'charge', amount:sale.depositUsed, note:'Sale on credit', createdAt:new Date().toISOString(), balanceAfter:nb, bookingId:b0.id });
   }
@@ -108,7 +121,7 @@ function lgRefunded(sale, rec){
   var used = Number(sale.depositUsed) || 0; if(!(used > 0) || !(Number(sale.total) > 0)) return;
   var back = 0; if(saleIsSplit(rec)) salePayParts(rec).forEach(function(q){ if(q.method === 'credit') back = mRound2(back + Math.abs(q.amount)); }); else back = mRound2(used * Math.min(1, Math.abs(rec.total) / sale.total));
   rec.depositUsed = -Math.min(back, used); var left = Math.min(back, used);
-  (sale.depositParts || []).forEach(function(p){ var b = lgBk(p.id); if(!b || left < 0.005) return; var x = mRound2(Math.min(left, p.amount, Number(b.depositUsed) || 0)); left = mRound2(left - x); vPatch('hosBookings', p.id, { depositUsed:mRound2((Number(b.depositUsed) || 0) - x) }); });
+  (sale.depositParts || []).forEach(function(p){ var b = lgHo(p.id); if(!b || left < 0.005) return; var x = mRound2(Math.min(left, p.amount, Number(b.depositUsed) || 0)); left = mRound2(left - x); lgHoPatch(b, { depositUsed:mRound2((Number(b.depositUsed) || 0) - x) }); });
   if(sale.paymentMethod !== 'credit' && sale.customerId && back > 0){
     var c = vClientsList().find(function(x){ return x.id === sale.customerId; }); if(!c) return; var nb = mRound2((Number(c.balance) || 0) - back);
     refs.customers.doc(c.id).update({ balance:nb }); c.balance = nb;
@@ -118,7 +131,7 @@ function lgRefunded(sale, rec){
 /* end of day: sales by way of payment, what guests paid earlier, and what was received for stays today */
 (function(){ var fig = btEodFigures, txt = btEodText;
   btEodFigures = function(day){ var f = fig(day); f.early = mRound2(vSum(btSalesBetween(day, day), function(s){ return s.depositUsed; })); f.by.credit = mRound2(f.by.credit - f.early); f.stays = lgPaymentsOn(day); return f; };
-  btEodText = function(f){ return txt(f) + (f.early ? '\nSettled with money guests paid earlier: ' + fmtMoney(f.early) : '') + (f.stays && f.stays.total ? '\nReceived for stays today: ' + fmtMoney(f.stays.total) : ''); };
+  btEodText = function(f){ return txt(f) + (f.early ? '\nSettled with money guests paid earlier: ' + fmtMoney(f.early) : '') + (f.stays && f.stays.total ? '\nReceived for stays and the spa today: ' + fmtMoney(f.stays.total) : ''); };
 })();
 
 /* ---- the booking board ---- */
@@ -283,7 +296,7 @@ function openStayView(b){
     (b.status === 'reserved' && b.checkIn <= t && !lgReady(rm) ? lgWarn(tr('The room is not ready yet') + ': ' + tr(VH_STATUS[rm.status] || '')) : '') +
     '<div class="section-title">' + tr('The bill') + '</div><div class="rowlist folio">' + f.lines.map(function(x){ return line(tr('Room') + ' (' + x.n + ' x ' + fmtMoney(x.amt) + ')', fmtMoney(x.n * x.amt)); }).join('') +
     f.tabs.map(function(x){ return line(esc(x.name), fmtMoney(vSum(x.items || [], function(i){ return i.qty * i.unitPrice; })), 0, esc((x.items || []).map(function(i){ return i.qty + ' x ' + i.name; }).join(', ').slice(0, 140))); }).join('') + line(tr('Total'), fmtMoney(f.total), 1, '', 'fo-tot') +
-    (b.payV ? lgPays(b) : f.paid ? [{ at:b.createdAt, amount:f.paid }] : []).map(function(p){ return line(tr(p.amount < 0 ? 'Money given back' : 'Paid') + (p.method ? ', ' + tr((LG_PAY.find(function(x){ return x[0] === p.method; }) || ['', ''])[1]) : ''), fmtMoney(p.amount), 0, esc(fmtDateTime(p.at) + (p.ref ? ' · ' + p.ref : '') + (p.by ? ' · ' + p.by : ''))); }).join('') +
+    (b.payV ? lgPays(b) : f.paid ? [{ at:b.createdAt, amount:f.paid }] : []).map(function(p){ return line(tr(p.amount < 0 ? 'Money given back' : 'Paid') + (p.method ? ', ' + tr(lgPayName(p.method)) : ''), fmtMoney(p.amount), 0, esc(fmtDateTime(p.at) + (p.ref ? ' · ' + p.ref : '') + (p.by ? ' · ' + p.by : ''))); }).join('') +
     (live ? line(tr(f.due < -0.004 ? 'Paid too much' : 'Balance to collect'), fmtMoney(Math.abs(f.due)), 1, '', f.due > 0.004 ? 'fo-due' : 'fo-ok') : b.status === 'out' ? line(tr('Charged at check out'), fmtMoney(b.paidTotal || 0), 1) : '') + (!live && held > 0 ? line(tr('Still held for this guest'), fmtMoney(held), 1) : '') + '</div>' +
     (g.length > 1 ? '<div class="section-title">' + tr('Rooms in this group') + ' (' + g.length + ')</div><div class="rowlist">' + g.filter(function(x){ return x.id !== b.id; }).map(lgBkRow).join('') + '</div>' : '') +
     '<div class="actions vs-acts" style="flex-wrap:wrap;">' + (b.status === 'reserved' ? B('in', 'Check in', 'btn-accent') : '') + (b.status === 'in' ? B('out', 'Check out and charge', 'btn-primary') : '') + (b.status === 'in' && g.filter(function(x){ return x.status === 'in'; }).length > 1 ? B('outall', 'Check out the whole group') : '') +
@@ -422,7 +435,7 @@ function openDaySheet(d){
   var ov = openSheet(rsHead('Day sheet') + vField('Date', '<input id="dsD" type="date" value="' + d + '">') + '<div class="stats">' + vStat('Guests tonight', x.pax) + vStat('Breakfasts', x.breakfast) + vStat('Lunches', x.lunch) + vStat('Dinners', x.dinner) + '</div>' +
     sec('Food needs and allergies', x.diet, function(b){ return rsRow(b.roomName + ', ' + b.guestName, b.diet); }) + sec('Arriving', x.arrive, bk) + sec('Leaving', x.leave, bk) + sec('Activities', x.acts, function(a){ return rsRow((a.time || '') + ' ' + lgActName(a), a.guestName + ', ' + a.people + ' ' + tr('people') + (a.guide ? ', ' + a.guide : '')); }) + sec('Staying tonight', x.night, bk) + (x.broken.length ? sec('Out of order', x.broken, function(r){ return rsRow(r.name, tr(r.type || '')); }) : '') + rsBar(rsBtn('dsPdf', 'Print or save', 'btn-primary') + rsBtn('dsCopy', 'Copy for WhatsApp') + rsBtn('dsClose', 'Close')));
   ov.querySelector('#dsD').addEventListener('change', function(){ if(this.value) openDaySheet(this.value); }); rsOn(ov, 'dsClose', closeModal);
-  ov.querySelectorAll('[data-st]').forEach(function(e){ e.addEventListener('click', function(){ var o = lgBk(e.getAttribute('data-st')); closeModal(); if(o) openStayView(o); }); });
+  ov.querySelectorAll('[data-st]').forEach(function(e){ e.addEventListener('click', function(){ if(!vJobMay('v-bookings')) return; var o = lgBk(e.getAttribute('data-st')); closeModal(); if(o) openStayView(o); }); });
   var rows = []; [['Arriving', x.arrive], ['Leaving', x.leave], ['Staying tonight', x.night]].forEach(function(s){ s[1].forEach(function(b){ rows.push([tr(s[0]), b.roomName, b.guestName, lgPaxText(b), lgMealName(b.meals), b.diet || '']); }); }); x.acts.forEach(function(a){ rows.push([tr('Activity'), a.time || '', a.guestName, a.people + ' ' + tr('people'), lgActName(a), a.guide || '']); });
   rsOn(ov, 'dsPdf', function(){ lgPdf('Day sheet', vDayLabel(d), [['Date', d], ['Guests tonight', String(x.pax)], ['Breakfasts', String(x.breakfast)], ['Lunches', String(x.lunch)], ['Dinners', String(x.dinner)]], [], [{ label:'What', width:26, wrap:true }, { label:'Room or time', width:28, wrap:true }, { label:'Guest', width:36, wrap:true }, { label:'Guests', width:26, wrap:true }, { label:'Meals or activity', width:32, wrap:true }, { label:'Food needs or guide', width:34, wrap:true }], rows, [], 'day-sheet-' + d); });
   rsOn(ov, 'dsCopy', function(){ copyText(vShop() + ', ' + vDayLabel(d) + '\n' + tr('Guests tonight') + ': ' + x.pax + '\n' + tr('Breakfasts') + ': ' + x.breakfast + ', ' + tr('Lunches') + ': ' + x.lunch + ', ' + tr('Dinners') + ': ' + x.dinner + '\n\n' + rows.map(function(r){ return r.filter(Boolean).join(', '); }).join('\n'), tr('Copied')); });
@@ -535,6 +548,8 @@ function lgAlerts(){
   var live = all.filter(function(b){ return lgLive(b) && b.checkOut > t; }); add(live.filter(function(b){ return live.some(function(x){ return x !== b && x.roomId === b.roomId && x.checkIn < b.checkOut && x.checkOut > b.checkIn; }); }), 'bookings share a room on the same night. Move one of them');
   add(all.filter(function(b){ return lgIsHold(b) && b.holdUntil && b.holdUntil <= t; }), 'room holds end today or have ended'); add(all.filter(function(b){ return b.status === 'reserved' && !b.hold && b.checkIn < t; }), 'guests did not arrive on their day'); add(all.filter(function(b){ return b.status === 'in' && b.checkOut < t; }), 'guests should have left already');
   add(all.filter(function(b){ return b.status === 'cancelled' && lgHeld(b) > 0.004; }), 'cancelled bookings still have money to settle');
+  var sp = vList('appointments').filter(function(x){ return (x.status === 'cancelled' || x.status === 'noshow') && lgHeld(lgSpa(x)) > 0.004; });
+  if(sp.length) a.push('<button class="row" type="button" data-vq="appt" data-id="' + sp[0].id + '" style="width:100%;text-align:left;border-color:#F2C25A;"><div class="main"><div class="title">' + sp.length + ' ' + tr('spa bookings still have money to settle') + '</div><div class="sub">' + esc(sp.slice(0, 3).map(function(x){ return x.clientName; }).join(', ')) + '</div></div><div class="trail">' + tr('Open') + '</div></button>');
   return a.length ? '<div class="section-title">' + tr('Needs your attention') + '</div><div class="rowlist">' + a.join('') + '</div>' : '';
 }
 (function(){ try{

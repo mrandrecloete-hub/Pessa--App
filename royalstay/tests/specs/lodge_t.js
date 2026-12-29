@@ -35,7 +35,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  b1=await bk('Hans Muller'); ck('booking is closed, room needs cleaning, nothing held', b1.status==='out' && b1.paidTotal===1771 && b1.depositUsed===500 && (await ev(()=>window.__t.vRooms().find(r=>r.id==='r1').status))==='dirty', b1);
  ck('the guest’s account is back to zero', (await cust('Hans Muller')).balance===0, await cust('Hans Muller'));
  t=await till(); ck('till: 500 cash, 1271 card, no credit', t.totals.cash===500 && t.totals.card===1271 && t.totals.credit===0 && t.early===500, t); a=await books('after check out'); ck('books: 500 cash, 1271 card', a['1000']===50000 && a['1030']===127100, a);
- const eod=await ev(()=>window.__t.btEodText(window.__t.btEodFigures(window.__t.todayKey()))); ck('end of day tells the same story', /Credit: N\$0\.00/.test(eod) && /Received for stays today: N\$500\.00/.test(eod), eod);
+ const eod=await ev(()=>window.__t.btEodText(window.__t.btEodFigures(window.__t.todayKey()))); ck('end of day tells the same story', /Credit: N\$0\.00/.test(eod) && /Received for stays and the spa today: N\$500\.00/.test(eod), eod);
  // 2. refund of the whole bill: card back on the card, deposit back on the account, then handed over
  await ev(()=>{ const t=window.__t, s=t.State.sales.slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0]; t.refundSale(s, s.items.map(i=>({ item:i, qty:i.qty, restock:false })), 'test', 'refund', {id:'x',name:'Boss'}); }).catch(e=>console.log('refund', e.message)); await W(500);
  s=await last(); ck('refund splits the same way', s.type==='refund' && s.total===-1771 && s.payments[0].amount===-1271 && s.payments[1].amount===-500, s);
