@@ -113,6 +113,7 @@ function agentRiskFindings(){
   });
   if(ex.length) out.push({ key:'ex|' + ex.length + '|' + ex[0], level:'high', title:'Alcohol or tobacco sold as tax exempt', body:ex.length + ' sale lines this week, for example ' + ex[0] + '. These are normally charged VAT at the standard rate. Check the product tax category.' });
   if(below.length) out.push({ key:'below|' + below.length + '|' + below[0], level:'high', title:'Alcohol or tobacco sold below cost', body:below.length + ' sale lines this week, for example ' + below[0] + '. Check the selling price and the cost price.' });
+  tillPeopleFlags(7).forEach(function(f){ out.push(f); });
   return out;
 }
 function agentWatchdog(){
@@ -216,7 +217,7 @@ ICON3D.agent = AGENT_ICON; ICON3D_KEY.agent = 'agent';
 var AGENT_PAGES = [
   [/stock take|stocktake|count stock/, 'stocktake', 'Stock take'], [/purchase order/, 'pos', 'Purchase orders'], [/supplier/, 'suppliers', 'Suppliers'],
   [/trial balance|accountant|accounting|bookkeeping|books\b|ledger/, 'accountant', 'Accountant'], [/\bvat\b/, 'vat', 'VAT'],
-  [/branch/, 'branches', 'Branches'], [/wastage|shrinkage/, 'wastage', 'Wastage'], [/reconcil/, 'tab-reconcile', 'Reconciliation'],
+  [/forensi/, 'forensic', 'Forensics'], [/branch/, 'branches', 'Branches'], [/wastage|shrinkage/, 'wastage', 'Wastage'], [/reconcil/, 'tab-reconcile', 'Reconciliation'],
   [/employee|staff|team/, 'tab-team', 'Employee tracking'], [/invoice/, 'tab-invoices', 'Invoices'], [/expense/, 'tab-expenses', 'Expenses'],
   [/\btill\b|cash up/, 'tab-till', 'Till'], [/credit|debtor|customer/, 'tab-credit', 'Credit'], [/report/, 'tab-reports', 'Reports'],
   [/insight/, 'insights', 'Sales insights'], [/business tools|import|labels/, 'bizhub', 'Business tools'], [/smart tools/, 'smart', 'RoyalStay Smart Tools'],
@@ -332,6 +333,7 @@ function agentParse(raw){
       return acctFileMissing('agent').then(function(n){ return n ? n + ' month' + (n === 1 ? '' : 's') + ' filed. Open Accountant to review.' : 'Nothing to file: every finished month is already filed.'; }, function(){ return 'Filing did not finish. Try again from Accountant.'; });
     } };
   }
+  try{ var fq = docFinStatementsRequest(text) || frnAnswer(text); if(fq) return fq; }catch(e){}
   if(/\b(check|scan|audit|watch)\b.*\b(risk|till|fraud|anomal|suspicious|problems?)\b|risk check|run (the )?checks?/.test(q)){
     var f = agentRiskFindings();
     agentTick('asked');

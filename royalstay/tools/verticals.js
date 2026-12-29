@@ -47,9 +47,10 @@ function vertSaleMeta(){
     var at = new Date().toISOString();
     if(a) vPatch('appointments', a.apptId, { status:'done', doneAt:at, saleTotal:sale.total });
     bks.forEach(function(id){
-      var bk = lgBk(id); if(!bk) return;
+      var bk = lgBk(id); if(!bk) return; var bill = stayFolio(bk).total;
       var paid = vSum(c.filter(function(i){ return i.bookingId === id || (i.tabId && vList('hosTabs').some(function(x){ return x.id === i.tabId && x.bookingId === id; })); }), function(i){ return mMul(i.unitPrice, i.qty) / 100; });
-      vPatch('hosBookings', id, { status:'out', checkedOutAt:at, checkedOutBy:State.session ? State.session.name : '', paidTotal:mRound2(paid), receiptNo:sale.receiptNo || '' }); vPatch('hosRooms', bk.roomId, { status:'dirty' });
+      var short = Math.max(0, mRound2(bill - paid)); if(short >= 1) logAudit('other', 'booking', id, bk.guestName + ' checked out for ' + fmtMoney(paid) + ', the bill was ' + fmtMoney(bill));
+      vPatch('hosBookings', id, { status:'out', checkedOutAt:at, checkedOutBy:State.session ? State.session.name : '', paidTotal:mRound2(paid), billShort:short, receiptNo:sale.receiptNo || '' }); vPatch('hosRooms', bk.roomId, { status:'dirty' });
       vList('hosActivities').forEach(function(x){ if(x.bookingId === id && x.status === 'booked') vPatch('hosActivities', x.id, { status:'done', doneAt:at }); });
     });
     acts.forEach(function(i){ vPatch('hosActivities', i.activityId, { status:'done', doneAt:at }); });
@@ -647,7 +648,7 @@ function openRoomsSheet(){
     logAudit('create', 'room', null, 'Added ' + add.length + ' sample rooms');
     syncNowSafe(); toast(add.length + ' ' + tr('sample rooms added. Set each rate before you take bookings.')); closeModal(); openRoomsSheet();
   });
-  ov.querySelectorAll('[data-rs]').forEach(function(s){ s.addEventListener('change', function(){ if(s.value === 'inspected' && isRestricted()){ toast(tr('A manager marks a room as inspected.')); closeModal(); openRoomsSheet(); return; } vPatch('hosRooms', s.getAttribute('data-rs'), { status:s.value }); toast(tr('Room updated')); }); });
+  ov.querySelectorAll('[data-rs]').forEach(function(s){ s.addEventListener('change', function(){ if(s.value === 'inspected' && isRestricted()){ toast(tr('A manager marks a room as inspected.')); closeModal(); openRoomsSheet(); return; } lgRoomNote(s.getAttribute('data-rs'), s.value); vPatch('hosRooms', s.getAttribute('data-rs'), { status:s.value }); toast(tr('Room updated')); }); });
   ov.querySelectorAll('[data-re]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openRoomForm(rooms.find(function(r){ return r.id === b.getAttribute('data-re'); })); }); });
 }
 // a lodge with many rooms of one kind adds them in one go: a name start, the first number, how many, the type, the sleeps and the rate

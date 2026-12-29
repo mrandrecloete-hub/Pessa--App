@@ -187,6 +187,7 @@ function blazeToolRun(name, input){
     var tl = State.till && State.till.current;
     if(!tl) { var cl = (State.tillSessions || []).filter(function(x){ return x.status === 'closed'; }).sort(function(a, b){ return String(b.closedAt).localeCompare(String(a.closedAt)); })[0]; return bzOut(cl ? { result:'no till is open', lastClosedTill:{ closed:bzDate(new Date(cl.closedAt).getTime()), variance:bzMoney(cl.variance) } } : { result:'no till is open' }, cl ? [bzMoney(cl.variance)] : []); }
     var tt = tillTotals(tl.id), ts = { openedBy:tl.cashierName || '', openedAt:String(tl.openedAt || '').slice(0, 16).replace('T', ' '), numberOfSales:tt.saleCount, cash:bzMoney(tt.totals.cash), card:bzMoney(tt.totals.card), wallet:bzMoney(tt.totals.wallet), credit:bzMoney(tt.totals.credit) };
+    if(tillBlind(tl)) return bzOut({ openedBy:ts.openedBy, openedAt:ts.openedAt, numberOfSales:ts.numberOfSales, note:'the amounts are shown after the cash is counted at cash up' }, [ts.numberOfSales]);
     return bzOut(ts, [ts.numberOfSales, ts.cash, ts.card, ts.wallet, ts.credit]);
   }
   if(name === 'refunds_summary'){

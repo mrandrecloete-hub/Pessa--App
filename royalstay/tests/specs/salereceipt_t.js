@@ -8,7 +8,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await require('./biz_boot.js')(p);
   await p.evaluate(async () => { const T = window.__t; await T.refs.products.doc('p1').set({ name: 'Milk 1L', category: 'Dairy', sellPrice: 22, costPrice: 15, stockQty: 50, barcode: '600111' }); });
   await p.waitForTimeout(300);
-  async function sell(){
+  async function sell(){ await p.waitForTimeout(1000);   // a second Complete sale within 0.9 seconds is ignored on purpose
     await p.evaluate(() => { const T = window.__t; T.setTab('sell'); T.addToCart('p1'); T.openChargeSheet(); });
     await p.waitForSelector('#confirmChargeBtn', { timeout: 8000 }).catch(() => {});
     await p.evaluate(() => window.__t.finalizeSale('cash', null, {}));

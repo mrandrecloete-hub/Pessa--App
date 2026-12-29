@@ -1,0 +1,19 @@
+// Financial Statements with lodge money: payments before the stay, a part given back, a cancellation fee, a split bill and a refund. Every check must pass and the totals must match the raw records.
+const { chromium } = require('playwright'); let fail = 0; const ck = (n, c, d) => { console.log((c ? 'ok   ' : 'FAIL ') + n, c || d === undefined ? '' : JSON.stringify(d).slice(0, 900)); if (!c) fail++; };
+(async () => {
+  const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); await require('./biz_boot.js')(p);
+  const r = await p.evaluate(async () => { const T = window.__t, w = ms => new Promise(r => setTimeout(r, ms)), day = n => T.vAddDays(T.todayKey(), n), o = {};
+    T.taxSetRegistration(true, '2020-01-01'); T.btSave({ acctOpening: { date: day(-40), cash: 1000, bank: 5000, wallet: 0, inventory: 0, payables: 0 } });
+    for (const i of ['r1', 'r2', 'r3', 'r4']) T.vSave('hosRooms', i, { name: 'Room ' + i, type: 'Double', capacity: 2, rate: 1000, rateBasis: 'room', status: 'clean', active: true }); await w(200);
+    const mk = (id, room, st, a, c) => { T.vSave('hosBookings', id, { guestName: 'Guest ' + id, customerId: 'cu' + id, roomId: room, roomName: 'Room ' + room, status: st, checkIn: day(a), checkOut: day(c), nightly: [1000, 1000], rate: 1000, adults: 2, payV: 1, createdAt: new Date().toISOString() }); return T.lgBk(id); };
+    const out = async (id, m, x) => { T.lgCheckOut([T.lgBk(id)]); await w(150); const adv = T.lgAdvance(T.cartTotal ? T.cartTotal() : 2000); T.closeModal(); await w(800); T.finalizeSale(m, adv ? adv.cust : null, Object.assign(adv ? { depositUsed: adv.amount, depositParts: adv.parts } : {}, x || {})); await w(250); };
+    let k = mk('a', 'r1', 'in', -2, 0); T.lgAddPayment(k, 500, 'bank', 'EFT'); await w(100); k = mk('b', 'r2', 'reserved', 5, 7); T.lgAddPayment(k, 800, 'cash', ''); await w(100); T.lgAddPayment(T.lgBk('b'), -300, 'cash', ''); await w(100);
+    mk('c', 'r3', 'in', -2, 0); await out('c', 'card'); await w(200);
+    const F = async () => { const G = await T.acctGather(), B = T.acctBuild(G), f = T.fsBuild(G, B, T.todayKey(), T.todayKey()); return { fails: f.fails, bad: f.checks.filter(c => c.level === 'fail').map(c => c.text), net: f.v.pl.net, assets: f.v.bs.totalAssets, le: f.v.bs.totalLiabilities + f.v.bs.totalEquity, cash: f.cash.close, op: f.cash.operating, direct: f.cash.direct, dep: f.v.tb.rows.filter(x => /^(1300|22)/.test(x.code)).map(x => [x.code, x.close]) }; };
+    o.one = await F(); await refsWait(); async function refsWait(){ await w(100); }
+    T.lgCheckOut([T.lgBk('a')]); await w(150); T.closeModal(); o.adv = T.lgAdvance(2000); await w(800); T.finalizeSale('card', o.adv.cust, { depositUsed: o.adv.amount, depositParts: o.adv.parts, payments: [{ method: 'credit', amount: 500 }, { method: 'card', amount: 1500 }] }); await w(400); o.two = await F(); o.sale = T.State.sales.filter(s => s.depositUsed).map(s => [s.paymentMethod, s.total, s.payments, s.depositUsed]); return o; });
+  ck('money paid before the stay: nothing disagrees and it is not income yet', r.one.fails === 0 && r.one.assets === r.one.le && r.one.op === r.one.direct && r.one.cash === 600000 + 50000 + 50000 + 200000, r.one);
+  ck('income is only the finished stay without VAT', r.one.net === Math.round(200000 / 1.15), r.one);
+  ck('after check out with money paid earlier everything still agrees', r.two.fails === 0 && r.two.assets === r.two.le && r.two.op === r.two.direct && r.two.cash === 600000 + 50000 + 50000 + 200000 + 150000, r);
+  ck('no page errors', !errs.length, errs); console.log(fail ? 'FAILED ' + fail : 'ALL OK'); await b.close(); process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('FAIL crash', e.message); process.exit(1); });

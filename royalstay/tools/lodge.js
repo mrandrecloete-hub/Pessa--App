@@ -248,7 +248,7 @@ function openStayForm(b, pre){
     ids.forEach(function(rid, i){
       var rm = rooms.find(function(x){ return x.id === rid; }), q = i ? lgQuote(rm, a, c, plan, p.ad, p.ch) : null, nn = i && !manual ? q.nightly : nightly, avg = nn.length ? mRound2(vSum(nn, function(x){ return x; }) / nn.length) : 0;
       if(i && !vRoomFree(rid, a, c)) return;
-      var old = b ? Object.assign({}, lgBk(b.id) || b) : {}, doc = Object.assign({}, old, { guestName:g, customerId:cust.id, phone:phone, email:mail, adults:p.ad, children:p.ch, roomId:rm.id, roomName:rm.name, checkIn:a, checkOut:c, rate:avg, nightly:nn, rateManual:manual, planId:plan, planName:plan && lgPlan(plan) ? lgPlan(plan).name : '', meals:$('sfMeal').value, source:$('sfSrc').value, agent:$('sfAgent').value.trim(), agentRef:$('sfAgRef').value.trim(), diet:diet, eta:$('sfEta').value, notes:$('sfNotes').value.trim(), hold:hold, holdUntil:hold ? $('sfHoldD').value : '', groupId:grp, groupName:grp ? old.groupName || g : '', status:b ? old.status || b.status : 'reserved', deposit:Number(old.deposit) || 0, createdAt:b ? old.createdAt || b.createdAt : now, takenBy:old.takenBy || (State.session ? State.session.name : '') });
+      var old = b ? Object.assign({}, lgBk(b.id) || b) : {}, doc = Object.assign({}, old, { guestName:g, customerId:cust.id, phone:phone, email:mail, adults:p.ad, children:p.ch, roomId:rm.id, roomName:rm.name, checkIn:a, checkOut:c, rate:avg, nightly:nn, rateManual:manual, normalTotal:manual ? mRound2(vSum(lgQuote(rm, a, c, plan, p.ad, p.ch).nightly, function(v){ return v; })) : 0, rateBy:!manual ? '' : old.rateManual && JSON.stringify(old.nightly) === JSON.stringify(nn) ? old.rateBy || '' : (State.session ? State.session.name : ''), rateAt:!manual ? '' : old.rateManual && JSON.stringify(old.nightly) === JSON.stringify(nn) ? old.rateAt || '' : now, planId:plan, planName:plan && lgPlan(plan) ? lgPlan(plan).name : '', meals:$('sfMeal').value, source:$('sfSrc').value, agent:$('sfAgent').value.trim(), agentRef:$('sfAgRef').value.trim(), diet:diet, eta:$('sfEta').value, notes:$('sfNotes').value.trim(), hold:hold, holdUntil:hold ? $('sfHoldD').value : '', groupId:grp, groupName:grp ? old.groupName || g : '', status:b ? old.status || b.status : 'reserved', deposit:Number(old.deposit) || 0, createdAt:b ? old.createdAt || b.createdAt : now, takenBy:old.takenBy || (State.session ? State.session.name : '') });
       delete doc.id; var id = b ? b.id : uid('bk'); doc.ref = lgRef({ id:id, ref:old.ref });
       if(b){ var ch = {}; Object.keys(doc).forEach(function(k){ if(JSON.stringify(doc[k]) !== JSON.stringify(old[k])) ch[k] = doc[k]; }); vPatch('hosBookings', id, ch); } else { doc.payV = 1; vSave('hosBookings', id, doc); }
       if(b && old.roomId !== rm.id && old.status === 'in') vPatch('hosRooms', old.roomId, { status:'dirty' });
@@ -413,6 +413,12 @@ function openDaySheet(d){
 }
 
 /* ---- housekeeping ---- */
+/* a room that needs cleaning while nobody was booked in it is written in the Activity log: a guest may have stayed without a booking */
+function lgRoomNote(id, status){
+  var r = vList('hosRooms').find(function(x){ return x.id === id; }); if(!r || status !== 'dirty' || r.status === 'dirty' || r.status === 'maintenance') return;
+  var t = todayKey(), y = vAddDays(t, -1); if(vList('hosBookings').some(function(b){ return b.roomId === id && (b.status === 'in' || (b.status === 'out' && (b.checkOut >= y || (b.checkedOutAt && todayKey(new Date(b.checkedOutAt)) >= y)))); })) return;
+  logAudit('other', 'room', id, r.name + ' marked for cleaning, but nobody was booked in it', null, { roomEmpty:1 });
+}
 function openHouseSheet(){
   var t = todayKey(), inn = vList('hosBookings').filter(function(b){ return b.status === 'in'; }), arr = vList('hosBookings').filter(function(b){ return b.status === 'reserved' && b.checkIn === t; }), staff = vStaffNames();
   var rooms = vRooms().map(function(r){ var s = inn.find(function(b){ return b.roomId === r.id; }), a = arr.find(function(b){ return b.roomId === r.id; }), dirty = r.status === 'dirty', serve = s && s.checkOut > t && s.checkIn < t && r.servedOn !== t; return { r:r, s:s, a:a, serve:serve, rank:r.status === 'maintenance' ? 6 : dirty && a ? 0 : dirty ? 1 : s && s.checkOut <= t ? 2 : serve ? 3 : r.status === 'clean' || !r.status ? 4 : 5 }; }).sort(function(x, y){ return x.rank - y.rank || String(x.r.name).localeCompare(String(y.r.name), undefined, { numeric:true }); });
@@ -422,6 +428,7 @@ function openHouseSheet(){
   ov.querySelector('#hkClose').addEventListener('click', closeModal);
   ov.querySelectorAll('[data-hk]').forEach(function(s){ s.addEventListener('change', function(){
     if(s.value === 'inspected' && isRestricted()){ var r = vRooms().find(function(x){ return x.id === s.getAttribute('data-hk'); }); s.value = r.status || 'clean'; toast(tr('A manager marks a room as inspected.')); return; }
+    lgRoomNote(s.getAttribute('data-hk'), s.value);
     vPatch('hosRooms', s.getAttribute('data-hk'), { status:s.value, statusAt:new Date().toISOString(), statusBy:State.session ? State.session.name : '' }); syncNowSafe(); toast(tr('Room updated')); openHouseSheet(); }); });
   ov.querySelectorAll('[data-hw]').forEach(function(s){ s.addEventListener('change', function(){ vPatch('hosRooms', s.getAttribute('data-hw'), { cleaner:s.value }); syncNowSafe(); toast(tr('Saved')); }); });
   ov.querySelectorAll('[data-hs]').forEach(function(s){ s.addEventListener('click', function(){ vPatch('hosRooms', s.getAttribute('data-hs'), { servedOn:todayKey() }); syncNowSafe(); openHouseSheet(); }); });
