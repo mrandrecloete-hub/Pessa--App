@@ -92,7 +92,7 @@
   var S = { rooms: 8, run: 0, yr: false };
   function price() {
     var k = S.run === 2 || S.rooms > 30 ? 'premium' : S.run === 1 || S.rooms > 10 ? 'standard' : S.rooms > 5 ? 'starter' : 'lite', p = PL[k], m = p[1], once = k === 'lite' ? 1000 : 2500;
-    $('pn').textContent = p[0]; $('pw').textContent = p[2]; $('pp').textContent = whole(S.yr ? m * 10 : m); $('pu').textContent = S.yr ? ' a year' : ' a month';
+    $('pn').textContent = p[0]; $('pw').textContent = p[2]; $('pp').textContent = whole(S.yr ? m * 10 : m); $('pu').textContent = S.yr ? ' a year for the app' : ' a month for the app';
     $('ps').textContent = S.yr ? 'You save ' + whole(m * 2) + ' a year.' : 'Pay by the year and save ' + whole(m * 2) + '.'; $('pl').textContent = p[3]; $('pt').textContent = p[4]; $('po').textContent = 'Setup and training ' + whole(once) + ' once';
   }
   $('rooms').addEventListener('input', function () { S.rooms = Number(this.value); $('rn').textContent = S.rooms > 40 ? 'More than 40' : S.rooms; price(); });
