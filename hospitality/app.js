@@ -2413,7 +2413,7 @@ function wireBioBox(ov){
 }
 
 /* ============================== SECURITY: guess limits, password rules, auto sign-out, security check ==============================
- * Pesa Hospitality runs on your own computers and devices, so there is no server of ours to put a firewall on. What protects it:
+ * Pesa Hospitality runs on your own computers and devices. What our server keeps is listed in the privacy agreement. What protects a shop:
  * the browser's own sandbox and HTTPS, the limits and rules below, a content security policy for the website, and,
  * for your own cloud project, the access rules you set there. */
 var SEC_SHIELD = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.6c0 4.6 3.1 8.1 7.5 9.4 4.4-1.3 7.5-4.8 7.5-9.4V6L12 3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>';
@@ -2475,7 +2475,7 @@ function openSecuritySheet(){
       '<div class="main"><div class="n">'+esc(title)+'</div><div class="e" style="white-space:normal;line-height:1.5;">'+esc(text)+'</div></div></div>';
   }
   var html = '<div class="sheet-head"><h2>'+tr('Security check')+'</h2></div>' +
-    '<div class="banner">'+SEC_SHIELD+'<span>'+tr('Pesa Hospitality runs on your own computers and devices, so there is no server of ours to put a firewall on. These are the protections that apply to your business and what you can still do.')+'</span></div>' +
+    '<div class="banner">'+SEC_SHIELD+'<span>'+tr('Pesa Hospitality keeps your records on your own devices. Our server is used for access requests and licences. These are the protections that apply to your business and what you can still do.')+'</span></div>' +
     row(secure, tr('Secure connection'), secure ? tr('Pesa Hospitality is open on a secure address (HTTPS). Information moving to your cloud project is encrypted on the way.') : tr('This address is not secure. Open Pesa Hospitality from its https website or the installed app.')) +
     row(true, tr('Guessing is limited'), tr('After 3 wrong passwords or PINs, signing in locks for 1 minute, then 5, then 15. Every lock is written to the Activity log.')+(locks.length ? ' '+locks.length+' '+tr('lock(s) in the last 30 days. Check the Activity log.') : '')) +
     row(true, tr('Strong passwords'), tr('New passwords need at least 8 characters and cannot be a common password. Cashiers use a 4 digit PIN, so keep them on a device you trust.')) +
@@ -18428,7 +18428,7 @@ var LESSONS = [
       tip:'You can read the full agreement any time under Menu, Terms, privacy and support, and on the About Pesa Hospitality page.' },
     { title:'Promise one: your records belong to your property', text:'Your bookings, guests, tabs, sales and credit accounts belong strictly to your property. Pesa Hospitality has no access to them.',
       where:'Menu → About Pesa Hospitality → Your privacy and confidentiality' },
-    { title:'Promise two: no central server trackers', text:'Pesa Hospitality saves your data to your own computer or device first. If you turn on cloud syncing, it connects only to a private online database that you control through Supabase.',
+    { title:'Promise two: your own device first', text:'Pesa Hospitality saves your data to your own computer or device first. If you turn on cloud syncing, your records go to a private online database that you control through Supabase. Our own server is used for access requests and licences.',
       where:'Settings → Advanced Pesa Hospitality Connection settings' },
     { title:'Promise three: no hidden backdoors', text:'The application does not send usage tracking, background analytics or financial reports back to Pesa Hospitality.',
       where:'Menu → About Pesa Hospitality → Your privacy and confidentiality',
@@ -20361,7 +20361,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.17';
+var APP_VERSION = '2026.11.18';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20670,6 +20670,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.18', items:[
+    'Clearer privacy wording: the agreement now says exactly what stays on your device and what our server keeps. You will be asked to read and accept it once'
+  ] },
   { v:'2026.11.17', items:[
     'What is new now shows only the changes made since your business started'
   ] },
@@ -20986,16 +20989,16 @@ function openNearbySheet(){
 /* ============================== PRIVACY AND CONFIDENTIALITY ============================== */
 // Plain language agreement every user accepts after registering or signing
 // in for the first time on a device. No hyphen or dash characters in the text.
-var PRIVACY_VERSION = '1.2';
+var PRIVACY_VERSION = '1.3';
 var PRIVACY_INTRO = 'Pesa Hospitality respects your business. This agreement explains, in plain words, how your information is kept confidential and safe. It is between you and Pesa Hospitality, provided by Pesa Hospitality.';
 var PRIVACY_SECTIONS = [
   { h:'1. Your business information belongs to you', items:[
     'Your sales, stock, customers, credit records, expenses, staff, reports and every other financial record belong to your business only',
     'Pesa Hospitality does not sell, rent or share your information with anyone'
   ]},
-  { h:'2. The developer cannot see your financial records', items:[
+  { h:'2. What the developer can and cannot see', items:[
     'In the installed app, your records are stored on your own device. If you switch on the Advanced Pesa Hospitality Connection, they are also stored in your own private online project that you create and control',
-    'The developer has no server, no account and no automatic copy of your records, and has no way to open or read them',
+    'The developer keeps no copy of your business records. What we keep when you ask for access or subscribe is listed in section 9',
     'The app does not send usage reports, tracking or analytics to the developer',
     'The only exception is the Claude preview copy of Pesa Hospitality, which keeps its data in Claude storage. Use the installed app at its own web address for your real business'
   ]},
