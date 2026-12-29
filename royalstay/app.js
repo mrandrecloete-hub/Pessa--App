@@ -434,6 +434,50 @@ var WS = (function(){
    Browser localStorage holds only ~5 MB, which is full at roughly 10,000 products. All shop data therefore lives
    in IndexedDB (hundreds of MB, one small record per document), with a full in-memory copy so the app stays
    fast and synchronous. Only the records that changed are written back. Old localStorage data is migrated once. */
+/* ---- one window at a time ----
+   Every Pesa window keeps its own copy of the shop in memory, so a second window could save its old copy over a new sale.
+   Only one window is in charge of the records; another one waits and shows a page with a button to take over. The window that
+   hands over saves everything first, and the one that takes over reads the records fresh. */
+var OneWindow = (function(){
+  var NAME = 'pesa_one_window', let_go = null, passive = false, ch = null, cover = null;
+  function t(s){ try{ return tr(s); }catch(e){ return s; } }
+  function say(m){ try{ if(ch) ch.postMessage(m); }catch(e){} }
+  function show(){
+    if(cover) return;
+    cover = document.createElement('div'); cover.id = 'pesaOneWin';
+    cover.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#063B2D;color:#fff;font:500 16px/1.5 Inter,system-ui,sans-serif;text-align:center;');
+    cover.innerHTML = '<div style="max-width:380px;"><div style="font:700 24px/1.3 Inter,system-ui,sans-serif;margin-bottom:10px;">' + t('Pesa is open in another window') + '</div><div style="margin-bottom:20px;">' + t('Pesa works in one window at a time, so a sale is never overwritten by an older copy.') + '</div><button type="button" id="pesaOneGo" style="border:0;border-radius:14px;padding:14px 22px;font:700 16px Inter,system-ui,sans-serif;background:#F2B53A;color:#3D2A02;cursor:pointer;">' + t('Use Pesa here') + '</button></div>';
+    (document.body || document.documentElement).appendChild(cover);
+    cover.querySelector('#pesaOneGo').addEventListener('click', function(){
+      if(passive){ try{ sessionStorage.setItem('pesa_one_take', '1'); }catch(e){} location.reload(); return; }
+      this.disabled = true; say({ t:'want', force:1 });
+      setTimeout(function(){ if(!let_go) steal(); }, 6000);   // the other window does not answer
+    });
+  }
+  function hold(res){ return function(){ if(cover){ cover.remove(); cover = null; } res(); return new Promise(function(r){ let_go = r; }); }; }
+  function lost(){ if(!passive){ passive = true; show(); } }
+  var steal = function(){}, ready = new Promise(function(res){
+    var L = null; try{ L = window.isSecureContext && window.self === window.top && navigator.locks; }catch(e){}
+    if(!L || !L.request){ res(); return; }   // an old browser: as before
+    try{ ch = new BroadcastChannel(NAME); }catch(e){}
+    if(ch) ch.onmessage = async function(e){
+      if(!e.data || e.data.t !== 'want' || !let_go || passive) return;
+      var busy = true; try{ busy = !document.hidden || (State.cart && State.cart.length > 0); }catch(x){}
+      if(busy && !e.data.force) return;      // someone is working here: the other window asks first
+      try{ pesaKeepForReload(); }catch(x){}
+      try{ await Promise.race([Persist.saved(), new Promise(function(r){ setTimeout(r, 5000); })]); }catch(x){}
+      passive = true; show(); let_go();
+    };
+    var ctl = null; try{ ctl = new AbortController(); }catch(e){}
+    steal = function(){ if(ctl) ctl.abort(); L.request(NAME, { steal:true }, hold(res)).catch(lost); };
+    L.request(NAME, ctl ? { signal:ctl.signal } : {}, hold(res)).catch(function(e){ if(let_go) lost(); else if(!ctl || !ctl.signal.aborted) res(); });
+    var take = 0; try{ take = sessionStorage.getItem('pesa_one_take') ? 1 : 0; sessionStorage.removeItem('pesa_one_take'); }catch(e){}
+    say({ t:'want', force:take });
+    setTimeout(function(){ if(!let_go) show(); }, 900);
+  });
+  return { ready:ready, passive:function(){ return passive; } };
+})();
+
 var Persist = (function(){
   var DB_NAME = 'pesa_store_v1', SEP = '\u0001', LKEY = 'otengu_shop_local_v1';
   var db = null, MEM = {}, KVMEM = {}, mode = 'ls';          // 'idb' | 'ls'
@@ -456,6 +500,7 @@ var Persist = (function(){
     try{ if(typeof toast === 'function') toast('Storage is full on this device, export your data and free some space'); }catch(e){}
   }
   var ready = (async function(){
+    await OneWindow.ready;
     db = await open();
     var legacy = lsRead(LKEY);
     if(db){
@@ -487,6 +532,7 @@ var Persist = (function(){
   // A record stays marked as unsaved until the database confirms it, so closing the page mid-save loses nothing:
   // the next visit still has the unsaved ones in memory only if it is the same session, and the saved ones on disk.
   async function flushNow(){
+    if(OneWindow.passive()) return;   // another window is in charge now
     if(flushing){ schedule(); return; }
     clearTimeout(flushTimer); flushTimer = null;
     if(mode !== 'idb'){
@@ -543,7 +589,7 @@ var Persist = (function(){
     // resolves once everything changed so far is safely written to the device database
     saved: async function(){
       var guard = 0;
-      while((Object.keys(dirty).length || Object.keys(kvDirty).length) && guard++ < 4000){
+      while((Object.keys(dirty).length || Object.keys(kvDirty).length) && guard++ < 4000 && !OneWindow.passive()){
         if(!flushing) await flushNow();
         await new Promise(function(r){ setTimeout(r, 40); });
       }
@@ -558,6 +604,28 @@ var Persist = (function(){
 })();
 
 /* ============================== store (db capability, with local fallback) ============================== */
+/* Record ids are used inside the page, so an id that could carry a script is never stored, wherever it comes from. */
+function safeId(id){ return typeof id === 'string' && id.length > 0 && id.length < 400 && !/[<>"`\u0000-\u001f]/.test(id) && id !== '__proto__' && id !== 'constructor'; }
+var CLEAN_NUM = /(price|cost|qty|quantity|total|amount|balance|stock|points|rate|pct|percent|count|vat|tendered|paid|limit|float|hours|days)$/i, CLEAN_REF = /(^id|Id|Ids|At|Date|Day|Month|Key|Color|Colour|Status|Type|Role|Code|No|Number)$|^(status|type|role|kind|color|date|day|month|barcode|code|number)$/;
+/** Records that come from a file or another device: ids, dates, codes and amounts cannot carry page code. Names and notes stay exactly as typed. */
+function cleanRecord(v, key, depth){
+  depth = depth || 0; if(depth > 12) return null;
+  if(typeof v === 'string'){
+    if(!/[<>"`]/.test(v)) return v;
+    if(key && CLEAN_NUM.test(key)) return Number(v) || 0;
+    if(key && CLEAN_REF.test(key)) return v.replace(/[<>"`]/g, '');
+    if(/^data:|^blob:|^https?:/i.test(v)) return /^data:text\/html/i.test(v) ? '' : v.replace(/[<>"`]/g, '');
+    return v;
+  }
+  if(!v || typeof v !== 'object') return v;
+  if(Array.isArray(v)){ var same = true, a = v.map(function(x){ var y = cleanRecord(x, key, depth + 1); if(y !== x) same = false; return y; }); return same ? v : a; }
+  var out = null;
+  Object.keys(v).forEach(function(k){
+    var bad = /[<>"`]/.test(k) || k === '__proto__', y = bad ? undefined : cleanRecord(v[k], k, depth + 1);
+    if(y !== v[k] || bad){ if(!out) out = Object.assign({}, v); if(bad) delete out[k]; else out[k] = y; }
+  });
+  return out || v;
+}
 var Store = (function(){
   var mode = 'pending'; // 'db' | 'local'
   var dbNs = null;
@@ -565,12 +633,15 @@ var Store = (function(){
   var LKEY = 'otengu_shop_local_v1';
   var subs = {}; // path -> {cb, list}
   var writeHook = null; // set by the Sync engine: called after every local write
-  function fireWrite(collPath, id, data){ if(writeHook){ try{ writeHook(collPath, id, data); }catch(e){} } }
+  function fireWrite(collPath, id, data, prev){ if(writeHook){ try{ writeHook(collPath, id, data, prev); }catch(e){} } }
   // data layer protection: set once by the app (dataGuard). Returns false to refuse a write.
   var guardFn = null;
   function guardOk(collPath, op, id, patch){
+    if(OneWindow.passive() || (op !== 'delete' && !safeId(id))) return false;
     if(!guardFn || collPath.indexOf('/') > -1) return true;
-    try{ return guardFn(collPath, op, id, (localReadAll()[collPath] || {})[id], patch) !== false; }catch(e){ return true; }
+    // a second business on the device keeps its records under ws_<id>__sales; the rules use the plain name, so take that part off
+    var coll = WS.prefix && collPath.indexOf(WS.prefix) === 0 ? collPath.slice(WS.prefix.length) : collPath;
+    try{ return guardFn(coll, op, id, (localReadAll()[collPath] || {})[id], patch) !== false; }catch(e){ return true; }
   }
 
   function localReadAll(){ return Persist.data(); }
@@ -628,11 +699,11 @@ var Store = (function(){
         list = list.filter(function(e){ return guardOk(collPath, 'set', e.id, e.data); });
         var all = localReadAll();
         var coll = (all[collPath] = all[collPath] || {});
-        var touched = [];
-        list.forEach(function(e){ coll[e.id] = Object.assign({}, e.data); touched.push([collPath, e.id]); });
+        var touched = [], was = {};
+        list.forEach(function(e){ if(!(e.id in was)) was[e.id] = coll[e.id]; coll[e.id] = Object.assign({}, e.data); touched.push([collPath, e.id]); });
         localWriteAll(all, touched);
         localNotify(collPath);
-        list.forEach(function(e){ fireWrite(collPath, e.id, coll[e.id]); });
+        list.forEach(function(e){ fireWrite(collPath, e.id, coll[e.id], was[e.id]); was[e.id] = coll[e.id]; });
         return Promise.resolve();
       },
       // delete many records at once: [id, ...]
@@ -656,20 +727,22 @@ var Store = (function(){
             if(!guardOk(collPath, 'set', id, data)) return Promise.resolve();
             var all = localReadAll();
             all[collPath] = all[collPath] || {};
+            var was = all[collPath][id];
             all[collPath][id] = Object.assign({}, data);
             localWriteAll(all, [[collPath, id]]);
             localNotify(collPath); localNotifyDoc(path);
-            fireWrite(collPath, id, all[collPath][id]);
+            fireWrite(collPath, id, all[collPath][id], was);
             return Promise.resolve();
           },
           update: function(patch){
             if(!guardOk(collPath, 'update', id, patch)) return Promise.resolve();
             var all = localReadAll();
             all[collPath] = all[collPath] || {};
-            all[collPath][id] = Object.assign({}, all[collPath][id]||{}, patch);
+            var was = all[collPath][id];
+            all[collPath][id] = Object.assign({}, was || {}, patch);
             localWriteAll(all, [[collPath, id]]);
             localNotify(collPath); localNotifyDoc(path);
-            fireWrite(collPath, id, all[collPath][id]);
+            fireWrite(collPath, id, all[collPath][id], was);
             return Promise.resolve();
           },
           delete: function(){
@@ -785,11 +858,12 @@ var Store = (function(){
     // save several records (possibly in different collections) in ONE write, then tell the Sync engine about each. Local mode only.
     batchSet: function(list){
       if(mode !== 'local') return Promise.reject(new Error('NOT_LOCAL'));
-      var all = localReadAll(), touched = [], seen = {};
+      list = list.filter(function(e){ return safeId(e.id) && !OneWindow.passive(); });
+      var all = localReadAll(), touched = [], seen = {}, was = list.map(function(e){ return (all[WS.prefix + e.coll] || {})[e.id]; });
       list.forEach(function(e){ var cp = WS.prefix + e.coll; all[cp] = all[cp] || {}; all[cp][e.id] = Object.assign({}, e.data); touched.push([cp, e.id]); seen[cp] = 1; });
       localWriteAll(all, touched);
       Object.keys(seen).forEach(function(cp){ localNotify(cp); });
-      list.forEach(function(e){ var cp = WS.prefix + e.coll; fireWrite(cp, e.id, all[cp][e.id]); });
+      list.forEach(function(e, i){ var cp = WS.prefix + e.coll; fireWrite(cp, e.id, all[cp][e.id], was[i]); });
       return Promise.resolve();
     },
     setGuard: function(fn){ guardFn = fn; },
@@ -803,7 +877,9 @@ var Store = (function(){
    pull it. Everything is automatic: after each change, every 15 seconds while
    the app is open, when the phone comes back online, and when you return to
    the app. Devices share one business through a private SYNC CODE.
-   Conflicts: the most recent save wins (per record). */
+   Conflicts: a change to an existing record is put on top of the newest cloud copy. Only the fields that were changed are
+   sent, and stock, customer balances and points travel as differences (10 sold), so two devices that sold offline both count.
+   The cloud copy is only replaced when it is still the one that was read; otherwise Pesa reads again. */
 var SYNC_DEFAULTS = { url:'', key:'' };   // paste your Supabase URL + anon key here to bake them into the app
 /* ---- end to end encryption for cloud sync (version 2) ----
  * Records are locked with AES-GCM on the device before they leave it. The key comes from the sync code
@@ -841,7 +917,7 @@ var Sync = (function(){
   function cfg(){
     var c = readJson(CFG_KEY)[WS.id] || {};
     var v2 = c.v === 2 && !!c.wsid;
-    return { url:String(c.url || SYNC_DEFAULTS.url || '').replace(/\/+$/, ''), key:c.key || SYNC_DEFAULTS.key || '', code:c.code || '', on:!!c.on, last:c.last || '', v:v2 ? 2 : 1, ws:v2 ? c.wsid : (c.code || '') };
+    return { url:String(c.url || SYNC_DEFAULTS.url || '').replace(/\/+$/, ''), key:c.key || SYNC_DEFAULTS.key || '', code:c.code || '', on:!!c.on, last:c.last || '', pv:c.pv || 0, v:v2 ? 2 : 1, ws:v2 ? c.wsid : (c.code || '') };
   }
   function saveCfg(patch){ var all = readJson(CFG_KEY); all[WS.id] = Object.assign({}, all[WS.id], patch); writeJson(CFG_KEY, all); }
   function outbox(){ var all = Persist.kvGet(OUT_KEY) || {}; return all[WS.id] || {}; }
@@ -862,15 +938,55 @@ var Sync = (function(){
   }
   function refresh(){ try{ updateSyncBadge(); }catch(e){} try{ if(typeof msgSyncChanged === 'function') msgSyncChanged(); }catch(e){} try{ if(typeof syncSettingsRefresh === 'function') syncSettingsRefresh(); }catch(e){} }
 
-  function queue(collPath, id, data){
+  var NUMS = { products:['stockQty'], customers:['balance','points','pointsEarnedTotal'] }, FLOOR0 = { stockQty:1, points:1 }, SV_KEEP = 12;
+  function r6(v){ return Math.round(v * 1e6) / 1e6; }
+  function same(a, b){ if(a === b) return typeof a !== 'object' || a === null; try{ return JSON.stringify(a) === JSON.stringify(b); }catch(e){ return false; } }   // the same object may have been changed inside, so it counts as changed
+  /* One waiting change: d = the record here now, nw = made here, full = replaces the cloud copy, f = fields changed, n = differences, s = what was sent and not yet confirmed */
+  function track(e, coll, prev, data, noNums){
+    var nums = NUMS[coll] || [];
+    Object.keys(Object.assign({}, prev, data)).forEach(function(k){
+      if(same(prev[k], data[k])) return;
+      if(nums.indexOf(k) >= 0 && typeof prev[k] === 'number' && typeof data[k] === 'number' && !e.f[k]){ if(!noNums) e.n[k] = r6((e.n[k] || 0) + data[k] - prev[k]); return; }
+      e.f[k] = 1; delete e.n[k];
+    });
+  }
+  function queue(collPath, id, data, prev, opts){
     if(!usable()) return;
-    var o = outbox(), c = toColl(collPath);
-    o[c+'|'+id] = { c:c, i:id, d:(data === null ? null : data), t:Date.now() };
+    var o = outbox(), c = toColl(collPath), k = c+'|'+id, e = o[k], t = Math.max(Date.now(), e ? e.t + 1 : 0);
+    if(data === null) o[k] = { c:c, i:id, d:null, t:t };
+    else {
+      if(!e) e = { c:c, i:id, f:{}, n:{} }, e[prev === undefined ? 'nw' : 'ch'] = 1;
+      else if(e.d === null || (!e.nw && !e.ch)) e = { c:c, i:id, full:1 };
+      if(e.f && prev) track(e, c, prev, data, opts && opts.noNums);
+      e.d = data; e.t = t; o[k] = e;
+    }
     saveOutbox(o);
     clearTimeout(st.debounce);
     st.debounce = setTimeout(syncNow, 1500);
     if(!st.refreshSoon){ st.refreshSoon = setTimeout(function(){ st.refreshSoon = null; refresh(); }, 400); }
   }
+  /** The newest cloud copy with this device's waiting change put on top of it. */
+  function putOn(cloud, e){
+    var out = Object.assign({}, cloud);
+    Object.keys(e.f || {}).forEach(function(k){ if(e.d && k in e.d) out[k] = e.d[k]; else delete out[k]; });
+    Object.keys(e.n || {}).forEach(function(k){
+      if(typeof cloud[k] !== 'number'){ out[k] = e.d[k]; return; }
+      var v = r6(cloud[k] + e.n[k]); out[k] = FLOOR0[k] && v < 0 && cloud[k] >= 0 ? 0 : v;
+    });
+    return out;
+  }
+  /** What was sent but never confirmed goes back to the waiting change, unless the cloud copy shows that it did arrive. */
+  function settleSent(e, sv){
+    var s = e.s; if(!s) return;
+    if(!(sv && sv[Dev.id()] >= s.q)){
+      Object.keys(s.f).forEach(function(k){ e.f[k] = 1; delete e.n[k]; });
+      Object.keys(s.n).forEach(function(k){ if(!e.f[k]) e.n[k] = r6((e.n[k] || 0) + s.n[k]); });
+    } else delete e.nw, e.ch = 1;
+    delete e.s;
+  }
+  function nextQ(){ var q = Math.max(Date.now(), (Number(Persist.kvGet('pesa_sync_seq')) || 0) + 1); Persist.kvSet('pesa_sync_seq', q); return q; }
+  function withSv(data, sv, q){ var m = Object.assign({}, sv); m[Dev.id()] = q; var ks = Object.keys(m).sort(function(a, b){ return m[b] - m[a]; }).slice(0, SV_KEEP), v = {}; ks.forEach(function(k){ v[k] = m[k]; }); return Object.assign({}, data, { _sv:v }); }
+  function noSv(data){ if(data && data._sv){ data = Object.assign({}, data); delete data._sv; } return data; }
   function fetchJson(url, opts){
     var ctl = ('AbortController' in window) ? new AbortController() : null;
     var to = setTimeout(function(){ try{ ctl && ctl.abort(); }catch(e){} }, 20000);
@@ -880,40 +996,105 @@ var Sync = (function(){
       return r.status === 204 ? null : r.text().then(function(t){ return t ? JSON.parse(t) : null; });
     }, function(e){ clearTimeout(to); throw e; });
   }
+  var REST = '/rest/v1/pesa_docs';
+  async function sealRow(c, coll, id, data){
+    if(c.v === 2) data = await E2E.seal(c.code, coll, id, data === null ? { _del:1 } : data);   // a deletion is signed with the sync code too
+    return data;
+  }
+  /** Opens a row from the cloud. In the locked version only what was locked with the sync code is accepted. Returns { data, deleted } or null. */
+  async function openRow(c, r, oldDeletes){
+    if(c.v !== 2) return { data:noSv(r.data), deleted:!!r.deleted, sv:r.data && r.data._sv };
+    if(!(r.data && r.data.e === 2)){ if(r.deleted && oldDeletes) return { data:null, deleted:true }; st.refused++; return null; }
+    var d = await E2E.open(c.code, r.coll, r.id, r.data);
+    if(!!(d && d._del) !== !!r.deleted){ st.refused++; return null; }
+    return r.deleted ? { data:null, deleted:true } : { data:noSv(d), deleted:false, sv:d && d._sv };
+  }
+  function done(k, sentT){ var o = outbox(), e = o[k]; if(!e) return; if(e.t === sentT) delete o[k]; else { delete e.s; delete e.nw; if(!e.full && e.d !== null) e.ch = 1; } saveOutbox(o); }
+  function isNums(coll){ return !!NUMS[coll]; }
+  function uuidLike(id){ return /[0-9a-f]{8}-[0-9a-f]{4}-|[a-z0-9]{18,}$/i.test(id); }
   async function push(){
-    var c = cfg(), o = Object.assign({}, outbox()), keys = Object.keys(o);
+    var c = cfg(), o = outbox(), keys = Object.keys(o), plain = [], care = [];
+    keys.forEach(function(k){ var e = o[k]; (e.d === null || !(e.nw || e.ch) || (e.nw && !e.s && !isNums(e.c) && uuidLike(e.i)) ? plain : care).push(k); });
+    await pushPlain(c, plain);
+    if(care.length) await pushCare(c, care);
+  }
+  /* records made here, deletions and full uploads: many at a time */
+  async function pushPlain(c, keys){
+    var o = Object.assign({}, outbox());
     // batches stop at 200 records or about 1.5 MB, so photos and voice notes never make one huge request
     var batches = [], cur = [], sz = 0;
     keys.forEach(function(k){ var len = Math.round(JSON.stringify(o[k].d === null ? '' : o[k].d).length * (c.v === 2 ? 1.4 : 1)); if(cur.length && (cur.length >= PUSH_CHUNK || sz + len > PUSH_BYTES)){ batches.push(cur); cur = []; sz = 0; } cur.push(k); sz += len; });
     if(cur.length) batches.push(cur);
     for(var bi=0; bi<batches.length; bi++){
-      var chunk = batches[bi];
-      var rows = await Promise.all(chunk.map(async function(k){
-        var e = o[k], data = e.d;
-        if(c.v === 2 && data !== null) data = await E2E.seal(c.code, e.c, e.i, data);
-        return { ws:c.ws, coll:e.c, id:e.i, data:data, deleted:e.d === null };
-      }));
-      await fetchJson(c.url+'/rest/v1/pesa_docs?on_conflict=ws,coll,id', { method:'POST', headers:Object.assign(headers(c), { 'Prefer':'resolution=merge-duplicates,return=minimal' }), body:JSON.stringify(rows) });
-      // clear what we sent, unless the record changed again meanwhile
-      var now = outbox();
-      chunk.forEach(function(k){ if(now[k] && now[k].t === o[k].t) delete now[k]; });
-      saveOutbox(now);
+      var chunk = batches[bi], ts = {}, now = outbox();
+      chunk.forEach(function(k){ var e = now[k]; ts[k] = o[k].t; if(e && e.nw) e.s = { q:0, f:e.f, n:e.n }, e.f = {}, e.n = {}; });
+      saveOutbox(now); await Persist.flush();
+      var rows = await Promise.all(chunk.map(async function(k){ var e = o[k]; return { ws:c.ws, coll:e.c, id:e.i, data:await sealRow(c, e.c, e.i, e.d), deleted:e.d === null }; }));
+      await fetchJson(c.url+REST+'?on_conflict=ws,coll,id', { method:'POST', headers:Object.assign(headers(c), { 'Prefer':'resolution=merge-duplicates,return=minimal' }), body:JSON.stringify(rows) });
+      chunk.forEach(function(k){ done(k, ts[k]); });   // unless the record changed again meanwhile
     }
+  }
+  /* changes to records that other devices may have changed too: read the newest copy, put the change on top, and save it only if nobody was faster */
+  async function pushCare(c, keys){
+    var by = {}, jobs = [];
+    keys.forEach(function(k){ var x = outbox()[k]; if(x) (by[x.c] = by[x.c] || []).push(k); });
+    Object.keys(by).forEach(function(coll){ for(var i = 0; i < by[coll].length; i += 80) jobs.push([coll, by[coll].slice(i, i + 80)]); });
+    for(var j = 0; j < jobs.length; j++){
+      var coll = jobs[j][0], list = jobs[j][1], ids = list.map(function(k){ return outbox()[k].i; });
+      var rows = await fetchJson(c.url+REST+'?select=coll,id,data,deleted,updated_at&ws=eq.'+encodeURIComponent(c.ws)+'&coll=eq.'+encodeURIComponent(coll)+'&id=in.('+ids.map(function(i){ return encodeURIComponent('"'+i.replace(/\\/g, '\\\\')+'"'); }).join(',')+')', { method:'GET', headers:headers(c) }) || [];
+      var at = {}; rows.forEach(function(r){ at[r.id] = r; });
+      var fresh = [], change = [], o = outbox(), gone = [];
+      for(var i = 0; i < list.length; i++){
+        var k = list[i], e = o[k], r = e && at[e.i], cl = null; if(!e || e.d === null) continue;
+        if(r){ try{ cl = await openRow(c, r, true); }catch(err){ st.undecodable++; continue; } }
+        var live = cl && !cl.deleted ? cl.data : null;
+        e = o[k]; if(!e || e.d === null) continue;
+        if(e.s && !e.s.q && live) delete e.s, delete e.nw, e.ch = 1;   // a record made here that did arrive
+        settleSent(e, live && cl.sv);
+        // removed on another device, and only counted here: it stays removed
+        if(cl && cl.deleted && !e.nw && !Object.keys(e.f).some(function(f){ return f !== 'updatedAt'; })){ delete o[k]; gone.push({ coll:coll, id:e.i, deleted:true }); continue; }
+        var merged = !live ? e.d : (e.nw && !uuidLike(e.i) ? Object.assign({}, live, e.d) : putOn(live, e)), q = nextQ();
+        var job = { k:k, t:e.t, id:e.i, q:q, m:cleanRecord(merged), sv:live ? cl.sv : null, r:r };
+        e.s = { q:q, f:e.f, n:e.n }; e.f = {}; e.n = {};
+        (r ? change : fresh).push(job);
+      }
+      saveOutbox(o); await Persist.flush();   // kept on the device before it leaves, so a lost answer is never counted twice
+      if(gone.length) applyRemote(gone);
+      if(fresh.length){
+        var body = await Promise.all(fresh.map(async function(x){ return { ws:c.ws, coll:coll, id:x.id, data:await sealRow(c, coll, x.id, withSv(x.m, x.sv, x.q)), deleted:false }; }));
+        var ok = await fetchJson(c.url+REST+'?on_conflict=ws,coll,id&select=id', { method:'POST', headers:Object.assign(headers(c), { 'Prefer':'resolution=ignore-duplicates,return=representation' }), body:JSON.stringify(body) }), got = {};
+        if(ok === null) fresh.forEach(function(x){ got[x.id] = 1; }); else ok.forEach(function(x){ got[x.id] = 1; });
+        fresh.forEach(function(x){ if(got[x.id]) landed(coll, x); else st.again = true; });
+      }
+      for(var p = 0; p < change.length; p += 8) await Promise.all(change.slice(p, p + 8).map(async function(x){
+        var res = await fetchJson(c.url+REST+'?ws=eq.'+encodeURIComponent(c.ws)+'&coll=eq.'+encodeURIComponent(coll)+'&id=eq.'+encodeURIComponent(x.id)+'&updated_at=eq.'+encodeURIComponent(x.r.updated_at)+'&select=id', { method:'PATCH', headers:Object.assign(headers(c), { 'Prefer':'return=representation' }), body:JSON.stringify({ data:await sealRow(c, coll, x.id, withSv(x.m, x.sv, x.q)), deleted:false }) });
+        if(res && res.length) landed(coll, x); else st.again = true;   // another device was faster: read again
+      }));
+    }
+  }
+  /* the cloud has it: show the joined record here too, with anything changed here while it was on its way */
+  function landed(coll, x){
+    var o = outbox(), e = o[x.k], rec = x.m; if(e && e.d === null) return;
+    if(e && e.t !== x.t){ rec = putOn(x.m, e); e.d = rec; saveOutbox(o); }
+    done(x.k, x.t);
+    var all = Store.raw.read(), cp = WS.prefix + coll, cur = (all[cp] || {})[x.id];
+    if(cur && JSON.stringify(cur) !== JSON.stringify(rec)){ all[cp][x.id] = rec; Store.raw.write(all, [[cp, x.id]]); Store.raw.notify(cp, [x.id]); Store.raw.notifyDoc(cp + '/' + x.id); }
   }
   function applyRemote(rows){
     if(!rows.length) return 0;
     var all = Store.raw.read(), pend = outbox(), touchedColl = {}, touchedDoc = [], touchedPairs = [], n = 0;
     rows.forEach(function(r){
       if(pend[r.coll+'|'+r.id]) return;                 // we have a newer unsent local change, ours wins and will be pushed
+      if(!r.deleted && (!safeId(r.id) || !r.data)) return;
       var cp = WS.prefix + r.coll;
       all[cp] = all[cp] || {};
       if(r.deleted){
         if(!(r.id in all[cp])) return;
         delete all[cp][r.id];
       } else {
-        var cur = all[cp][r.id];
-        if(cur && JSON.stringify(cur) === JSON.stringify(r.data)) return;   // already identical (e.g. our own push coming back)
-        all[cp][r.id] = r.data;
+        var cur = all[cp][r.id], got = cleanRecord(r.data);
+        if(cur && JSON.stringify(cur) === JSON.stringify(got)) return;   // already identical (e.g. our own push coming back)
+        all[cp][r.id] = got;
       }
       touchedColl[cp] = 1; touchedDoc.push(cp+'/'+r.id); touchedPairs.push([cp, r.id]); n++;
     });
@@ -924,36 +1105,54 @@ var Sync = (function(){
     return n;
   }
   async function pull(){
-    var c = cfg(), cursor = c.last || '', maxSeen = cursor, total = 0;
+    // pv 2 or later: this device has downloaded everything once since 2026.10.518. Before that a download could skip records, so the first one starts from the beginning.
+    var c = cfg(), cursor = c.pv >= 2 ? (c.last || '') : '', maxSeen = cursor, total = 0, full = false, whole = '';
     for(;;){
       var q = c.url+'/rest/v1/pesa_docs?select=coll,id,data,deleted,updated_at&ws=eq.'+encodeURIComponent(c.ws)+(cursor ? '&updated_at=gt.'+encodeURIComponent(cursor) : '')+'&order=updated_at.asc&limit='+PULL_PAGE;
       var rows = await fetchJson(q, { method:'GET', headers:headers(c) }) || [];
-      var shown = rows;
-      if(c.v === 2){
-        shown = [];
-        for(var ri = 0; ri < rows.length; ri++){
-          var r = rows[ri];
-          if(r.data && r.data.e === 2){
-            try{ shown.push(Object.assign({}, r, { data:await E2E.open(c.code, r.coll, r.id, r.data) })); }
-            catch(err){ st.undecodable++; }
-          } else shown.push(r);
+      full = rows.length === PULL_PAGE;
+      if(full){   // every record of one upload has the same time, so the page may have ended in the middle of an upload: get all the records with that last time
+        var lastAt = rows[rows.length-1].updated_at;
+        if(!(c.last && st.whole === c.ws+'|'+lastAt)){   // an upload already fetched whole is not fetched again every few seconds
+          whole = c.ws+'|'+lastAt;
+          var same = await fetchJson(c.url+'/rest/v1/pesa_docs?select=coll,id,data,deleted,updated_at&ws=eq.'+encodeURIComponent(c.ws)+'&updated_at=eq.'+encodeURIComponent(lastAt)+'&limit=1000', { method:'GET', headers:headers(c) }) || [];
+          rows = rows.filter(function(x){ return x.updated_at !== lastAt; }).concat(same);
         }
+      }
+      var shown = [];
+      for(var ri = 0; ri < rows.length; ri++){
+        try{ var op = await openRow(c, rows[ri], (c.pv || 0) < 3); if(op) shown.push(Object.assign({}, rows[ri], { data:op.data, deleted:op.deleted })); }
+        catch(err){ st.undecodable++; }
       }
       total += applyRemote(shown);
       if(rows.length){ maxSeen = rows[rows.length-1].updated_at; cursor = maxSeen; }
-      if(rows.length < PULL_PAGE) break;
+      if(!full) break;
     }
-    if(maxSeen && maxSeen !== c.last){
+    if(whole && !st.undecodable) st.whole = whole;
+    if(c.pv < 3 && !st.undecodable && await signOldDeletes(c)) saveCfg({ pv:3 });
+    if(maxSeen && (maxSeen !== c.last || c.pv < 2)){
       var t = Date.parse(maxSeen);
-      saveCfg({ last: isNaN(t) ? maxSeen : new Date(t - OVERLAP_MS).toISOString() });
+      saveCfg({ pv:Math.max(2, cfg().pv), last: isNaN(t) ? maxSeen : new Date(t - OVERLAP_MS).toISOString() });
     }
     return total;
   }
+  /* Deletions made before 2026.10.557 were not signed. A device that already had them signs them again, once, so every device accepts them. */
+  async function signOldDeletes(c){
+    if(c.v !== 2 || !c.last) return true;
+    var all = Store.raw.read(), o = outbox(), n = 0;
+    for(var off = 0;; off += 1000){
+      var rows = await fetchJson(c.url+REST+'?select=coll,id,data,deleted&ws=eq.'+encodeURIComponent(c.ws)+'&deleted=is.true&order=coll.asc,id.asc&limit=1000&offset='+off, { method:'GET', headers:headers(c) }) || [];
+      rows.forEach(function(r){ if(r.deleted && !(r.data && r.data.e === 2) && !((all[WS.prefix + r.coll] || {})[r.id]) && !o[r.coll+'|'+r.id]){ o[r.coll+'|'+r.id] = { c:r.coll, i:r.id, d:null, t:Date.now() }; n++; } });
+      if(rows.length < 1000) break;
+    }
+    if(n){ saveOutbox(o); st.again = true; }
+    return true;
+  }
   async function syncNow(){
-    if(!usable()) return refresh();
+    if(OneWindow.passive() || !usable()) return refresh();
     if(!navigator.onLine){ return refresh(); }
     if(st.syncing){ st.again = true; return; }
-    st.syncing = true; st.error = ''; st.undecodable = 0; refresh();
+    st.syncing = true; st.error = ''; st.undecodable = 0; st.refused = 0; refresh();
     try{
       await push();
       await pull();
@@ -968,7 +1167,7 @@ var Sync = (function(){
     Object.keys(all).forEach(function(cp){
       if(WS.prefix ? cp.indexOf(WS.prefix) !== 0 : cp.indexOf('ws_') === 0) return;   // only THIS business's collections
       var coll = toColl(cp);
-      Object.keys(all[cp] || {}).forEach(function(id){ o[coll+'|'+id] = { c:coll, i:id, d:all[cp][id], t:t }; });
+      Object.keys(all[cp] || {}).forEach(function(id){ o[coll+'|'+id] = { c:coll, i:id, d:all[cp][id], full:1, t:t }; });
     });
     saveOutbox(o);
   }
@@ -981,7 +1180,7 @@ var Sync = (function(){
   function normCode(v){ return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-'); }
   function start(){
     if(st.started) return; st.started = true;
-    Store.setWriteHook(function(c, i, d){ queue(c, i, d); try{ nearbyNote(c, i, d); }catch(e){} });
+    Store.setWriteHook(function(c, i, d, was){ queue(c, i, d, was); try{ nearbyNote(c, i, d); }catch(e){} });
     window.addEventListener('online', function(){ refresh(); syncNow(); });
     window.addEventListener('offline', refresh);
     document.addEventListener('visibilitychange', function(){ if(!document.hidden) syncNow(); });
@@ -990,7 +1189,7 @@ var Sync = (function(){
   }
   return {
     start:start, syncNow:syncNow, status:status, queue:queue, isPending:function(coll, id){ return usable() && !!outbox()[coll+'|'+id]; }, cfg:cfg, saveCfg:saveCfg, pendingCount:pendingCount, genCode:genCode, normCode:normCode, usable:usable,
-    lastError:function(){ return st.error; },
+    lastError:function(){ return st.error; }, refused:function(){ return st.refused || 0; },
     // Owner: turn sync on for this business (uploads everything already here)
     enable:async function(url, key, code, opts){
       var nc = normCode(code), v = (opts && opts.v) || (E2E.ok() ? 2 : 1);
@@ -1504,6 +1703,11 @@ function auditVerify(){
       prev = a;
     });
   });
+  // this device remembers the last entry it wrote, so removing the newest ones shows too
+  try{
+    var tail = JSON.parse(localStorage.getItem(AUDIT_TAIL_KEY) || 'null'), mine = tail && by[tail.dev];
+    if(tail && tail.seq){ var top = (mine || []).reduce(function(m, a){ return Math.max(m, a.seq); }, 0); if(top < tail.seq) problems.push((tail.seq - top) + ' of the newest entries from device ' + String(tail.dev).slice(2, 6) + ' are missing'); }
+  }catch(e){}
   return { ok:problems.length === 0, checked:checked, legacy:legacy, problems:problems };
 }
 
@@ -1666,7 +1870,7 @@ logoLoadCanvas = secWrapImageFn(logoLoadCanvas);
 /* ---- spreadsheet formula injection: a cell that starts with = + - @ is stored as text ---- */
 function secCell(v){
   if(typeof v !== 'string') return v;
-  return /^[=+\-@\t\r]/.test(v) && !/^[-+]?\d+([.,]\d+)?$/.test(v) ? "'" + v : v;
+  return /^[\s\u00a0\ufeff]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r]/.test(v) && !/^[-+]?\d+([.,]\d+)?$/.test(v) ? "'" + v : v;
 }
 
 /* ---- sign in sessions: expiry and inactivity ---- */
@@ -2590,7 +2794,7 @@ function btExpensesBetween(fromKey, toKey){
 function csvGuard(v){
   var t = String(v == null ? '' : v);
   if(typeof v === 'number' || /^[-+]?\d+([.,]\d+)?$/.test(t)) return t;
-  return /^[=+\-@\t\r]/.test(t) ? "'" + t : t;
+  return /^[\s\u00a0\ufeff]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r]/.test(t) ? "'" + t : t;
 }
 function btCsvCell(v){ var s = csvGuard(v); return /[",\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }
 function btSaveCsv(filename, rows){
@@ -4564,26 +4768,27 @@ function btMaybeSetupPrompt(){
 
 /* ---- end of day summary ---- */
 function btEodFigures(day){
-  var sales = btSalesBetween(day, day), exps = btExpensesBetween(day, day);
-  var by = { cash:0, card:0, wallet:0, credit:0, voucher:0 }, revenue = 0, cost = 0, items = {};
+  var sales = btSalesBetween(day, day);
+  var by = { cash:0, card:0, wallet:0, credit:0, voucher:0 }, revenue = 0, items = {};
   sales.forEach(function(s){
-    var t = Number(s.total)||0; revenue += t; cost += Number(s.cost)||0;
+    revenue += Number(s.total)||0;
     var vA = saleVoucherAmt(s); salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'cash'] += q.amount; }); by.voucher += vA;
     (s.items||[]).forEach(function(it){ var k = it.productId || it.name; var m = items[k] || (items[k] = { name:it.name, qty:0, revenue:0 }); m.qty += it.qty||0; m.revenue += it.lineTotal||0; });
   });
-  var expTotal = exps.reduce(function(a,x){ return a + (Number(x.amount)||0); }, 0);
+  var F = dpFinSummary(day, day);   // profit follows Profit and Loss; revenue stays what the tills took
   var top = Object.keys(items).map(function(k){ return items[k]; }).filter(function(x){ return x.revenue > 0; }).sort(function(a,b){ return b.revenue - a.revenue; }).slice(0,5);
   var tills = State.tillSessions.filter(function(t){ return t.closedAt && todayKey(new Date(t.closedAt)) === day; });
   var openTills = State.tillSessions.filter(function(t){ return t.status === 'open'; });
   var variance = tills.reduce(function(a,t){ return a + (Number(t.variance)||0); }, 0);
-  return { day:day, count:sales.length, revenue:revenue, cost:cost, gross:revenue-cost, by:by, expenses:expTotal, net:revenue-cost-expTotal, top:top, tills:tills, openTills:openTills, variance:variance };
+  return { day:day, count:sales.length, revenue:revenue, cost:F.cost, gross:F.gross, by:by, expenses:F.expenses, spent:F.spent, net:F.net, vat:F.vat, takings:F.takings, invoiced:F.invoiced, wastage:F.wastage, cats:F.cats, top:top, tills:tills, openTills:openTills, variance:variance };
 }
 function btEodText(f){
   var d = new Date(f.day+'T12:00:00').toLocaleDateString(uiLocale(), { weekday:'long', day:'numeric', month:'long' });
   var owed = State.customers.reduce(function(a,c){ return a + (c.balance > 0 ? c.balance : 0); }, 0);
   return btShop()+' end of day, '+d+'\n' +
     'Sales: '+fmtMoney(f.revenue)+' ('+f.count+')\nCash: '+fmtMoney(f.by.cash)+'\nCard: '+fmtMoney(f.by.card)+'\nWallet: '+fmtMoney(f.by.wallet)+'\nCredit: '+fmtMoney(f.by.credit)+(f.by.voucher ? '\nVouchers: '+fmtMoney(f.by.voucher) : '')+'\n' +
-    'Profit on sales: '+fmtMoney(f.gross)+'\nExpenses: '+fmtMoney(f.expenses)+'\nProfit after expenses: '+fmtMoney(f.net)+'\n' +
+    (f.invoiced ? 'Invoices put on accounts: '+fmtMoney(f.invoiced)+'\n' : '') +
+    'Profit on sales'+(f.vat ? ' (without VAT)' : '')+': '+fmtMoney(f.gross)+'\nRunning costs: '+fmtMoney(f.expenses)+(Math.abs(f.spent - f.expenses) > 0.004 ? '\nAll expenses recorded: '+fmtMoney(f.spent) : '')+'\nProfit after expenses: '+fmtMoney(f.net)+'\n' +
     (f.tills.length ? 'Cash up variance: '+fmtMoney(f.variance)+'\n' : '') +
     (f.top.length ? 'Top sellers: '+f.top.slice(0,3).map(function(t){ return t.name+' ('+t.qty+')'; }).join(', ')+'\n' : '') +
     'Still owed by customers: '+fmtMoney(owed)+'\nStock needing attention: '+btStockAttention();
@@ -4617,13 +4822,14 @@ function openEodSheet(day0){
   var maxM = Math.max.apply(null, methods.map(function(m){ return m[1]; })) || 1;
   var html = '<div class="sheet-head"><h2>'+tr('End of day summary')+'</h2></div>' +
     '<div class="field"><label>'+tr('Date')+'</label><input id="eodDay" type="date" value="'+day+'"></div>' +
-    (f.count === 0 && f.expenses === 0 ? '<div class="empty"><div class="t">'+tr('Nothing was recorded on this day')+'</div></div>' :
+    (f.count === 0 && !f.spent && !f.takings && !f.cost && !f.expenses ? '<div class="empty"><div class="t">'+tr('Nothing was recorded on this day')+'</div></div>' :
       '<div class="banner" style="display:block;text-align:center;"><div style="font-size:12px;color:var(--text-muted);">'+tr('Total sales')+' · '+f.count+' '+tr(f.count===1?'sale':'sales')+'</div><div class="num" style="font-size:28px;font-weight:800;">'+fmtMoney(f.revenue)+'</div></div>' +
       '<div class="section-title">'+tr('How customers paid')+'</div>' + methods.map(function(m){ return btRow(tr(m[0]), fmtMoney(m[1]), m[1]/maxM*100); }).join('') +
       '<div class="section-title">'+tr('Profit')+'</div><div class="rowlist">' +
         '<div class="row"><div class="main"><div class="title">'+tr('Profit on sales')+'</div></div><div class="trail num">'+fmtMoney(f.gross)+'</div></div>' +
-        '<div class="row"><div class="main"><div class="title">'+tr('Expenses')+'</div></div><div class="trail num">'+fmtMoney(f.expenses)+'</div></div>' +
-        '<div class="row"><div class="main"><div class="title"><b>'+tr('Profit after expenses')+'</b></div></div><div class="trail num"><b style="color:'+(f.net<0?'var(--danger)':'var(--success)')+';">'+fmtMoney(f.net)+'</b></div></div></div>' +
+        '<div class="row"><div class="main"><div class="title">'+tr('Running costs')+'</div></div><div class="trail num">'+fmtMoney(f.expenses)+'</div></div>' +
+        '<div class="row"><div class="main"><div class="title"><b>'+tr('Profit after expenses')+'</b></div></div><div class="trail num"><b style="color:'+(f.net<0?'var(--danger)':'var(--success)')+';">'+fmtMoney(f.net)+'</b></div></div></div>' + dpPlNoteHtml(f) +
+      (f.invoiced || Math.abs(f.spent - f.expenses) > 0.004 ? '<div class="section-title">'+tr('Also on this day')+'</div><div class="rowlist">' + (f.invoiced ? '<div class="row"><div class="main"><div class="title">'+tr('Invoices put on accounts')+'</div></div><div class="trail num">'+fmtMoney(f.invoiced)+'</div></div>' : '') + (Math.abs(f.spent - f.expenses) > 0.004 ? '<div class="row"><div class="main"><div class="title">'+tr('All expenses recorded')+'</div></div><div class="trail num">'+fmtMoney(f.spent)+'</div></div>' : '') + '</div>' : '') +
       (f.tills.length ? '<div class="section-title">'+tr('Cash up')+'</div><div class="rowlist">'+f.tills.map(function(t){ return '<div class="row"><div class="main"><div class="title">'+esc(t.cashierName||tr('Cashier'))+'</div><div class="sub">'+tr('Counted')+' '+fmtMoney(t.countedCash||0)+'</div></div><div class="trail num" style="color:'+(Math.abs(t.variance||0)<0.01?'var(--success)':'var(--danger)')+';">'+(Math.abs(t.variance||0)<0.01?tr('Balanced'):fmtMoney(t.variance))+'</div></div>'; }).join('')+'</div>' : '') +
       (f.top.length ? '<div class="section-title">'+tr('Top sellers')+'</div>' + f.top.map(function(t){ return btRow(t.name+' ('+t.qty+')', fmtMoney(t.revenue), t.revenue/f.top[0].revenue*100); }).join('') : '')) +
     (day === todayKey() && f.openTills.length ? '<div class="banner" style="display:block;margin-top:8px;">'+ICONS.warn+' '+f.openTills.length+' '+tr(f.openTills.length===1?'till is still open. Close it and count the cash before you leave.':'tills are still open. Close them and count the cash before you leave.')+'</div>' : '') +
@@ -4649,25 +4855,25 @@ var _profitRange = '30';
 var BT_RANGES = [['today','Today'],['7','Last 7 days'],['30','Last 30 days'],['month','This month'],['lastmonth','Last month'],['year','This year']];
 function btTargets(){ var t = State.settings.targets || {}; return { daily:Number(t.daily)||0, monthly:Number(t.monthly)||0 }; }
 function btProfitFigures(from, to){
-  var sales = btSalesBetween(from, to), exps = btExpensesBetween(from, to);
-  var rev = 0, cost = 0, prod = {}, cat = {}, hours = new Array(24).fill(0), wd = [0,0,0,0,0,0,0];
+  var sales = btSalesBetween(from, to);
+  var F = dpFinSummary(from, to);   // profit follows Profit and Loss; revenue stays what the tills took, which the targets count
+  var rev = 0, prod = {}, cat = {}, hours = new Array(24).fill(0), wd = [0,0,0,0,0,0,0];
   var catOf = {}; State.products.forEach(function(p){ catOf[p.id] = p.category || 'Other'; });
   sales.forEach(function(s){
-    var t = Number(s.total)||0; rev += t; cost += Number(s.cost)||0;
+    var t = Number(s.total)||0; rev += t;
     var d = new Date(s.createdAt); hours[d.getHours()] += t; wd[d.getDay()] += t;
-    (s.items||[]).forEach(function(it){
+    dpSaleLines(s).forEach(function(l){
+      var it = l.it, line = l.net, pr = l.profit;
       if(/^(loyalty|discount)-/.test(String(it.productId||''))) return;
-      var line = Number(it.lineTotal) || ((Number(it.unitPrice)||0) * (Number(it.qty)||0)), pr = line - (Number(it.cost)||0)*(Number(it.qty)||0);
       var k = it.productId || it.name, m = prod[k] || (prod[k] = { name:it.name, qty:0, revenue:0, profit:0, below:0 });
       m.qty += Number(it.qty)||0; m.revenue += line; m.profit += pr;
-      if((Number(it.cost)||0) > 0 && (Number(it.unitPrice)||0) < (Number(it.cost)||0)) m.below += Number(it.qty)||0;
+      if((Number(it.cost)||0) > 0 && l.qty > 0 && line / l.qty < Number(it.cost) - 0.004) m.below += l.qty;
       var c = catOf[it.productId] || 'Other', cm = cat[c] || (cat[c] = { name:c, revenue:0, profit:0 });
       cm.revenue += line; cm.profit += pr;
     });
   });
-  var expTotal = exps.reduce(function(a,x){ return a + (Number(x.amount)||0); }, 0);
   var prods = Object.keys(prod).map(function(k){ var m = prod[k]; m.margin = m.revenue > 0 ? m.profit / m.revenue * 100 : 0; return m; });
-  return { count:sales.length, revenue:rev, cost:cost, gross:rev-cost, margin: rev > 0 ? (rev-cost)/rev*100 : 0, expenses:expTotal, net:rev-cost-expTotal, prods:prods, cats:Object.keys(cat).map(function(k){ return cat[k]; }), hours:hours, wd:wd };
+  return { count:sales.length, revenue:rev, sum:F, cost:F.cost, gross:F.gross, margin: F.revenue > 0 ? F.gross/F.revenue*100 : 0, expenses:F.expenses, net:F.net, prods:prods, cats:Object.keys(cat).map(function(k){ return cat[k]; }), hours:hours, wd:wd };
 }
 function btProgressBlock(label, value, target, extra){
   if(!(target > 0)) return '<div class="row"><div class="main"><div class="title">'+esc(label)+'</div><div class="sub">'+tr('No target set')+'</div></div><div class="trail num">'+fmtMoney(value)+'</div></div>';
@@ -4696,13 +4902,14 @@ function openProfitSheet(range){
     '<div class="actions"><button class="btn btn-ghost btn-block" id="pfSaveT" type="button">'+tr('Save targets')+'</button></div>' +
     '<div class="section-title" style="margin-top:14px;">'+tr('Profit')+'</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">'+BT_RANGES.map(function(x){ return '<button class="segbtn'+(_profitRange===x[0]?' active':'')+'" type="button" data-pr="'+x[0]+'" style="flex:0 0 auto;">'+tr(x[1])+'</button>'; }).join('')+'</div>' +
-    (f.count === 0 ? '<div class="empty"><div class="t">'+tr('No sales in this period')+'</div></div>' :
+    (f.count === 0 && !f.sum.takings && !f.sum.spent && !f.cost && !f.expenses ? '<div class="empty"><div class="t">'+tr('No sales in this period')+'</div></div>' :
       '<div class="rowlist">' +
         '<div class="row"><div class="main"><div class="title">'+tr('Sales')+'</div><div class="sub">'+f.count+' '+tr(f.count===1?'sale':'sales')+'</div></div><div class="trail num">'+fmtMoney(f.revenue)+'</div></div>' +
+        (f.sum.invoiced ? '<div class="row"><div class="main"><div class="title">'+tr('Invoices put on accounts')+'</div></div><div class="trail num">'+fmtMoney(f.sum.invoiced)+'</div></div>' : '') +
         '<div class="row"><div class="main"><div class="title">'+tr('Profit on sales')+'</div><div class="sub">'+tr('Margin')+' '+f.margin.toFixed(1)+'%</div></div><div class="trail num">'+fmtMoney(f.gross)+'</div></div>' +
-        '<div class="row"><div class="main"><div class="title">'+tr('Expenses')+'</div></div><div class="trail num">'+fmtMoney(f.expenses)+'</div></div>' +
-        '<div class="row"><div class="main"><div class="title"><b>'+tr('Profit after expenses')+'</b></div></div><div class="trail num"><b style="color:'+(f.net<0?'var(--danger)':'var(--success)')+';">'+fmtMoney(f.net)+'</b></div></div></div>' +
-      '<div class="section-title">'+tr('Most profit by product')+'</div>' + byProfit.slice(0,10).map(function(p){ return btRow(p.name+' · '+p.qty+' '+tr('sold'), fmtMoney(p.profit)+' <span style="color:var(--text-muted);font-size:11.5px;">'+p.margin.toFixed(0)+'%</span>', byProfit[0].profit > 0 ? Math.max(0, p.profit/byProfit[0].profit*100) : 0); }).join('') +
+        '<div class="row"><div class="main"><div class="title">'+tr('Running costs')+'</div></div><div class="trail num">'+fmtMoney(f.expenses)+'</div></div>' +
+        '<div class="row"><div class="main"><div class="title"><b>'+tr('Profit after expenses')+'</b></div></div><div class="trail num"><b style="color:'+(f.net<0?'var(--danger)':'var(--success)')+';">'+fmtMoney(f.net)+'</b></div></div></div>' + dpPlNoteHtml(f.sum) +
+      '<div class="section-title">'+tr(f.sum.vat ? 'Most profit by product, excluding VAT' : 'Most profit by product')+'</div>' + byProfit.slice(0,10).map(function(p){ return btRow(p.name+' · '+p.qty+' '+tr('sold'), fmtMoney(p.profit)+' <span style="color:var(--text-muted);font-size:11.5px;">'+p.margin.toFixed(0)+'%</span>', byProfit[0].profit > 0 ? Math.max(0, p.profit/byProfit[0].profit*100) : 0); }).join('') +
       (lowMargin.length ? '<div class="section-title">'+tr('Thin margins')+'</div><div class="banner" style="display:block;">'+tr('These sell but leave very little profit. Consider raising the price.')+'</div>' + lowMargin.map(function(p){ return btRow(p.name, p.margin.toFixed(1)+'%', null); }).join('') : '') +
       (below.length ? '<div class="banner" style="display:block;margin-top:8px;color:var(--danger);">'+ICONS.warn+' '+below.length+' '+tr(below.length===1?'product was sold below cost':'products were sold below cost')+': '+below.slice(0,3).map(function(p){ return esc(p.name); }).join(', ')+'</div>' : '') +
       (cats.length > 1 ? '<div class="section-title">'+tr('Profit by category')+'</div>' + cats.map(function(c){ return btRow(c.name, fmtMoney(c.profit), cats[0].profit > 0 ? Math.max(0, c.profit/cats[0].profit*100) : 0); }).join('') : '') +
@@ -4719,7 +4926,7 @@ function openProfitSheet(range){
   });
   var cs = ov.querySelector('#pfCsv');
   if(cs) cs.addEventListener('click', function(){
-    btSaveCsv('pesa-product-profit-'+r.from+'-to-'+r.to+'.csv', [['Product','Units sold','Sales','Profit','Margin %']].concat(byProfit.map(function(p){ return [p.name, p.qty, p.revenue.toFixed(2), p.profit.toFixed(2), p.margin.toFixed(1)]; })));
+    btSaveCsv('royalstay-product-profit-'+r.from+'-to-'+r.to+'.csv', [['Product','Units sold',f.sum.vat ? 'Sales, excluding VAT' : 'Sales','Profit','Margin %']].concat(byProfit.map(function(p){ return [p.name, p.qty, p.revenue.toFixed(2), p.profit.toFixed(2), p.margin.toFixed(1)]; })));
   });
 }
 
@@ -4730,7 +4937,7 @@ function btStaffStats(from, to){
   var by = {};
   btSalesBetween(from, to).forEach(function(s){
     var k = s.cashierName || 'Unknown', m = by[k] || (by[k] = { name:k, count:0, revenue:0, profit:0, items:0, credit:0 });
-    m.count++; m.revenue += Number(s.total)||0; m.profit += (Number(s.total)||0) - (Number(s.cost)||0); m.credit += s.paymentMethod === 'credit' ? 1 : 0;
+    m.count++; m.revenue += Number(s.total)||0; m.profit += dpSaleProfit(s); m.credit += s.paymentMethod === 'credit' ? 1 : 0;
     (s.items||[]).forEach(function(it){ m.items += Number(it.qty)||0; });
   });
   State.tillSessions.forEach(function(t){
@@ -5735,7 +5942,8 @@ var BackupFolder = (function(){
   async function forget(){ await setH(null); }
   return { supported:supported, choose:choose, status:status, renew:renew, forget:forget, writeJson:writeJson, lastAt:lastAt };
 })();
-function btShareBackup(){
+function btShareBackup(){ secReauth(tr('Share a backup'), btShareBackupNow); }
+function btShareBackupNow(){
   (async function(){
     try{
       var data = backupPayload(); data.ledgers = await gatherLedgers();
@@ -6534,7 +6742,7 @@ function staffStats(u, from, to){
   var closed = tills.filter(function(t){ return t.status === 'closed'; });
   var variance = closed.reduce(function(a,t){ return a + (t.variance||0); }, 0);
   var openTill = State.tillSessions.find(function(t){ return t.cashierId === u.id && t.status === 'open'; });
-  var expected = 0; if(openTill){ var tt = tillTotals(openTill.id); expected = (openTill.openingFloat||0) + tt.totals.cash - (tt.cashBack||0); }
+  var expected = 0; if(openTill){ var tt = tillTotals(openTill.id); expected = tillExpected(openTill, tt); }
   var waste = State.wastage.filter(function(w){ return w.recordedBy === u.name && inRange(w.createdAt, from, to); });
   var acts = State.auditLog.filter(function(a){ return a.userId === u.id; });
   return { sales:sales, count:sales.length, total:total, avg: sales.length ? total/sales.length : 0, by:by, items:items, cashBack:cashBack, pos:pos,
@@ -7893,10 +8101,17 @@ function tillTotals(tillId){
     var vA = saleVoucherAmt(s); if(vA && m !== 'voucher') totals.voucher = mRound2((totals.voucher||0) + vA);
     cashBack = mRound2(cashBack + (s.cashBack || 0));
     var qty = (s.items||[]).reduce(function(a,it){ return a+it.qty; }, 0);
+    if(saleIsSplit(s)) m = 'split';
     items[m] = (items[m]||0) + qty;
   });
-  var itemTotal = items.cash+items.card+items.wallet+items.credit;
+  var itemTotal = Object.keys(items).reduce(function(a, k){ return a + items[k]; }, 0);   // also what was paid by voucher or split
   return { totals:totals, items:items, saleCount:sales.length, itemTotal:itemTotal, cashBack:cashBack };
+}
+
+/** The cash a till should hold now: float, cash sales, less cash back, plus cash customers paid in that was not a sale. Every screen reads this one figure. */
+function tillExpected(session, t){
+  t = t || tillTotals(session.id);
+  return mRound2((Number(session.openingFloat)||0) + (t.totals.cash||0) - (t.cashBack||0) + (Number(session.customerCashIn)||0));
 }
 
 function renderTill(){
@@ -7922,6 +8137,7 @@ function tillSummaryCardHtml(session, t){
     '<div class="section-title" style="margin-top:0;">'+tr('Sales this shift')+'</div>' +
     '<div class="tillrow"><span class="l">'+tr('Opening float')+'</span><span class="v num">'+fmtMoney(session.openingFloat||0)+'</span></div>' +
     '<div class="tillrow"><span class="l">'+tr('Cash sales')+'</span><span class="v num">'+fmtMoney(t.totals.cash)+' ('+t.items.cash+' '+(t.items.cash===1?tr('item'):tr('items'))+')</span></div>' +
+    (session.customerCashIn > 0 ? '<div class="tillrow"><span class="l">'+tr('Cash customers paid on their account')+'</span><span class="v num">'+fmtMoney(session.customerCashIn)+'</span></div>' : '') +
     (t.cashBack > 0 ? '<div class="tillrow"><span class="l">'+tr('Cash back paid out')+'</span><span class="v num">−'+fmtMoney(t.cashBack)+'</span></div>' : '') +
     '<div class="tillrow"><span class="l">'+tr('Card sales')+'</span><span class="v num">'+fmtMoney(t.totals.card)+' ('+t.items.card+' '+(t.items.card===1?tr('item'):tr('items'))+')</span></div>' +
     '<div class="tillrow"><span class="l">'+tr('Mobile wallet sales')+'</span><span class="v num">'+fmtMoney(t.totals.wallet)+' ('+t.items.wallet+' '+(t.items.wallet===1?tr('item'):tr('items'))+')</span></div>' +
@@ -7939,7 +8155,7 @@ function renderTillOverviewView(){
     html += '<div class="section-title" style="margin-top:0;">'+tr('Currently open')+' ('+openOnes.length+')</div>';
     html += '<div class="rowlist">' + openOnes.map(function(t){
       var tt = tillTotals(t.id);
-      var cashExpected = (t.openingFloat||0) + tt.totals.cash - (tt.cashBack||0);
+      var cashExpected = tillExpected(t, tt);
       return '<div class="row" data-till="'+t.id+'">' +
         '<div class="avatar">'+esc(initials(t.cashierName))+'</div>' +
         '<div class="main"><div class="title">'+esc(t.cashierName)+'</div><div class="sub">'+tr('Open since')+' '+fmtDateTime(t.openedAt)+'</div></div>' +
@@ -7989,9 +8205,18 @@ function openStartTillSheet(){
 
 function openCloseTillSheet(session){
   var t = tillTotals(session.id);
-  var expectedFloat = mRound2((session.openingFloat||0) + t.totals.cash - (t.cashBack||0));
+  var expectedFloat = tillExpected(session, t);
+  // a sale or a payment can still arrive from another device while the cash is being counted, so the figures are read again
+  function fresh(){
+    var now = State.tillSessions.find(function(x){ return x.id === session.id; }) || session;
+    t = tillTotals(session.id);
+    var e = tillExpected(now, t), moved = Math.abs(e - expectedFloat) >= 0.005;
+    expectedFloat = e;
+    if(moved){ var sb = ov.querySelector('#tcSummary'); if(sb) sb.innerHTML = tillSummaryCardHtml(now, t); }
+    return moved;
+  }
   var html = '<div class="sheet-head"><h2>'+tr('Close till')+'</h2></div>' +
-    tillSummaryCardHtml(session, t) +
+    '<div id="tcSummary">' + tillSummaryCardHtml(session, t) + '</div>' +
     '<div class="field"><label>'+tr('Cash paid out during shift (expenses paid from the drawer, if any)')+'</label><input id="tcPayout" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
     '<div class="field"><label>'+tr('Cash counted in drawer now')+'</label><input id="tcCounted" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
     '<div id="tcResult"></div>' +
@@ -8000,6 +8225,7 @@ function openCloseTillSheet(session){
     '<div class="actions"><button class="btn btn-danger btn-block" id="tcCloseBtn">'+tr('Confirm cash-up')+'</button></div>';
   var ov = openSheet(html, {center:true});
   function recalc(){
+    fresh();
     var payout = parseFloat(ov.querySelector('#tcPayout').value) || 0;
     var counted = parseFloat(ov.querySelector('#tcCounted').value);
     var expected = mRound2(expectedFloat - payout);
@@ -8021,6 +8247,7 @@ function openCloseTillSheet(session){
     var payout = parseFloat(ov.querySelector('#tcPayout').value) || 0;
     var counted = parseFloat(ov.querySelector('#tcCounted').value);
     if(isNaN(counted)){ toast(tr('Enter the cash counted in the drawer')); return; }
+    if(fresh() && Math.abs(mRound2(counted - mRound2(expectedFloat - payout))) >= 0.01){ recalc(); toast(tr('A sale or payment came in while you were counting. Check the new figures, then confirm again.'), 5000); return; }
     var expected = mRound2(expectedFloat - payout);
     var variance = mRound2(counted - expected);
     var why = (ov.querySelector('#tcWhy').value || '').trim();
@@ -8653,7 +8880,7 @@ function openChargeSheet(){
   var custOptions = State.customers.map(function(c){ return '<option value="'+c.id+'">'+esc(c.name)+', owes '+fmtMoney(c.balance||0)+'</option>'; }).join('');
   var html =
     '<div class="sheet-head"><h2>Charge '+fmtMoney(total)+'</h2></div>' + btFxChargeHtml(total) + eliteAuditHtml() +
-    '<div id="vchBox"></div><div id="dscBox"></div>' +
+    '<div id="advBox"></div><div id="vchBox"></div><div id="dscBox"></div>' +
     '<div class="field" id="pmField"><label>'+tr('Payment method')+'</label>' +
       '<div class="segbtns">' +
         '<button class="segbtn active" data-pm="cash">'+tr('Cash')+'</button>' +
@@ -8669,6 +8896,8 @@ function openChargeSheet(){
   loyaltyWire(ov); dscWire(ov);
   var pm = 'cash';
   var cardSt = { devId:null, mode:'Chip', override:null };
+  // money the guest paid earlier for this stay comes off first: total below is what is still to be paid
+  var adv = lgAdvance(total); if(adv){ total = mRound2(total - adv.amount); if(total <= 0.004){ total = 0; pm = 'early'; } }
   // A voucher (Sanlam, BestHome and so on) pays all or part of the sale. total below is then what is still to be paid by the customer.
   var fullTotal = total, vch = null, vchOpen = false;
   function vchSeg(){ ov.querySelectorAll('[data-pm]').forEach(function(x){ x.classList.toggle('active', x.getAttribute('data-pm') === pm); }); }
@@ -8676,7 +8905,8 @@ function openChargeSheet(){
     var box = ov.querySelector('#vchBox'); if(!box) return;
     var pmF = ov.querySelector('#pmField'), hd = ov.querySelector('.sheet-head h2');
     if(hd) hd.textContent = tr('Charge') + ' ' + fmtMoney(total);
-    if(pmF) pmF.style.display = (vch && total <= 0) ? 'none' : '';
+    if(pmF) pmF.style.display = ((vch || adv) && total <= 0) ? 'none' : '';
+    if(pm === 'early'){ box.innerHTML = ''; return; }
     if(vch){
       box.innerHTML = '<div class="banner" style="display:block;"><b>'+esc(vch.platform)+' '+tr('voucher')+'</b> · '+esc(vch.code)+'<br>'+tr('Voucher covers')+' <b>'+fmtMoney(vch.amount)+'</b>' +
         (total > 0 ? ' · '+tr('Customer pays')+' <b>'+fmtMoney(total)+'</b>' : ' · '+tr('Nothing more to pay')) +
@@ -8719,6 +8949,12 @@ function openChargeSheet(){
     if(vch){
       ex.voucher = { platform:vch.platform, code:vch.code, amount:vch.amount, face:vch.face };
       var pl = voucherPlatforms(); if(pl.indexOf(vch.platform) < 0) btSave({ voucherPlatforms: pl.concat([vch.platform]) });
+    }
+    if(adv){
+      ex.depositUsed = adv.amount; ex.depositParts = adv.parts;
+      if(m === 'voucher') m = 'credit';   // the voucher and the earlier payments cover the bill together
+      else if(m !== 'credit') ex.payments = (ex.payments || [{ method:m, amount:total, walletProvider:ex.walletProvider || '' }]).concat([{ method:'credit', amount:adv.amount }]);
+      c = adv.cust;
     }
     finalizeSale(m, c, ex);
   }
@@ -8763,13 +8999,15 @@ function openChargeSheet(){
       };
       ['spCash','spCard','spWallet'].forEach(function(id){ extra.querySelector('#'+id).addEventListener('input', spPaint); });
       spPaint();
+    } else if(pm === 'early'){
+      extra.innerHTML = '';
     } else if(pm === 'voucher'){
       extra.innerHTML = '<div class="banner">'+tr('The voucher covers the whole sale. There is nothing more to collect.')+'</div>';
     } else {
       if(State.customers.length === 0){
         extra.innerHTML = '<div class="banner">'+ICONS.warn+'<span>No customers yet. Add one from the Credit tab first.</span></div>';
       } else {
-        extra.innerHTML = '<div class="field"><label>'+tr('Customer')+'</label><select id="custSelect">'+custOptions+'</select></div>' +
+        extra.innerHTML = '<div class="field"><label>'+tr('Customer')+'</label><select id="custSelect">'+(adv ? custOptions.replace('value="'+adv.cust.id+'"', 'value="'+adv.cust.id+'" selected') : custOptions)+'</select></div>' +
           '<div class="banner">'+ICONS.warn+'<span>This adds '+fmtMoney(total)+' to the customer’s balance owed.</span></div>';
       }
     }
@@ -8784,8 +9022,10 @@ function openChargeSheet(){
       renderExtra();
     });
   });
+  if(adv) ov.querySelector('#advBox').innerHTML = '<div class="banner" style="display:block;">' + tr('Total of this bill') + ' <b>' + fmtMoney(total + adv.amount) + '</b><br>' + tr('Already paid by') + ' ' + esc(adv.cust.name) + ' <b>' + fmtMoney(adv.amount) + '</b><br>' + tr('Still to pay') + ' <b>' + fmtMoney(total) + '</b></div>';
   vchPaint();
   ov.querySelector('#confirmChargeBtn').addEventListener('click', function(){
+    if(pm === 'early'){ chargeFinal('credit', adv.cust, {}); return; }
     if(pm === 'voucher'){ chargeFinal('voucher', null, {}); return; }
     if(pm === 'split'){
       var gv = function(id){ var e = ov.querySelector('#'+id); return e ? Math.max(0, mRound2(parseFloat(e.value) || 0)) : 0; };
@@ -8805,6 +9045,7 @@ function openChargeSheet(){
       var sel = ov.querySelector('#custSelect');
       var custId = sel.value;
       var cust = State.customers.find(function(c){ return c.id===custId; });
+      if(adv && cust && cust.id !== adv.cust.id){ toast(tr('This guest paid part of the bill already. Put the rest on the account of') + ' ' + adv.cust.name); return; }
       if(cust && overCreditLimit(cust, total)){ confirmOverLimit(cust, total, function(){ chargeFinal(pm, cust); }); return; }
       chargeFinal(pm, cust);
     } else if(pm === 'wallet'){
@@ -8836,6 +9077,18 @@ function confirmOverLimit(cust, addAmount, proceed){
     if(isRestricted()) askApprovalSheet(tr('Approve selling over the credit limit'), go); else go(null);
   }, true);
 }
+/** When more is sold than the stock count holds, the line keeps how many were not on the count, so a refund never puts back more than was taken off. */
+function stockShortMark(items){
+  var left = {};
+  (items || []).forEach(function(it){
+    var p = it.productId ? State.products.find(function(x){ return x.id === it.productId; }) : null;
+    if(!p || p.stockQty == null || !(it.qty > 0)) return;
+    var have = left[p.id] != null ? left[p.id] : Math.max(0, Number(p.stockQty) || 0), took = Math.min(have, it.qty);
+    left[p.id] = have - took;
+    var gap = Math.round((it.qty - took) * 1000) / 1000;
+    if(gap > 0) it.stockShort = gap;
+  });
+}
 function finalizeSale(method, customer, extra){
   if(!State.cart.length || !uiOnce('finalizeSale', 900)) return;   // a second tap on Complete sale does nothing
   if(cartHasMock()){ toast(tr('Test products cannot be sold. Remove them from the cart first.')); return; }
@@ -8858,6 +9111,7 @@ function finalizeSale(method, customer, extra){
     stock: stockSnapshot(),   // whole-shop stock position when this sale was made (before it is taken off the shelf)
     createdAt: new Date().toISOString()
   };
+  stockShortMark(items);
   if(extra) Object.assign(sale, extra);
   Object.keys(sale).forEach(function(k){ if(sale[k] === undefined) delete sale[k]; });
   if(dscL) sale.discount = { amount:Math.abs(dscL.unitPrice), approvedBy:dscL.discountBy || '' };
@@ -8869,6 +9123,7 @@ function finalizeSale(method, customer, extra){
   Object.defineProperty(sale, '__fiscal', { value: Fiscal.track(sale, saleAddP), enumerable:false, configurable:true });
   saleAddP.then(function(ref){ logAudit('create','sale', ref&&ref.id, (items.length)+' item(s), '+fmtMoney(total)); if(sale.overrideBy) logAudit('other','sale', ref&&ref.id, 'Card limit override approved by '+sale.overrideBy+' on '+(sale.posDeviceName||'terminal')+': '+(sale.overrideNote||'')); });
   loyaltyApply(sale);
+  if(sale.depositParts) lgAdvanceUsed(sale);
   try{ if(_vm) _vm.after(sale); }catch(e){}
   // decrement stock
   var stockChanges = [];
@@ -8884,7 +9139,8 @@ function finalizeSale(method, customer, extra){
   // credit ledger
   if(method === 'credit' && customer){
     var owedNow = salePaidAmt(sale);
-    var newBal = (customer.balance||0) + owedNow;
+    var nowC = State.customers.find(function(x){ return x.id === customer.id; }) || customer;   // another device may have changed it while the checkout was open
+    var newBal = mRound2((Number(nowC.balance)||0) + owedNow);
     refs.customers.doc(customer.id).update({ balance: newBal });
     refs.customers.doc(customer.id).collection('ledger').add({ type:'charge', amount: owedNow, note:'Sale on credit', createdAt:new Date().toISOString(), balanceAfter:newBal });
   }
@@ -9740,6 +9996,10 @@ function openProductSheet(product, prefillBarcode){
       var oldC = (Number(product.costPrice)||0)*oldQ, newC = (Number(data.costPrice)||0)*newQ;
       var oldR = (Number(product.sellPrice)||0)*oldQ, newR = (Number(data.sellPrice)||0)*newQ;
       if(Math.abs(newQ-oldQ) > 0 || Math.abs(newC-oldC) > 0.004 || Math.abs(newR-oldR) > 0.004) recordStockMove('manual', newQ-oldQ, newC-oldC, newR-oldR, 'Edited '+name);
+      // only what was changed on this form is saved, so a sale on another device while the form was open keeps its stock
+      var nowP = State.products.find(function(x){ return x.id === product.id; }) || product;
+      Object.keys(data).forEach(function(k){ if(k === 'updatedAt') return; if(JSON.stringify(data[k]) === JSON.stringify(product[k]) || (k === 'stockQty' && newQ === oldQ)) delete data[k]; });
+      if('stockQty' in data && typeof nowP.stockQty === 'number') data.stockQty = Math.max(0, Math.round((nowP.stockQty + newQ - oldQ) * 1000) / 1000);
       refs.products.doc(product.id).update(data);
       logAudit('update','product',product.id,'Edited '+name);
       toast('Product updated');
@@ -12935,6 +13195,93 @@ function monthOptionsHtml(){
   return opts.join('');
 }
 
+/*PROFIT:START one way of working out profit, shared by every page*/
+function dpNum(v){ return Math.round((Number(v) || 0) * 100) / 100; }
+/* Profit on End of day, the reports and the dashboards follows the same rules as Profit and Loss. Every sale, expense and wasted item goes through the
+   journal the books make for it, so VAT, stock purchases, PAYE paid over and wasted stock are treated the same way in both places. Cents. */
+var DP_PL = { sig:[], of:null };
+function dpPlOf(rec, make){
+  var sig = [State.products, State.settings.taxConfig, State.settings.vatRate, State.company];   // a sale without its own tax record depends on these
+  if(!DP_PL.of || sig.some(function(x, i){ return x !== DP_PL.sig[i]; })) DP_PL = { sig:sig, of:new WeakMap() };
+  var r = DP_PL.of.get(rec); if(r) return r;
+  r = { total:0, rev:0, vat:0, cogs:0, waste:0, run:0 };
+  var j = make(); if(j) j.lines.forEach(function(l){
+    var cr = l.cr - l.dr, c = l.account;
+    if(c === '4000' || c === '4010' || c === '4020' || c === '4030') r.rev += cr; else if(c === '2150') r.vat += cr;
+    else if(c === '5000') r.cogs -= cr; else if(c === '5050') r.waste -= cr; else if(ACCT_BY[c] && ACCT_BY[c].group === 'OPEX') r.run -= cr;
+  });
+  r.total = r.rev + r.vat; DP_PL.of.set(rec, r); return r;
+}
+/* one entry for each record that changes profit between two days: { k:day, r:its amounts } */
+/* one sale, worked out by the same journal as the books: { total, rev (without VAT), vat, cogs } in cents, kept until something it depends on changes */
+var DP_CAT = { list:null, id:{}, nm:{} };
+function dpProdOf(it){
+  if(DP_CAT.list !== State.products){ DP_CAT = { list:State.products, id:{}, nm:{} }; (State.products || []).forEach(function(p){ if(p.isMock) return; DP_CAT.id[p.id] = p; DP_CAT.nm[String(p.name || '').trim().toLowerCase()] = p; }); }
+  return (it.productId && DP_CAT.id[it.productId]) || DP_CAT.nm[String(it.name || '').trim().toLowerCase()];
+}
+function dpSalePl(s){ return dpPlOf(s, function(){
+  return acctSaleJournal(Object.assign({}, s, { items:(s.items || []).map(function(it){ return Object.assign({}, it, { taxCategory:it.taxCategory || (dpProdOf(it) || {}).taxCategory || 'STANDARD' }); }) }), { dateKey:acctDK });
+}); }
+/** Profit on one sale in dollars: what it earned without VAT, less the cost of the goods. */
+function dpSaleProfit(s){ var r = dpSalePl(s); return (r.rev - r.cogs) / 100; }
+/** The lines of a sale with VAT taken out: { it, qty, gross (what was charged), net (without VAT), profit } */
+function dpSaleLines(s){
+  var its = (s.items || []).map(function(it){ return it.lineTotal != null ? it : Object.assign({}, it, { lineTotal:(Number(it.unitPrice) || 0) * (Number(it.qty) || 0) }); });
+  var v = dpLineVat(Object.assign({}, s, { items:its }), dpProdOf, s);
+  return its.map(function(it, i){ var q = Number(it.qty) || 0, g = Number(it.lineTotal) || 0; return { it:it, qty:q, gross:g, net:g - v[i], profit:g - v[i] - (Number(it.cost) || 0) * q }; });
+}
+/** A selling price without the VAT in it, for a product sold today. */
+function dpNetPrice(p, price){ var k = todayKey(); return taxRegisteredOn(k) && (p.taxCategory || 'STANDARD') === 'STANDARD' ? price * 10000 / (10000 + taxRateAt(k).bp) : price; }
+/** The other way round: the price on the shelf for an amount the shop wants to keep, with VAT added where the product carries it. */
+function dpShelfPrice(p, net){ return net * 1000000 / (dpNetPrice(p, 1000000)); }
+/** Margin in percent on what the shop keeps (the price without VAT), or null without a price. Cost is taken as it was entered. */
+function dpMargin(p, sell, cost){ var n = dpNetPrice(p, Number(sell) || 0); return n > 0 ? (n - (Number(cost) || 0)) / n * 100 : null; }
+function dpPlEntries(from, to, scope){   // scope: one branch only; wastage and pay runs are kept for the whole shop
+  var one = scope && scope !== 'all', mine = typeof scope === 'function' ? scope : function(x){ return !one || x.branchId === scope; };
+  var ctx = { dateKey:acctDK }, out = [], inR = function(k){ return k >= from && k <= to; };
+  btSalesBetween(from, to).filter(mine).forEach(function(s){ out.push({ k:acctDK(s.createdAt), r:dpSalePl(s) }); });
+  btExpensesBetween(from, to).filter(mine).forEach(function(e){ out.push({ k:acctDK(e.createdAt), r:dpPlOf(e, function(){ return acctExpenseJournal(e, ctx); }) }); });
+  if(!one) (State.wastage || []).forEach(function(w){ var k = acctDK(w.createdAt); if(k && inR(k)) out.push({ k:k, r:dpPlOf(w, function(){ var p = (State.products || []).find(function(x){ return x.id === w.productId; }); return acctWasteJournal(w, p ? Number(p.costPrice) || 0 : 0, ctx); }) }); });
+  return out;
+}
+/* the VAT inside each line of a sale, in dollars. A discount line carries the rest, so the lines add up to the VAT of the sale */
+function dpLineVat(s, prodOf, rec){
+  var its = s.items || [], sg = Number(s.total) < 0 ? -1 : 1, dk = acctDK(s.createdAt), snap = s.tax && s.tax.v != null ? s.tax : null;
+  if(snap ? !snap.registered : !taxRegisteredOn(dk)) return its.map(function(){ return 0; });
+  var bp = snap ? Math.round(Number(snap.rate) * 100) : taxRateAt(dk).bp, tot = snap ? Number(snap.vat) || 0 : dpSalePl(rec || s).vat / 100, sum = 0, off = 0;
+  var out = its.map(function(it){
+    var g = Number(it.lineTotal) || 0, c = it.taxCategory || (prodOf(it) || {}).taxCategory || 'STANDARD';
+    if(g * sg < 0){ off += g; return null; }
+    var v = c === 'STANDARD' ? g * bp / (10000 + bp) : 0; sum += v; return v;
+  });
+  return out.map(function(v, i){ return v == null ? (off ? (tot - sum) * (Number(its[i].lineTotal) || 0) / off : 0) : v; });
+}
+/* the words that say how profit is worked out: under the tiles, on End of day and in the reports */
+function dpPlNoteText(f){
+  var stock = Number(f.cats['Stock purchase']) || 0, t = [];
+  if(f.vat) t.push(tr('Sales with VAT') + ': ' + fmtMoney(f.takings) + '. ' + tr('VAT in it, which is not your money') + ': ' + fmtMoney(f.vat) + '.');
+  if(stock) t.push(tr('Stock you bought') + ': ' + fmtMoney(stock) + '. ' + tr('It counts as a cost when it is sold, not when it is bought.'));
+  if(f.wastage) t.push(tr('Cost of sales includes stock lost or wasted') + ': ' + fmtMoney(f.wastage) + '.');
+  t.push(tr('Profit is worked out the same way as in Profit and Loss.'));
+  return t.join(' ');
+}
+function dpPlNoteHtml(f){ return '<div class="fx-pnote" style="font-size:12px;line-height:1.5;margin:0 2px 12px;opacity:.9;">' + esc(dpPlNoteText(f)) + '</div>'; }
+function dpFinSummary(from, to, scope){
+  var mine = function(x){ return !scope || scope === 'all' || x.branchId === scope; }, sales = btSalesBetween(from, to).filter(mine), exps = btExpensesBetween(from, to).filter(mine), by = { cash:0, card:0, wallet:0, credit:0 }, c = { total:0, rev:0, vat:0, cogs:0, waste:0, run:0 };
+  var inv = 0;
+  sales.forEach(function(s){ salePayParts(s).forEach(function(q){ by[by[q.method] != null ? q.method : 'cash'] += q.amount; }); });
+  dpPlEntries(from, to, scope).forEach(function(x){ for(var k in c) c[k] += x.r[k]; if(x.inv){ by.credit += x.r.total / 100; inv += x.r.total / 100; } });
+  var rev = c.rev / 100, cost = (c.cogs + c.waste) / 100, run = c.run / 100, net = (c.rev - c.cogs - c.waste - c.run) / 100;
+  var expTotal = exps.reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0), cats = {}, wages = 0;
+  exps.forEach(function(e){ var c = e.category || 'Other'; cats[c] = (cats[c] || 0) + (Number(e.amount) || 0); if(c === 'Wages') wages += Number(e.amount) || 0; });
+  var recv = (State.customers || []).reduce(function(a, c){ return a + Math.max(0, Number(c.balance) || 0); }, 0), pay = 0;
+  try{ (State.suppliers || []).forEach(function(s){ var o = rcSupplierData(s.id).owed; if(o > 0) pay += o; }); }catch(e){}
+  // revenue leaves VAT out; takings is what customers paid. expenses are the running costs; spent is every expense recorded, stock purchases too
+  return { from:from, to:to, salesCount:sales.length, takings:dpNum(c.total / 100), invoiced:dpNum(inv), vat:dpNum(c.vat / 100), revenue:dpNum(rev), cost:dpNum(cost), wastage:dpNum(c.waste / 100), gross:dpNum(rev - cost), expenses:dpNum(run), spent:dpNum(expTotal), net:dpNum(net),
+    margin:rev ? Math.round(net * 1000 / rev) / 10 : 0, avgSale:sales.length ? dpNum(c.total / 100 / sales.length) : 0, by:by, cats:cats, wages:dpNum(wages), receivables:dpNum(recv), payables:dpNum(pay) };
+}
+/*PROFIT:END*/
+
 /** Work out every figure the report shows for [start, end). This is the one
  * place the report maths lives, so the live Dashboard report and archived
  * (saved) monthly reports can never disagree.
@@ -12950,22 +13297,23 @@ function computeReportFigures(start, end, opts){
 
   var salesIn = State.sales.filter(function(s){ var d=new Date(s.createdAt); return d>=start && d<end && inScope(s); });
   var expensesIn = State.expenses.filter(function(e){ var d=new Date(e.createdAt); return d>=start && d<end && inScope(e); });
-  var revenue = mSum(salesIn, function(x){ return x.total; });
-  var cogs = mSum(salesIn, function(x){ return x.cost || 0; });
-  var grossProfit = mRound2(revenue-cogs);
+  // the same rules as Profit and Loss: VAT left out, stock a cost when sold, wasted stock included (2026.10.553)
+  var F = dpFinSummary(todayKey(start), todayKey(new Date(end.getTime() - 43200000)), scope);
+  var revenue = F.revenue, cogs = F.cost, grossProfit = F.gross;
   var expByCat = {};
   expensesIn.forEach(function(e){ expByCat[e.category]=mRound2((expByCat[e.category]||0)+e.amount); });
-  var expensesTotal = mSum(expensesIn, function(e){ return e.amount; });
-  var netProfit = mRound2(grossProfit-expensesTotal);
+  var expensesTotal = F.expenses, netProfit = F.net;
   var totalOwed = State.customers.reduce(function(s,c){return s+(c.balance||0);},0);
 
   var byProduct = {};
-  salesIn.forEach(function(s){ (s.items||[]).forEach(function(it){
+  var pId = {}, pNm = {}; State.products.forEach(function(p){ pId[p.id] = p; pNm[String(p.name || '').trim().toLowerCase()] = p; });
+  var prodOf = function(it){ return pId[it.productId] || pNm[String(it.name || '').trim().toLowerCase()]; };
+  salesIn.forEach(function(s){ var lv = dpLineVat(s, prodOf); (s.items||[]).forEach(function(it, ix){
     var k = it.name;
     if(!byProduct[k]) byProduct[k] = {qty:0, revenue:0, cost:0};
-    byProduct[k].qty += it.qty; byProduct[k].revenue += it.lineTotal; byProduct[k].cost += (it.cost||0)*it.qty;
+    byProduct[k].qty += it.qty; byProduct[k].revenue += it.lineTotal - lv[ix]; byProduct[k].cost += (it.cost||0)*it.qty;
   }); });
-  var productRows = Object.keys(byProduct).map(function(k){ var p=byProduct[k]; return {name:k, qty:p.qty, revenue:p.revenue, profit:p.revenue-p.cost}; })
+  var productRows = Object.keys(byProduct).map(function(k){ var p=byProduct[k]; return {name:k, qty:p.qty, revenue:mRound2(p.revenue), profit:mRound2(p.revenue-p.cost)}; })
     .sort(function(a,b){ return b.revenue-a.revenue; });
 
   var totalStockValue = State.products.reduce(function(s,p){ return s+(p.costPrice||0)*(p.stockQty||0); }, 0);
@@ -12976,7 +13324,8 @@ function computeReportFigures(start, end, opts){
 
   var stT = stockTotals();
   var fig = {
-    revenue:revenue, cogs:cogs, grossProfit:grossProfit, expensesTotal:expensesTotal, netProfit:netProfit,
+    basis:2, revenue:revenue, cogs:cogs, grossProfit:grossProfit, expensesTotal:expensesTotal, netProfit:netProfit,
+    takings:F.takings, vatOnSales:F.vat, wasteCost:F.wastage, spent:F.spent, invoiced:F.invoiced,
     expenseRows:expenseRows, productRows:productRows, totalOwed:totalOwed, totalStockValue:totalStockValue, stockRows:stockRows,
     totalStockRetail:stT.retail, totalStockQty:stT.qty, stockCount:stT.items, stockOutCount:stT.out
   };
@@ -12996,17 +13345,14 @@ function computeReportFigures(start, end, opts){
   salesIn.forEach(function(s){ var m = s.paymentMethod || 'cash'; salePayParts(s).forEach(function(q){ pay[q.method] = mRound2((pay[q.method]||0) + q.amount); }); var vA = saleVoucherAmt(s); if(vA && m !== 'voucher') pay.voucher = mRound2((pay.voucher||0) + vA); });
   fig.payments = pay;
   var taxP = taxPeriod(salesIn), rateNow = taxRateAt(todayKey());
-  fig.vat = { rate:rateNow.rate, version:rateNow.v, output: taxP.vat, input: taxInputVat(expensesIn), zero:taxP.zero, exempt:taxP.exempt, nonVat:taxP.non, registered:taxRegisteredOn(todayKey()) };
+  fig.vat = { rate:rateNow.rate, version:rateNow.v, output: F.vat, input: taxInputVat(expensesIn), zero:taxP.zero, exempt:taxP.exempt, nonVat:taxP.non, registered:taxRegisteredOn(todayKey()) };
   fig.vat.net = mRound2(fig.vat.output - fig.vat.input);
   fig.productsOmitted = Math.max(0, productRows.length - PRODUCT_CAP);
   fig.productRows = productRows.slice(0, PRODUCT_CAP);
   if(scope === 'all'){
     var wIn = State.wastage.filter(function(w){ var d=new Date(w.createdAt); return d>=start && d<end; });
     fig.wastageCount = wIn.length;
-    fig.wastageValue = wIn.reduce(function(s,w){
-      var p = State.products.find(function(x){ return x.id===w.productId; });
-      return s + (w.qty||0) * (p ? p.costPrice||0 : (Number(w.unitCost)||0));
-    }, 0);
+    fig.wastageValue = F.wastage;
     var tIn = State.tillSessions.filter(function(t){ if(t.status!=='closed' || !t.closedAt) return false; var d=new Date(t.closedAt); return d>=start && d<end; });
     fig.tills = { closedCount:tIn.length,
       cashCounted: tIn.reduce(function(s,t){ return s + (Number(t.closingCash)||0); }, 0),
@@ -13020,6 +13366,15 @@ function computeReportFigures(start, end, opts){
     fig.totalOwed = null; fig.totalStockValue = null; fig.totalStockRetail = null; fig.stockRows = null;
   }
   return JSON.parse(JSON.stringify(fig));
+}
+
+/* the words for a report's figures. A copy saved before 2026.10.553 has no basis and keeps the words and figures it was saved with */
+function repSalesWord(f){ return f.basis && f.vatOnSales ? 'Sales, excluding VAT' : 'Sales revenue'; }
+function repNoteText(f){
+  if(f.basis){ var cats = {}; (f.expenseRows || []).forEach(function(r){ cats[r.category] = r.amount; }); return dpPlNoteText({ cats:cats, vat:f.vatOnSales, takings:f.takings, wastage:f.wasteCost }); }
+  var cat = (f.expenseRows || []).some(function(r){ return r.category === 'Stock purchase' || r.category === 'PAYE and deductions paid'; });
+  if(!((f.vat && f.vat.output) || cat || f.wastageValue)) return '';
+  return tr('This copy was saved before RoyalStay left VAT out of profit, so its profit can differ from Profit and Loss. The saved figures were not changed. For the new figures use Report for any dates.');
 }
 
 /** Draw the report PDF from a figures object. With no meta it is the live
@@ -13074,13 +13429,14 @@ function drawReportPdf(fig, monthLabel, meta){
   // summary: four key figures and the net result
   sect('Summary', 60);
   var kw = (W - 12) / 4;
-  kpi(m, kw, 'Sales revenue', fmtMoney(fig.revenue));
-  kpi(m + (kw+4), kw, 'Cost of goods sold', MINUS + fmtMoney(fig.cogs));
+  kpi(m, kw, repSalesWord(fig), fmtMoney(fig.revenue));
+  kpi(m + (kw+4), kw, fig.basis ? 'Cost of sales' : 'Cost of goods sold', (fig.cogs ? MINUS : '') + fmtMoney(fig.cogs));
   kpi(m + (kw+4)*2, kw, 'Gross profit', fmtMoney(fig.grossProfit));
-  kpi(m + (kw+4)*3, kw, 'Operating expenses', MINUS + fmtMoney(fig.expensesTotal));
+  kpi(m + (kw+4)*3, kw, fig.basis ? 'Running costs' : 'Operating expenses', (fig.expensesTotal ? MINUS : '') + fmtMoney(fig.expensesTotal));
   y += 19 + 5;
   var netProfit = fig.netProfit;
   y += pdTotalBar(doc, pal, m, y, W, netProfit >= 0 ? 'Net profit' : 'Net loss', fmtMoney(Math.abs(netProfit)), 13) + 8;
+  var how = repNoteText(fig); if(how){ y -= 1; note(how); }
 
   if(fig.totalOwed != null){
     var asAt = arch ? tr('as at')+' '+fmtDateNice(gen) : tr('as of today');
@@ -13095,12 +13451,12 @@ function drawReportPdf(fig, monthLabel, meta){
     sect('Credit and stock', 40);
     kv(pos, 'Item', 'Value');
   } else if(arch){
-    note('Customer credit and stock are shop wide, so they appear only on the whole shop report.');
+    note(fig.basis ? 'Customer credit, stock, wastage and deductions held back from wages are shop wide, so they appear only on the whole shop report.' : 'Customer credit and stock are shop wide, so they appear only on the whole shop report.');
   }
 
   if(arch){
     sect('Sales and payment methods', 46);
-    kv([[tr('Number of sales'), String(fig.salesCount||0)], [tr('Average sale'), fmtMoney(fig.salesCount ? fig.revenue/fig.salesCount : 0)]], 'Measure', 'Value');
+    kv([[tr('Number of sales'), String(fig.salesCount||0)], [tr('Average sale'), fmtMoney(fig.salesCount ? (fig.basis ? fig.takings - fig.invoiced : fig.revenue)/fig.salesCount : 0)]], 'Measure', 'Value');
     var pay = fig.payments || {};
     var payNames = { cash:'Cash', card:'Card', wallet:'Mobile wallet', credit:'Credit' };
     var payKeys = Object.keys(pay);
@@ -13108,7 +13464,7 @@ function drawReportPdf(fig, monthLabel, meta){
       need(12 + payKeys.length*7.6);
       y = pdfTable(doc, { x:m, y:y, width:W,
         columns:[{label:'Payment method', width:W-70},{label:'Amount', width:40, align:'right'},{label:'Share', width:30, align:'right'}],
-        rows: payKeys.map(function(k){ return [tr(payNames[k]||k), fmtMoney(pay[k]), (fig.revenue ? Math.round(pay[k]/fig.revenue*1000)/10 : 0)+'%']; })
+        rows: payKeys.map(function(k){ return [tr(payNames[k]||k), fmtMoney(pay[k]), ((fig.basis ? fig.takings : fig.revenue) ? Math.round(pay[k]/(fig.basis ? fig.takings : fig.revenue)*1000)/10 : 0)+'%']; })
       });
       y += 8;
     }
@@ -13143,7 +13499,7 @@ function drawReportPdf(fig, monthLabel, meta){
   }
 
   if(fig.productRows.length){
-    sect('Product performance', 40);
+    sect(fig.basis && fig.vatOnSales ? 'Product performance, excluding VAT' : 'Product performance', 40);
     y = pdfTable(doc, { x:m, y:y, width:W,
       columns:[{label:'Product', width:W-90},{label:'Qty sold', width:30, align:'right'},{label:'Revenue', width:30, align:'right'},{label:'Profit', width:30, align:'right'}],
       rows: fig.productRows.map(function(p){ return [p.name, String(p.qty), fmtMoney(p.revenue), fmtMoney(p.profit)]; })
@@ -13263,11 +13619,12 @@ function openCustomReportSheet(){
     if(e){ pv.innerHTML = ''; return; }
     var f = customReportFigures(v.from, v.to, v.scope);
     pv.innerHTML = '<div class="rowlist">' +
-      '<div class="row"><div class="main"><div class="title">'+tr('Sales')+'</div><div class="sub">'+f.salesCount+' '+tr('sales')+'</div></div><div class="trail num">'+fmtMoney(f.revenue)+'</div></div>' +
-      '<div class="row"><div class="main"><div class="title">'+tr('Expenses')+'</div></div><div class="trail num">'+fmtMoney(f.expensesTotal)+'</div></div>' +
+      '<div class="row"><div class="main"><div class="title">'+tr(f.vatOnSales ? 'Sales, excluding VAT' : 'Sales')+'</div><div class="sub">'+f.salesCount+' '+tr('sales')+'</div></div><div class="trail num">'+fmtMoney(f.revenue)+'</div></div>' +
+      '<div class="row"><div class="main"><div class="title">'+tr('Cost of sales')+'</div></div><div class="trail num">'+fmtMoney(f.cogs)+'</div></div>' +
+      '<div class="row"><div class="main"><div class="title">'+tr('Running costs')+'</div></div><div class="trail num">'+fmtMoney(f.expensesTotal)+'</div></div>' +
       '<div class="row"><div class="main"><div class="title">'+tr('Profit after expenses')+'</div></div><div class="trail num"><b>'+fmtMoney(f.netProfit)+'</b></div></div>' +
-      (f.vat ? '<div class="row"><div class="main"><div class="title">'+tr('Net VAT')+' ('+f.vat.rate+'%)</div></div><div class="trail num">'+fmtMoney(f.vat.net)+'</div></div>' : '') + '</div>' +
-      (f.salesCount === 0 && f.expensesTotal === 0 ? '<div class="banner" style="display:block;margin-top:8px;">'+tr('Nothing was recorded on those dates.')+'</div>' : '');
+      (f.vat ? '<div class="row"><div class="main"><div class="title">'+tr('Net VAT')+' ('+f.vat.rate+'%)</div></div><div class="trail num">'+fmtMoney(f.vat.net)+'</div></div>' : '') + '</div>' + dpPlNoteHtml({ cats:(f.expenseRows || []).reduce(function(o, r){ o[r.category] = r.amount; return o; }, {}), vat:f.vatOnSales, takings:f.takings, wastage:f.wasteCost }) +
+      (f.salesCount === 0 && !f.spent && !f.takings && !f.expensesTotal ? '<div class="banner" style="display:block;margin-top:8px;">'+tr('Nothing was recorded on those dates.')+'</div>' : '');
   }
   ov.querySelectorAll('[data-rp]').forEach(function(b){ b.addEventListener('click', function(){ var r = reportPresetRange(b.getAttribute('data-rp')); ov.querySelector('#crFrom').value = r.from; ov.querySelector('#crTo').value = r.to; paint(); }); });
   ov.querySelector('#crFrom').addEventListener('change', paint); ov.querySelector('#crTo').addEventListener('change', paint);
@@ -13485,9 +13842,10 @@ function reportCsv(rec){
   add('Generated', rec.generatedAt); add('Generated by', rec.generatedBy || '');
   add('Amounts in', 'N$'); add();
   add('Summary', 'Amount');
-  add('Sales revenue', m(f.revenue)); add('Number of sales', f.salesCount||0);
-  add('Cost of goods sold', m(f.cogs)); add('Gross profit', m(f.grossProfit));
-  add('Operating expenses', m(f.expensesTotal)); add('Net profit (loss)', m(f.netProfit));
+  add(repSalesWord(f), m(f.revenue)); if(f.basis){ add('Sales with VAT', m(f.takings)); add('VAT on sales', m(f.vatOnSales)); } add('Number of sales', f.salesCount||0);
+  add(f.basis ? 'Cost of sales' : 'Cost of goods sold', m(f.cogs)); add('Gross profit', m(f.grossProfit));
+  add(f.basis ? 'Running costs' : 'Operating expenses', m(f.expensesTotal)); add('Net profit (loss)', m(f.netProfit));
+  var how = repNoteText(f); if(how) add('Note', how);
   if(f.totalOwed != null){ add('Outstanding customer credit when filed', m(f.totalOwed)); add('Stock on hand at cost when filed', m(f.totalStockValue)); if(f.totalStockRetail != null){ add('Stock on hand at selling price when filed', m(f.totalStockRetail)); add('Units on hand when filed', String(f.totalStockQty||0)); } }
   add();
   add('Payment method', 'Amount');
@@ -13500,7 +13858,7 @@ function reportCsv(rec){
   add('Expense category', 'Amount');
   (f.expenseRows||[]).forEach(function(r){ add(r.category, m(r.amount)); });
   add();
-  add('Product', 'Quantity sold', 'Revenue', 'Profit');
+  add('Product', 'Quantity sold', f.basis && f.vatOnSales ? 'Revenue, excluding VAT' : 'Revenue', 'Profit');
   (f.productRows||[]).forEach(function(p){ add(p.name, p.qty, m(p.revenue), m(p.profit)); });
   if(f.productsOmitted) add('(' + f.productsOmitted + ' smaller products not listed)');
   return '﻿' + rows.join('\r\n') + '\r\n';
@@ -13522,14 +13880,15 @@ function reportSendCtx(rec){
     emailBody: function(name, hasPdf){
       var lines = ['Dear ' + (name || 'Sir/Madam') + ',', ''];
       lines.push((hasPdf ? 'Please find attached' : 'Here is') + ' the monthly report for ' + title + ' from ' + me.name + '.', '');
-      lines.push('Sales: ' + fmtMoney(f.revenue || 0), 'Expenses: ' + fmtMoney(f.expensesTotal || 0), net, '');
+      lines.push('Sales' + (f.basis && f.vatOnSales ? ' (without VAT)' : '') + ': ' + fmtMoney(f.revenue || 0)); if(f.basis) lines.push('Cost of sales: ' + fmtMoney(f.cogs || 0));
+      lines.push((f.basis ? 'Running costs: ' : 'Expenses: ') + fmtMoney(f.expensesTotal || 0), net, '');
       if(hasPdf) lines.push('The report is attached as a PDF (' + reportFilename(rec, 'pdf') + ').', '');
       lines.push(contactLine ? 'If you have any questions, please contact us on ' + contactLine + '.' : 'If you have any questions, simply reply to this message.', '');
       lines.push('Kind regards,', me.name);
       return lines.join('\n');
     },
     shortText: function(name){
-      return 'Hello' + (name ? ' ' + name : '') + ', monthly report for ' + title + ' from ' + me.name + '. Sales ' + fmtMoney(f.revenue || 0) + ', expenses ' + fmtMoney(f.expensesTotal || 0) + ', ' + net.toLowerCase() + '.' + (contactLine ? ' Questions? ' + contactLine : '');
+      return 'Hello' + (name ? ' ' + name : '') + ', monthly report for ' + title + ' from ' + me.name + '. Sales ' + (f.basis && f.vatOnSales ? 'without VAT ' : '') + fmtMoney(f.revenue || 0) + (f.basis ? ', cost of sales ' + fmtMoney(f.cogs || 0) + ', running costs ' : ', expenses ') + fmtMoney(f.expensesTotal || 0) + ', ' + net.charAt(0).toLowerCase() + net.slice(1) + '.' + (contactLine ? ' Questions? ' + contactLine : '');
     },
     buildFile: async function(){
       var doc = await reportRecordPdf(rec);
@@ -13596,8 +13955,8 @@ function repRowHtml(r){
     '<div class="inv-top" data-rep-act="view" role="button" tabindex="0">' +
       '<div class="main"><div class="title"><span>'+esc(r.label)+'</span><span class="chip inv-type">'+esc(r.interim ? tr('Interim') : tr('Final'))+'</span></div>' +
       '<div class="sub">'+esc(reportScopeLabel(r)+' · '+tr('Generated')+' '+fmtDateNice(r.generatedAt))+'</div>' +
-      '<div class="sub rep-figs">'+esc(tr('Expenses')+' '+fmtMoney(fig.expensesTotal||0))+' · '+repProfitHtml(fig)+'</div></div>' +
-      '<div class="rep-sales"><div class="amt num">'+esc(fmtMoney(fig.revenue||0))+'</div><div class="rep-cap">'+esc(tr('Sales'))+'</div></div>' +
+      '<div class="sub rep-figs">'+esc(tr(fig.basis ? 'Running costs' : 'Expenses')+' '+fmtMoney(fig.expensesTotal||0))+' · '+repProfitHtml(fig)+'</div></div>' +
+      '<div class="rep-sales"><div class="amt num">'+esc(fmtMoney(fig.revenue||0))+'</div><div class="rep-cap">'+esc(tr(fig.basis && fig.vatOnSales ? 'Sales, excluding VAT' : 'Sales'))+'</div></div>' +
     '</div>' +
     '<div class="inv-actions">' +
       '<button type="button" data-rep-act="share">'+INV_ICO.share+'<span>'+tr('Share')+'</span></button>' +
@@ -13680,11 +14039,11 @@ function openReportDetailSheet(rec){
     '</div>' +
     (rec.interim ? '<div class="banner">'+tr('Figures so far. The final report is filed automatically after the month ends.')+'</div>' : '') +
     '<div class="tillcard">' +
-      row(tr('Sales revenue'), fmtMoney(f.revenue||0)) + row(tr('Number of sales'), String(f.salesCount||0)) +
-      row(tr('Cost of goods sold'), fmtMoney(f.cogs||0)) + row(tr('Gross profit'), fmtMoney(f.grossProfit||0)) +
-      row(tr('Operating expenses'), fmtMoney(f.expensesTotal||0)) +
+      row(tr(repSalesWord(f)), fmtMoney(f.revenue||0)) + row(tr('Number of sales'), String(f.salesCount||0)) +
+      row(tr(f.basis ? 'Cost of sales' : 'Cost of goods sold'), fmtMoney(f.cogs||0)) + row(tr('Gross profit'), fmtMoney(f.grossProfit||0)) +
+      row(tr(f.basis ? 'Running costs' : 'Operating expenses'), fmtMoney(f.expensesTotal||0)) +
       row(net >= 0 ? tr('Net profit') : tr('Net loss'), fmtMoney(Math.abs(net)), 'grand') +
-    '</div>' +
+    '</div>' + (repNoteText(f) ? '<div class="fx-pnote" style="font-size:12px;line-height:1.5;margin:0 2px 12px;opacity:.9;">' + esc(repNoteText(f)) + '</div>' : '') +
     '<div class="section-title" style="margin-top:0;">'+tr('Payment methods')+'</div><div class="tillcard">' +
       Object.keys(f.payments||{}).map(function(k){ return row(pn[k]||k, fmtMoney(f.payments[k])); }).join('') + '</div>' +
     (f.vat ? '<div class="section-title" style="margin-top:0;">'+tr('VAT (working figures)')+'</div><div class="tillcard">' +
@@ -13787,6 +14146,7 @@ function openCreditSaleSheet(preCustomer){
     '<div class="field-row">' +
       '<div class="field"><label>'+tr('Older balance already owed (optional)')+'</label><input id="csOlder" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
       '<div class="field"><label>'+tr('Paid now (optional)')+'</label><input id="csPaid" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
+      '<div class="field" id="csPayHowBox" style="display:none;"><label>'+tr('How was it paid?')+'</label><select id="csPayHow">'+LG_PAY.map(function(m){ return '<option value="'+m[0]+'">'+esc(tr(m[1]))+'</option>'; }).join('')+'</select></div>' +
     '</div>' +
     '<div class="field"><label>'+tr('Note (optional)')+'</label><input id="csNote" placeholder="e.g. Pay on the 25th"></div>' +
     '<div class="cs-sum" id="csSum"></div>' +
@@ -13844,7 +14204,7 @@ function openCreditSaleSheet(preCustomer){
   $('#csAddLine').addEventListener('click', function(){ lines.push({ productId:'', name:'', qty:1, price:0 }); renderLines(); updateSummary(); });
   $('#csCust').addEventListener('change', function(){ $('#csNewBox').style.display = $('#csCust').value === '__new__' ? 'block' : 'none'; updateSummary(); });
   $('#csOlder').addEventListener('input', updateSummary);
-  $('#csPaid').addEventListener('input', updateSummary);
+  $('#csPaid').addEventListener('input', function(){ $('#csPayHowBox').style.display = parseFloat($('#csPaid').value) > 0 ? '' : 'none'; updateSummary(); });
 
   var csOverride = false;
   $('#csSave').addEventListener('click', function(){
@@ -13900,6 +14260,7 @@ function openCreditSaleSheet(preCustomer){
     var sale = null;
     if(items.length){
       var cost = items.reduce(function(s,it){ return s + (it.cost||0)*it.qty; }, 0);
+      stockShortMark(items);
       sale = { items:items, total:total, cost:cost, profit:total-cost, paymentMethod:'credit', customerId:custRef.id, customerName:custName,
         tillId: State.till.current ? State.till.current.id : null, cashierName: State.session ? State.session.name : null,
         branchId: (State.settings.currentBranchId && State.settings.currentBranchId!=='all') ? State.settings.currentBranchId : null, stock: stockSnapshot(), createdAt:now };
@@ -13916,9 +14277,14 @@ function openCreditSaleSheet(preCustomer){
     }
     // 3) the customer's balance and ledger
     var led = custRef.collection('ledger');
-    if(items.length){ balance += total; led.add({ type:'charge', amount:total, note:note || 'Sale on credit', items:items.map(function(it){ return { name:it.name, qty:it.qty, unitPrice:it.unitPrice, lineTotal:it.lineTotal }; }), createdAt:now, balanceAfter:balance }); }
+    if(items.length){ balance += total; led.add({ type:'charge', kind:'sale', amount:total, note:note || 'Sale on credit', items:items.map(function(it){ return { name:it.name, qty:it.qty, unitPrice:it.unitPrice, lineTotal:it.lineTotal }; }), createdAt:now, balanceAfter:balance }); }
     if(older > 0){ balance += older; led.add({ type:'charge', amount:older, note:'Previous balance', createdAt:new Date(Date.now()+1).toISOString(), balanceAfter:balance }); }
-    if(paid > 0){ balance -= paid; led.add({ type:'payment', amount:paid, note:'Paid at time of sale', createdAt:new Date(Date.now()+2).toISOString(), balanceAfter:balance }); }
+    if(paid > 0){
+      balance -= paid;
+      var pe = { type:'payment', amount:paid, note:'Paid at time of sale', method:$('#csPayHow').value, createdAt:new Date(Date.now()+2).toISOString(), balanceAfter:balance };
+      if(pe.method === 'cash'){ try{ if(cashIntoTill(paid)) pe.tillId = State.till.current.id; }catch(e){} }   // the cash is in the drawer, so the open till expects it
+      led.add(pe);
+    }
     if(isNew) custRef.set(Object.assign({}, custData, { balance:balance }));
     else custRef.update({ balance:balance });
     saved = Object.assign({}, saved, { balance:balance });
@@ -14013,7 +14379,7 @@ function openLedgerSheet(customer){
       var label = isCharge ? (t.note && t.note !== 'Sale on credit' && /^Previous balance$/.test(t.note) ? 'Previous balance' : 'Sale on credit') : 'Payment received';
       return '<div class="ledgeritem"><div class="lt-l">'+label+'<span class="d">'+fmtDateTime(t.createdAt)+(t.note && !/^(Sale on credit|Previous balance)$/.test(t.note) ? ' · '+esc(t.note) : '')+'</span>'+itemsHtml+'</div>' +
         '<div class="lt-v num" style="color:'+(isCharge?'var(--danger)':'var(--success)')+'">'+(isCharge?'+':'−')+fmtMoney(t.amount)+
-        (!isCharge && t.note !== 'Paid at time of sale' && isManagerOrOwner() ? '<br><button class="btn btn-ghost" data-ldel="'+t.id+'" type="button" style="padding:3px 9px;font-size:11.5px;margin-top:3px;">'+tr('Remove')+'</button>' : '')+'</div></div>';
+        (!isCharge && !t.bookingId && t.note !== 'Paid at time of sale' && isManagerOrOwner() ? '<br><button class="btn btn-ghost" data-ldel="'+t.id+'" type="button" style="padding:3px 9px;font-size:11.5px;margin-top:3px;">'+tr('Remove')+'</button>' : '')+'</div></div>';
     }).join('');
     body.querySelectorAll('[data-ldel]').forEach(function(b){ b.addEventListener('click', function(){
       var t = list.find(function(x){ return x.id === b.getAttribute('data-ldel'); }); if(!t) return;
@@ -14031,21 +14397,30 @@ function openLedgerSheet(customer){
   });
 }
 
+/* a customer paid cash on account into this device's open till: the till remembers it so the cash up still balances */
+function cashIntoTill(amt){
+  var cur = State.till && State.till.current; if(!cur || !(amt > 0)) return false;
+  cur.customerCashIn = mRound2((Number(cur.customerCashIn) || 0) + amt); refs.tills.doc(cur.id).update({ customerCashIn:cur.customerCashIn }); return true;
+}
 function openPaymentSheet(customer){
   var html = '<div class="sheet-head"><h2>'+tr('Record payment')+'</h2></div>' +
     '<div class="banner">'+esc(customer.name)+' currently owes <strong class="num">'+fmtMoney(customer.balance||0)+'</strong></div>' +
     '<div class="field"><label>'+tr('Amount received')+'</label><input id="payAmt" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
-    '<div class="field"><label>'+tr('Note (optional)')+'</label><input id="payNote" placeholder="e.g. Cash, EFT, wallet"></div>' +
+    '<div class="field"><label>'+tr('Paid by')+'</label><select id="payMethod">'+LG_PAY.map(function(m){ return '<option value="'+m[0]+'">'+esc(tr(m[1]))+'</option>'; }).join('')+'</select></div>' +
+    '<div class="field"><label>'+tr('Note (optional)')+'</label><input id="payNote"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="paySave">'+tr('Save payment')+'</button></div>';
   var ov = openSheet(html, {center:true});
   ov.querySelector('#paySave').addEventListener('click', function(){
     var amt = parseFloat(ov.querySelector('#payAmt').value);
     if(!amt || amt <= 0){ toast('Enter an amount'); return; }
-    var newBal = (customer.balance||0) - amt;
+    amt = mRound2(amt); if(!uiOnce('custPay:'+customer.id, 1200)) return;
+    var cNow = State.customers.find(function(x){ return x.id === customer.id; }) || customer, newBal = mRound2((Number(cNow.balance)||0) - amt);
     refs.customers.doc(customer.id).update({ balance:newBal, lastPaymentAt:new Date().toISOString() });
-    refs.customers.doc(customer.id).collection('ledger').add({ type:'payment', amount:amt, note: ov.querySelector('#payNote').value.trim(), createdAt:new Date().toISOString(), balanceAfter:newBal });
+    var pm = ov.querySelector('#payMethod').value, entry = { type:'payment', amount:amt, method:pm, note: ov.querySelector('#payNote').value.trim(), createdAt:new Date().toISOString(), balanceAfter:newBal }, inTill = false;
+    if(pm === 'cash'){ inTill = cashIntoTill(amt); if(inTill) entry.tillId = State.till.current.id; }
+    refs.customers.doc(customer.id).collection('ledger').add(entry);
     closeModal();
-    toast('Payment recorded, '+fmtMoney(amt));
+    toast('Payment recorded, '+fmtMoney(amt) + (inTill ? ', ' + tr('counted in the till') : ''));
   });
 }
 
@@ -14156,6 +14531,9 @@ function renderDashboard(){
   // Non-owners, and owners who never create a second branch, see the exact
   // same combined figures as before.
   var realSales = State.sales, realProducts = State.products;
+  var _bid = isOwner() && State.branches.length > 0 ? State.settings.currentBranchId || 'all' : 'all', monthProfit = 0;   // before the lists are cut to one branch
+  dpPlEntries(todayKey(startOfMonth(new Date())), todayKey(), _bid === 'all' ? '' : function(x){ return !x.branchId || x.branchId === _bid; }).forEach(function(x){ monthProfit += x.r.rev - x.r.cogs - x.r.waste - x.r.run; });
+  monthProfit = Math.round(monthProfit) / 100;
   var branchBannerHtml = '';
   if(isOwner() && State.branches.length>0){
     var bid = State.settings.currentBranchId || 'all';
@@ -14180,9 +14558,7 @@ function renderDashboard(){
   var _tk = todayKey(), todaySales = State.sales.filter(function(s){ return dayKeyOfIso(s.createdAt)===_tk; });
   var weekSales = since(wk);
   var monthSales = since(mo);
-  var _mot = mo.getTime(), monthExpenses = State.expenses.filter(function(e){ return tms(e.createdAt) >= _mot; }).reduce(function(s,e){return s+e.amount;},0);
   var monthRevenue = monthSales.reduce(function(s,x){return s+x.total;},0);
-  var monthProfit = monthSales.reduce(function(s,x){return s+(x.profit!=null?x.profit:0);},0) - monthExpenses;
   var totalOwed = State.customers.reduce(function(s,c){return s+(c.balance||0);},0);
 
   var pmTotals = {cash:0, card:0, wallet:0, credit:0};
@@ -14465,7 +14841,7 @@ function menuRowsHtml(){
 }
 // Store logos at the bottom of the menu: small, each stands alone with its name, with the RoyalStay logo faintly behind them.
 var COMING_SOON = [
-  {n:'Google Play', i:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAACACAMAAAD3e12UAAADAFBMVEXm4tvdXlre3dRe4pWa4c7u4NKa4q+y3Nkf1aX32pLn89MTmtTtlZcn5sWxGSjpXyfxqlEZXqnRLSgo2GNh6dL81zDppia0Vl8MmycOq6ZjK2ed09DcaYbzyqmXG1G7l5uWyrX51lb0x48ETudjlRZLufFR5XX//38AAP8CnVt/f/9bs+5peAVYYJCnzrVamaZ//3///wBrxvSnZBKchgL/fwD4u3Lu3KgAf38Pal5QNZR8zq2lm22qqqrXJVPhuqXzwXomIzg7PKMA/wB/fwBVVVVKWmJVqqpVqv+4fYSPrn2bvqyRvKm/v/+01PT/AP/4voUAAADK6PPNBA4Cp/wBl/sBh/sGt/zTl5EBePr9xgMAZ/nu1coCyE8FxvzqxrT9uQP+/v7kua/91gS1AwzoysTKBSvRqKfSt7QG1vwD1W7vFgvSjIbmCgr+5wbjp48AW/jrt44I1lTU9fgvx/zy1LbxxJMI5/yP+fTM2NQL9fy74/P0/PoDyG4vuPz4JxAv1/0I5W7+9Az8qARS9/1N5/3aopoD547WiXpK1/zvtXnIx8Qu+PwBuTuXBAj7lwIKyI3sFjDvJVH4hwEv52uv+/hv5P23AifdlXoI14j3NhH3eAHpp3gBwzzoCyn99i+03fVNyPzpGUbs1s9t+vjjq6f9+E8x5fxmteT548vQ6vD4RRD9+G/zJi0CvUJcqudqx+jUFQz7VysBd88v5qsS9Ksw2Kh/f3/S6e8FuHdR5qtO+tL6SCj6+vhnqufU6O8DqDELuoyI6PzWFTP82Cr9+o8Iqcoy9LRN6nPR6vDS6vD1Ny3yOFH0ZwcAqbMV4llp1vvJnaHV6vH9aDXweJT+6XEY6KYyrP0x5ZXVv7rQ4d3xV3D/f3/vm3L9+q8AatUt1pRx58nSwLzR6vD6N2TkysUDqXFy17Nu6bOJ59jNd23Xwr3raYn9hlL+6E4A//9N6JKP6K/IN0//AADxRVD1SGv5VhLu2c7t2c8K8ZR///+Q9KjbF0TNJ0vMZ3DzZmyfb+PYAAABAHRSTlMi/2D97qHwav7t+/7/////7v7///v+///+//+Z/2j//6L3n///5P4CAf8Cnf//Z/oCAZv//wK4DgL//7v/A/8Ju///AQID/wMD/357gwQYAbcA/f/+/v7+//7+/v3+/v/+A//+///////+/v///////v/+/v7+/v///v/+/v7+///+//7///////7///7///7+///+/v/////+///+/////v3/bv////78/M////////7////+//4CSf7///8t/Rb//v///v////5rkf/////+//8v///+////efr/Av////7+/7P/ef/4//3/ef///gH///8B////UND/Av//////Y0vqRAAAE2BJREFUeNq12wlcU1e+B/AbAqiArIpra61r25kuM/Omb+bN9vZ9CdkDhFwTgxBAIFEiJgQEdwXCIqIoo6JWAV9ZxLq1KloXdKoVlydqtfqsddSq1WrrNv9zzr25S25AW/v/aAU+n/r19z//c+5NuFAKv/pOoaB39mNqJ61QfPW24sUX5feViQqaGhH85Uw71MyZwSOCdgJN/+gwPVGx8423Bm27aHdBVQc7nV8G9/sxaBEMf32/cephte52DNs7ytsHDSL0FvpHhOmJdL+CNHVMubu8o9pur7545crujvZBXwIN7Hf0jwa/Dm6hVhUzrPzK7vLaWveV1167Ut7RIb/4Jaw1sDT948CvK4LGpWm1RnXMsCvD5BcvyvtvJTKhP6DxWrx4mP6KfsNodDQ0zA6P2Y0W2Tlwf/uFrVe21nZ09O8/iNAvasoEsOKDAq3RWW1fYvx4WP9BsMbb92/evL9jNyx0R/9yTNMvasAFraZ/plWtd9r3rEqYrwXZVd2wffPmuXNPXgC6HArRL2rKKH7gnatUGmNDdaHdZZ+vDR/odKHIJ+fW1p7u2L0VyeUdFy9imn6xcD+HJltfOPso7OCZDu3HAxvszoEITnfXtl8AuhbTg0Z8+gJoin92jDAmZmdrjTNd1U7nHiQ77Q0DN0Pi9HR3ensHQ7dfDB4B/9tf0y8O/pk2Oztbra12NiyZPXsJyP2ddrTKSE5Prz19odxdWwu/t13EU/aDzjIRnDgmW1/gBHZ9YeFshwpl3o6bTWrbBTfQ7vLabV+EoqV+m34x8BtGffaYxFNO7KYZC1l5rk8+vU3udrvL3e4LDE3/cPh1xc5BRg3ABQ3gpqUZjcZCo1osA30B0Vt3d1z94hXq+9P8xDvfN2oSswEuRHmNRq220OGTWTgX6P5bt7rdW8sRvfP7Thk/MT3OqNYDPBu7WigVkavRaLNycnL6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"},
+  {n:'Google Play', i:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAACACAMAAAD3e12UAAADAFBMVEXm4tvdXlre3dRe4pWa4c7u4NKa4q+y3Nkf1aX32pLn89MTmtTtlZcn5sWxGSjpXyfxqlEZXqnRLSgo2GNh6dL81zDppia0Vl8MmycOq6ZjK2ed09DcaYbzyqmXG1G7l5uWyrX51lb0x48ETudjlRZLufFR5XX//38AAP8CnVt/f/9bs+5peAVYYJCnzrVamaZ//3///wBrxvSnZBKchgL/fwD4u3Lu3KgAf38Pal5QNZR8zq2lm22qqqrXJVPhuqXzwXomIzg7PKMA/wB/fwB2026.10.527VKWmJVqqpVqv+4fYSPrn2bvqyRvKm/v/+01PT/AP/4voUAAADK6PPNBA4Cp/wBl/sBh/sGt/zTl5EBePr9xgMAZ/nu1coCyE8FxvzqxrT9uQP+/v7kua/91gS1AwzoysTKBSvRqKfSt7QG1vwD1W7vFgvSjIbmCgr+5wbjp48AW/jrt44I1lTU9fgvx/zy1LbxxJMI5/yP+fTM2NQL9fy74/P0/PoDyG4vuPz4JxAv1/0I5W7+9Az8qARS9/1N5/3aopoD547WiXpK1/zvtXnIx8Qu+PwBuTuXBAj7lwIKyI3sFjDvJVH4hwEv52uv+/hv5P23AifdlXoI14j3NhH3eAHpp3gBwzzoCyn99i+03fVNyPzpGUbs1s9t+vjjq6f9+E8x5fxmteT548vQ6vD4RRD9+G/zJi0CvUJcqudqx+jUFQz7VysBd88v5qsS9Ksw2Kh/f3/S6e8FuHdR5qtO+tL6SCj6+vhnqufU6O8DqDELuoyI6PzWFTP82Cr9+o8Iqcoy9LRN6nPR6vDS6vD1Ny3yOFH0ZwcAqbMV4llp1vvJnaHV6vH9aDXweJT+6XEY6KYyrP0x5ZXVv7rQ4d3xV3D/f3/vm3L9+q8AatUt1pRx58nSwLzR6vD6N2TkysUDqXFy17Nu6bOJ59jNd23Xwr3raYn9hlL+6E4A//9N6JKP6K/IN0//AADxRVD1SGv5VhLu2c7t2c8K8ZR///+Q9KjbF0TNJ0vMZ3DzZmyfb+PYAAABAHRSTlMi/2D97qHwav7t+/7/////7v7///v+///+//+Z/2j//6L3n///5P4CAf8Cnf//Z/oCAZv//wK4DgL//7v/A/8Ju///AQID/wMD/357gwQYAbcA/f/+/v7+//7+/v3+/v/+A//+///////+/v///////v/+/v7+/v///v/+/v7+///+//7///////7///7///7+///+/v/////+///+/////v3/bv////78/M////////7////+//4CSf7///8t/Rb//v///v////5rkf/////+//8v///+////efr/Av////7+/7P/ef/4//3/ef///gH///8B////UND/Av//////Y0vqRAAAE2BJREFUeNq12wlcU1e+B/AbAqiArIpra61r25kuM/Omb+bN9vZ9CdkDhFwTgxBAIFEiJgQEdwXCIqIoo6JWAV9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"},
   {n:'App Store', i:"data:image/png;base64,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"},
   {n:'Microsoft Store', i:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHwAAACACAMAAAD+kP3uAAADAFBMVEXe1dLisZn15Hbh4OLPzM2dVWXb1s+WqmiqnJjUGADun2vs2SzY3K1YTF+zsa+f5Ry60twZJDdQcaFfnhestLq3vsaZy1a+xtD/AADlUDHhlg7//wAeMEYAAP8+UGY5kAA9lswA/wB8nF1ahL5Yj8p+0Ad///9v1vq1JiGEP1C2fYCHuSGqqv+wuMSwzZ+9wMj/AP/AbXzRfYbEsZzFvrLQ0Lno6eoAAAD39/bk3NPX1dPNycf2pAHTxriwmoZwugIAevb+/v7pOQIAhvnm4tq4o5Dd4ebzRgLX3OK3treWlJOqqarJuazznQK0usaIyAPq1reMi4z6VAZ6wgKJe3G8w8zEqpKYhXXky6wClfm5o4+r2QPRtZeusriS0wR1dnqOmbJLV2h3e4j8twOtlH2Mp9PZ0s3ylIgCpPxma3T99NIAZ8lZZHPd4dnX1dLlKwDaKAH9wwP19vYrOEp/f3/U0tDJ6Ivm2dA4RlduqRHDusPoyJTSlFFNl8zY19LZ08382DF8go52o1iKh7WcpLdmd6uy5ALY0s349vTBqpX4+PeodHKorbTM60lyejDdmQ7XlpHVpnjJt6fUxrjb0sv8l27n3eD547oFd9QqufunrcXW8Yr9eTf+1xe6JACki3nYGgDNh0bntEm3FwCzusPKm3DQpDfOyMj7fUPopU/19fUChNtdqQB4h7aUstK+w73wx3rs5urz8/MAbfcPuP0ywfx3O1V6p2NppNSqa2+94ovYjYzKys3Oy8zPycb7ZBf8ai3kuHn01Y0bJzmOmcSCquCFuRTcwpntmE7ppyv4uDXg0sbp7O3r6ujm6e3r7O06TGFCTVx8QVxulcqEizi1noy4pHytt8Op2TfM0L3W3OT8hlb5xkvg08jh1Mj//38A//9KyPx/f/9rqOJ6s+WVRlONxCmqqqq9vb21tbS7w86vx+W65k3TnTLbq0XcsUPK7m3d4ebP8Ev5jYD80lb+51Pq6uz/9pT//7Hz9fVlYFp7gTR9hkx4jcBzrSCHlD02SFKzAAABAHRSTlMg//9xpf/p///////0/6f/F//+/126/9QB//8B/wH///8B/////wL//////wNb/2IB//96hgv+AP7+/v7//v///wj///7//v/+/v7+/v/+///+/////f////96///F///////////L/////////zD///9P/wKR/xT///////8TTv////////+tcXow/8X//////3p4dP///////////////////8r//wz//5L///////8Nzf///////////zFSc////////////////5QyT5LN//////96/4z//8r//0xwAgH/Av////8DBo+R////////xv////+z/wOn////////KxLTfwAADwlJREFUeNq92wl8FNUdB/DlPq1XvXvf993ZmTeZTZbszs5mNptzEyKYg4RAJIQjSYmAwQglEW3FighUS4tWTkEQW6wcVSmicpZaUbBUrfd937X/994cb3bfzM4SPv01Nks2u9/5v2vebmYDQZ8Jh8P42+ru7u5Zm4PB98N2gs/v7+tbFCa/FAwH/SfgT+7Az7l9xxmBwW+88cbjjw9a7bj3gAA5uG4m/FI4GA6fUjz8b/i/M/b1HdQ0QaRZN9PKvn0f0J8JwpY+AodPIQ7P9XygzxC8IqjClnXr+jb71gM+7PCSd7fQ0kjcaE0VSNOs893xWfGO4OpOgaGdcegIqRpCWD9FeEewu9ONziheRVA86It86oFsbb7Z1eb40OuCisSZwVOBQ++9qLrTBi6I1kHgnwjo4CJ/eiDLwvKi5mVbR2DrZOh94G/MeePBtiRjo6Qet5JMykaSScQ0P9HVvv7jwfCjmmWresvhrsMNh7tOa4C0tra24P9aWurgWxlixjwu/aCv0gN+C1fL2u+HnNne0IJTZ6eloau9S7d0hAQkN/cbDwYfRZY94f729vYzu4qgxfX0FLW0t+u032HwpaArzusvDo+/VTBwsawdpyEeH16Umaje09UuYx2PPhmPhnnBp/qJW60uprq6ug51dUGR/ER72lvpWBNElJQR2tlP/Kng95NW4V0wyLrKLLuMfLGps0oXZEkQe/20e8Cr1c0uF4VWjB+2aCuM3lBmrjgIHtHczeBkx8E50QfSz57MI4KfMSaaKB/C06shwwa9zPhBUUuducYRfLX1ZBQl/Al3vOPzLB8OLrrVxJNfaG1obWhgetxZNjmCFlK2gaN5TEGb+/qMysMueAfsV7rtu2G4Ncdps6ti8lAr2KdNgFk9gca41dPTQ26T6W5MDZjpMgy6NjgjBoMXwalp3wFBfHff/ne39KWt+QFmq9TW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"},
   {n:'Mac App Store', i:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHoAAACACAMAAADzjo2pAAADAFBMVEUAAAD1+PsAR+4AO+4Cp/sBh/cCl/mzt9EBd/XR1+YCZ/MC1v0Dt/wCV/HIyNoDx/yqqM3l6/LX5fD+/v7KyuO3xdUCN9gBKdGUp8+OmK3P09yYpLUK5f211fKkqrezyOku1vx2hJdrd5AGRNcsyPwu5/xzh61O5/2vs7preK/S+P2QmcqFiZQAGcsNJ7CRtulL1/xu9f6puOSwq8oEGLFriM2ZtdKw+P1xlNOz5vvAvtnJyNlS9f2Q9v3X1eKP2PrW1uIuh/hOqPiFirLX1uP9/fwpuPpv2ftt6v3Z2OP6+/t/f3+Px/a3ts8CKOjW1+Tg3OhsuPWPkpqP5/zV1uUAC88zRrAulfhxx/uKquIodvlVa41/f//9/fxkaHdtpuyinsXa2ecADa0PNbIKdtUpOK1GWXfl5OkmavEx8v1SeLFMl/h9k7Ccprmtucz8/Pz7/PwOVdYzpvhac5dMt/hrmOjY19tTZq9PyPhobbNvd8eEjMfR1N0HFpUGZdYyWNVOhehobYSotcq7ydgAAP8YJZIydNE2hdNWYnhGatRWetK3xNXHytP9/PwuN5QzVbRPWY9JVrFbhLJSh9CNma6qqqrU097r6u4mRMgxbNFmaMKxusq90N3BvdXEytfi2tMiKo9HSq1LeORwcnlliOZ7oNebrcSjm5ehq7y2wtG72OrOytTEyNjW09vk1+Tn5/AAHOMTTLkFhts3QpklWOJCSZNDbeJPldqWpruorb2+xNS1xdrFt6vZyLPH0d3V1t/X1t7/AP/t4tbs6u3g4uYAAH8A//8iL6YoP8A9U31VVap8kqZ//3+WmrKNneWerMCesL+csMqin6qypZ6gqbuiprWqr8Cqqv+gr+KpsL6jv9GjutGtyNqsw9m0zuSq1NS/0eOw0OfFs53ExNPa4+Pd4eXZ5O/f4+nb4una////f///qv/j0L3h2ejj3ebv7/H//wD//9QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvJsNGAAABAHRSTlMA/v///////v/9//////7//v7+Bf79///+/v3+///+/v/+/v////7//v////7///////+A///+/////4L//3L/zf///7Es////LUoC/4T/T////v+M/////////wKW/v//Fv//////D//////+cdBw0P//////FP//////TP//////eIUB/////v//c0mt////////zQORK////7L/gMz+////////0P541M8TrjUazf//////////vpJapv3+bK3SAf5SgwIB////A98Ct/9//aD//qrJ3gP/axw4HCJ/Bhyj/SMcRXSDtgcCA/4iXGIBBgAAAAAAAAAAAAAAAAAAZ1DPpwAAFO9JREFUeNqtm4dj29adxwmAwCNgAiJAAiDAkhRJmSZFaljVshNLlmRJHoptWa5H4hGvxLVd7+3EjrOa0ex92aNJ2qR73bW99nrt7b333vvuP7jfexgEwCE66a8NRQMP74Pv7/d7C3gMhVpYHP+3Ph48GI//49/+5V9t2rr1PrBH/+LPz8etIht2xeOhn4LFwULx6enHqN3x+IkTJ3bvnv63+PSJ9f+85q//7otf/OLq1TyxtKp+4fjxl+999K7zcfu6j03GH9OPnaTATpJP6uRjJxWF5xWFCpoMh9Xj33v0LsLd8PHoIHj99PRJf/1KHRUf4/Hd4D8qQse/t+Z/4h9Pejw0vdsPUdJ8vVoHTcwE9PAwUj8cm8bSPzJ5/Uk/uBGXkHnXTNOUVICrqnrfj0F1/H8/SoIFyI25Fly2nM2br7wiSapkmurvppCqrl7v5MsNJth6HzhdB1RWjO+Yn5/fO3luFCyJINqQaapjKAnwR6fjNwqHBDvhAwckrxi/OBMN28ZxLMtGDh48+OBQUlVqdISVPz99Y2wg7/Ymlw+sjPd3dXREsXV0LOkEW7JkSQccCXPswasvDQ3ziunCVUn9STx0f/wjkeV0utvL7ewg1tk/u3ZhFdjy5Tff/OmlSz/xCZvPXr36DMKZjtkSQpL62vq2hcdDd+5u7OsVs10Eu3ZhZGRk1fKbMdFnNv3gg0ne8jtvIriHf4m3x/ZpTnvIK2axnzsXRrotLOYusc1hL13q0D/PKxKwTcUE9g+nQ7vi7XTbu2tRrpFX9GNXzxLusmVLMXmJxxz2pz99M9CjNhxcrvKyiiRw+nPt9GEnXWe75O5ZqL5zbXc36CVgH9cPv/nm5ctwGrIPJmVTNVWJMiHii7M97gayI3kBYty5gMFE8ZKG5hG+fNXazmhH9OufzZKQy7LKS/8U+vV2yeks7/i6C9oRKB5Zvnzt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"}
@@ -14628,7 +15004,7 @@ function lxKey(code){ return 'pesa_lang_extra_' + code; }
 function lxLoad(code){ try{ return JSON.parse(localStorage.getItem(lxKey(code)) || '{}') || {}; }catch(e){ return {}; } }
 function lxApplyAll(){ ['osh','her','naq'].forEach(function(c){ var x = lxLoad(c); if(LANGS[c] && Object.keys(x).length){ Object.assign(LANGS[c].strings, x); if(LANGS[c].confidence === 'unverified') LANGS[c].confidence = 'partial'; } }); }
 try{ lxApplyAll(); }catch(e){}
-function lxCsv(rows){ return rows.map(function(r){ return r.map(function(c){ c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n'); }
+function lxCsv(rows){ return rows.map(function(r){ return r.map(function(c){ c = csvGuard(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n'); }
 function lxParse(text){
   var rows = [], row = [], cur = '', q = false, t = String(text || '').replace(/^﻿/, '');
   for(var i = 0; i < t.length; i++){ var ch = t[i];
@@ -14638,7 +15014,7 @@ function lxParse(text){
     else if(ch === '\n' || ch === '\r'){ if(ch === '\r' && t[i+1] === '\n') i++; row.push(cur); cur = ''; if(row.length > 1 || row[0] !== '') rows.push(row); row = []; }
     else cur += ch; }
   if(cur !== '' || row.length){ row.push(cur); rows.push(row); }
-  return rows;
+  return rows.map(function(r){ return r.map(function(c){ return c.replace(/^'(?=\s*[=+\-@])/, ''); }); });   // the mark that keeps a spreadsheet from running a cell
 }
 function lxExport(code){
   langEnsure('af');
@@ -15039,10 +15415,10 @@ function openSettingsSheet(){
   wireNotificationSettings(ov);
   wireEmailServiceSettings(ov);
   wireSyncSettings(ov);
-  ov.querySelector('#stExportBtn').addEventListener('click', exportData);
+  ov.querySelector('#stExportBtn').addEventListener('click', function(){ secReauth(tr('Export all data (.json)'), exportData); });
   [['#stPrivX', function(){ openPrivacyControlsSheet(); }],['#stTaxX', function(){ openTaxSettingsSheet(); }],['#stIntX', function(){ openIntegritySheet(); }],['#stRecX', function(){ openRecoverySheet(); }]].forEach(function(x){ var el = ov.querySelector(x[0]); if(el) el.addEventListener('click', x[1]); });
   ov.querySelector('#stImportBtn').addEventListener('click', function(){
-    ov.querySelector('#stImportInput').click();
+    ov.querySelector('#stImportInput').click();   // the password is asked once the file is chosen
   });
   ov.querySelector('#stImportInput').addEventListener('change', function(e){
     var file = e.target.files && e.target.files[0];
@@ -15052,18 +15428,19 @@ function openSettingsSheet(){
   var pvb = ov.querySelector('#stPrivacyBtn'); if(pvb) pvb.addEventListener('click', function(){ closeModal(); openPrivacySheet(); });
 }
 
-function importDataFromFile(file){
+function importDataFromFile(file){ secReauth(tr('Restore from backup'), function(){ importDataNow(file); }); }
+function importDataNow(file){
   var reader = new FileReader();
   reader.onload = function(){
     var data;
     try{ data = JSON.parse(reader.result); }catch(e){ toast('That file isn’t a valid RoyalStay backup'); return; }
-    confirmSheet('Restore backup?', 'This replaces your shop settings, products, customers, sales, expenses, stored invoices and saved monthly reports with the contents of this file. This cannot be undone.', 'Restore', function(){
+    confirmSheet('Restore backup?', 'This puts the records in this file back into RoyalStay: company details, settings, rooms, bookings, products, customers, sales, expenses, invoices and reports. A record that is in both takes the version in the file. Completed sales and records that are only in RoyalStay now are kept. RoyalStay saves a safety copy first.', 'Restore', function(){
       (async function(){
         try{
-          await restoreBackupData(data);
-          toast('Backup restored');
+          var n = await restoreBackupData(data);
           closeModal();
-        }catch(err){ toast(/refused/.test(String(err && err.message)) ? String(err.message) : 'Restore failed, the backup file may be corrupted'); }
+          toast(tr('Backup restored') + backupStaffNote(n));
+        }catch(err){ toast(/refused|safety copy/.test(String(err && err.message)) ? String(err.message) : 'Restore failed, the backup file may be corrupted'); }
       })();
     }, true, true);
   };
@@ -16378,7 +16755,10 @@ function acctSaleJournal(s, ctx){
   var debit = method === 'card' ? '1030' : method === 'wallet' ? '1010' : method === 'credit' ? '1300' : '1000';
   var vOff = s.voucher ? Math.min(T, Math.abs(acctC(s.voucher.amount))) : 0;   // the part a platform will pay the shop later
   var payAcct = function(m){ return m === 'card' ? '1030' : m === 'wallet' ? '1010' : m === 'credit' ? '1300' : '1000'; };
-  var payLines = saleIsSplit(s) ? salePayParts(s).map(function(q){ return acctLine(payAcct(q.method), Math.abs(acctC(q.amount)), 0); }) : [acctLine(debit, T - vOff + (method === 'card' ? cb : 0), 0)];
+  var parts = saleIsSplit(s) ? salePayParts(s) : null, pc = parts ? parts.map(function(q){ return Math.abs(acctC(q.amount)); }) : [], pSum = pc.reduce(function(a, x){ return a + x; }, 0);
+  // refunds of voucher and split sales saved by older versions gave back more than was paid: their parts are scaled to the sale, so the books still balance
+  if(parts && pSum !== T - vOff){ flags.push('PAYMENTS_DIFFER_FROM_TOTAL'); pc = acctAllocate(T - vOff, pc); }
+  var payLines = parts ? parts.map(function(q, i){ return acctLine(payAcct(q.method), pc[i] + (q.method === 'card' && method === 'card' ? cb : 0), 0); }) : [acctLine(debit, T - vOff + (method === 'card' ? cb : 0), 0)];
   var lines = acctKeep(payLines.concat([
     acctLine('1350', vOff, 0),
     acctLine('4000', 0, std - vat), acctLine('4010', 0, zero), acctLine('4020', 0, ex), acctLine('4030', 0, non), acctLine('2150', 0, vat),
@@ -16414,11 +16794,15 @@ function acctWasteJournal(w, fallback, ctx){
   return { id:'WASTE-' + w.id, date:ctx.dateKey(w.createdAt), kind:'WASTE', ref:w.id, memo:'Wastage ' + (w.productName || '') + (w.reason ? ' (' + w.reason + ')' : ''),
     lines:acctKeep([acctLine('5050', val, 0), acctLine('1200', 0, val)]), flags:known ? [] : ['WASTAGE_COST_ESTIMATED'] };
 }
+function acctPaidInto(m){ return m === 'cash' ? '1000' : m === 'wallet' ? '1010' : m === 'bank' ? '1020' : m === 'card' ? '1030' : '1040'; }   // 1040 when nobody recorded how it was paid
 function acctCustJournal(c, ctx){
   var A = acctC(c.amount);
   if(c.type === 'payment') return { id:'CPAY-' + c.customerId + '-' + c.id, date:ctx.dateKey(c.createdAt), kind:'CUSTPAY', ref:c.id, memo:'Payment received' + (c.customerName ? ' from ' + c.customerName : ''),
-    lines:acctKeep([acctLine('1040', A, 0), acctLine('1300', 0, A)]), flags:[] };
-  if(c.type === 'charge' && c.note !== 'Sale on credit') return { id:'COPEN-' + c.customerId + '-' + c.id, date:ctx.dateKey(c.createdAt), kind:'CUSTOPEN', ref:c.id, memo:'Customer balance brought forward' + (c.customerName ? ': ' + c.customerName : ''),
+    lines:acctKeep([acctLine(acctPaidInto(c.method), A, 0), acctLine('1300', 0, A)]), flags:[] };
+  if(c.type === 'charge' && c.kind === 'payout') return { id:'CBACK-' + c.customerId + '-' + c.id, date:ctx.dateKey(c.createdAt), kind:'CUSTPAY', ref:c.id, memo:'Money given back' + (c.customerName ? ' to ' + c.customerName : ''),
+    lines:acctKeep([acctLine('1300', A, 0), acctLine(acctPaidInto(c.method), 0, A)]), flags:[] };
+  // a charge with its own item lines came from a sale, whatever the note says: the sale itself already books it
+  if(c.type === 'charge' && c.kind !== 'sale' && !(c.items && c.items.length) && c.note !== 'Sale on credit') return { id:'COPEN-' + c.customerId + '-' + c.id, date:ctx.dateKey(c.createdAt), kind:'CUSTOPEN', ref:c.id, memo:'Customer balance brought forward' + (c.customerName ? ': ' + c.customerName : ''),
     lines:acctKeep([acctLine('1300', A, 0), acctLine('3000', 0, A)]), flags:[] };
   return null;
 }
@@ -16479,7 +16863,7 @@ function acctBuild(G){
       return { name:it.name, lineTotal:it.lineTotal, qty:it.qty, unitPrice:it.unitPrice, taxCategory:it.taxCategory || (p && p.taxCategory) || 'STANDARD' };
     });
     // the sale as it was recorded: its receipt number, customer, items and, for a refund or void, the receipt it reverses
-    add(acctSaleJournal({ id:s.id, createdAt:s.createdAt, total:s.total, cost:s.cost, paymentMethod:s.paymentMethod, cashBack:s.cashBack, items:items,
+    add(acctSaleJournal({ id:s.id, createdAt:s.createdAt, total:s.total, cost:s.cost, paymentMethod:s.paymentMethod, payments:s.payments || null, cashBack:s.cashBack, items:items,
       type:s.type, voucher:s.voucher || null, tax:s.tax, receiptNo:s.receiptNo, refundOfReceipt:s.refundOfReceipt, reason:s.reason, walletProvider:s.walletProvider,
       customerName:s.customerName || (s.customerId && G.custName && G.custName[s.customerId]) || '' }, ctx));
   });
@@ -16559,6 +16943,7 @@ function acctChecks(G, B, v){
   var inPeriod = function(j){ return j.date >= v.from && j.date <= v.to; };
   var fc = {}; B.journals.forEach(function(j){ if(inPeriod(j)) (j.flags || []).forEach(function(f){ fc[f] = (fc[f] || 0) + 1; }); });
   if(fc.NO_COST_RECORDED) add('warn', fc.NO_COST_RECORDED + ' sale(s) have no cost price, so cost of goods sold and profit for them are not reliable. Add cost prices to your products.');
+  if(fc.PAYMENTS_DIFFER_FROM_TOTAL) add('warn', fc.PAYMENTS_DIFFER_FROM_TOTAL + ' split sale(s) or refund(s) have payment parts that do not add up to what was due. Refunds of voucher and split sales made before version 2026.10.526 gave back too much. Check the money given back on them.');
   if(fc.ITEMS_DIFFER_FROM_TOTAL) add('info', fc.ITEMS_DIFFER_FROM_TOTAL + ' sale(s) were charged a different amount from their item lines (a discount or loyalty points). The difference was spread over the VAT categories in proportion.');
   if(fc.WASTAGE_COST_ESTIMATED) add('warn', fc.WASTAGE_COST_ESTIMATED + ' wastage entr' + (fc.WASTAGE_COST_ESTIMATED === 1 ? 'y was' : 'ies were') + ' valued at the product’s current cost because the cost was not saved with them.');
   if(fc.CATEGORY_UNKNOWN) add('warn', fc.CATEGORY_UNKNOWN + ' expense(s) have an unknown category and were put under Other operating expenses.');
@@ -16775,7 +17160,7 @@ async function acctRunLive(from, to, custom){
   var ok = await saveGeneratedPdf(doc, 'accounting-pack-' + from + '-to-' + to + '.pdf');
   if(ok){ logAudit('accounts_generated', 'accounting', null, 'Generated accounting pack ' + from + ' to ' + to); toast(tr('Accounting pack downloaded')); }
 }
-function acctCsvQ(v){ v = String(v == null ? '' : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function acctCsvQ(v){ v = csvGuard(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 /** Line by line journal for a period, built from the records in RoyalStay now. It says whether it still matches the filed copy. */
 async function acctJournalCsv(from, to, rec){
   var G = await acctGather(), B = acctBuild(G), fp = await acctFingerprint(B, from, to);
@@ -17128,6 +17513,7 @@ function acctPeriodChoices(){
     { k:'last', t:'Last month', from:prev + '-01', to:acctMonthEnd(prev) },
     { k:'quarter', t:'This quarter', from:now.getFullYear() + '-' + String(q).padStart(2, '0') + '-01', to:today },
     { k:'year', t:'This year', from:now.getFullYear() + '-01-01', to:today },
+    { k:'lastyear', t:'Last year', from:(now.getFullYear() - 1) + '-01-01', to:(now.getFullYear() - 1) + '-12-31' },
     { k:'custom', t:'Pick dates' }
   ];
 }
@@ -19171,10 +19557,10 @@ function smartVelocity(days){ return brainMemo('vel|' + days, function(){ return
 function smartVelocityRaw(days){
   var map = {};
   smartSalesSince(days).forEach(function(s){
-    (s.items||[]).forEach(function(it){
-      var k = it.productId || it.name;
+    dpSaleLines(s).forEach(function(l){
+      var it = l.it, k = it.productId || it.name;
       var m = map[k] || (map[k] = { key:k, name:it.name, qty:0, revenue:0, profit:0 });
-      m.qty += it.qty||0; m.revenue += it.lineTotal||0; m.profit += ((it.unitPrice||0)-(it.cost||0))*(it.qty||0);
+      m.qty += l.qty; m.revenue += l.gross; m.profit += l.profit;   // profit leaves VAT out
     });
   });
   return map;
@@ -19441,14 +19827,14 @@ function brainAnswer(raw){
   if(!q) return { text:'Type or say a question, for example: how much did I sell today?' };
   var per = brainPeriod(q);
   var sales = State.sales.filter(function(s){ var t = new Date(s.createdAt).getTime(); return t >= per.s && t < per.e; });
-  var total = sales.reduce(function(a,s){ return a + (Number(s.total)||0); }, 0), cost = sales.reduce(function(a,s){ return a + (Number(s.cost)||0); }, 0);
+  var total = sales.reduce(function(a,s){ return a + (Number(s.total)||0); }, 0);
   if(/(owe|owes|debt|debtor|credit|unpaid|late)/.test(q) && !/(sell|sold|sale)/.test(q)){
     var d = State.customers.filter(function(c){ return c.balance > 0; }).sort(function(a,b){ return b.balance - a.balance; });
     if(!d.length) return { text:'Nobody owes you anything right now.' };
     return { text:d.length+' '+(d.length===1?'customer owes':'customers owe')+' you '+fmtMoney(d.reduce(function(s,c){ return s+c.balance; },0))+' in all.', lines:d.slice(0,5).map(function(c){ return c.name+': '+fmtMoney(c.balance)+(customerDaysLate(c) >= CREDIT_LATE_DAYS ? ' (late)' : ''); }) };
   }
   if(/(profit|earn|made|margin)/.test(q) && !/(low|thin)/.test(q))
-    return { text:'Profit for '+per.label+' is about '+fmtMoney(total-cost)+' on sales of '+fmtMoney(total)+' ('+(total>0?Math.round((total-cost)/total*100):0)+'% margin).' };
+    { var pf = dpFinSummary(todayKey(new Date(per.s)), todayKey(new Date(per.e - 1))); return { text:'Profit for '+per.label+' is '+fmtMoney(pf.net)+' after running costs, on sales of '+fmtMoney(pf.revenue)+(pf.vat ? ' without VAT' : '')+'. Profit on sales before running costs: '+fmtMoney(pf.gross)+'.' }; }
   if(/(expense|spent|spend)/.test(q)){
     var ex = State.expenses.filter(function(e){ var t = new Date(e.createdAt).getTime(); return t >= per.s && t < per.e; }).reduce(function(a,e){ return a + (Number(e.amount)||0); }, 0);
     return { text:'You spent '+fmtMoney(ex)+' on expenses '+per.label+'.' };
@@ -20505,7 +20891,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.61';
+var APP_VERSION = '2026.11.62';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -20616,10 +21002,29 @@ function pesaForceRefresh(){
     return reg.then(function(rg){ try{ return rg && rg.update().catch(function(){}); }catch(e){} }).catch(function(){});
   }).then(go, function(){ try{ toast(tr('Could not download the update. Try again when the connection is better.')); }catch(e){} });
 }
+/** Staff for a backup: everything about the account except what opens it. A PIN can be guessed from its stored check, so passwords, PINs and invite codes never go into a file. */
+function backupStaff(){
+  return (State.users || []).map(function(u){ var o = {}; Object.keys(u).forEach(function(k){ if(!/pass|hash|secret|token|invite|pin$|temp|bio|cred/i.test(k)) o[k] = u[k]; }); return o; });
+}
+/** Accounts in the file that are missing here come back without a password. An owner account comes back switched off, so a file can never open the shop. */
+async function restoreStaff(list){
+  if(!Array.isArray(list) || !(State.session && State.session.role === 'owner')) return 0;
+  var n = 0;
+  for(var i = 0; i < list.length; i++){
+    var u = Object.assign({}, list[i]), id = u.id; delete u.id;
+    if(State.users.some(function(x){ return x.id === id || (u.role === 'owner' && x.role === 'owner' && ((u.email && x.email === u.email) || x.name === u.name)); })) continue;
+    Object.keys(u).forEach(function(k){ if(/pass|hash|secret|token|invite|pin$|temp|bio|cred/i.test(k)) delete u[k]; });
+    u.passHash = ''; u.pending = false; if(u.role === 'owner') u.active = false;
+    (function(){ guardRun(function(){ refs.users.doc(id).set(u); }); })(); n++;
+  }
+  return n;
+}
+function backupStaffNote(n){ return n > 0 ? '. ' + n + ' ' + tr('staff account(s) came back. Give each one a new password or PIN on the Team page.') : ''; }
 function backupPayload(){
   return {
     exportedAt: new Date().toISOString(),
     appVersion: APP_VERSION,
+    company: State.company || null, users: backupStaff(), auditLog: State.auditLog || [],
     shop: State.settings,
     products: State.products.filter(function(p){ return !p.isMock; }), customers: State.customers, sales: State.sales, expenses: State.expenses,
     invoices: State.invoices, reports: State.reports, suppliers: State.suppliers, purchaseOrders: State.purchaseOrders,
@@ -20649,9 +21054,12 @@ async function restoreBackupData(data){
   var chk = backupCheck(data);
   if(!chk.ok) throw new Error('Backup refused: ' + chk.problems.join(' '));
   if((await backupSealOk(data)) === false) throw new Error('Backup refused: the file was changed or cut off after it was saved.');
-  try{ await Backups.make('before restore'); }catch(e){}
+  data = cleanRecord(data);
+  var kept = null; try{ kept = await Backups.make('before restore'); if(!kept){ await new Promise(function(r){ setTimeout(r, 1500); }); kept = await Backups.make('before restore'); } }catch(e){}
+  if(!kept && (State.sales.length || State.products.some(function(p){ return !p.isMock; }))) throw new Error('Nothing was restored: Pesa could not save a safety copy of the records you have now. Free some space on this device and try again.');
   delete data.integrity; if(data.shop){ delete data.shop.syncServiceKey; }
   if(data.shop){ State.settings = Object.assign({}, State.settings, data.shop); refs.settings.set(State.settings); }
+  if(data.company && typeof data.company === 'object' && !Array.isArray(data.company) && State.session && State.session.role === 'owner') await refs.company.set(Object.assign({}, State.company, data.company));
   var put = async function(colRef, rows){
     if(!Array.isArray(rows)) return;
     for(var i=0;i<rows.length;i++){ var row = Object.assign({}, rows[i]); var id = row.id; delete row.id; await colRef.doc(id).set(row); }
@@ -20665,8 +21073,11 @@ async function restoreBackupData(data){
   await put(refs.supplierPayments, data.supplierPayments); await put(refs.supplierStatements, data.supplierStatements); await put(refs.appointments, data.appointments); await put(refs.hosRooms, data.hosRooms); await put(refs.hosBookings, data.hosBookings); await put(refs.hosTabs, data.hosTabs); await put(refs.hosActivities, data.hosActivities); await put(refs.hosTasks, data.hosTasks); await put(refs.hosMaint, data.hosMaint); await put(refs.hosTableRes, data.hosTableRes); await put(refs.hosNews, data.hosNews); await put(refs.kitchenTickets, data.kitchenTickets); await put(refs.channelLogs, data.channelLogs); await put(refs.entTransfers, data.entTransfers); await put(refs.kitIngredients, data.kitIngredients); await put(refs.kitPreps, data.kitPreps); await put(refs.kitDishes, data.kitDishes); await put(refs.kitPlates, data.kitPlates);
   await put(refs.quotes, data.quotes); await put(refs.recurring, data.recurring); await put(refs.loyaltyLog, data.loyaltyLog); await put(refs.accountingPeriods, data.accountingPeriods); await put(refs.payRuns, data.payRuns); await put(refs.courseProgress, data.courseProgress); await put(refs.deletedRecords, data.deletedRecords); await put(refs.clockLogs, data.clockLogs); await put(refs.tips, data.tips); await put(refs.calEvents, data.calEvents);
   if(data.ledgers){
-    for(var cid in data.ledgers){ await put(refs.customers.doc(cid).collection('ledger'), data.ledgers[cid]); }
+    for(var cid in data.ledgers){ if(safeId(cid)) await put(refs.customers.doc(cid).collection('ledger'), data.ledgers[cid]); }
   }
+  // the activity log can only be added to: entries that are already here stay as they are
+  if(Array.isArray(data.auditLog)){ var haveA = {}; State.auditLog.forEach(function(a){ haveA[a.id] = 1; }); await put(refs.auditLog, data.auditLog.filter(function(a){ return !haveA[a.id]; })); }
+  return restoreStaff(data.users);
 }
 var Backups = (function(){
   var DB = 'pesa_backups_v1', STORE = 'snaps', KEEP = 7, running = false;
@@ -20734,13 +21145,13 @@ function openBackupsSheet(){
           '<div class="trail" style="display:flex;gap:6px;"><button class="btn btn-ghost" data-bk-dl="'+r.key+'" type="button">'+tr('Download')+'</button><button class="btn btn-ghost" data-bk-rs="'+r.key+'" type="button">'+tr('Restore')+'</button></div></div>';
       }).join('') + '</div>' : '<div class="empty"><div class="t">'+tr('No backups yet')+'</div></div>';
       ov.querySelectorAll('[data-bk-dl]').forEach(function(b){ b.addEventListener('click', function(){
-        Backups.get(b.getAttribute('data-bk-dl')).then(function(r){ if(r){ downloadTextFile('pesa-backup-'+todayKey(new Date(r.at))+'.json', r.json); bkMarkOutside(); } });
+        secReauth(tr('Download'), function(){ Backups.get(b.getAttribute('data-bk-dl')).then(function(r){ if(r){ downloadTextFile('pesa-backup-'+todayKey(new Date(r.at))+'.json', r.json); bkMarkOutside(); } }); });
       }); });
       ov.querySelectorAll('[data-bk-rs]').forEach(function(b){ b.addEventListener('click', function(){
         Backups.get(b.getAttribute('data-bk-rs')).then(function(r){
           if(!r) return;
           confirmSheet(tr('Restore this backup?'), tr('This puts the records from this backup back into RoyalStay (products, customers and their ledgers, sales, expenses, invoices, reports, suppliers, purchase orders, branches, wastage and tills). Records made after the backup are kept.'), tr('Restore'), function(){
-            restoreBackupData(JSON.parse(r.json)).then(function(){ toast(tr('Backup restored')); }, function(){ toast(tr('Restore failed')); });
+            secReauth(tr('Restore'), function(){ restoreBackupData(JSON.parse(r.json)).then(function(n){ toast(tr('Backup restored') + backupStaffNote(n)); }, function(e){ toast(/refused|safety copy/.test(String(e && e.message)) ? String(e.message) : tr('Restore failed')); }); });
           }, true, true);
         });
       }); });
@@ -20814,6 +21225,15 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.62', items:[
+    'Bookings: a calendar board for every room, find a free room with the full price, seasons, special rates, meals, children, group bookings, held rooms, deposits and cancellation fees',
+    'Every payment for a stay is kept on the booking with who took it and how it was paid. It counts in the till and the books on the day you receive it, and check out only asks for what is still owed',
+    'New Day sheet for reception, kitchen and guides, room cleaning with who cleans and an inspected mark, guest cards with stays and food needs, registration cards, and confirmations by WhatsApp or PDF',
+    'New Occupancy and levy report: occupancy, average rate, income per room, where guests come from and an estimate of the tourism levy',
+    'Sync: when two devices change the same booking, guest or product, both changes are now kept. Only one window of RoyalStay works at a time on a device',
+    'Profit on End of day, the reports and the dashboards is now the same as in Profit and Loss. VAT is no longer counted as profit',
+    'Refunds in parts give back exactly what was paid, split payments go to the right place in the books, and the till reads new sales while you count'
+  ] },
   { v:'2026.11.61', items:[
     'Clearer privacy wording: the agreement now says exactly what stays on your device and what our server keeps. You will be asked to read and accept it once'
   ] },
@@ -21067,15 +21487,16 @@ function nbLocalSet(){
 function nbApply(list){
   var all = Store.raw.read(), m = nbMt(), touchedColl = {}, touchedDoc = [], touchedPairs = [], n = 0;
   list.forEach(function(r){
-    var k = r.c+'|'+r.i, cp = WS.prefix + r.c;
+    if(r.d !== null && !safeId(r.i)) return;
+    var k = r.c+'|'+r.i, cp = WS.prefix + r.c, was = (all[cp] || {})[r.i];
     all[cp] = all[cp] || {};
     var exists = r.i in all[cp];
     var curT = m[k] ? m[k].t : (exists ? 0 : -1);
     if(!(r.t > curT)) return;
     if(r.d === null){ if(exists) delete all[cp][r.i]; m[k] = { t:r.t, del:1 }; }
-    else { all[cp][r.i] = r.d; m[k] = { t:r.t }; }
+    else { all[cp][r.i] = cleanRecord(r.d); m[k] = { t:r.t }; }
     touchedColl[cp] = 1; touchedDoc.push(cp+'/'+r.i); touchedPairs.push([cp, r.i]); n++;
-    try{ Sync.queue(cp, r.i, r.d); }catch(e){}   // if cloud connection is on, pass the change on
+    try{ Sync.queue(cp, r.i, r.d === null ? null : all[cp][r.i], was, { noNums:true }); }catch(e){}   // if cloud connection is on, pass the change on. Stock and balances are counted by the device that changed them
   });
   if(n){
     Store.raw.write(all, touchedPairs); nbPersist();
@@ -22239,6 +22660,14 @@ function saleRefundable(sale){
     return { idx:i, item:it, left:left };
   }).filter(function(x){ return x.left > 0 && !(Number(x.item.unitPrice) < 0); });
 }
+/** True when these picks take back the last of everything that can be refunded on the sale. */
+function refundIsLast(sale, picks){
+  var now = {}, left = {};
+  picks.forEach(function(p){ var k = p.item.productId || p.item.name; now[k] = (now[k] || 0) + (Number(p.qty) || 0); });
+  var done = saleRefundedQty(sale.id);
+  (sale.items || []).forEach(function(it){ if(Number(it.unitPrice) < 0) return; var k = it.productId || it.name; left[k] = (left[k] || 0) + (Number(it.qty) || 0); });
+  return Object.keys(left).every(function(k){ return left[k] - (done[k] || 0) - (now[k] || 0) < 0.0005; });
+}
 function refundBuild(sale, picks, reason, kind, approver){
   var items = [], cost = 0, lines = [];
   // a sale that had a discount or loyalty points taken off gives back the same share of each item, never more than was paid
@@ -22252,11 +22681,33 @@ function refundBuild(sale, picks, reason, kind, approver){
     cost += mMul(it.cost || 0, q);
     lines.push({ gross:gross / 100, cat:it.taxCategory || taxItemCat(it) });
   });
+  /* Refunding in parts rounds each part to a cent. The last part gives back exactly what is left, and no part gives back
+     more than is left, so the money, the VAT and each payment method all end on zero. */
+  var before = saleRefunds(sale.id), last = refundIsLast(sale, picks), slack = 1 + items.length;
+  before.forEach(function(r){ slack += (r.items || []).length; });
+  function rest(orig, used, now){   // cents still to give back: orig on the sale, used by earlier refunds, now worked out for this one
+    var l = Math.max(0, orig - used);
+    return now > l ? l : (last && l - now <= slack ? l : now);
+  }
+  function used(f){ return before.reduce(function(a, r){ return a + Math.abs(mC(f(r))); }, 0); }
+  var calc = 0; lines.forEach(function(l){ calc += mC(l.gross); });
+  var paidC = Math.abs(mC(sale.total) - mC(allSum)) <= slack ? mC(sale.total) : mC(allSum);
+  var gap = rest(paidC, used(function(r){ return r.total; }), calc) - calc;
+  if(gap) lines.map(function(l, i){ return i; }).sort(function(a, b){ return lines[b].gross - lines[a].gross; }).forEach(function(i){
+    var was = mC(lines[i].gross), to = Math.max(0, was + gap); gap -= to - was;
+    lines[i].gross = to / 100; items[i].lineTotal = to ? -to / 100 : 0;
+  });
+  cost = rest(mC(sale.cost), used(function(r){ return r.cost; }), cost);
   var total = 0; items.forEach(function(i){ total += mC(i.lineTotal); });
   var orig = sale.tax && sale.tax.v != null ? sale.tax : null;
   var rt = orig ? { bp:Math.round(Number(orig.rate) * 100), v:orig.v, effective:orig.effective } : taxRateAt(taxDayOf(sale.createdAt));
   var reg = orig ? !!orig.registered : taxRegisteredOn(taxDayOf(sale.createdAt));
   var tx = taxDoc(lines, { dateKey:taxDayOf(sale.createdAt), rate:rt, registered:reg });
+  if(orig && before.every(function(r){ return r.tax && r.tax.vat != null; })){
+    var tk = ['stdGross', 'zero', 'exempt', 'non'], tn = tk.map(function(k){ return rest(mC(orig[k]), used(function(r){ return r.tax[k]; }), tx[k]); });
+    if(tn.reduce(function(a, v){ return a + v; }, 0) === Math.abs(total)) tk.forEach(function(k, i){ tx[k] = tn[i]; });
+    tx.vat = Math.min(tx.stdGross, rest(mC(orig.vat), used(function(r){ return r.tax.vat; }), tx.vat)); tx.stdNet = tx.stdGross - tx.vat;
+  }
   var rec = {
     type:kind === 'void' ? 'void' : 'refund', refundOf:sale.id, refundOfReceipt:sale.receiptNo || '',
     items:items, total:total / 100, cost:-cost / 100, profit:0,
@@ -22267,31 +22718,64 @@ function refundBuild(sale, picks, reason, kind, approver){
     approvedBy:approver ? approver.name : '', approvedById:approver ? approver.id : '', approvedAt:new Date().toISOString(),
     tax:taxNegate(taxSnap(tx)), createdAt:new Date().toISOString(), deviceId:Dev.id(), syncStatus:'pending'
   };
+  if(sale.voucher && Number(sale.total) > 0){   // the voucher part is taken back in the same proportion as the sale. It is set before the split below, which only gives back what the customer paid
+    var vr = Math.min(1, Math.abs(total / 100) / Number(sale.total)), vFull = Math.abs(Number(sale.voucher.amount) || 0);
+    rec.voucher = { platform:sale.voucher.platform, code:sale.voucher.code, amount:-(vr >= 0.9999 ? vFull : mRound2(vFull * vr)) };
+    rec.voucher.amount = -rest(mC(vFull), used(function(r){ return r.voucher ? r.voucher.amount : 0; }), Math.abs(mC(rec.voucher.amount))) / 100;
+  }
   if(saleIsSplit(sale)){   // money goes back the way it came, in the same shares
     var parts = salePayParts(sale), paidT = parts.reduce(function(a, q){ return a + q.amount; }, 0), back = Math.abs(rec.total) - Math.abs(saleVoucherAmt(rec));
     var left = mRound2(back), pays = parts.map(function(q, i){
       var v = i === parts.length - 1 ? left : mRound2(paidT > 0 ? back * q.amount / paidT : 0); left = mRound2(left - v);
       return { method:q.method, amount:-v, walletProvider:q.walletProvider };
     });
+    if(last && before.length && before.every(saleIsSplit)){   // the last part clears what is left on each way of paying
+      var lp = parts.map(function(q, i){ return mC(q.amount) - used(function(r){ var x = salePayParts(r)[i]; return x ? x.amount : 0; }); });
+      if(lp.every(function(v){ return v >= 0; }) && lp.reduce(function(a, v){ return a + v; }, 0) === mC(back)) pays.forEach(function(p, i){ p.amount = lp[i] ? -lp[i] / 100 : 0; });
+    }
     rec.payments = pays;
-  }
-  if(sale.voucher && Number(sale.total) > 0){   // the voucher part is taken back in the same proportion as the sale
-    var vr = Math.min(1, Math.abs(total / 100) / Number(sale.total)), vFull = Math.abs(Number(sale.voucher.amount) || 0);
-    rec.voucher = { platform:sale.voucher.platform, code:sale.voucher.code, amount:-(vr >= 0.9999 ? vFull : mRound2(vFull * vr)) };
   }
   rec.profit = mF(total + cost);   // negative total plus positive cost: the profit that is taken back
   return rec;
+}
+/** How many of a refunded item go back on the count: never more than the sale really took off it. */
+function refundStockBack(sale, before, it){
+  var q = Math.abs(it.qty), same = function(x){ return x.productId === it.productId; };
+  var short = (sale.items || []).filter(same).reduce(function(a, x){ return a + (Number(x.stockShort) || 0); }, 0);
+  if(!(short > 0)) return q;
+  var sold = (sale.items || []).filter(same).reduce(function(a, x){ return a + (Number(x.qty) || 0); }, 0), back = 0;
+  before.forEach(function(r){ (r.items || []).filter(same).forEach(function(x){ if(x.restock !== false) back += x.stockBack != null ? Number(x.stockBack) : Math.abs(Number(x.qty) || 0); }); });
+  return Math.max(0, Math.min(q, Math.round((sold - short - back) * 1000) / 1000));
+}
+/** Loyalty points follow the refund: the points the sale earned are taken back and the points spent on it are returned, in the share refunded. */
+function refundPoints(sale, before, rec){
+  var e = Number(sale.pointsEarned) || 0, u = Number(sale.pointsRedeemed) || 0; if(!sale.loyaltyCustomerId || !(e || u)) return null;
+  var val = function(list){ return (list || []).reduce(function(a, x){ var p = Number(x.unitPrice) || 0; return p > 0 ? a + p * Math.abs(Number(x.qty) || 0) : a; }, 0); };
+  var all = val(sale.items), done = val(rec.items); before.forEach(function(r){ done += val(r.items); });
+  var share = all > 0 ? Math.min(1, done / all) : 1; if(share > 0.99999) share = 1;
+  var had = function(k){ return before.reduce(function(a, r){ return a + (Number(r[k]) || 0); }, 0); };
+  return { taken:Math.max(0, Math.round(e * share) - had('pointsTakenBack')), returned:Math.max(0, Math.round(u * share) - had('pointsReturned')) };
 }
 function refundSale(sale, picks, reason, kind, approver){
   var rec = refundBuild(sale, picks, reason, kind, approver);
   if(!rec.items.length) throw new Error('NOTHING_TO_REFUND');
   rec.receiptNo = docNumberNext('RC');
+  lgRefunded(sale, rec);
+  var before = saleRefunds(sale.id), pts = refundPoints(sale, before, rec);
+  rec.items.forEach(function(it){ if(it.restock === false || !it.productId) return; var b = refundStockBack(sale, before, it); if(b !== Math.abs(it.qty)) it.stockBack = b; });
+  if(pts){ rec.loyaltyCustomerId = sale.loyaltyCustomerId; rec.pointsTakenBack = pts.taken; rec.pointsReturned = pts.returned; }
   var ref = refs.sales.doc();
   ref.set(rec);
+  var lc = pts && (pts.taken || pts.returned) ? State.customers.find(function(x){ return x.id === sale.loyaltyCustomerId; }) : null;
+  if(lc){
+    var had = loyPoints(lc), now = Math.max(0, had - pts.taken + pts.returned);
+    refs.customers.doc(lc.id).update({ points:now, pointsEarnedTotal:Math.max(0, (Number(lc.pointsEarnedTotal) || 0) - pts.taken) });
+    refs.loyaltyLog.doc().set({ customerId:lc.id, customerName:lc.name, type:'adjust', points:now - had, amount:0, note:(kind === 'void' ? 'Void of ' : 'Refund of ') + (sale.receiptNo || 'sale'), createdAt:new Date().toISOString() });
+  }
   rec.items.forEach(function(it){
     if(it.restock === false) return;
     var p = State.products.find(function(x){ return x.id === it.productId; });
-    if(p && p.stockQty != null) refs.products.doc(p.id).update({ stockQty:mRound2(Number(p.stockQty) + Math.abs(it.qty)) });
+    if(p && p.stockQty != null) refs.products.doc(p.id).update({ stockQty:Math.round((Number(p.stockQty) + (it.stockBack != null ? it.stockBack : Math.abs(it.qty))) * 1000) / 1000 });
   });
   if(sale.paymentMethod === 'credit' && sale.customerId){
     var c = State.customers.find(function(x){ return x.id === sale.customerId; });
@@ -22353,7 +22837,9 @@ function openRefundSheet(saleId, kind){
     var p = picks(), box = ov.querySelector('#rfSum');
     if(!p.length){ box.innerHTML = ''; return; }
     var rec = refundBuild(sale, p, '', kind, null);
-    box.innerHTML = '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Money back to the customer') + '</span><span class="v num">' + fmtMoney(Math.abs(rec.total)) + '</span></div>' +
+    box.innerHTML = '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Money back to the customer') + '</span><span class="v num">' + fmtMoney(Math.abs(salePaidAmt(rec))) + '</span></div>' +
+      (saleIsSplit(rec) ? salePayParts(rec).map(function(q){ return '<div class="tillrow"><span class="l">' + esc(tr(PAY_LABELS[q.method] || q.method)) + '</span><span class="v num">' + fmtMoney(Math.abs(q.amount)) + '</span></div>'; }).join('') : '') +
+      (rec.voucher ? '<div class="tillrow"><span class="l">' + tr('Voucher part, not paid out') + '</span><span class="v num">' + fmtMoney(Math.abs(rec.voucher.amount)) + '</span></div>' : '') +
       (rec.tax && rec.tax.registered && rec.tax.vat ? '<div class="tillrow"><span class="l">' + tr('VAT reversed') + '</span><span class="v num">' + fmtMoney(Math.abs(rec.tax.vat)) + '</span></div>' : '') +
       '<div class="tillrow"><span class="l">' + tr('Paid back by') + '</span><span class="v">' + (saleIsSplit(sale) ? esc(tr('The same ways it was paid')) : '') + (saleIsSplit(sale) ? '' : esc(tr({ cash:'Cash', card:'Card', wallet:'Wallet', voucher:'Voucher', credit:'Reduces what they owe' }[sale.paymentMethod] || sale.paymentMethod))) + '</span></div></div>';
   }
@@ -22366,14 +22852,14 @@ function openRefundSheet(saleId, kind){
     var why = ov.querySelector('#rfWhy').value, note = ov.querySelector('#rfNote').value.trim();
     if(/Other/.test(why) && !note) return bad(tr('Write the reason in the note.'));
     var reason = why + (note ? ': ' + note : '');
-    var total = refundBuild(sale, p, reason, kind, null).total;
+    var plan = refundBuild(sale, p, reason, kind, null), total = plan.total, backTxt = plan.voucher ? tr('Money back to the customer') + ': ' + fmtMoney(Math.abs(salePaidAmt(plan))) + '. ' : '';
     if(isVoid && !secVoidAllowed(sale)) return bad(tr('A sale can only be voided on the day it was made and before its till is closed. Use Refund instead.'));
-    confirmSheet((isVoid ? tr('Void') : tr('Refund')) + ' ' + fmtMoney(Math.abs(total)) + '?', tr('This adds a reversing record and cannot be undone. A manager or the owner must approve it.'), isVoid ? tr('Void sale') : tr('Refund'), function(){
+    confirmSheet((isVoid ? tr('Void') : tr('Refund')) + ' ' + fmtMoney(Math.abs(total)) + '?', backTxt + tr('This adds a reversing record and cannot be undone. A manager or the owner must approve it.'), isVoid ? tr('Void sale') : tr('Refund'), function(){
       askApprovalSheet(isVoid ? tr('Approve void') : tr('Approve refund'), function(approver){
         if(!uiOnce('refund:' + saleId, 3000)) return;
         try{
           var res = refundSale(sale, p, reason, kind, approver);
-          toast((isVoid ? tr('Sale voided') : tr('Refund recorded')) + ', ' + fmtMoney(Math.abs(res.rec.total)));
+          toast((isVoid ? tr('Sale voided') : tr('Refund recorded')) + ', ' + fmtMoney(Math.abs(res.rec.total)) + (backTxt ? '. ' + backTxt : ''));
           closeModal(); render();
         }catch(e){ toast(tr('Could not record that. Check the amounts and try again.')); }
       });
@@ -22440,7 +22926,7 @@ function tillVarianceLimit(){ var v = Number(State.settings && State.settings.ti
 /*HARDEN3:END*/
 /*HARDEN4:START (generated by tools/embed_block.py from tools/harden_ops.js, edit that file instead)*/
 /* ===== RoyalStay hardening part 4: backup checks, recovery page, integrity report, privacy controls ===== */
-var BACKUP_ARRAYS = ['appointments','hosRooms','hosBookings','hosTabs','hosActivities','hosTasks','hosMaint','hosTableRes','hosNews','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
+var BACKUP_ARRAYS = ['users','auditLog','appointments','hosRooms','hosBookings','hosTabs','hosActivities','hosTasks','hosMaint','hosTableRes','hosNews','kitchenTickets','channelLogs','entTransfers','kitIngredients','kitPreps','kitDishes','kitPlates','products','customers','sales','expenses','invoices','reports','suppliers','purchaseOrders','branches','wastage','tillSessions','posDevices','posBatches','messages','workReports','stockTakes','stockMoves','supplierInvoices','supplierPayments','supplierStatements','quotes','recurring','loyaltyLog','accountingPeriods','payRuns','courseProgress','deletedRecords','clockLogs','tips','calEvents'];
 /** Checks a backup before anything is restored from it. Returns { ok, problems, counts }. */
 function backupCheck(data){
   var problems = [], counts = {};
@@ -22453,7 +22939,7 @@ function backupCheck(data){
     counts[k] = rows.length;
     var seen = {}, bad = 0;
     rows.forEach(function(r){
-      if(!r || typeof r !== 'object' || Array.isArray(r) || !r.id || typeof r.id !== 'string' || r.id.indexOf('/') >= 0 || r.id === '__proto__' || r.id === 'constructor'){ bad++; return; }
+      if(!r || typeof r !== 'object' || Array.isArray(r) || !r.id || !safeId(r.id) || r.id.indexOf('/') >= 0){ bad++; return; }
       if(seen[r.id]) bad++; seen[r.id] = 1;
     });
     if(bad) problems.push(k + ': ' + bad + ' record(s) are damaged or duplicated.');
@@ -22551,16 +23037,16 @@ async function integrityChecks(){
     var over = 0, noRef = 0, dupNo = {}, dups = 0, tot = 0;
     State.sales.forEach(function(s){
       if(s.refundOf || s.isRefund) return;
-      try{ if(saleRefunds(s).reduce(function(a, x){ return a + Math.abs(Number(x.total) || 0); }, 0) > (Number(s.total) || 0) + 0.005) over++; }catch(e){}
+      try{ if(saleRefunds(s.id).reduce(function(a, x){ return a + Math.abs(Number(x.total) || 0); }, 0) > (Number(s.total) || 0) + 0.005) over++; }catch(e){}
     });
     State.invoices.forEach(function(i){ var n = i.number || i.invoiceNumber; if(!n) return; if(dupNo[n]) dups++; dupNo[n] = 1; tot++; });
     add('Documents', 'No sale is refunded for more than it was sold for', over === 0, over ? over + ' sale(s) have refunds above the sale total.' : '');
     add('Documents', 'Invoice numbers are unique (' + tot + ' checked)', dups === 0, dups ? dups + ' duplicate number(s). Check the invoice list.' : '');
   }catch(e){}
   try{
-    var neg = State.products.filter(function(p){ return !p.isMock && p.stock !== undefined && p.stock !== null && Number(p.stock) < 0; }).length;
+    var neg = State.products.filter(function(p){ return !p.isMock && p.stockQty != null && Number(p.stockQty) < 0; }).length;
     add('Stock', 'No product has negative stock', neg === 0, neg ? neg + ' product(s) are below zero. Do a stock take or record the missing purchase.' : '', neg ? 'warn' : 'ok');
-    var nocost = State.products.filter(function(p){ return !p.isMock && !(Number(p.cost) > 0); }).length;
+    var nocost = State.products.filter(function(p){ return !p.isMock && !p.isService && !(Number(p.costPrice) > 0); }).length;
     add('Stock', 'Every product has a cost price', nocost === 0, nocost ? nocost + ' product(s) have none, so profit on them is not reliable.' : '', nocost ? 'warn' : 'ok');
   }catch(e){}
   try{
@@ -23670,10 +24156,10 @@ function liUnusual(){
 }
 // price what if: three scenarios of how buyers react, because nobody can know the real reaction in advance
 function liPriceWhatIf(prod, pct){
-  var v = smartVelocity(30)[prod.id], qty = v ? v.qty : 0, p = Number(prod.sellPrice) || 0, c = Number(prod.costPrice) || 0;
+  var v = smartVelocity(30)[prod.id], qty = v ? v.qty : 0, p = Number(prod.sellPrice) || 0, c = Number(prod.costPrice) || 0, net = function(x){ return dpNetPrice(prod, x); };
   if(!qty || !p) return { error:prod.name + ' has no sales in the last 30 days, so I cannot judge the effect of a new price.' };
-  var np = p * (1 + pct / 100), base = (p - c) * qty;
-  var sc = [['buyers do not mind', 0], ['some buyers leave', -0.5], ['many buyers leave', -1.5]].map(function(s){ var q2 = Math.max(0, qty * (1 + s[1] * pct / 100)); return { label:s[0], qty:Math.round(q2 * 10) / 10, profit:(np - c) * q2 }; });
+  var np = p * (1 + pct / 100), base = (net(p) - c) * qty;
+  var sc = [['buyers do not mind', 0], ['some buyers leave', -0.5], ['many buyers leave', -1.5]].map(function(s){ var q2 = Math.max(0, qty * (1 + s[1] * pct / 100)); return { label:s[0], qty:Math.round(q2 * 10) / 10, profit:(net(np) - c) * q2 }; });
   return { name:prod.name, p:p, np:np, qty:qty, base:base, sc:sc, cost:c };
 }
 
@@ -24600,7 +25086,7 @@ function agentAlerts(){
   }catch(e){ return []; }
 }
 /* ---- pictures ---- */
-var AGENT_ICON = 'data:image/webp;base64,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';
+var AGENT_ICON = "data:image/webp;base64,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";
 var AGENT_ROBOT = 'data:image/webp;base64,UklGRvo2AABXRUJQVlA4WAoAAAAQAAAA0wAA+wAAQUxQSIUSAAAFZ6CobRuo5Y+4r2sDEREJPtm2jUOQbdP5c/8METEB1No8nmzb1mJH1jbD40dZIH6UPRvUmrJywJvnBRYVCOyUQKb0yXn915xrG4apAHNG9J+CJLlxA6lMAmoQwJ6ENF/wHQCSFcm2bfUfNbXlj6i/+oMoBTpAggaGAg1IMGpI5WYe9VBgmkX0n4IkyXEjKQVkIeuavVCQ9gkXqbmoVWNfurbpXNqu/00q6iLPsvvmt86t7fgbtGq/T/rQJ9uT3sZ5UpmKPRXZb56GMmkc9MseNUij6NMigCV14K1DbSzJCnQKJaBQsVGqF0A2NjyD1LF4Nugd9flXKiatpsIHdt3I/EH5ZGCIYzIde2lkh/+tfyvGHorEyI7dPWEmS1JhSFpiBXl+CxPCv8hkaxvg1xdjh+JH+zf3rRtJvjww+vRhe/D8pkl81hIKJkgCbMPjnpW6FhQFA2yhdPdBZ6xD4sMkNKE/e8BTkYBBo9k4WUoielOfQXxEOHjGABOQYoupzTQDlJMM+xaeTkH/r0EqWBpghGt3ODzFmkHLDE+x/XsGCi00TIZ909F5b4n64cfOveynRViLLX3mhVqYwhqTYe/wvIV6aSJU1BcyXa1X5H3QSmVExdJCqIst059jMnlqZN+15a2yR0lWtIYQwo18aQ4I6y9bCg0RvZdmW531UoaJDN9j9nKxJIr+axxgqQWJpxGhmGKyfpMTDcs0doyaWOrccgf6i4xTKLQrQwU/GE01MXXggn5VUPhwg0EaYZJ17MIdFGeyzS6QXQn7ksLsKmFpkZOVZLkCs8MM4qmRrBxe9DwZe6ZHKd1kt83hMg+wQrbpvGJV01H4o0alqZHmX3F6Np4mj5Nl3DQWT5WxwI2qS3WzcTAfYTQmQ/OPfI9TRIJ4sMZkKEXSAWP8etQCXgNwYM1kBmFqDFXfR096GmePtFyoaXViyJXq6sSgrqXSbqsaHRZ5ToYaU2fTX+t3YXs2tqcRxyTUPBCSHohxhqC4jJMkY/mV/ih2/RIPWtzgkU7n9OOSAlkR9Yv8qSqgxTVr+lBQxfSYUDI621QzTk5PCxFSEIWusXTI2HSRy7QQmbCng92oRKLGNC16zIr0vMZe7SxLr1PM7JK1tMXa0tHF6S6PcUJdcIE9xpNikyOTUpoUflBGYaK5Q2S3UHI0s+ky86sVBgxgHpd5DcSODYfbJ4TZzcTWAWtvEaS5wbI1UMTi7n5ZVv4FXwJTWXlrSbQcq4ZMYngpVNYCfwLps/+pqxsu81RwlZtOvTXQuRdrWxVxhKopzZO4l0I+Hzv8sijs2STD4N1B2wsisLOYMe5C1ycOfVUkZpVlbgzr2MFhhAWQpLlEHs84w5LEYSB+hfhyYDaJvmitAsANGBsHy8lMLwqiuYRzY3u1bT3AKLtAPEyBEMr0CbbD9nZgicPUuMmdacu2/7ATg0uv1CvWgXDs1MoubUk4/NfmY8AxoEi25KdgET1dyUkpJfVq7MsRsMfUKqVsJnvRIVYVJIpJT8Nsr1S1Q8lKjUqvxOWgUMLskhptUXXaoiKjJBV3Jj3b/LzHQxZh+iALfnowM5IgubgmgZPoyGFcZalljb8EbYfcwwjzNtNWbrFrscpNHjIwb7egM/RJC38CJL4ycTU8beBk+LVYsLvkXT9JbsIq/DAmugBdZNwqT8LONGpXnOPsRkSYKarqR+aRLGKEm3AjhLDXRnghxqhZoqftWJlhrJxUsw8k9wLNCdinJGsPVNND0vbhg9BXh7eFQmIqmExprGf/yOXhjumkSohKnENJITcuDtHDm2p822WwwExjusV5BD52H/xod25yq6AdOO/zBrxFwLjJwWQCz7GuFJ6XcU4njdkfEtlNToG17Su5FRtHatKoaTCSvu7wkrksZXZ9Q8MW2YeMLB65npUSqSysYM6L5FLDjcw5uG54umIZmcvE86KSfWB91JPzzPCOxBP7wsFXJFcH1CFzIX2TKiYGhrlr9oQeT6eKY1m9bh2SOLyK8MZd8ZcAbBYpyF2V9mNTW05Ngd0GMU7J5oBL6O/enPYdTZFJJ7ma9qGUtLg4BZCIrk9aFzctomG7kP7f+03vKKNKTz3RpOqjonKV+RWuTQzdH5L/pSZ7B+Mq0fk9tiz0sukkT8AnqE3CFFiFVqj50MPhzYBprEfXm+/xfAfUa3Tqml4fh8kvkty0KVoxng/pue5IpnekFM5MPolltnNXopp9JJlkbrpKOws2wNbBshHv4e9oRJX8pmorn33Hf0MqHvjFokI0esIYOI+dQfNiN04pLIeonST9lNBAJgdAPm9yI3gKgeU13DghJAqHAQ+0pWdcX/IchIC1SW475mCJXptNHbCuYUC6xck/Y5LJTRHYHXRhUwOeGQuATCCJDHrR51gaF6eYNDToixlaEdlJEhxEZuiIhElQJvPwCh8fGwRKzAiKpY9L2wG80Qy8wtMBX+PR7qWKfkpkmQNN4otMkTCcWFspsx2ZzM8bkTNJcz8/pzUKspPIuP9jiOAlWP+/XaPnzzsRYo0Tou1oAD4rR/Jb06DZRmA7LhEe3XYU7hlkFEj3PZjt+skZ4U8Cq4SHMUTggxJ3XOQyLgDZPymF3vQT09Yv8QlXeUiJ9NpTShxtRlvKuAqVP+Vwd7CIKPw9kZ5PKZ5GlTQHgSesouimp7Eu36ZV+3Yjg3DqxfOiTf4sB1lSK3Iz/XNff9f36jIH9rsUBmK7ViobJ3+Wm9wpvI4QIAzCwB4i8zOZ3dQrZbI/yXFibnUqkYAYTvX1G11jCA5fDYap0InJn+UGCqgu/DKy2xbN9hC/TwsBIYkZTaZpBX+aG4eRqIlAZbLFI6O9hiB+ShDSxpTutwiTP8+FfZsKw7dCwKLV4bX627wuNwKJESYGUWYLf6IzJS4mhBuZjGt/X4O29XoDDne7bzEEv1Ov18Ct3mMM+rnDytL9z01U8Kb/4Z8J0RAcp9KXJsLQJ8pwu8yqjcbg3YHpa9nrNw7/ZBHsPJq6HoQ/0wGzeDid152EIDYzRZi2HGx/rNPI4gWwaHX7e1xI4cAtUCXz4xYTgxtFyuxhLD2hUxkJ+L9JGIMnN3owCC/hW1mkLDDMHUNQMF1pJJ0MPmUC7RiDD4NGe6brjRFSyEwlwpIv5/6mwKxSQRCUJIigAMwPNOLwvoXxUBTa7bmgkVW0VPNz9R+R7aCt1bJqq4hkQhQaGKdDIyOGU03kTCxQ9oPLfE8vq0HqAp0NGkmLTc8VGuXhdJiF91vVQCBsNy8gNtwh+uQrRHUJ6uENwsNLWSqEu+6+yIZSIvxSyB0pmT4R11v1HhvhQM1LcJkKuYOebgqBROUeA9ErpH8N9NOX3O7cYxI8m6qCw0Ddi6BfieTuiK+7rxt/ZepVpO+0UfZtt24bo+5laCEEfXzufiQSLi+kVOAT8WVwo5eytJ+Ehxfj9eeg6eXU/Ws41ujFfKvR+rjRy0mNPsH+tUa/AD/W6NfgC43+7z/+7yqut4x+KT4y7oz1gbn+Mlyf0B54OyD8S3B8LlbVP4+E9Quw/1yKX876k2Xji2k/28gvpf50I72Q5TuNlmONer2M2V9qdPhbjfQyyg81Ur1R/yLmfqOn714ehe+1RnoRpdfo+bZ7rzTyS5g6jc6vu++EU9gvpib3fwT33futWkZhv5RK7qtLV4jaEfd32/cwVwortl/AZGkh9xUUMX08PbFqu+11Ywr3QXs6DszkPvp0d8RSD+8Q5nvs05n4HleIs+s+QzS8wJVGSsbDxPfYJxPbM9xroqdDG5ctNXFHWCFE91g6ldF0j5cQO9xPEh/3ySLM/uP2nif7TmYsPZWdDJXNpRGdebJ/RBloeUPZzmUyxB8rTCF8biahgLa/x8VuPxBHh0LQugf7Qi+RCPsFTJ5FT4jPANLIfQZVhwlhhGWkOMQ4lb7QPT5TjgLKrNpCXEhBtXT7Ar1+nbc1yu6J+3bd1u8TCTTymV6e0hel9+24/HTwD0SFQNk9ifuOl0iEe72I2eHGE3I+SRhif19f3xAmRCkiHOa3WJcT5SjFfsMTQrgp5WEwTQvxLm50NQFjNPKJfgx3EOMSN7J1Bza31z9nE6LZdCdoOIkG7nluTOO2YDQxHupi0QP8jrJVu/2OsBxhg4kM4bM8gagCpx4IP/oA9rW+fk1IMMLriqFEPDdneQuZCRd9UUKigb/72pY/p2ALkUwIAxWYBu40Pw4T96LBrkT2P4EVYlxFL3tRmF5X/KVJB+TO8hShb5n0WLH7xmCnH1PL13FBKzYS8MrftDDkzvKgmbAdPiGY7lOBtnyd+SK/Cye67zQGzbglp+b5Z7mT6ZWG4Pl8IBARxvIK/r9d74rXCIcdZjQltpHI64RtTQNlNgVd5A7cNiq3apDJhCRuW2pF0uaIn0nLtxg69/JNCA06NsZ3b74yEqPRJhqppbPDCR+VWTvahCbthBCMk9DK2+SFvjTvEqWkVtWDE8LdSKfXLdrWx6XtiEx/nbziWwlOUoJmO0PGT3eRGZjrGY/NWseeEMLgRoIvsgfMjCyfEVXN88IrXWMWN0cI5eswm94iwgkZLzmR0AmGtnuZvkAUEM31fV0qYV2IiEVYToUqyvhJM2QUUWSngaEPZb3hGi9fhzEMDgR/v+0w4sSC6SRdmicbjbIxmUr6xQs670dmi4gWF7CKgH+HgPHwQDb0eOzZn2iv/CoqrPWQ9taBl8B3aiC+yFHIf/RNycdFLZt/8DYh0ze5pecC1oRpXKVrcozn2gFf5eYJzJe4F9FByFYRQaUD04Fv/3u/sQiW0VPPTeGeI+uwc23a1yMJ+d/YiggQJJqDKJYwbxkYwi27g+HsPdEtRiYD8xafE49iBifuaUn2RoXmRHNxSj6SbZFNt5gqj1O30uZ5oWV2O8TBskKmDbOsQIWkL1iHhWVrsigCbDsorUumXx0u0udBNDOu2y3clY3XeQG9RMkXanzIWBEXZc82sNNLL8TC3g7tyuiH0cF23WPUVoxQyE3JpYPHJ8mnrjyZEuF0nZcRWQJTMHk2SccTlf2BwhkIplJ8vDp39YrKv1R2wid74whBI+FgD69tX0Ka/pyYiyEOGBZUzWhB27GfR9TDykCrXuYJQhMksG/Wvu3bGngY+zSe4A6F8yVOem7LGvBxWhG/yHLXgNpuoKZI3o0Cs8kHavJV9sGpTnYsKZJIqJAoew1b4AaTV2nzvtGOlAq9kiTjxy/Ej4qe3YF90fJpbzZs7JfPRcKBFxzvZuRgnGoHKfFYZi9SG6btzpAQ39eIEERMDtKK+GZRK9Cn6R4cKWNN1TPPCxpNjty0Te+HyzwNbRco8EYNWVNinhlpaMTBkRMLuzMvKJMldTxiV+oaFGgaZqMJVrRMZrRBpfhIuFKdvjUrkaO/TV242pMGYpg8LnEs7xQQmzgowG0H4QetPvAAMVlAiQjTTp7TO8eNrmWYLl1PMhpzyK6YGYV8oNY+koJzHkxUuXbIZl90qSpxi4lMxZ6rS9b8ZZlSYW+W1PRRV9aaU6X3P9Fo6241kZ1ALjw0bArZQqYozDPDbeKBqDCI5gW7NySGk3wUB16k8XMLIplc/EVoZzHioLxlHsiPCi8FkZYFrfgzyC4xa0n70jW9VXHob0XdbG4lCLt9gmESxEK9aArGQvtkUzWR3WuIxnhpSUJgWfEFg6+lnJin04HJlDLpW5LXXdu+wWFbqoItqB6HSwMKuQkhibqSIKPU6iDolTJdSYgyDF8lW0Tan9sG9IHncUXzsIv8xXOYoQwkEj70AiGxFAetfxQBHUJ3N+4CBBnmjSahJs5BxxDZ9Mo8DlexM2nD0ZxUyc6x7ZGMixTQikjGNs32yguLplP989zpBTKLejFI0XbspFHWuuPGv082XLKUgjDTiOQj/WEGDww53Imlar/WskxZK0wb9AOVjHCyZYZMvsjtw5RP+Rpr7gD1phtMNZ6BEfZzG6YNBNDQX6JGFXpuJZOouE8s/hq5lzvY/0ChY7rDZSAdKRINjYIBheOJol+cwiJRGU4HRhMJHoJUSM5KNeGLGo8y3k+1TslwdDwGXOnhXzhI5kC4YoDfS6VCoFEctpPNoKucmuDx+/hlwa6Y/Lp/WBbrr08oVkTbOzqmLjwB468x3BfI3/ooHvqRl8fQ4cfhX8ZoT+LAPSZBbrXfi6rXkG3lrXmJ6vlN5LPUCMm2BzhaFKuKZ/lEhCtvWE+s0SuEOv2Gg2+lJzyPfFLhKfEJTLutJszlf4i8/ZrIqlXjkOVNTsn+7vELMYJeCT8q45QkgEb40/zulP1SrKiOfxSEXBzoXyNCtKlXeokI+xi0CqdUtKJFZ/2eA1MaF9YIAFZQOCBOJAAAcI0AnQEq1AD8AD5JII1EoqIhEzjmQCgEhLEAX5s9bW9Wf1X5ce1JZv8n/ev2B/ffeZ4w9e+dH0F/4P8h+ZHwx9W/6p9gb9Y/O7/YD3zfuV6l/2o/cn3mf97+3PvN/wX+y/Yv/R/IH/Vf99//+xU9An9pPTb/cb4YP7B/y/289qb/89m1qUumvin+Q/Yv5v82PY5fI/mP46/Z/4Pjz+aeoL+Ofz//L/mTyFQC/rH/oPuk+M/7vze+zHsBfrh/vOQC9F9gT8+f9f1J/+n/N+i36T/8f+R+BH+a/2n/jf4XtXfup7MH7c//89njTM+fNKyWBwGGWaUERy5tqKxwhg8WtAgEqM5//Eruc2Ixmh7TWoEtNA0rSjVcVPD7tYj72PHfW0XEPaLQdx+AAeGwgbPGdDR0lf1FBZjmzZYyKq24UWiofmnBrszu/JUPGRcAy220/+BYGy/dk+8JD9iK8FokdcnLfMw3qx42ZModNXdTDayemSsyLaU1c4wXvXeYVU6ryw3x0c20l1c2/eY0bPYDtNPUEg2zyH+cKE2ZQ6pZq+Qr0Vw2FqTjGTO2Dx5X8o0oT+nzCUUjXyoDvEGSB82urq4H/O5mQ7UCMa0iGn/WjZBIVZ+qnw4VyMr1zKZgurK66kGNOLueTjI5B+q/eNPR05X/06dEkb7sO1n6zN3GDLwNhtROpD5NP/0+VByxz6T2GIcPXNPwUt9s5K0mPYuDeAG26H9dTg1CSKT7N9JkccSZu2cAhqHn0VoG2k4hHmmNFi+b6voM/goUhx9VZL3PCNLQt392rdsMQBp/H+r7J0j4iHdovpz/zjLJ9PuUFG0F+uFyQ2FKLNja9ZTll4cXPaCcw8fDSn5k1urlit8t5ikcV0zuh3cXczFMPxm2ZVS+WRUK/oQeupP6Ne8iYFnkYHpW8G2a6Gqk2TyrQaH+d/zItVBV+UZ/47k8Hf/HiMdRIGx6tunq4pXInPmWUW3iwDBb++7LWl4fUH2WbKDbvZOrqX4J8PNYN6zf5gfdThgME6BX9x/f8kqgADedrEhXXz61cHJdfwiF93XlWzRUBUOXx6yUDmhge3TrCD2Ssjnfe9f3hJHMCnKeANad0/Ap2HLbVYOaKDO+2U0Izmu2iL+XDGSB+ZxCIqSRSRAi/Eim3fVm5hxcrMXNSizQjxG5rNWCIK4XwtNDvjE4m6goh18j8s3AO8F09kitMmfxf6YkJIozsVmmtqOkIfkS6C1a/uU3VU9WzzO/ylJNYw278SOmw4agr83QBA1v1NmeIiFr+HsoaJH8Qz9hswY8M+NE/ld1Ap4/vMUsy3u5f7V/5FJZbr7yKsDezy2KgFrDtOQY6vMbjCkEeQZv3OwTTxigysiP+0JzgqQbxvLdlXpJUBzj26eofvhPsAxnJFvLfU+BgoeSXjhWHso/0jtx3fUDaJvSt8IMrIjvfdNdXnhU9k1m7SRdnWL/83mEG6YLHseBo2I8zhUPGrjZRdsyP5ZKZlGHobCFeXxfyP4xXNndjRPypjoAAP771I1Ud/wf+aoYnazYRQge58BMiD4/J95/NxSJmp4f5cjmO59sG9Eo9l3hypSEAI0vlGPxgUi7Nm4AJMz+z/a98afECgbO3xHHd8Lj7vpUFj5eXi59OhVbfjJweqFCVzOaJ8RXluLhguv8leLyx0QVk1VFX46nwTAqoJImoYcEhEJb6nCt5YfwMsz5Y6zUYGsr2ZYc3aa02Gx/8XL6GbMKOs4fvReDYjg7ZYhOiN8rBvC61KBz3CUo220jwSvqgusAIaKWbDXyYZHpkuWYzgARWd4DS7eI8CVx4AA0akYAQLmtSilID81EOYEk63gSDjOHOkIN59GQqdtIvujEZaaZvEnsllzVHGztbpze96pZlU7XMz+3q4Q5fMjxkTVl3JUxpc+SqlgphNzGTF6Hy1/DLvHD5NzhLaUR8PLX7fwPdpfuNY+gDle/SLODACi2sHHYSplOgfvqpHZqEBcWaxkPTbb0rLlAmgJW7m6nP7JU7RadvOShcc07xDo+9xdVq2FcjIZ3t+vmEzROXCX3azu9w7T+SSGVL2N3M/ZGJGFlGdKiqnLIn+R3+dbYAEKVbPStDykEWGVhYRw2Rwtt7azF076+J7NpgFaT88wiZJhQwjDww1i1B3vK85ZhRdFMTtLj8jqR7ymQgB96Axwlw+RWB8VfDT3Gbv+KxuUjq7gXqNoYjxKMGpyazDV1l0/Gfck4bFlXvFyEqOzgFdSPz4hSZdI11xrlp9lPuDxn3zEuKwm1qoINeGNVim+Td7IAnc3Ba+9NjYoEaf/aWxpsKFXbgqvtnQ736anS98/nPnUE5zQiiY2D4PIRSxn8kvNTYZDlkj/WV+lcALwXgE3/1p8/IIHc5kMhXDxz6h03SgHRJK6yEm4el6tN+OrsE9vtZ05o6YJox8oavdobwIo76W/1ihAbWFPyb7IoK8Yg07cF6VGgZCXC1rwDlGClieb5bMr+iwcXzTX6t4dsAlmC+qntLUA83hkS+NijBiiV4j2iMqw7Yb+PBPBHw2+kfjn+ajH24j9WZsI/PZOtN7fDHv70JjeyTtv/E++EVqsyGG4Yj5ckhdc3FWbHcxR6rCNYImE0nDpnqTzgOlVaU5K2ha1sSLrrqzudFZtc5ioTkHhUfQyPsMjvFTsHgznrQafdYQ4IYHIMsuJQLxXJeBJoAxC/+OvJdrwc6jWhGOAEKPqMIY2Ui/OxZERt943oWN1pQ0o4ql9euJMbRnGb2FB5jB3QFMSDHONzQTNF75Jh0SGEwuhQlZWxf9Oif+U45r/sfGcMrvmPvveC2NwT/r8teLLFqfi2CcU/qeff015IF71VX/mKHnn4DbOZkROzrX/ELIl40/nPpnr/2UTrJOH4WpcL1dxC5C2KS6hzFDuzv++1UbNO6JnOgv1eTBhV+uHA5KHWffYZktkIBhllxS2MlpYod85DOaSKpL3GPJB+aaL9w3pvRUO+Lfbd9ZTIj88dTC/tFUKNcLI84lKdDGGRmnqielh8/iXivGiD1HhucRnI9GtxbOijtShoPN2RpoY8kMAnfS05ST2Hr0TGKY3ygDNrCNoHmNPOp8QfrWfcFsBieNYWemY/8ZFHGCgnjrmCKE+P3Rf45/hev8QLdP8c7RVB4JslA7hJ8ud1Cs2Fu9rfoBcsqFvVuGBtIyx8omuvA9BhHOEdvPjwWqNCWAP8cL1ouG3LS/RpeDQlfIhmBt+U0FvhoPogbf4L3786a73WqMnnCn+MDs56kpOuF2Pv7aWTwhUab9lR+44Cxmgq43obt4YueaDCMgSIWnb8xH/19en7YRo/7w/VXoiuPAUiQN4mspap3ez4WtZdjoGQa3QTrjhM/++71W9XlwzcP7drtXu51jeq/G+RIix9LxahH8SJtDLeIKl5n/JgJ6g3TFkYow2rxE3DcfRvq/VfMoyFX14R9filWqzXPadrLkNjC85Q/l7Ow2Wd9gVCZiC7ECAD0YC7NKtU1Y6CR6hzw12xbgtDk+WXhl614OOJ0Gm6XTBEFZVQ001TbuCQ1Dp6k4kVuGR+nH5rwNu6rt/F82YHW1pU4eWxWUb3BP+ccs6YpYaLlfPVimXlvuKaahzT06fp9LQ0Nw72K4rJ7qworgpID8LWPoGikQKq8lkwbslYt1iCsw8CufxZd/PPR/wJfskvrlaZMJNhtpsoFEwyErkZiBRy/BEb4ht4UkVwP8KhoIUZE+3sc5MNsImvoHIit3B9j4n7r1WiCrCBO7lSK+VXRBLXD5jF4VAoC5U6OJ9qz4ejh7IDX2nFsU8GUbkOQbaikLzyz8pcHbkVCoLsiIMdMm5YO3frxEV9rGtS1fZaVn0QaNyKsBkzI47STuu8THgwl6tzJF9G5UCgFPROuOo6cypdadziSQX7cn/ar80gNVVm5tvtGYVjtN81HQ3scerwk6eIfrBT+1xjvBvSW+6i/yml5zCCiqqmBySOxmWfGxyttAOo013kC0DdfshzLfvYjPVPZm5bb8PmRyh0zQTkB7+sw4izCwfW4tmkSv3aeucUwaxl+nMN8KGJVTwfNXdhj48/Wes7vSUsBCXU0OYoqXfyLk6fr2obWz999gD0n+KefXJUNrGbJPznPpuzR2zJrt7opblacmjTQBF2Ys1rqrY3RJGvMLPXWzFq/3IR/25dBq6nxFYLiLZREZB81y4InmpFGitPZ2gg6krQuvI1UBQGn9PIvhJfzp1+8zvhkTtmlmDyOuSGKcvKqvT/KLh9Ou8813Sy+icRFY04N2OE4qe3G9oqOaiJxIHgk9Q5BsWOeZkXnXZN+ruLWcbwQvrD8h3oyLBDY/iBDApaVhlUmDAvIxjxH9DiJPIwj6ddPEn8RkWFHuSrr8BELG+x50NkeslDEQneZYcPmJIGlL5m8KJ91Sd8LN9RbmyOWM5ajPFBlu1hGwvZ13dMN8Wmg1qay+hZO+N2JKAMF0e3ydHLp8snFk7Gw5ySrSyIaQNS2XGny4nqMemsoYmywcPwaZaEImDVFItmzomZs+p+6Ffz90KTb4LWbPG1CXqz4T2g6avyrGUhlCDx+gzvkMYv5Ku7hnoLCKLfGLl/Kunl6mOe2hnhl5D2oCgFcUww3B6o68gl7vNtcS6RkKmstnh63xxjDZIJzmne2PlLsZoTpQpHlIm4yHWirUpDCzHxJFRa+g9h5R1BfAb6OXO3iax0Z4HeFN4I6We1XikswRqZ2fAOCTiB0zDDOflgudAFZs3vPjAJajM5fvNRoZXfofBU3HYxpChRhYEp1EiQowOUZFp5hA/5VmQ7hvqWMHC7fejdbJjPglSa1YCRW2geWBkmj+XEwnXYMLC9SNcezdGOuvUQ+ZEdFwAxh4X1wmSL9CcQ0SkyAAQ2MSPSII28hY/oFOqB/MAjp5Fg2iRswA3q9kfdZlfJyt2nQbRofeuxqUmI2yzEcUGWDOlo2QdEAdrjkEji/3UOfI3PNApLJDeQuGeD9f8K6cPsCRQV7G+pL2WQzJZN8XXDez4eUMEiLoZoz16ecN5NNYt1gZw433CGRJ6ZnNCVzZDeF04iopvymU1w+kD5J9lwwhGx1Zyz2l2rYmzmvdooch/c9EaDQnGcRqA69v3r8glCNm/L998/A+yO0uL3qnaM5Ugqy4SYQpg925BkEmO5X1QH1GMOwkzxVReBgHbvn2i6cXrOqOVuRk6l9Ok/jYVVqtKAJ2BrRpc/BT2WhNz4HgAWhk3QKgqdYxS+reUGOv2CczWYwFcu3kgSzIw15BYQXY7FHTbatWia134cLvTk/gQsN2PPDWifLVQvZ6sgs7eujLh0LBu8yt+2TGfejvpcSgxhoRGnz+P37bm75LoGtjwZFj4TH8qfOxaaX42B6B0Xfw6cHrcX4hwtisCXCks8SUdtCZucIh4FQkFReQZld90bBmTYoSLALx9g9aaXd6SaAx8fr3k3UWEaKpSv63kjNPY94uHTF/ArHTb8b72XfTW73M7DdD3vmOmr1dvDMBdQTAbxtY0uHp0sG98joNTk1uTj9zOe4uhsSYSz8YjqKIPZN1A+jIEpNYL6L9I0tc8Ir/NYL5JVIsjfaLHDVEHxHp9PjyOyR8vXqtQofZOren3lvRRZ0A1ihw9mC6Y6+CuI9ZbI0nqtrsRKyaBp3DOwuiN4bJz5lBj2qiRQgQQ2V5Q+/aSFKn14GHesB1ZwyZC2fN0F/hB2y2WV1WCsdT7+JbZu3OgAIQM3XF7KQ0zYAwvyU5eKakXhpiqatgTFVvZYIzjfR0wjeD2DJ3+B5c6laOQ1iNS1oZJiGxozqXqqGPJ/miL0aiwwa7awd2o6NI5T7BYXjFEisnc4rvyGWMhdkMuK/FzwZB6iA+l3ykb3/3mJJ4z1YZ3h3iNURejnnu5N+PDnqcfw4OPjLJbJG+XAekX84+ddu+2AszjyqBkPTXxL+CaRKMzg1WJr9eibNoOTBicchW2f92f9oLM41qJVp4d70ovlOeSpU7lNKezT/5iRfmLQg86WG/hM9P7x1MMMkHNdiaeXGwTWLnqstykMMAd2P7qkeOxJav34KOENQ2NIV5XrWvY/usyFJ1TfxMLX0+409yyZUUmjaCGnnGTA51wmysKltlL7F250a+LxY6O0cF4izrcNXUIblPAjxLv2+8yUapc/sTM67lqI5kdCz8N0xqF2H37Vndpa1GceGnL5ahwYCxA4+6B5ieE1J8p6m4V5D+1hUNVtbjwtnU5Fabbm+adpm0vZPb+JtdkzAevf7nRXrQRkgyc9wFliG3gJYdK2N4HFt8M2rAcbE0Hxm08LUfoPaYVhxLWbSjqURlAWRsKDuI5ODR53CnFRnIu/6qlyA8LsQ9wspsXa95CVPcts0ILc6q9a5EXN9VhPX43/msaouHr8G6/wmYzDXBAK7jh6QAcCYQU4rpxjMEI4HEkkXtDwX8MDhHVxdp/p6/uTeRZvrCoa+XeHKss5Ou6qthuqejvPQ3vRaYpZC1Zx584hpPmIS2AGR0SKrcL3Br0wjUxBCee7cdJ0guVJYZEz9gT3RbviJgsLYjWOcdDYKzn2NuoATpugUjnK0OYr5oCRZF3cOSOY+ba4LlzP6X7URrix7DJPIe1R89AlYCgewFnL58EbJVaP6kOjiM+Wjd4Q6UvCtmObYz7RfLGUoxzSjcF/UzieWontRXnsscoQBHO70H97NGsYhWfmr/Qx3+fIGMel1j10MIo/HbL5HjpPHzw/o7SDImfWRicftnzg45C0gAlI00nptHmb7rBNNGxLRdek1oiCGNY58qQw6auT8G7RbcGxg1I/RZ0Fz/JXhPQyOVUq5yna8l58PF8Xa1yJWSEw13VPh1dxDyiaWpbxgHHSHh86fi+wDS3k5w0zq7ZPFcbpenCTGQwbDhxsYvU8FqQQ8tFApmHG5K3E510niG/VyQ4e0cn8KUfpOSUgYJoiY5Yh2Ora2p3215fbdrNuAwCdXbgI5DW+3j2BJXxj4dCKL+mUe2Y/GsHJW7wocGNgYmXg/sY8i7J1oHd5jXg3QuqIagYrkjTKpeeVbFK54rC+EizaZS5UKYDxznchqhJ/agUSn/niX6dn67yllPv+tNknU/LVkJy1fu8yM1/aj/URWGHysMsPw53AN5zU+xMty96ZrVP0vUijErf1C+TGsOv4cnVxvG/vSFDIYIbQnQwTom/wAJWXBAiZmHxvOLsJlLTRSDu9EVBMfSItVpiffbXj9gO473HWv9g64aQdBeAjC8XbUcBFW3xPKvoIQzRoiuhWrRqRfbGsfeQJ0tHDrYATMSi0xqMYsOzeHiYaYtZfD6GUs1ogh791fNq2hltck1VRP/ZsGf2LDdEA/nU3sraGnGBiJZ//i2aWnHQppDf/JzV1cUYCFX+Nc+7LiZ9Tc3/CW9KDjr5zylBST7QsjFS4u9vOthrAYWKmtn+w5zXP9klmzlA/CzBwGVlfscXFxu8DK4v4q57zfVvxmzqb/tcVx6BeUfDtIyoaE3MHiR4o0qrCGdTkCnxnYvQdm4mXUp+3B7+fOxq0t9IRqC5Q8GOs41VEB5kjsH9/ZiNFs24OcBkaW2MtpGe5GaNkA6Wmvsm1rHWiZjEjTc+1d5IJtw07oznk3M34cUFAj17YtlQibwCEpVOfvBX7fpNMix+v0ovNQ1W7HlqDrxFZfyS982VsFb6TjdiHsg+aJ+RwJhCHwcOXw0aeolJfmFGG+SBIBiSXaQ7kovixkONhQUy3ShhDw+GZqa/7UdKaVPPJHOh11zKfBil76B9248wQA24d0yvexy26bI+aIzPDGxbg9VqHqeFJfFnMSxW1tDRyIbDPYyqua818o1YHyDSfupqvuVc5jBsszRb+GE4viWF9UNJdezMUGhgq4Q/157930E3a3bATzyEsZ9FDFgQMVYZ9cJRsPLna6PpFBftDS7sEUwS2ZTaD/sYdpnrmNxIIqZp2BZilJSkUAE+utyJV25yag4Ast/Co4v5WSl2USm57oMjP5Dl2HRDd7AVy+0yMz/kMpC4sZpdDJQb0JdCFZgnuO3vrecSTKgZLiQbxR1BAYnfIgos/zyfF/l5V7ZXXfIU2Bi34S8UFyDbY9QpyGNGADXKnPMlregaPxfPq0G+1cVoABsB/kWhH0iDxxW9KZfRm/pT/pB+F6/yaPWTVZ6J+aSPBEtBRNd9RAOdBV+LJh37iUQ1R621B6rK+3DdGkzw2VWBbWBrEXxzxepRWysRJ8W+Gf2hpGE+P6288b2vKEe1jxd8AF6UfP7Ml8o7b9V3KNKxDe61JNI2UUnoXpWv6a2XRwLFEyx6FqaApJnUiKR7vKs5TZpdkZeZRdvaq6h8F5XkIhw94pCZfBvhI2uLt96H+EqW/qp5BxN7zAgSYL0u2CJyTT6XTlfqa/bU/UWI76Tw653nUk703Mull6Ly7a4l8eYwe78OGJw3yiLCNWSqX9hbUuRMKxidd6U3T3gwnriJSwc9yMvFZt03d7DJLc8aw2Ylr8x/cBePrHSJr0QOLERX7j4NpPmKwDNVzqokiPlUUaboWPFafzAcQ53cZ+1BiJ85UqZcGDBYj5i7LPZl/08cPnButMLjFgHFNoat0mVLLZ6EnOblvQ1G7EAPjkqQs8LRS5+SJ1mkb87nmi/Ydyz1qx7v9Q4G6IoM/zafVf7FbDKRUzbYK0P927kunXq930zNTkMtpNoF2nY5YHJEMubp9hyh9eiL2D03noG/isVyaS+SswyhZ7QDfw6ujh3dsKE1kJ4JTOMZt1iLLrab6IFyOsWDQ9US0q+5iZB1ZH9vfwodVWDmRL0GtZhxON1sBkNbjroQHNg8oN1jLa6fGg6OiOJQ6g+aNIpOFJg3IfMNXYjHcR+L1omMfl+G6vdXrYJ8W51n56RC05s0NNxYMiEVCroFFvI2zFQigtLYWGHN/LJ2jQV1m19DQeeMxlLtc0ostk4ENvp+p4BMe98vbTYQtrHrdc6LFyA0x6goaAUGojYEDdUxNuktKSPt/OTE4fwhmchl1umWcQgGCMOYBf9VxMEmEv1NZuNwQ+XUyOV/p2X661DAtSctPj7QisJSkfxzH0G4tJgbCwaN2FiUW04SfsXG2dvw7Xc1YG1vjYZw/7sWQlb+y8TQwDrwMM3N3MyaU3T5yCAczXz5SS0YT7jGScPgTHJNUIGne3m81Ni3yStVfwA31jgyzhE/TuoaTGg/BYUXHUPiNjsSNGK7GZppGYBazft0anPi2y6xJ4PG9CJF4X3/TsfuXUcg05IgPWLj0+QTW08r2ly8PXw00rhSbv8/e+r/84j9oJ1uRrF8L+TugLSNdjoAuWABG0oZZfTzX0nZ55zPw5EzMeiVsc4VWd6WdjRDv1GYVOWAkIqHMhTdsbvJFH3nKHW0DeqgcjOSYqf/t3CyrhFw7RFutBB9VgRJ+XPjiH3uUzLuJCqd1qumIi3oAAPsemat0I8Ms348uvv/Ii5IJUhGAaWZY9Ah5mFqBn4EHiEwfr24QKkrhnWXz+ciLohjMRTW+ERURmNoNPDbFaq296wrb8MYnccCGQQp2mT2+QDBcNSfNLnVSIkEwAo2rPbxBlFAQHoCWW1mBNvfw2V/aMeoGIFWzB5nF91coSfVCTxyZoqzJeOEuan5YI+mXulZFCj2GfnyyFdX/zB9NYdeyaeM1MNgfLl/wwoURM8iDRManM4+tXyeyYvDptY7V+6kxQ8O25mN82w+ef49+mH/yL4g8D78aKmm1U5EwZ8jzP9+k5x8arzHwZofzUbHmG57giUK0OKWWXVcmgdBNKFLCLdtEkxpwMTJxLWJBlgDjQtnOwkdOX+oMyVgwdNEeiZJmqd8Xi2ua89X+aSConDhXIqlBu3RlAsXLY1cib+DRVot/BDL3U7COjst5R7OCJZhCc4+eRQfk5SuYgxBbSxdhG9tNLASDOdnGyL7zDODaA9OygdQGd8voG3qcYocP61rtjbGgmhkzC5FyDLwkD9CLxJCm2IF7HAKfKGhkg7WvhJTp3JQfT9FfYA0xDptvlmbbY7QCpHKXOcXDkEwG5EnzbKUxvHuU/gYXYHw5KGErn2hvy+pVH9OIF1SYwBbOm6pe6oF7B5RNrS8HZyj5t4HhUi0Jgw1i9BitjoD8VkIZw2uHZ06xL7A1L/0Rq6DcgX+xb8RCeYnDIlbJLxGTn/BM5tr5pRAmFsuqHSuEsPPSlCvYrj+H39mggB330D04KPWFn3cS/rHWV0Ckt2xcrox39qY7L1h4GNxztnnC8eFWWRvjrXoZuBZQsO3IdUcnnrJofwrm64W0uIObg7cEes5PvvHT+In1my+8ElhxQh+cMnvthmQb5FkNNFuBjgXfm4oqWSeGxmhsGz2mYlDG96fsIeLrLeC2GZ2sLtA2kbgz6AbzYDsTQe0gHmr49iL1j+xUuqpLr9zVHfRv4EuUCFZFk5TdjZ1fQAODI/tHVzyjcSdRiyF9jeucMAXh8gk6KUi1lBJXHZNlF0LNMWeQ3iqqWv0UJ+72z3rtautnKA5VKW/KFDozIkGjUff+9a2SLORikDy9FGPxGZ79Otm1txeRKkKsG1jhu6orB8oIMwJ7rCAa/xxAf01YCv4NyTK4FCnmww8Qn8PtY+ra+yUmCgfUzaDT59uAm8e19/i6CnC8is47dIVe8GoTPhHPlX6UYtRWlkIxf46uBc/ZJaCcBENJfYkLZzg5uhAU2M3x6n88nG1RTB0CWapNl4Jiof8NYhmUf4jWPufp3FjP3l4f5DFJGKNvDG44VS0K8Jn7X1GhXG80LivpiH9qJ6Knv2FvEGGUaev4OdqLAi05LPBYYOjTlfmNaNkqYlBGd3kI9GzsiAODOJIPlB0VXhWQYZ1UTndedNF1rgk8KhL3Aye3gGXfMYZugwMkjc4IC0XG8u2p116d35d40y5O2mhT/ghKCnyYIGD6BfqqwxdEuB03GS+SvZWsmer6Vk7KxKNI0mJtvd75S3GR3QZim+n/frMx709qpymWD5w92cZhTTA8jHvHf1DBOjO+hGydn0vTvwwsdyIr2LOBrmePDKGE/CLIZJyNulGT7E5mjc9Ll0Q2XLkrmbonYdvnpaxjWvEmw2z/n1JCAQRC7429h6no31M7WR7BCQ4td4gZ4a/ovCjH9A0O8Gb0hbWB9tbpftUVDSaL9hbzlup2hTNdkkTr66VP2OYGrHwO8v8rr9ajOzRdxwR91s36Jmh3eGNdP17e7cqOzbf4YjbCe/wxIC0ff8iEW6bsuglmqA07fEkP+tXRcG8rSxslIAZmWz14NzCK3urLWLkeW3lEu/Qmm8MamTx6Nw0q+zjI1UbcNXmZUguvjF1zvHiVpBFTirlP+Gy0+mW/8BYUNOM3GADcM74KkLfQhNBT7YVRCZEXDDG/YbzB5VA81TLTmTjPcN7wT2cLlLQJif6k49Mk1tM50bTV5iJzhCJVXGW352xhGG+2cZ5iikY1QPIEokGSXym+WdR/UqrLU38EQjOvxUG1x94Fk0aIJoSkTAS7hfoYXUdjaXR8toFP3fH0moz9J9v+EiO5vJ2HqopNPuzL79a/uyPL/Ib4fImc9boygJb1VnAjjvSJfr7U9Yd0GvpoyhxHsaE1lPHBCrIoZ7d8vXVR+o6LT0qEIKVKoFUMJK8jkNvyVTbXf5+sx6ZwuP06cpMIDrs74LbMhEEa46QEhbX2+gdLQ+ZINvaXBFVmqv7mR8k3fGugFVnmc8Jzw43PNkjH1hNatI2lPyNJ1fCjrnUwkM1efZNWyttR/xDhkIdnK6Dtq8xRYYEVWUmW7/FFewVEBddRjyVXOEBQu0GMVm7FYVMjihKGLgRv7ZAA9RvypwNB8mzmOwPqtA7QN8pONEIXMK4FZtD6CL+pHy9HO6FKy/BBFac6WzxbrBfNEF1Knv4SSU4vw5R5DRfVUIESJWksI63+JufAKQJ8XGGyzfPTRCksYIaEGSmiHWGYALhodW0ZHoR/nF9R+2l/trE+8acTdf+P/XwYj6AV3b18+Rr3LdQzSls69A3YREjWw0kWjTx7pn6MomaN36zrjvKypfRyBMI44cv5+OrJu1amusBYc4p0cU6A6OrJQFb/Xb9vdNO6O6zqwItARmEDXkXAtwaiEmL/PeyxSIxhfonvMFEbaeNCIprVd0fPdWs7sAFAYS77ITf9A8npsB5ViYoNQdQJHjcEM5StULqAnGNOqswT1csVnAiH6YKI/k8hqhItlhSq2l6uWc+0alCkoEj/YQARvA1e6mIifzZ6sCdkduuTk31wtXIQOh8OswsmSnxGEBDp0D/+GgFkKbOMQyDtreFaeKWH5a3GNKMYEoV9fNkEaNOBCwwo414xG1qyae0nSgaO4yejYm3Hkgcy2uCyuytfk7r9gV/bBjh+NyAhD35/fUuh5c0PpJ6dHn3wjXRh7ElWCMqFITCo/f5AAAAA';
 ICON3D.agent = AGENT_ICON; ICON3D_KEY.agent = 'agent';
 
@@ -25011,7 +25497,7 @@ function entBranchRows(period){
   var from = entPeriodFrom(period), map = {};
   function row(id){ var k = id || ''; return map[k] || (map[k] = { id:k, name:entBranchName(id || null), sales:0, count:0, profit:0, stockCost:0, items:0, low:0 }); }
   (State.branches || []).forEach(function(b){ row(b.id); });
-  (State.sales || []).forEach(function(s){ if(String(s.createdAt || '').slice(0, 10) < from) return; var r = row(s.branchId); r.sales += Number(s.total) || 0; r.profit += Number(s.profit) || 0; if(!s.refundOf && (Number(s.total) || 0) > 0) r.count++; });
+  (State.sales || []).forEach(function(s){ if(acctDK(s.createdAt) < from) return; var r = row(s.branchId); r.sales += Number(s.total) || 0; r.profit += dpSaleProfit(s); if(!s.refundOf && (Number(s.total) || 0) > 0) r.count++; });
   (State.products || []).forEach(function(p){ var r = row(p.branchId), q = Number(p.stockQty) || 0; r.stockCost += q * (Number(p.costPrice) || 0); r.items += 1; if(p.lowStock != null && q <= Number(p.lowStock)) r.low++; });
   return Object.keys(map).map(function(k){ return map[k]; }).filter(function(r){ return r.id || r.sales || r.items; }).sort(function(a, b){ return b.sales - a.sales; });
 }
@@ -25022,10 +25508,10 @@ function openBranchDashSheet(period){
   var best = rows.length ? Math.max.apply(null, rows.map(function(r){ return r.sales; })) : 0;
   var html = '<div class="sheet-head"><h2>' + tr('Branch dashboard') + '</h2></div>' +
     '<div class="actions" style="margin-bottom:8px;">' + [['today', 'Today'], ['month', 'This month'], ['year', 'This year']].map(function(p){ return '<button class="btn ' + (p[0] === period ? 'btn-primary' : 'btn-ghost') + '" type="button" data-bp="' + p[0] + '">' + tr(p[1]) + '</button>'; }).join('') + '</div>' +
-    '<div class="stats"><div class="stat"><div class="lbl">' + tr('Sales') + '</div><div class="v num">' + fmtMoney(tot.sales) + '</div></div><div class="stat"><div class="lbl">' + tr('Profit') + '</div><div class="v num">' + fmtMoney(tot.profit) + '</div></div><div class="stat"><div class="lbl">' + tr('Sales made') + '</div><div class="v num">' + tot.count + '</div></div><div class="stat"><div class="lbl">' + tr('Stock at cost') + '</div><div class="v num">' + fmtMoney(tot.stock) + '</div></div></div>' +
+    '<div class="stats"><div class="stat"><div class="lbl">' + tr('Sales') + '</div><div class="v num">' + fmtMoney(tot.sales) + '</div></div><div class="stat"><div class="lbl">' + tr('Profit on sales') + '</div><div class="v num">' + fmtMoney(tot.profit) + '</div></div><div class="stat"><div class="lbl">' + tr('Sales made') + '</div><div class="v num">' + tot.count + '</div></div><div class="stat"><div class="lbl">' + tr('Stock at cost') + '</div><div class="v num">' + fmtMoney(tot.stock) + '</div></div></div>' +
     (rows.length ? '<div class="rowlist">' + rows.map(function(r){ var w = best > 0 ? Math.max(2, Math.round(Math.max(0, r.sales) * 100 / best)) : 0;
       return '<div class="row" data-bbranch="' + esc(r.id) + '"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + r.count + ' ' + tr('sales') + ' · ' + tr('profit') + ' ' + fmtMoney(r.profit) + ' · ' + tr('stock') + ' ' + fmtMoney(r.stockCost) + (r.low ? ' · ' + r.low + ' ' + tr('low') : '') + '</div><div style="height:6px;border-radius:3px;background:rgba(8,36,120,.15);margin-top:6px;"><div style="height:6px;border-radius:3px;background:#0B267A;width:' + w + '%;"></div></div></div><div class="trail num">' + fmtMoney(r.sales) + '</div></div>'; }).join('') + '</div>' : '<div class="empty-note">' + tr('No branches yet. Add branches from the menu.') + '</div>') +
-    '<div class="note" style="margin:8px 0;">' + tr('Stock with no branch is shown as Whole shop. Refunds are taken off the sales.') + '</div>' +
+    '<div class="note" style="margin:8px 0;">' + tr('Stock with no branch is shown as Whole shop. Refunds are taken off the sales.') + ' ' + tr('Profit on sales leaves VAT out and is before running costs.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost" id="bdCsv" type="button">' + tr('Download CSV') + '</button><button class="btn btn-ghost" id="bdClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#bdClose').addEventListener('click', closeModal);
@@ -25280,7 +25766,8 @@ function vertSaleMeta(){
   if(!a && !b && !t.length && !ch && !acts.length) return null;
   var extra = {}, tabIds = [];
   if(a){ extra.appointmentId = a.apptId; extra.stylistId = a.stylistId || ''; extra.stylistName = a.stylistName || ''; }
-  if(b){ extra.bookingId = b.bookingId; extra.roomId = b.roomId || ''; }
+  var bks = []; c.forEach(function(i){ if(i.bookingId && bks.indexOf(i.bookingId) < 0) bks.push(i.bookingId); });
+  if(b){ extra.bookingId = b.bookingId; extra.roomId = b.roomId || ''; if(bks.length > 1) extra.bookingIds = bks; }
   t.forEach(function(i){ if(tabIds.indexOf(i.tabId) < 0) tabIds.push(i.tabId); });
   if(tabIds.length) extra.tabIds = tabIds;
   if(acts.length) extra.activityIds = acts.map(function(i){ return i.activityId; });
@@ -25288,7 +25775,12 @@ function vertSaleMeta(){
   return { extra:extra, after:function(sale){
     var at = new Date().toISOString();
     if(a) vPatch('appointments', a.apptId, { status:'done', doneAt:at, saleTotal:sale.total });
-    if(b) vPatch('hosBookings', b.bookingId, { status:'out', checkedOutAt:at, paidTotal:sale.total });
+    bks.forEach(function(id){
+      var bk = lgBk(id); if(!bk) return;
+      var paid = vSum(c.filter(function(i){ return i.bookingId === id || (i.tabId && vList('hosTabs').some(function(x){ return x.id === i.tabId && x.bookingId === id; })); }), function(i){ return mMul(i.unitPrice, i.qty) / 100; });
+      vPatch('hosBookings', id, { status:'out', checkedOutAt:at, checkedOutBy:State.session ? State.session.name : '', paidTotal:mRound2(paid), receiptNo:sale.receiptNo || '' }); vPatch('hosRooms', bk.roomId, { status:'dirty' });
+      vList('hosActivities').forEach(function(x){ if(x.bookingId === id && x.status === 'booked') vPatch('hosActivities', x.id, { status:'done', doneAt:at }); });
+    });
     acts.forEach(function(i){ vPatch('hosActivities', i.activityId, { status:'done', doneAt:at }); });
     tabIds.forEach(function(id){ vPatch('hosTabs', id, { status:'closed', closedAt:at }); });
     if(ch) entPatch('channelLogs', ch.channelLogId, { status:'recorded', recordedAt:at, receiptNo:sale.receiptNo || '' });
@@ -25316,7 +25808,7 @@ function vertTiles(kind, tiles){ var h = VERT_HIDE[bizType()]; if(!h || !h[kind]
    every business needs (messages, reports, expenses, team, accounts, settings). Retail keeps the full RoyalStay app and none of the pages below. */
 var VERT_KEEP = {
   beauty:      ['inbox', 'tab-dashboard', 'tab-stock', 'tab-reports', 'tab-expenses', 'tab-team', 'vat', 'accountant', 'pay', 'v-type', 'settings', 'hub-money', 'hub-team', 'hub-pesa'],
-  hospitality: ['inbox', 'tab-dashboard', 'tab-stock', 'tab-invoices', 'tab-reports', 'tab-expenses', 'tab-team', 'vat', 'accountant', 'pay', 'v-type', 'settings', 'hub-money', 'hub-team', 'hub-pesa', 'hub-tools', 'insights', 'bizhub', 'smart', 'agent', 'logout']
+  hospitality: ['inbox', 'tab-dashboard', 'my-account', 'tab-stock', 'tab-invoices', 'tab-reports', 'tab-expenses', 'tab-team', 'vat', 'accountant', 'pay', 'v-type', 'settings', 'hub-money', 'hub-team', 'hub-pesa', 'hub-tools', 'insights', 'bizhub', 'smart', 'agent', 'logout']
 };
 function vStrictRows(html){
   var t = bizType(), keep = VERT_KEEP[t].concat(['tab-me', 'tab-records']); if(!isManagerOrOwner()) keep.push('tab-till');
@@ -25602,6 +26094,10 @@ var VS_STARTER = [
   ['Wash and blow dry', 120, 45, 'Hair'], ['Box braids', 450, 240, 'Hair'], ['Cornrows', 200, 90, 'Hair'], ['Weave install', 600, 180, 'Hair'], ['Relaxer', 250, 90, 'Hair'], ['Hair colour', 350, 120, 'Hair'], ['Deep conditioning treatment', 150, 45, 'Hair'],
   ['Gel nails', 250, 60, 'Nails'], ['Manicure', 120, 45, 'Nails'], ['Pedicure', 180, 60, 'Nails'], ['Makeup', 300, 60, 'Beauty'], ['Eyebrow shaping', 60, 20, 'Beauty']
 ];
+var VS_SPA = [
+  ['Full body massage', 650, 60, 'Massage'], ['Back, neck and shoulder massage', 400, 30, 'Massage'], ['Hot stone massage', 800, 75, 'Massage'], ['Couples massage', 1250, 60, 'Massage'], ['Foot massage', 300, 30, 'Massage'],
+  ['Body scrub', 500, 45, 'Body'], ['Body wrap', 600, 60, 'Body'], ['Express facial', 350, 30, 'Face'], ['Full facial', 600, 60, 'Face'], ['Manicure', 250, 45, 'Nails'], ['Pedicure', 300, 60, 'Nails']
+];
 function openServicesSheet(){
   var list = vServices().sort(function(a, b){ return String(a.category || '').localeCompare(String(b.category || '')) || String(a.name).localeCompare(String(b.name)); });
   var html = '<div class="sheet-head"><h2>' + tr('Services and prices') + '</h2></div>' +
@@ -25612,16 +26108,16 @@ function openServicesSheet(){
   ov.querySelector('#svClose').addEventListener('click', closeModal);
   ov.querySelector('#svAdd').addEventListener('click', function(){ openServiceForm(null); });
   var st = ov.querySelector('#svStarter'); if(st) st.addEventListener('click', function(){
-    VS_STARTER.forEach(function(s){ refs.products.doc().set({ name:s[0], category:s[3], unit:'', costPrice:0, sellPrice:s[1], stockQty:null, lowStock:null, barcode:'', expiryDate:'', supplierId:'', isService:true, durationMin:s[2], createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() }); });
-    logAudit('create', 'product', null, 'Added starter salon services'); syncNowSafe(); closeModal(); setTimeout(openServicesSheet, 400);
+    (bizType() === 'hospitality' ? VS_SPA : VS_STARTER).forEach(function(s){ refs.products.doc().set({ name:s[0], category:s[3], unit:'', costPrice:0, sellPrice:s[1], stockQty:null, lowStock:null, barcode:'', expiryDate:'', supplierId:'', isService:true, durationMin:s[2], createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() }); });
+    logAudit('create', 'product', null, 'Added starter services'); syncNowSafe(); closeModal(); setTimeout(openServicesSheet, 400);
   });
   ov.querySelectorAll('[data-sv]').forEach(function(b){ b.addEventListener('click', function(){ openServiceForm(vServices().find(function(p){ return p.id === b.getAttribute('data-sv'); })); }); });
 }
 function openServiceForm(p){
   var html = '<div class="sheet-head"><h2>' + tr(p ? 'Edit service' : 'Add a service') + '</h2></div>' +
-    vField('Service name', '<input id="svName" value="' + esc(p ? p.name : '') + '" placeholder="e.g. Fade">') +
+    vField('Service name', '<input id="svName" value="' + esc(p ? p.name : '') + '" placeholder="' + (bizType() === 'hospitality' ? 'e.g. Full body massage' : 'e.g. Fade') + '">') +
     '<div class="field-row">' + vField('Price (N$)', '<input id="svPrice" type="number" inputmode="decimal" step="0.01" value="' + (p ? p.sellPrice : '') + '">') + vField('Minutes it takes', '<input id="svMin" type="number" inputmode="numeric" value="' + (p ? p.durationMin || 30 : 30) + '">') + '</div>' +
-    vField('Group', '<select id="svCat">' + vOpts(['Barber', 'Hair', 'Nails', 'Beauty', 'Treatment', 'Other'].map(function(x){ return [x, x]; }), p ? p.category : 'Barber') + '</select>') +
+    vField('Group', '<select id="svCat">' + vOpts((bizType() === 'hospitality' ? ['Massage', 'Body', 'Face', 'Nails', 'Treatment', 'Other'] : ['Barber', 'Hair', 'Nails', 'Beauty', 'Treatment', 'Other']).map(function(x){ return [x, x]; }), p ? p.category : bizType() === 'hospitality' ? 'Massage' : 'Barber') + '</select>') +
     '<div id="svErr"></div><div class="actions"><button class="btn btn-primary btn-block" id="svSave" type="button">' + tr('Save') + '</button>' + (p ? '<button class="btn btn-danger" id="svOff" type="button">' + tr('Hide this service') + '</button>' : '') + '<button class="btn btn-ghost" id="svBack" type="button">' + tr('Back') + '</button></div>';
   var ov = openSheet(html, { center:true });
   ov.querySelector('#svBack').addEventListener('click', function(){ closeModal(); openServicesSheet(); });
@@ -25835,24 +26331,24 @@ function vDeptCards(t){
 (function(){ try{ document.addEventListener('click', function(e){ var b = e.target && e.target.closest ? e.target.closest('[data-dept]') : null; if(b) vertDrawerAction(b.getAttribute('data-dept')); }); }catch(e){} })();
 function vHospDash(){
   var t = todayKey(), rooms = vRooms(), inhouse = vList('hosBookings').filter(function(b){ return b.status === 'in'; }),
-      arrivals = vList('hosBookings').filter(function(b){ return b.status === 'reserved' && b.checkIn === t; }), departs = inhouse.filter(function(b){ return b.checkOut <= t; }),
+      arrivals = vList('hosBookings').filter(function(b){ return b.status === 'reserved' && !b.hold && b.checkIn === t; }), departs = inhouse.filter(function(b){ return b.checkOut <= t; }),
       sales = vSalesToday(), total = vSum(sales, function(s){ return s.total; }), occ = rooms.length ? Math.round(inhouse.length * 100 / rooms.length) : 0, tabs = vList('hosTabs').filter(function(x){ return x.status === 'open'; });
   var h = vHero('Today’s takings', fmtMoney(total), occ + '% ' + tr('occupied') + ', ' + inhouse.length + ' ' + tr('of') + ' ' + rooms.length + ' ' + tr(rooms.length === 1 ? 'room' : 'rooms'));
-  h += '<div class="qa-row vhd-main">' + vTile('newstay', 'plus', 'New booking') + '</div>';
-  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vGlance('clock', 'Arriving today', arrivals.length) + vGlance('receipt', 'Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '') + vGlance('box', 'In house', inhouse.length + ' ' + tr(inhouse.length === 1 ? 'room' : 'rooms')) + vGlance('invoice', 'Open tabs', tabs.length) + vGlance('clipboard', 'Rooms ready', rooms.filter(function(r){ return (r.status || 'clean') === 'clean' && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length) + vGlance('people', 'Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length) + '</div>';
+  h += '<div class="qa-row vhd-main">' + vTile('newstay', 'plus', 'New booking') + '</div>' + lgAlerts();
+  h += '<div class="section-title">' + tr('Today at a glance') + '</div><div class="stats">' + vGlance('clock', 'Arriving today', arrivals.length) + vGlance('receipt', 'Leaving today', departs.length, departs.length ? 'var(--warn,#d98e2b)' : '') + vGlance('box', 'In house', inhouse.length + ' ' + tr(inhouse.length === 1 ? 'room' : 'rooms')) + vGlance('invoice', 'Open tabs', tabs.length) + vGlance('clipboard', 'Rooms ready', rooms.filter(function(r){ return lgReady(r) && !inhouse.some(function(b){ return b.roomId === r.id; }); }).length) + vGlance('people', 'Guests this month', vList('hosBookings').filter(function(b){ return String(b.checkIn).slice(0, 7) === t.slice(0, 7) && b.status !== 'cancelled'; }).length) + '</div>';
   h += '<div class="section-title">' + tr('Arrivals and departures') + '</div>';
   var ad = arrivals.map(function(b){ return [b, 'Arriving']; }).concat(departs.map(function(b){ return [b, 'Leaving']; }));
   h += ad.length ? '<div class="rowlist">' + ad.slice(0, 6).map(function(p){ var b = p[0]; return '<button class="row" type="button" data-vq="stay" data-id="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + nightsTxt(vNights(b.checkIn, b.checkOut)) + '</div></div><div class="trail"><span class="rolebadge">' + tr(p[1]) + '</span></div></button>'; }).join('') + '</div>' : '<div class="banner" style="display:block;">' + tr(rooms.length ? 'No arrivals or departures today.' : 'Add your rooms first, then take bookings.') + '</div>';
   h += vDeptCards(t);
   var m = t.slice(0, 7), roomRev = 0;
   (State.sales || []).forEach(function(s){ if(String(s.createdAt).slice(0, 7) === m) (s.items || []).forEach(function(i){ if(String(i.productId).indexOf('room:') === 0) roomRev += Number(i.lineTotal) || 0; }); });
-  h += '<div class="banner" style="display:block;margin-top:10px;">' + tr('Room fees this month') + ': <b>' + fmtMoney(roomRev) + '</b>. ' + tr('Estimated Namibia Tourism Board levy at 2 percent') + ': <b>' + fmtMoney(roomRev * 0.02) + '</b>. ' + tr('This is an estimate, to be confirmed with the Namibia Tourism Board.') + '</div>';
+  h += '<div class="banner" style="display:block;margin-top:10px;">' + tr('Room fees this month') + ': <b>' + fmtMoney(roomRev) + '</b>. ' + tr('Estimated Namibia Tourism Board levy') + ' (' + lgCfg().levyPct + '%): <b>' + fmtMoney(roomRev * lgCfg().levyPct / 100) + '</b>. ' + tr('This is an estimate, to be confirmed with the Namibia Tourism Board.') + '</div>';
   return '<div class="vhd">' + h + '</div>';
 }
 
 /* ---- rooms ---- */
 var VH_TYPES = ['Single', 'Double', 'Twin', 'Family', 'Suite', 'Chalet', 'Campsite', 'Dormitory bed'];
-var VH_STATUS = { clean:'Clean and ready', dirty:'Needs cleaning', maintenance:'Out of order' };
+var VH_STATUS = { clean:'Clean and ready', inspected:'Inspected', dirty:'Needs cleaning', maintenance:'Out of order' };
 // optional room details a guest asks about: the beds, what kind of unit it is, and who may stay
 var VH_BEDS = ['Single beds', 'Single or three quarter beds', 'Double bed', 'Queen size bed', 'King size bed', 'Bunk beds'];
 var VH_UNITS = ['Room', 'Apartment', 'Free standing unit', 'Chalet', 'Tent'];
@@ -25880,7 +26376,7 @@ function openRoomsSheet(){
     logAudit('create', 'room', null, 'Added ' + add.length + ' sample rooms');
     syncNowSafe(); toast(add.length + ' ' + tr('sample rooms added. Set each rate before you take bookings.')); closeModal(); openRoomsSheet();
   });
-  ov.querySelectorAll('[data-rs]').forEach(function(s){ s.addEventListener('change', function(){ vPatch('hosRooms', s.getAttribute('data-rs'), { status:s.value }); toast(tr('Room updated')); }); });
+  ov.querySelectorAll('[data-rs]').forEach(function(s){ s.addEventListener('change', function(){ if(s.value === 'inspected' && isRestricted()){ toast(tr('A manager marks a room as inspected.')); closeModal(); openRoomsSheet(); return; } vPatch('hosRooms', s.getAttribute('data-rs'), { status:s.value }); toast(tr('Room updated')); }); });
   ov.querySelectorAll('[data-re]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openRoomForm(rooms.find(function(r){ return r.id === b.getAttribute('data-re'); })); }); });
 }
 // a lodge with many rooms of one kind adds them in one go: a name start, the first number, how many, the type, the sleeps and the rate
@@ -25914,7 +26410,7 @@ function openRoomsBatchForm(){
 function openRoomForm(r){
   var html = '<div class="sheet-head"><h2>' + tr(r ? 'Edit room' : 'Add a room') + '</h2></div>' + vField('Room name or number', '<input id="rfName" value="' + esc(r ? r.name : '') + '" placeholder="e.g. Room 1 or Chalet Oryx">') +
     '<div class="field-row">' + vField('Type', '<select id="rfType">' + vOpts(VH_TYPES.map(function(x){ return [x, x]; }), r ? r.type : 'Double') + '</select>') + vField('Sleeps', '<input id="rfCap" type="number" inputmode="numeric" value="' + (r ? r.capacity || 2 : 2) + '">') + '</div>' +
-    vField('Rate per night (N$)', '<input id="rfRate" type="number" inputmode="decimal" step="0.01" value="' + (r ? r.rate || '' : '') + '">') +
+    '<div class="field-row">' + vField('Rate per night (N$)', '<input id="rfRate" type="number" inputmode="decimal" step="0.01" value="' + (r ? r.rate || '' : '') + '">') + vField('The rate is', '<select id="rfBasis">' + vOpts([['', tr('for the room')], ['person', tr('for each person')]], r ? r.rateBasis || '' : '') + '</select>') + '</div>' +
     '<div class="field-row">' + vField('Beds', '<select id="rfBeds">' + vOpts(VH_BEDS.map(function(x){ return [x, tr(x)]; }), r ? r.beds || '' : '', 'Not set') + '</select>') + vField('Kind of unit', '<select id="rfUnit">' + vOpts(VH_UNITS.map(function(x){ return [x, tr(x)]; }), r ? r.unit || '' : '', 'Not set') + '</select>') + '</div>' +
     vField('Who can stay', '<input id="rfWho" maxlength="80" value="' + esc(r ? r.who || '' : '') + '" placeholder="' + esc(tr('e.g. 2 adults and 2 children. All ages welcome')) + '">') +
     '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="rfSelf" type="checkbox"' + (r && r.selfCatering ? ' checked' : '') + '> ' + tr('Self catering') + '</label>' +
@@ -25924,83 +26420,14 @@ function openRoomForm(r){
   ov.querySelector('#rfSave').addEventListener('click', function(){
     var name = ov.querySelector('#rfName').value.trim(), rate = parseFloat(ov.querySelector('#rfRate').value);
     if(!name || !isFinite(rate) || rate < 0){ ov.querySelector('#rfErr').innerHTML = '<div class="banner">' + esc(tr('Enter the room name and its rate.')) + '</div>'; return; }
-    vSave('hosRooms', r ? r.id : uid('rm'), Object.assign(r && r.sample ? { sample:true } : {}, { name:name, type:ov.querySelector('#rfType').value, capacity:parseInt(ov.querySelector('#rfCap').value, 10) || 2, rate:rate, beds:ov.querySelector('#rfBeds').value, unit:ov.querySelector('#rfUnit').value, who:ov.querySelector('#rfWho').value.trim(), selfCatering:ov.querySelector('#rfSelf').checked, status:r ? r.status : 'clean', active:true, createdAt:r ? r.createdAt : new Date().toISOString() }));
+    vSave('hosRooms', r ? r.id : uid('rm'), Object.assign(r ? (function(o){ o = Object.assign({}, o); delete o.id; return o; })(r) : {}, { rateBasis:ov.querySelector('#rfBasis').value, name:name, type:ov.querySelector('#rfType').value, capacity:parseInt(ov.querySelector('#rfCap').value, 10) || 2, rate:rate, beds:ov.querySelector('#rfBeds').value, unit:ov.querySelector('#rfUnit').value, who:ov.querySelector('#rfWho').value.trim(), selfCatering:ov.querySelector('#rfSelf').checked, status:r ? r.status : 'clean', active:true, createdAt:r ? r.createdAt : new Date().toISOString() }));
     syncNowSafe(); closeModal(); openRoomsSheet();
   });
   var off = ov.querySelector('#rfOff'); if(off) off.addEventListener('click', function(){ vPatch('hosRooms', r.id, { active:false }); closeModal(); openRoomsSheet(); });
 }
 
-/* ---- room bookings: list, 14 day board, new booking, check in, check out ---- */
-function openBookingsSheet(){
-  var t = todayKey(), rooms = vRooms(), days = []; for(var i = 0; i < 14; i++) days.push(vAddDays(t, i));
-  var open = vList('hosBookings').filter(function(b){ return b.status === 'reserved' || b.status === 'in'; }).sort(function(a, b){ return String(a.checkIn).localeCompare(String(b.checkIn)); });
-  var board = rooms.length ? '<div style="overflow-x:auto;margin:6px 0 10px;"><table style="border-collapse:collapse;font-size:11px;min-width:100%;color:#EAEFFB;"><tr><th style="text-align:left;padding:3px 6px;">' + tr('Room') + '</th>' + days.map(function(d){ return '<th style="padding:3px 4px;">' + d.slice(8) + '</th>'; }).join('') + '</tr>' +
-    rooms.map(function(r){ return '<tr><td style="padding:3px 6px;white-space:nowrap;">' + esc(r.name) + '</td>' + days.map(function(d){ var b = vStaysOn(d).find(function(x){ return x.roomId === r.id; }); return '<td style="padding:0;"><div style="height:22px;min-width:18px;margin:1px;border-radius:5px;background:' + (b ? (b.status === 'in' ? '#2B57D4' : '#F2C25A') : 'rgba(255,255,255,.08)') + ';" title="' + esc(b ? b.guestName : '') + '"></div></td>'; }).join('') + '</tr>'; }).join('') + '</table><div class="sub" style="margin-top:4px;"><span style="color:#2B57D4;">&#9632;</span> ' + tr('In house') + ' <span style="color:#F2C25A;">&#9632;</span> ' + tr('Reserved') + '</div></div>' : '';
-  var html = '<div class="sheet-head"><h2>' + tr('Room bookings') + '</h2></div>' + board +
-    (open.length ? '<div class="rowlist">' + open.map(function(b){ return '<button class="row" type="button" data-st="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + '</div><div class="sub">' + esc(b.roomName || '') + ' · ' + esc(vDayLabel(b.checkIn)) + ' to ' + esc(vDayLabel(b.checkOut)) + ' · ' + nightsTxt(vNights(b.checkIn, b.checkOut)) + '</div></div><div class="trail"><span class="rolebadge">' + tr(b.status === 'in' ? 'In house' : 'Reserved') + '</span></div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No current or upcoming bookings') + '</div></div>') +
-    '<div class="actions"><button class="btn btn-primary" id="bkNew" type="button">' + tr('New booking') + '</button><button class="btn btn-ghost" id="bkClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html);
-  ov.querySelector('#bkClose').addEventListener('click', closeModal);
-  ov.querySelector('#bkNew').addEventListener('click', function(){ closeModal(); openStayForm(null); });
-  ov.querySelectorAll('[data-st]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openStayView(vList('hosBookings').find(function(x){ return x.id === b.getAttribute('data-st'); })); }); });
-}
+/* ---- room bookings, housekeeping, activities and guests are in tools/lodge.js ---- */
 var VH_SOURCES = ['Walk in', 'Phone', 'WhatsApp', 'Booking.com', 'Airbnb', 'Travel agent', 'Other'];
-function openStayForm(b){
-  var rooms = vRooms(), t = todayKey();
-  if(!rooms.length){ toast(tr('Add your rooms first.')); openRoomsSheet(); return; }
-  var html = '<div class="sheet-head"><h2>' + tr(b ? 'Edit booking' : 'New room booking') + '</h2></div>' + vField('Guest name', '<input id="sfGuest" list="sfGuests" value="' + esc(b ? b.guestName : '') + '"><datalist id="sfGuests">' + vClientsList().map(function(c){ return '<option value="' + esc(c.name) + '">'; }).join('') + '</datalist>') +
-    '<div class="field-row">' + vField('Phone or WhatsApp', '<input id="sfPhone" inputmode="tel" value="' + esc(b ? b.phone || '' : '') + '">') + vField('Email (optional)', '<input id="sfMail" type="email" value="' + esc(b ? b.email || '' : '') + '">') + '</div>' +
-    '<div class="field-row">' + vField('Check in', '<input id="sfIn" type="date" value="' + (b ? b.checkIn : t) + '">') + vField('Check out', '<input id="sfOut" type="date" value="' + (b ? b.checkOut : vAddDays(t, 1)) + '">') + '</div>' +
-    '<div class="field-row">' + vField('Room', '<select id="sfRoom">' + vOpts(rooms.map(function(r){ return [r.id, r.name + ' (' + fmtMoney(r.rate || 0) + ')']; }), b ? b.roomId : '') + '</select>') + vField('Guests', '<input id="sfAd" type="number" inputmode="numeric" value="' + (b ? b.adults || 2 : 2) + '">') + '</div>' +
-    '<div class="field-row">' + vField('Rate per night (N$)', '<input id="sfRate" type="number" inputmode="decimal" step="0.01" value="' + (b ? b.rate : '') + '">') + vField('Deposit received (N$)', '<input id="sfDep" type="number" inputmode="decimal" step="0.01" value="' + (b ? b.deposit || '' : '') + '">') + '</div>' +
-    vField('Where did the booking come from?', '<select id="sfSrc">' + vOpts(VH_SOURCES.map(function(x){ return [x, x]; }), b ? b.source : 'Walk in') + '</select>') + vField('Notes (arrival time, meals, requests)', '<textarea id="sfNotes" rows="2">' + esc(b ? b.notes || '' : '') + '</textarea>') +
-    '<div id="sfErr"></div><div class="actions"><button class="btn btn-primary btn-block" id="sfSave" type="button">' + tr('Save booking') + '</button><button class="btn btn-ghost" id="sfBack" type="button">' + tr('Back') + '</button></div>';
-  var ov = openSheet(html, { center:true }), rateEl = ov.querySelector('#sfRate'), roomEl = ov.querySelector('#sfRoom');
-  function pickRate(){ var r = rooms.find(function(x){ return x.id === roomEl.value; }); if(r && (!rateEl.value || rateEl.dataset.auto === '1')){ rateEl.value = r.rate || ''; rateEl.dataset.auto = '1'; } }
-  roomEl.addEventListener('change', pickRate); rateEl.addEventListener('input', function(){ rateEl.dataset.auto = '0'; }); pickRate();
-  ov.querySelector('#sfBack').addEventListener('click', function(){ closeModal(); openBookingsSheet(); });
-  ov.querySelector('#sfSave').addEventListener('click', function(){
-    var g = ov.querySelector('#sfGuest').value.trim(), a = ov.querySelector('#sfIn').value, c = ov.querySelector('#sfOut').value, room = rooms.find(function(x){ return x.id === roomEl.value; }), rate = parseFloat(rateEl.value);
-    function fail(m){ ov.querySelector('#sfErr').innerHTML = '<div class="banner">' + esc(tr(m)) + '</div>'; }
-    if(!g) return fail('Enter the guest name.'); if(!a || !c || c <= a) return fail('Check out must be after check in.'); if(!isFinite(rate) || rate < 0) return fail('Enter the rate per night.');
-    if(!vRoomFree(room.id, a, c, b && b.id)) return fail('That room is already booked for those dates. Choose another room or other dates.');
-    var phone = ov.querySelector('#sfPhone').value.trim(), cust = vClientsList().find(function(x){ return String(x.name).toLowerCase() === g.toLowerCase(); });
-    if(!cust){ var cid = uid('c'); refs.customers.doc(cid).set({ name:g, phone:phone, balance:0, createdAt:new Date().toISOString() }); cust = { id:cid }; }
-    vSave('hosBookings', b ? b.id : uid('bk'), { guestName:g, customerId:cust.id, phone:phone, email:ov.querySelector('#sfMail').value.trim(), adults:parseInt(ov.querySelector('#sfAd').value, 10) || 1, roomId:room.id, roomName:room.name, checkIn:a, checkOut:c, rate:rate, deposit:parseFloat(ov.querySelector('#sfDep').value) || 0, source:ov.querySelector('#sfSrc').value, notes:ov.querySelector('#sfNotes').value.trim(), status:b ? b.status : 'reserved', createdAt:b ? b.createdAt : new Date().toISOString() });
-    logAudit('create', 'booking', null, 'Room booking for ' + g + ', ' + room.name + ', ' + a + ' to ' + c); syncNowSafe(); closeModal(); openBookingsSheet();
-  });
-}
-function stayFolio(b){
-  var nights = vNights(b.checkIn, b.checkOut), room = b.rate * nights, tabs = vList('hosTabs').filter(function(x){ return x.bookingId === b.id && x.status === 'open'; }), extras = vSum(tabs, function(x){ return vSum(x.items || [], function(i){ return i.qty * i.unitPrice; }); });
-  return { nights:nights, room:room, tabs:tabs, extras:extras, total:room + extras, due:room + extras - (b.deposit || 0) };
-}
-function openStayView(b){
-  var f = stayFolio(b), html = '<div class="sheet-head"><h2>' + esc(b.guestName) + '</h2></div><div class="rowlist">' +
-    '<div class="row"><div class="main"><div class="title">' + esc(b.roomName) + '</div><div class="sub">' + esc(vDayLabel(b.checkIn)) + ' to ' + esc(vDayLabel(b.checkOut)) + ' · ' + nightsTxt(f.nights) + ' · ' + (b.adults || 1) + ' ' + tr('guests') + '</div></div><div class="trail"><span class="rolebadge">' + tr({ reserved:'Reserved', in:'In house', out:'Checked out', cancelled:'Cancelled' }[b.status]) + '</span></div></div>' +
-    '<div class="row"><div class="main"><div class="title">' + tr('Room') + ' (' + f.nights + ' x ' + fmtMoney(b.rate) + ')</div></div><div class="trail num">' + fmtMoney(f.room) + '</div></div>' +
-    f.tabs.map(function(x){ return '<div class="row"><div class="main"><div class="title">' + esc(x.name) + '</div><div class="sub">' + tr('Added to the room') + '</div></div><div class="trail num">' + fmtMoney(vSum(x.items || [], function(i){ return i.qty * i.unitPrice; })) + '</div></div>'; }).join('') +
-    '<div class="row"><div class="main"><div class="title"><b>' + tr('Total') + '</b></div></div><div class="trail num"><b>' + fmtMoney(f.total) + '</b></div></div>' + (b.deposit ? '<div class="row"><div class="main"><div class="title">' + tr('Deposit already received') + '</div></div><div class="trail num">' + fmtMoney(b.deposit) + '</div></div><div class="row"><div class="main"><div class="title"><b>' + tr('Balance to collect') + '</b></div></div><div class="trail num"><b>' + fmtMoney(f.due) + '</b></div></div>' : '') + '</div>' +
-    (b.notes ? '<div class="banner" style="display:block;">' + esc(b.notes) + '</div>' : '') +
-    '<div class="actions vs-acts" style="flex-wrap:wrap;"><style>.vs-acts .btn{flex:1 1 44%;}</style>' + (b.status === 'reserved' ? '<button class="btn btn-accent" data-sa="in" type="button">' + tr('Check in') + '</button>' : '') + (b.status === 'in' ? '<button class="btn btn-primary" data-sa="out" type="button">' + tr('Check out and charge') + '</button><button class="btn btn-ghost" data-sa="tab" type="button">' + tr('Add food or drinks') + '</button>' : '') +
-    (b.status === 'reserved' || b.status === 'in' ? '<button class="btn btn-ghost" data-sa="edit" type="button">' + tr('Edit') + '</button>' : '') + (b.status === 'reserved' ? '<button class="btn btn-ghost" data-sa="cancel" type="button">' + tr('Cancel booking') + '</button>' : '') + (b.phone ? '<button class="btn btn-ghost" data-sa="wa" type="button">WhatsApp</button>' : '') + '<button class="btn btn-ghost" data-sa="back" type="button">' + tr('Back') + '</button></div>';
-  var ov = openSheet(html);
-  ov.querySelectorAll('[data-sa]').forEach(function(x){ x.addEventListener('click', function(){
-    var a = x.getAttribute('data-sa');
-    if(a === 'back'){ closeModal(); openBookingsSheet(); }
-    else if(a === 'in'){ vPatch('hosBookings', b.id, { status:'in', checkedInAt:new Date().toISOString() }); vPatch('hosRooms', b.roomId, { status:'clean' }); logAudit('other', 'booking', b.id, 'Checked in ' + b.guestName); closeModal(); openStayView(Object.assign({}, b, { status:'in' })); }
-    else if(a === 'cancel'){ vPatch('hosBookings', b.id, { status:'cancelled' }); logAudit('other', 'booking', b.id, 'Cancelled booking for ' + b.guestName); closeModal(); openBookingsSheet(); }
-    else if(a === 'edit'){ closeModal(); openStayForm(b); }
-    else if(a === 'tab'){ closeModal(); openTabForm(null, b); }
-    else if(a === 'wa'){ var l = vWaLink(b.phone, 'Hello ' + b.guestName + ', thank you for booking with ' + vShop() + ' (' + vDayLabel(b.checkIn) + ' to ' + vDayLabel(b.checkOut) + ').'); if(l) window.open(l, '_blank', 'noopener'); }
-    else if(a === 'out'){
-      if(!vCartIsFree()) return;
-      vCartAdd({ productId:'room:' + b.roomId, name:b.roomName + ', ' + f.nights + (f.nights === 1 ? ' night' : ' nights'), unitPrice:b.rate, qty:f.nights, bookingId:b.id, roomId:b.roomId });
-      f.tabs.forEach(function(tb){ (tb.items || []).forEach(function(i){ vCartAdd({ productId:i.productId, name:i.name, unitPrice:i.unitPrice, cost:i.cost || 0, qty:i.qty, tabId:tb.id }); }); });
-      vPatch('hosRooms', b.roomId, { status:'dirty' }); vOpenCharge();
-    }
-  }); });
-}
-
 /* ---- tables and tabs (restaurant, bar, room service) ---- */
 function vTabTotal(t){ return vSum(t.items || [], function(i){ return i.qty * i.unitPrice; }); }
 function openTabsSheet(){
@@ -26060,54 +26487,9 @@ function openTabForm(tab, booking){
   paint();
 }
 
-/* ---- housekeeping: the rooms that need attention come first ---- */
-function openHouseSheet(){
-  var order = { dirty:0, maintenance:1, clean:2 }, rooms = vRooms().slice().sort(function(a, b){ return order[a.status || 'clean'] - order[b.status || 'clean'] || String(a.name).localeCompare(String(b.name)); });
-  var dirty = rooms.filter(function(r){ return r.status === 'dirty'; }).length;
-  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Room cleaning') + '</h2></div>' +
-    (rooms.length ? '<div class="banner" style="display:block;">' + dirty + ' ' + tr('rooms need cleaning') + '</div><div class="rowlist">' + rooms.map(function(r){ return '<div class="row"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + esc(r.type || '') + '</div></div><div class="trail"><select data-hk="' + r.id + '">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Rooms appear here once reception adds them.') + '</div></div>') +
-    '<div class="actions"><button class="btn btn-ghost btn-block" id="hkClose" type="button">' + tr('Close') + '</button></div>');
-  ov.querySelector('#hkClose').addEventListener('click', closeModal);
-  ov.querySelectorAll('[data-hk]').forEach(function(s){ s.addEventListener('change', function(){ vPatch('hosRooms', s.getAttribute('data-hk'), { status:s.value }); syncNowSafe(); toast(tr('Room updated')); }); });
-}
-
 /* ---- activities: game drives, and boat rides once they start ---- */
 var VH_ACTS = { drive:'Game drive', boat:'Boat ride' };
 var VH_ACT_PENDING = { boat:1 };   // not offered yet: take this out when boat rides start
-function openActivitiesSheet(){
-  var today = todayKey(), list = vList('hosActivities').filter(function(a){ return a.status === 'booked'; }).sort(function(a, b){ return String(a.date + a.time).localeCompare(String(b.date + b.time)); });
-  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Game drives and boat rides') + '</h2></div><div class="banner" style="display:block;">' + tr('Boat rides are pending and cannot be booked yet.') + '</div>' +
-    (list.length ? '<div class="rowlist">' + list.map(function(a){ return '<button class="row" type="button" data-ac="' + a.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(tr(VH_ACTS[a.kind] || a.kind)) + ', ' + esc(a.guestName) + '</div><div class="sub">' + esc(vDayLabel(a.date)) + ' ' + esc(a.time || '') + ', ' + a.people + ' ' + tr('people') + (a.date < today ? ', ' + tr('not charged yet') : '') + '</div></div><div class="trail num"><b>' + fmtMoney(a.people * a.price) + '</b></div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No activities booked') + '</div></div>') +
-    '<div class="actions"><button class="btn btn-primary" id="acNew" type="button">' + tr('Book a game drive') + '</button><button class="btn btn-ghost" id="acClose" type="button">' + tr('Close') + '</button></div>');
-  ov.querySelector('#acClose').addEventListener('click', closeModal);
-  ov.querySelector('#acNew').addEventListener('click', function(){ closeModal(); openActivityForm(); });
-  ov.querySelectorAll('[data-ac]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openActivityView(vList('hosActivities').find(function(a){ return a.id === b.getAttribute('data-ac'); })); }); });
-}
-function openActivityForm(){
-  var kinds = Object.keys(VH_ACTS).filter(function(k){ return !VH_ACT_PENDING[k]; });
-  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Book an activity') + '</h2></div>' + vField('Activity', '<select id="afKind">' + vOpts(kinds.map(function(k){ return [k, tr(VH_ACTS[k])]; }), kinds[0]) + '</select>') +
-    vField('Guest name', '<input id="afGuest">') + '<div class="field-row">' + vField('Date', '<input id="afDate" type="date" value="' + todayKey() + '">') + vField('Time', '<input id="afTime" type="time">') + '</div>' +
-    '<div class="field-row">' + vField('People', '<input id="afPeople" type="number" inputmode="numeric" value="2">') + vField('Price per person (N$)', '<input id="afPrice" type="number" inputmode="decimal" step="0.01">') + '</div>' +
-    '<div id="afErr"></div><div class="actions"><button class="btn btn-primary" id="afSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost" id="afBack" type="button">' + tr('Back') + '</button></div>', { center:true });
-  ov.querySelector('#afBack').addEventListener('click', function(){ closeModal(); openActivitiesSheet(); });
-  ov.querySelector('#afSave').addEventListener('click', function(){
-    var guest = ov.querySelector('#afGuest').value.trim(), date = ov.querySelector('#afDate').value, people = parseInt(ov.querySelector('#afPeople').value, 10), price = parseFloat(ov.querySelector('#afPrice').value);
-    if(!guest || !date || !(people > 0) || !isFinite(price) || price < 0){ ov.querySelector('#afErr').innerHTML = '<div class="banner">' + esc(tr('Enter the guest, date, number of people and price.')) + '</div>'; return; }
-    vSave('hosActivities', uid('ac'), { kind:ov.querySelector('#afKind').value, guestName:guest, date:date, time:ov.querySelector('#afTime').value, people:people, price:price, status:'booked', createdAt:new Date().toISOString() });
-    syncNowSafe(); closeModal(); openActivitiesSheet();
-  });
-}
-function openActivityView(a){
-  var ov = openSheet('<div class="sheet-head"><h2>' + esc(tr(VH_ACTS[a.kind] || a.kind)) + '</h2></div><div class="banner" style="display:block;">' + esc(a.guestName) + ', ' + esc(vDayLabel(a.date)) + ' ' + esc(a.time || '') + ', ' + a.people + ' x ' + fmtMoney(a.price) + ' = ' + fmtMoney(a.people * a.price) + '</div>' +
-    '<div class="actions" style="flex-wrap:wrap;"><button class="btn btn-primary" id="avCharge" type="button">' + tr('Charge') + '</button><button class="btn btn-danger" id="avCancel" type="button">' + tr('Cancel this booking') + '</button><button class="btn btn-ghost" id="avBack" type="button">' + tr('Back') + '</button></div>', { center:true });
-  ov.querySelector('#avBack').addEventListener('click', function(){ closeModal(); openActivitiesSheet(); });
-  ov.querySelector('#avCancel').addEventListener('click', function(){ vPatch('hosActivities', a.id, { status:'cancelled' }); logAudit('update', 'activity', a.id, 'Cancelled activity for ' + a.guestName); syncNowSafe(); closeModal(); openActivitiesSheet(); });
-  ov.querySelector('#avCharge').addEventListener('click', function(){
-    if(!vCartIsFree()) return;
-    vCartAdd({ productId:'activity:' + a.kind, name:VH_ACTS[a.kind] + ', ' + a.guestName, unitPrice:a.price, qty:a.people, activityId:a.id }); vOpenCharge();
-  });
-}
-
 /* ---- staff tasks with assigned rooms and cleaning checklists, maintenance, table reservations, news, restaurant menu ---- */
 var VH_CHECK = ['Strip and make the bed', 'Clean the bathroom', 'Replace towels and soap', 'Empty the bins', 'Sweep and mop the floor', 'Check lights, water and keys'];
 function vMe(){ return (State.session && State.session.name) || ''; }
@@ -26222,12 +26604,6 @@ function openMenuItemForm(it){
 }
 
 /* ---- guests and compliance ---- */
-function openGuestsSheet(){
-  var map = {}; vList('hosBookings').filter(function(b){ return b.status !== 'cancelled'; }).forEach(function(b){ var k = String(b.guestName).toLowerCase(), m = map[k] || (map[k] = { name:b.guestName, phone:b.phone, n:0, last:'', nights:0 }); m.n++; m.nights += vNights(b.checkIn, b.checkOut); if(b.checkIn > m.last) m.last = b.checkIn; });
-  var list = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a, b){ return String(b.last).localeCompare(String(a.last)); });
-  var html = '<div class="sheet-head"><h2>' + tr('Guests') + '</h2></div>' + (list.length ? '<div class="rowlist">' + list.slice(0, 100).map(function(g){ return '<div class="row"><div class="main"><div class="title">' + esc(g.name) + '</div><div class="sub">' + esc(g.phone || tr('No phone')) + ' · ' + tr('last stay') + ' ' + esc(vDayLabel(g.last)) + '</div></div><div class="trail">' + g.n + ' ' + tr(g.n === 1 ? 'stay' : 'stays') + '<div class="sub">' + nightsTxt(g.nights) + '</div></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Guests appear here after their first booking.') + '</div></div>') + '<div class="actions"><button class="btn btn-ghost btn-block" id="gsClose" type="button">' + tr('Close') + '</button></div>';
-  var ov = openSheet(html); ov.querySelector('#gsClose').addEventListener('click', closeModal);
-}
 function openComplySheet(){
   var s = State.settings || {}, t = todayKey();
   var html = '<div class="sheet-head"><h2>' + tr('Licences and levy') + '</h2></div><div class="banner" style="display:block;">' + tr('Keep your dates here and RoyalStay reminds you before they run out. Accommodation places register with the Namibia Tourism Board, which also collects a levy on room fees (the regulations give 2 percent). Selling liquor needs a liquor licence under the Liquor Act, and a local authority fitness certificate comes first. Rules and rates change, so confirm them with the relevant authorities and entities of Namibia.') + '</div>' +
@@ -26632,7 +27008,7 @@ function lsShopFigures(shop, fromKey){
   (State.sales || []).forEach(function(s){
     if(String(s.createdAt || '').slice(0, 10) < fromKey || lsSaleShop(s) !== shop) return;
     if(s.type !== 'refund' && s.type !== 'void') out.n++;
-    out.total += Number(s.total) || 0; out.profit += Number(s.profit) || 0;
+    out.total += Number(s.total) || 0; out.profit += dpSaleProfit(s);
     (s.items || []).forEach(function(it){ if(Number(it.unitPrice) < 0) return; var k = it.name || it.productId, m = items[k] || (items[k] = { name:it.name || '', qty:0, total:0 }); m.qty += Number(it.qty) || 0; m.total += Number(it.lineTotal != null ? it.lineTotal : (Number(it.qty) || 0) * (Number(it.unitPrice) || 0)) || 0; });
   });
   out.total = Math.round(out.total * 100) / 100; out.profit = Math.round(out.profit * 100) / 100;
@@ -26902,14 +27278,14 @@ function openOnlineBookingSheet(){
 function openRequestSheet(r){
   var free = vRooms().filter(function(x){ return x.status !== 'maintenance' && vRoomFree(x.id, r.checkIn, r.checkOut); });
   var ov = openSheet(rsHead('Booking request') + rsList(rsRow(r.guest, r.phone) + rsRow(vDayLabel(r.checkIn) + ' to ' + vDayLabel(r.checkOut), nightsTxt(vNights(r.checkIn, r.checkOut)) + ' · ' + r.adults + ' ' + tr('guests'))) + (r.notes ? '<div class="banner" style="display:block;">' + esc(r.notes) + '</div>' : '') +
-    (free.length ? vField('Free room', '<select id="rqRoom">' + vOpts(free.map(function(x){ return [x.id, x.name + ' (' + fmtMoney(x.rate || 0) + ')']; }), '') + '</select>') : rsNote('No room is free for these dates.')) + rsBar((free.length ? rsBtn('rqSave', 'Book this room', 'btn-primary') : '') + rsBtn('rqBack', 'Back')));
+    (free.length ? vField('Free room', '<select id="rqRoom">' + vOpts(free.map(function(x){ return [x.id, x.name + ' (' + fmtMoney(lgQuote(x, r.checkIn, r.checkOut, '', Number(r.adults) || 1, 0).total) + ')']; }), '') + '</select>') : rsNote('No room is free for these dates.')) + rsBar((free.length ? rsBtn('rqSave', 'Book this room', 'btn-primary') : '') + rsBtn('rqBack', 'Back')));
   rsOn(ov, 'rqBack', rsGo(openOnlineBookingSheet));
   rsOn(ov, 'rqSave', function(){
     var room = free.find(function(x){ return x.id === ov.querySelector('#rqRoom').value; });
     if(!vRoomFree(room.id, r.checkIn, r.checkOut)){ toast(tr('That room has just been booked.')); return; }
     var cust = vClientsList().find(function(x){ return String(x.name).toLowerCase() === r.guest.toLowerCase(); });
     if(!cust){ var cid = uid('c'); refs.customers.doc(cid).set({ name:r.guest, phone:r.phone, balance:0, createdAt:new Date().toISOString() }); cust = { id:cid }; }
-    var id = uid('bk'); vSave('hosBookings', id, { guestName:r.guest, customerId:cust.id, phone:r.phone, email:'', adults:r.adults, checkIn:r.checkIn, checkOut:r.checkOut, roomId:room.id, roomName:room.name, rate:Number(room.rate) || 0, deposit:0, source:'Online', notes:r.notes, status:'reserved', createdAt:new Date().toISOString() });
+    var id = uid('bk'), rqQ = lgQuote(room, r.checkIn, r.checkOut, '', Number(r.adults) || 1, 0); vSave('hosBookings', id, { guestName:r.guest, customerId:cust.id, phone:r.phone, email:'', adults:r.adults, checkIn:r.checkIn, checkOut:r.checkOut, roomId:room.id, roomName:room.name, rate:mRound2(rqQ.total / rqQ.nightly.length), nightly:rqQ.nightly, payV:1, ref:lgRef({ id:id }), deposit:0, source:'Online', notes:r.notes, status:'reserved', createdAt:new Date().toISOString() });
     logAudit('create', 'booking', id, 'Online booking request accepted for ' + r.guest); syncNowSafe(); toast(tr('Booking saved')); closeModal(); setTimeout(openBookingsSheet, 80);
   });
 }
@@ -26938,6 +27314,531 @@ function openRequestSheet(r){
     b.addEventListener('click', rsGo(openSpaRoomSheet)); close.parentNode.insertBefore(b, close);
   };
 }catch(e){ console.error(e); } })();
+/*LODGE:START (generated by tools/embed_block.py from tools/lodge.js, edit that file instead)*/
+/* ============================== THE LODGE: bookings, rates, deposits, front desk, housekeeping and lodge reports ==============================
+ * Money: a payment for a stay goes on the guest's own account (customers and their ledger) and into the till on the day it is received. At check out
+ * the bill is a normal sale for the full amount, and what was paid earlier settles part of it (the credit part of the sale). So sales, VAT, the till
+ * and the books agree. booking.payments keeps the list, booking.deposit the total, booking.depositUsed what a sale has already used.
+ * Room prices are worked out night by night and saved on the booking (booking.nightly), so a later change of rates never changes an old booking.
+ * Wording avoids dashes on purpose. The levy figure is an estimate, to be confirmed with the Namibia Tourism Board. */
+var LG_PAY = [['cash', 'Cash'], ['card', 'Card'], ['bank', 'Bank transfer (EFT)'], ['wallet', 'Mobile wallet']];
+var LG_MEALS = [['', 'Room only'], ['bb', 'Bed and breakfast'], ['dbb', 'Dinner, bed and breakfast'], ['fb', 'All meals']];
+var LG_CANCEL = ['Guest changed plans', 'Did not pay in time', 'Flight or travel problem', 'Illness', 'Booked by mistake', 'Lodge could not host', 'Other'];
+/* sizes only, no colours: room under every page for the round assistant button, and a wide board on a computer */
+(function(){ var c = document.createElement('style'); c.textContent = '.stats + .rowlist{margin-top:12px;}@media (max-width:700px){.overlay:not(.center) > .sheet{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));}}@media (min-width:1000px){.sheet:has(.lg-board){max-width:min(1180px,92vw);}}'; document.head.appendChild(c); })();
+function lgCfg(){ return Object.assign({ seasons:[], plans:[], childPct:50, singlePct:0, levyPct:2, acts:[], bank:'', terms:'', inTime:'14:00', outTime:'10:00' }, (State.settings || {}).lodge || {}); }
+function lgSet(patch){ btSave({ lodge:Object.assign({}, (State.settings || {}).lodge || {}, patch) }); }
+function lgNum(v){ var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
+function lgBk(id){ return vList('hosBookings').find(function(x){ return x.id === id; }); }
+function lgRef(b){ return b.ref || String(b.id || '').replace(/[^A-Za-z0-9]/g, '').slice(-6).toUpperCase(); }
+function lgLive(b){ return b.status === 'reserved' || b.status === 'in'; }
+function lgIsHold(b){ return b.status === 'reserved' && !!b.hold; }
+function lgReady(r){ return (r.status || 'clean') === 'clean' || r.status === 'inspected'; }
+function lgPax(b){ return (Number(b.adults) || 1) + (Number(b.children) || 0); }
+function lgPaxText(b){ var a = Number(b.adults) || 1, c = Number(b.children) || 0; return a + ' ' + tr(a === 1 ? 'adult' : 'adults') + (c ? ', ' + c + ' ' + tr(c === 1 ? 'child' : 'children') : ''); }
+function lgMealName(k){ var m = LG_MEALS.find(function(x){ return x[0] === (k || ''); }); return tr(m ? m[1] : 'Room only'); }
+function lgPlan(id){ return lgCfg().plans.find(function(p){ return p.id === id; }) || null; }
+function lgStatusName(b){ return tr(b.status === 'in' ? 'In house' : b.status === 'out' ? 'Checked out' : b.status === 'cancelled' ? (b.noShow ? 'Did not arrive' : 'Cancelled') : b.hold ? 'On hold' : 'Reserved'); }
+function lgWarn(m){ return '<div class="banner" style="display:block;border-color:#F2C25A;">' + m + '</div>'; }
+
+/* ---- prices, night by night ---- */
+function lgSeason(d){ return lgCfg().seasons.find(function(s){ return s.from && s.to && s.from <= d && s.to >= d; }) || null; }
+function lgNight(room, d, planId, ad, ch){
+  var c = lgCfg(), p = lgPlan(planId), s = lgSeason(d), kid = Math.max(0, lgNum(c.childPct)) / 100, amt = Number(room.rate) || 0; ad = Math.max(0, Number(ad) || 0); ch = Math.max(0, Number(ch) || 0);
+  if(room.rateBasis === 'person'){ amt = amt * (ad + ch * kid); if(ad === 1 && !ch) amt = amt * (1 + Math.max(0, lgNum(c.singlePct)) / 100); }
+  if(s) amt = amt * (1 + lgNum(s.pct) / 100);
+  if(p) amt = amt * (p.pct == null || p.pct === '' ? 100 : lgNum(p.pct)) / 100 + lgNum(p.add) * (ad + ch * kid);
+  return Math.max(0, mRound2(amt));
+}
+function lgQuote(room, a, c, planId, ad, ch){
+  var out = []; for(var d = a, i = 0; d < c && i < 370; d = vAddDays(d, 1), i++) out.push(lgNight(room, d, planId, ad, ch));
+  return { nightly:out, total:mRound2(vSum(out, function(x){ return x; })) };
+}
+function lgNightly(b){
+  var n = vNights(b.checkIn, b.checkOut); if(Array.isArray(b.nightly) && b.nightly.length === n) return b.nightly.map(function(x){ return Number(x) || 0; });
+  var a = []; for(var i = 0; i < n; i++) a.push(Number(b.rate) || 0); return a;
+}
+/* the nights as bill lines: nights of the same price are one line */
+function lgRoomLines(b){
+  var by = [], m = {}; lgNightly(b).forEach(function(x){ if(!m[x]){ m[x] = { amt:x, n:0 }; by.push(m[x]); } m[x].n++; }); return by;
+}
+/* ---- money received for a stay ---- */
+/* each payment is its own field on the booking (pm_...), so payments taken on two devices at once both survive a sync */
+function lgPays(b){ return Object.keys(b).filter(function(k){ return k.indexOf('pm_') === 0 && b[k] && b[k].amount; }).map(function(k){ return b[k]; }).sort(function(a, c){ return String(a.at).localeCompare(String(c.at)); }); }
+function lgPaid(b){ return b.payV ? mRound2(vSum(lgPays(b), function(p){ return p.amount; })) : (Number(b.deposit) || 0); }
+function lgHeld(b){ if(!b.payV && !lgLive(b)) return 0; return Math.max(0, mRound2(lgPaid(b) - (Number(b.depositUsed) || 0))); }
+function lgCust(b){
+  var c = vClientsList().find(function(x){ return x.id === b.customerId; }) || vClientsList().find(function(x){ return String(x.name).toLowerCase() === String(b.guestName).toLowerCase(); }); if(c) return c;
+  var id = b.customerId || uid('c'), doc = { name:b.guestName, phone:b.phone || '', balance:0, createdAt:new Date().toISOString() }; refs.customers.doc(id).set(doc);
+  c = Object.assign({ id:id }, doc); if(!vClientsList().some(function(x){ return x.id === id; })) State.customers = vClientsList().concat([c]); return vClientsList().find(function(x){ return x.id === id; });
+}
+/* one movement on the guest's account: plus is money received, minus is money given back */
+function lgAccount(b, amount, entry){
+  var c = lgCust(b), nb = mRound2((Number(c.balance) || 0) - amount);
+  refs.customers.doc(c.id).update({ balance:nb }); c.balance = nb;
+  refs.customers.doc(c.id).collection('ledger').add(Object.assign({ type:amount >= 0 ? 'payment' : 'charge', amount:mRound2(Math.abs(amount)), createdAt:new Date().toISOString(), balanceAfter:nb, bookingId:b.id }, entry)); return c;
+}
+function lgAddPayment(b, amount, method, ref, by){
+  amount = mRound2(amount); if(!amount) return b; lgSettleOld(b);
+  var till = State.till && State.till.current, at = new Date().toISOString(), name = (LG_PAY.find(function(x){ return x[0] === method; }) || ['', 'Other'])[1];
+  lgAccount(b, amount, amount > 0 ? { method:method, note:'Paid for stay ' + lgRef(b) + ', ' + name + (ref ? ', ' + ref : '') } : { method:method, kind:'payout', note:'Money given back for stay ' + lgRef(b) + ', ' + name });
+  var one = { payV:1 }; one['pm_' + uid('p')] = { at:at, amount:amount, method:method, ref:ref || '', by:State.session ? State.session.name : '', approvedBy:by || '', tillId:till ? till.id : '' };
+  one.deposit = mRound2(lgPaid(Object.assign({}, lgBk(b.id) || b, one))); vPatch('hosBookings', b.id, one);
+  logAudit(amount > 0 ? 'create' : 'other', 'booking', b.id, (amount > 0 ? 'Received ' : 'Gave back ') + fmtMoney(Math.abs(amount)) + ' (' + name + ') for ' + b.guestName + (by ? '. Approved by ' + by : '')); syncNowSafe();
+  return lgBk(b.id) || b;
+}
+/* a deposit typed on a booking before this version was never put on the guest's account: do it once, on the day it is needed */
+function lgSettleOld(b){
+  var f = lgBk(b.id) || b; if(f.payV) return; if(!(Number(f.deposit) > 0)){ vPatch('hosBookings', f.id, { payV:1 }); return; }
+  var at = f.createdAt || new Date().toISOString(), amt = mRound2(f.deposit);
+  lgAccount(f, amt, { note:'Deposit for stay ' + lgRef(f) + ', recorded earlier' }); vPatch('hosBookings', f.id, { payV:1, pm_old:{ at:at, amount:amt, method:'', ref:'', by:'', tillId:'' } });
+}
+/* the till: money for stays received at this till counts with its own takings */
+(function(){ var base = tillTotals; tillTotals = function(tillId){
+  var t = base(tillId), add = 0; if(!tillId) return t;
+  vList('hosBookings').forEach(function(b){ lgPays(b).forEach(function(p){ if(p.tillId === tillId && t.totals[p.method] != null){ t.totals[p.method] = mRound2(t.totals[p.method] + p.amount); add = mRound2(add + p.amount); } }); });
+  t.stays = add; t.early = mRound2(vSum((State.sales || []).filter(function(s){ return s.tillId === tillId; }), function(s){ return s.depositUsed; }));
+  t.totals.credit = mRound2((t.totals.credit || 0) - t.early); return t;
+}; var card = tillSummaryCardHtml; tillSummaryCardHtml = function(s, t){
+  return card(s, t) + (t.early ? '<div class="banner" style="display:block;margin-top:8px;">' + tr('Settled with money guests paid earlier') + ': <b>' + fmtMoney(t.early) + '</b></div>' : '') + (t.stays ? '<div class="banner" style="display:block;margin-top:8px;">' + tr('Payments for stays, included in the amounts above') + ': <b>' + fmtMoney(t.stays) + '</b></div>' : '');
+}; })();
+function lgPaymentsOn(day){ var o = { total:0 }; vList('hosBookings').forEach(function(b){ lgPays(b).forEach(function(p){ if(todayKey(new Date(p.at)) === day){ o[p.method || 'other'] = mRound2((o[p.method || 'other'] || 0) + p.amount); o.total = mRound2(o.total + p.amount); } }); }); return o; }
+
+/* what the charge screen takes off because it was paid before */
+function lgAdvance(total){
+  var seen = {}, parts = [], left = total;
+  (State.cart || []).forEach(function(i){ if(!i.bookingId || seen[i.bookingId]) return; seen[i.bookingId] = 1; var b = lgBk(i.bookingId); if(!b) return; lgSettleOld(b); b = lgBk(i.bookingId); var a = Math.min(left, lgHeld(b)); if(a > 0.004){ a = mRound2(a); parts.push({ id:b.id, amount:a }); left = mRound2(left - a); } });
+  if(!parts.length) return null; return { amount:mRound2(vSum(parts, function(p){ return p.amount; })), parts:parts, cust:lgCust(lgBk(parts[0].id)) };
+}
+function lgAdvanceUsed(sale){
+  (sale.depositParts || []).forEach(function(p){ var b = lgBk(p.id); if(b) vPatch('hosBookings', p.id, { depositUsed:mRound2((Number(b.depositUsed) || 0) + p.amount) }); });
+  // a sale that is wholly on credit already goes on the account by itself; in a split sale only the part paid earlier must be taken off it
+  if(sale.depositUsed > 0 && sale.paymentMethod !== 'credit' && sale.depositParts && sale.depositParts.length){
+    var b0 = lgBk(sale.depositParts[0].id), c = lgCust(b0), nb = mRound2((Number(c.balance) || 0) + sale.depositUsed);
+    refs.customers.doc(c.id).update({ balance:nb }); c.balance = nb;
+    refs.customers.doc(c.id).collection('ledger').add({ type:'charge', amount:sale.depositUsed, note:'Sale on credit', createdAt:new Date().toISOString(), balanceAfter:nb, bookingId:b0.id });
+  }
+}
+
+/* a refund of a bill that was partly settled with earlier payments: that part is owed to the guest again, and can be given back from the booking */
+function lgRefunded(sale, rec){
+  var used = Number(sale.depositUsed) || 0; if(!(used > 0) || !(Number(sale.total) > 0)) return;
+  var back = 0; if(saleIsSplit(rec)) salePayParts(rec).forEach(function(q){ if(q.method === 'credit') back = mRound2(back + Math.abs(q.amount)); }); else back = mRound2(used * Math.min(1, Math.abs(rec.total) / sale.total));
+  rec.depositUsed = -Math.min(back, used); var left = Math.min(back, used);
+  (sale.depositParts || []).forEach(function(p){ var b = lgBk(p.id); if(!b || left < 0.005) return; var x = mRound2(Math.min(left, p.amount, Number(b.depositUsed) || 0)); left = mRound2(left - x); vPatch('hosBookings', p.id, { depositUsed:mRound2((Number(b.depositUsed) || 0) - x) }); });
+  if(sale.paymentMethod !== 'credit' && sale.customerId && back > 0){
+    var c = vClientsList().find(function(x){ return x.id === sale.customerId; }); if(!c) return; var nb = mRound2((Number(c.balance) || 0) - back);
+    refs.customers.doc(c.id).update({ balance:nb }); c.balance = nb;
+    refs.customers.doc(c.id).collection('ledger').add({ type:'refund', amount:back, note:'Refund of ' + (sale.receiptNo || 'sale'), createdAt:new Date().toISOString(), balanceAfter:nb });
+  }
+}
+/* end of day: sales by way of payment, what guests paid earlier, and what was received for stays today */
+(function(){ var fig = btEodFigures, txt = btEodText;
+  btEodFigures = function(day){ var f = fig(day); f.early = mRound2(vSum(btSalesBetween(day, day), function(s){ return s.depositUsed; })); f.by.credit = mRound2(f.by.credit - f.early); f.stays = lgPaymentsOn(day); return f; };
+  btEodText = function(f){ return txt(f) + (f.early ? '\nSettled with money guests paid earlier: ' + fmtMoney(f.early) : '') + (f.stays && f.stays.total ? '\nReceived for stays today: ' + fmtMoney(f.stays.total) : ''); };
+})();
+
+/* ---- the booking board ---- */
+var _lgFrom = '', _lgTab = 'now', _lgFind = '';
+function lgBoard(from, days){
+  var rooms = vRooms(), t = todayKey(), keys = []; for(var i = 0; i < days; i++) keys.push(vAddDays(from, i));
+  if(!rooms.length) return '';
+  var live = vList('hosBookings').filter(function(b){ return b.status !== 'cancelled' && b.checkIn < vAddDays(from, days) && b.checkOut > from; }), clash = 0;
+  var cell = 'border:1px solid rgba(255,255,255,.10);height:34px;padding:1px;', col = function(b){ return b.status === 'in' ? ['#2B57D4', '#fff'] : b.status === 'out' ? ['#4B5675', '#fff'] : b.hold ? ['repeating-linear-gradient(45deg,#F2C25A,#F2C25A 6px,#D9A53C 6px,#D9A53C 12px)', '#1b1300'] : ['#F2C25A', '#1b1300']; };
+  var rows = rooms.map(function(r){
+    var out = '', mine = live.filter(function(b){ return b.roomId === r.id; }).sort(function(a, b){ return String(a.checkIn).localeCompare(String(b.checkIn)); });
+    for(var i = 0; i < days;){
+      var d = keys[i], here = mine.filter(function(b){ return b.checkIn <= d && b.checkOut > d; }), b = here.find(function(x){ return x.status !== 'out'; }) || here[0];
+      if(here.filter(function(x){ return x.status !== 'out'; }).length > 1) clash++;
+      if(!b){ var we = [0, 6].indexOf(new Date(d + 'T12:00:00').getDay()) >= 0; out += '<td style="' + cell + 'background:' + (r.status === 'maintenance' && d === t ? 'rgba(220,70,70,.45)' : we ? 'rgba(255,255,255,.07)' : 'transparent') + ';">' + (d >= t ? '<button type="button" data-free="' + r.id + '|' + d + '" aria-label="' + esc(tr('Book') + ' ' + r.name + ' ' + vDayLabel(d)) + '" style="width:100%;height:30px;min-height:0;background:none;border:0;padding:0;cursor:pointer;"></button>' : '') + '</td>'; i++; continue; }
+      var n = 1; while(i + n < days && keys[i + n] < b.checkOut && !mine.some(function(x){ return x !== b && x.status !== 'out' && b.status === 'out' && x.checkIn <= keys[i + n] && x.checkOut > keys[i + n]; })) n++;
+      var c = col(b); out += '<td colspan="' + n + '" style="' + cell + '"><button type="button" data-st="' + b.id + '" title="' + esc(b.guestName) + '" style="display:block;width:100%;max-width:' + (n * 44) + 'px;height:30px;min-height:0;border:0;border-radius:7px;padding:0 6px;background:' + c[0] + ';color:' + c[1] + ';font-size:11.5px;font-weight:700;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;">' + esc(b.guestName) + '</button></td>'; i += n;
+    }
+    return '<tr><th scope="row" style="' + cell + 'position:sticky;left:0;z-index:1;background:#0d1638;color:#EAEFFB;text-align:left;padding:2px 8px;white-space:nowrap;font-size:12px;max-width:120px;overflow:hidden;text-overflow:ellipsis;">' + esc(r.name) + '</th>' + out + '</tr>';
+  }).join('');
+  var free = keys.map(function(d){ return rooms.length - live.filter(function(b){ return b.status !== 'out' && b.checkIn <= d && b.checkOut > d; }).length; });
+  return (clash ? lgWarn('<b>' + tr('Two bookings are on the same room on the same night.') + '</b> ' + tr('Open them and move one to another room.')) : '') +
+    '<div style="display:flex;gap:6px;align-items:center;margin:6px 0;"><button class="btn btn-ghost" type="button" data-mv="-7" aria-label="' + esc(tr('One week back')) + '" style="padding:6px 12px;">&lsaquo;</button><input id="lbFrom" type="date" value="' + from + '" aria-label="' + esc(tr('First day')) + '" style="flex:1;min-width:0;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#F6F9FF;font-size:14px;"><button class="btn btn-ghost" type="button" data-mv="0" style="padding:6px 12px;">' + tr('Today') + '</button><button class="btn btn-ghost" type="button" data-mv="7" aria-label="' + esc(tr('One week on')) + '" style="padding:6px 12px;">&rsaquo;</button></div>' +
+    '<div class="lg-board" style="overflow-x:auto;border-radius:12px;"><table style="border-collapse:collapse;font-size:11px;color:#EAEFFB;table-layout:fixed;width:' + (120 + days * 44) + 'px;"><colgroup><col style="width:120px;">' + keys.map(function(){ return '<col style="width:44px;">'; }).join('') + '</colgroup><tr><th style="' + cell + 'position:sticky;left:0;z-index:1;background:#0d1638;color:#EAEFFB;">' + tr('Room') + '</th>' + keys.map(function(d){ var x = new Date(d + 'T12:00:00'); return '<th style="' + cell + (d === t ? 'background:#1f6bff;color:#fff;' : '') + '">' + x.toLocaleDateString(uiLocale(), { weekday:'short' }).slice(0, 2) + '<br><b>' + x.getDate() + '</b></th>'; }).join('') + '</tr>' + rows +
+    '<tr><th style="' + cell + 'position:sticky;left:0;z-index:1;background:#0d1638;color:#EAEFFB;">' + tr('Free rooms') + '</th>' + free.map(function(n){ return '<td style="' + cell + 'text-align:center;font-weight:700;">' + Math.max(0, n) + '</td>'; }).join('') + '</tr></table></div>' +
+    '<div class="sub" style="margin:6px 0 10px;font-size:12.5px;line-height:1.5;"><span style="color:#5b84ff;">&#9632;</span> ' + tr('In house') + ' &nbsp;<span style="color:#F2C25A;">&#9632;</span> ' + tr('Reserved') + ' (' + tr('striped is on hold') + ') &nbsp;<span style="color:#7e8bb3;">&#9632;</span> ' + tr('Checked out') + '<br>' + tr('Tap an open day to book it, or a name to open the booking.') + '</div>';
+}
+function lgBkRow(b){
+  var f = stayFolio(b), late = lgIsHold(b) && b.holdUntil && b.holdUntil < todayKey();
+  return '<button class="row" type="button" data-st="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.guestName) + (b.groupId ? ' · ' + tr('group') : '') + '</div><div class="sub">' + esc(b.roomName ? b.roomName + ' · ' : '') + esc(vDayLabel(b.checkIn)) + ' ' + tr('to') + ' ' + esc(vDayLabel(b.checkOut)) + ' · ' + nightsTxt(f.nights) + ' · ' + lgPaxText(b) + '</div>' + (lgIsHold(b) && b.holdUntil ? '<div class="sub"' + (late ? ' style="color:#ff9d8a;"' : '') + '>' + tr(late ? 'The hold ended on' : 'Held until') + ' ' + esc(vDayLabel(b.holdUntil)) + '</div>' : '') + '</div><div class="trail"><span class="rolebadge">' + lgStatusName(b) + '</span>' + (lgLive(b) ? '<div class="sub num">' + (f.due > 0.004 ? tr('To pay') + ' ' + fmtMoney(f.due) : tr('Paid')) + '</div>' : '') + '</div></button>';
+}
+function openBookingsSheet(from){
+  var t = todayKey(); if(typeof from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(from)) _lgFrom = from; if(!_lgFrom) _lgFrom = t;
+  var days = window.innerWidth > 900 ? 28 : 14, all = vList('hosBookings'), q = _lgFind.toLowerCase();
+  var tabs = [['now', 'Current'], ['arr', 'Arriving'], ['in', 'In house'], ['hold', 'On hold'], ['old', 'Past']];
+  var list = all.filter(function(b){
+    if(q) return (b.guestName + ' ' + lgRef(b) + ' ' + (b.phone || '') + ' ' + (b.groupName || '') + ' ' + (b.agentRef || '')).toLowerCase().indexOf(q) >= 0;
+    return _lgTab === 'now' ? lgLive(b) : _lgTab === 'arr' ? b.status === 'reserved' && b.checkIn <= vAddDays(t, 7) : _lgTab === 'in' ? b.status === 'in' : _lgTab === 'hold' ? lgIsHold(b) : !lgLive(b);
+  }).sort(function(a, b){ return _lgTab === 'old' && !q ? String(b.checkIn).localeCompare(String(a.checkIn)) : String(a.checkIn).localeCompare(String(b.checkIn)); });
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Room bookings') + '</h2></div><div class="actions" style="margin:0 0 6px;"><button class="btn btn-primary" id="bkNew" type="button">' + tr('New booking') + '</button><button class="btn btn-ghost" id="bkFree" type="button">' + tr('Find a free room') + '</button></div>' + lgBoard(_lgFrom, days) +
+    '<div class="field"><input id="bkFind" type="search" value="' + esc(_lgFind) + '" placeholder="' + esc(tr('Search name, phone or booking number')) + '" aria-label="' + esc(tr('Search bookings')) + '"></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;">' + tabs.map(function(x){ return '<button type="button" class="btn ' + (_lgTab === x[0] && !q ? 'btn-primary' : 'btn-ghost') + '" data-bt="' + x[0] + '" style="padding:7px 12px;flex:0 0 auto;">' + tr(x[1]) + '</button>'; }).join('') + '</div>' +
+    (list.length ? '<div class="rowlist">' + list.slice(0, 80).map(lgBkRow).join('') + '</div>' : '<div class="empty"><div class="t">' + tr(q ? 'No booking matches that' : 'No bookings here') + '</div></div>') +
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="bkClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#bkClose').addEventListener('click', closeModal);
+  ov.querySelector('#bkNew').addEventListener('click', function(){ closeModal(); openStayForm(null); });
+  ov.querySelector('#bkFree').addEventListener('click', function(){ closeModal(); openFindRoom(); });
+  var fd = ov.querySelector('#lbFrom'); if(fd) fd.addEventListener('change', function(){ if(fd.value) openBookingsSheet(fd.value); });
+  ov.querySelectorAll('[data-mv]').forEach(function(x){ x.addEventListener('click', function(){ var n = Number(x.getAttribute('data-mv')); openBookingsSheet(n ? vAddDays(_lgFrom, n) : todayKey()); }); });
+  ov.querySelector('#bkFind').addEventListener('change', function(){ _lgFind = this.value.trim(); openBookingsSheet(); });
+  ov.querySelectorAll('[data-bt]').forEach(function(x){ x.addEventListener('click', function(){ _lgTab = x.getAttribute('data-bt'); _lgFind = ''; openBookingsSheet(); }); });
+  ov.querySelectorAll('[data-free]').forEach(function(x){ x.addEventListener('click', function(){ var p = x.getAttribute('data-free').split('|'); closeModal(); openStayForm(null, { roomId:p[0], checkIn:p[1], checkOut:vAddDays(p[1], 1) }); }); });
+  ov.querySelectorAll('[data-st]').forEach(function(x){ x.addEventListener('click', function(){ var b = lgBk(x.getAttribute('data-st')); closeModal(); if(b) openStayView(b); }); });
+}
+
+/* ---- find a free room, with the price for the whole stay ---- */
+function openFindRoom(p){
+  var t = todayKey(); p = Object.assign({ a:t, c:vAddDays(t, 1), ad:2, ch:0, plan:'' }, p || {}); var plans = lgCfg().plans, ok = p.c > p.a;
+  var free = ok ? vRooms().filter(function(r){ return vRoomFree(r.id, p.a, p.c) && !(r.status === 'maintenance' && p.a <= t); }).map(function(r){ return { r:r, q:lgQuote(r, p.a, p.c, p.plan, p.ad, p.ch), fits:(Number(r.capacity) || 2) >= p.ad + p.ch }; }).sort(function(x, y){ return (y.fits - x.fits) || x.q.total - y.q.total; }) : [];
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Find a free room') + '</h2></div><div class="field-row">' + vField('Check in', '<input id="frA" type="date" value="' + p.a + '">') + vField('Check out', '<input id="frC" type="date" value="' + p.c + '">') + '</div><div class="field-row">' + vField('Adults', '<input id="frAd" type="number" inputmode="numeric" min="1" value="' + p.ad + '">') + vField('Children', '<input id="frCh" type="number" inputmode="numeric" min="0" value="' + p.ch + '">') + '</div>' +
+    (plans.length ? vField('Rate', '<select id="frPl">' + vOpts(plans.map(function(x){ return [x.id, x.name]; }), p.plan, 'Standard rate') + '</select>') : '') +
+    (!ok ? lgWarn(tr('Check out must be after check in.')) : free.length ? '<div class="section-title">' + free.length + ' ' + tr(free.length === 1 ? 'room is free' : 'rooms are free') + '</div><div class="rowlist">' + free.map(function(x){ return '<button class="row" type="button" data-fr="' + x.r.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(x.r.name) + '</div><div class="sub">' + esc(tr(x.r.type || '')) + ' · ' + tr('sleeps') + ' ' + (x.r.capacity || 2) + (x.fits ? '' : ' · ' + tr('too small for this group')) + '</div></div><div class="trail num"><b>' + fmtMoney(x.q.total) + '</b><div class="sub">' + nightsTxt(x.q.nightly.length) + '</div></div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No room is free for these dates.') + '</div></div>') +
+    rsBar(rsBtn('frBack', 'Back')));
+  function read(){ var g = function(i){ var e = ov.querySelector(i); return e ? e.value : ''; }; return { a:g('#frA') || t, c:g('#frC') || vAddDays(t, 1), ad:Math.max(1, parseInt(g('#frAd'), 10) || 1), ch:Math.max(0, parseInt(g('#frCh'), 10) || 0), plan:g('#frPl') }; }
+  ov.querySelectorAll('input,select').forEach(function(e){ e.addEventListener('change', function(){ var n = read(); if(e.id === 'frA' && n.c <= n.a) n.c = vAddDays(n.a, 1); openFindRoom(n); }); });
+  ov.querySelectorAll('[data-fr]').forEach(function(x){ x.addEventListener('click', function(){ closeModal(); openStayForm(null, { roomId:x.getAttribute('data-fr'), checkIn:p.a, checkOut:p.c, adults:p.ad, children:p.ch, planId:p.plan }); }); });
+  rsOn(ov, 'frBack', rsGo(openBookingsSheet));
+}
+
+/* ---- make or change a booking ---- */
+function openStayForm(b, pre){
+  var rooms = vRooms(), t = todayKey(), cfg = lgCfg(), v = Object.assign({ checkIn:t, checkOut:vAddDays(t, 1), adults:2, children:0, planId:'', source:'Walk in' }, pre || {}, b || {});
+  if(!rooms.length){ toast(tr('Add your rooms first.')); openRoomsSheet(); return; }
+  if(!b && !v.roomId){ var open1 = rooms.find(function(r){ return r.status !== 'maintenance' && !vList('hosBookings').some(function(x){ return x.roomId === r.id && lgLive(x) && x.checkIn < v.checkOut && x.checkOut > v.checkIn; }); }); if(open1) v.roomId = open1.id; }   // start with a room that is free
+  if(b && !rooms.some(function(r){ return r.id === b.roomId; })){ var hid = vList('hosRooms').find(function(r){ return r.id === b.roomId; }); if(hid) rooms = rooms.concat([hid]); }
+  var unit = function(r){ return r.name + ' (' + fmtMoney(r.rate || 0) + (r.rateBasis === 'person' ? ' ' + tr('per person') : '') + ')'; };
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr(b ? 'Edit booking' : 'New room booking') + '</h2></div>' + vField('Guest name', '<input id="sfGuest" list="sfGuests" value="' + esc(v.guestName || '') + '"><datalist id="sfGuests">' + vClientsList().map(function(c){ return '<option value="' + esc(c.name) + '">'; }).join('') + '</datalist>') +
+    '<div class="field-row">' + vField('Phone or WhatsApp', '<input id="sfPhone" inputmode="tel" value="' + esc(v.phone || '') + '">') + vField('Email (optional)', '<input id="sfMail" type="email" value="' + esc(v.email || '') + '">') + '</div>' +
+    '<div class="field-row">' + vField('Check in', '<input id="sfIn" type="date" value="' + v.checkIn + '">') + vField('Check out', '<input id="sfOut" type="date" value="' + v.checkOut + '">') + '</div>' +
+    '<div class="field-row">' + vField('Adults', '<input id="sfAd" type="number" inputmode="numeric" min="1" value="' + (v.adults || 1) + '">') + vField('Children', '<input id="sfCh" type="number" inputmode="numeric" min="0" value="' + (v.children || 0) + '">') + '</div>' +
+    vField('Room', '<select id="sfRoom">' + vOpts(rooms.map(function(r){ return [r.id, unit(r)]; }), v.roomId || '') + '</select>') +
+    '<div class="field-row">' + (cfg.plans.length ? vField('Rate', '<select id="sfPlan">' + vOpts(cfg.plans.map(function(x){ return [x.id, x.name]; }), v.planId || '', 'Standard rate') + '</select>') : '') + vField('Meals', '<select id="sfMeal">' + vOpts(LG_MEALS.map(function(x){ return [x[0], tr(x[1])]; }), v.meals || '') + '</select>') + '</div>' +
+    vField('Rate per night (N$)', '<input id="sfRate" type="number" inputmode="decimal" step="0.01" value="' + (b ? b.rate : '') + '">') + '<div id="sfQuote" class="banner" style="display:block;"></div>' +
+    (b ? '' : '<div class="field-row">' + vField('Payment received now (N$)', '<input id="sfDep" type="number" inputmode="decimal" step="0.01" min="0">') + vField('Paid by', '<select id="sfDepM">' + vOpts(LG_PAY.map(function(x){ return [x[0], tr(x[1])]; }), 'cash') + '</select>') + '</div>') +
+    '<label class="check" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input id="sfHold" type="checkbox"' + (v.hold ? ' checked' : '') + '> ' + tr('Only hold the room, not confirmed yet') + '</label><div id="sfHoldF"' + (v.hold ? '' : ' style="display:none;"') + '>' + vField('Hold until', '<input id="sfHoldD" type="date" value="' + (v.holdUntil || vAddDays(t, 3)) + '">') + '</div>' +
+    vField('Where did the booking come from?', '<select id="sfSrc">' + vOpts(VH_SOURCES.concat(VH_SOURCES.indexOf(v.source) < 0 ? [v.source] : []).map(function(x){ return [x, tr(x)]; }), v.source) + '</select>') +
+    '<div id="sfAgF"' + (v.source === 'Travel agent' ? '' : ' style="display:none;"') + '><div class="field-row">' + vField('Agent or tour operator', '<input id="sfAgent" maxlength="80" value="' + esc(v.agent || '') + '">') + vField('Their booking number', '<input id="sfAgRef" maxlength="40" value="' + esc(v.agentRef || '') + '">') + '</div></div>' +
+    vField('Food needs and allergies', '<input id="sfDiet" maxlength="160" value="' + esc(v.diet || '') + '" placeholder="' + esc(tr('e.g. vegetarian, no nuts')) + '">') + vField('Arrival time (optional)', '<input id="sfEta" type="time" value="' + esc(v.eta || '') + '">') +
+    vField('Notes (arrival time, meals, requests)', '<textarea id="sfNotes" rows="2">' + esc(v.notes || '') + '</textarea>') + (b ? '' : '<div id="sfMore"></div>') +
+    '<div id="sfErr"></div><div class="actions"><button class="btn btn-primary btn-block" id="sfSave" type="button">' + tr('Save booking') + '</button><button class="btn btn-ghost" id="sfBack" type="button">' + tr('Back') + '</button></div>', { center:true });
+  var $ = function(i){ return ov.querySelector('#' + i); }, rateEl = $('sfRate'), manual = !!(b && (b.rateManual || !Array.isArray(b.nightly))), nightly = null, more = {};
+  function room(){ return rooms.find(function(x){ return x.id === $('sfRoom').value; }); }
+  function pax(){ return { ad:Math.max(1, parseInt($('sfAd').value, 10) || 1), ch:Math.max(0, parseInt($('sfCh').value, 10) || 0) }; }
+  function quote(){
+    var r = room(), a = $('sfIn').value, c = $('sfOut').value, box = $('sfQuote'), p = pax(); nightly = null; if(!r || !a || !c || c <= a){ box.innerHTML = tr('Check out must be after check in.'); return; }
+    var plan = $('sfPlan') ? $('sfPlan').value : '', n = vNights(a, c), total, txt;
+    if(manual){ var m = lgNum(rateEl.value); nightly = []; for(var i = 0; i < n; i++) nightly.push(mRound2(m)); total = mRound2(mRound2(m) * n); txt = tr('Your own price'); }
+    else { var q = lgQuote(r, a, c, plan, p.ad, p.ch); nightly = q.nightly; total = q.total; rateEl.value = nightly.length ? mRound2(total / nightly.length) : ''; txt = lgRoomLines({ checkIn:a, checkOut:c, nightly:nightly }).map(function(x){ return x.n + ' x ' + fmtMoney(x.amt); }).join(' + '); }
+    var free = vRoomFree(r.id, a, c, b && b.id), cap = Number(r.capacity) || 2;
+    box.innerHTML = '<b>' + fmtMoney(total) + '</b> ' + tr('for') + ' ' + nightsTxt(n) + ' (' + txt + ')' + (manual ? ' <button type="button" class="btn btn-ghost" id="sfAuto" style="padding:3px 10px;min-height:0;">' + tr('Use the normal price') + '</button>' : '') + (free ? '' : '<br><b style="color:#ff9d8a;">' + tr('That room is already booked for those dates. Choose another room or other dates.') + '</b>') + (p.ad + p.ch > cap ? '<br>' + tr('This room sleeps') + ' ' + cap + '.' : '') + (r.status === 'maintenance' ? '<br>' + tr('This room is out of order now.') : '');
+    var au = $('sfAuto'); if(au) au.addEventListener('click', function(){ manual = false; quote(); }); extra(a, c, plan);
+  }
+  function extra(a, c, plan){   // more rooms for the same party
+    var box = $('sfMore'); if(!box) return; var free = rooms.filter(function(r){ return r.id !== $('sfRoom').value && r.status !== 'maintenance' && vRoomFree(r.id, a, c); }); Object.keys(more).forEach(function(k){ if(!free.some(function(r){ return r.id === k; })) delete more[k]; });
+    box.innerHTML = free.length ? '<details' + (Object.keys(more).length ? ' open' : '') + '><summary style="cursor:pointer;padding:8px 0;font-weight:700;">' + tr('Book more rooms for this group') + '</summary>' + free.slice(0, 60).map(function(r){ return '<label class="check" style="display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" data-mr="' + r.id + '"' + (more[r.id] ? ' checked' : '') + '> ' + esc(unit(r)) + '</label>'; }).join('') + '<div class="sub">' + tr('Each room is its own booking, for the same number of guests. You can change each one, and charge them together.') + '</div></details>' : '';
+    box.querySelectorAll('[data-mr]').forEach(function(x){ x.addEventListener('change', function(){ if(x.checked) more[x.getAttribute('data-mr')] = 1; else delete more[x.getAttribute('data-mr')]; }); });
+  }
+  ['sfIn', 'sfOut', 'sfAd', 'sfCh', 'sfRoom', 'sfPlan'].forEach(function(i){ var e = $(i); if(e) e.addEventListener('change', function(){ if(i === 'sfIn' && $('sfOut').value <= $('sfIn').value) $('sfOut').value = vAddDays($('sfIn').value, 1); if(i === 'sfPlan'){ var p = lgPlan(e.value); if(p && p.meals != null) $('sfMeal').value = p.meals; } quote(); }); });
+  rateEl.addEventListener('input', function(){ manual = true; quote(); });
+  $('sfHold').addEventListener('change', function(){ $('sfHoldF').style.display = this.checked ? '' : 'none'; }); $('sfSrc').addEventListener('change', function(){ $('sfAgF').style.display = this.value === 'Travel agent' ? '' : 'none'; });
+  $('sfGuest').addEventListener('change', function(){ var c = vClientsList().find(function(x){ return String(x.name).toLowerCase() === $('sfGuest').value.trim().toLowerCase(); }); if(!c) return; if(!$('sfPhone').value) $('sfPhone').value = c.phone || ''; if(!$('sfMail').value) $('sfMail').value = c.email || ''; if(!$('sfDiet').value) $('sfDiet').value = c.diet || ''; });
+  quote();
+  $('sfBack').addEventListener('click', function(){ closeModal(); if(b) openStayView(lgBk(b.id) || b); else openBookingsSheet(); });
+  $('sfSave').addEventListener('click', function(){
+    function fail(m){ $('sfErr').innerHTML = '<div class="banner">' + esc(tr(m)) + '</div>'; }
+    quote(); var g = $('sfGuest').value.trim(), a = $('sfIn').value, c = $('sfOut').value, r = room(), p = pax(), rate = parseFloat(rateEl.value), dep = $('sfDep') ? mRound2(lgNum($('sfDep').value)) : 0, hold = $('sfHold').checked, plan = $('sfPlan') ? $('sfPlan').value : '';
+    if(!g) return fail('Enter the guest name.'); if(!a || !c || c <= a) return fail('Check out must be after check in.'); if(!isFinite(rate) || rate < 0) return fail('Enter the rate per night.'); if(dep < 0) return fail('Enter the amount.');
+    if(!vRoomFree(r.id, a, c, b && b.id)) return fail('That room is already booked for those dates. Choose another room or other dates.');
+    if(hold && !$('sfHoldD').value) return fail('Choose until when to hold the room.');
+    if(!uiOnce('staysave', 900)) return;
+    var phone = $('sfPhone').value.trim(), mail = $('sfMail').value.trim(), diet = $('sfDiet').value.trim(), cust = b && b.customerId && String(b.guestName).toLowerCase() === g.toLowerCase() ? lgCust(b) : vClientsList().find(function(x){ return String(x.name).toLowerCase() === g.toLowerCase(); });
+    // money already received stays with the guest who paid it
+    if(b && lgHeld(b) > 0 && (!cust || cust.id !== b.customerId)) return fail('Money was received under the first name. Give it back first, or keep the name and put the new name in the notes.');
+    if(!cust) cust = lgCust({ customerId:uid('c'), guestName:g, phone:phone });
+    var cp = {}; if(phone && !cust.phone) cp.phone = phone; if(mail && !cust.email) cp.email = mail; if(diet && diet !== cust.diet) cp.diet = diet; if(Object.keys(cp).length){ refs.customers.doc(cust.id).update(cp); Object.assign(cust, cp); }
+    var ids = [r.id].concat(b ? [] : Object.keys(more)), grp = ids.length > 1 ? uid('gr') : (b ? b.groupId || '' : ''), now = new Date().toISOString(), first = null;
+    ids.forEach(function(rid, i){
+      var rm = rooms.find(function(x){ return x.id === rid; }), q = i ? lgQuote(rm, a, c, plan, p.ad, p.ch) : null, nn = i && !manual ? q.nightly : nightly, avg = nn.length ? mRound2(vSum(nn, function(x){ return x; }) / nn.length) : 0;
+      if(i && !vRoomFree(rid, a, c)) return;
+      var old = b ? Object.assign({}, lgBk(b.id) || b) : {}, doc = Object.assign({}, old, { guestName:g, customerId:cust.id, phone:phone, email:mail, adults:p.ad, children:p.ch, roomId:rm.id, roomName:rm.name, checkIn:a, checkOut:c, rate:avg, nightly:nn, rateManual:manual, planId:plan, planName:plan && lgPlan(plan) ? lgPlan(plan).name : '', meals:$('sfMeal').value, source:$('sfSrc').value, agent:$('sfAgent').value.trim(), agentRef:$('sfAgRef').value.trim(), diet:diet, eta:$('sfEta').value, notes:$('sfNotes').value.trim(), hold:hold, holdUntil:hold ? $('sfHoldD').value : '', groupId:grp, groupName:grp ? old.groupName || g : '', status:b ? old.status || b.status : 'reserved', deposit:Number(old.deposit) || 0, createdAt:b ? old.createdAt || b.createdAt : now, takenBy:old.takenBy || (State.session ? State.session.name : '') });
+      delete doc.id; var id = b ? b.id : uid('bk'); doc.ref = lgRef({ id:id, ref:old.ref });
+      if(b){ var ch = {}; Object.keys(doc).forEach(function(k){ if(JSON.stringify(doc[k]) !== JSON.stringify(old[k])) ch[k] = doc[k]; }); vPatch('hosBookings', id, ch); } else { doc.payV = 1; vSave('hosBookings', id, doc); }
+      if(b && old.roomId !== rm.id && old.status === 'in') vPatch('hosRooms', old.roomId, { status:'dirty' });
+      if(!first) first = id; logAudit(b ? 'update' : 'create', 'booking', id, (b ? 'Changed the booking of ' : 'Room booking for ') + g + ', ' + rm.name + ', ' + a + ' to ' + c + ', ' + fmtMoney(vSum(nn, function(x){ return x; })) + (manual ? ' (own price)' : ''));
+    });
+    if(dep > 0) lgAddPayment(lgBk(first), dep, $('sfDepM').value, '');
+    syncNowSafe(); closeModal(); if(dep > 0 && $('sfDepM').value === 'cash' && !(State.till && State.till.current)) toast(tr('Saved. No till is open, so this cash is not in a till count.')); else toast(tr('Booking saved')); openStayView(lgBk(first));
+  });
+}
+
+/* ---- the stay: bill, payments, check in, check out ---- */
+function stayFolio(b){
+  var lines = lgRoomLines(b), room = mRound2(vSum(lines, function(x){ return x.n * x.amt; })), st = b.status === 'out' ? 'closed' : 'open', tabs = vList('hosTabs').filter(function(x){ return x.bookingId === b.id && x.status === st; }), extras = mRound2(vSum(tabs, function(x){ return vSum(x.items || [], function(i){ return i.qty * i.unitPrice; }); })), paid = lgPaid(b);
+  return { nights:vNights(b.checkIn, b.checkOut), lines:lines, room:room, tabs:tabs, extras:extras, total:mRound2(room + extras), paid:paid, due:mRound2(room + extras - paid) };
+}
+function lgGroup(b){ return b.groupId ? vList('hosBookings').filter(function(x){ return x.groupId === b.groupId && x.status !== 'cancelled'; }) : [b]; }
+function lgCheckOut(list){
+  if(!vCartIsFree()) return; list = list.map(function(b){ return lgBk(b.id) || b; });
+  list.forEach(function(b){ var f = stayFolio(b);
+    if(!f.lines.length) return;
+    f.lines.forEach(function(x){ vCartAdd({ productId:'room:' + b.roomId, name:b.roomName + ', ' + x.n + (x.n === 1 ? ' night' : ' nights') + (list.length > 1 ? ', ' + b.guestName : ''), unitPrice:x.amt, qty:x.n, bookingId:b.id, roomId:b.roomId }); });
+    f.tabs.forEach(function(tb){ (tb.items || []).forEach(function(i){ vCartAdd({ productId:i.productId, name:i.name, unitPrice:i.unitPrice, cost:i.cost || 0, qty:i.qty, tabId:tb.id }); }); });
+  });
+  vOpenCharge();
+}
+function openStayView(b){
+  b = lgBk(b.id) || b; var f = stayFolio(b), t = todayKey(), held = lgHeld(b), g = lgGroup(b), rm = vList('hosRooms').find(function(r){ return r.id === b.roomId; }) || {}, cu = vClientsList().find(function(c){ return c.id === b.customerId; }) || {}, live = lgLive(b);
+  var line = function(l, r, bold, sub){ return '<div class="row"><div class="main"><div class="title">' + (bold ? '<b>' + l + '</b>' : l) + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div><div class="trail num">' + (bold ? '<b>' + r + '</b>' : r) + '</div></div>'; }, B = function(k, l, c){ return '<button class="btn ' + (c || 'btn-ghost') + '" data-sa="' + k + '" type="button">' + tr(l) + '</button>'; };
+  var early = b.status === 'in' && b.checkOut > t;
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(b.guestName) + '</h2></div><div class="rowlist"><div class="row"><div class="main"><div class="title">' + esc(b.roomName) + '</div><div class="sub">' + esc(vDayLabel(b.checkIn)) + ' ' + tr('to') + ' ' + esc(vDayLabel(b.checkOut)) + ' · ' + nightsTxt(f.nights) + ' · ' + lgPaxText(b) + '<br>' + tr('Booking number') + ' ' + esc(lgRef(b)) + ' · ' + lgMealName(b.meals) + (b.planName ? ' · ' + esc(b.planName) : '') + (b.eta ? ' · ' + tr('arrives at') + ' ' + esc(b.eta) : '') + (b.agent ? '<br>' + esc(b.agent) + (b.agentRef ? ', ' + esc(b.agentRef) : '') : '') + '</div></div><div class="trail"><span class="rolebadge">' + lgStatusName(b) + '</span></div></div></div>' +
+    (lgIsHold(b) ? lgWarn(tr('This room is only held.') + (b.holdUntil ? ' ' + tr(b.holdUntil < t ? 'The hold ended on' : 'Held until') + ' <b>' + esc(vDayLabel(b.holdUntil)) + '</b>.' : '')) : '') + (b.diet || cu.diet ? lgWarn('<b>' + tr('Food needs and allergies') + ':</b> ' + esc(b.diet || cu.diet)) : '') + (b.notes ? '<div class="banner" style="display:block;">' + esc(b.notes) + '</div>' : '') +
+    (b.status === 'reserved' && b.checkIn <= t && !lgReady(rm) ? lgWarn(tr('The room is not ready yet') + ': ' + tr(VH_STATUS[rm.status] || '')) : '') +
+    '<div class="section-title">' + tr('The bill') + '</div><div class="rowlist">' + f.lines.map(function(x){ return line(tr('Room') + ' (' + x.n + ' x ' + fmtMoney(x.amt) + ')', fmtMoney(x.n * x.amt)); }).join('') +
+    f.tabs.map(function(x){ return line(esc(x.name), fmtMoney(vSum(x.items || [], function(i){ return i.qty * i.unitPrice; })), 0, esc((x.items || []).map(function(i){ return i.qty + ' x ' + i.name; }).join(', ').slice(0, 140))); }).join('') + line(tr('Total'), fmtMoney(f.total), 1) +
+    (b.payV ? lgPays(b) : f.paid ? [{ at:b.createdAt, amount:f.paid }] : []).map(function(p){ return line(tr(p.amount < 0 ? 'Money given back' : 'Paid') + (p.method ? ', ' + tr((LG_PAY.find(function(x){ return x[0] === p.method; }) || ['', ''])[1]) : ''), fmtMoney(p.amount), 0, esc(fmtDateTime(p.at) + (p.ref ? ' · ' + p.ref : '') + (p.by ? ' · ' + p.by : ''))); }).join('') +
+    (live ? line(tr(f.due < -0.004 ? 'Paid too much' : 'Balance to collect'), fmtMoney(Math.abs(f.due)), 1) : b.status === 'out' ? line(tr('Charged at check out'), fmtMoney(b.paidTotal || 0), 1) : '') + (!live && held > 0 ? line(tr('Still held for this guest'), fmtMoney(held), 1) : '') + '</div>' +
+    (g.length > 1 ? '<div class="section-title">' + tr('Rooms in this group') + ' (' + g.length + ')</div><div class="rowlist">' + g.filter(function(x){ return x.id !== b.id; }).map(lgBkRow).join('') + '</div>' : '') +
+    '<div class="actions vs-acts" style="flex-wrap:wrap;"><style>.vs-acts .btn{flex:1 1 44%;}</style>' + (b.status === 'reserved' ? B('in', 'Check in', 'btn-accent') : '') + (b.status === 'in' ? B('out', 'Check out and charge', 'btn-primary') : '') + (b.status === 'in' && g.filter(function(x){ return x.status === 'in'; }).length > 1 ? B('outall', 'Check out the whole group') : '') +
+    (lgIsHold(b) ? B('confirm', 'Confirm the booking') : '') + (live ? B('pay', 'Receive a payment') : '') + (held > 0 && (!live || f.due < -0.004) || (live && held > 0) ? B('back$', 'Give money back') : '') + (b.status === 'in' ? B('tab', 'Add food or drinks') : '') + (live ? B('extra', 'Add another charge') + B('act', 'Book an activity') + B('edit', 'Edit') + B('card', 'Guest details') : '') + (b.status !== 'cancelled' ? B('doc', live ? 'Confirmation or bill' : 'Bill') : '') + (b.phone ? B('wa', 'WhatsApp') : '') + (b.status === 'reserved' ? B('cancel', 'Cancel booking') : '') + (b.status === 'cancelled' && b.checkOut > t ? B('again', 'Bring this booking back') : '') + B('back', 'Back') + '</div>');
+  var re = function(){ closeModal(); openStayView(lgBk(b.id) || b); };
+  ov.querySelectorAll('[data-st]').forEach(function(x){ x.addEventListener('click', function(){ var o = lgBk(x.getAttribute('data-st')); closeModal(); if(o) openStayView(o); }); });
+  ov.querySelectorAll('[data-sa]').forEach(function(x){ x.addEventListener('click', function(){
+    var a = x.getAttribute('data-sa');
+    if(a === 'back'){ closeModal(); openBookingsSheet(); }
+    else if(a === 'in'){
+      var other = vList('hosBookings').find(function(o){ return o.id !== b.id && o.roomId === b.roomId && o.status === 'in'; });
+      if(other){ toast(tr('This room is still in use by') + ' ' + other.guestName); return; }
+      var go = function(){ vPatch('hosBookings', b.id, { status:'in', hold:false, holdUntil:'', checkedInAt:new Date().toISOString(), checkedInBy:State.session ? State.session.name : '' }); logAudit('other', 'booking', b.id, 'Checked in ' + b.guestName); syncNowSafe(); re(); };
+      var why = b.checkIn > t ? tr('This guest is only expected on') + ' ' + vDayLabel(b.checkIn) + '.' : !lgReady(rm) ? tr('The room is not ready yet') + ': ' + tr(VH_STATUS[rm.status] || '') + '.' : '';
+      if(why) confirmSheet(tr('Check in now?'), why, tr('Check in'), go); else go();
+    }
+    else if(a === 'confirm'){ vPatch('hosBookings', b.id, { hold:false, holdUntil:'' }); logAudit('update', 'booking', b.id, 'Confirmed the booking of ' + b.guestName); syncNowSafe(); re(); }
+    else if(a === 'pay'){ closeModal(); openStayPay(b); } else if(a === 'back$'){ closeModal(); openStayPayBack(b); }
+    else if(a === 'cancel'){ closeModal(); openStayCancel(b); }
+    else if(a === 'again'){ if(!vRoomFree(b.roomId, b.checkIn, b.checkOut, b.id)){ toast(tr('That room is already booked for those dates. Choose another room or other dates.')); return; } vPatch('hosBookings', b.id, { status:'reserved', noShow:false }); logAudit('update', 'booking', b.id, 'Brought back the booking of ' + b.guestName); syncNowSafe(); re(); }
+    else if(a === 'edit'){ closeModal(); openStayForm(b); } else if(a === 'tab'){ closeModal(); openTabForm(null, b); } else if(a === 'extra'){ closeModal(); openStayExtra(b); } else if(a === 'act'){ closeModal(); openActivityForm(b); }
+    else if(a === 'card'){ closeModal(); openGuestCard(b); } else if(a === 'doc'){ closeModal(); openStayDocs(b); }
+    else if(a === 'wa'){ var l = vWaLink(b.phone, lgMessage(b)); if(l) window.open(l, '_blank', 'noopener'); }
+    else if(a === 'out' || a === 'outall'){
+      var set = a === 'outall' ? g.filter(function(o){ return o.status === 'in'; }) : [b];
+      if(early && a === 'out') confirmSheet(tr('Guest is leaving early?'), tr('The booking runs until') + ' ' + vDayLabel(b.checkOut) + '. ' + tr('All booked nights are charged. To charge fewer nights, edit the booking first.'), tr('Check out and charge'), function(){ lgCheckOut(set); }); else lgCheckOut(set);
+    }
+  }); });
+}
+function openStayPay(b){
+  var f = stayFolio(b), due = Math.max(0, f.due), ov = openSheet(rsHead('Receive a payment') + '<div class="banner" style="display:block;">' + esc(b.guestName) + ', ' + esc(b.roomName) + '<br>' + tr('Balance to collect') + ' <b>' + fmtMoney(due) + '</b></div>' + vField('Amount received', '<input id="spAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="' + due.toFixed(2) + '">') + vField('Paid by', '<select id="spM">' + vOpts(LG_PAY.map(function(x){ return [x[0], tr(x[1])]; }), 'cash') + '</select>') + vField('Reference (optional)', '<input id="spRef" maxlength="60">') + '<div id="spErr"></div>' + rsNote('Record it once the money is in your hand, on your card machine or in your bank account.') + rsBar(rsBtn('spSave', 'Save payment', 'btn-primary') + rsBtn('spBack', 'Back')), { center:true });
+  rsOn(ov, 'spBack', rsGo(function(){ openStayView(b); }));
+  rsOn(ov, 'spSave', function(){
+    var n = mRound2(lgNum(ov.querySelector('#spAmt').value)), m = ov.querySelector('#spM').value; if(!(n > 0)) return rsErr(ov, 'spErr', 'Enter the amount.'); if(!uiOnce('staypay', 1200)) return;
+    lgAddPayment(b, n, m, ov.querySelector('#spRef').value.trim()); if(lgIsHold(lgBk(b.id))) vPatch('hosBookings', b.id, { hold:false, holdUntil:'' });
+    toast(m === 'cash' && !(State.till && State.till.current) ? tr('Saved. No till is open, so this cash is not in a till count.') : tr('Payment recorded') + ', ' + fmtMoney(n)); closeModal(); setTimeout(function(){ openStayView(lgBk(b.id)); }, 60);
+  });
+}
+function openStayPayBack(b){
+  lgSettleOld(b); b = lgBk(b.id); var held = lgHeld(b), ov = openSheet(rsHead('Give money back') + '<div class="banner" style="display:block;">' + esc(b.guestName) + '<br>' + tr('Paid and not used yet') + ' <b>' + fmtMoney(held) + '</b></div>' + vField('Amount to give back', '<input id="sbAmt" type="number" inputmode="decimal" step="0.01" min="0">') + vField('Paid by', '<select id="sbM">' + vOpts(LG_PAY.map(function(x){ return [x[0], tr(x[1])]; }), 'bank') + '</select>') + '<div id="sbErr"></div>' + rsBar(rsBtn('sbSave', 'Give money back', 'btn-primary') + rsBtn('sbBack', 'Back')), { center:true });
+  rsOn(ov, 'sbBack', rsGo(function(){ openStayView(b); }));
+  rsOn(ov, 'sbSave', function(){
+    var n = mRound2(lgNum(ov.querySelector('#sbAmt').value)), m = ov.querySelector('#sbM').value; if(!(n > 0)) return rsErr(ov, 'sbErr', 'Enter the amount.'); if(n > held + 0.004) return rsErr(ov, 'sbErr', 'That is more than the guest has paid.');
+    var go = function(ap){ if(n > lgHeld(lgBk(b.id)) + 0.004 || !uiOnce('staypay', 1200)) return; lgAddPayment(b, -n, m, '', ap ? ap.name : ''); toast(tr('Recorded')); closeModal(); setTimeout(function(){ openStayView(lgBk(b.id)); }, 60); };
+    if(isRestricted()) askApprovalSheet(tr('Approve giving money back'), go); else go(null);
+  });
+}
+function openStayCancel(b){
+  lgSettleOld(b); b = lgBk(b.id); var held = lgHeld(b), ov = openSheet(rsHead('Cancel booking') + '<div class="banner" style="display:block;">' + esc(b.guestName) + ', ' + esc(b.roomName) + ', ' + esc(vDayLabel(b.checkIn)) + '</div>' + vField('Why?', '<select id="scWhy">' + vOpts([['noshow', tr('The guest did not arrive')]].concat(LG_CANCEL.map(function(x){ return [x, tr(x)]; })), LG_CANCEL[0]) + '</select>') +
+    (held > 0 ? '<div class="banner" style="display:block;">' + tr('Already paid') + ' <b>' + fmtMoney(held) + '</b></div>' + vField('Cancellation fee you keep (N$)', '<input id="scFee" type="number" inputmode="decimal" step="0.01" min="0" max="' + held + '" placeholder="0.00">') + rsNote('Keep to the terms your guest agreed to. The fee is recorded as a sale. The rest stays on the guest’s account until you give it back.') : '') + '<div id="scErr"></div>' + rsBar(rsBtn('scSave', 'Cancel this booking', 'btn-danger') + rsBtn('scBack', 'Back')), { center:true });
+  rsOn(ov, 'scBack', rsGo(function(){ openStayView(b); }));
+  rsOn(ov, 'scSave', function(){
+    var fe = ov.querySelector('#scFee'), fee = fe ? mRound2(lgNum(fe.value)) : 0, why = ov.querySelector('#scWhy').value; if(fee < 0 || fee > held + 0.004) return rsErr(ov, 'scErr', 'The fee cannot be more than the guest has paid.'); if(fee > 0 && !vCartIsFree()) return;
+    if(!uiOnce('staycancel', 1200)) return;
+    vList('hosTabs').forEach(function(x){ if(x.bookingId === b.id && x.status === 'open') vPatch('hosTabs', x.id, { status:'cancelled' }); }); vList('hosActivities').forEach(function(x){ if(x.bookingId === b.id && x.status === 'booked') vPatch('hosActivities', x.id, { status:'cancelled' }); });
+    vPatch('hosBookings', b.id, { status:'cancelled', noShow:why === 'noshow', cancelReason:why === 'noshow' ? 'Did not arrive' : why, cancelledAt:new Date().toISOString(), cancelFee:fee, hold:false });
+    logAudit('other', 'booking', b.id, (why === 'noshow' ? 'Guest did not arrive: ' : 'Cancelled booking for ') + b.guestName + (fee ? ', fee ' + fmtMoney(fee) : '')); syncNowSafe(); closeModal();
+    if(fee > 0){ vCartAdd({ productId:'cancelfee', name:'Cancellation fee, ' + b.guestName, unitPrice:fee, qty:1 }); finalizeSale('credit', lgCust(b), { depositUsed:fee, depositParts:[{ id:b.id, amount:fee }], stayFee:b.id }); }
+    else setTimeout(function(){ openStayView(lgBk(b.id)); }, 60);
+  });
+}
+function lgPostTab(b, name, items){ var id = uid('tb'); vSave('hosTabs', id, { name:name, items:items, status:'open', bookingId:b.id, createdAt:new Date().toISOString(), openedBy:State.session ? State.session.name : '' }); syncNowSafe(); return id; }
+function openStayExtra(b){
+  var ov = openSheet(rsHead('Add another charge') + rsNote('For laundry, a transfer, firewood or anything else. It goes on the room bill and is paid at check out.') + vField('What is it for?', '<input id="seN" maxlength="80" list="seL"><datalist id="seL">' + ['Laundry', 'Airport transfer', 'Firewood', 'Packed lunch', 'Late check out', 'Extra bed', 'Park entry fee'].map(function(x){ return '<option value="' + tr(x) + '">'; }).join('') + '</datalist>') + '<div class="field-row">' + vField('How many', '<input id="seQ" type="number" inputmode="numeric" min="1" value="1">') + vField('Price each (N$)', '<input id="seP" type="number" inputmode="decimal" step="0.01" min="0">') + '</div><div id="seErr"></div>' + rsBar(rsBtn('seSave', 'Add to the room bill', 'btn-primary') + rsBtn('seBack', 'Back')), { center:true });
+  rsOn(ov, 'seBack', rsGo(function(){ openStayView(b); }));
+  rsOn(ov, 'seSave', function(){ var n = ov.querySelector('#seN').value.trim(), q = parseInt(ov.querySelector('#seQ').value, 10), p = mRound2(lgNum(ov.querySelector('#seP').value)); if(!n || !(q > 0) || !(p > 0)) return rsErr(ov, 'seErr', 'Enter what it is for, how many and the price.'); lgPostTab(b, n, [{ productId:'extra', name:n, unitPrice:p, cost:0, qty:q }]); logAudit('create', 'booking', b.id, 'Added ' + n + ' ' + fmtMoney(q * p) + ' to the bill of ' + b.guestName); closeModal(); setTimeout(function(){ openStayView(lgBk(b.id)); }, 60); });
+}
+
+/* ---- guest details and the registration card ---- */
+function openGuestCard(b){
+  var c = lgCust(b), F = [['nationality', 'Nationality', 60], ['idNo', 'ID or passport number', 40], ['address', 'Home address', 160], ['vehicle', 'Vehicle registration', 30], ['nextOfKin', 'Emergency contact', 100], ['diet', 'Food needs and allergies', 160], ['guestNote', 'What to remember for next time', 200]];
+  var ov = openSheet(rsHead('Guest details') + rsNote('Only write down what you need. Ask the guest first, and keep it private.') + '<div class="sub" style="margin-bottom:8px;"><b>' + esc(c.name) + '</b></div>' + F.map(function(x){ return vField(x[1], '<input id="gc_' + x[0] + '" maxlength="' + x[2] + '" value="' + esc(c[x[0]] || '') + '">'); }).join('') + rsBar(rsBtn('gcSave', 'Save', 'btn-primary') + rsBtn('gcPrint', 'Registration card') + rsBtn('gcBack', 'Back')), { center:true });
+  function save(){ var p = {}; F.forEach(function(x){ p[x[0]] = ov.querySelector('#gc_' + x[0]).value.trim(); }); refs.customers.doc(c.id).update(p); Object.assign(c, p); if(b.id) vPatch('hosBookings', b.id, { diet:p.diet, nationality:p.nationality }); syncNowSafe(); return p; }
+  rsOn(ov, 'gcBack', rsGo(function(){ openStayView(b); })); rsOn(ov, 'gcSave', function(){ save(); toast(tr('Saved')); closeModal(); setTimeout(function(){ openStayView(b); }, 60); });
+  rsOn(ov, 'gcPrint', function(){ var p = save(), cf = lgCfg(); lgPdf('Guest registration card', 'Guest', [['Guest', c.name], ['Booking number', lgRef(b)], ['Room', b.roomName], ['Stay', b.checkIn + ' ' + tr('to') + ' ' + b.checkOut]], [], [{ label:'Detail', width:60 }, { label:'Guest', width:122, wrap:true }], [[tr('Phone or WhatsApp'), b.phone || ''], [tr('Email'), b.email || '']].concat(F.slice(0, 6).map(function(x){ return [tr(x[1]), p[x[0]] || '']; })).concat([[tr('Guests'), lgPaxText(b)], [tr('Terms'), cf.terms || ''], [tr('Date'), ''], [tr('Signature of the guest'), '\n\n']]), [], 'registration-' + lgRef(b)); });
+}
+async function lgPdf(title, pill, details, notes, cols, rows, bold, file, csv){
+  if(!await ensureJsPDF()){ toast(tr('Couldn’t load the PDF engine. Check your connection and try again')); return; }
+  var doc = acctTableDoc(getJsPDF(), { title:title, pill:pill, details:details, notes:notes, cols:cols, rows:rows, bold:bold }); await saveGeneratedPdf(doc, file + '.pdf', csv ? { csv:csv } : {});
+}
+/* ---- confirmation, quote and bill ---- */
+function lgMessage(b){
+  var f = stayFolio(b), c = lgCfg(), L = [tr('Hello') + ' ' + b.guestName + ',', '', b.status === 'out' ? tr('Thank you for staying with us at') + ' ' + vShop() + '.' : lgIsHold(b) ? tr('We are holding this room for you at') + ' ' + vShop() + (b.holdUntil ? ' ' + tr('until') + ' ' + vDayLabel(b.holdUntil) : '') + '.' : tr('Your booking is confirmed at') + ' ' + vShop() + '.', '', tr('Booking number') + ': ' + lgRef(b), tr('Room') + ': ' + b.roomName, tr('Check in') + ': ' + vDayLabel(b.checkIn) + ', ' + tr('from') + ' ' + c.inTime, tr('Check out') + ': ' + vDayLabel(b.checkOut) + ', ' + tr('before') + ' ' + c.outTime, tr('Guests') + ': ' + lgPaxText(b), tr('Meals') + ': ' + lgMealName(b.meals), '', tr('Total') + ': ' + fmtMoney(f.total)];
+  if(f.paid) L.push(tr('Paid') + ': ' + fmtMoney(f.paid)); if(lgLive(b)) L.push(tr('Balance to pay') + ': ' + fmtMoney(Math.max(0, f.due)));
+  if(lgLive(b) && f.due > 0.004 && c.bank) L.push('', tr('Bank details') + ':', c.bank, tr('Reference') + ': ' + lgRef(b)); if(c.terms && lgLive(b)) L.push('', c.terms); return L.join('\n');
+}
+function openStayDocs(b){
+  var out = b.status === 'out', ov = openSheet(rsHead(lgLive(b) ? 'Confirmation or bill' : 'Bill') + '<div class="banner" style="display:block;white-space:pre-wrap;">' + esc(lgMessage(b)) + '</div>' + (lgCfg().bank || out ? '' : rsNote('Add your bank details and booking terms under Rates and lodge settings, so guests see how to pay.')) + rsBar((b.phone ? rsBtn('sdWa', 'Send on WhatsApp', 'btn-primary') : '') + rsBtn('sdCopy', 'Copy the message') + rsBtn('sdPdf', 'Save as PDF') + rsBtn('sdBack', 'Back')));
+  rsOn(ov, 'sdBack', rsGo(function(){ openStayView(b); })); rsOn(ov, 'sdCopy', function(){ copyText(lgMessage(b), tr('Copied')); }); rsOn(ov, 'sdWa', function(){ var l = vWaLink(b.phone, lgMessage(b)); if(l) window.open(l, '_blank', 'noopener'); });
+  rsOn(ov, 'sdPdf', function(){
+    var f = stayFolio(b), c = lgCfg(), rows = f.lines.map(function(x){ return [tr('Room') + ' ' + b.roomName, String(x.n), fmtMoney(x.amt), fmtMoney(x.n * x.amt)]; }); f.tabs.forEach(function(t){ (t.items || []).forEach(function(i){ rows.push([i.name, String(i.qty), fmtMoney(i.unitPrice), fmtMoney(i.qty * i.unitPrice)]); }); });
+    rows.push([tr('Total'), '', '', fmtMoney(f.total)]); if(f.paid) rows.push([tr('Paid'), '', '', fmtMoney(f.paid)]); if(lgLive(b)) rows.push([tr('Balance to pay'), '', '', fmtMoney(Math.max(0, f.due))]);
+    var hold = lgIsHold(b), notes = [tr('Meals') + ': ' + lgMealName(b.meals) + '.  ' + tr('Check in') + ' ' + tr('from') + ' ' + c.inTime + ', ' + tr('Check out') + ' ' + tr('before') + ' ' + c.outTime + '.']; if(lgLive(b) && f.due > 0.004 && c.bank) notes.push(tr('Bank details') + ': ' + c.bank.replace(/\n/g, ', ') + '. ' + tr('Reference') + ': ' + lgRef(b)); if(c.terms) notes.push(c.terms); notes.push(tr('This is not a tax invoice. The tax invoice or receipt is given when the stay is charged.'));
+    lgPdf(out ? 'Statement of stay' : hold ? 'Quote and room hold' : 'Booking confirmation', lgStatusName(b), [['Guest', b.guestName], ['Booking number', lgRef(b)], ['Check in', b.checkIn], ['Check out', b.checkOut], ['Guests', lgPaxText(b)]], notes, [{ label:'Description', width:92, wrap:true }, { label:'Number', width:22, align:'right' }, { label:'Price', width:34, align:'right' }, { label:'Amount', width:34, align:'right' }], rows, [f.lines.length + vSum(f.tabs, function(t){ return (t.items || []).length; }), rows.length - 1], (out ? 'stay-' : 'booking-') + lgRef(b));
+  });
+}
+
+/* ---- the guest book ---- */
+function openGuestsSheet(q){
+  q = typeof q === 'string' ? q : ''; var map = {};
+  vList('hosBookings').filter(function(b){ return b.status !== 'cancelled'; }).forEach(function(b){ var k = b.customerId || String(b.guestName).toLowerCase(), m = map[k] || (map[k] = { id:b.customerId, name:b.guestName, phone:b.phone, n:0, last:'', nights:0, spent:0, b:b }); m.n++; m.nights += vNights(b.checkIn, b.checkOut); m.spent += b.status === 'out' ? Number(b.paidTotal) || 0 : 0; if(b.checkIn > m.last){ m.last = b.checkIn; m.b = b; m.phone = b.phone || m.phone; } });
+  var list = Object.keys(map).map(function(k){ return map[k]; }).filter(function(g){ return !q || (g.name + ' ' + (g.phone || '')).toLowerCase().indexOf(q.toLowerCase()) >= 0; }).sort(function(a, b){ return String(b.last).localeCompare(String(a.last)); });
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Guests') + '</h2></div><div class="field"><input id="gsQ" type="search" value="' + esc(q) + '" placeholder="' + esc(tr('Search name or phone')) + '" aria-label="' + esc(tr('Search name or phone')) + '"></div>' + (list.length ? '<div class="rowlist">' + list.slice(0, 100).map(function(g){ return '<button class="row" type="button" data-gs="' + g.b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(g.name) + (g.n > 1 ? ' · ' + tr('came back') : '') + '</div><div class="sub">' + esc(g.phone || tr('No phone')) + ' · ' + tr('last stay') + ' ' + esc(vDayLabel(g.last)) + '</div></div><div class="trail">' + g.n + ' ' + tr(g.n === 1 ? 'stay' : 'stays') + '<div class="sub">' + nightsTxt(g.nights) + (isManagerOrOwner() && g.spent ? '<br>' + fmtMoney(g.spent) : '') + '</div></div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr(q ? 'No guest matches that' : 'Guests appear here after their first booking.') + '</div></div>') + '<div class="actions"><button class="btn btn-ghost btn-block" id="gsClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#gsClose').addEventListener('click', closeModal); ov.querySelector('#gsQ').addEventListener('change', function(){ openGuestsSheet(this.value.trim()); }); ov.querySelectorAll('[data-gs]').forEach(function(x){ x.addEventListener('click', function(){ var b = lgBk(x.getAttribute('data-gs')); closeModal(); openGuestView(b); }); });
+}
+function openGuestView(b){
+  var c = lgCust(b), nm = String(b.guestName || '').toLowerCase(), st = vList('hosBookings').filter(function(x){ return x.customerId ? x.customerId === c.id : String(x.guestName || '').toLowerCase() === nm; }).sort(function(a, d){ return String(d.checkIn).localeCompare(String(a.checkIn)); }), info = [['Phone or WhatsApp', c.phone || b.phone], ['Email', c.email || b.email], ['Nationality', c.nationality], ['Food needs and allergies', c.diet], ['What to remember for next time', c.guestNote]].filter(function(x){ return x[1]; });
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(c.name) + '</h2></div>' + (info.length ? '<div class="rowlist">' + info.map(function(x){ return rsRow(tr(x[0]), x[1]); }).join('') + '</div>' : '') + '<div class="section-title">' + tr('Stays') + '</div><div class="rowlist">' + st.map(lgBkRow).join('') + '</div>' + rsBar(rsBtn('gvNew', 'Book again', 'btn-primary') + rsBtn('gvEdit', 'Guest details') + rsBtn('gvBack', 'Back')));
+  rsOn(ov, 'gvBack', rsGo(openGuestsSheet)); rsOn(ov, 'gvEdit', rsGo(function(){ openGuestCard(b); })); rsOn(ov, 'gvNew', rsGo(function(){ openStayForm(null, { guestName:c.name, phone:c.phone || b.phone, email:c.email || b.email, diet:c.diet || '', roomId:b.roomId, adults:b.adults, children:b.children }); }));
+  ov.querySelectorAll('[data-st]').forEach(function(x){ x.addEventListener('click', function(){ var o = lgBk(x.getAttribute('data-st')); closeModal(); if(o) openStayView(o); }); });
+}
+
+/* ---- the day sheet: one page for reception, the kitchen, housekeeping and the guides ---- */
+function lgDay(d){
+  var all = vList('hosBookings').filter(function(b){ return b.status !== 'cancelled'; }), slept = all.filter(function(b){ return b.checkIn < d && b.checkOut >= d && (b.status === 'in' || b.status === 'reserved' || (b.status === 'out' && b.checkOut >= d)); }), night = all.filter(function(b){ return b.checkIn <= d && b.checkOut > d && b.status !== 'out'; }), P = function(l){ return vSum(l, lgPax); }, m = function(l, k){ return P(l.filter(function(b){ return k.indexOf(b.meals || '') >= 0; })); };
+  return { d:d, arrive:all.filter(function(b){ return b.checkIn === d && (b.status === 'reserved' || b.status === 'in'); }), leave:all.filter(function(b){ return b.checkOut === d && lgLive(b); }), night:night, pax:P(night), breakfast:m(slept, ['bb', 'dbb', 'fb']), lunch:m(night, ['fb']), dinner:m(night, ['dbb', 'fb']), diet:night.concat(slept).filter(function(b, i, a){ return b.diet && a.indexOf(b) === i; }), acts:vList('hosActivities').filter(function(a){ return a.date === d && a.status !== 'cancelled'; }).sort(function(a, b){ return String(a.time).localeCompare(String(b.time)); }), broken:vRooms().filter(function(r){ return r.status === 'maintenance'; }) };
+}
+function openDaySheet(d){
+  d = typeof d === 'string' && d ? d : todayKey(); var x = lgDay(d), sec = function(t, l, f){ return '<div class="section-title">' + tr(t) + ' (' + l.length + ')</div>' + (l.length ? '<div class="rowlist">' + l.map(f).join('') + '</div>' : '<div class="sub" style="margin:0 2px 8px;">' + tr('None') + '</div>'); }, bk = function(b){ return '<button class="row" type="button" data-st="' + b.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(b.roomName) + ', ' + esc(b.guestName) + '</div><div class="sub">' + lgPaxText(b) + ' · ' + lgMealName(b.meals) + (b.eta && b.checkIn === d ? ' · ' + tr('arrives at') + ' ' + esc(b.eta) : '') + '</div></div><div class="trail"><span class="rolebadge">' + lgStatusName(b) + '</span></div></button>'; };
+  var ov = openSheet(rsHead('Day sheet') + vField('Date', '<input id="dsD" type="date" value="' + d + '">') + '<div class="stats">' + vStat('Guests tonight', x.pax) + vStat('Breakfasts', x.breakfast) + vStat('Lunches', x.lunch) + vStat('Dinners', x.dinner) + '</div>' +
+    sec('Food needs and allergies', x.diet, function(b){ return rsRow(b.roomName + ', ' + b.guestName, b.diet); }) + sec('Arriving', x.arrive, bk) + sec('Leaving', x.leave, bk) + sec('Activities', x.acts, function(a){ return rsRow((a.time || '') + ' ' + lgActName(a), a.guestName + ', ' + a.people + ' ' + tr('people') + (a.guide ? ', ' + a.guide : '')); }) + sec('Staying tonight', x.night, bk) + (x.broken.length ? sec('Out of order', x.broken, function(r){ return rsRow(r.name, tr(r.type || '')); }) : '') + rsBar(rsBtn('dsPdf', 'Print or save', 'btn-primary') + rsBtn('dsCopy', 'Copy for WhatsApp') + rsBtn('dsClose', 'Close')));
+  ov.querySelector('#dsD').addEventListener('change', function(){ if(this.value) openDaySheet(this.value); }); rsOn(ov, 'dsClose', closeModal);
+  ov.querySelectorAll('[data-st]').forEach(function(e){ e.addEventListener('click', function(){ var o = lgBk(e.getAttribute('data-st')); closeModal(); if(o) openStayView(o); }); });
+  var rows = []; [['Arriving', x.arrive], ['Leaving', x.leave], ['Staying tonight', x.night]].forEach(function(s){ s[1].forEach(function(b){ rows.push([tr(s[0]), b.roomName, b.guestName, lgPaxText(b), lgMealName(b.meals), b.diet || '']); }); }); x.acts.forEach(function(a){ rows.push([tr('Activity'), a.time || '', a.guestName, a.people + ' ' + tr('people'), lgActName(a), a.guide || '']); });
+  rsOn(ov, 'dsPdf', function(){ lgPdf('Day sheet', vDayLabel(d), [['Date', d], ['Guests tonight', String(x.pax)], ['Breakfasts', String(x.breakfast)], ['Lunches', String(x.lunch)], ['Dinners', String(x.dinner)]], [], [{ label:'What', width:26, wrap:true }, { label:'Room or time', width:28, wrap:true }, { label:'Guest', width:36, wrap:true }, { label:'Guests', width:26, wrap:true }, { label:'Meals or activity', width:32, wrap:true }, { label:'Food needs or guide', width:34, wrap:true }], rows, [], 'day-sheet-' + d); });
+  rsOn(ov, 'dsCopy', function(){ copyText(vShop() + ', ' + vDayLabel(d) + '\n' + tr('Guests tonight') + ': ' + x.pax + '\n' + tr('Breakfasts') + ': ' + x.breakfast + ', ' + tr('Lunches') + ': ' + x.lunch + ', ' + tr('Dinners') + ': ' + x.dinner + '\n\n' + rows.map(function(r){ return r.filter(Boolean).join(', '); }).join('\n'), tr('Copied')); });
+}
+
+/* ---- housekeeping ---- */
+function openHouseSheet(){
+  var t = todayKey(), inn = vList('hosBookings').filter(function(b){ return b.status === 'in'; }), arr = vList('hosBookings').filter(function(b){ return b.status === 'reserved' && b.checkIn === t; }), staff = vStaffNames();
+  var rooms = vRooms().map(function(r){ var s = inn.find(function(b){ return b.roomId === r.id; }), a = arr.find(function(b){ return b.roomId === r.id; }), dirty = r.status === 'dirty', serve = s && s.checkOut > t && s.checkIn < t && r.servedOn !== t; return { r:r, s:s, a:a, serve:serve, rank:r.status === 'maintenance' ? 6 : dirty && a ? 0 : dirty ? 1 : s && s.checkOut <= t ? 2 : serve ? 3 : r.status === 'clean' || !r.status ? 4 : 5 }; }).sort(function(x, y){ return x.rank - y.rank || String(x.r.name).localeCompare(String(y.r.name), undefined, { numeric:true }); });
+  var n = function(f){ return rooms.filter(f).length; };
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Room cleaning') + '</h2></div>' + (rooms.length ? '<div class="stats">' + vStat('To clean', n(function(x){ return x.r.status === 'dirty'; })) + vStat('Daily service', n(function(x){ return x.serve; })) + vStat('Clean', n(function(x){ return !x.r.status || x.r.status === 'clean'; })) + vStat('Inspected', n(function(x){ return x.r.status === 'inspected'; })) + '</div><div class="rowlist">' + rooms.map(function(x){ var r = x.r, why = x.rank === 0 ? tr('Clean this first, a guest arrives today') : x.s ? (x.s.checkOut <= t ? tr('Guest leaves today') : tr('Guest is staying')) : x.a ? tr('A guest arrives today') : tr('Empty');
+      return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;gap:8px;"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub"' + (x.rank === 0 ? ' style="color:#F2C25A;"' : '') + '>' + why + '</div></div><div class="trail"><span class="rolebadge">' + tr(VH_STATUS[r.status || 'clean']) + '</span></div></div><div class="actions" style="margin:8px 0 0;flex-wrap:wrap;"><select data-hk="' + r.id + '" aria-label="' + esc(tr('Room status')) + '" style="flex:1 1 40%;min-width:0;padding:8px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:inherit;font-size:13px;">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select><select data-hw="' + r.id + '" aria-label="' + esc(tr('Who cleans it')) + '" style="flex:1 1 40%;min-width:0;padding:8px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:inherit;font-size:13px;">' + vOpts(staff, r.cleaner || '', 'Nobody chosen') + '</select>' + (x.serve ? '<button class="btn btn-ghost" type="button" data-hs="' + r.id + '" style="padding:6px 10px;">' + tr('Service done') + '</button>' : '') + '</div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('Rooms appear here once reception adds them.') + '</div></div>') + '<div class="actions"><button class="btn btn-ghost btn-block" id="hkClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#hkClose').addEventListener('click', closeModal);
+  ov.querySelectorAll('[data-hk]').forEach(function(s){ s.addEventListener('change', function(){
+    if(s.value === 'inspected' && isRestricted()){ var r = vRooms().find(function(x){ return x.id === s.getAttribute('data-hk'); }); s.value = r.status || 'clean'; toast(tr('A manager marks a room as inspected.')); return; }
+    vPatch('hosRooms', s.getAttribute('data-hk'), { status:s.value, statusAt:new Date().toISOString(), statusBy:State.session ? State.session.name : '' }); syncNowSafe(); toast(tr('Room updated')); openHouseSheet(); }); });
+  ov.querySelectorAll('[data-hw]').forEach(function(s){ s.addEventListener('change', function(){ vPatch('hosRooms', s.getAttribute('data-hw'), { cleaner:s.value }); syncNowSafe(); toast(tr('Saved')); }); });
+  ov.querySelectorAll('[data-hs]').forEach(function(s){ s.addEventListener('click', function(){ vPatch('hosRooms', s.getAttribute('data-hs'), { servedOn:todayKey() }); syncNowSafe(); openHouseSheet(); }); });
+}
+
+/* ---- activities: the lodge's own list, seats, guides, and the room bill ---- */
+function lgActs(){ var a = lgCfg().acts; return a.length ? a : [{ id:'drive', name:'Game drive', price:0, seats:0 }]; }
+function lgActName(a){ return a.actName || tr(VH_ACTS[a.kind] || a.kind || 'Activity'); }
+function lgSeatsUsed(id, d, time, except){ return vSum(vList('hosActivities').filter(function(a){ return a.id !== except && a.kind === id && a.date === d && (a.time || '') === (time || '') && a.status !== 'cancelled'; }), function(a){ return a.people; }); }
+function openActivitiesSheet(){
+  var today = todayKey(), list = vList('hosActivities').filter(function(a){ return a.status === 'booked' && !(a.bookingId && a.date < today); }).sort(function(a, b){ return String(a.date + a.time).localeCompare(String(b.date + b.time)); });
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Activities') + '</h2></div>' + (list.length ? '<div class="rowlist">' + list.map(function(a){ return '<button class="row" type="button" data-ac="' + a.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(lgActName(a)) + ', ' + esc(a.guestName) + '</div><div class="sub">' + esc(vDayLabel(a.date)) + ' ' + esc(a.time || '') + ', ' + a.people + ' ' + tr('people') + (a.guide ? ', ' + esc(a.guide) : '') + (a.bookingId ? ', ' + tr('on the room bill') : a.date < today ? ', ' + tr('not charged yet') : '') + '</div></div><div class="trail num"><b>' + fmtMoney(a.people * a.price) + '</b></div></button>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No activities booked') + '</div></div>') + '<div class="actions"><button class="btn btn-primary" id="acNew" type="button">' + tr('Book an activity') + '</button>' + (isManagerOrOwner() ? '<button class="btn btn-ghost" id="acList" type="button">' + tr('Your activities and prices') + '</button>' : '') + '<button class="btn btn-ghost" id="acClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#acClose').addEventListener('click', closeModal); ov.querySelector('#acNew').addEventListener('click', function(){ closeModal(); openActivityForm(); }); var al = ov.querySelector('#acList'); if(al) al.addEventListener('click', function(){ closeModal(); openLodgeSettings(); });
+  ov.querySelectorAll('[data-ac]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openActivityView(vList('hosActivities').find(function(a){ return a.id === b.getAttribute('data-ac'); })); }); });
+}
+function openActivityForm(bk){
+  var acts = lgActs(), stays = vList('hosBookings').filter(lgLive).sort(function(a, b){ return String(a.roomName).localeCompare(String(b.roomName)); }), t = todayKey(); bk = bk && bk.id ? bk : null;
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Book an activity') + '</h2></div>' + vField('Activity', '<select id="afKind">' + vOpts(acts.map(function(k){ return [k.id, k.name]; }), acts[0].id) + '</select>') + (stays.length ? vField('Put it on a room bill', '<select id="afRoom">' + vOpts(stays.map(function(b){ return [b.id, b.roomName + ', ' + b.guestName]; }), bk ? bk.id : '', 'No, charge it on its own') + '</select>') : '') + vField('Guest name', '<input id="afGuest" value="' + esc(bk ? bk.guestName : '') + '">') + '<div class="field-row">' + vField('Date', '<input id="afDate" type="date" value="' + (bk && bk.checkIn > t ? bk.checkIn : t) + '">') + vField('Time', '<input id="afTime" type="time">') + '</div><div class="field-row">' + vField('People', '<input id="afPeople" type="number" inputmode="numeric" min="1" value="' + (bk ? lgPax(bk) : 2) + '">') + vField('Price per person (N$)', '<input id="afPrice" type="number" inputmode="decimal" step="0.01" value="' + (acts[0].price || '') + '">') + '</div>' + vField('Guide or driver', '<input id="afGuide" list="afGl" maxlength="60"><datalist id="afGl">' + vStaffNames().map(function(x){ return '<option value="' + esc(x[0]) + '">'; }).join('') + '</datalist>') + '<div id="afSeats" class="sub"></div><div id="afErr"></div><div class="actions"><button class="btn btn-primary" id="afSave" type="button">' + tr('Save') + '</button><button class="btn btn-ghost" id="afBack" type="button">' + tr('Back') + '</button></div>', { center:true });
+  var $ = function(i){ return ov.querySelector('#' + i); }, act = function(){ return acts.find(function(k){ return k.id === $('afKind').value; }); };
+  function seats(){ var a = act(), l = a.seats ? a.seats - lgSeatsUsed(a.id, $('afDate').value, $('afTime').value) : null; $('afSeats').textContent = l == null ? '' : Math.max(0, l) + ' ' + tr('seats left at that time'); return l; }
+  $('afKind').addEventListener('change', function(){ $('afPrice').value = act().price || ''; seats(); }); ['afDate', 'afTime'].forEach(function(i){ $(i).addEventListener('change', seats); }); if($('afRoom')) $('afRoom').addEventListener('change', function(){ var b = lgBk(this.value); if(b){ $('afGuest').value = b.guestName; $('afPeople').value = lgPax(b); } }); seats();
+  $('afBack').addEventListener('click', function(){ closeModal(); if(bk) openStayView(bk); else openActivitiesSheet(); });
+  $('afSave').addEventListener('click', function(){
+    var g = $('afGuest').value.trim(), d = $('afDate').value, n = parseInt($('afPeople').value, 10), p = parseFloat($('afPrice').value), a = act(), l = seats(), room = $('afRoom') && $('afRoom').value ? lgBk($('afRoom').value) : null, bad = function(m){ $('afErr').innerHTML = '<div class="banner">' + esc(tr(m)) + '</div>'; };
+    if(!g || !d || !(n > 0) || !isFinite(p) || p < 0) return bad('Enter the guest, date, number of people and price.'); if(l != null && n > l) return bad('There are not enough seats at that time.'); if(!uiOnce('actsave', 900)) return;
+    var id = uid('ac'), doc = { kind:a.id, actName:a.name, guestName:g, date:d, time:$('afTime').value, people:n, price:mRound2(p), guide:$('afGuide').value.trim(), status:'booked', createdAt:new Date().toISOString() };
+    if(room){ doc.bookingId = room.id; doc.tabId = lgPostTab(room, a.name + ', ' + vDayLabel(d), [{ productId:'activity:' + a.id, name:a.name, unitPrice:doc.price, cost:0, qty:n }]); }
+    vSave('hosActivities', id, doc); logAudit('create', 'activity', id, a.name + ' for ' + g + ', ' + n + ' x ' + fmtMoney(p)); syncNowSafe(); closeModal(); if(bk) openStayView(lgBk(bk.id)); else openActivitiesSheet();
+  });
+}
+function openActivityView(a){
+  var on = a.bookingId && lgBk(a.bookingId), ov = openSheet('<div class="sheet-head"><h2>' + esc(lgActName(a)) + '</h2></div><div class="banner" style="display:block;">' + esc(a.guestName) + ', ' + esc(vDayLabel(a.date)) + ' ' + esc(a.time || '') + ', ' + a.people + ' x ' + fmtMoney(a.price) + ' = ' + fmtMoney(a.people * a.price) + (a.guide ? '<br>' + esc(a.guide) : '') + (on ? '<br>' + tr('On the room bill of') + ' ' + esc(on.roomName) : '') + '</div><div class="actions" style="flex-wrap:wrap;">' + (on ? '' : '<button class="btn btn-primary" id="avCharge" type="button">' + tr('Charge') + '</button>') + '<button class="btn btn-danger" id="avCancel" type="button">' + tr('Cancel this booking') + '</button><button class="btn btn-ghost" id="avBack" type="button">' + tr('Back') + '</button></div>', { center:true });
+  ov.querySelector('#avBack').addEventListener('click', function(){ closeModal(); openActivitiesSheet(); });
+  ov.querySelector('#avCancel').addEventListener('click', function(){ var tb = a.tabId && vList('hosTabs').find(function(x){ return x.id === a.tabId; }); if(tb && tb.status === 'closed'){ toast(tr('This was already charged. Refund it from the receipt.')); return; } if(tb) vPatch('hosTabs', a.tabId, { status:'cancelled' }); vPatch('hosActivities', a.id, { status:'cancelled' }); logAudit('update', 'activity', a.id, 'Cancelled activity for ' + a.guestName); syncNowSafe(); closeModal(); openActivitiesSheet(); });
+  var ch = ov.querySelector('#avCharge'); if(ch) ch.addEventListener('click', function(){ if(!vCartIsFree()) return; vCartAdd({ productId:'activity:' + a.kind, name:lgActName(a) + ', ' + a.guestName, unitPrice:a.price, qty:a.people, activityId:a.id }); vOpenCharge(); });
+}
+
+/* ---- rates and lodge settings ---- */
+function openLodgeSettings(){
+  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; } var c = lgCfg(), sign = function(n){ n = lgNum(n); return (n > 0 ? '+' : '') + n + '%'; };
+  var list = function(items, k, f){ return items.length ? '<div class="rowlist">' + items.map(function(x){ var p = f(x); return '<button class="row" type="button" data-' + k + '="' + x.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(p[0]) + '</div><div class="sub">' + esc(p[1]) + '</div></div><div class="trail num">' + esc(p[2]) + '</div></button>'; }).join('') + '</div>' : ''; };
+  var ov = openSheet(rsHead('Rates and lodge settings') + '<div class="section-title">' + tr('Seasons') + '</div>' + rsNote('A season changes every room price between two dates, for example 20 percent more in July.') + list(c.seasons, 'ls', function(s){ return [s.name, s.from + ' ' + tr('to') + ' ' + s.to, sign(s.pct)]; }) + rsBar(rsBtn('lsNew', 'Add a season')) + '<div class="section-title">' + tr('Special rates') + '</div>' + rsNote('For example Namibian residents at 80 percent of the price, a tour operator rate, or dinner, bed and breakfast with an amount added for each person.') + list(c.plans, 'lp', function(p){ return [p.name, lgMealName(p.meals), (p.pct == null ? 100 : p.pct) + '%' + (lgNum(p.add) ? ' + ' + fmtMoney(p.add) : '')]; }) + rsBar(rsBtn('lpNew', 'Add a special rate')) +
+    '<div class="section-title">' + tr('Your activities and prices') + '</div>' + list(c.acts, 'la', function(a){ return [a.name, a.seats ? a.seats + ' ' + tr('seats each time') : tr('No limit on seats'), fmtMoney(a.price)]; }) + rsBar(rsBtn('laNew', 'Add an activity')) + '<div class="section-title">' + tr('For every booking') + '</div><div class="field-row">' + vField('Children pay (percent of an adult)', '<input id="lgCh" type="number" inputmode="decimal" min="0" max="100" value="' + c.childPct + '">') + vField('One person alone pays extra (percent)', '<input id="lgSi" type="number" inputmode="decimal" min="0" value="' + c.singlePct + '">') + '</div>' + rsNote('These two are used for rooms priced per person. The part children pay is also used for the amount per person of a special rate.') + '<div class="field-row">' + vField('Check in from', '<input id="lgIn" type="time" value="' + esc(c.inTime) + '">') + vField('Check out before', '<input id="lgOut" type="time" value="' + esc(c.outTime) + '">') + '</div>' + vField('Bank details for guests', '<textarea id="lgBank" rows="3" maxlength="400">' + esc(c.bank) + '</textarea>') + vField('Booking and cancellation terms', '<textarea id="lgTerms" rows="3" maxlength="600">' + esc(c.terms) + '</textarea>') + vField('Tourism levy (percent of room fees)', '<input id="lgLevy" type="number" inputmode="decimal" step="0.01" min="0" value="' + c.levyPct + '">') + rsBar(rsBtn('lgSave', 'Save', 'btn-primary') + rsBtn('lgClose', 'Close')));
+  var item = function(kind, title, fields, x){   // one small form for a season, a rate or an activity
+    closeModal(); var o = openSheet(rsHead(title) + fields.map(function(f){ return vField(f[1], f[2] === 'meals' ? '<select id="li_' + f[0] + '">' + vOpts(LG_MEALS.map(function(m){ return [m[0], tr(m[1])]; }), x ? x[f[0]] || '' : '') + '</select>' : '<input id="li_' + f[0] + '" type="' + f[2] + '"' + (f[2] === 'number' ? ' inputmode="decimal" step="any"' : '') + ' value="' + esc(x && x[f[0]] != null ? x[f[0]] : f[3] == null ? '' : f[3]) + '">'); }).join('') + '<div id="liErr"></div>' + rsBar(rsBtn('liSave', 'Save', 'btn-primary') + (x ? rsBtn('liDel', 'Remove', 'btn-danger') : '') + rsBtn('liBack', 'Back')), { center:true });
+    rsOn(o, 'liBack', rsGo(openLodgeSettings)); rsOn(o, 'liDel', function(){ var p = {}; p[kind] = lgCfg()[kind].filter(function(y){ return y.id !== x.id; }); lgSet(p); logAudit('delete', 'lodge', x.id, 'Removed ' + x.name); closeModal(); setTimeout(openLodgeSettings, 60); });
+    rsOn(o, 'liSave', function(){
+      var n = { id:x ? x.id : uid('lg') }; fields.forEach(function(f){ var v = o.querySelector('#li_' + f[0]).value; n[f[0]] = f[2] === 'number' ? lgNum(v) : String(v).trim(); }); if(!n.name) return rsErr(o, 'liErr', 'Enter a name.');
+      if(kind === 'seasons'){ if(!n.from || !n.to || n.to < n.from) return rsErr(o, 'liErr', 'The last day must be on or after the first day.'); if(n.pct < -90) return rsErr(o, 'liErr', 'Check the percent.'); if(lgCfg().seasons.some(function(y){ return y.id !== n.id && y.from <= n.to && y.to >= n.from; })) return rsErr(o, 'liErr', 'These dates overlap another season.'); }
+      if((n.price != null && n.price < 0) || (kind === 'plans' && (n.pct < 0 || n.add < 0)) || (n.seats != null && n.seats < 0)) return rsErr(o, 'liErr', 'Amounts cannot be less than zero.');
+      var p = {}; p[kind] = lgCfg()[kind].filter(function(y){ return y.id !== n.id; }).concat([n]); if(kind === 'seasons') p.seasons.sort(function(a, b){ return a.from.localeCompare(b.from); }); lgSet(p); logAudit('update', 'lodge', n.id, 'Saved ' + n.name); toast(tr('Saved')); closeModal(); setTimeout(openLodgeSettings, 60);
+    });
+  };
+  var FS = [['name', 'Name', 'text'], ['from', 'First day', 'date'], ['to', 'Last day', 'date'], ['pct', 'Change in percent (use a minus for less)', 'number', 0]], FP = [['name', 'Name', 'text'], ['pct', 'Percent of the normal room price', 'number', 100], ['add', 'Amount added per person per night (N$)', 'number', 0], ['meals', 'Meals', 'meals']], FA = [['name', 'Name', 'text'], ['price', 'Price per person (N$)', 'number', 0], ['seats', 'Seats each time (0 is no limit)', 'number', 0]];
+  rsOn(ov, 'lsNew', function(){ item('seasons', 'Season', FS); }); rsOn(ov, 'lpNew', function(){ item('plans', 'Special rate', FP); }); rsOn(ov, 'laNew', function(){ item('acts', 'Activity', FA); });
+  [['ls', 'seasons', 'Season', FS], ['lp', 'plans', 'Special rate', FP], ['la', 'acts', 'Activity', FA]].forEach(function(k){ ov.querySelectorAll('[data-' + k[0] + ']').forEach(function(e){ e.addEventListener('click', function(){ item(k[1], k[2], k[3], lgCfg()[k[1]].find(function(y){ return y.id === e.getAttribute('data-' + k[0]); })); }); }); });
+  rsOn(ov, 'lgClose', closeModal); rsOn(ov, 'lgSave', function(){ var g = function(i){ return ov.querySelector('#' + i).value; }; lgSet({ childPct:Math.min(100, Math.max(0, lgNum(g('lgCh')))), singlePct:Math.max(0, lgNum(g('lgSi'))), inTime:g('lgIn') || '14:00', outTime:g('lgOut') || '10:00', bank:g('lgBank').trim(), terms:g('lgTerms').trim(), levyPct:Math.max(0, lgNum(g('lgLevy'))) }); logAudit('update', 'lodge', null, 'Saved the lodge settings'); toast(tr('Saved')); });
+}
+
+/* ---- lodge figures: occupancy, average rate, sources, countries and the levy ---- */
+function lgFigures(from, to){   // both days included
+  var rooms = vRooms().length, days = Math.round((new Date(to + 'T12:00:00') - new Date(from + 'T12:00:00')) / 86400000) + 1, o = { rooms:rooms, days:days, avail:rooms * days, sold:0, rev:0, bednights:0, arrivals:0, guests:0, src:{}, nat:{}, cancelled:0, noshow:0, stay:0, lead:0 }, end = vAddDays(to, 1);
+  vList('hosBookings').forEach(function(b){
+    if(b.status === 'cancelled'){ if(b.checkIn >= from && b.checkIn <= to){ if(b.noShow) o.noshow++; else o.cancelled++; } return; } if(lgIsHold(b) || b.checkIn >= end || b.checkOut <= from) return;
+    var n = 0, r = 0; lgNightly(b).forEach(function(a, i){ var d = vAddDays(b.checkIn, i); if(d >= from && d <= to){ n++; r += a; } }); o.sold += n; o.rev += r; o.bednights += n * lgPax(b);
+    var s = b.source || 'Other', k = b.nationality || (vClientsList().find(function(c){ return c.id === b.customerId; }) || {}).nationality || 'Not recorded'; s = o.src[s] || (o.src[s] = { n:0, r:0 }); s.n += n; s.r += r; k = o.nat[k] || (o.nat[k] = { g:0, n:0 }); k.n += n * lgPax(b);
+    if(b.checkIn >= from && b.checkIn <= to){ o.arrivals++; o.guests += lgPax(b); k.g += lgPax(b); o.stay += vNights(b.checkIn, b.checkOut); }
+  });
+  o.rev = mRound2(o.rev); o.occ = o.avail ? o.sold / o.avail : 0; o.adr = o.sold ? mRound2(o.rev / o.sold) : 0; o.revpar = o.avail ? mRound2(o.rev / o.avail) : 0; o.stay = o.arrivals ? o.stay / o.arrivals : 0;
+  o.fees = 0; (State.sales || []).forEach(function(s){ var d = todayKey(new Date(s.createdAt)); if(d >= from && d <= to) (s.items || []).forEach(function(i){ if(String(i.productId).indexOf('room:') === 0) o.fees += Number(i.lineTotal) || 0; }); }); o.fees = mRound2(o.fees); o.levy = mRound2(o.fees * lgNum(lgCfg().levyPct) / 100); return o;
+}
+function openLodgeReport(m){
+  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; } m = typeof m === 'string' && /^\d{4}-\d{2}$/.test(m) ? m : todayKey().slice(0, 7); var from = m + '-01', y = Number(m.slice(0, 4)), mo = Number(m.slice(5)), to = m + '-' + String(new Date(y, mo, 0).getDate()).padStart(2, '0'), f = lgFigures(from, to), t = todayKey(), nx = lgFigures(t, vAddDays(t, 29)), pct = function(x){ return Math.round(x * 1000) / 10 + '%'; }, py = lgFigures((y - 1) + m.slice(4) + '-01', (y - 1) + '-' + m.slice(5) + '-' + String(new Date(y - 1, mo, 0).getDate()).padStart(2, '0'));
+  var src = Object.keys(f.src).sort(function(a, b){ return f.src[b].r - f.src[a].r; }), nat = Object.keys(f.nat).sort(function(a, b){ return f.nat[b].n - f.nat[a].n; });
+  var ov = openSheet(rsHead('Occupancy and levy') + vField('Month', '<input id="lrM" type="month" value="' + m + '">') + '<div class="stats">' + vStat('Occupancy', pct(f.occ)) + vStat('Average rate per night', fmtMoney(f.adr)) + vStat('Earned per available room', fmtMoney(f.revpar)) + vStat('Room nights sold', f.sold + ' ' + tr('of') + ' ' + f.avail) + vStat('Room income on the books', fmtMoney(f.rev)) + vStat('Average stay', Math.round(f.stay * 10) / 10 + ' ' + tr('nights')) + vStat('Cancelled', f.cancelled) + vStat('Did not arrive', f.noshow) + '</div>' + (py.sold ? '<div class="sub">' + tr('Same month last year') + ': ' + pct(py.occ) + ', ' + fmtMoney(py.rev) + '</div>' : '') +
+    '<div class="section-title">' + tr('Next 30 days') + '</div>' + '<div class="banner" style="display:block;">' + pct(nx.occ) + ' ' + tr('booked') + ', ' + nx.sold + ' ' + tr('room nights') + ', ' + fmtMoney(nx.rev) + '</div>' + '<div class="section-title">' + tr('Where bookings came from') + '</div>' + (src.length ? '<div class="rowlist">' + src.map(function(k){ return rsRow(tr(k), nightsTxt(f.src[k].n), fmtMoney(f.src[k].r)); }).join('') + '</div>' : rsNote('Nothing in this month.')) + '<div class="section-title">' + tr('Guests by country') + '</div>' + (nat.length ? '<div class="rowlist">' + nat.map(function(k){ return rsRow(tr(k), f.nat[k].g + ' ' + tr('guests arrived'), f.nat[k].n + ' ' + tr('bed nights')); }).join('') + '</div>' : rsNote('Nothing in this month.')) +
+    '<div class="section-title">' + tr('Tourism levy') + '</div><div class="rowlist">' + rsRow(tr('Room fees charged this month'), tr('From your receipts, less refunds'), fmtMoney(f.fees)) + rsRow(tr('Estimated levy') + ' (' + lgCfg().levyPct + '%)', '', fmtMoney(f.levy)) + '</div>' + rsNote('This is an estimate to help you fill in the return. Confirm the rate, what counts as room fees and the dates with the Namibia Tourism Board.') + rsBar(rsBtn('lrPdf', 'Print or save', 'btn-primary') + rsBtn('lrClose', 'Close')));
+  ov.querySelector('#lrM').addEventListener('change', function(){ if(this.value) openLodgeReport(this.value); }); rsOn(ov, 'lrClose', closeModal);
+  rsOn(ov, 'lrPdf', function(){
+    var rows = [['Occupancy', pct(f.occ)], ['Average rate per night', fmtMoney(f.adr)], ['Earned per available room', fmtMoney(f.revpar)], ['Room nights sold', f.sold + ' / ' + f.avail], ['Bed nights', String(f.bednights)], ['Guests arrived', String(f.guests)], ['Room income on the books', fmtMoney(f.rev)], ['Cancelled', String(f.cancelled)], ['Did not arrive', String(f.noshow)]].map(function(r){ return [tr(r[0]), r[1]]; }); src.forEach(function(k){ rows.push([tr('Source') + ': ' + tr(k), f.src[k].n + ' ' + tr('nights') + ', ' + fmtMoney(f.src[k].r)]); }); nat.forEach(function(k){ rows.push([tr('Country') + ': ' + tr(k), f.nat[k].g + ' ' + tr('guests') + ', ' + f.nat[k].n + ' ' + tr('bed nights')]); }); rows.push([tr('Room fees charged this month'), fmtMoney(f.fees)], [tr('Estimated levy') + ' (' + lgCfg().levyPct + '%)', fmtMoney(f.levy)]);
+    lgPdf('Occupancy and levy report', m, [['Period', from + ' ' + tr('to') + ' ' + to], ['Rooms', String(f.rooms)], ['NTB number', State.settings.ntbNumber || '']], [tr('The levy is an estimate. Confirm it with the Namibia Tourism Board.')], [{ label:'Figure', width:110, wrap:true }, { label:'Value', width:72, align:'right' }], rows, [rows.length - 1], 'lodge-report-' + m, [['Figure', 'Value']].concat(rows).map(function(r){ return r.map(function(c){ return '"' + String(csvGuard(c)).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n'));
+  });
+}
+/* what reception must see on the dashboard */
+function lgAlerts(){
+  var t = todayKey(), all = vList('hosBookings'), a = [], add = function(l, txt){ if(l.length) a.push('<button class="row" type="button" data-vq="stay" data-id="' + l[0].id + '" style="width:100%;text-align:left;border-color:#F2C25A;"><div class="main"><div class="title">' + l.length + ' ' + tr(txt) + '</div><div class="sub">' + esc(l.slice(0, 3).map(function(b){ return b.guestName; }).join(', ')) + '</div></div><div class="trail">' + tr('Open') + '</div></button>'); };
+  add(all.filter(function(b){ return lgIsHold(b) && b.holdUntil && b.holdUntil <= t; }), 'room holds end today or have ended'); add(all.filter(function(b){ return b.status === 'reserved' && !b.hold && b.checkIn < t; }), 'guests did not arrive on their day'); add(all.filter(function(b){ return b.status === 'in' && b.checkOut < t; }), 'guests should have left already');
+  add(all.filter(function(b){ return b.status === 'cancelled' && lgHeld(b) > 0.004; }), 'cancelled bookings still have money to settle');
+  return a.length ? '<div class="section-title">' + tr('Needs your attention') + '</div><div class="rowlist">' + a.join('') + '</div>' : '';
+}
+(function(){ try{
+  var dept = function(n){ return VH_DEPTS.find(function(x){ return x[0] === n; })[1]; };
+  dept('Reception').unshift(['v-day', 'Day sheet', 'clipboard']); dept('Reception').push(['v-rates', 'Rates and lodge settings', 'invoice', 1]); dept('Management').push(['v-lrep', 'Occupancy and levy', 'chartbar', 1]);
+  dept('Activities')[0][1] = 'Activities';
+  VERT_MGR['v-rates'] = 1; VERT_MGR['v-lrep'] = 1; Object.assign(RS_NAV_PIC_ALIAS, { 'v-day':'v-tasks', 'v-find':'v-bookings', 'v-rates':'v-menu', 'v-lrep':'tab-reports' });
+  var pages = { 'v-day':openDaySheet, 'v-find':openFindRoom, 'v-rates':openLodgeSettings, 'v-lrep':openLodgeReport }, base = vertDrawerAction;
+  vertDrawerAction = function(key){ if(!pages[key]) return base(key); if(VERT_MGR[key] && !isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return true; } pages[key](); return true; };
+  document.addEventListener('click', function(e){ var el = e.target && e.target.closest ? e.target.closest('[data-lgo]') : null; if(el){ e.preventDefault(); vertDrawerAction(el.getAttribute('data-lgo')); } });
+}catch(e){ console.error(e); } })();
+/*LODGE:END*/
 
 Store.ready.then(function(){
   initRefs();

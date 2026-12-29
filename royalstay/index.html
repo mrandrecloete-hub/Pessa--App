@@ -1,5 +1,7 @@
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
+<script>/* always the secure address: offline use and the locked cloud copy only work there. Not when records were already kept on the plain address, so they never seem to be gone */
+try{ if(location.protocol === 'http:' && /[a-z]\.[a-z]{2,}$/i.test(location.hostname) && !/\.(local|lan|test|internal)$/i.test(location.hostname) && !localStorage.getItem('rsi:pesa_workspaces_v1')) location.replace('https:' + location.href.slice(5)); }catch(e){}</script>
 <script>
 /* RoyalStay Hospitality keeps its own storage. It is served from the same web address as Pesa Retail Namibia, and a browser gives both
    the same storage, so without this the two apps would show each other's companies and data.
@@ -1002,7 +1004,7 @@
   /* ===== ONE LOOK: every page and every sheet is dark emerald glass with gold accents, like the Dashboard and Accounting ===== */
   .app.pg-bg, .app.inv-bg, .overlay .sheet:not(.vs-dark):not(.ac-dark), .drawer{
     --surface:rgba(255,255,255,.07); --surface-2:rgba(255,255,255,.12); --surface-3:rgba(43,87,212,.18); --text:#F6F9FF; --text-muted:#CDD7EF; --border:rgba(124,157,240,.26);
-    --primary:#2B57D4; --primary-dim:#2B57D4; --primary-contrast:#040C25; --success:#4B78E3; --danger:#FF8A7A; --shadow:none; --bg:#030C26; --accent:#F2C25A; color:#EAEFFB; color-scheme:dark;
+    --primary:#2B57D4; --primary-dim:#2B57D4; --primary-contrast:#040C25; --success:#4B78E3; --danger:#FF8A7A; --danger-bg:#3A1620; --shadow:none; --bg:#030C26; --accent:#F2C25A; color:#EAEFFB; color-scheme:dark;
   }
   .app.pg-bg, .app.inv-bg{ background:radial-gradient(120% 55% at 90% 0%,#0F276B 0%,rgba(15,39,107,0) 60%),radial-gradient(90% 45% at 0% 100%,rgba(217,154,30,.18) 0%,rgba(217,154,30,0) 55%),linear-gradient(170deg,#040C26 0%,#020718 55%,#030A1F 100%); }
   .overlay .sheet:not(.vs-dark):not(.ac-dark){ background:radial-gradient(120% 40% at 90% 0%,#0F276B 0%,rgba(15,39,107,0) 60%),linear-gradient(170deg,#060F29 0%,#03091A 60%,#040B1F 100%); }
@@ -1080,7 +1082,7 @@
   /* ---------- sign in, register, consent and licence screens: same dark emerald glass as every other page ---------- */
   .authscreen{
     --surface:rgba(255,255,255,.08); --surface-2:rgba(255,255,255,.13); --surface-3:rgba(43,87,212,.2); --text:#F6F9FF; --text-muted:#CDD7EF; --border:rgba(124,157,240,.28);
-    --primary:#2B57D4; --primary-dim:#2B57D4; --primary-contrast:#040C25; --success:#4B78E3; --danger:#FF8A7A; --shadow:none; --bg:#030C26; --accent:#F2C25A;
+    --primary:#2B57D4; --primary-dim:#2B57D4; --primary-contrast:#040C25; --success:#4B78E3; --danger:#FF8A7A; --danger-bg:#3A1620; --shadow:none; --bg:#030C26; --accent:#F2C25A;
     color:#F6F9FF; color-scheme:dark;
     background:radial-gradient(120% 55% at 90% 0%,#0F276B 0%,rgba(15,39,107,0) 60%),radial-gradient(90% 45% at 0% 100%,rgba(217,154,30,.18) 0%,rgba(217,154,30,0) 55%),linear-gradient(170deg,#040C26 0%,#020718 55%,#030A1F 100%);
   }
@@ -1966,4 +1968,4 @@ body:has(.sheet.mv-full) #agFabBtn, body:has(.sheet.cmx) #agFabBtn { display:non
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.61"></script>
+<script src="app.js?v=2026.11.62"></script>

@@ -1,9 +1,9 @@
 /* ============================== MONEY AND TAX CORE ==============================
  * Money is added up as whole cents so totals never drift. VAT rates are configuration with an effective date, and
  * every sale keeps a snapshot of the rule it was made under, so changing the rate later never rewrites history.
- * RoyalStay records and calculates tax for the owner. It is not connected to NamRA and does not claim approval. */
-var TAX_DISCLAIMER = 'RoyalStay provides business and tax-recording tools. It does not replace professional tax advice and does not claim NamRA approval unless expressly confirmed by NamRA.';
-var ERECORD_NOTE = 'Electronic records and signatures are subject to applicable Namibian law and the specific requirements of the transaction.';
+ * RoyalStay records and calculates tax for the owner. Requirements are to be confirmed with the relevant authorities of Namibia. */
+var TAX_DISCLAIMER = 'RoyalStay provides business and tax-recording tools. It does not replace professional tax advice. Tax, legal and record-keeping requirements are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.';
+var ERECORD_NOTE = 'Electronic records and signatures are to be confirmed with the relevant legal bodies, authorities and entities of Namibia, as requirements differ by transaction.';
 var TAX_CATS = ['STANDARD', 'ZERO_RATED', 'EXEMPT', 'NON_VAT'];
 var TAX_CAT_LABEL = { STANDARD:'Standard rated', ZERO_RATED:'Zero rated (0%)', EXEMPT:'VAT exempt', NON_VAT:'Not a VAT item' };
 

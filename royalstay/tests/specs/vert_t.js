@@ -51,7 +51,7 @@ const charge = async p => { await p.waitForSelector('[data-pm="cash"]'); await p
    await p.evaluate(()=>window.__t.closeModal());
    const bk2 = await p.evaluate(()=>window.__t.State.hosBookings[0]); await p.evaluate(b=>window.__t.openStayView(b), bk2);
    ck('folio shows the deposit and the balance', /Balance to collect/.test(await p.evaluate(()=>document.body.innerText)));
-   await p.click('[data-sa="out"]'); await charge(p);
+   await p.click('[data-sa="out"]'); await p.click('#cfOk'); await charge(p);   // the guest leaves before the last booked night, so the app asks first
    const f = await p.evaluate(()=>({ b:window.__t.State.hosBookings[0], t:window.__t.State.hosTabs[0], s:window.__t.State.sales[0], stock:window.__t.State.products.find(x=>x.name==='Castle Lager').stockQty }));
    console.log({ total:f.s && f.s.total, status:f.b.status, tab:f.t.status, stock:f.stock });
    ck('check out charges rooms and the tab as one sale (2 nights x 850 + 2 x 25 = 1750)', f.s && Math.round(f.s.total)===1750 && f.s.bookingId===f.b.id);
