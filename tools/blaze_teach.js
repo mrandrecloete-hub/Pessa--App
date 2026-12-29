@@ -16,7 +16,7 @@ function tcTry(q){ var n = _bdNeed, l = _tcLook, r = null; _bdNeed = null; _tcLo
 var TC_LOST = /^(?:I did not understand|I am not sure|I cannot do that one by myself yet)/;
 function tcAnswer(q, a){
   q = String(q).trim().replace(/^["\u201c]|["\u201d]$/g, ''); a = String(a).trim().replace(/["\u201d]$/, '').slice(0, 500); if(tcSecret(q + ' ' + a)) return tcNo(); if(tcKey(q).length < 3) return { text:tr('That question is too short to teach me.') };
-  var now = tcTry(q), L = [tr('When you ask:') + ' ' + q, tr('I say:') + ' ' + a]; if(now) L.push(tr('Now I answer this from your own records or pages. After this I say your words instead, and they do not change by themselves.'));
+  var now = tcTry(q), L = [tr('When you ask:') + ' ' + q, tr('I say:') + ' ' + a]; if(now) L.push(tr('Now I answer this from your own records or pages. After this I say your words instead, and they do not change by themselves.')); L.push(tr('Everyone who works in this shop can ask this.'));
   return { text:tr('Must I remember this?'), lines:L, confirm:function(){ return tcSave(q, { a:a }); } };
 }
 function tcMeaning(q, means){
@@ -43,9 +43,13 @@ function tcTeach(text){
   return null;
 }
 /* what he was taught. Only the same words, or for answers nearly the same words when nothing else understood him */
-function tcKnown(text, near){
-  var l = tcList(), k = tcKey(text), x = l.filter(function(i){ return tcKey(i.q) === k; })[0], top = 0; if(!l.length || _tcDepth > 1) return null;
+function tcFind(text, near){
+  var l = tcList(), k = tcKey(text), x = l.filter(function(i){ return tcKey(i.q) === k; })[0] || null, top = 0;
   if(!x && near){ var W = function(s){ return tcKey(s).split(' ').filter(function(w){ return !/^(?:the|a|an|is|are|do|does|our|my|we|i|to|of|die|is|ons|my|der|das|ist)$/.test(w); }); }, w = W(k); l.forEach(function(i){ if(!i.a) return; var a = W(i.q), n = a.filter(function(z){ return w.indexOf(z) > -1; }).length, s = n / Math.max(1, a.length, w.length); if(n > 1 && s >= 0.66 && s > top){ top = s; x = i; } }); }
+  return x;
+}
+function tcKnown(text, near){
+  var x = _tcDepth > 1 ? null : tcFind(text, near);
   if(!x) return null; if(x.a) return { text:x.a, lines:[tr('You taught me this.')] };
   _tcDepth++; try{ var r = docSmartParse(x.m); return r && !TC_LOST.test(r.text || '') ? r : null; } finally { _tcDepth--; }
 }

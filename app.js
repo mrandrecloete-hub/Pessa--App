@@ -7054,6 +7054,7 @@ function meTopHtml(){
   var um = unreadMessages(), out = '';
   if(um.length){ var m0 = um[0]; out += '<div class="me-msg'+(um.some(function(m){ return m.urgent; })?' urgent':'')+'" data-me="inbox"><div class="t">'+ICONS.bolt+'<span>'+um.length+' '+tr(um.length===1?'new message':'new messages')+'</span></div><div class="s">'+esc(msgFromName(m0))+': '+esc((m0.title||msgPreview(m0)).slice(0,90))+'</div></div>'; }
   var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }), outN = low.filter(function(p){ return p.stockQty <= 0; }).length;
+  if(bsOn()) out += '<div class="me-msg" data-me="blaze"><div class="t"><img src="' + BZ_FACE + '" alt="" style="width:26px;height:26px;border-radius:50%;"><span>'+tr('Ask Blaze')+'</span></div><div class="s">'+tr('Prices, stock, how to do things and your own hours.')+'</div></div>';
   if(low.length && State.session.role === 'cashier') out += '<div class="me-msg stock" data-me="'+('lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
   if(!isInstalledApp() && !(function(){ var m = State.users.find(function(x){ return x.id === (State.session||{}).userId; }); return m && m.showHints === false; })()) out += '<div class="me-msg" data-me="install"><div class="t">'+ICONS.info+'<span>'+tr('Install Pesa on this device')+'</span></div><div class="s">'+tr('Opens in its own window and works offline.')+'</div></div>';
   var _btns = ['<button class="me-act" data-me="inbox">'+ICONS.bolt+tr('Messages')+(um.length?' ('+um.length+')':'')+'</button>'];
@@ -7072,7 +7073,7 @@ function wireMe(root){
     else if(k === 'profile') openMyProfileSheet();
     else if(k === 'hrdash') openHrDept(); else if(k === 'findash') openFinanceDept(); else if(k === 'acctdash') openAccountantSheet(); else if(k === 'myhr') openMyHr();
     else if(k === 'pilotform') pilotOpen();
-    else if(k === 'inbox') openInboxSheet(); else if(k === 'report') openWorkReportSheet(); else if(k === 'records') setTab('records'); else if(k === 'install') installPesa();
+    else if(k === 'blaze') pcOpen(PC_BZ); else if(k === 'inbox') openInboxSheet(); else if(k === 'report') openWorkReportSheet(); else if(k === 'records') setTab('records'); else if(k === 'install') installPesa();
     else if(k === 'lowlist'){ var bx = root.querySelector('[data-lowbox]'); if(bx) bx.style.display = ''; var el = root.querySelector('[data-lowlist]'); if(el) el.scrollIntoView({behavior:'smooth'}); }
   }); });
   empStockAlertTick();
@@ -23375,7 +23376,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.616';
+var APP_VERSION = '2026.10.617';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23718,6 +23719,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.617', items:[
+    'Every employee can now ask Blaze, from their own dashboard or in Pesa Chat: prices, stock, how to do things, their own hours, and what you taught him.',
+    'Profit, other people\'s records and changes stay with the owner and managers.'
+  ] },
   { v:'2026.10.616', items:[
     'Blaze understands many more everyday shop sentences, such as: we are out of bread, Petrus gave me 100 cash, is Anna at work.',
     'You can teach Blaze: tap Teach me the answer, or say: when I ask what time do we open, say 8 in the morning. He asks before he remembers it.'
@@ -44384,7 +44389,7 @@ function pcConvs(){
   var me = pcMe(), by = {}, pins = pcPref().pin;
   (State.messages || []).forEach(function(m){ if(!pcShown(m)) return; var c = pcConvOf(m); if(!c) return; (by[c] = by[c] || []).push(m); });
   if(!by[PC_TEAM] && staffList().length) by[PC_TEAM] = [];
-  if(isManagerOrOwner() && !by[PC_BZ]) by[PC_BZ] = [];
+  if((isManagerOrOwner() || bsOn()) && !by[PC_BZ]) by[PC_BZ] = [];
   return Object.keys(by).map(function(c){
     var l = by[c].sort(function(a, b){ return tms(a.createdAt) - tms(b.createdAt); }), last = l[l.length - 1] || null;
     return { id:c, name:pcName(c), items:l, last:last, pin:!!pins[c], unread:l.filter(function(m){ return m.fromId !== me && !(m.readBy && m.readBy[me]); }).length };
@@ -44599,7 +44604,7 @@ function pcPaintList(){
     var rows = all.filter(function(c){ return (f !== 'unread' || c.unread) && (!q || c.name.toLowerCase().indexOf(q) > -1); });
     if(!q && f === 'all' && (todo.unread > 2 || todo.mine.length || todo.given.length || todo.ask.length || todo.urgent.length)) h += pcBrief(todo);
     h += rows.map(function(c){
-      var l = c.last, dr = pf.draft[c.id], prev = dr ? '<span class="mv-c-dr">' + tr('Draft') + ':</span> ' + esc(dr.slice(0, 90)) : l ? esc(((l.fromId === me ? tr('You') + ': ' : c.id === PC_TEAM ? msgFromName(l) + ': ' : '') + msgPreview(l)).slice(0, 110)) : esc(c.id === PC_BZ ? tr('Ask about sales, stock or money') : tr('Say hello to the team'));
+      var l = c.last, dr = pf.draft[c.id], prev = dr ? '<span class="mv-c-dr">' + tr('Draft') + ':</span> ' + esc(dr.slice(0, 90)) : l ? esc(((l.fromId === me ? tr('You') + ': ' : c.id === PC_TEAM ? msgFromName(l) + ': ' : '') + msgPreview(l)).slice(0, 110)) : esc(c.id === PC_BZ ? tr(bsOn() ? 'Ask me anything about your work' : 'Ask about sales, stock or money') : tr('Say hello to the team'));
       return '<div class="mv-cardwrap">' + (PC.sel ? '<span class="tick mv-tick' + (PC.sel[c.id] ? ' on' : '') + '" data-mtick="' + esc(c.id) + '" role="checkbox" aria-checked="' + !!PC.sel[c.id] + '" aria-label="' + tr('Select') + '"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') +
         '<button type="button" class="mv-card' + (c.unread ? ' unread' : '') + (c.id === PC.conv ? ' cur' : '') + '" data-thread="' + esc(c.id) + '">' + msgAvatar(c.name, c.id === PC_TEAM ? 'all' : '') + '<div class="mv-main"><div class="mv-top"><span class="mv-name">' + (c.pin ? '📌 ' : '') + esc(c.name) + '</span><span class="mv-time">' + (l ? esc(pcLater(l) ? tr('Scheduled') : msgTime(l.createdAt)) : '') + '</span></div><div class="mv-prev">' + (l && l.urgent && c.unread ? '<span class="mv-pill urgent">' + tr('Urgent') + '</span>' : '') + prev + '</div></div>' + (c.unread ? '<span class="mv-badge">' + c.unread + '</span>' : '') + '</button></div>';
     }).join('');
@@ -44664,9 +44669,9 @@ function pcThread(cid){
       '<div class="mv-meta">' + (pcPref().star[m.id] ? '⭐ ' : '') + (pcLater(m) ? tr('Goes out') + ' ' + esc(pcWhenText(m.sendAt)) : esc(new Date(m.createdAt).toLocaleTimeString(uiLocale(), { hour:'2-digit', minute:'2-digit' }))) + ticks(m) + '</div></div></div>' + smart(m, last);
   }
   function paint(){
-    if(!document.body.contains(chat)) return; var c = conv(), u = other ? pcUser(other) : null, items = c.items.concat(isBz ? PC.bz : []), sig = pcSigs();
+    if(!document.body.contains(chat)) return; var c = conv(), u = other ? pcUser(other) : null, items = c.items.concat(isBz ? pcBzTalk() : []), sig = pcSigs();
     c.items.forEach(function(m){ if(m.fromId !== me && !(m.readBy && m.readBy[me])){ var rb = Object.assign({}, m.readBy || {}); rb[me] = new Date().toISOString(); m.readBy = rb; refs.messages.doc(m.id).update({ readBy:rb }); } });
-    var n = picks ? Object.keys(picks).length : 0, sub = isBz ? tr('Answers from your own shop records') : cid === PC_TEAM ? staffList().filter(function(x){ return x.active !== false; }).map(function(x){ return x.name; }).join(', ') : u ? esc(u.jobTitle || tr(ROLE_LABELS[u.role] || u.role)) + ' · ' + esc(lastSeenText(u)) : '';
+    var n = picks ? Object.keys(picks).length : 0, sub = isBz ? tr(bsOn() ? 'Ask me anything about your work' : 'Answers from your own shop records') : cid === PC_TEAM ? staffList().filter(function(x){ return x.active !== false; }).map(function(x){ return x.name; }).join(', ') : u ? esc(u.jobTitle || tr(ROLE_LABELS[u.role] || u.role)) + ' · ' + esc(lastSeenText(u)) : '';
     top.innerHTML = '<div class="mv-bar"><button type="button" class="mv-ib" id="mvBack" aria-label="' + tr('Back') + '">‹</button>' + msgAvatar(c.name, cid === PC_TEAM ? 'all' : '') + '<div class="mv-main"><div class="mv-name">' + esc(c.name) + '</div><div class="mv-sub">' + (cid === PC_TEAM ? esc(sub) : sub) + '</div></div>' + (other ? '<button type="button" class="mv-ib" id="mvCall" aria-label="' + tr('Call') + '">' + MV_IC.phone + '</button>' : '') + (isBz ? '' : '<button type="button" class="mv-ib' + (picks ? ' on' : '') + '" id="mvTrash" aria-label="' + tr('Select messages to delete') + '">' + ICONS.trash + '</button>') + '</div>' +
       (picks ? '<div class="tickbar"><span class="tc"><b>' + n + '</b> ' + tr('selected') + '</span><button class="btn btn-ghost" type="button" id="mvAll">' + tr('Select all') + '</button><button class="btn btn-ghost" type="button" id="mvNone">' + tr('Deselect all') + '</button><button class="btn btn-danger" type="button" id="mvDelSel"' + (n ? '' : ' disabled') + '>' + ICONS.trash + ' ' + tr('Delete') + '</button></div>' : '') + (isBz ? '' : msgNetStrip()) + (callOn && other ? msgCallMenuHtml(other) : '');
     var near = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 120, first = lastN < 0, day = '', at = PC.focus ? items.findIndex(function(m){ return m.id === PC.focus; }) : -1; if(at > -1) PC.more = Math.max(PC.more, items.length - at + 5);
@@ -44725,7 +44730,7 @@ function pcThread(cid){
   function send(extra){
     var t = comp.querySelector('#mvText'), body = extra && extra.body != null ? extra.body : t ? t.value.trim() : '';
     if(isBz){ if(body) askBz(body); return; }
-    var bz = /^@blaze\b[\s,:]*/i; if(bz.test(body)){ var ans = pcBlaze(body.replace(bz, '')); t.value = ''; saveDraft(); showAnswer(ans); return; }
+    var bz = /^@blaze\b[\s,:]*/i; if(bz.test(body)){ var ans = pcBlaze(body.replace(bz, '')); t.value = ''; saveDraft(); showAnswer(ans); if(ans.run && bsOn()) setTimeout(ans.run, 700); return; }
     var d = Object.assign({ body:body }, extra || {}); if(st.img){ d.img = st.img.dataUrl; d.imgW = st.img.w; d.imgH = st.img.h; if(st.img.gif) d.gif = 1; } if(st.file){ d.file = st.file.data; d.fname = st.file.name; d.fsize = st.file.size; } ['card', 'task', 'poll', 're'].forEach(function(k){ if(st[k]) d[k] = st[k]; }); if(st.urgent) d.urgent = true; if(st.later) d.sendAt = new Date(st.later).toISOString();
     if(!d.body && !d.img && !d.audio && !d.file && !d.card && !d.poll){ toast(tr('Type a message')); return; }
     if(d.sendAt && new Date(d.sendAt).getTime() <= Date.now()){ toast(tr('The time to send it has passed. Choose a later time.')); return; }
@@ -44733,7 +44738,7 @@ function pcThread(cid){
   }
   function showAnswer(a){ pcPop('Blaze', '<div style="white-space:pre-line;line-height:1.5;margin-bottom:10px;">' + esc(a.text) + '</div>' + (a.use ? '<button type="button" class="o" data-use>✍️ ' + tr('Put it in my message') + '</button>' : '') + (a.open ? '<button type="button" class="o" data-bz>🤖 ' + tr('Open Blaze') + '</button>' : ''), function(p, close){ var u = p.querySelector('[data-use]'), b = p.querySelector('[data-bz]'); if(u) u.addEventListener('click', function(){ close(); var t = comp.querySelector('#mvText'); t.value = a.text; t.dispatchEvent(new Event('input')); t.focus(); }); if(b) b.addEventListener('click', function(){ closeModal(); openAgentSheet(); }); }); }
   function askBz(q){ var t = Date.now(), a = pcBlaze(q), ai = a.lost && aiReady(); if(ai) a = { text:tr('Blaze is thinking') + '...' };
-    PC.bz.push({ id:'bzq' + t, bz:1, fromId:me, to:PC_BZ, body:q, createdAt:new Date(t).toISOString(), readBy:{} }, { id:'bza' + t, bz:1, fromId:PC_BZ, fromName:'Blaze AI Assistant', to:me, body:a.text + (a.open ? '\n\n' + tr('Tap the Blaze button to carry on with this.') : ''), createdAt:new Date(t + 1).toISOString(), readBy:{} }); PC.bz = PC.bz.slice(-40); var x = comp.querySelector('#mvText'); if(x) x.value = ''; paint(); paintComp();
+    pcBzTalk().push({ id:'bzq' + t, bz:1, fromId:me, to:PC_BZ, body:q, createdAt:new Date(t).toISOString(), readBy:{} }, { id:'bza' + t, bz:1, fromId:PC_BZ, fromName:'Blaze AI Assistant', to:me, body:a.text + (a.open ? '\n\n' + tr('Tap the Blaze button to carry on with this.') : ''), createdAt:new Date(t + 1).toISOString(), readBy:{} }); PC.bz = PC.bz.slice(-40); var x = comp.querySelector('#mvText'); if(x) x.value = ''; paint(); paintComp();
     if(a.run) setTimeout(function(){ if(document.body.contains(chat)) a.run(); }, 700);
     if(a.page) setTimeout(function(){ if(!document.body.contains(chat)) return; closeModal(); handleDrawerAction(a.page); }, 700);
     if(ai){ var put = function(s){ var m = PC.bz.find(function(y){ return y.id === 'bza' + t; }); if(!m) return; m.body = s; if(document.body.contains(chat)) paint(); };
@@ -44767,7 +44772,7 @@ function pcThread(cid){
     if(!document.body.contains(comp)) return; var low = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 120; setTimeout(function(){ if(low) chat.scrollTop = chat.scrollHeight; }, 0); var old = comp.querySelector('#mvText'), keep = old ? old.value : isBz ? '' : pcPref().draft[cid] || '', boss = isManagerOrOwner();
     if(!pcCanWrite(cid)){ comp.innerHTML = '<div class="mv-wait">' + tr(cid === PC_TEAM ? 'Only managers write here. Hold a message to answer in private.' : 'You cannot write to this person') + '</div>'; return; }
     var c = conv(), last = c.last && c.last.fromId !== me ? c.last : null, tag = function(k, t){ return '<div class="mv-c-tag"><span>' + t + '</span><button type="button" data-un="' + k + '" aria-label="' + tr('Remove') + '">×</button></div>'; };
-    var reps = isBz ? (PC.bz.length ? [] : ['How much did I sell today?', 'What is low on stock?', 'Who owes me money?']) : cid === PC_TEAM ? [] : pcReplies(last);
+    var reps = isBz ? (pcBzTalk().length ? [] : bsOn() ? bsChips() : ['How much did I sell today?', 'What is low on stock?', 'Who owes me money?']) : cid === PC_TEAM ? [] : pcReplies(last);
     comp.innerHTML = '<div class="mv-compose">' + (recOn ? '' : '<div class="mv-c-sug" id="pcSug"></div>' + (st.re ? tag('re', '<b>' + esc(st.re.name) + '</b> ' + esc(st.re.text)) : '') + (st.card ? tag('card', pcCardIcon(st.card) + ' ' + esc(pcCardName(st.card)) + (st.card.t === 'today' ? ' ' + fmtMoney(st.card.total) : '')) : '') + (st.task ? tag('task', '☑️ ' + tr('Task') + (st.task.due ? ' · ' + tr('Due') + ' ' + esc(pcWhenText(st.task.due)) : '')) : '') + (st.later ? tag('later', '🕒 ' + tr('Goes out') + ' ' + esc(pcWhenText(st.later))) : '') + (st.urgent ? tag('urgent', '🔴 ' + tr('Urgent')) : '') +
       (st.img ? '<div class="mv-pend"><img src="' + esc(safeImg(st.img.dataUrl)) + '" alt=""><span>' + tr('Photo') + ' · ' + Math.round(st.img.dataUrl.length * 0.75 / 1024) + ' KB</span><button type="button" class="mv-ib dark" id="mvPendX" aria-label="' + tr('Remove') + '">' + MV_IC.x + '</button></div>' : '') + (st.file ? '<div class="mv-pend"><i style="font-style:normal;font-size:28px;">' + pcFileIcon(st.file.name) + '</i><span>' + esc(st.file.name) + ' · ' + pcSize(st.file.size) + '</span><button type="button" class="mv-ib dark" id="mvFileX" aria-label="' + tr('Remove') + '">' + MV_IC.x + '</button></div>' : '') + (emo ? '<div class="mv-pick mv-emowrap"><button type="button" class="mv-emox" id="mvEmoX" aria-label="' + tr('Close') + '">' + MV_IC.x + '</button><div class="mv-pick-hd">' + [['emo', '😀 Emoji'], ['gif', 'GIF'], ['stk', '🌟 ' + tr('Stickers')]].map(function(t){ return '<button type="button" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div id="mvPickBody"></div></div>' : '') +
       (att ? '<div class="mv-c-grid">' + [['photo', MV_IC.image, 'Photo', 1, 'mvPick'], ['cam', MV_IC.cam, 'Camera', 1, 'mvTake'], ['doc', '📄', 'PDF or file', 1], ['product', '📦', 'Product', 1], ['sale', '🧾', 'Receipt', secRoleNow() !== 'stockclerk'], ['task', '☑️', 'Task', boss], ['poll', '📊', 'Vote', cid === PC_TEAM], ['low', '⚠️', 'Low stock', 1], ['today', '💰', 'Sales so far', boss], ['cust', '👤', 'Customer', boss], ['later', '🕒', 'Send later', 1], ['urgent', '🔴', 'Urgent', 1]].filter(function(a){ return a[3]; }).map(function(a){ return '<button type="button" data-att="' + a[0] + '"' + (a[4] ? ' id="' + a[4] + '"' : '') + ' class="' + (st[a[0]] ? 'on' : '') + '"><i>' + a[1] + '</i>' + tr(a[2]) + '</button>'; }).join('') + '</div>' : '')) +
@@ -44963,9 +44968,12 @@ function pcStickerMake(file, done){
   };
   img.src = url;
 }
+/* the talk with Blaze belongs to the person who is signed in: the next person on the same device never sees it */
+function pcBzTalk(){ if(PC.bzOf !== pcMe()){ PC.bzOf = pcMe(); PC.bz = []; _pcFill = null; } return PC.bz; }
 /* Blaze in the chat only answers. Anything that would change records is done on his own page, with its Confirm. */
 var _pcFill = null;   /* a form he offered to fill in: opened when the owner says yes. It only fills in; saving still needs Confirm */
 function pcBlaze(q){
+  if(bsOn()) return bsAnswer(q);      /* employees: their own answers, never the owner's rules */
   var fl = _pcFill; _pcFill = null; if(fl && Date.now() - fl.at < 180000 && BZE_YES.test(String(q || '').trim())) return { text:tr('Opening the form and filling it in.'), run:fl.run };
   var a = pcAnswer(q); if(a) return { text:a, use:true };
   if(!isManagerOrOwner()){ var p = pcProducts(q); if(p.length) return { text:p.map(function(x){ return x.name + ': ' + fmtMoney(x.sellPrice) + ', ' + pcStockText(x); }).join('\n'), use:true }; return { text:tr('I can tell you the price and stock of a product. Type its name.') }; }
@@ -46425,7 +46433,7 @@ function tcTry(q){ var n = _bdNeed, l = _tcLook, r = null; _bdNeed = null; _tcLo
 var TC_LOST = /^(?:I did not understand|I am not sure|I cannot do that one by myself yet)/;
 function tcAnswer(q, a){
   q = String(q).trim().replace(/^["\u201c]|["\u201d]$/g, ''); a = String(a).trim().replace(/["\u201d]$/, '').slice(0, 500); if(tcSecret(q + ' ' + a)) return tcNo(); if(tcKey(q).length < 3) return { text:tr('That question is too short to teach me.') };
-  var now = tcTry(q), L = [tr('When you ask:') + ' ' + q, tr('I say:') + ' ' + a]; if(now) L.push(tr('Now I answer this from your own records or pages. After this I say your words instead, and they do not change by themselves.'));
+  var now = tcTry(q), L = [tr('When you ask:') + ' ' + q, tr('I say:') + ' ' + a]; if(now) L.push(tr('Now I answer this from your own records or pages. After this I say your words instead, and they do not change by themselves.')); L.push(tr('Everyone who works in this shop can ask this.'));
   return { text:tr('Must I remember this?'), lines:L, confirm:function(){ return tcSave(q, { a:a }); } };
 }
 function tcMeaning(q, means){
@@ -46452,9 +46460,13 @@ function tcTeach(text){
   return null;
 }
 /* what he was taught. Only the same words, or for answers nearly the same words when nothing else understood him */
-function tcKnown(text, near){
-  var l = tcList(), k = tcKey(text), x = l.filter(function(i){ return tcKey(i.q) === k; })[0], top = 0; if(!l.length || _tcDepth > 1) return null;
+function tcFind(text, near){
+  var l = tcList(), k = tcKey(text), x = l.filter(function(i){ return tcKey(i.q) === k; })[0] || null, top = 0;
   if(!x && near){ var W = function(s){ return tcKey(s).split(' ').filter(function(w){ return !/^(?:the|a|an|is|are|do|does|our|my|we|i|to|of|die|is|ons|my|der|das|ist)$/.test(w); }); }, w = W(k); l.forEach(function(i){ if(!i.a) return; var a = W(i.q), n = a.filter(function(z){ return w.indexOf(z) > -1; }).length, s = n / Math.max(1, a.length, w.length); if(n > 1 && s >= 0.66 && s > top){ top = s; x = i; } }); }
+  return x;
+}
+function tcKnown(text, near){
+  var x = _tcDepth > 1 ? null : tcFind(text, near);
   if(!x) return null; if(x.a) return { text:x.a, lines:[tr('You taught me this.')] };
   _tcDepth++; try{ var r = docSmartParse(x.m); return r && !TC_LOST.test(r.text || '') ? r : null; } finally { _tcDepth--; }
 }
@@ -46527,6 +46539,77 @@ function tcPlain(text){
   docSmartParse = function(t){ var r = sp.apply(this, arguments); if(!_tcLook && r && TC_LOST.test(r.text || '') && !_bdNeed && bdStaff()){ var g = /^(?:when|if|remember|learn|add|create|new|record|tell|message|write|note)\b/i.test(t) ? t : tcGoods(String(t || '')), k = g !== t ? sp.call(this, g) : null; if(k && !TC_LOST.test(k.text || '')) return k; k = tcKnown(t, true); if(k) return k; } return r; };
 })();
 /*BZTEACH:END*/
+/*BZSTAFF:START (generated by tools/embed_block.py from tools/blaze_staff.js, edit that file instead)*/
+/* ============================== PESA: BLAZE FOR EVERY EMPLOYEE ==============================
+ * Owner, 2026-12-29: "Let cashiers ask" and "all users are allowed to ejoy the service of the ai assistance".
+ * Everybody who works in the shop can ask Blaze in Pesa Chat, and from the button on their own dashboard. He answers with what the owner or a
+ * manager taught him, prices and stock, sums, how to work with Pesa, and the person's OWN sales and hours. The shop's money, other people's records
+ * and all changes stay with the people who may see them: nothing here goes through the owner's rules (docSmartParse). Spec: tests/specs/staffblaze_t.js */
+function bsOn(){ var s = State.session; return !!(s && s.role && s.role !== 'pending' && isRestricted() && agentOn()); }
+function bsRole(){ return (State.session || {}).role || ''; }
+function bsSells(){ return bsRole() === 'cashier'; }
+function bsChips(){ var r = bsRole(); return r === 'cashier' ? ['My sales today', 'How do I give a discount?', 'What is running low?', 'My hours'] : r === 'stockclerk' ? ['What is running low?', 'Open stock', 'My hours'] : ['Open my dashboard', 'My hours', 'My leave']; }
+/* what this person may open, and nothing else */
+function bsPages(){
+  var r = bsRole(), go = function(k){ return function(){ closeModal(); setTab(k); }; }, L = [
+    [/\b(?:my )?(?:leave|attendance|verlof|urlaub)\b/, 'My leave and attendance', function(){ closeModal(); openMyHr(); }],
+    [/\bmy (?:profile|details)\b|\bmy profiel\b/, 'My profile', function(){ closeModal(); openMyProfileSheet(); }],
+    [/\bmessages?\b|\bboodskappe\b/, 'Messages', function(){ pcOpen(null); }]];
+  if(r === 'cashier') L.push([/\b(?:sell|sale|sales screen|point of sale|verkoop)\b/, 'Sell', go('sell')], [/\b(?:till|kasregister|kasse)\b/, 'Till', go('till')], [/\bwork report\b/, 'Work report', function(){ closeModal(); openWorkReportSheet(); }]);
+  if(r === 'stockclerk') L.push([/\b(?:wastage|waste|broken|damaged|expired)\b/, 'Record wastage', function(){ closeModal(); openWastageSheet(); }], [/\b(?:stock|products?|voorraad|bestand)\b/, 'Stock', go('stock')]);
+  if(r === 'hr') L.push([/\b(?:dashboard|hr|staff|employees?|who is at work|working)\b/, 'HR dashboard', function(){ closeModal(); openHrDept(); }]);
+  if(r === 'finance') L.push([/\b(?:dashboard|finance|profit|sales|expenses|money|owes?|cash)\b/, 'Finance dashboard', function(){ closeModal(); openFinanceDept(); }]);
+  if(r === 'accountant') L.push([/\b(?:dashboard|accounts?|accounting|profit|sales|expenses|money|owes?|vat|balance)\b/, 'Accounting dashboard', function(){ closeModal(); openAccountantSheet(); }]);
+  L.push([/\b(?:my )?dashboard\b/, 'Dashboard', go('me')]); return L;
+}
+function bsHours(){
+  var id = State.session.userId, now = Date.now(), sum = function(days){ var d = new Date(); d.setHours(0, 0, 0, 0); var from = d.getTime() - (days - 1) * 864e5; return (State.clockLogs || []).filter(function(l){ return l.userId === id && new Date(l.inAt).getTime() >= from; }).reduce(function(a, l){ return a + Math.max(0, (l.outAt ? new Date(l.outAt).getTime() : now) - new Date(l.inAt).getTime()); }, 0) / 36e5; };
+  var o = clockOpenLog(id), f = function(n){ return Math.round(n * 10) / 10 + ' ' + tr('hours'); };
+  return (o ? tr('You are clocked in since') + ' ' + new Date(o.inAt).toLocaleTimeString(uiLocale(), { hour:'2-digit', minute:'2-digit' }) + '.' : tr('You are not clocked in right now.')) + '\n' + tr('Today') + ': ' + f(sum(1)) + '\n' + tr('Last 7 days') + ': ' + f(sum(7));
+}
+function bsSales(q){
+  var n = State.session.name, back = /yesterday|gister|gestern/.test(q) ? 1 : 0, week = /week|woche/.test(q), t0 = new Date(); t0.setHours(0, 0, 0, 0); t0 = t0.getTime();
+  var l = (State.sales || []).filter(function(s){ if(s.cashierName !== n) return false; var d = todayKey(new Date(s.createdAt)); return week ? new Date(s.createdAt).getTime() >= t0 - 6 * 864e5 : d === todayKey(new Date(Date.now() - back * 864e5)); });
+  return tr(week ? 'Your sales in the last 7 days:' : back ? 'Your sales yesterday:' : 'Your sales today:') + ' ' + l.length + ', ' + fmtMoney(posSum(l)) + '.';
+}
+/* an answer the owner or a manager taught him. A taught sentence that means a job is never run for staff, it only helps to read the question */
+function bsTaught(q, near){ return tcFind(q, near); }
+function bsAnswer(raw){
+  var text = String(raw || '').trim(), q = tcKey(text), x = bsTaught(text, false), m, l, i, say = function(t, run, use){ return { text:t, use:!!use, run:run || null }; };
+  if(x && x.a) return say(x.a, null, true); if(x && x.m){ text = x.m; q = tcKey(text); }
+  if(!q) return say(tr('Type your question.'));
+  if(/^(?:hi|hello|hey|hallo|good (?:morning|afternoon|evening|day)|goeie(?:m\u00f4re|middag|naand)|guten (?:morgen|tag|abend)|are you there|is jy daar|bist du da)(?: blaze)?$/.test(q)) return say(tr('Hello') + ' ' + String(State.session.name || '').split(' ')[0] + '. ' + tr('I am here. What do you need?'));
+  if(/^(?:thanks?|thank you|dankie|danke)(?: blaze| very much)?$/.test(q)) return say(tr('You are welcome.'));
+  if(/^(?:help|help me|what can you do|what can i ask|wat kan jy doen|hulp|hilfe|was kannst du)$/.test(q)) return say(tr('You can ask me:') + '\n' + bsChips().map(function(c){ return tr(c); }).concat([tr('The price or stock of a product'), tr('What your manager taught me about this shop')]).join('\n'));
+  if(/\bmy (?:hours|shift)\b|\bmy ure\b|\bmeine stunden\b|\bam i clocked in\b|\bhow (?:long|many hours) (?:have|did) i work/.test(q)) return say(bsHours());
+  if(/^(?:how do i |where do i |i want to )?clock (?:me )?(?:in|out)$|^klok (?:my )?(?:in|uit)$/.test(q)) return say(tr('The clock button is on your dashboard. I am opening it.'), function(){ closeModal(); setTab('me'); });
+  if(bsSells() && /\bmy sales\b|\bhow much (?:did|have) i (?:sell|sold)\b|\bmy verkope\b|\bhoeveel het ek (?:vandag |gister )?verkoop\b|\bmeine verk\u00e4ufe\b|\bwie viel habe ich (?:heute |gestern )?verkauft\b/.test(q)) return say(bsSales(q));
+  if(/\b(?:running low|low (?:on|in) stock|out of stock|what is low|wat is min|wat raak op|was geht aus)\b/.test(q) && !/^(?:hr|finance|accountant)$/.test(bsRole())){ l = (State.products || []).filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }).sort(function(a, b){ return a.stockQty - b.stockQty; }); return say(l.length ? tr('Running low') + ':\n' + l.slice(0, 10).map(function(p){ return p.name + ': ' + (p.stockQty <= 0 ? tr('Out') : p.stockQty); }).join('\n') : tr('Nothing is running low.')); }
+  // sums are read from the words as typed: 2.5 keeps its point, 1,000 is a thousand
+  var n = text.toLowerCase().replace(/^(?:what is|what's|how much is|wat is|was ist)\s+/, '').replace(/n\$\s*/g, '').replace(/[?=\s]+$/, '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/(\d),(?=\d)/g, '$1.').replace(/\u00d7/g, 'x').replace(/\u00f7/g, '/');
+  if(/^[\d\s.+*x\/()-]+$/.test(n) && /\d\s*[+*x\/-]\s*\(?\d/.test(n)){ try{ return say(n + ' = ' + Math.round(aiCalc(n) * 100) / 100); }catch(e){} }
+  if((m = n.match(/^(?:the )?change (?:for|on) (\d+(?:\.\d+)?) (?:from|out of) (\d+(?:\.\d+)?)$/))) return say(+m[2] >= +m[1] ? tr('Change') + ': ' + fmtMoney(m[2] - m[1]) : tr('Still to pay') + ': ' + fmtMoney(m[1] - m[2]));
+  // how to work with Pesa. The last receipt of the shop may be somebody else's sale, so he says where to find your own
+  if(bsSells()){
+    var d = bdDaily(text, true);
+    if(d && d.id === 'receipt') return say(tr('Open My records, tap your sale, then print or send the receipt.'), function(){ closeModal(); setTab('records'); });
+    if(d && d.id !== 'help' && (d = bdDaily(text))) return say([d.text].concat(d.lines || []).join('\n'), d.run);
+  }
+  var act = /^(?:please )?(?:add|change|set|delete|remove|update|reduce|increase|record|refund|void|make|create|send|order|verander|voeg|stel)\b/.test(q);
+  if(act) return say(tr('I cannot change records for you here. Please ask your manager, or do it on your own page.'));
+  if((l = pcAnswer(text))) return say(l, null, true);
+  if(/^(?:please )?(?:open|show(?: me)?|go to|take me to|maak oop|\u00f6ffne)\b|^my (?:leave|profile|attendance|dashboard)$|\bleave\b/.test(q)){ var P = bsPages(); for(i = 0; i < P.length; i++) if(P[i][0].test(q)) return say(tr('Opening') + ' ' + tr(P[i][1]) + '.', P[i][2]); }
+  if(/\b(?:profit|wins|gewinn|turnover|takings|expenses?|uitgawes|ausgaben|owes?|owing|skuld|debtors?|salary|salaries|wages|lone|payroll|cost price|vat|bank balance|total sales|sales (?:today|this|last|of)|(?:did|do) we (?:sell|make)|who (?:worked|is working|is at work))\b/.test(q)){
+    if(roleDesk(bsRole())){ var D = bsPages().filter(function(p){ return / dashboard$/.test(p[1]) && p[0].test(q); })[0]; if(D) return say(tr('That is on your own dashboard. I am opening it.'), D[2]); }
+    return say(tr('Only the owner or a manager can see that.'));
+  }
+  var pr = pcProducts(text);
+  if(pr.length) return say(pr.map(function(p){ return p.name + ': ' + (roleDesk(bsRole()) ? '' : fmtMoney(p.sellPrice) + ', ') + pcStockText(p); }).join('\n'), null, true);
+  x = bsTaught(text, true); if(x && x.a) return say(x.a, null, true);
+  var f = null; try{ f = bfAnswer(text); }catch(e){} if(f && f.text) return say(f.text);
+  return say(tr('I do not know that yet. Ask your manager to teach me, or type help to see what you can ask.'));
+}
+/*BZSTAFF:END*/
 /*ACCTLOGIN:START (generated by tools/embed_block.py from tools/account_login.js, edit that file instead)*/
 /* ============================== log in to the shop from any device ==============================
    The owner turns it on once (email, emailed code, the Pesa password). After that the owner logs in on any device with email and password, and staff with the shop email,
