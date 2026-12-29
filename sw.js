@@ -5,8 +5,8 @@
 //
 // Bump CACHE whenever the shell changes so old installs pick up new
 // deploys immediately instead of serving one version stale.
-var CACHE = 'pesa-shell-v655';
-var APPJS = './app.js?v=2026.10.621';
+var CACHE = 'pesa-shell-v656';
+var APPJS = './app.js?v=2026.10.622';
 var SHELL = ['./index.html', APPJS, './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-512-maskable.png', './jspdf.umd.min.js', './lang_af.js', './lang_de.js', './assets/signup-devices.webp', './assets/dg2-bulb.webp', './assets/dg2-cart.webp', './assets/dg2-check.webp', './assets/dg2-cube.webp', './assets/dg2-cubes.webp', './assets/dg2-gear.webp', './assets/dg2-pay.webp', './assets/dg2-people.webp', './assets/dg2-rbox.webp', './assets/dg2-rclock.webp', './assets/dg2-rtri.webp', './assets/dg2-ruser.webp', './assets/dg2-shield.webp', './assets/dg2-stock.webp', './assets/dg2-warn.webp', './assets/dg2-warnsh.webp', './assets/st-brain.webp', './assets/st-alerts.webp', './assets/st-reorder.webp', './assets/st-insights.webp', './assets/st-risk.webp', './assets/st-agent.webp', './assets/st-customers.webp', './assets/st-eod.webp', './assets/st-backups.webp', './assets/st-bolt.webp', './assets/st-bulb.webp', './assets/st-logo.webp', './assets/rx-bars.webp', './assets/rx-batch.webp', './assets/rx-card.webp', './assets/rx-cart.webp', './assets/rx-cash.webp', './assets/rx-coins.webp', './assets/rx-credit.webp', './assets/rx-eod.webp', './assets/rx-p.webp', './assets/rx-scales.webp', './assets/rx-tick.webp', './assets/rx-till.webp', './assets/rx-wallet.webp', './assets/sk-art.webp', './assets/sk-box.webp', './assets/sk-cal.webp', './assets/sk-cnt.webp', './assets/sk-coins.webp', './assets/sk-info.webp', './assets/sk-play.webp', './assets/sk-stock.webp', './assets/sk-warn.webp', './assets/sp-bank.webp', './assets/sp-bank2.webp', './assets/sp-cal.webp', './assets/sp-card.webp', './assets/sp-card2.webp', './assets/sp-contact.webp', './assets/sp-hand.webp', './assets/sp-mail.webp', './assets/sp-pct.webp', './assets/sp-phone.webp', './assets/sp-save.webp', './assets/sp-team.webp', './assets/sp-user.webp', './assets/sp-x.webp', './assets/rf-book.webp', './assets/rf-box.webp', './assets/rf-brief.webp', './assets/rf-cap.webp', './assets/rf-chat.webp', './assets/bf-finger.webp', './assets/bf-face.webp', './assets/bf-btn.webp', './assets/bf-shield.webp', './assets/bf-info.webp', './assets/bf-big.webp', './assets/rf-check.webp', './assets/rf-cloud.webp', './assets/rf-dl.webp', './assets/rf-group.webp', './assets/rf-logo.webp', './assets/rf-one.webp', './assets/rf-pdf.webp', './assets/rf-phone.webp', './assets/rf-play.webp', './assets/rf-prod.webp', './assets/rf-shield.webp', './assets/rf-sky.webp', './assets/rf-tag.webp', './assets/rf-target.webp', './assets/rf-uplus.webp', './assets/ae-art.webp', './assets/ae-cal.webp', './assets/ae-cart.webp', './assets/ae-cash.webp', './assets/ae-coins.webp', './assets/ae-doc2.webp', './assets/ae-note.webp', './assets/ae-tag.webp', './assets/ae-wallet.webp', './assets/ae-wallet2.webp', './assets/ex-wallet.webp', './assets/ex-cal.webp', './assets/ex-art.webp', './assets/ex-doc.webp', './assets/ex-plus.webp', './assets/xf-pdf.webp', './assets/xf-docx.webp', './assets/xf-xlsx.webp', './assets/xf-csv.webp', './assets/xf-html.webp', './assets/xf-rtf.webp', './assets/xf-txt.webp', './assets/xf-png.webp', './assets/xf-jpg.webp', './assets/xf-folder.webp', './assets/xp-doc.webp', './assets/xp-pdf.webp', './assets/xp-info.webp', './assets/xp-x.webp', './assets/xp-mail.webp', './assets/xp-dl.webp', './assets/xp-close.webp', './assets/xp-art.webp', './assets/lr-tile.webp', './assets/lr-pdf.webp', './assets/lr-cal.webp', './assets/lr-calw.webp', './assets/lr-bars.webp', './assets/lr-cart.webp', './assets/lr-coins.webp', './assets/lr-bank.webp', './assets/lr-ppl.webp', './assets/lr-warn.webp', './assets/lr-dl.webp', './assets/rp-chart.webp', './assets/rp-doc.webp', './assets/rp-cal.webp', './assets/rp-hist.webp', './assets/rp-warn.webp', './assets/rp-bulb.webp', './assets/rp-arrow.webp', './assets/pos-lock-closed.webp', './assets/pos-lock-open.webp', './assets/pos-lockterm.webp', './assets/rc-badge.webp', './assets/rc-art.webp', './assets/rc-sup.webp', './assets/rc-stock.webp', './assets/rc-cash.webp', './assets/pos-printer.webp', './assets/pos-terminal.webp', './assets/pos-soap.webp', './assets/pos-biltong.webp', './assets/pos-boerewors.webp', './assets/pos-bread.webp', './assets/pos-butter.webp', './assets/pos-chocolate.webp', './assets/pos-cola.webp', './assets/pos-oil.webp', './assets/pos-oil2.webp', './assets/pos-dish.webp', './assets/pos-eggs.webp', './assets/pos-maize.webp', './assets/acct-header-art.webp', './assets/acct-tile-tb.webp', './assets/acct-tile-bs.webp', './assets/acct-tile-pl.webp', './assets/pesa-mark.webp', './assets/acct-tile-fs.webp', './assets/acct-tile-gl.webp', './assets/acct-tile-jr.webp', './assets/hr-clock.webp', './assets/hr-header-art.webp', './assets/hr-ico-card.webp', './assets/hr-ico-gift.webp', './assets/hr-ico-people.webp', './assets/hr-ico-spark.webp', './assets/hr-kpi-emp-l.webp', './assets/hr-kpi-emp-r.webp', './assets/hr-kpi-lv-l.webp', './assets/hr-kpi-lv-r.webp', './assets/hr-kpi-pa-l.webp', './assets/hr-kpi-pa-r.webp', './assets/hr-kpi-sh-l.webp', './assets/hr-kpi-sh-r.webp', './assets/hr-tool-add.webp', './assets/hr-tool-att.webp', './assets/hr-tool-dir.webp', './assets/hr-tool-lv.webp', './assets/hr-tool-pay.webp', './assets/hr-tool-perf.webp', './assets/hr-tool-rep.webp', './assets/hr-tool-set.webp', './assets/acct-header-city.webp', './assets/vat-head.webp', './assets/vat-ico.webp', './assets/cs-title.webp', './assets/cs-cust.webp', './assets/cs-box.webp', './assets/cs-tag.webp', './assets/cs-phone.webp', './assets/cs-mail.webp', './assets/cs-pin.webp', './assets/cs-id.webp', './assets/cs-calc.webp', './assets/cs-hand.webp', './assets/cs-f-user.webp', './assets/cs-f-phone.webp', './assets/cs-f-mail.webp', './assets/cs-f-home.webp', './assets/cs-f-id.webp',
   './fonts/PlusJakartaSans-Regular.ttf', './fonts/PlusJakartaSans-Bold.ttf', './fonts/PlusJakartaSans-Italic.ttf', './fonts/Inter-Regular.ttf', './fonts/Inter-Bold.ttf', './fonts/Inter-Italic.ttf', './fonts/PlayfairDisplay-Bold.ttf',
   './fonts/Montserrat-Bold.ttf', './fonts/Lora-Regular.ttf', './fonts/Lora-Bold.ttf', './fonts/Lora-Italic.ttf', './fonts/PermanentMarker.woff2'];
@@ -25,7 +25,7 @@ var NETWORK_FIRST = ['index.html', 'manifest.json'];
 var CORE = ['./index.html', APPJS, './manifest.json', './icon-192.png', './apple-touch-icon.png'];
 function keep(cache, u, fresh){
   // a file that cannot be downloaded right now keeps the copy already saved by the previous version
-  return fetch(new Request(u, fresh ? { cache:'reload' } : {})).then(function(res){
+  return fetch(new Request(u, fresh ? { cache: u === APPJS ? 'no-cache' : 'reload' } : {})).then(function(res){
     if(!res || !res.ok) throw new Error('x');
     return cache.put(u, res);
   }).catch(function(){
@@ -44,7 +44,13 @@ self.addEventListener('install', function(evt){
         });
         return rest.reduce(function(chain, u){ return chain.then(function(){ return keep(cache, u, false); }); }, Promise.resolve());
       };
-      return Promise.all(CORE.map(function(u){ return keep(cache, u, true); })).then(function(){ later(); });
+      return Promise.all(CORE.map(function(u){ return keep(cache, u, true); })).then(function(){
+        // the page and the code it names must both be saved, else this version does not take over and the working one stays
+        return Promise.all([cache.match('./index.html').then(function(r){ return r ? r.text() : ''; }), cache.match(APPJS)]);
+      }).then(function(x){
+        if(!x[1] || x[0].indexOf(APPJS.slice(2)) === -1) throw new Error('not complete');
+        later();
+      });
     })
   );
 });
@@ -67,6 +73,8 @@ function isNetworkFirst(url){
 
 self.addEventListener('fetch', function(evt){
   if(evt.request.method !== 'GET') return;
+  // an update asks for the file straight from the internet: never answer that with the saved copy
+  if(evt.request.cache === 'no-store' || /[?&]u=\d+$/.test(evt.request.url)) return;
   var url = evt.request.url;
   // The sales website lives in /site/ under the same address. It is never part of the app shell, so the page, its pictures and links
   // go straight to the network. (Without this the saved app page was shown in its place and failed to start.)
@@ -89,12 +97,18 @@ self.addEventListener('fetch', function(evt){
     // mobile connection) while the newest copy downloads quietly for the next open. The app
     // itself checks version.json and offers the update while it is running. The very first
     // visit has nothing saved, so it waits for the network.
-    evt.respondWith(caches.match(evt.request, { ignoreSearch:true }).then(function(c0){
+    // this version's own saved page first, an older saved copy only when there is none
+    evt.respondWith(caches.open(CACHE).then(function(c){ return c.match(evt.request, { ignoreSearch:true }).then(function(m){ return m || (evt.request.mode === 'navigate' ? c.match('./index.html') : null); }); }).then(function(own){ return own || caches.match(evt.request, { ignoreSearch:true }); }).then(function(c0){
       // opening the app address (ending in a slash) uses the saved page too, so it opens with no network
       return c0 || (evt.request.mode === 'navigate' ? caches.match('./index.html') : null);
     }).then(function(cached){
       var fresh = fetch(evt.request, { cache:'no-cache' }).then(function(res){
-        if(res && res.ok){ var copy = res.clone(); caches.open(CACHE).then(function(cache){ cache.put(evt.request, copy); }); }
+        // Save it only when it belongs to this version. A newer page names a program file that is not on the device yet: saved on its own it made
+        // the next opening wait for that whole download. The browser fetches the newer version complete and then swaps it in (see install).
+        if(res && res.ok){
+          var copy = res.clone(), page = /index\.html(\?|$)|\/(\?|$)/.test(url), left = page ? res.clone().text().then(function(t){ return t.indexOf(APPJS.slice(2) + '"') !== -1; }) : Promise.resolve(true);
+          left.then(function(mine){ if(mine) return caches.open(CACHE).then(function(cache){ return cache.put(evt.request, copy); }); }).catch(function(){});
+        }
         return res;
       });
       if(cached){ fresh.catch(function(){}); return cached; }
@@ -106,6 +120,7 @@ self.addEventListener('fetch', function(evt){
   // Static assets (icons etc.): cache-first, refreshed in the background.
   evt.respondWith(
     caches.match(evt.request).then(function(cached){
+      if(cached && /\/app\.js\?v=/.test(url)) return cached;   // the name carries the version, so the saved copy is always the right one
       var network = fetch(evt.request).then(function(res){
         if(res && (res.ok || res.type === 'opaque')){
           var copy = res.clone();

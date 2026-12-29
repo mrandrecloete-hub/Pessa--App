@@ -5,6 +5,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await ctx.addInitScript(()=>{ window.__off=0; const rn=Date.now.bind(Date); Date.now=()=>rn()+window.__off; try{ if(!sessionStorage.getItem('pesa_t_off')) sessionStorage.setItem('pesa_t_off','0'); window.__off=+sessionStorage.getItem('pesa_t_off'); }catch(e){} });
  const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); let loads=0; p.on('load',()=>loads++);
  await p.route('**/version.json*',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({version:'2099.1.1'})}));
+ await p.route(/\/\?u=\d+$/,r=>r.fulfill({contentType:'text/html',body:'<script src="app.js?v=2099.1.1"></script>'})); await p.route(/app\.js\?v=2099/,r=>r.fulfill({contentType:'text/javascript',body:'1'}));
  await require('./biz_boot.js')(p,{demo:true}); loads=0;
  const key=()=>p.evaluate(()=>sessionStorage.getItem('pesa_auto_upd_2099.1.1'));
  const age=ms=>p.evaluate(ms=>{ window.__off+=ms; sessionStorage.setItem('pesa_t_off',String(window.__off)); },ms);

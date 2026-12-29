@@ -21378,7 +21378,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.78';
+var APP_VERSION = '2026.11.79';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21470,33 +21470,65 @@ function pesaShowUpdateBar(v){
   b.querySelector('#pesaUpdX').addEventListener('click', function(){ b.remove(); });
   b.querySelector('#pesaUpdGo').addEventListener('click', pesaForceRefresh);
 }
+/* downloads a file straight from the internet, says how much has come in, and gives up when nothing has arrived for 25 seconds */
+function pesaUpdFetch(url, tell){
+  var ac = window.AbortController ? new AbortController() : null, timer = 0, stop, got = 0;
+  var stalled = new Promise(function(_, no){ stop = no; });
+  var alive = function(){ clearTimeout(timer); timer = setTimeout(function(){ stop(new Error('stalled')); try{ ac && ac.abort(); }catch(e){} }, _pesaUpdWait); };
+  alive();
+  var work = fetch(url, { cache:'no-store', signal: ac ? ac.signal : undefined }).then(function(r){
+    if(!r.ok) throw new Error('x');
+    alive();
+    if(!r.body || !r.body.getReader) return r.text();
+    var rd = r.body.getReader(), parts = [];
+    var next = function(){ return rd.read().then(function(x){ if(x.done) return new Blob(parts).text(); alive(); parts.push(x.value); got += x.value.length; if(tell) tell(got); return next(); }); };
+    return next();
+  });
+  return Promise.race([work, stalled]).then(function(t){ clearTimeout(timer); return t; }, function(e){ clearTimeout(timer); throw e; });
+}
+var _pesaUpdWait = 25000, _pesaUpdBusy = false;
+function pesaUpdSay(text, done){
+  try{
+    var b = document.getElementById('pesaUpdBar'); if(!b) return;
+    b.querySelector('span').textContent = text;
+    var g = b.querySelector('#pesaUpdGo'); if(g){ g.disabled = !done; g.style.display = done ? '' : 'none'; if(done) g.textContent = tr('Try again'); }
+  }catch(e){}
+}
 function pesaForceRefresh(){
-  var go = function(){ pesaSafeReload(true); };
+  if(_pesaUpdBusy) return; _pesaUpdBusy = true;
   // download the newest page first and save it into the app cache, then reload from that saved copy. Nothing is deleted,
   // so a weak mobile connection can never leave RoyalStay without a copy, and the reload itself needs no network.
-  toast(tr('Downloading the update...'));
-  fetch('index.html', { cache:'no-store' }).then(function(r){
-    if(!r.ok) throw new Error('x');
-    var copy = r.clone();
-    return r.text().then(function(txt){
-      if(!(window.caches && caches.keys)) return null;
-      // the page loads its code from app.js (named with the version), so the matching code is saved too
-      var mj = txt.match(/<script src="(app\.js\?v=[^"]+)">/);
-      var jsReq = mj ? fetch(mj[1], { cache:'no-store' }).then(function(jr){ if(!jr.ok) throw new Error('x'); return jr; }) : Promise.resolve(null);
-      return jsReq.then(function(jr){
-        return caches.keys().then(function(ks){
-          var cur = ks.filter(function(k){ return /^royalstay-shell-/.test(k); }).sort(function(x, y){ return (parseInt(x.replace(/\D+/g, ''), 10) || 0) - (parseInt(y.replace(/\D+/g, ''), 10) || 0); }).pop();   // RoyalStay's own saved copy, the newest number
-          if(!cur) return null;
-          return caches.open(cur).then(function(c){
-            return (jr ? c.put(new Request('./' + mj[1]), jr) : Promise.resolve()).then(function(){ return c.put(new Request('./index.html'), copy); });
+  // './?u=' and not 'index.html': the saved copy on the device answers for index.html, so the app used to download its own old page again.
+  toast(tr('Downloading the update...')); pesaUpdSay(tr('Downloading the update...'));
+  var html = '', file = '', type = function(t){ return { headers:{ 'Content-Type':t } }; };
+  pesaUpdFetch('./?u=' + Date.now()).then(function(txt){
+    var mj = txt.match(/<script src="(app\.js\?v=([^"]+))">/);
+    // the page must really be the newer one (the internet can still hand out the previous page just after a release)
+    if(!mj || (_pesaNewVer && pesaVerNewer(APP_VERSION, mj[2])) || (_pesaNewVer && pesaVerNewer(_pesaNewVer, APP_VERSION) && !pesaVerNewer(mj[2], APP_VERSION))) throw new Error('notyet');
+    html = txt; file = mj[1];
+    return pesaUpdFetch(file, function(n){ pesaUpdSay(tr('Downloading the update...') + ' ' + (n / 1048576).toFixed(1) + ' MB'); });
+  }).then(function(js){
+    pesaUpdSay(tr('Opening the new version...'));
+    if(!(window.caches && caches.keys)) return null;
+    return caches.keys().then(function(ks){
+      // every saved copy of this app gets the new page and its code, so whichever one answers, the new version opens
+      return Promise.all(ks.filter(function(k){ return /^royalstay-shell-/.test(k); }).map(function(k){
+        return caches.open(k).then(function(c){
+          return c.put(new Request('./' + file), new Response(js, type('text/javascript; charset=utf-8'))).then(function(){
+            return Promise.all([c.put(new Request('./index.html'), new Response(html, type('text/html; charset=utf-8'))), c.delete(new Request('./'))]);
           });
         });
-      });
+      }));
     });
   }).then(function(){
-    var reg = (navigator.serviceWorker && navigator.serviceWorker.getRegistration) ? navigator.serviceWorker.getRegistration() : Promise.resolve();
-    return reg.then(function(rg){ try{ return rg && rg.update().catch(function(){}); }catch(e){} }).catch(function(){});
-  }).then(go, function(){ try{ toast(tr('Could not download the update. Try again when the connection is better.')); }catch(e){} });
+    // the background helper is asked to renew too, but the reload never waits for it longer than 4 seconds
+    var sw = navigator.serviceWorker, reg = (sw && sw.getRegistration) ? sw.getRegistration().then(function(rg){ return rg && rg.update(); }).catch(function(){}) : Promise.resolve();
+    return Promise.race([reg, new Promise(function(ok){ setTimeout(ok, 4000); })]);
+  }).then(function(){ pesaSafeReload(true); setTimeout(function(){ _pesaUpdBusy = false; }, 15000); }, function(e){
+    _pesaUpdBusy = false;
+    var m = tr(e && e.message === 'notyet' ? 'The update is still being prepared. Try again in a few minutes.' : 'Could not download the update. Try again when the connection is better.');
+    try{ toast(m); pesaUpdSay(m, true); }catch(x){}
+  });
 }
 /** Staff for a backup: everything about the account except what opens it. A PIN can be guessed from its stored check, so passwords, PINs and invite codes never go into a file. */
 function backupStaff(){
@@ -21721,6 +21753,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.79', items:[
+    'Update now really opens the new version, shows how far the download is, and never keeps waiting on a bad connection.'
+  ] },
   { v:'2026.11.78', items:[
     'Afrikaans and German are now complete on the screens: help, settings, messages, warnings and forms that were still in English are translated.'
   ] },
