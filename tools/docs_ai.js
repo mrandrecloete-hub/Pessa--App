@@ -371,7 +371,7 @@ function docFetchRequest(raw){
 
 /* ---- Blaze learns: facts, product nicknames, corrections and the questions it could not answer. This is memory, not new model weights. ---- */
 var _dlLastQ = '';
-function dlMem(){ var m = (State.settings && State.settings.blazeMem) || {}; return { facts:(m.facts || []).slice(), alias:Object.assign({}, m.alias || {}), unknown:(m.unknown || []).slice(), fixes:(m.fixes || []).slice(), todo:(m.todo || []).slice(), bdays:Object.assign({}, m.bdays || {}), macros:Object.assign({}, m.macros || {}) }; }
+function dlMem(){ var m = (State.settings && State.settings.blazeMem) || {}; return { facts:(m.facts || []).slice(), alias:Object.assign({}, m.alias || {}), unknown:(m.unknown || []).slice(), fixes:(m.fixes || []).slice(), todo:(m.todo || []).slice(), bdays:Object.assign({}, m.bdays || {}), macros:Object.assign({}, m.macros || {}), taught:(m.taught || []).slice() }; }
 function dlSave(m){ m.facts = m.facts.slice(-60); m.unknown = m.unknown.slice(-100); m.fixes = m.fixes.slice(-60); m.todo = (m.todo || []).slice(-80); State.settings = Object.assign({}, State.settings, { blazeMem:m }); try{ refs.settings.set(State.settings); }catch(e){} }
 function dlNorm(q){ return String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 /** "when I say coke I mean Coca Cola 500ml": swap the nickname for the product name before Blaze reads the line */
@@ -502,7 +502,7 @@ function docBriefRequest(raw){
   hi = hi.charAt(0).toUpperCase() + hi.slice(1) + (nm && nm !== 'there' ? ' ' + nm : '') + '.';
   var td = dgSales(dgDay(0), dgDay(1)), yd = dgSales(dgDay(-1), dgDay(0)), tt = dgSum(td), yt = dgSum(yd), lines = [];
   lines.push('Today so far: ' + td.length + ' sale(s), ' + dgMoney(tt) + '. Yesterday: ' + yd.length + ' sale(s), ' + dgMoney(yt) + '.');
-  try{ var lo = btLowList().length, out = btOutList().length, ex = btExpiryList().length; if(lo || out || ex) lines.push('Stock: ' + (out ? out + ' out, ' : '') + (lo ? lo + ' low, ' : '') + (ex ? ex + ' close to expiry' : '').replace(/, $/, '') + '.'); }catch(e){}
+  try{ var lo = btLowList().length, out = btOutList().length, ex = btExpiryList().length; if(lo || out || ex) lines.push('Stock: ' + ((out ? out + ' out, ' : '') + (lo ? lo + ' low, ' : '') + (ex ? ex + ' close to expiry' : '')).replace(/, $/, '') + '.'); }catch(e){}
   var owe = (State.customers || []).filter(function(c){ return Number(c.balance) > 0; });
   if(owe.length) lines.push(owe.length + ' customer(s) owe you ' + dgMoney(owe.reduce(function(a, c){ return a + Number(c.balance); }, 0)) + '.');
   var due = docRemindersDue(); if(due.length) lines.push('Reminders: ' + due.slice(0, 3).map(function(x){ return x.t; }).join('; ') + '.');

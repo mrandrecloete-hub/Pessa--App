@@ -760,9 +760,8 @@ function agDockSay(text){
   var stuck = _bzJob && _bzJob.open, back = agJobBackName();
   if(stuck && (!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text))){ agOpenAsk(tr('I did not get that.')); return; }
   if(!r || /^I cannot do that one by myself yet|^I am not sure|did not understand/i.test(r.text) || (aiWebOn() && aiWebOverGuess(text, r))){
-    var q3 = docClosest(text);
     if(!aiReady() && !(aiWebOn() && (aiWebWanted(text) || aiWebSoft(text)))){      /* nothing more to ask: he says so here, in the same bar */
-      agDockShow({ text:tr('I am not sure what you mean. Did you want one of these?'), lines:[], ask:true, choices:q3 }, back); return;
+      agDockShow({ text:tr('I am not sure what you mean. Did you want one of these?'), lines:[], ask:true, choices:tcMiss(text) }, back); return;
     }
     if(back) agDock(tr('Your answer is on my page.'), [], null, null, [back], function(){ closeModal(); agJobRedo(); }); else agDockClose();
     openAgentSheet(); var q2 = document.getElementById('agQ'), g = document.getElementById('agGo'); if(q2 && g){ q2.value = text; g.click(); } return;
@@ -1889,7 +1888,7 @@ function openAgentSheet(keep){
     if(aiWebOn() && ((!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiWebSoft(t)) || aiWebOverGuess(t, r))){ askAi(t); return; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }
     if(r.page && !r.confirm && !r.open && /^I cannot do that one by myself yet/.test(r.text) && aiReady()){ docLearnSeen(t, 'ai'); askAi(t); return; }   // an action the rules cannot do: Blaze does it with its action tools, and the page is no longer the end of it
-    if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : [tr('I can answer more when my online brain is on: tap Menu at the top, then the line about Blaze.')], choices:docClosest(t) };
+    if(/^I did not understand/.test(r.text)) r = { text:'I am not sure what you mean. Did you want one of these?', lines:aiReady() ? [] : [tr('I can answer more when my online brain is on: tap Menu at the top, then the line about Blaze.')], choices:tcMiss(t) };
     show(t, r);
   }
   function askAi(t, orRules){
