@@ -21378,7 +21378,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.79';
+var APP_VERSION = '2026.11.80';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21753,6 +21753,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.80', items:[
+    'The app always starts at once with the program already on the phone, even when a new version has only partly arrived.'
+  ] },
   { v:'2026.11.79', items:[
     'Update now really opens the new version, shows how far the download is, and never keeps waiting on a bad connection.'
   ] },

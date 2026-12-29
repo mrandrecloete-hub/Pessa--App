@@ -5,8 +5,8 @@
 //
 // Bump CACHE whenever the shell changes so old installs pick up new
 // deploys immediately instead of serving one version stale.
-var CACHE = 'royalstay-shell-v80';
-var APPJS = './app.js?v=2026.11.79';
+var CACHE = 'royalstay-shell-v81';
+var APPJS = './app.js?v=2026.11.80';
 var SHELL = ['./index.html', APPJS, './hero-lodge.webp', './max-ai.webp', './max-ai-s.webp', './blaze-body.webp', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-512-maskable.png', './jspdf.umd.min.js', './lang_af.js', './lang_de.js',
   './fonts/Inter-Regular.ttf', './fonts/Inter-Bold.ttf', './fonts/Inter-Italic.ttf', './fonts/PlayfairDisplay-Bold.ttf',
   './fonts/Montserrat-Bold.ttf', './fonts/Lora-Regular.ttf', './fonts/Lora-Bold.ttf', './fonts/Lora-Italic.ttf', './fonts/PermanentMarker.woff2'];
@@ -23,9 +23,17 @@ var NETWORK_FIRST = ['index.html', 'manifest.json'];
 // The page and its small files must be saved before this version takes over. The big files (fonts, PDF library)
 // download quietly afterwards, so a weak mobile connection is never asked for 5 MB at once.
 var CORE = ['./index.html', APPJS, './manifest.json', './icon-192.png', './apple-touch-icon.png'];
+// the program file: a copy of exactly this version that is already on the device is used, otherwise it is downloaded, and it must really be this version
+function keepApp(cache){
+  var mark = "APP_VERSION = '" + APPJS.split('v=')[1] + "'";
+  var put = function(res){ return res.clone().text().then(function(t){ if(t.indexOf(mark) === -1) throw new Error('other version'); return cache.put(APPJS, res); }); };
+  return caches.match(APPJS).then(function(old){ if(!old) throw new Error('none'); return put(old); }).catch(function(){
+    return fetch(new Request(APPJS, { cache:'no-cache' })).then(function(res){ if(!res || !res.ok) throw new Error('x'); return put(res); });
+  });
+}
 function keep(cache, u, fresh){
   // a file that cannot be downloaded right now keeps the copy already saved by the previous version
-  return fetch(new Request(u, fresh ? { cache: u === APPJS ? 'no-cache' : 'reload' } : {})).then(function(res){
+  return fetch(new Request(u, fresh ? { cache:'reload' } : {})).then(function(res){
     if(!res || !res.ok) throw new Error('x');
     return cache.put(u, res);
   }).catch(function(){
@@ -44,7 +52,7 @@ self.addEventListener('install', function(evt){
         });
         return rest.reduce(function(chain, u){ return chain.then(function(){ return keep(cache, u, false); }); }, Promise.resolve());
       };
-      return Promise.all(CORE.map(function(u){ return keep(cache, u, true); })).then(function(){
+      return Promise.all(CORE.map(function(u){ return u === APPJS ? keepApp(cache) : keep(cache, u, true); })).then(function(){
         // the page and the code it names must both be saved, else this version does not take over and the working one stays
         return Promise.all([cache.match('./index.html').then(function(r){ return r ? r.text() : ''; }), cache.match(APPJS)]);
       }).then(function(x){

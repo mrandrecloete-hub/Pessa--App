@@ -6,7 +6,8 @@ fs.mkdirSync(path.join(out,'fonts'),{recursive:true});
 for(const f of fs.readdirSync('fonts'))if(f.endsWith('.ttf')||f.endsWith('.woff2'))fs.copyFileSync(path.join('fonts',f),path.join(out,'fonts',f));
 let s=fs.readFileSync('index.html','utf8');
 // the app code lives in app.js; the test build puts it back inline so the test hooks can be added
-s=s.replace(/<script src="app\.js[^"]*"><\/script>/,()=>'<script>'+fs.readFileSync('app.js','utf8')+'</script>');
+if(!/\/\*START:BEGIN\*\//.test(s))throw new Error('start block not found');
+s=s.replace(/<script>\s*\/\*START:BEGIN\*\/[\s\S]*?\/\*START:END\*\/\s*<\/script>/,()=>'<script>'+fs.readFileSync('app.js','utf8')+'</script>');
 // most specs register a business at once, so the test copy starts without the access request and the licence lock; specs switch them on with setAcc and setLic
 s=s.replace(/^var (LIC_PUBLIC_KEY) = \{.*?\};/m,'var $1 = null;').replace(/^var (LIC_ENFORCE_FROM|LIC_SERVER|ACCESS_SERVER) = '[^']+'/gm,"var $1 = ''");
 const end=s.lastIndexOf('})();\n</script>');
