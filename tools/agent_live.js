@@ -15,7 +15,7 @@ function awFront(key){ var a = paAgents().find(function(x){ return x.key === key
 function awWatch(){
   var first = !AW.seen, s = AW.seen || (AW.seen = {}), hit = {};
   Object.keys(AW_MAP).forEach(function(k){ if(s[k] !== State[k]){ s[k] = State[k]; if(!first) AW_MAP[k].forEach(function(x){ hit[x] = 1; }); } });
-  Object.keys(hit).forEach(awFront); if(Object.keys(hit).length && AW.due > Date.now() + 1200) AW.due = Date.now() + 1200;
+  Object.keys(hit).forEach(awFront); if(AW.tabAt && Date.now() - AW.tabAt < 4000) awFront(AW.tabKey); if(Object.keys(hit).length && AW.due > Date.now() + 1200) AW.due = Date.now() + 1200;
 }
 function awNext(){
   if(AW.q.length) return AW.q.shift();
@@ -91,7 +91,7 @@ function awBoard(){
   /* put back at once when the page is drawn again, so nothing jumps */
   if(typeof render === 'function'){ var rd = render; render = function(){ var out = rd.apply(this, arguments); try{ awPaint(); }catch(e){} return out; }; }
   /* the page you open gets its agent first */
-  if(typeof setTab === 'function'){ var st = setTab; setTab = function(tab){ var out = st.apply(this, arguments); try{ if(AW.on){ awFront('tab-' + tab); AW.due = Date.now() + 1500; AW.busyAt = Math.max(AW.busyAt, AW.due); } }catch(e){} return out; }; }      // nobody works while you are still changing pages
+  if(typeof setTab === 'function'){ var st = setTab; setTab = function(tab){ var out = st.apply(this, arguments); try{ if(AW.on){ awFront('tab-' + tab); AW.tabKey = 'tab-' + tab; AW.tabAt = Date.now(); AW.due = Date.now() + 1500; AW.busyAt = Math.max(AW.busyAt, AW.due); } }catch(e){} return out; }; }      // nobody works while you are still changing pages
   setInterval(function(){ try{ awTick(); }catch(e){ AW.now = null; AW.due = Date.now() + AW_STEP; } }, 500);      // an error in one check never stops the others
   document.addEventListener('visibilitychange', function(){ if(!document.hidden){ AW.due = 0; try{ awTick(); }catch(e){} } });
 })();

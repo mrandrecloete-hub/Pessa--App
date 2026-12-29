@@ -32,7 +32,7 @@ function sdBoxHtml(title, items, attr, emptyText){
   sdStyle();
   if(!items.length) return '<div class="section-title">' + tr(title) + '</div><div class="sd-box ok"><div class="sd-it"><b class="d" style="background:var(--success);">✓</b><div class="tx">' + esc(tr(emptyText || 'Nothing needs you right now.')) + '</div></div></div>';
   return '<div class="section-title">' + tr(title) + ' (' + items.length + ')</div><div class="sd-box">' + items.map(function(x, i){
-    return '<div class="sd-it"><b class="d" style="background:' + SD_COL[x.level] + ';">' + SD_MARK[x.level] + '</b><div class="tx">' + esc(tr(x.text)) + (x.sub ? '<small>' + esc(tr(x.sub)) + '</small>' : '') + '</div>' +
+    return '<div class="sd-it"><b class="d" style="background:' + SD_COL[x.level] + ';">' + SD_MARK[x.level] + '</b><div class="tx">' + esc(i18nSay(x.text)) + (x.sub ? '<small>' + esc(tr(x.sub)) + '</small>' : '') + '</div>' +
       (x.go ? '<button class="btn btn-ghost" type="button" ' + attr + '="' + i + '">' + esc(tr(x.label || 'Fix')) + '</button>' : '') + '</div>';
   }).join('') + '</div>';
 }
@@ -276,7 +276,7 @@ function sdHrNewHtml(ctx){
   if(!items.length) h += '<div class="fx-att ok ac-att"><div class="ic">' + sdFxIcon('ok', 24) + '</div><div class="bd"><div class="k">' + esc(tr('Needs attention')) + '</div><div class="t1" style="color:#9FFFCB;">' + esc(tr('Nothing needs you right now.')) + '</div></div></div>';
   else h += '<div class="fx-att ac-att"><div class="ic">' + sdFxIcon('alert', 24) + '</div><div class="bd"><div class="hd"><div class="tx1"><div class="k">' + esc(tr('Needs attention')) + ' (' + items.length + ')</div><div class="t1">' + esc(tr(items[0].text)) + '</div></div>' +
     '<button type="button" class="vd" id="hrVd" aria-expanded="true" aria-controls="hrAll">' + esc(tr('Hide details')) + '</button></div>' +
-    '<div class="all" id="hrAll">' + items.map(function(x, i){ return '<div class="it"><span class="dot" style="background:' + SD_COL[lv[x.level] || 'info'] + ';"></span><div class="tx">' + esc(tr(x.text)) + (x.sub ? '<small>' + esc(tr(x.sub)) + '</small>' : '') + '</div>' + (x.go ? '<button data-sdhr="' + i + '" type="button">' + esc(tr(x.label || 'Fix')) + ' →</button>' : '') + '</div>'; }).join('') + '</div></div></div>';
+    '<div class="all" id="hrAll">' + items.map(function(x, i){ return '<div class="it"><span class="dot" style="background:' + SD_COL[lv[x.level] || 'info'] + ';"></span><div class="tx">' + esc(i18nSay(x.text)) + (x.sub ? '<small>' + esc(tr(x.sub)) + '</small>' : '') + '</div>' + (x.go ? '<button data-sdhr="' + i + '" type="button">' + esc(tr(x.label || 'Fix')) + ' →</button>' : '') + '</div>'; }).join('') + '</div></div></div>';
   /* payroll countdown (left) and labour chart (right) */
   var lbl = P.days === 0 ? tr('Pay day is today') : P.days === 1 ? tr('Pay day is tomorrow') : tr('Pay day in') + ' ' + P.days + ' ' + tr('days');
   var st = !ow ? '' : P.run ? (P.run.status === 'paid' ? tr('The pay run for') + ' ' + payMonthLabel(P.month) + ' ' + tr('is marked paid.') : tr('The pay run for') + ' ' + payMonthLabel(P.month) + ' ' + tr('is prepared, not paid yet.')) : tr('No pay run for') + ' ' + payMonthLabel(P.month) + ' ' + tr('yet.');
@@ -574,7 +574,7 @@ function sdFxHeadHtml(){
 function sdFxAttHtml(items){
   if(!items.length) return '<div class="fx-att ok"><div class="ic">' + sdFxIcon('ok', 24) + '</div><div class="bd"><div class="tt">' + tr('Needs attention') + '</div><div class="one">' + esc(tr('Nothing in your money needs you right now.')) + '</div></div></div>';
   return '<div class="fx-att"><div class="ic">' + sdFxIcon('alert', 24) + '</div><div class="bd"><div class="tt">' + tr('Needs attention') + ' (' + items.length + ')</div>' + items.map(function(x, i){
-    return '<div class="it"><span class="dot" style="background:' + SD_COL[x.level] + ';"></span><div class="tx">' + esc(tr(x.text)) + (x.sub ? '<small>' + esc(tr(x.sub)) + '</small>' : '') + '</div>' +
+    return '<div class="it"><span class="dot" style="background:' + SD_COL[x.level] + ';"></span><div class="tx">' + esc(i18nSay(x.text)) + (x.sub ? '<small>' + esc(tr(x.sub)) + '</small>' : '') + '</div>' +
       (x.go ? '<button type="button" data-sdfin="' + i + '">' + esc(tr(x.label || 'Fix')) + ' →</button>' : '') + '</div>';
   }).join('') + '</div></div>';
 }
@@ -662,7 +662,7 @@ function sdAcctTopHtml(Sm){
   var lv = { bad:'bad', warn:'warn', info:'info' };
   var box = !list.length ? '<div class="sd-box ok"><div class="sd-it"><b class="d" style="background:var(--success);">✓</b><div class="tx">' + tr('Nothing needs your attention. Your books passed every check.') + '</div></div></div>' :
     '<div class="sd-box">' + list.map(function(o){ var x = o.x, help = sdAcctHelp(x);
-      return '<div class="sd-it"><b class="d" style="background:' + SD_COL[lv[x.level] || 'info'] + ';">' + SD_MARK[lv[x.level] || 'info'] + '</b><div class="tx">' + esc(tr(x.text)) + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</div>' +
+      return '<div class="sd-it"><b class="d" style="background:' + SD_COL[lv[x.level] || 'info'] + ';">' + SD_MARK[lv[x.level] || 'info'] + '</b><div class="tx">' + esc(i18nSay(x.text)) + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</div>' +
         (x.act && x.label ? '<button class="btn btn-ghost" data-acsa="' + o.i + '" type="button">' + esc(tr(x.label)) + '</button>' : '') + '</div>'; }).join('') + '</div>';
   return '<div class="section-title"><span>' + tr('Needs attention') + (list.length ? ' (' + list.length + ')' : '') + '</span></div>' + box;
 }
@@ -758,10 +758,10 @@ function sdAcctBannerHtml(Sm){
   if(!list.length) return '<div class="fx-att ok ac-att"><div class="ic">' + sdFxIcon('ok', 24) + '</div><div class="bd"><div class="k">' + tr('Needs attention') + '</div><div class="t1" style="color:#9FFFCB;">' + esc(tr('Nothing needs your attention. Your books passed every check.')) + '</div></div></div>';
   var lv = { bad:'bad', warn:'warn', info:'info' }, f = list[0].x, h0 = sdAcctHelp(f);
   return '<div class="fx-att ac-att"><div class="ic">' + sdFxIcon('alert', 24) + '</div><div class="bd"><div class="hd"><div class="tx1"><div class="k">' + tr('Needs attention') + ' (' + list.length + ')</div>' +
-    '<div class="t1">' + esc(tr(f.text)) + '</div>' + (h0 ? '<div class="s1">' + esc(tr(h0)) + '</div>' : '') + '</div>' +
+    '<div class="t1">' + esc(i18nSay(f.text)) + '</div>' + (h0 ? '<div class="s1">' + esc(tr(h0)) + '</div>' : '') + '</div>' +
     '<button type="button" class="vd" id="acVd" aria-expanded="false" aria-controls="acAll">' + tr('View details') + ' →</button></div>' +
     '<div class="all" id="acAll" hidden>' + list.map(function(o){ var x = o.x, help = sdAcctHelp(x);
-      return '<div class="it"><span class="dot" style="background:' + SD_COL[lv[x.level] || 'info'] + ';"></span><div class="tx">' + esc(tr(x.text)) + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</div>' +
+      return '<div class="it"><span class="dot" style="background:' + SD_COL[lv[x.level] || 'info'] + ';"></span><div class="tx">' + esc(i18nSay(x.text)) + (help ? '<small>' + esc(tr(help)) + '</small>' : '') + '</div>' +
         (x.act && x.label ? '<button data-acsa="' + o.i + '" type="button">' + esc(tr(x.label)) + ' →</button>' : '') + '</div>'; }).join('') + '</div></div></div>';
 }
 /* a change against the same days of last month, to one decimal place, only against a positive figure */

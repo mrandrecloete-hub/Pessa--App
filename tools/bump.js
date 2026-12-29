@@ -5,7 +5,7 @@
    every 10 minutes and whenever the app comes back to the front, and apply the new version by themselves at a safe moment. */
 var fs = require('fs'), path = require('path'), cp = require('child_process'), root = path.join(__dirname, '..');
 var lines = process.argv.slice(2).map(function(s){ return String(s).trim(); }).filter(Boolean);
-if(!lines.length){ console.error('Give at least one line for the change log, in quotes.'); process.exit(1); }
+if(!lines.length || /^--/.test(lines[0])){ console.error('Give at least one line for the change log, in quotes.'); process.exit(1); }
 if(lines.some(function(l){ return /[–—]|\s-\s/.test(l); })){ console.error('Keep app wording free of dashes.'); process.exit(1); }
 function rd(f){ return fs.readFileSync(path.join(root, f), 'utf8'); } function wr(f, s){ fs.writeFileSync(path.join(root, f), s); }
 var cur = JSON.parse(rd('version.json')).version, parts = cur.split('.'); parts[parts.length - 1] = String(+parts[parts.length - 1] + 1); var next = parts.join('.');
