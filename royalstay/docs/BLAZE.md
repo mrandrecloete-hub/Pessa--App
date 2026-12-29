@@ -48,6 +48,7 @@ Blaze today only knows three demo tools. It must be retrained before it calls Ro
 Since 2026.11.71 the assistant on the round button is Blaze. He answers and works from the lodge's own records on the device, with no model and no internet:
 - `tools/blaze_lodge.js` (block BZLODGE): reads dates, nights, people, room, guest and money from a sentence in English, Afrikaans or German; jobs, lodge questions, advice and the day brief. Jobs show a Confirm button, then fill in the app's own form (`blDrive`), and he says "done" only when the record is found.
 - `tools/blaze_book.js` (BZBOOK): the answer book of "how do I" questions. `tools/blaze_talk.js` (BZTALK): small talk. `tools/blaze_alive.js` (BZALIVE): his live face on `blaze-body.webp`.
+- `tools/blaze_learn.js` (BZLEARN): `blPlain` turns everyday sentences into the ones his skills know, `blDetail` and `blMore` add details of a stay and more questions, `blTeach` lets the owner or manager teach him. Taught things are kept in this lodge's own settings (`blazeTaught`, at most 200) and reach all its devices. Questions he missed stay on the device (`blaze_missed`, at most 30). Passwords, PINs and card numbers are refused. A taught sentence runs through the normal skills, so it still asks for Confirm. Spec: `tests/specs/blearn_t.js`.
 - Cancelling, giving money back, taking payment at check out and deleting stay with a person.
 - The talk is kept in memory only and belongs to the person signed in.
 - RoyalStay and Pesa never share records, notes or learned facts. Only program code was used as an example.

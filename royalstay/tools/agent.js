@@ -459,7 +459,7 @@ function openAgentSheet(say){
     var w = t.toLowerCase().replace(/[.! ]+$/, ''), y = out.querySelector('#agYes'), n = out.querySelector('#agNo'); if(y && /^(yes|yes please|ja|ja asseblief|ja bitte|ok|okay|confirm|do it|go ahead|bevestig|best\u00e4tigen)$/.test(w)){ y.click(); return; } if(n && /^(no|nee|nein|cancel|stop|kanselleer|abbrechen)$/.test(w)){ n.click(); return; }
     var r; try{ r = agentParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ askAi(t); return; }
-    show(said || t, r);
+    show(said || t, /^I did not understand/.test(r.text) ? blMiss(t, r) : r);
   }
   function askAi(t){
     var token = ++_agent.say; wait(t);

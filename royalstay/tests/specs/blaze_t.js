@@ -135,7 +135,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.evaluate(()=>{ window.__t.aiSave({device:false,deviceOnly:false,url:'',key:''}); window.__t.blazeUnmark(); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForSelector('#agBz');
  ck('the assistant page shows that Blaze is off and where to turn it on', /turn on my bigger AI model here/.test(await p.innerText('#agBz'))&&/Set up/.test(await p.innerText('#agBz')));
  await p.fill('#agQ','Explain the history of Rome'); await p.click('#agGo'); await p.waitForFunction(()=>/understand/.test(document.getElementById('agOut').innerText),null,{timeout:4000}).catch(()=>{});
- ck('an open question tells the owner how to turn Blaze on instead of a dead end', /turn on Blaze/.test(await p.innerText('#agOut')));
+ ck('an open question tells the owner how to turn Blaze on instead of a dead end', /turn on my bigger AI model: tap the Blaze line/.test(await p.innerText('#agOut')));
  await p.click('#agBz'); await p.waitForSelector('#aiDev',{timeout:3000}); ck('tapping it opens the RoyalStay AI settings with the Blaze switch', true);
  await p.evaluate(()=>{ window.__t.aiSave({device:true}); window.__t.closeModal(); window.__t.openAgentSheet(); }); await p.waitForSelector('#agBz');
  ck('turned on but not downloaded says so', /not downloaded yet/.test(await p.innerText('#agBz')));
