@@ -18812,7 +18812,7 @@ function licRenderGate(s){
   g.innerHTML = '<div class="licgate-card">' +
     '<img src="'+PESA_LOGO_DATA_URL+'" alt="" style="height:54px;margin-bottom:10px;">' +
     '<h2 style="margin:0 0 8px;">' + (s.reason === 'trial' ? tr('Your free trial has ended') : tr('Your subscription has ended')) + '</h2>' +
-    '<p style="color:var(--text-muted);font-size:14px;line-height:1.5;margin:0 0 14px;">' + tr('Your records are safe and nothing has been deleted. Subscribe to carry on selling with RoyalStay.') + ' ' + tr('Plans start at {0} a month.').replace('{0}', fmtMoney(PAY_PLANS.starter.monthly)) + '</p>' +
+    '<p style="color:var(--text-muted);font-size:14px;line-height:1.5;margin:0 0 14px;">' + tr('Your records are safe and nothing has been deleted. Subscribe to carry on selling with RoyalStay.') + ' ' + tr('Plans start at {0} a month.').replace('{0}', fmtMoney(PAY_PLANS.lite.monthly)) + '</p>' +
     '<div class="banner" style="display:block;text-align:left;margin-bottom:12px;"><div style="font-size:12px;color:var(--text-muted);">' + tr('Licence reference') + '</div><div style="font-family:monospace;font-size:18px;font-weight:700;letter-spacing:.04em;">' + esc(licRef()) + '</div></div>' +
     (owner
       ? '<div class="actions" style="flex-direction:column;">' + (hasDevWa() ? '<a class="btn btn-primary btn-block" style="text-decoration:none;justify-content:center;" target="_blank" rel="noopener" href="' + esc(licWhatsAppUrl(s)) + '">' + tr('Subscribe on WhatsApp') + '</a>' : '') +
@@ -19056,12 +19056,12 @@ accInit();
    screen says "coming soon" instead of showing it. RoyalStay never takes a payment itself: the shop pays you,
    sends proof, and you send back a licence key. */
 var PAY_PLANS = {
-  lite:     { monthly:700,  yearly:7000 },    // per property, pay 10 months get 12
-  starter:  { monthly:1500, yearly:15000 },
-  standard: { monthly:2500, yearly:25000 },
-  premium:  { monthly:3500, yearly:35000 }
+  lite:     { monthly:500,  yearly:5000 },    // per property, pay 10 months get 12
+  starter:  { monthly:950,  yearly:9500 },
+  standard: { monthly:1650, yearly:16500 },
+  premium:  { monthly:2500, yearly:25000 }
 };
-var PAY_SETUP = 5000, PAY_SETUP_LITE = 2000;                          // setup and training, once
+var PAY_SETUP = 2500, PAY_SETUP_LITE = 1000;                          // setup and training, once
 var PAY_METHOD_LINE = 'Paid by bank transfer or debit order to Mula Pride Technologies CC.';
 var PAY_DETAILS = {
   accountName:'', bankName:'', accountNumber:'', branchCode:'', accountType:'',
@@ -19130,7 +19130,7 @@ function openPaySheet(){
       '<div style="display:flex;gap:8px;margin:6px 0 10px;"><button type="button" class="btn '+(sel.period === 'monthly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="monthly" style="flex:1;">'+tr('Monthly')+'</button><button type="button" class="btn '+(sel.period === 'yearly' ? 'btn-primary' : 'btn-ghost')+'" data-payper="yearly" style="flex:1;">'+tr('Yearly: 2 months free')+'</button></div>' +
       '<div class="rowlist">'+plans+'</div>' +
       '<div class="small" style="margin:6px 0 0;font-size:12px;color:var(--text-muted);">'+tr(PAY_METHOD_LINE)+'</div>' +
-      '<div class="small" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);">'+tr('Setup and training is N$5,000 once (N$2,000 once on Lite). Yearly: pay 10 months, get 12.')+'</div>' +
+      '<div class="small" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);">'+tr('Setup and training is N$2,500 once (N$1,000 once on Lite). Yearly: pay 10 months, get 12.')+'</div>' +
       '<div class="section-title">'+tr('How to pay')+'</div>' +
       '<div class="banner" style="display:block;"><div style="font-size:12px;color:var(--text-muted);">'+tr('Amount to pay')+'</div><div class="num" id="payAmt" style="font-size:22px;font-weight:800;">'+fmtMoney(amt)+'</div></div>' +
       det +
@@ -19229,7 +19229,7 @@ function openLicenceSheet(){
     '<div class="actions"><button class="btn btn-primary btn-block" id="lcGo" type="button">' + tr('Activate key') + '</button></div>' +
     '<div class="sheet-head" style="margin-top:16px;"><h3 style="margin:0;font-size:15px;">' + tr('Plans') + '</h3></div><div class="rowlist">' + planRows + '</div>' +
     '<div class="small" style="margin-top:8px;font-size:12px;color:var(--text-muted);">' + tr(PAY_METHOD_LINE) + '</div>' +
-    '<div class="small" style="margin-top:4px;font-size:12px;color:var(--text-muted);">' + tr('Setup and training is N$5,000 once (N$2,000 once on Lite). Yearly: pay 10 months, get 12.') + '</div>';
+    '<div class="small" style="margin-top:4px;font-size:12px;color:var(--text-muted);">' + tr('Setup and training is N$2,500 once (N$1,000 once on Lite). Yearly: pay 10 months, get 12.') + '</div>';
   var ov = openSheet(html);
   function say(t, ok){ ov.querySelector('#lcMsg').innerHTML = '<div class="banner">' + (ok ? ICONS.check : ICONS.warn) + '<span>' + esc(t) + '</span></div>'; }
   ov.querySelector('#lcCopy').addEventListener('click', function(){ copyText(licRef(), tr('Reference copied')); });
@@ -21206,7 +21206,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.74';
+var APP_VERSION = '2026.11.75';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21540,6 +21540,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.75', items:[
+    'Lower prices: RoyalStay Lite N$500, Starter N$950, Standard N$1,650 and Premium N$2,500 a month per property (pay 10 months, get 12), setup and training N$2,500 once, or N$1,000 on Lite'
+  ] },
   { v:'2026.11.74', items:[
     'Blaze now hears a call for his agents while a booking waits for Confirm'
   ] },

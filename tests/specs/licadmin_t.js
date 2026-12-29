@@ -85,8 +85,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
 
   // --- renewal, RoyalStay, reject, cancel, missing email
   const rs = await P('request', { ref:'PESA-RSRS-0001', shop:'Lodge', email:'', plan:'lite', period:'monthly', app:'royalstay' });
-  const rid = rows.find(x => x.ref === 'PESA-RSRS-0001').id; ck('RoyalStay Lite request: amount N$700', rows.find(x => x.id === rid).amount_due === 700 && rows.find(x => x.id === rid).app === 'royalstay');
-  await A('confirm', { id:rid, amount:700, paidDate:'2026-12-14' });
+  const rid = rows.find(x => x.ref === 'PESA-RSRS-0001').id; ck('RoyalStay Lite request: amount N$500', rows.find(x => x.id === rid).amount_due === 500 && rows.find(x => x.id === rid).app === 'royalstay');
+  await A('confirm', { id:rid, amount:500, paidDate:'2026-12-14' });
   const noMail = await A('send', { id:rid, confirm:true }); ck('no customer email: asks for one and stays ready to send', noMail.status === 400 && rows.find(x => x.id === rid).status === 'ready_to_send');
   const withMail = await A('send', { id:rid, confirm:true, email:'lodge@customer.test' }); const lm = mails.filter(m => m.to === 'lodge@customer.test')[0];
   ck('RoyalStay licence sent with RoyalStay wording and a key marked for RoyalStay', withMail.status === 200 && /RoyalStay Lite/.test(lm.subject + lm.text) && (await verifyLicence(pub, lm.text.match(/PESA1\.[\w.-]+/)[0])).app === 'royalstay');

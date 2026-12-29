@@ -4,7 +4,7 @@
 /** Prices and names per app (N$). One signing key serves both apps. */
 export const PLANS_BY_APP = {
   pesa:      { pro:{ m:300, y:3000, name:'Pesa Pro' }, business:{ m:600, y:6000, name:'Pesa Business' } },
-  royalstay: { lite:{ m:700, y:7000, name:'RoyalStay Lite' }, starter:{ m:1500, y:15000, name:'RoyalStay Starter' }, standard:{ m:2500, y:25000, name:'RoyalStay Standard' }, premium:{ m:3500, y:35000, name:'RoyalStay Premium' } },
+  royalstay: { lite:{ m:500, y:5000, name:'RoyalStay Lite' }, starter:{ m:950, y:9500, name:'RoyalStay Starter' }, standard:{ m:1650, y:16500, name:'RoyalStay Standard' }, premium:{ m:2500, y:25000, name:'RoyalStay Premium' } },
 };
 export const PLANS = Object.assign({}, PLANS_BY_APP.pesa, PLANS_BY_APP.royalstay);
 /** Which app a plan belongs to, or '' when it belongs to none. */
