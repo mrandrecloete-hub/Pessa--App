@@ -345,6 +345,124 @@ var I18N_SENT = [
   [/^The same as the (\d+) days before \((.+)\)$/, 'The same as the {0} days before ({1})', [1]],
   [/^The same as the (\d+) day before \((.+)\)$/, 'The same as the {0} day before ({1})', [1]]
 ];
+/* alerts with a name or an amount inside: the dictionary entry is the pattern itself (longest first); a number after it is a part that is translated too */
+[
+  ["Risk warning: {0}", [0]],
+  ["{0} product names seem to have a price written inside. The names were kept exactly as in your file; an empty selling price was filled from it."],
+  ["{0} product name seems to have a price written inside. The names were kept exactly as in your file; an empty selling price was filled from it."],
+  ["A dot with three digits was read as a decimal point (1.500 is 1.5, not 1500): {0}. If it should be a thousands separator, correct the file."],
+  ["{0} sale lines this week, for example {1}. These are normally charged VAT at the standard rate. Check the product tax category."],
+  ["Worked out from the last {0} days of sales. Most urgent: {1}. Open the Reorder list to check the amounts before you order."],
+  ["{0} products have not sold in {1} days and {2} of your money sits in them. Consider a special price. The biggest is {3}."],
+  ["The stock quantity could not be read for {0} products and shows 0: {1}. Fix them in the file or in the list below."],
+  ["{0} product has not sold in {1} days and {2} of your money sits in them. Consider a special price. The biggest is {3}."],
+  ["The stock quantity could not be read for {0} product and shows 0: {1}. Fix it in the file or in the list below."],
+  ["{0} is selling faster than usual: {1} this week against almost none in a normal week. Check you have enough."],
+  ["{0} products sell for less than their cost price. Check the cost and selling columns are not swapped."],
+  ["{0} is selling faster than usual: {1} this week against about {2} in a normal week. Check you have enough."],
+  ["{0} product sells for less than its cost price. Check the cost and selling columns are not swapped."],
+  ["Business records are uploaded to the server you set up, encrypted on the device first."],
+  ["{0} sale lines this week, for example {1}. Check the selling price and the cost price."],
+  ["Worth {0}. Compare them with the receipts and the reasons under Sales and refunds."],
+  ["{0} products have not sold in {1} days. Consider a special price. The biggest is {2}."],
+  ["{0} product has not sold in {1} days. Consider a special price. The biggest is {2}."],
+  ["{0} negative stock numbers were kept exactly as in your file. Check them."],
+  ["{0} products appear more than once in the file. Only the first is added."],
+  ["{0} product appears more than once in the file. Only the first is added."],
+  ["A total of {0} short at cash up. Check the till sessions and talk to {1}."],
+  ["{0} negative stock number was kept exactly as in your file. Check it."],
+  ["{0} will run out in about {1} days, and {2} more products need restocking."],
+  ["{0} will run out in about {1} days, and {2} more product needs restocking."],
+  ["{0} customers have not paid for over {1} days, {2} in all. {3} owes the most."],
+  ["{0} will run out in about {1} day, and {2} more products need restocking."],
+  ["{0} will run out in about {1} day, and {2} more product needs restocking."],
+  ["{0} earns only {1} after cost, and {2} more earn under {3}. Check the price."],
+  ["{0} customer has not paid for over {1} days, {2} in all. {3} owes the most."],
+  ["{0} has slowed down: {1} this week against about {2} in a normal week."],
+  ["{0}: count changed after seeing the difference {1} times this week"],
+  ["{0}: count changed after seeing the difference {1} times in {2} days"],
+  ["Worth {0}. The Activity log shows the items and the times."],
+  ["{0} is out of stock, and {1} more products need restocking."],
+  ["{0} is out of stock, and {1} more product needs restocking."],
+  ["{0} opened it {1}. Remember to close it and count the cash.", [0]],
+  ["Worth {0} with no recorded expense. Ask for the slips."],
+  ["Renewal date {0}. Check with the relevant authority."],
+  ["By now you usually have about {0}, so you are down {1}."],
+  ["{0} journals checked, each must balance to the cent"],
+  ["By now you usually have about {0}, so you are up {1}."],
+  ["Sales are {0} below what you usually have by now."],
+  ["Audit log chain is unbroken ({0} entries checked)"],
+  ["{0} lines have no product name and were left out."],
+  ["{0} is low, and {1} more products need restocking."],
+  ["{0} is low, and {1} more product needs restocking."],
+  ["About {0} lost in the last {1} days, for example {2}."],
+  ["{0} line has no product name and was left out."],
+  ["{0}: {1} sales cancelled before payment this week"],
+  ["{0}: {1} sales cancelled before payment in {2} days"],
+  ["{0} earns only {1} after cost. Check the price."],
+  ["{0} amounts were not a number and became 0."],
+  ["{0} amount was not a number and became 0."],
+  ["{0}: cash paid out at {1} cash ups this week"],
+  ["{0} customers are over their credit limit"],
+  ["Invoice numbers are unique ({0} checked)"],
+  ["{0}: cash paid out at {1} cash ups in {2} days"],
+  ["A total of {0} short in the last {1} days."],
+  ["{0} customer is over their credit limit"],
+  ["Draft reorder list ready: {0} products"],
+  ["{0} guests are past the check out date"],
+  ["Draft reorder list ready: {0} product"],
+  ["{0} guest is past the check out date"],
+  ["{0} products have not sold in {1} days"],
+  ["{0} products earn under {1} after cost"],
+  ["{0} product earns under {1} after cost"],
+  ["{0} products have no selling price."],
+  ["Worth {0}. Check who approved them."],
+  ["Worth about {0} at cost in {1} days."],
+  ["{0} product has no selling price."],
+  ["{0} will run out in about {1} days."],
+  ["{0}: till short {1} times this week"],
+  ["{0}: {1} refunds or voids this week"],
+  ["{0} products expire within {1} days"],
+  ["{0} product expires within {1} days"],
+  ["{0} will run out in about {1} day."],
+  ["{0} removed {1} records in one day"],
+  ["{0}: {1} refunds or voids in {2} days"],
+  ["{0} sale lines sold below cost"],
+  ["{0} deleted {1} records this week"],
+  ["Today so far: {0} from {1} sales."],
+  ["{0} recurring invoices are due"],
+  ["{0} sale line sold below cost"],
+  ["Owes {0} against a limit of {1}."],
+  ["Today so far: {0} from {1} sale."],
+  ["{0} customers are late paying"],
+  ["{0} is over the credit limit"],
+  ["{0} clients are running late"],
+  ["{0} recurring invoice is due"],
+  ["{0} products need restocking"],
+  ["{0} product needs restocking"],
+  ["{0} recorded wastage {1} times"],
+  ["{0} still have a till open."],
+  ["{0} customer is late paying"],
+  ["{0}: till was short {1} times"],
+  ["{0} has not paid for {1} days"],
+  ["{0} client is running late"],
+  ["{0} still has a till open."],
+  ["{0}: till was short {1} time"],
+  ["{0}: {1} discounts this week"],
+  ["{0} products have expired"],
+  ["{0}: {1} discounts in {2} days"],
+  ["Prepare payroll for {0}"],
+  ["{0} product has expired"],
+  ["{0} is out of stock."],
+  ["{0} renews in {1} days", [0]],
+  ["Quote {0} runs out"],
+  ["Commission for {0}"],
+  ["Payroll for {0}"],
+  ["{0} has expired", [0]],
+  ["{0} earns {1}%."],
+  ["{0} is low."],
+  ["Owes {0}."]
+].forEach(function(x){ I18N_SENT.push([new RegExp('^' + x[0].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d\}/g, '(.+?)') + '$'), x[0], x[1]]); });
 function i18nSent(core, strings){
   for(var i = 0; i < I18N_SENT.length; i++){
     var s = I18N_SENT[i]; if(!strings[s[1]]) continue;
@@ -22053,9 +22171,9 @@ function reorderSuggestions(){
 function smartAlerts(){
   var al = [];
   var re = reorderSuggestions();
-  if(re.length) al.push({ id:'reorder', level: re.some(function(r){ return r.stock <= 0; }) ? 'high' : 'med', title: re.length+' '+(re.length===1?'product needs':'products need')+' restocking', body: re.slice(0,3).map(function(r){ return r.product.name+' ('+r.stock+' left)'; }).join(', ')+(re.length>3?' and more':''), go:'reorder', label:'Open reorder list' });
+  if(re.length) al.push({ id:'reorder', level: re.some(function(r){ return r.stock <= 0; }) ? 'high' : 'med', title: re.length+' '+(re.length===1?'product needs':'products need')+' restocking', body: re.slice(0,3).map(function(r){ return r.product.name+' ('+r.stock+' '+tr('left')+')'; }).join(', ')+(re.length>3?' '+tr('and more'):''), go:'reorder', label:'Open reorder list' });
   var late = lateCustomers();
-  if(late.length) al.push({ id:'late', level:'high', title: late.length+' '+(late.length===1?'customer is':'customers are')+' late paying', body: late.slice(0,3).map(function(c){ return c.name+' owes '+fmtMoney(c.balance); }).join(', '), go:'customers', label:'Open customers' });
+  if(late.length) al.push({ id:'late', level:'high', title: late.length+' '+(late.length===1?'customer is':'customers are')+' late paying', body: late.slice(0,3).map(function(c){ return c.name+' '+tr('owes')+' '+fmtMoney(c.balance); }).join(', '), go:'customers', label:'Open customers' });
   var over = overLimitCustomers();
   if(over.length) al.push({ id:'overlimit', level:'med', title: over.length+' '+(over.length===1?'customer is':'customers are')+' over their credit limit', body: over.slice(0,3).map(function(c){ return c.name; }).join(', '), go:'customers', label:'Open customers' });
   State.tillSessions.forEach(function(t){
@@ -23470,7 +23588,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.620';
+var APP_VERSION = '2026.10.621';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23822,6 +23940,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.621', items:[
+    'Afrikaans and German are now complete on the screens: help, settings, messages, warnings and forms that were still in English are translated.'
+  ] },
   { v:'2026.10.620', items:[
     'Accounting is now fully in Afrikaans and German, with its reports and downloads. Expense, supplier and payment choices are booked to the right account in every language. An update waits until every record is stored, so nothing is lost and a sale in progress stays.'
   ] },
