@@ -242,7 +242,7 @@ async function acctExportRecords(){
   var body = { app:'RoyalStay', kind:'accounting records', version:ACCT_VERSION, exportedAt:new Date().toISOString(), exportedBy:State.session ? State.session.name : '', shopName:G.shopName, tin:G.tin, vatNumber:G.vatNumber, periods:acctPeriods(), reports:acctReports() };
   var fileHash = await sha256Hex(acctStable(body));
   var out = Object.assign({}, body, { fileHash:fileHash });
-  var name = 'pesa-accounting-records-' + todayKey() + '.json';
+  var name = 'royalstay-accounting-records-' + todayKey() + '.json';
   var ok = await saveBlobFile(name, new Blob([JSON.stringify(out, null, 1)], { type:'application/json' }));
   if(ok) logAudit('accounts_exported', 'accounting', null, 'Saved a copy of ' + body.periods.length + ' kept month(s) and ' + body.reports.length + ' report(s) (file fingerprint ' + fileHash.slice(0, 12) + ')');
   return ok ? { fileHash:fileHash, months:body.periods.length, reports:body.reports.length, chain:chk } : null;

@@ -206,7 +206,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
   }
   function preview(){ var e = computeExp(); $('iPreview').textContent = 'The licence will run until ' + e.toLocaleDateString(undefined, { day:'numeric', month:'long', year:'numeric' }) + '.'; }
   ['iMonths', 'iFrom'].forEach(function(id){ $(id).addEventListener('change', preview); });
-  $('iRef').addEventListener('input', function(){ var v = this.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if(v.indexOf('PESA') === 0) v = v.slice(4); v = v.slice(0, 8); this.value = v ? 'PESA-' + v.slice(0, 4) + (v.length > 4 ? '-' + v.slice(4) : '') : ''; });
+  $('iRef').addEventListener('input', function(){ var v = this.value.toUpperCase().trim().replace(/^(PESA-|RS-)+/, '').replace(/[^A-Z0-9]/g, ''); if(v.indexOf('PESA') === 0) v = v.slice(4); if(v.length > 8 && v.indexOf('RS') === 0) v = v.slice(2); v = v.slice(0, 8); this.value = v ? 'PESA-' + v.slice(0, 4) + (v.length > 4 ? '-' + v.slice(4) : '') : ''; });
 
   function register(){ try{ return JSON.parse(ls(REG_KEY) || '[]') || []; }catch(e){ return []; } }
   function saveRegister(list){ ls(REG_KEY, JSON.stringify(list)); drawRegister(); }
@@ -225,7 +225,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
   var lastText = '';
   $('iGo').addEventListener('click', function(){
     if(!priv) return msg('issueMsg', 'Create or restore your signing keys first (step 1).', 'bad');
-    var ref = $('iRef').value.trim();
+    var ref = $('iRef').value.trim().toUpperCase().replace(/^RS-/, 'PESA-');
     if(!/^PESA-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(ref)) return msg('issueMsg', 'Enter the customer\'s Licence reference exactly, like PESA-ABCD-2345.', 'bad');
     var exp = iso(computeExp()), plan = $('iPlan').value, shop = $('iShop').value.trim();
     var payload = { v:1, ref:ref, plan:plan, exp:exp, iat:iso(new Date()) }; if(shop) payload.shop = shop.slice(0, 60);

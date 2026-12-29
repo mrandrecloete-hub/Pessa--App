@@ -1591,6 +1591,7 @@ try{ if(location.protocol === 'http:' && /[a-z]\.[a-z]{2,}$/i.test(location.host
   .mv-hd{ position:relative; flex:none; }
   .mv-bar{ display:flex; align-items:center; gap:10px; padding:12px 12px 12px 10px; background:linear-gradient(135deg,var(--mv-bar1),var(--mv-bar2) 60%,#1438A3); color:#fff; border-bottom:3px solid #F59E0B; flex:none; border-radius:20px 20px 0 0; }
   .mv-bar h2{ margin:0; font-size:21px; font-weight:800; color:#fff; } .mv-bar .mv-name{ color:#fff; } .mv-bar .mv-sub{ color:rgba(255,255,255,.82); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @media(max-width:390px){ .mv-bar h2{ font-size:17px; } .mv-bar #mvNew{ padding:9px 10px; font-size:13px; } }
   .mv-bar .mv-av{ width:40px; height:40px; box-shadow:0 0 0 2px rgba(255,255,255,.55); }
   .mv-ib{ border:0; background:rgba(255,255,255,.16); color:#fff; width:38px; height:38px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex:none; font-size:26px; line-height:1; padding:0; margin-left:0; }
   .mv-ib svg{ width:20px; height:20px; } .mv-ib:hover, .mv-ib.on{ background:rgba(255,255,255,.32); } .mv-ib.dark{ background:var(--surface-2); color:var(--text-muted); width:32px; height:32px; }
@@ -2034,4 +2035,4 @@ body:has(.sheet.mv-full) #agFabBtn, body:has(.sheet.cmx) #agFabBtn { display:non
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.11.75"></script>
+<script src="app.js?v=2026.11.76"></script>

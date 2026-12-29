@@ -68,7 +68,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
   <h2>2. Issue a licence</h2>
   <p class="hint">The customer opens RoyalStay, Settings, Pay for RoyalStay, and sends you their <b>Licence reference</b>. Pay first, then issue.</p>
   <div class="row">
-    <div><label for="iRef">Licence reference</label><input id="iRef" placeholder="PESA-XXXX-XXXX" autocapitalize="characters" autocomplete="off"></div>
+    <div><label for="iRef">Licence reference</label><input id="iRef" placeholder="RS-XXXX-XXXX" autocapitalize="characters" autocomplete="off"></div>
     <div><label for="iShop">Shop name (for your records)</label><input id="iShop" placeholder="Dinner Shop"></div>
   </div>
   <div class="row">
@@ -121,7 +121,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 <section id="secCheck">
   <h2>4. Check a key</h2>
   <p class="hint">Paste any licence key to see what it says and whether your public key accepts it.</p>
-  <textarea id="cKey" rows="3" placeholder="PESA1.…"></textarea>
+  <textarea id="cKey" rows="3" placeholder="RS1.…"></textarea>
   <div class="actions"><button id="cGo" type="button">Check</button></div>
   <div id="checkMsg"></div>
 </section>
@@ -206,7 +206,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
   }
   function preview(){ var e = computeExp(); $('iPreview').textContent = 'The licence will run until ' + e.toLocaleDateString(undefined, { day:'numeric', month:'long', year:'numeric' }) + '.'; }
   ['iMonths', 'iFrom'].forEach(function(id){ $(id).addEventListener('change', preview); });
-  $('iRef').addEventListener('input', function(){ var v = this.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if(v.indexOf('PESA') === 0) v = v.slice(4); v = v.slice(0, 8); this.value = v ? 'PESA-' + v.slice(0, 4) + (v.length > 4 ? '-' + v.slice(4) : '') : ''; });
+  $('iRef').addEventListener('input', function(){ var v = this.value.toUpperCase().trim().replace(/^(PESA-|RS-)+/, '').replace(/[^A-Z0-9]/g, ''); if(v.indexOf('PESA') === 0) v = v.slice(4); if(v.length > 8 && v.indexOf('RS') === 0) v = v.slice(2); v = v.slice(0, 8); this.value = v ? 'RS-' + v.slice(0, 4) + (v.length > 4 ? '-' + v.slice(4) : '') : ''; });
 
   function register(){ try{ return JSON.parse(ls(REG_KEY) || '[]') || []; }catch(e){ return []; } }
   function saveRegister(list){ ls(REG_KEY, JSON.stringify(list)); drawRegister(); }
@@ -215,30 +215,31 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
     if(!list.length){ box.innerHTML = '<p class="small">Nothing issued yet.</p>'; return; }
     var rows = list.slice().reverse().map(function(r, i){
       var idx = list.length - 1 - i;
-      return '<tr><td>' + esc(r.issued) + '</td><td><code>' + esc(r.ref) + '</code></td><td>' + esc(r.shop || '') + '</td><td>' + esc(r.plan) + '</td><td>' + esc(r.exp) + '</td><td><button data-copy="' + idx + '" type="button">Copy key</button></td></tr>';
+      return '<tr><td>' + esc(r.issued) + '</td><td><code>' + esc(show(r.ref)) + '</code></td><td>' + esc(r.shop || '') + '</td><td>' + esc(r.plan) + '</td><td>' + esc(r.exp) + '</td><td><button data-copy="' + idx + '" type="button">Copy key</button></td></tr>';
     }).join('');
     box.innerHTML = '<div style="overflow:auto;"><table><thead><tr><th>Issued</th><th>Reference</th><th>Shop</th><th>Plan</th><th>Until</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     Array.prototype.forEach.call(box.querySelectorAll('[data-copy]'), function(b){ b.addEventListener('click', function(){ copy(list[+b.getAttribute('data-copy')].key, 'Key copied.', 'issueMsg'); }); });
   }
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
 
+  function show(r){ return String(r || '').replace(/^PESA-/, 'RS-'); }   // customers see RS-, the signed key keeps the first form
   var lastText = '';
   $('iGo').addEventListener('click', function(){
     if(!priv) return msg('issueMsg', 'Create or restore your signing keys first (step 1).', 'bad');
-    var ref = $('iRef').value.trim();
-    if(!/^PESA-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(ref)) return msg('issueMsg', 'Enter the customer\'s Licence reference exactly, like PESA-ABCD-2345.', 'bad');
+    var ref = $('iRef').value.trim().toUpperCase().replace(/^RS-/, 'PESA-');
+    if(!/^PESA-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(ref)) return msg('issueMsg', 'Enter the customer\'s Licence reference exactly, like RS-ABCD-2345.', 'bad');
     var exp = iso(computeExp()), plan = $('iPlan').value, shop = $('iShop').value.trim();
     var payload = { v:1, ref:ref, plan:plan, exp:exp, iat:iso(new Date()) }; if(shop) payload.shop = shop.slice(0, 60);
     var data = new TextEncoder().encode(JSON.stringify(payload));
     crypto.subtle.importKey('jwk', priv, { name:'ECDSA', namedCurve:'P-256' }, false, ['sign']).then(function(k){
       return crypto.subtle.sign({ name:'ECDSA', hash:'SHA-256' }, k, data);
     }).then(function(sig){
-      var key = 'PESA1.' + b64u(data) + '.' + b64u(new Uint8Array(sig));
+      var key = 'RS1.' + b64u(data) + '.' + b64u(new Uint8Array(sig));
       $('iOut').value = key; $('outBox').style.display = 'block';
       var list = register(); list.push({ issued:iso(new Date()), ref:ref, shop:shop, plan:plan, exp:exp, key:key }); saveRegister(list);
       lastText = 'Hello' + (shop ? ' ' + shop : '') + ', thank you for your payment. Your RoyalStay ' + plan.charAt(0).toUpperCase() + plan.slice(1) + ' licence runs until ' + exp + '.\n\nOpen RoyalStay, tap the menu, then Licence and subscription, paste this key and tap Activate key:\n\n' + key;
-      lastIssue = { ref:ref, shop:shop, plan:plan, exp:exp, from:iso(new Date()), key:key, months:parseInt($('iMonths').value, 10) }; fillDocFields();
-      msg('issueMsg', 'Licence created for ' + ref + ' on the ' + plan + ' plan, until ' + exp + '. It is saved in your list below.', 'good');
+      lastIssue = { ref:show(ref), shop:shop, plan:plan, exp:exp, from:iso(new Date()), key:key, months:parseInt($('iMonths').value, 10) }; fillDocFields();
+      msg('issueMsg', 'Licence created for ' + show(ref) + ' on the ' + plan + ' plan, until ' + exp + '. It is saved in your list below.', 'good');
     }, function(){ msg('issueMsg', 'Could not sign. Check that your private key is correct.', 'bad'); });
   });
   $('iCopy').addEventListener('click', function(){ copy($('iOut').value, 'Key copied.', 'issueMsg'); });
@@ -246,20 +247,20 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 
   $('rCsv').addEventListener('click', function(){
     var list = register(); if(!list.length) return;
-    var csv = 'issued,reference,shop,plan,until,key\n' + list.map(function(r){ return [r.issued, r.ref, '"' + String(r.shop || '').replace(/"/g, '""') + '"', r.plan, r.exp, r.key].join(','); }).join('\n');
+    var csv = 'issued,reference,shop,plan,until,key\n' + list.map(function(r){ return [r.issued, show(r.ref), '"' + String(r.shop || '').replace(/"/g, '""') + '"', r.plan, r.exp, r.key].join(','); }).join('\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' })); a.download = 'pesa-licences-' + iso(new Date()) + '.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
   });
   $('rClear').addEventListener('click', function(){ if(confirm('Clear the list of issued licences on this device? The keys already given to customers keep working.')){ ls(REG_KEY, null); drawRegister(); } });
 
   /* ---------- checking ---------- */
   $('cGo').addEventListener('click', function(){
-    var raw = $('cKey').value.replace(/\s+/g, ''), parts = raw.split('.');
+    var raw = $('cKey').value.replace(/\s+/g, '').replace(/^RS1\./, 'PESA1.'), parts = raw.split('.');
     if(parts.length !== 3 || parts[0] !== 'PESA1') return msg('checkMsg', 'That is not a RoyalStay licence key.', 'bad');
     if(!pub) return msg('checkMsg', 'Create or restore your keys first.', 'bad');
     var data, sig, p;
     try{ data = unb64u(parts[1]); sig = unb64u(parts[2]); p = JSON.parse(new TextDecoder().decode(data)); }catch(e){ return msg('checkMsg', 'The key is damaged.', 'bad'); }
     crypto.subtle.importKey('jwk', pub, { name:'ECDSA', namedCurve:'P-256' }, false, ['verify']).then(function(k){ return crypto.subtle.verify({ name:'ECDSA', hash:'SHA-256' }, k, sig, data); }).then(function(ok){
-      var t = (ok ? 'VALID. ' : 'NOT VALID for your keys. ') + 'Reference ' + p.ref + ', plan ' + p.plan + ', until ' + p.exp + (p.shop ? ', shop ' + p.shop : '') + ', issued ' + p.iat + '.';
+      var t = (ok ? 'VALID. ' : 'NOT VALID for your keys. ') + 'Reference ' + show(p.ref) + ', plan ' + p.plan + ', until ' + p.exp + (p.shop ? ', shop ' + p.shop : '') + ', issued ' + p.iat + '.';
       msg('checkMsg', t, ok ? 'good' : 'bad');
     });
   });
@@ -269,7 +270,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 /*ASSETS:END*/
 
   /* ---------- client documents: proof of payment and licence certificate ---------- */
-  var SELLER = { name:'RoyalStay Hospitality', email:'ecrypted5@gmail.com', whatsapp:'081 821 1692', place:'Windhoek, Namibia' };
+  var SELLER = { name:'RoyalStay Hospitality', email:'mulapride@pesanamibia.com', whatsapp:'083 676 8512', place:'Windhoek, Namibia' };
   var PRICES = { lite:{ m:500, y:5000 }, starter:{ m:950, y:9500 }, standard:{ m:1650, y:16500 }, premium:{ m:2500, y:25000 } };
   var LIMITS = { lite:'Up to 5 rooms: rooms, bookings and the guest bill only', starter:'6 to 10 rooms', standard:'11 to 30 rooms, restaurant included', premium:'31 or more rooms, or several departments' };
   var lastIssue = null;
@@ -383,7 +384,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
     doc.setFont('courier', 'bold'); doc.setFontSize(8.6); doc.setTextColor.apply(doc, RGB.ink); rows.forEach(function(r, i){ doc.text(r, M + 7, y + 17.5 + i * 4.6); });
     y += kh + 8;
     card(doc, M, y, W, 50, 'How to switch your licence on');
-    var steps = ['Open RoyalStay and sign in as the owner of the business.', 'Tap the menu, then Settings, then Security, help and about, then Licence and subscription.', 'Copy the whole licence key above, starting with PESA1, and paste it into the Licence key box.', 'Tap Activate key. You will see a message saying your licence is active.'];
+    var steps = ['Open RoyalStay and sign in as the owner of the business.', 'Tap the menu, then Settings, then Security, help and about, then Licence and subscription.', 'Copy the whole licence key above, starting with RS1, and paste it into the Licence key box.', 'Tap Activate key. You will see a message saying your licence is active.'];
     doc.setFontSize(9); steps.forEach(function(t, i){
       var yy = y + 15 + i * 8.6; doc.setFillColor.apply(doc, RGB.green); doc.circle(M + 9, yy - 1.2, 2.7, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.text(String(i + 1), M + 9, yy + 0.1, { align:'center' });
       doc.setTextColor.apply(doc, RGB.ink); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(doc.splitTextToSize(t, W - 28), M + 15, yy);

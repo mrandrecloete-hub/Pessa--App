@@ -14,11 +14,11 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('shows three plans and the payment line', /RoyalStay Starter/.test(t)&&/RoyalStay Standard/.test(t)&&/RoyalStay Premium/.test(t)&&/Paid by bank transfer or debit order to Mula Pride Technologies CC/.test(t), t);
  ck('starts monthly with Standard N$1,650', /N\$1,650\.00/.test(await p.innerText('#payAmt')), await p.innerText('#payAmt'));
  ck('details say coming soon when empty', !!(await p.$('#payNoDetails')));
- ck('no account number shown', !/\d{8,}/.test(t.replace(/PESA-[A-Z0-9-]+/,'')), t);
+ ck('no account number shown', !/\d{8,}/.test(t.replace(/RS-[A-Z0-9-]+/,'')), t);
  await p.click('[data-payplan="starter"]'); ck('Starter monthly is N$950', /N\$950\.00/.test(await p.innerText('#payAmt')));
  await p.click('[data-payper="yearly"]'); ck('Starter yearly is N$9,500 (pay 10 get 12)', /N\$9,500\.00/.test(await p.innerText('#payAmt')), await p.innerText('#payAmt'));
  await p.click('[data-payplan="premium"]'); ck('Premium yearly is N$25,000', /N\$25,000\.00/.test(await p.innerText('#payAmt')));
- const ref=await p.evaluate(()=>window.__t.licRef()); ck('shows this business reference', ref && (await txt()).includes(ref), ref);
+ const ref=await p.evaluate(()=>window.__t.licRef().replace(/^PESA-/,'RS-')); ck('shows this business reference', ref && (await txt()).includes(ref), ref);
  const href=await p.getAttribute('#payWa','href'); const dec=decodeURIComponent(href.split('text=')[1]||'');
  ck('WhatsApp message has plan, amount, reference', /RoyalStay Premium \(yearly\)/.test(dec)&&/N\$25,000\.00/.test(dec)&&dec.includes(ref)&&/Pay Shop/.test(dec), dec);
  ck('WhatsApp goes to the RoyalStay number', /wa\.me\/264/.test(href), href);

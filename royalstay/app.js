@@ -3146,7 +3146,7 @@ function openCalendarSheet(y, m, pick){
   var upcoming = []; for(var u = 0; u < 21 && upcoming.length < 8; u++){ var dd = new Date(); dd.setDate(dd.getDate() + u); var kk = todayKey(dd); calItemsFor(kk).forEach(function(x){ upcoming.push({ key:kk, it:x }); }); }
   var dayKey = pick || null, dayItems = dayKey ? calItemsFor(dayKey) : [];
   var html = '<div class="sheet-head"><h2>' + tr('Calendar') + '</h2></div>' +
-    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;"><button class="icon-btn" type="button" id="calPrev" style="background:var(--surface-2);border-color:var(--border);color:var(--text);">' + ICONS.back + '</button><b style="font-size:16px;">' + esc(title) + '</b><button class="icon-btn" type="button" id="calNext" style="background:var(--surface-2);border-color:var(--border);color:var(--text);transform:scaleX(-1);">' + ICONS.back + '</button></div>' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;"><button class="icon-btn" type="button" id="calPrev" aria-label="' + esc(tr('Month before')) + '" style="background:var(--surface-2);border-color:var(--border);color:var(--text);">' + ICONS.back + '</button><b style="font-size:16px;">' + esc(title) + '</b><button class="icon-btn" type="button" id="calNext" aria-label="' + esc(tr('Next month')) + '" style="background:var(--surface-2);border-color:var(--border);color:var(--text);transform:scaleX(-1);">' + ICONS.back + '</button></div>' +
     '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-size:11px;color:var(--text-muted);margin-bottom:5px;">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function(x){ return '<div>' + tr(x) + '</div>'; }).join('') + '</div>' +
     '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;">' + cells + '</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--text-muted);margin:10px 0;"><span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#D64545;margin-right:4px;"></i>' + tr('Public holiday') + '</span><span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#0B267A;margin-right:4px;"></i>' + tr('My event') + '</span>' + (tmManager() ? '<span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#E8A21E;margin-right:4px;"></i>' + tr('Due') + '</span><span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#F2783C;margin-right:4px;"></i>' + tr('Expiry') + '</span>' : '') + '</div>' +
@@ -4035,7 +4035,7 @@ function openDebtorsSheet(){
     var c = State.customers.find(function(x){ return x.id === b.getAttribute('data-dpay'); }); if(c){ closeModal(); openPaymentSheet(c); }
   }); });
   ov.querySelector('#dbCsv').addEventListener('click', function(){
-    btSaveCsv('pesa-who-owes-me.csv', [['Customer','Phone','Owes','Days since last payment or first credit']].concat(rows.map(function(r){ return [r.c.name, r.c.phone||'', r.c.balance.toFixed(2), r.days]; })));
+    btSaveCsv('royalstay-who-owes-me.csv', [['Customer','Phone','Owes','Days since last payment or first credit']].concat(rows.map(function(r){ return [r.c.name, r.c.phone||'', r.c.balance.toFixed(2), r.days]; })));
   });
   ov.querySelector('#dbAll').addEventListener('click', function(){
     var queue = shown.filter(function(r){ return r.c.phone; });
@@ -4598,7 +4598,7 @@ function openLabelsSheet(){
     var total = list.reduce(function(a,x){ return a + x.copies; }, 0);
     if(total > 2000) return toast(tr('That is too many labels at once. Choose fewer products.'));
     var d = await btLabelsPdf(list, ov.querySelector('#lbLayout').value, { price:ov.querySelector('#lbPrice').checked, shop:ov.querySelector('#lbShop').checked, border:ov.querySelector('#lbBorder').checked });
-    if(d){ saveGeneratedPdf(d, 'pesa-labels.pdf'); toast(total+' '+tr('labels ready')); }
+    if(d){ saveGeneratedPdf(d, 'royalstay-labels.pdf'); toast(total+' '+tr('labels ready')); }
   });
   paintList(); paintInfo();
 }
@@ -4675,7 +4675,7 @@ function openImportCustomersSheet(){
     '<div class="actions"><button class="btn btn-ghost btn-block" id="imBack" type="button">'+tr('Back')+'</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#imBack').addEventListener('click', function(){ closeModal(); openImportSheet(); });
-  ov.querySelector('#imTpl').addEventListener('click', function(){ btSaveCsv('pesa-customers-template.csv', [['Name','Phone','Email','Address','Amount owed','Credit limit'],['Example Customer','0811234567','example@mail.com','Windhoek','0','500']]); });
+  ov.querySelector('#imTpl').addEventListener('click', function(){ btSaveCsv('royalstay-customers-template.csv', [['Name','Phone','Email','Address','Amount owed','Credit limit'],['Example Customer','0811234567','example@mail.com','Windhoek','0','500']]); });
   ov.querySelector('#imFile').addEventListener('change', function(e){
     var f = e.target.files && e.target.files[0]; if(!f) return;
     var rd = new FileReader();
@@ -5927,11 +5927,11 @@ var BackupFolder = (function(){
     var h = await getH(); if(!h) return { ok:false, why:'nofolder' };
     if(!(await perm(h, false))) return { ok:false, why:'permission' };
     try{
-      var d = new Date(at || Date.now()), name = 'pesa-backup-'+safe(btShop())+'-'+todayKey(d)+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'.json';
+      var d = new Date(at || Date.now()), name = 'royalstay-backup-'+safe(btShop())+'-'+todayKey(d)+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'.json';
       var fh = await h.getFileHandle(name, { create:true }), w = await fh.createWritable(); await w.write(json); await w.close();
       try{ localStorage.setItem(lastKey(), String(Date.now())); }catch(e){}
       try{
-        var names = [], it = h.values(), nx; while(!(nx = await it.next()).done){ var e = nx.value; if(e.kind === 'file' && e.name.indexOf('pesa-backup-'+safe(btShop())+'-') === 0) names.push(e.name); }
+        var names = [], it = h.values(), nx; while(!(nx = await it.next()).done){ var e = nx.value; if(e.kind === 'file' && e.name.indexOf('royalstay-backup-'+safe(btShop())+'-') === 0) names.push(e.name); }
         names.sort(); while(names.length > KEEP){ await h.removeEntry(names.shift()); }
       }catch(e2){}
       return { ok:true, name:name };
@@ -5955,7 +5955,7 @@ function btShareBackupNow(){
   (async function(){
     try{
       var data = backupPayload(); data.ledgers = await gatherLedgers();
-      var json = JSON.stringify(data), name = 'pesa-backup-'+todayKey()+'.json';
+      var json = JSON.stringify(data), name = 'royalstay-backup-'+todayKey()+'.json';
       var file = new File([json], name, { type:'application/json' });
       if(navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:'RoyalStay backup' }); bkMarkOutside(); }
       else { downloadTextFile(name, json); bkMarkOutside(); }
@@ -7083,7 +7083,7 @@ function msgWirePlayers(box){
 }
 function msgLightbox(ov, src){
   var lb = document.createElement('div'); lb.className = 'mv-lb';
-  src = safeImg(src); lb.innerHTML = '<img src="'+esc(src)+'" alt="">' + '<div class="mv-lbbar"><a class="btn btn-accent" download="pesa-photo.jpg" href="'+esc(src)+'">'+tr('Save photo')+'</a><button type="button" class="btn btn-ghost" data-lbx>'+tr('Close')+'</button></div>';
+  src = safeImg(src); lb.innerHTML = '<img src="'+esc(src)+'" alt="">' + '<div class="mv-lbbar"><a class="btn btn-accent" download="royalstay-photo.jpg" href="'+esc(src)+'">'+tr('Save photo')+'</a><button type="button" class="btn btn-ghost" data-lbx>'+tr('Close')+'</button></div>';
   lb.addEventListener('click', function(e){ if(e.target === lb || e.target.hasAttribute('data-lbx')) lb.remove(); });
   ov.appendChild(lb);
 }
@@ -10089,7 +10089,7 @@ function renderStock(){
       '</div>' +
       '<div class="trail">' +
         '<div class="amt num">'+fmtMoney(p.sellPrice)+'</div>' +
-        '<div class="note">'+(out?'<span class="chip low">Out of stock</span>':(low?'<span class="chip low">'+p.stockQty+' '+(p.unit||'left')+'</span>':(p.stockQty+' '+(p.unit||'in stock'))))+'</div>' +
+        '<div class="note">'+(p.stockQty==null?tr('No stock count'):out?'<span class="chip low">'+tr('Out of stock')+'</span>':(low?'<span class="chip low">'+p.stockQty+' '+esc(p.unit||tr('left'))+'</span>':(p.stockQty+' '+esc(p.unit||tr('in stock')))))+'</div>' +
       '</div>' +
     '</div>';
   }
@@ -10540,7 +10540,7 @@ function openBulkAddSheet(){
         var csv = 'Name,Cost price,Selling price,Stock,Category,Unit,Barcode\r\n' +
           'Bread loaf,9,13,20,Bakery,loaf,6001234567890\r\n' +
           'Cooking oil 750ml,22,29,10,Groceries,bottle,6009876543210\r\n';
-        if(browserDownload('pesa-stock-template.csv', new Blob([csv], {type:'text/csv'}))) toast('Template downloaded');
+        if(browserDownload('royalstay-stock-template.csv', new Blob([csv], {type:'text/csv'}))) toast('Template downloaded');
         else toast('Couldn’t save the file, try again');
       });
       body.querySelector('#bulkCsvInput').addEventListener('change', function(e){
@@ -12794,7 +12794,7 @@ function waSettingsHtml(){
   return '<div class="section-title">'+tr('WhatsApp sending')+'</div>' +
     '<div class="banner" id="waNote">'+(c.ready ? ICONS.check : ICONS.info)+'<span>'+tr('Send invoices, receipts and reports to a customer’s WhatsApp straight from RoyalStay, with the PDF. It needs a WhatsApp Business account from Meta and a small sending service in your own Supabase project. The steps are in docs/provisioning/WHATSAPP.md. Meta charges for some business messages, and it only allows a first message to a customer through a template it has approved.')+'</span></div>' +
     '<div class="field"><label>'+tr('Sending service address')+'</label><input id="waUrl" placeholder="https://xxxx.supabase.co/functions/v1/whatsapp" value="'+esc(c.url)+'"></div>' +
-    '<div class="field"><label>'+tr('Send key')+'</label><input id="waKey" type="password" autocomplete="off" placeholder="'+esc(tr('The same key you set as PESA_SEND_KEY'))+'" value="'+esc(c.key)+'"></div>' +
+    '<div class="field"><label>'+tr('Send key')+'</label><input id="waKey" type="password" autocomplete="off" placeholder="'+esc(tr('The send key you set in your sending service'))+'" value="'+esc(c.key)+'"></div>' +
     '<div class="field"><label>'+tr('Send a test WhatsApp to')+'</label><input id="waTo" type="tel" inputmode="tel" placeholder="081 234 5678"></div>' +
     '<div class="actions"><button class="btn btn-ghost" id="waSave" type="button">'+tr('Save WhatsApp settings')+'</button><button class="btn btn-ghost" id="waTest" type="button">'+tr('Send test WhatsApp')+'</button></div><div id="waMsg"></div>';
 }
@@ -13927,7 +13927,7 @@ function openCustomReportSheet(){
     var b = ov.querySelector('#crDl'); b.disabled = true; var old = b.textContent; b.textContent = 'Preparing…';
     var doc = await customReportPdf(v.from, v.to, v.scope);
     b.disabled = false; b.textContent = old; if(!doc) return;
-    var ok = await saveGeneratedPdf(doc, 'pesa-report-'+v.from+(v.from===v.to?'':'_to_'+v.to)+'.pdf');
+    var ok = await saveGeneratedPdf(doc, 'royalstay-report-'+v.from+(v.from===v.to?'':'_to_'+v.to)+'.pdf');
     if(ok){ logAudit('report_generated','report', null, 'Report for '+v.from+' to '+v.to+' downloaded'); toast(tr('Report downloaded')); }
   });
   ov.querySelector('#crPrint').addEventListener('click', async function(){
@@ -14992,7 +14992,7 @@ function exportData(){
 }
 function doExportData(payload){
   var json = JSON.stringify(payload, null, 2);
-  var filename = 'pesa-export-'+todayKey()+'.json';
+  var filename = 'royalstay-export-'+todayKey()+'.json';
   (async function(){
     try{
       if(window.claude && window.claude.use){
@@ -15022,7 +15022,7 @@ function devCreditHtml(size){
   size = size || 46;
   return '<div style="display:flex;align-items:center;justify-content:center;gap:10px;text-align:left;">' +
     '<img src="'+DEV_LOGO_DATA_URL+'" alt="Team RoyalStay" width="'+size+'" height="'+size+'" style="border-radius:50%;flex:0 0 auto;box-shadow:0 1px 6px rgba(0,0,0,.25);">' +
-    '<div>'+esc(DEV_CREDIT_LINE)+'<br>'+esc(copyrightLine())+'</div></div>';
+    '<div><b>'+esc(tr('RoyalStay is a product of Mula Pride Technologies CC.'))+'</b><br>'+esc(DEV_CREDIT_LINE)+'<br>'+esc(copyrightLine())+'</div></div>';
 }
 function copyrightLine(){
   return 'Copyright ' + new Date().getFullYear() + ' RoyalStay Representative Team. All rights reserved. This application and its source code are protected by copyright law. Unauthorized copying, distribution, or modification without express written permission is prohibited. Intellectual property in Namibia is governed mainly by the Industrial Property Act, 2012 (Act No. 1 of 2012) and the Copyright and Neighbouring Rights Protection Act, 1994 (Act No. 6 of 1994). How these laws apply to RoyalStay is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.';
@@ -15318,7 +15318,7 @@ function lxExport(code){
     if(keys.length < 200 && tries++ < 40){ setTimeout(wait, 150); return; }
     var have = LANGS[code].strings || {};
     var rows = [['English', LANGS[code].name]].concat(keys.filter(function(k){ return k.length < 140; }).map(function(k){ return [k, have[k] || '']; }));
-    downloadTextFile('pesa-translate-' + code + '.csv', '﻿' + lxCsv(rows));
+    downloadTextFile('royalstay-translate-' + code + '.csv', '﻿' + lxCsv(rows));
     toast(tr('Translation file downloaded'));
   })();
 }
@@ -15373,7 +15373,7 @@ function openCashierSettingsSheet(){
   var pvb = ov.querySelector('#stPrivacyBtn'); if(pvb) pvb.addEventListener('click', function(){ closeModal(); openPrivacySheet(); });
 }
 
-var PESA_PUBLIC_URL = 'https://pesanamibia.abrdns.com/royalstay/';
+var PESA_PUBLIC_URL = 'https://app.pesanamibia.com/royalstay/';
 function appShareLink(){
   var c = State.settings && State.settings.shareLink;
   if(c && /^https?:\/\//i.test(c)) return c;
@@ -15666,7 +15666,7 @@ function openSettingsSheet(){
     });
     State.settings = prevSettings;
     if(!sampleDoc){ toast('Couldn’t load the PDF engine, check your connection and try again'); return; }
-    saveGeneratedPdf(sampleDoc, 'pesa-sample-invoice.pdf').then(function(ok){ if(ok) toast('Sample invoice downloaded'); });
+    saveGeneratedPdf(sampleDoc, 'royalstay-sample-invoice.pdf').then(function(ok){ if(ok) toast('Sample invoice downloaded'); });
   });
   ov.querySelector('#stFont').addEventListener('change', function(){
     // preview at once; saved with "Save settings"
@@ -16198,7 +16198,7 @@ function wireContent(){
     if(!ready){ downloadReportBtn.disabled = false; downloadReportBtn.textContent = 'Download report'; toast('Couldn’t load the PDF engine, check your connection and try again'); return; }
     var doc = buildReportPdfForRange(fromVal, toVal);
     if(!doc){ downloadReportBtn.disabled = false; downloadReportBtn.textContent = 'Download report'; toast('Couldn’t load the PDF engine, check your connection and try again'); return; }
-    saveGeneratedPdf(doc, 'pesa-report-'+fromVal+'_to_'+toVal+'.pdf').then(function(ok){
+    saveGeneratedPdf(doc, 'royalstay-report-'+fromVal+'_to_'+toVal+'.pdf').then(function(ok){
       downloadReportBtn.disabled = false; downloadReportBtn.textContent = 'Download report';
       if(ok) toast('Report downloaded');
     });
@@ -18015,7 +18015,7 @@ async function acctExportRecords(){
   var body = { app:'RoyalStay', kind:'accounting records', version:ACCT_VERSION, exportedAt:new Date().toISOString(), exportedBy:State.session ? State.session.name : '', shopName:G.shopName, tin:G.tin, vatNumber:G.vatNumber, periods:acctPeriods(), reports:acctReports() };
   var fileHash = await sha256Hex(acctStable(body));
   var out = Object.assign({}, body, { fileHash:fileHash });
-  var name = 'pesa-accounting-records-' + todayKey() + '.json';
+  var name = 'royalstay-accounting-records-' + todayKey() + '.json';
   var ok = await saveBlobFile(name, new Blob([JSON.stringify(out, null, 1)], { type:'application/json' }));
   if(ok) logAudit('accounts_exported', 'accounting', null, 'Saved a copy of ' + body.periods.length + ' kept month(s) and ' + body.reports.length + ' report(s) (file fingerprint ' + fileHash.slice(0, 12) + ')');
   return ok ? { fileHash:fileHash, months:body.periods.length, reports:body.reports.length, chain:chk } : null;
@@ -18715,7 +18715,7 @@ var _licInfo = null;           // the saved key after checking: { rawKey, payloa
 var _licNotified = false;
 
 function licOn(){ return !!LIC_PUBLIC_KEY; }
-function licNorm(k){ return String(k || '').replace(/\s+/g, ''); }
+function licNorm(k){ return String(k || '').replace(/\s+/g, '').replace(/^RS1\./, 'PESA1.'); }   // customers see RS1., the signing tools use PESA1.; the signature is the same
 /** The current time, but never earlier than the latest time this device has seen (stops winding the clock back). */
 function licNow(){
   var n = Date.now(), seen = 0;
@@ -18731,13 +18731,15 @@ function licRef(){
   for(var i = 0; i < 8; i++) out += A.charAt(parseInt(h.substr(i*2, 2), 16) % A.length);
   return 'PESA-' + out.slice(0, 4) + '-' + out.slice(4);
 }
+/** The reference as people see it. The licence server knows the same business by the PESA- form of licRef(). */
+function licRefShow(){ return licRef().replace(/^PESA-/, 'RS-'); }
 function licUnb64(s){ s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '='; return pwUnB64(s); }
 function licDate(ms){ var d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
 
 /** Checks a key: signature, that it is meant for this business, plan and date. Resolves { payload } or { error }. */
 function licVerify(raw){
   var key = licNorm(raw), parts = key.split('.');
-  if(parts.length !== 3 || parts[0] !== 'PESA1') return Promise.resolve({ error:tr('That does not look like a RoyalStay licence key. Copy the whole key, starting with PESA1.') });
+  if(parts.length !== 3 || parts[0] !== 'PESA1') return Promise.resolve({ error:tr('That does not look like a RoyalStay licence key. Copy the whole key and paste it here.') });
   if(!LIC_PUBLIC_KEY || !pwSubtle()) return Promise.resolve({ error:tr('This device cannot check licence keys. Open RoyalStay from its web address (https) and try again.') });
   var data, sig, payload;
   try{ data = licUnb64(parts[1]); sig = licUnb64(parts[2]); payload = JSON.parse(new TextDecoder().decode(data)); }
@@ -18797,10 +18799,10 @@ function licAllow(kind){
 }
 function licContactText(s){
   var shop = (State.settings && State.settings.shopName) || (State.company && (State.company.tradingName || State.company.companyName)) || '';
-  return 'Hello, I would like to ' + (s && s.state === 'active' ? 'renew' : 'subscribe to') + ' RoyalStay for ' + shop + '. Licence reference: ' + licRef() + '.';
+  return 'Hello, I would like to ' + (s && s.state === 'active' ? 'renew' : 'subscribe to') + ' RoyalStay for ' + shop + '. Licence reference: ' + licRefShow() + '.';
 }
 function licWhatsAppUrl(s){ return buildWhatsAppUrl(DEV_WHATSAPP, licContactText(s)); }
-function licMailUrl(s){ return buildMailtoUrl(DEV_EMAIL, 'RoyalStay licence ' + licRef(), licContactText(s)); }
+function licMailUrl(s){ return buildMailtoUrl(DEV_EMAIL, 'RoyalStay licence ' + licRefShow(), licContactText(s)); }
 
 /** Shows or removes the full screen lock when the trial or subscription has ended. Nothing is deleted, and the
  *  owner can always make a backup from the lock screen. */
@@ -18813,7 +18815,7 @@ function licRenderGate(s){
     '<img src="'+PESA_LOGO_DATA_URL+'" alt="" style="height:54px;margin-bottom:10px;">' +
     '<h2 style="margin:0 0 8px;">' + (s.reason === 'trial' ? tr('Your free trial has ended') : tr('Your subscription has ended')) + '</h2>' +
     '<p style="color:var(--text-muted);font-size:14px;line-height:1.5;margin:0 0 14px;">' + tr('Your records are safe and nothing has been deleted. Subscribe to carry on selling with RoyalStay.') + ' ' + tr('Plans start at {0} a month.').replace('{0}', fmtMoney(PAY_PLANS.lite.monthly)) + '</p>' +
-    '<div class="banner" style="display:block;text-align:left;margin-bottom:12px;"><div style="font-size:12px;color:var(--text-muted);">' + tr('Licence reference') + '</div><div style="font-family:monospace;font-size:18px;font-weight:700;letter-spacing:.04em;">' + esc(licRef()) + '</div></div>' +
+    '<div class="banner" style="display:block;text-align:left;margin-bottom:12px;"><div style="font-size:12px;color:var(--text-muted);">' + tr('Licence reference') + '</div><div style="font-family:monospace;font-size:18px;font-weight:700;letter-spacing:.04em;">' + esc(licRefShow()) + '</div></div>' +
     (owner
       ? '<div class="actions" style="flex-direction:column;">' + (hasDevWa() ? '<a class="btn btn-primary btn-block" style="text-decoration:none;justify-content:center;" target="_blank" rel="noopener" href="' + esc(licWhatsAppUrl(s)) + '">' + tr('Subscribe on WhatsApp') + '</a>' : '') +
         '<button class="btn btn-ghost btn-block" id="lgKey" type="button">' + tr('I have a licence key') + '</button>' +
@@ -19072,7 +19074,7 @@ function payAmount(plan, period){ var p = PAY_PLANS[plan]; return p ? (period ==
 function payWhatsAppText(plan, period){
   var shop = (State.settings && State.settings.shopName) || (State.company && (State.company.tradingName || State.company.companyName)) || '';
   return 'Hello, I have paid for RoyalStay.\nBusiness: ' + shop + '\nPlan: ' + (LIC_PLANS[plan] ? LIC_PLANS[plan].name : plan) + ' (' + (period === 'yearly' ? 'yearly' : 'monthly') + ')\nAmount: ' + fmtMoney(payAmount(plan, period)) +
-    '\nReference: ' + (licRef() || '') + '\nMy proof of payment is attached.';
+    '\nReference: ' + licRefShow() + '\nMy proof of payment is attached.';
 }
 function openPaySheet(){
   var sel = { plan:'standard', period:'monthly' };
@@ -19103,7 +19105,7 @@ function openPaySheet(){
     if(document.body.contains(ov)) draw();
   }
   function draw(){
-    var amt = payAmount(sel.plan, sel.period), ref = licRef();
+    var amt = payAmount(sel.plan, sel.period), ref = licRefShow();
     var plans = Object.keys(PAY_PLANS).map(function(k){
       var pl = LIC_PLANS[k], pr = PAY_PLANS[k], on = sel.plan === k;
       return '<button type="button" class="row" data-payplan="'+k+'" style="width:100%;text-align:left;'+(on ? 'border-color:var(--primary);box-shadow:0 0 0 2px var(--primary) inset;' : '')+'">' +
@@ -19172,7 +19174,7 @@ function openPayDemoSheet(){
   function row(l, v){ return '<div class="row"><div class="main"><div class="title">'+esc(tr(l))+'</div></div><div class="trail"><b style="font-family:monospace;">'+esc(v)+'</b></div></div>'; }
   function endDate(){ var t = new Date(); t.setMonth(t.getMonth() + (d.period === 'yearly' ? 12 : 1)); return licDate(t.getTime()); }
   function draw(){
-    var amt = payAmount(d.plan, d.period), ref = licRef() || 'PESA-DEMO-0000', h = '<div class="sheet-head"><h2>'+tr('Practice payment')+'</h2></div>' +
+    var amt = payAmount(d.plan, d.period), ref = licRefShow() || 'RS-DEMO-0000', h = '<div class="sheet-head"><h2>'+tr('Practice payment')+'</h2></div>' +
       '<div class="banner" style="display:block;border-color:#C98A1B;"><b>'+tr('DEMO ONLY')+'</b> '+tr('No real money, bank or licence is used. This only shows you the steps.')+'</div>';
     if(d.step === 1){
       h += '<div style="display:flex;gap:8px;margin:10px 0;"><button type="button" class="btn '+(d.period === 'monthly' ? 'btn-primary' : 'btn-ghost')+'" data-dper="monthly" style="flex:1;">'+tr('Monthly')+'</button><button type="button" class="btn '+(d.period === 'yearly' ? 'btn-primary' : 'btn-ghost')+'" data-dper="yearly" style="flex:1;">'+tr('Yearly')+'</button></div>' +
@@ -19219,12 +19221,12 @@ function openLicenceSheet(){
       '<div class="row"><div class="main"><div class="title">' + tr('Status') + '</div></div><div class="trail"><b style="color:' + stColor + ';">' + esc(stText) + '</b></div></div>' +
       (s.plan ? '<div class="row"><div class="main"><div class="title">' + tr('Plan') + '</div></div><div class="trail"><b>' + esc(licPlanName(s)) + '</b></div></div>' : '') +
       (s.exp ? '<div class="row"><div class="main"><div class="title">' + (s.state === 'trial' ? tr('Trial ends') : tr('Valid until')) + '</div></div><div class="trail"><b>' + esc(fmtDateNice(s.exp)) + '</b>' + (s.state === 'active' || s.state === 'trial' ? '<div class="sub">' + Math.max(0, s.daysLeft) + ' ' + tr('days left') + '</div>' : '') + '</div></div>' : '') +
-      '<div class="row"><div class="main"><div class="title">' + tr('Licence reference') + '</div><div class="sub">' + tr('Send this when you subscribe or renew.') + '</div></div><div class="trail"><b style="font-family:monospace;">' + esc(licRef()) + '</b></div></div>' +
+      '<div class="row"><div class="main"><div class="title">' + tr('Licence reference') + '</div><div class="sub">' + tr('Send this when you subscribe or renew.') + '</div></div><div class="trail"><b style="font-family:monospace;">' + esc(licRefShow()) + '</b></div></div>' +
     '</div>' +
     '<div class="actions" style="margin-top:10px;"><button class="btn btn-ghost" id="lcCopy" type="button">' + tr('Copy reference') + '</button>' +
       (hasDevWa() ? '<a class="btn btn-primary" style="text-decoration:none;justify-content:center;" target="_blank" rel="noopener" href="' + esc(licWhatsAppUrl(s)) + '">' + (s.state === 'active' ? tr('Renew on WhatsApp') : tr('Subscribe on WhatsApp')) + '</a>' : '') + '</div>' +
     (hasDevMail() ? '<div class="actions"><a class="btn btn-ghost btn-block" style="text-decoration:none;justify-content:center;" href="' + esc(licMailUrl(s)) + '">' + tr('Email us instead') + '</a></div>' : '') +
-    '<div class="field" style="margin-top:14px;"><label>' + tr('Licence key') + '</label><textarea id="lcKey" rows="3" placeholder="PESA1.…" style="font-family:monospace;font-size:12px;"></textarea></div>' +
+    '<div class="field" style="margin-top:14px;"><label>' + tr('Licence key') + '</label><textarea id="lcKey" rows="3" placeholder="RS1.…" style="font-family:monospace;font-size:12px;"></textarea></div>' +
     '<div id="lcMsg"></div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" id="lcGo" type="button">' + tr('Activate key') + '</button></div>' +
     '<div class="sheet-head" style="margin-top:16px;"><h3 style="margin:0;font-size:15px;">' + tr('Plans') + '</h3></div><div class="rowlist">' + planRows + '</div>' +
@@ -19232,7 +19234,7 @@ function openLicenceSheet(){
     '<div class="small" style="margin-top:4px;font-size:12px;color:var(--text-muted);">' + tr('Setup and training is N$2,500 once (N$1,000 once on Lite). Yearly: pay 10 months, get 12.') + '</div>';
   var ov = openSheet(html);
   function say(t, ok){ ov.querySelector('#lcMsg').innerHTML = '<div class="banner">' + (ok ? ICONS.check : ICONS.warn) + '<span>' + esc(t) + '</span></div>'; }
-  ov.querySelector('#lcCopy').addEventListener('click', function(){ copyText(licRef(), tr('Reference copied')); });
+  ov.querySelector('#lcCopy').addEventListener('click', function(){ copyText(licRefShow(), tr('Reference copied')); });
   ov.querySelector('#lcGo').addEventListener('click', function(){
     var key = licNorm(ov.querySelector('#lcKey').value);
     if(!key) return say(tr('Paste your licence key first.'), false);
@@ -19581,7 +19583,7 @@ var LESSONS = [
       tip:'A good habit: export a backup at the end of every week.' },
     { title:'Exporting and restoring', text:'A backup is one file that holds your shop.',
       where:'Settings → Backup and data safety',
-      steps:['Tap Export all data. A file called pesa export with today’s date is saved.','It contains your settings, products, customers, sales, expenses, invoices and reports.','To restore, tap Restore from backup, and choose the file.','Read the warning carefully, then tap Restore. This replaces what is in RoyalStay now.'],
+      steps:['Tap Export all data. A file called royalstay export with today’s date is saved.','It contains your settings, products, customers, sales, expenses, invoices and reports.','To restore, tap Restore from backup, and choose the file.','Read the warning carefully, then tap Restore. This replaces what is in RoyalStay now.'],
       tip:'The backup does not include staff logins, tills, suppliers or the activity log.' }
   ]},
   { id:'branches', title:'Branches', icon:'branch', who:'owner', slides:[
@@ -19699,7 +19701,7 @@ function openTrainingSheet(){
     if(!ready){ tp.disabled = false; tp.innerHTML = old; toast(tr('Couldn’t load the PDF engine, check your connection and try again')); return; }
     var built;
     try{ built = generateTrainingPdf(); }catch(e){ tp.disabled = false; tp.innerHTML = old; toast(tr('The training manual could not be built. Please try again.')); return; }
-    saveGeneratedPdf(built.doc, 'pesa-training-manual.pdf').then(function(ok){
+    saveGeneratedPdf(built.doc, 'royalstay-training-manual.pdf').then(function(ok){
       tp.disabled = false; tp.innerHTML = old;
       if(ok){ logAudit('create', 'training_manual', built.verification.id, 'Training manual PDF generated: '+built.verification.id, new Date(built.verification.isoTimestamp)); toast(tr('Training manual downloaded')); }
     });
@@ -21101,7 +21103,7 @@ function openStockTakeSheet(id){
     var q = function(v){ v = csvGuard(v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
     var out = ['Barcode,Name,System quantity,Counted quantity'];
     State.products.forEach(function(p){ out.push([q(p.barcode||''), q(p.name), q(p.stockQty||0), q(TK.counts[p.id]!==undefined?TK.counts[p.id]:'')].join(',')); });
-    if(browserDownload('pesa-count-sheet.csv', new Blob([out.join('\r\n')], {type:'text/csv'}))) toast('Count sheet downloaded ('+State.products.length.toLocaleString()+' products)');
+    if(browserDownload('royalstay-count-sheet.csv', new Blob([out.join('\r\n')], {type:'text/csv'}))) toast('Count sheet downloaded ('+State.products.length.toLocaleString()+' products)');
   });
   ov.querySelector('#tkCsv').addEventListener('change', function(e){
     var file = e.target.files && e.target.files[0]; if(!file) return;
@@ -21182,7 +21184,7 @@ function openStockTakeResultSheet(take){
     var q = function(v){ v = csvGuard(v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
     var out = ['Product,System quantity,Counted,Difference,Cost price,Selling price,Variance at cost,Variance cash value'];
     lines.forEach(function(l){ out.push([q(l.name), l.system, l.counted, l.diff, l.cost, l.sell, l.vc, l.vr].join(',')); });
-    if(browserDownload('pesa-stock-variances-'+(take.postedAt||'').slice(0,10)+'.csv', new Blob([out.join('\r\n')], {type:'text/csv'}))) toast('Variance report downloaded');
+    if(browserDownload('royalstay-stock-variances-'+(take.postedAt||'').slice(0,10)+'.csv', new Blob([out.join('\r\n')], {type:'text/csv'}))) toast('Variance report downloaded');
   });
 }
 
@@ -21206,7 +21208,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.75';
+var APP_VERSION = '2026.11.76';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21460,7 +21462,7 @@ function openBackupsSheet(){
           '<div class="trail" style="display:flex;gap:6px;"><button class="btn btn-ghost" data-bk-dl="'+r.key+'" type="button">'+tr('Download')+'</button><button class="btn btn-ghost" data-bk-rs="'+r.key+'" type="button">'+tr('Restore')+'</button></div></div>';
       }).join('') + '</div>' : '<div class="empty"><div class="t">'+tr('No backups yet')+'</div></div>';
       ov.querySelectorAll('[data-bk-dl]').forEach(function(b){ b.addEventListener('click', function(){
-        secReauth(tr('Download'), function(){ Backups.get(b.getAttribute('data-bk-dl')).then(function(r){ if(r){ downloadTextFile('pesa-backup-'+todayKey(new Date(r.at))+'.json', r.json); bkMarkOutside(); } }); });
+        secReauth(tr('Download'), function(){ Backups.get(b.getAttribute('data-bk-dl')).then(function(r){ if(r){ downloadTextFile('royalstay-backup-'+todayKey(new Date(r.at))+'.json', r.json); bkMarkOutside(); } }); });
       }); });
       ov.querySelectorAll('[data-bk-rs]').forEach(function(b){ b.addEventListener('click', function(){
         Backups.get(b.getAttribute('data-bk-rs')).then(function(r){
@@ -21540,6 +21542,14 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.76', items:[
+    'The farmstall and curio shop are fully RoyalStay now, each with its own shop till, items and sales. They are part of RoyalStay Premium',
+    'Payment references now start with RS, and downloaded files carry the RoyalStay name',
+    'The shop agent now also watches the farmstall shelves',
+    'Share RoyalStay now gives the new web address',
+    'Small fixes: a repair without a reporter, the email on the About page, and names for the calendar arrows',
+    'A menu item without a stock count now says so on the Stock page, and the Messages title fits on small phones'
+  ] },
   { v:'2026.11.75', items:[
     'Lower prices: RoyalStay Lite N$500, Starter N$950, Standard N$1,650 and Premium N$2,500 a month per property (pay 10 months, get 12), setup and training N$2,500 once, or N$1,000 on Lite'
   ] },
@@ -21560,7 +21570,7 @@ var CHANGELOG = [
   ] },
   { v:'2026.11.70', items:[
     'Booking site calendars: tie each room to Airbnb, Booking.com and other sites. Nights booked there are closed here, and nights booked here are closed there, also while the app is closed.',
-    'RoyalStay and Pesa now use fully separate stores for sync, even if the same sync code is typed into both.',
+    'RoyalStay now uses its own separate store for sync.',
     'The privacy agreement says what is kept for booking site calendars. You will be asked to read and accept it once.'
   ] },
   { v:'2026.11.69', items:[
@@ -21616,10 +21626,10 @@ var CHANGELOG = [
     'The Namibian coat of arms is removed from the bottom of the pages and from the sign up page'
   ]},
   { v:'2026.11.57', items:[
-    'Lodge shops, powered by Pesa: your farmstall and curio shop each have their own Pesa till inside RoyalStay, with the same staff logins and the same stock list',
+    'Lodge shops: your farmstall and curio shop each have their own till, with the same staff logins and the same stock list',
     'Give stock to a shop with the new Sold in lodge shop box on a product, or with Pick from stock under Lodge shops',
     'Lodge shops shows each shop\'s sales today and this month, best sellers and stock, and the dashboard has a Lodge shops card',
-    'Once licensing is switched on, the shops open with a Pesa Pro key for your lodge (RoyalStay Premium includes them)'
+    'The lodge shops are part of RoyalStay Premium'
   ] },
   { v:'2026.11.56', items:[
     'Rooms can now record their beds, the kind of unit, who can stay and self catering',
@@ -21742,7 +21752,7 @@ var CHANGELOG = [
   ] },
   { v:'2026.11.17', items:[
     'New page: Kitchen weights and plates (under Restaurant in the menu). Weigh vegetables, meat and other food by gram or kg. When onions are peeled or tomato heads are cut off, weigh the raw item and the offcuts (or what is left): the offcuts go to Wastage by themselves and the rest goes into prepared stock. RoyalStay works out the yield and the true cost of a usable kilogram, and lets you save a plate with the weight of each ingredient on it, its cost, food cost percentage and a suggested price. Plates served are taken off prepared stock',
-    'Update now now really updates: the new page was being saved under the wrong name (the Pesa one), so RoyalStay reloaded the old version and the update bar came back. It now saves into RoyalStay\'s own saved copy first'
+    'Update now now really updates: the new page was being saved under the wrong name, so RoyalStay reloaded the old version and the update bar came back. It now saves into RoyalStay\'s own saved copy first'
   ]},
   { v:'2026.11.16', items:[
     'Smaller menu icons and rows, with more space between departments'
@@ -21776,10 +21786,10 @@ var CHANGELOG = [
     'New room cleaning page and game drive bookings. Boat rides show as pending'
   ] },
   { v:'2026.11.6', items:[
-    'The last Pesa pictures are replaced with RoyalStay ones: the round Team emblem, the document stamp on the About page PDF (now reading Document issued), and the icons for paying, the About page and the assistant'
+    'The last old pictures are replaced with RoyalStay ones: the round Team emblem, the document stamp on the About page PDF (now reading Document issued), and the icons for paying, the About page and the assistant'
   ]},
   { v:'2026.11.5', items:[
-    'RoyalStay now shows its own mark everywhere: a new RoyalStay seal on the About page, and RoyalStay with its own line on the top of every PDF, instead of the Pesa lockup',
+    'RoyalStay now shows its own mark everywhere: a new RoyalStay seal on the About page, and RoyalStay with its own line on the top of every PDF',
     'The About page describes what RoyalStay does for a lodge: rooms, bookings, the board, guest bills, tabs, the kitchen and bar board, guests, stock and invoices. It is also in Afrikaans and German'
   ]},
   { v:'2026.11.4', items:[
@@ -22193,13 +22203,13 @@ function openLegalDoc(key){
   var ov = openSheet('<div class="sheet-head"><h2>'+esc(tr(titles[key]||''))+'</h2></div>' + legalDocHtml(key) + legalDownloadHtml() +
     '<div class="actions" style="margin-top:14px;"><button class="btn btn-ghost btn-block" id="lgBack" type="button">'+tr('Back')+'</button></div>');
   ov.querySelector('#lgBack').addEventListener('click', function(){ closeModal(); openLegalSheet(); });
-  if(key !== 'support') wireLegalDownload(ov, titles[key] || 'Legal', function(){ return legalParts(key); }, 'pesa-' + key + '.pdf');
+  if(key !== 'support') wireLegalDownload(ov, titles[key] || 'Legal', function(){ return legalParts(key); }, 'royalstay-' + key + '.pdf');
   else ov.querySelector('#legalPdfBtn').parentNode.remove();
 }
 /** Terms, privacy, refunds and a way to reach support, for everyone who uses the app. */
 function openLegalSheet(){
   var shop = (State.settings && State.settings.shopName) || '';
-  var note = 'Hello, I need help with RoyalStay'+(shop ? ' ('+shop+')' : '')+'. Version '+APP_VERSION+(licOn() && licRef() ? '. Licence reference '+licRef() : '')+'.';
+  var note = 'Hello, I need help with RoyalStay'+(shop ? ' ('+shop+')' : '')+'. Version '+APP_VERSION+(licOn() && licRef() ? '. Licence reference '+licRefShow() : '')+'.';
   var lastErr = ''; try{ lastErr = localStorage.getItem('pesa_lasterr') || ''; }catch(e){}
   var errNote = 'RoyalStay error report. Version '+APP_VERSION+'. Last error: '+lastErr.slice(0,260)+'. Browser: '+String(navigator.userAgent||'').slice(0,120)+'.';
   function row(k, t, sub){ return '<button class="drawer-row" type="button" data-legal="'+k+'"><span>'+esc(tr(t))+'</span></button>'; }
@@ -22261,7 +22271,7 @@ function openPrivacySheet(){
     (c ? '<div class="banner" style="display:block;">'+tr('You accepted this agreement on')+' '+esc(fmtDateNice(c.at))+' · '+tr('version')+' '+esc(c.v)+'</div>' : '') +
     privacyAgreementHtml() + legalDownloadHtml();
   var ov = openSheet(html);
-  wireLegalDownload(ov, 'Confidentiality and privacy', function(){ return legalParts('privacy'); }, 'pesa-privacy.pdf');
+  wireLegalDownload(ov, 'Confidentiality and privacy', function(){ return legalParts('privacy'); }, 'royalstay-privacy.pdf');
 }
 
 /* ============================== ABOUT PESA ============================== */
@@ -22472,7 +22482,7 @@ function openAboutSheet(){
     '<div style="margin-top:30px;border-top:1px solid var(--border,#e2e6df);padding-top:22px;">' +
       '<div style="font-weight:800;font-size:17px;margin-bottom:12px;color:var(--primary);">'+tr('Contact the RoyalStay Representative Team')+'</div>' +
       ((hasDevWa() || hasDevMail()) ? '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-        (hasDevMail() ? '<a class="btn btn-ghost" style="flex:1;min-width:140px;text-decoration:none;justify-content:center;" href="'+buildMailtoUrl(DEV_EMAIL, 'RoyalStay app', '')+'">'+tr('Email')+': '+esc(DEV_EMAIL)+'</a>' : '') +
+        (hasDevMail() ? '<a class="btn btn-ghost" style="flex:1 1 100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-decoration:none;justify-content:center;" href="'+buildMailtoUrl(DEV_EMAIL, 'RoyalStay app', '')+'">'+tr('Email')+': '+esc(DEV_EMAIL)+'</a>' : '') +
         (hasDevWa() ? '<a class="btn btn-primary" style="flex:1;min-width:140px;text-decoration:none;justify-content:center;" target="_blank" rel="noopener" href="'+buildWhatsAppUrl(DEV_WHATSAPP, 'Hello, I am contacting you about the RoyalStay app.')+'">'+tr('WhatsApp')+': '+esc(DEV_WHATSAPP)+'</a>' : '') +
       '</div>' : '<div style="font-size:13px;color:var(--text-muted);">'+tr('Contact details will be shared by the RoyalStay Representative Team.')+'</div>') + '</div>' +
     '<div style="text-align:center;font-size:12px;color:var(--text-muted);line-height:1.7;margin-top:18px;">' +
@@ -22492,7 +22502,7 @@ function openAboutSheet(){
     var built;
     try{ built = generateAboutPdf(); }
     catch(e){ btn.disabled=false; btn.textContent=old; toast(tr('Verification completed, but the verification stamp could not be applied. Please try again.')); return; }
-    saveGeneratedPdf(built.doc, 'about-pesa.pdf').then(function(ok){
+    saveGeneratedPdf(built.doc, 'about-royalstay.pdf').then(function(ok){
       btn.disabled=false; btn.textContent=old;
       if(ok){
         logAudit('create','verification_stamp', built.verification.id,
@@ -22516,7 +22526,7 @@ function fmtStampDate(d){
   return day+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();
 }
 
-// Generates a verification reference in the form "PESA-XXXXXXXX" (an eight
+// Generates a verification reference in the form "RS-XXXXXXXX" (an eight
 // character uppercase alphanumeric code). The single hyphen here is the
 // literal ID format itself, not a stray dash, so it is exempt from the
 // "no hyphen or dash" rule that applies to the rest of this page's text.
@@ -22524,7 +22534,7 @@ function genVerificationId(){
   var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   var s = '';
   for(var i=0;i<8;i++) s += chars.charAt(Math.floor(Math.random()*chars.length));
-  return 'PESA-'+s;
+  return 'RS-'+s;
 }
 
 // Maps a point given as a fraction of the stamp image's own width and
@@ -23482,7 +23492,7 @@ function openPrivacyControlsSheet(){
   ov.querySelector('#pcExp').addEventListener('click', function(){
     var c = pick(); if(!c) return;
     secReauth('Download personal data of ' + (c.name || 'a customer'), function(){
-      privacyCustomerExport(c).then(function(p){ logAudit('other', 'privacy', c.id, 'Customer data exported'); downloadTextFile('pesa-customer-'+todayKey()+'.json', JSON.stringify(p, null, 2)); });
+      privacyCustomerExport(c).then(function(p){ logAudit('other', 'privacy', c.id, 'Customer data exported'); downloadTextFile('royalstay-customer-'+todayKey()+'.json', JSON.stringify(p, null, 2)); });
     });
   });
   ov.querySelector('#pcAnon').addEventListener('click', function(){
@@ -25899,7 +25909,7 @@ function openBranchDashSheet(period){
   ov.querySelectorAll('[data-bp]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openBranchDashSheet(b.getAttribute('data-bp')); }); });
   ov.querySelector('#bdCsv').addEventListener('click', function(){
     var lines = [['Branch', 'Sales', 'Number of sales', 'Profit', 'Stock at cost', 'Low stock items']].concat(rows.map(function(r){ return [r.name, r.sales.toFixed(2), r.count, r.profit.toFixed(2), r.stockCost.toFixed(2), r.low]; }));
-    entFileDownload('pesa-branches-' + period + '.csv', lines.map(function(l){ return l.map(entCsvCell).join(','); }).join('\r\n'));
+    entFileDownload('royalstay-branches-' + period + '.csv', lines.map(function(l){ return l.map(entCsvCell).join(','); }).join('\r\n'));
   });
 }
 
@@ -26030,7 +26040,7 @@ function openChannelsSheet(){
   ov.querySelector('#chSave').addEventListener('click', function(){ var u = ov.querySelector('#chUrl').value.trim(); if(u && !/^https:\/\//i.test(u)){ toast(tr('The address must start with https://')); return; } btSave({ entChannel:{ platform:ov.querySelector('#chPlat').value, endpoint:u } }); toast(tr('Saved')); });
   ov.querySelector('#chQueue').addEventListener('click', function(){ btSave({ entChannel:{ platform:ov.querySelector('#chPlat').value, endpoint:ov.querySelector('#chUrl').value.trim() } }); var n = entQueueStockAll(); toast(n + ' ' + tr('stock lines queued')); closeModal(); setTimeout(openChannelsSheet, 300); });
   ov.querySelector('#chPush').addEventListener('click', function(){ btSave({ entChannel:{ platform:ov.querySelector('#chPlat').value, endpoint:ov.querySelector('#chUrl').value.trim() } }); entPushQueue(function(r){ toast(r.error ? tr(r.error) : (r.sent + ' ' + tr('stock lines sent'))); closeModal(); setTimeout(openChannelsSheet, 300); }); });
-  ov.querySelector('#chCsv').addEventListener('click', function(){ var lines = [['SKU', 'Name', 'Stock', 'Price']].concat(entStockRows().map(function(r){ return [r.sku, r.name, r.qty, r.price.toFixed(2)]; })); entFileDownload('pesa-online-stock.csv', lines.map(function(l){ return l.map(entCsvCell).join(','); }).join('\r\n')); });
+  ov.querySelector('#chCsv').addEventListener('click', function(){ var lines = [['SKU', 'Name', 'Stock', 'Price']].concat(entStockRows().map(function(r){ return [r.sku, r.name, r.qty, r.price.toFixed(2)]; })); entFileDownload('royalstay-online-stock.csv', lines.map(function(l){ return l.map(entCsvCell).join(','); }).join('\r\n')); });
   ov.querySelector('#chRead').addEventListener('click', function(){
     var o = entParseOrders(ov.querySelector('#chOrders').value), box = ov.querySelector('#chList');
     if(o === null){ box.innerHTML = '<div class="banner" style="display:block;">' + tr('That is not valid JSON.') + '</div>'; return; }
@@ -26917,7 +26927,7 @@ var VH_DEPTS = [
   ['My work', [['v-tasks', 'Tasks and assigned rooms', 'clipboard'], ['v-maint', 'Maintenance', 'box'], ['v-news', 'News and announcements', 'people']]],
   ['Reception', [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-guests', 'Guests', 'people']]],
   ['Restaurant', [['v-tabs', 'Tables and tabs', 'receipt'], ['v-resv', 'Table reservations', 'clock'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-yield', 'Kitchen weights and plates', 'stack'], ['v-menu', 'Restaurant menu', 'invoice', 1]]],
-  ['Lodge shops', [['v-shops', 'Lodge shops (Pesa)', 'box'], ['v-stall', 'Farmstall till', 'till'], ['v-curio', 'Curio shop till', 'till']]],
+  ['Lodge shops', [['v-shops', 'Lodge shops', 'box'], ['v-stall', 'Farmstall till', 'till'], ['v-curio', 'Curio shop till', 'till']]],
   ['Housekeeping', [['v-house', 'Room cleaning', 'clipboard']]],
   ['Activities', [['v-activities', 'Game drives and boat rides', 'clock']]],
   ['Management', [['v-comply', 'Licences and levy', 'clipboard', 1]]]
@@ -27694,7 +27704,7 @@ function openTaskForm(task){
 /* maintenance requests */
 function openMaintSheet(){
   var rows = vList('hosMaint').filter(function(x){ return x.status === 'open'; }).sort(function(a, b){ return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.createdAt).localeCompare(String(b.createdAt)); })
-    .map(function(x){ return { id:x.id, title:x.place + ': ' + x.problem, sub:tr('Reported by') + ' ' + x.createdBy + ', ' + vDayLabel(String(x.createdAt).slice(0, 10)), trail:x.urgent ? tr('Urgent') : '' }; });
+    .map(function(x){ return { id:x.id, title:x.place + ': ' + x.problem, sub:(x.createdBy ? tr('Reported by') + ' ' + x.createdBy + ', ' : '') + vDayLabel(String(x.createdAt).slice(0, 10)), trail:x.urgent ? tr('Urgent') : '' }; });
   vListSheet('Maintenance', rows, 'Nothing waiting for repair', 'Report a problem', function(){ openMaintForm(null); }, function(id){ openMaintForm(vList('hosMaint').find(function(x){ return x.id === id; })); });
 }
 function openMaintForm(m){
@@ -28023,20 +28033,15 @@ function vertAlerts(){
   return out;
 }
 
-/* ==================================== LODGE SHOPS, POWERED BY PESA (the Mula Pride suite) ====================================
- * A lodge's farmstall and curio shop run on the Pesa till inside RoyalStay. There is one login (the RoyalStay staff accounts)
+/* ==================================== LODGE SHOPS ====================================
+ * A lodge's farmstall and curio shop have their own tills inside RoyalStay. There is one login (the RoyalStay staff accounts)
  * and one stock list (State.products, the same list the Stock page, the restaurant menu and the books use).
  *  - A product's `shop` says where it is sold: 'farmstall', 'curio', 'both', or empty (not in a lodge shop).
  *  - Opening a shop till sets POS.shop: the till shows that shop's items, its header names the shop, and each sale records
  *    `shop` and `shopName`, so Lodge shops can add up each shop's sales. Refunds count against the shop of the original sale.
  *  - Until any product is given to the farmstall, the Farmstall till shows the whole stock list, exactly as it did before.
- *  - Licence: while licensing is off, and during the trial, the shops are open. Once licensing is on, the shops are open with
- *    RoyalStay Premium (LS_PREMIUM_INCLUDES_SHOPS) or with a Pesa Pro or Pesa Business key issued for this lodge's own
- *    Licence reference (the same signing key serves Pesa and RoyalStay, so the key is checked on the device). */
+ *  - Licence: open during the trial and with RoyalStay Premium. RoyalStay only looks at its own licence, never at one of Pesa. */
 var LS_SHOPS = [['farmstall', 'Farmstall'], ['curio', 'Curio shop']];
-var LS_PREMIUM_INCLUDES_SHOPS = true;
-var LS_PESA_PLANS = { pro:'Pesa Pro', business:'Pesa Business' };
-var _lsKeyInfo = null;
 var LS_PRESET_SHOP = '';
 function lsShopName(id){
   var names = (State.settings && State.settings.lodgeShopNames) || {}, d = LS_SHOPS.filter(function(s){ return s[0] === id; })[0];
@@ -28061,76 +28066,35 @@ function lsShopFieldHtml(product){
   return '<div class="field"><label>' + tr('Sold in lodge shop') + '</label><select id="pfShop">' + lsFieldOpts(cur) + '</select></div>';
 }
 
-/* ---- licence: Pesa keys for the lodge's own Licence reference ---- */
-function lsVerifyPesaKey(raw){
-  var key = licNorm(raw), parts = key.split('.');
-  if(parts.length !== 3 || parts[0] !== 'PESA1') return Promise.resolve({ error:tr('That does not look like a Pesa licence key. Copy the whole key, starting with PESA1.') });
-  if(!LIC_PUBLIC_KEY || !pwSubtle()) return Promise.resolve({ error:tr('This device cannot check licence keys. Open RoyalStay from its web address (https) and try again.') });
-  var data, sig, payload;
-  try{ data = licUnb64(parts[1]); sig = licUnb64(parts[2]); payload = JSON.parse(new TextDecoder().decode(data)); }
-  catch(e){ return Promise.resolve({ error:tr('That key is damaged. Copy it again, completely.') }); }
-  return crypto.subtle.importKey('jwk', LIC_PUBLIC_KEY, { name:'ECDSA', namedCurve:'P-256' }, false, ['verify'])
-    .then(function(k){ return crypto.subtle.verify({ name:'ECDSA', hash:'SHA-256' }, k, sig, data); })
-    .then(function(ok){
-      if(!ok) return { error:tr('This key is not valid. Check that it was copied completely.') };
-      if(!payload || payload.v !== 1 || (payload.app && payload.app !== 'pesa') || !LS_PESA_PLANS[payload.plan] || !/^\d{4}-\d{2}-\d{2}$/.test(payload.exp || '')) return { error:tr('Lodge shops need a Pesa Pro or Pesa Business key.') };
-      if(payload.ref !== licRef()) return { error:tr('This key was issued for a different business. Send your Licence reference to get the right one.') };
-      return { payload:payload };
-    }, function(){ return { error:tr('Could not check the key on this device.') }; });
-}
-function lsKeyRefresh(){
-  var key = licNorm(State.settings && State.settings.pesaShopKey);
-  if(!key){ _lsKeyInfo = null; return Promise.resolve(); }
-  if(_lsKeyInfo && _lsKeyInfo.rawKey === key) return Promise.resolve();
-  return lsVerifyPesaKey(key).then(function(res){ _lsKeyInfo = Object.assign({ rawKey:key }, res); });
-}
-/** Where the Pesa key stands: none, checking, active, grace or expired (with plan and end date). */
-function lsKeyStatus(){
-  var key = licNorm(State.settings && State.settings.pesaShopKey);
-  if(!key) return { state:'none' };
-  if(!_lsKeyInfo || _lsKeyInfo.rawKey !== key) return { state:'checking' };
-  if(!_lsKeyInfo.payload) return { state:'bad', error:_lsKeyInfo.error };
-  var p = _lsKeyInfo.payload, DAY = 86400000, now = licNow(), end = new Date(p.exp + 'T23:59:59').getTime();
-  if(now <= end) return { state:'active', plan:p.plan, exp:p.exp };
-  if(now <= end + LIC_GRACE_DAYS * DAY) return { state:'grace', plan:p.plan, exp:p.exp };
-  return { state:'expired', plan:p.plan, exp:p.exp };
-}
 /** Can the lodge shops be used right now? { ok, why } where why says what opened them or what is missing. */
 function lsAccess(){
   if(!licOn()) return { ok:true, why:'open' };
   var s = licStatus();
   if(s.state === 'off' || s.state === 'checking') return { ok:true, why:'open' };
   if(s.state === 'trial') return { ok:true, why:'trial', daysLeft:s.daysLeft };
-  if(LS_PREMIUM_INCLUDES_SHOPS && (s.state === 'active' || s.state === 'grace') && s.plan === 'premium') return { ok:true, why:'premium' };
-  var k = lsKeyStatus();
-  if(k.state === 'checking') return { ok:true, why:'checking' };
-  if(k.state === 'active' || k.state === 'grace') return { ok:true, why:'pesa', plan:k.plan, exp:k.exp };
-  return { ok:false, why:k.state === 'expired' ? 'expired' : 'needkey' };
+  if((s.state === 'active' || s.state === 'grace') && s.plan === 'premium') return { ok:true, why:'premium' };
+  return { ok:false, why:'plan' };
 }
 function lsAccessLine(a){
-  if(a.why === 'pesa') return tr(LS_PESA_PLANS[a.plan]) + ' ' + tr('active until') + ' ' + fmtDateNice(a.exp + 'T12:00:00');
   if(a.why === 'premium') return tr('Included with RoyalStay Premium');
   if(a.why === 'trial') return tr('Open during your free trial') + (a.daysLeft != null ? ' (' + a.daysLeft + ' ' + tr('days left') + ')' : '');
-  if(a.why === 'expired') return tr('Your Pesa key has ended. Renew Pesa Pro to keep selling in the lodge shops.');
-  if(a.why === 'needkey') return tr('The lodge shops need Pesa Pro. Enter a Pesa Pro key for this lodge to open them.');
+  if(a.why === 'plan') return tr('The lodge shops are part of RoyalStay Premium. Change your plan to open them.');
   return tr('Open');
 }
 
 /* ---- opening a shop till ---- */
 function lsOpenTill(shop){
-  lsKeyRefresh().then(function(){
-    var a = lsAccess();
-    if(!a.ok){ toast(lsAccessLine(a)); openShopsHub(); return; }
-    if(State.cart && State.cart.length && !POS.open){ toast(tr('Finish or clear the sale in the cart first.')); setTab('sell'); return; }
-    POS.shop = shop; POS.search = ''; POS.limit = 0;
-    posOpen();
-  });
+  var a = lsAccess();
+  if(!a.ok){ toast(lsAccessLine(a)); openShopsHub(); return; }
+  if(State.cart && State.cart.length && !POS.open){ toast(tr('Finish or clear the sale in the cart first.')); setTab('sell'); return; }
+  POS.shop = shop; POS.search = ''; POS.limit = 0;
+  posOpen();
 }
 (function(){ try{
   var _pc = posClose; posClose = function(){ var r = _pc.apply(this, arguments); POS.shop = ''; return r; };
   var _ph = posHead; posHead = function(sub){
     var h = _ph(sub); if(!POS.shop) return h;
-    return h.replace(' · ' + tr('Point of sale'), ' · ' + esc(lsShopName(POS.shop)) + ' · ' + tr('Pesa till'));
+    return h.replace(' · ' + tr('Point of sale'), ' · ' + esc(lsShopName(POS.shop)) + ' · ' + tr('Shop till'));
   };
   var _pg = posGridHtml; posGridHtml = function(){
     if(!POS.shop) return _pg();
@@ -28186,59 +28150,38 @@ function lsCanStock(){ return isManagerOrOwner() || (State.session && State.sess
 /* ---- the Lodge shops page ---- */
 function openShopsHub(){
   var t = todayKey(), m = lsMonthStart(), mgr = isManagerOrOwner(), cashier = !(State.session && State.session.role === 'stockclerk');
-  lsKeyRefresh().then(function(){
-    var a = lsAccess();
-    var cards = LS_SHOPS.map(function(sh){
-      var id = sh[0], d = lsShopFigures(id, t), mo = lsShopFigures(id, m), st = lsShopStock(id);
-      return '<div class="card" style="padding:14px;margin:0 0 10px;"><div style="display:flex;align-items:center;gap:8px;justify-content:space-between;"><div style="font-weight:800;font-size:16px;">' + esc(lsShopName(id)) + '</div>' +
-        (cashier ? '<button class="btn btn-primary" type="button" data-lstill="' + id + '"' + (a.ok ? '' : ' disabled') + '>' + tr('Open till') + '</button>' : '') + '</div>' +
-        '<div class="rowlist" style="margin-top:8px;">' +
-          '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + tr('Today') + '</div><div class="sub">' + d.n + ' ' + tr(d.n === 1 ? 'sale' : 'sales') + '</div></div><div class="trail"><b class="num">' + fmtMoney(d.total) + '</b></div></div>' +
-          '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + tr('This month') + '</div><div class="sub">' + mo.n + ' ' + tr(mo.n === 1 ? 'sale' : 'sales') + (mgr ? ' · ' + tr('profit') + ' ' + fmtMoney(mo.profit) : '') + '</div></div><div class="trail"><b class="num">' + fmtMoney(mo.total) + '</b></div></div>' +
-          '<button class="row" type="button" data-lsstock="' + id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr('Stock') + '</div><div class="sub">' + st.items + ' ' + tr('items') + ' · ' + st.units + ' ' + tr('units') + (st.low ? ' · ' + st.low + ' ' + tr('running low') : '') + '</div></div><div class="trail">' + (mgr ? fmtMoney(st.retail) : '') + '</div></button>' +
-        '</div>' +
-        (mo.top.length ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:8px;">' + tr('Best sellers this month') + ': ' + mo.top.map(function(x){ return esc(x.name) + ' (' + (Math.round(x.qty * 100) / 100) + ')'; }).join(', ') + '</div>' : '') +
-        (id === 'farmstall' && !lsTagged('farmstall') ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:6px;">' + tr('The farmstall till shows all stock until you give items to the farmstall.') + '</div>' : '') +
-      '</div>';
-    }).join('');
-    var html = '<div class="sheet-head"><h2>' + tr('Lodge shops') + '</h2></div>' +
-      '<div class="banner" style="display:block;"><b>' + tr('Powered by Pesa') + '</b>: ' + tr('your farmstall and curio shop sell on the Pesa till, with the same staff logins and the same stock list as the rest of the lodge.') + '</div>' +
-      '<div class="card" style="padding:12px 14px;margin:0 0 10px;' + (a.ok ? '' : 'border:1.5px solid #D99A1E;') + '"><div style="font-weight:700;">' + tr('Pesa licence for the shops') + '</div><div style="font-size:13.5px;margin-top:2px;">' + esc(lsAccessLine(a)) + '</div>' +
-        (isOwner() && licOn() ? '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost" type="button" id="lsKeyBtn">' + tr(State.settings && State.settings.pesaShopKey ? 'Change Pesa key' : 'Enter Pesa key') + '</button></div>' : '') + '</div>' +
-      cards +
-      '<div class="actions" style="flex-wrap:wrap;">' + (mgr ? '<button class="btn btn-ghost" type="button" id="lsNames">' + tr('Shop names') + '</button>' : '') + '<button class="btn btn-ghost" type="button" id="lsClose">' + tr('Close') + '</button></div>';
-    var ov = openSheet(html);
-    ov.querySelector('#lsClose').addEventListener('click', closeModal);
-    ov.querySelectorAll('[data-lstill]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); lsOpenTill(b.getAttribute('data-lstill')); }); });
-    ov.querySelectorAll('[data-lsstock]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openShopStockSheet(b.getAttribute('data-lsstock')); }); });
-    var kb = ov.querySelector('#lsKeyBtn'); if(kb) kb.addEventListener('click', function(){ closeModal(); openShopKeySheet(); });
-    var nb = ov.querySelector('#lsNames'); if(nb) nb.addEventListener('click', function(){ closeModal(); openShopNamesSheet(); });
-  });
+  var a = lsAccess();
+  var cards = LS_SHOPS.map(function(sh){
+    var id = sh[0], d = lsShopFigures(id, t), mo = lsShopFigures(id, m), st = lsShopStock(id);
+    return '<div class="card" style="padding:14px;margin:0 0 10px;"><div style="display:flex;align-items:center;gap:8px;justify-content:space-between;"><div style="font-weight:800;font-size:16px;">' + esc(lsShopName(id)) + '</div>' +
+      (cashier ? '<button class="btn btn-primary" type="button" data-lstill="' + id + '"' + (a.ok ? '' : ' disabled') + '>' + tr('Open till') + '</button>' : '') + '</div>' +
+      '<div class="rowlist" style="margin-top:8px;">' +
+        '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + tr('Today') + '</div><div class="sub">' + d.n + ' ' + tr(d.n === 1 ? 'sale' : 'sales') + '</div></div><div class="trail"><b class="num">' + fmtMoney(d.total) + '</b></div></div>' +
+        '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + tr('This month') + '</div><div class="sub">' + mo.n + ' ' + tr(mo.n === 1 ? 'sale' : 'sales') + (mgr ? ' · ' + tr('profit') + ' ' + fmtMoney(mo.profit) : '') + '</div></div><div class="trail"><b class="num">' + fmtMoney(mo.total) + '</b></div></div>' +
+        '<button class="row" type="button" data-lsstock="' + id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr('Stock') + '</div><div class="sub">' + st.items + ' ' + tr('items') + ' · ' + st.units + ' ' + tr('units') + (st.low ? ' · ' + st.low + ' ' + tr('running low') : '') + '</div></div><div class="trail">' + (mgr ? fmtMoney(st.retail) : '') + '</div></button>' +
+      '</div>' +
+      (mo.top.length ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:8px;">' + tr('Best sellers this month') + ': ' + mo.top.map(function(x){ return esc(x.name) + ' (' + (Math.round(x.qty * 100) / 100) + ')'; }).join(', ') + '</div>' : '') +
+      (id === 'farmstall' && !lsTagged('farmstall') ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:6px;">' + tr('The farmstall till shows all stock until you give items to the farmstall.') + '</div>' : '') +
+    '</div>';
+  }).join('');
+  var html = '<div class="sheet-head"><h2>' + tr('Lodge shops') + '</h2></div>' +
+    '<div class="banner" style="display:block;">' + tr('Your farmstall and curio shop, each with its own till, its own items and its own sales figures. Your staff use the same login as in the rest of the lodge.') + '</div>' +
+    (a.why === 'open' || a.why === 'premium' ? '' : '<div class="card" style="padding:12px 14px;margin:0 0 10px;' + (a.ok ? '' : 'border:1.5px solid #D99A1E;') + '"><div style="font-size:14px;">' + esc(lsAccessLine(a)) + '</div>' +
+      (!a.ok && isOwner() ? '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost" type="button" id="lsPlan">' + tr('Pay for RoyalStay') + '</button></div>' : '') + '</div>') +
+    cards +
+    '<div class="actions" style="flex-wrap:wrap;">' + (mgr ? '<button class="btn btn-ghost" type="button" id="lsNames">' + tr('Shop names') + '</button>' : '') + '<button class="btn btn-ghost" type="button" id="lsClose">' + tr('Close') + '</button></div>';
+  var ov = openSheet(html);
+  ov.querySelector('#lsClose').addEventListener('click', closeModal);
+  ov.querySelectorAll('[data-lstill]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); lsOpenTill(b.getAttribute('data-lstill')); }); });
+  ov.querySelectorAll('[data-lsstock]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openShopStockSheet(b.getAttribute('data-lsstock')); }); });
+  var kb = ov.querySelector('#lsPlan'); if(kb) kb.addEventListener('click', function(){ closeModal(); openPaySheet(); });
+  var nb = ov.querySelector('#lsNames'); if(nb) nb.addEventListener('click', function(){ closeModal(); openShopNamesSheet(); });
 }
 function openShopNamesSheet(){
   var body = LS_SHOPS.map(function(s){ return vField(s[1], '<input data-lsname="' + s[0] + '" maxlength="40" value="' + esc(lsShopName(s[0])) + '">'); }).join('');
   vFormSheet('Shop names', body, openShopsHub, function(ov){
     var names = {}; ov.querySelectorAll('[data-lsname]').forEach(function(i){ var v = i.value.trim(); if(v) names[i.getAttribute('data-lsname')] = v.slice(0, 40); });
     btSave({ lodgeShopNames:names }); logAudit('update', 'settings', null, 'Lodge shop names changed'); toast(tr('Saved'));
-  });
-}
-function openShopKeySheet(){
-  var ref = licRef();
-  var body = '<div class="banner" style="display:block;">' + tr('Lodge shops use a Pesa Pro or Pesa Business key issued for this lodge. Send your Licence reference with your payment, then paste the key you receive here.') + '</div>' +
-    vField('Licence reference', '<input value="' + esc(ref) + '" readonly>') +
-    vField('Pesa licence key', '<textarea id="lsKey" rows="3" placeholder="PESA1...">' + esc((State.settings && State.settings.pesaShopKey) || '') + '</textarea>');
-  vFormSheet('Pesa key for the lodge shops', body, openShopsHub, function(ov){
-    var raw = licNorm(ov.querySelector('#lsKey').value);
-    if(!raw){ btSave({ pesaShopKey:'' }); _lsKeyInfo = null; toast(tr('Saved')); return; }
-    var btn = ov.querySelector('#vxSave'); btn.disabled = true;
-    lsVerifyPesaKey(raw).then(function(res){
-      btn.disabled = false;
-      if(res.error){ vErr(ov, res.error); return; }
-      btSave({ pesaShopKey:raw }); _lsKeyInfo = { rawKey:raw, payload:res.payload };
-      logAudit('update', 'settings', null, 'Pesa key for the lodge shops added (' + LS_PESA_PLANS[res.payload.plan] + ' until ' + res.payload.exp + ')');
-      toast(tr('Pesa key accepted')); syncNowSafe(); closeModal(); openShopsHub();
-    });
-    return false;
   });
 }
 /* one shop's stock, with stock levels; managers and stock clerks can give items to the shop or take them out */
@@ -29355,7 +29298,7 @@ function ztName(){ var n = State.session ? String(State.session.name || '').spli
    about the lodge's own figures is never caught. [questions, English, Afrikaans, German, page] No dashes in wording. ---- */
 var BL_BOOK = [
   ["what can you do|what can you help me with|help|what can i ask you|who are you|wat kan jy doen|wat kan jy alles doen|wie is jy|was kannst du|wer bist du|womit kannst du helfen", "I am Blaze, the assistant of this lodge. I book rooms, tables and activities, check guests in, record payments, put orders on room bills, change dates and rooms, set room status, and make tasks and repairs. I also answer questions about your bookings, money and stock. Nothing is saved before you tap Confirm.", "Ek is Blaze, die assistent van hierdie lodge. Ek bespreek kamers, tafels en aktiwiteite, boek gaste in, teken betalings aan, sit bestellings op kamerrekeninge, verander datums en kamers, stel kamerstatus, en maak take en herstelwerk. Ek antwoord ook vrae oor jou besprekings, geld en voorraad. Niks word gestoor voor jy Bevestig tik nie.", "Ich bin Blaze, der Assistent dieser Lodge. Ich buche Zimmer, Tische und Aktivit\u00e4ten, checke G\u00e4ste ein, trage Zahlungen ein, setze Bestellungen auf Zimmerrechnungen, \u00e4ndere Daten und Zimmer, setze den Zimmerstatus und lege Aufgaben und Reparaturen an. Ich beantworte auch Fragen zu Buchungen, Geld und Bestand. Nichts wird gespeichert, bevor du best\u00e4tigst.", ""],
-  ["do you share data with pesa|is my data shared with pesa|are pesa and royalstay connected|deel jy data met pesa|teilst du daten mit pesa", "No. RoyalStay and Pesa are separate. I read only the records of this lodge.", "Nee. RoyalStay en Pesa is apart. Ek lees net die rekords van hierdie lodge.", "Nein. RoyalStay und Pesa sind getrennt. Ich lese nur die Daten dieser Lodge.", ""],
+  ["do you share data with pesa|is my data shared with pesa|are pesa and royalstay connected|deel jy data met pesa|teilst du daten mit pesa", "No. RoyalStay and Pesa are two separate apps, both made by Mula Pride Technologies. I read only the records of this lodge.", "Nee. RoyalStay en Pesa is twee aparte toepassings, albei van Mula Pride Technologies. Ek lees net die rekords van hierdie lodge.", "Nein. RoyalStay und Pesa sind zwei getrennte Apps, beide von Mula Pride Technologies. Ich lese nur die Daten dieser Lodge.", ""],
   ["how do i book a room|how do i make a booking|how to add a booking|hoe maak ek n bespreking|hoe bespreek ek n kamer|wie buche ich ein zimmer|wie mache ich eine buchung", "Open Room bookings and tap New booking. Or tell me, for example: book Kudu for Maria tomorrow for 2 nights.", "Maak Kamerbesprekings oop en tik Nuwe bespreking. Of s\u00ea vir my, byvoorbeeld: bespreek Kudu vir Maria m\u00f4re vir 2 nagte.", "\u00d6ffne die Zimmerbuchungen und tippe auf neue Buchung. Oder sage mir zum Beispiel: buche Kudu f\u00fcr Maria morgen f\u00fcr 2 N\u00e4chte.", "v-bookings"],
   ["how do i check in a guest|how do i check a guest in|hoe boek ek n gas in|wie checke ich einen gast ein", "Open the booking and tap Check in. Or say: check in Maria.", "Maak die bespreking oop en tik Boek in. Of s\u00ea: boek in Maria.", "\u00d6ffne die Buchung und tippe auf Check in. Oder sage: checke ein Maria.", "v-bookings"],
   ["how do i check out a guest|how do i check a guest out|how do i charge a guest|hoe boek ek n gas uit|wie checke ich einen gast aus", "Open the booking and tap Check out and charge. The nights, food, activities and other charges come on one bill, less what was already paid. Check out puts the room on Needs cleaning.", "Maak die bespreking oop en tik Boek uit en hef. Die nagte, kos, aktiwiteite en ander kostes kom op een rekening, minus wat reeds betaal is. Daarna wys die kamer dat dit skoongemaak moet word.", "\u00d6ffne die Buchung und tippe auf Auschecken und berechnen. N\u00e4chte, Essen, Aktivit\u00e4ten und Extras kommen auf eine Rechnung, abz\u00fcglich der Zahlungen. Danach steht das Zimmer auf zu reinigen.", "v-bookings"],
@@ -30341,7 +30284,7 @@ var RG_LIST = [
   ['v-bar', ['Bar', 'Kroeg', 'Bar'], [
     [['Drinks that run low', 'Drankies wat min raak', 'Getränke, die knapp werden'], function(){ var c = rsBarCats().on; return rgLow(rsGoods().filter(function(p){ return c.indexOf(rsDept(p)) >= 0 && rgIsLow(p); }), 'v-bar'); }]]],
   ['v-shops', ['Shops', 'Winkels', 'Läden'], [
-    [['Shop shelves', 'Winkelrakke', 'Ladenregale'], function(){ return rgLow(rsGoods().filter(function(p){ return ['stall', 'curio'].some(function(s){ return lsIn(p, s); }) && rgIsLow(p); }), 'v-shops'); }]]],
+    [['Shop shelves', 'Winkelrakke', 'Ladenregale'], function(){ return rgLow(rsGoods().filter(function(p){ return ['farmstall', 'curio'].some(function(s){ return lsIn(p, s); }) && rgIsLow(p); }), 'v-shops'); }]]],
   ['v-activities', ['Activities', 'Aktiwiteite', 'Aktivitäten'], [
     [['Guides for the next days', 'Gidse vir die volgende dae', 'Guides für die nächsten Tage'], function(){ var t = todayKey(), a = vList('hosActivities').filter(function(x){ return x.status === 'booked' && x.date >= t && x.date <= vAddDays(t, 2); }), l = a.filter(function(x){ return !x.guide; }); return l.length ? rgR(l.length, gN(l.length, G3('activity has', 'aktiwiteit het', 'Aktivität hat'), G3('activities have', 'aktiwiteite het', 'Aktivitäten haben')) + ' ' + G3('no guide yet', 'nog geen gids nie', 'noch keinen Guide'), l.map(function(x){ return gD(x.date) + ' ' + (x.time || '') + ' ' + lgActName(x) + ', ' + gPeople(Number(x.people) || 1); }), [rgP('v-activities')]) : rgOk(gN(a.length, G3('activity', 'aktiwiteit', 'Aktivität'), G3('activities', 'aktiwiteite', 'Aktivitäten')) + ' ' + G3('in the next 3 days, all with a guide', 'in die volgende 3 dae, almal met ’n gids', 'in den nächsten 3 Tagen, alle mit Guide')); }]]],
   ['v-spa', ['Spa', 'Spa', 'Spa'], [

@@ -182,7 +182,7 @@ function openPrivacyControlsSheet(){
   ov.querySelector('#pcExp').addEventListener('click', function(){
     var c = pick(); if(!c) return;
     secReauth('Download personal data of ' + (c.name || 'a customer'), function(){
-      privacyCustomerExport(c).then(function(p){ logAudit('other', 'privacy', c.id, 'Customer data exported'); downloadTextFile('pesa-customer-'+todayKey()+'.json', JSON.stringify(p, null, 2)); });
+      privacyCustomerExport(c).then(function(p){ logAudit('other', 'privacy', c.id, 'Customer data exported'); downloadTextFile('royalstay-customer-'+todayKey()+'.json', JSON.stringify(p, null, 2)); });
     });
   });
   ov.querySelector('#pcAnon').addEventListener('click', function(){

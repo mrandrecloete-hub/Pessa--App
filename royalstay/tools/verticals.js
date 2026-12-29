@@ -144,7 +144,7 @@ var VH_DEPTS = [
   ['My work', [['v-tasks', 'Tasks and assigned rooms', 'clipboard'], ['v-maint', 'Maintenance', 'box'], ['v-news', 'News and announcements', 'people']]],
   ['Reception', [['v-bookings', 'Room bookings', 'clock'], ['v-rooms', 'Rooms', 'box'], ['v-guests', 'Guests', 'people']]],
   ['Restaurant', [['v-tabs', 'Tables and tabs', 'receipt'], ['v-resv', 'Table reservations', 'clock'], ['v-kds', 'Kitchen and bar board', 'clipboard'], ['v-yield', 'Kitchen weights and plates', 'stack'], ['v-menu', 'Restaurant menu', 'invoice', 1]]],
-  ['Lodge shops', [['v-shops', 'Lodge shops (Pesa)', 'box'], ['v-stall', 'Farmstall till', 'till'], ['v-curio', 'Curio shop till', 'till']]],
+  ['Lodge shops', [['v-shops', 'Lodge shops', 'box'], ['v-stall', 'Farmstall till', 'till'], ['v-curio', 'Curio shop till', 'till']]],
   ['Housekeeping', [['v-house', 'Room cleaning', 'clipboard']]],
   ['Activities', [['v-activities', 'Game drives and boat rides', 'clock']]],
   ['Management', [['v-comply', 'Licences and levy', 'clipboard', 1]]]
@@ -921,7 +921,7 @@ function openTaskForm(task){
 /* maintenance requests */
 function openMaintSheet(){
   var rows = vList('hosMaint').filter(function(x){ return x.status === 'open'; }).sort(function(a, b){ return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.createdAt).localeCompare(String(b.createdAt)); })
-    .map(function(x){ return { id:x.id, title:x.place + ': ' + x.problem, sub:tr('Reported by') + ' ' + x.createdBy + ', ' + vDayLabel(String(x.createdAt).slice(0, 10)), trail:x.urgent ? tr('Urgent') : '' }; });
+    .map(function(x){ return { id:x.id, title:x.place + ': ' + x.problem, sub:(x.createdBy ? tr('Reported by') + ' ' + x.createdBy + ', ' : '') + vDayLabel(String(x.createdAt).slice(0, 10)), trail:x.urgent ? tr('Urgent') : '' }; });
   vListSheet('Maintenance', rows, 'Nothing waiting for repair', 'Report a problem', function(){ openMaintForm(null); }, function(id){ openMaintForm(vList('hosMaint').find(function(x){ return x.id === id; })); });
 }
 function openMaintForm(m){
@@ -1250,20 +1250,15 @@ function vertAlerts(){
   return out;
 }
 
-/* ==================================== LODGE SHOPS, POWERED BY PESA (the Mula Pride suite) ====================================
- * A lodge's farmstall and curio shop run on the Pesa till inside RoyalStay. There is one login (the RoyalStay staff accounts)
+/* ==================================== LODGE SHOPS ====================================
+ * A lodge's farmstall and curio shop have their own tills inside RoyalStay. There is one login (the RoyalStay staff accounts)
  * and one stock list (State.products, the same list the Stock page, the restaurant menu and the books use).
  *  - A product's `shop` says where it is sold: 'farmstall', 'curio', 'both', or empty (not in a lodge shop).
  *  - Opening a shop till sets POS.shop: the till shows that shop's items, its header names the shop, and each sale records
  *    `shop` and `shopName`, so Lodge shops can add up each shop's sales. Refunds count against the shop of the original sale.
  *  - Until any product is given to the farmstall, the Farmstall till shows the whole stock list, exactly as it did before.
- *  - Licence: while licensing is off, and during the trial, the shops are open. Once licensing is on, the shops are open with
- *    RoyalStay Premium (LS_PREMIUM_INCLUDES_SHOPS) or with a Pesa Pro or Pesa Business key issued for this lodge's own
- *    Licence reference (the same signing key serves Pesa and RoyalStay, so the key is checked on the device). */
+ *  - Licence: open during the trial and with RoyalStay Premium. RoyalStay only looks at its own licence, never at one of Pesa. */
 var LS_SHOPS = [['farmstall', 'Farmstall'], ['curio', 'Curio shop']];
-var LS_PREMIUM_INCLUDES_SHOPS = true;
-var LS_PESA_PLANS = { pro:'Pesa Pro', business:'Pesa Business' };
-var _lsKeyInfo = null;
 var LS_PRESET_SHOP = '';
 function lsShopName(id){
   var names = (State.settings && State.settings.lodgeShopNames) || {}, d = LS_SHOPS.filter(function(s){ return s[0] === id; })[0];
@@ -1288,76 +1283,35 @@ function lsShopFieldHtml(product){
   return '<div class="field"><label>' + tr('Sold in lodge shop') + '</label><select id="pfShop">' + lsFieldOpts(cur) + '</select></div>';
 }
 
-/* ---- licence: Pesa keys for the lodge's own Licence reference ---- */
-function lsVerifyPesaKey(raw){
-  var key = licNorm(raw), parts = key.split('.');
-  if(parts.length !== 3 || parts[0] !== 'PESA1') return Promise.resolve({ error:tr('That does not look like a Pesa licence key. Copy the whole key, starting with PESA1.') });
-  if(!LIC_PUBLIC_KEY || !pwSubtle()) return Promise.resolve({ error:tr('This device cannot check licence keys. Open RoyalStay from its web address (https) and try again.') });
-  var data, sig, payload;
-  try{ data = licUnb64(parts[1]); sig = licUnb64(parts[2]); payload = JSON.parse(new TextDecoder().decode(data)); }
-  catch(e){ return Promise.resolve({ error:tr('That key is damaged. Copy it again, completely.') }); }
-  return crypto.subtle.importKey('jwk', LIC_PUBLIC_KEY, { name:'ECDSA', namedCurve:'P-256' }, false, ['verify'])
-    .then(function(k){ return crypto.subtle.verify({ name:'ECDSA', hash:'SHA-256' }, k, sig, data); })
-    .then(function(ok){
-      if(!ok) return { error:tr('This key is not valid. Check that it was copied completely.') };
-      if(!payload || payload.v !== 1 || (payload.app && payload.app !== 'pesa') || !LS_PESA_PLANS[payload.plan] || !/^\d{4}-\d{2}-\d{2}$/.test(payload.exp || '')) return { error:tr('Lodge shops need a Pesa Pro or Pesa Business key.') };
-      if(payload.ref !== licRef()) return { error:tr('This key was issued for a different business. Send your Licence reference to get the right one.') };
-      return { payload:payload };
-    }, function(){ return { error:tr('Could not check the key on this device.') }; });
-}
-function lsKeyRefresh(){
-  var key = licNorm(State.settings && State.settings.pesaShopKey);
-  if(!key){ _lsKeyInfo = null; return Promise.resolve(); }
-  if(_lsKeyInfo && _lsKeyInfo.rawKey === key) return Promise.resolve();
-  return lsVerifyPesaKey(key).then(function(res){ _lsKeyInfo = Object.assign({ rawKey:key }, res); });
-}
-/** Where the Pesa key stands: none, checking, active, grace or expired (with plan and end date). */
-function lsKeyStatus(){
-  var key = licNorm(State.settings && State.settings.pesaShopKey);
-  if(!key) return { state:'none' };
-  if(!_lsKeyInfo || _lsKeyInfo.rawKey !== key) return { state:'checking' };
-  if(!_lsKeyInfo.payload) return { state:'bad', error:_lsKeyInfo.error };
-  var p = _lsKeyInfo.payload, DAY = 86400000, now = licNow(), end = new Date(p.exp + 'T23:59:59').getTime();
-  if(now <= end) return { state:'active', plan:p.plan, exp:p.exp };
-  if(now <= end + LIC_GRACE_DAYS * DAY) return { state:'grace', plan:p.plan, exp:p.exp };
-  return { state:'expired', plan:p.plan, exp:p.exp };
-}
 /** Can the lodge shops be used right now? { ok, why } where why says what opened them or what is missing. */
 function lsAccess(){
   if(!licOn()) return { ok:true, why:'open' };
   var s = licStatus();
   if(s.state === 'off' || s.state === 'checking') return { ok:true, why:'open' };
   if(s.state === 'trial') return { ok:true, why:'trial', daysLeft:s.daysLeft };
-  if(LS_PREMIUM_INCLUDES_SHOPS && (s.state === 'active' || s.state === 'grace') && s.plan === 'premium') return { ok:true, why:'premium' };
-  var k = lsKeyStatus();
-  if(k.state === 'checking') return { ok:true, why:'checking' };
-  if(k.state === 'active' || k.state === 'grace') return { ok:true, why:'pesa', plan:k.plan, exp:k.exp };
-  return { ok:false, why:k.state === 'expired' ? 'expired' : 'needkey' };
+  if((s.state === 'active' || s.state === 'grace') && s.plan === 'premium') return { ok:true, why:'premium' };
+  return { ok:false, why:'plan' };
 }
 function lsAccessLine(a){
-  if(a.why === 'pesa') return tr(LS_PESA_PLANS[a.plan]) + ' ' + tr('active until') + ' ' + fmtDateNice(a.exp + 'T12:00:00');
   if(a.why === 'premium') return tr('Included with RoyalStay Premium');
   if(a.why === 'trial') return tr('Open during your free trial') + (a.daysLeft != null ? ' (' + a.daysLeft + ' ' + tr('days left') + ')' : '');
-  if(a.why === 'expired') return tr('Your Pesa key has ended. Renew Pesa Pro to keep selling in the lodge shops.');
-  if(a.why === 'needkey') return tr('The lodge shops need Pesa Pro. Enter a Pesa Pro key for this lodge to open them.');
+  if(a.why === 'plan') return tr('The lodge shops are part of RoyalStay Premium. Change your plan to open them.');
   return tr('Open');
 }
 
 /* ---- opening a shop till ---- */
 function lsOpenTill(shop){
-  lsKeyRefresh().then(function(){
-    var a = lsAccess();
-    if(!a.ok){ toast(lsAccessLine(a)); openShopsHub(); return; }
-    if(State.cart && State.cart.length && !POS.open){ toast(tr('Finish or clear the sale in the cart first.')); setTab('sell'); return; }
-    POS.shop = shop; POS.search = ''; POS.limit = 0;
-    posOpen();
-  });
+  var a = lsAccess();
+  if(!a.ok){ toast(lsAccessLine(a)); openShopsHub(); return; }
+  if(State.cart && State.cart.length && !POS.open){ toast(tr('Finish or clear the sale in the cart first.')); setTab('sell'); return; }
+  POS.shop = shop; POS.search = ''; POS.limit = 0;
+  posOpen();
 }
 (function(){ try{
   var _pc = posClose; posClose = function(){ var r = _pc.apply(this, arguments); POS.shop = ''; return r; };
   var _ph = posHead; posHead = function(sub){
     var h = _ph(sub); if(!POS.shop) return h;
-    return h.replace(' · ' + tr('Point of sale'), ' · ' + esc(lsShopName(POS.shop)) + ' · ' + tr('Pesa till'));
+    return h.replace(' · ' + tr('Point of sale'), ' · ' + esc(lsShopName(POS.shop)) + ' · ' + tr('Shop till'));
   };
   var _pg = posGridHtml; posGridHtml = function(){
     if(!POS.shop) return _pg();
@@ -1413,59 +1367,38 @@ function lsCanStock(){ return isManagerOrOwner() || (State.session && State.sess
 /* ---- the Lodge shops page ---- */
 function openShopsHub(){
   var t = todayKey(), m = lsMonthStart(), mgr = isManagerOrOwner(), cashier = !(State.session && State.session.role === 'stockclerk');
-  lsKeyRefresh().then(function(){
-    var a = lsAccess();
-    var cards = LS_SHOPS.map(function(sh){
-      var id = sh[0], d = lsShopFigures(id, t), mo = lsShopFigures(id, m), st = lsShopStock(id);
-      return '<div class="card" style="padding:14px;margin:0 0 10px;"><div style="display:flex;align-items:center;gap:8px;justify-content:space-between;"><div style="font-weight:800;font-size:16px;">' + esc(lsShopName(id)) + '</div>' +
-        (cashier ? '<button class="btn btn-primary" type="button" data-lstill="' + id + '"' + (a.ok ? '' : ' disabled') + '>' + tr('Open till') + '</button>' : '') + '</div>' +
-        '<div class="rowlist" style="margin-top:8px;">' +
-          '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + tr('Today') + '</div><div class="sub">' + d.n + ' ' + tr(d.n === 1 ? 'sale' : 'sales') + '</div></div><div class="trail"><b class="num">' + fmtMoney(d.total) + '</b></div></div>' +
-          '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + tr('This month') + '</div><div class="sub">' + mo.n + ' ' + tr(mo.n === 1 ? 'sale' : 'sales') + (mgr ? ' · ' + tr('profit') + ' ' + fmtMoney(mo.profit) : '') + '</div></div><div class="trail"><b class="num">' + fmtMoney(mo.total) + '</b></div></div>' +
-          '<button class="row" type="button" data-lsstock="' + id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr('Stock') + '</div><div class="sub">' + st.items + ' ' + tr('items') + ' · ' + st.units + ' ' + tr('units') + (st.low ? ' · ' + st.low + ' ' + tr('running low') : '') + '</div></div><div class="trail">' + (mgr ? fmtMoney(st.retail) : '') + '</div></button>' +
-        '</div>' +
-        (mo.top.length ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:8px;">' + tr('Best sellers this month') + ': ' + mo.top.map(function(x){ return esc(x.name) + ' (' + (Math.round(x.qty * 100) / 100) + ')'; }).join(', ') + '</div>' : '') +
-        (id === 'farmstall' && !lsTagged('farmstall') ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:6px;">' + tr('The farmstall till shows all stock until you give items to the farmstall.') + '</div>' : '') +
-      '</div>';
-    }).join('');
-    var html = '<div class="sheet-head"><h2>' + tr('Lodge shops') + '</h2></div>' +
-      '<div class="banner" style="display:block;"><b>' + tr('Powered by Pesa') + '</b>: ' + tr('your farmstall and curio shop sell on the Pesa till, with the same staff logins and the same stock list as the rest of the lodge.') + '</div>' +
-      '<div class="card" style="padding:12px 14px;margin:0 0 10px;' + (a.ok ? '' : 'border:1.5px solid #D99A1E;') + '"><div style="font-weight:700;">' + tr('Pesa licence for the shops') + '</div><div style="font-size:13.5px;margin-top:2px;">' + esc(lsAccessLine(a)) + '</div>' +
-        (isOwner() && licOn() ? '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost" type="button" id="lsKeyBtn">' + tr(State.settings && State.settings.pesaShopKey ? 'Change Pesa key' : 'Enter Pesa key') + '</button></div>' : '') + '</div>' +
-      cards +
-      '<div class="actions" style="flex-wrap:wrap;">' + (mgr ? '<button class="btn btn-ghost" type="button" id="lsNames">' + tr('Shop names') + '</button>' : '') + '<button class="btn btn-ghost" type="button" id="lsClose">' + tr('Close') + '</button></div>';
-    var ov = openSheet(html);
-    ov.querySelector('#lsClose').addEventListener('click', closeModal);
-    ov.querySelectorAll('[data-lstill]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); lsOpenTill(b.getAttribute('data-lstill')); }); });
-    ov.querySelectorAll('[data-lsstock]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openShopStockSheet(b.getAttribute('data-lsstock')); }); });
-    var kb = ov.querySelector('#lsKeyBtn'); if(kb) kb.addEventListener('click', function(){ closeModal(); openShopKeySheet(); });
-    var nb = ov.querySelector('#lsNames'); if(nb) nb.addEventListener('click', function(){ closeModal(); openShopNamesSheet(); });
-  });
+  var a = lsAccess();
+  var cards = LS_SHOPS.map(function(sh){
+    var id = sh[0], d = lsShopFigures(id, t), mo = lsShopFigures(id, m), st = lsShopStock(id);
+    return '<div class="card" style="padding:14px;margin:0 0 10px;"><div style="display:flex;align-items:center;gap:8px;justify-content:space-between;"><div style="font-weight:800;font-size:16px;">' + esc(lsShopName(id)) + '</div>' +
+      (cashier ? '<button class="btn btn-primary" type="button" data-lstill="' + id + '"' + (a.ok ? '' : ' disabled') + '>' + tr('Open till') + '</button>' : '') + '</div>' +
+      '<div class="rowlist" style="margin-top:8px;">' +
+        '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + tr('Today') + '</div><div class="sub">' + d.n + ' ' + tr(d.n === 1 ? 'sale' : 'sales') + '</div></div><div class="trail"><b class="num">' + fmtMoney(d.total) + '</b></div></div>' +
+        '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + tr('This month') + '</div><div class="sub">' + mo.n + ' ' + tr(mo.n === 1 ? 'sale' : 'sales') + (mgr ? ' · ' + tr('profit') + ' ' + fmtMoney(mo.profit) : '') + '</div></div><div class="trail"><b class="num">' + fmtMoney(mo.total) + '</b></div></div>' +
+        '<button class="row" type="button" data-lsstock="' + id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + tr('Stock') + '</div><div class="sub">' + st.items + ' ' + tr('items') + ' · ' + st.units + ' ' + tr('units') + (st.low ? ' · ' + st.low + ' ' + tr('running low') : '') + '</div></div><div class="trail">' + (mgr ? fmtMoney(st.retail) : '') + '</div></button>' +
+      '</div>' +
+      (mo.top.length ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:8px;">' + tr('Best sellers this month') + ': ' + mo.top.map(function(x){ return esc(x.name) + ' (' + (Math.round(x.qty * 100) / 100) + ')'; }).join(', ') + '</div>' : '') +
+      (id === 'farmstall' && !lsTagged('farmstall') ? '<div style="font-size:12.5px;color:var(--text-muted);margin-top:6px;">' + tr('The farmstall till shows all stock until you give items to the farmstall.') + '</div>' : '') +
+    '</div>';
+  }).join('');
+  var html = '<div class="sheet-head"><h2>' + tr('Lodge shops') + '</h2></div>' +
+    '<div class="banner" style="display:block;">' + tr('Your farmstall and curio shop, each with its own till, its own items and its own sales figures. Your staff use the same login as in the rest of the lodge.') + '</div>' +
+    (a.why === 'open' || a.why === 'premium' ? '' : '<div class="card" style="padding:12px 14px;margin:0 0 10px;' + (a.ok ? '' : 'border:1.5px solid #D99A1E;') + '"><div style="font-size:14px;">' + esc(lsAccessLine(a)) + '</div>' +
+      (!a.ok && isOwner() ? '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost" type="button" id="lsPlan">' + tr('Pay for RoyalStay') + '</button></div>' : '') + '</div>') +
+    cards +
+    '<div class="actions" style="flex-wrap:wrap;">' + (mgr ? '<button class="btn btn-ghost" type="button" id="lsNames">' + tr('Shop names') + '</button>' : '') + '<button class="btn btn-ghost" type="button" id="lsClose">' + tr('Close') + '</button></div>';
+  var ov = openSheet(html);
+  ov.querySelector('#lsClose').addEventListener('click', closeModal);
+  ov.querySelectorAll('[data-lstill]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); lsOpenTill(b.getAttribute('data-lstill')); }); });
+  ov.querySelectorAll('[data-lsstock]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openShopStockSheet(b.getAttribute('data-lsstock')); }); });
+  var kb = ov.querySelector('#lsPlan'); if(kb) kb.addEventListener('click', function(){ closeModal(); openPaySheet(); });
+  var nb = ov.querySelector('#lsNames'); if(nb) nb.addEventListener('click', function(){ closeModal(); openShopNamesSheet(); });
 }
 function openShopNamesSheet(){
   var body = LS_SHOPS.map(function(s){ return vField(s[1], '<input data-lsname="' + s[0] + '" maxlength="40" value="' + esc(lsShopName(s[0])) + '">'); }).join('');
   vFormSheet('Shop names', body, openShopsHub, function(ov){
     var names = {}; ov.querySelectorAll('[data-lsname]').forEach(function(i){ var v = i.value.trim(); if(v) names[i.getAttribute('data-lsname')] = v.slice(0, 40); });
     btSave({ lodgeShopNames:names }); logAudit('update', 'settings', null, 'Lodge shop names changed'); toast(tr('Saved'));
-  });
-}
-function openShopKeySheet(){
-  var ref = licRef();
-  var body = '<div class="banner" style="display:block;">' + tr('Lodge shops use a Pesa Pro or Pesa Business key issued for this lodge. Send your Licence reference with your payment, then paste the key you receive here.') + '</div>' +
-    vField('Licence reference', '<input value="' + esc(ref) + '" readonly>') +
-    vField('Pesa licence key', '<textarea id="lsKey" rows="3" placeholder="PESA1...">' + esc((State.settings && State.settings.pesaShopKey) || '') + '</textarea>');
-  vFormSheet('Pesa key for the lodge shops', body, openShopsHub, function(ov){
-    var raw = licNorm(ov.querySelector('#lsKey').value);
-    if(!raw){ btSave({ pesaShopKey:'' }); _lsKeyInfo = null; toast(tr('Saved')); return; }
-    var btn = ov.querySelector('#vxSave'); btn.disabled = true;
-    lsVerifyPesaKey(raw).then(function(res){
-      btn.disabled = false;
-      if(res.error){ vErr(ov, res.error); return; }
-      btSave({ pesaShopKey:raw }); _lsKeyInfo = { rawKey:raw, payload:res.payload };
-      logAudit('update', 'settings', null, 'Pesa key for the lodge shops added (' + LS_PESA_PLANS[res.payload.plan] + ' until ' + res.payload.exp + ')');
-      toast(tr('Pesa key accepted')); syncNowSafe(); closeModal(); openShopsHub();
-    });
-    return false;
   });
 }
 /* one shop's stock, with stock levels; managers and stock clerks can give items to the shop or take them out */

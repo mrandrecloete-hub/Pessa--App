@@ -7,7 +7,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.goto('file://'+path.join(root,'tools/issuer.html'));
  await p.click('#kGen'); await p.waitForTimeout(600);
  await p.fill('#iRef','PESAK85VEGU9'); await p.fill('#iShop','Dinner Shop'); await p.selectOption('#iPlan','standard'); await p.click('#iGo'); await p.waitForTimeout(800);
- ck('licence key created', /^PESA1\./.test(await p.inputValue('#iOut')));
+ ck('licence key created', /^RS1\./.test(await p.inputValue('#iOut')));
  ck('document fields prefilled', (await p.inputValue('#dName'))==='Dinner Shop' && (await p.inputValue('#dAmount'))==='1650.00', [await p.inputValue('#dName'), await p.inputValue('#dAmount')]);
  await p.fill('#dEmail','client@example.com'); await p.fill('#dBankRef','FNB 77123');
  const [d1]=await Promise.all([p.waitForEvent('download'), p.click('#dProof')]); const f1=require('os').tmpdir()+'/proof.pdf'; await d1.saveAs(f1);
@@ -18,8 +18,8 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  const pages=f=>+/Pages:\s+(\d+)/.exec(cp.execSync('pdfinfo '+f).toString())[1];
  ck('proof is one page', pages(f1)===1, pages(f1)); ck('certificate is one page', pages(f2)===1, pages(f2));
  ck('proof says PROOF OF PAYMENT and PAID', /PROOF OF PAYMENT/.test(t1) && /PAID/.test(t1), t1);
- ck('proof shows client, email, amount, reference', /Dinner Shop/.test(t1)&&/client@example.com/.test(t1)&&/N\$1,650\.00/.test(t1)&&/PESA-K85V-EGU9/.test(t1)&&/FNB 77123/.test(t1), t1);
- ck('proof does NOT contain the licence key', !t1.includes('PESA1.') && !t1.replace(/\s/g,'').includes(key.slice(0,40)));
+ ck('proof shows client, email, amount, reference', /Dinner Shop/.test(t1)&&/client@example.com/.test(t1)&&/N\$1,650\.00/.test(t1)&&/RS-K85V-EGU9/.test(t1)&&/FNB 77123/.test(t1), t1);
+ ck('proof does NOT contain the licence key', !t1.includes('RS1.') && !t1.replace(/\s/g,'').includes(key.slice(0,40)));
  ck('certificate carries the full key', t2.replace(/\s/g,'').includes(key), t2);
  ck('certificate has activation steps and plan', /How to switch your licence on/i.test(t2)&&/Standard plan/.test(t2)&&/Activate key/.test(t2), t2);
  await p.fill('#dEmail',''); await p.click('#dMail'); ck('email needs an address', /client email/i.test(await p.innerText('#docMsg')));

@@ -152,7 +152,7 @@ function openBranchDashSheet(period){
   ov.querySelectorAll('[data-bp]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openBranchDashSheet(b.getAttribute('data-bp')); }); });
   ov.querySelector('#bdCsv').addEventListener('click', function(){
     var lines = [['Branch', 'Sales', 'Number of sales', 'Profit', 'Stock at cost', 'Low stock items']].concat(rows.map(function(r){ return [r.name, r.sales.toFixed(2), r.count, r.profit.toFixed(2), r.stockCost.toFixed(2), r.low]; }));
-    entFileDownload('pesa-branches-' + period + '.csv', lines.map(function(l){ return l.map(entCsvCell).join(','); }).join('\r\n'));
+    entFileDownload('royalstay-branches-' + period + '.csv', lines.map(function(l){ return l.map(entCsvCell).join(','); }).join('\r\n'));
   });
 }
 
@@ -283,7 +283,7 @@ function openChannelsSheet(){
   ov.querySelector('#chSave').addEventListener('click', function(){ var u = ov.querySelector('#chUrl').value.trim(); if(u && !/^https:\/\//i.test(u)){ toast(tr('The address must start with https://')); return; } btSave({ entChannel:{ platform:ov.querySelector('#chPlat').value, endpoint:u } }); toast(tr('Saved')); });
   ov.querySelector('#chQueue').addEventListener('click', function(){ btSave({ entChannel:{ platform:ov.querySelector('#chPlat').value, endpoint:ov.querySelector('#chUrl').value.trim() } }); var n = entQueueStockAll(); toast(n + ' ' + tr('stock lines queued')); closeModal(); setTimeout(openChannelsSheet, 300); });
   ov.querySelector('#chPush').addEventListener('click', function(){ btSave({ entChannel:{ platform:ov.querySelector('#chPlat').value, endpoint:ov.querySelector('#chUrl').value.trim() } }); entPushQueue(function(r){ toast(r.error ? tr(r.error) : (r.sent + ' ' + tr('stock lines sent'))); closeModal(); setTimeout(openChannelsSheet, 300); }); });
-  ov.querySelector('#chCsv').addEventListener('click', function(){ var lines = [['SKU', 'Name', 'Stock', 'Price']].concat(entStockRows().map(function(r){ return [r.sku, r.name, r.qty, r.price.toFixed(2)]; })); entFileDownload('pesa-online-stock.csv', lines.map(function(l){ return l.map(entCsvCell).join(','); }).join('\r\n')); });
+  ov.querySelector('#chCsv').addEventListener('click', function(){ var lines = [['SKU', 'Name', 'Stock', 'Price']].concat(entStockRows().map(function(r){ return [r.sku, r.name, r.qty, r.price.toFixed(2)]; })); entFileDownload('royalstay-online-stock.csv', lines.map(function(l){ return l.map(entCsvCell).join(','); }).join('\r\n')); });
   ov.querySelector('#chRead').addEventListener('click', function(){
     var o = entParseOrders(ov.querySelector('#chOrders').value), box = ov.querySelector('#chList');
     if(o === null){ box.innerHTML = '<div class="banner" style="display:block;">' + tr('That is not valid JSON.') + '</div>'; return; }

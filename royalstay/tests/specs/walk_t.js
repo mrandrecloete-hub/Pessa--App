@@ -26,6 +26,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
   ck('the new item joins the menu with its price and no stock count', pr.length===1 && pr[0]==='Breakfast|120|null', pr);
   ck('and it is on the tab', /Breakfast/.test(await p.innerText('#tfBody')) && /120/.test(await p.innerText('#tfBody')));
   await p.evaluate(()=>window.__t.closeModal());
+  await p.evaluate(()=>window.__t.setTab('stock')); await p.waitForTimeout(300); { const t=await p.innerText('#content'); ck('an item without a stock count says so', /No stock count/.test(t)&&!/null/.test(t), t.slice(0,300)); }
   // plurals
   const one=await p.evaluate(()=>window.__t.nightsTxt(1)+' | '+window.__t.nightsTxt(2));
   ck('1 night and 2 nights', one==='1 night | 2 nights', one);

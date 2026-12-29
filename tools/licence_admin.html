@@ -80,6 +80,7 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
       return r.json().then(function(j){ if(!r.ok) throw Object.assign(new Error(j.message || j.warning || j.error || 'Something went wrong.'), { body:j, status:r.status }); return j; });
     });
   }
+  function refOf(r){ return r.app === 'royalstay' ? String(r.ref || '').replace(/^PESA-/, 'RS-') : r.ref; }   // a lodge sees its own reference as RS-
   function save(blob, name){ var a = el('a', { href:URL.createObjectURL(blob), download:name }); document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 
   function show(){
@@ -159,7 +160,7 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
     var prod = r.app === 'royalstay' ? 'RoyalStay' : 'Pesa';
     var c = el('div', { cls:'req ' + r.status });
     c.appendChild(el('div', { cls:'actions' }, [ el('h3', { text:(r.shop || '(no name)') }), el('span', { cls:'pill', text:r.status.replace(/_/g, ' ') }) ]));
-    var rows = [['App and plan', prod + ' ' + r.plan + ' (' + r.period + ')'], ['Reference', r.ref], ['Email', r.email || '(none)'], ['Amount due', money(r.amount_due)], ['Asked', day(r.created_at)]];
+    var rows = [['App and plan', prod + ' ' + r.plan + ' (' + r.period + ')'], ['Reference', refOf(r)], ['Email', r.email || '(none)'], ['Amount due', money(r.amount_due)], ['Asked', day(r.created_at)]];
     if(r.paid_amount != null) rows.push(['Confirmed', money(r.paid_amount) + ' on ' + (r.paid_date || '') + (r.bank_ref ? ', ' + r.bank_ref : '')]);
     if(r.exp) rows.push(['Valid', (r.from_date || '') + ' to ' + r.exp]);
     if(r.issued_at) rows.push(['Issued', day(r.issued_at)]);
@@ -177,10 +178,10 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
       var go = el('button', { cls:'gold', text:'Confirm payment' });
       go.onclick = function(){
         var amt = f.querySelector('.iAmt').value; if(amt === '' || isNaN(Number(amt))){ msg2(out, 'Type the amount that arrived in the bank.', 'bad'); return; }
-        if(!confirm('Confirm ONLY if the money is already in the bank.\n\n' + (r.shop || r.ref) + ': ' + money(amt) + '\n\nThis makes the licence' + (hasMail ? ' and emails YOU a preview' : '') + '. The customer gets nothing yet.')) return;
+        if(!confirm('Confirm ONLY if the money is already in the bank.\n\n' + (r.shop || refOf(r)) + ': ' + money(amt) + '\n\nThis makes the licence' + (hasMail ? ' and emails YOU a preview' : '') + '. The customer gets nothing yet.')) return;
         go.disabled = true; msg2(out, 'Working…', 'warn');
         call('confirm', { id:r.id, amount:Number(amt), paidDate:f.querySelector('.iDate').value, method:f.querySelector('.iMeth').value, bankRef:f.querySelector('.iBank').value })
-          .then(function(j){ msg('reqMsg', 'Payment confirmed for ' + (r.shop || r.ref) + '. ' + (j.previewed ? 'A preview was emailed to you. Check it, then tap' : 'Now tap') + ' Send to customer.'); tab = 'ready_to_send'; loadReqs(); })
+          .then(function(j){ msg('reqMsg', 'Payment confirmed for ' + (r.shop || refOf(r)) + '. ' + (j.previewed ? 'A preview was emailed to you. Check it, then tap' : 'Now tap') + ' Send to customer.'); tab = 'ready_to_send'; loadReqs(); })
           .catch(function(e){ go.disabled = false; msg2(out, e.message, 'bad'); });
       };
       acts.appendChild(go);
@@ -190,10 +191,10 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
       var send = el('button', { text:'Send to customer' });
       send.onclick = function(){
         var to = em.querySelector('.iMail').value.trim();
-        if(!confirm((hasMail ? 'Send the licence key and both PDFs to ' + (to || 'the customer') + ' now?\n\nYou get a copy.' : 'Switch on the licence for ' + (r.shop || r.ref) + ' now?\n\nTheir Pesa unlocks by itself when it is online. No email is sent.') + ' This cannot be undone.')) return;
+        if(!confirm((hasMail ? 'Send the licence key and both PDFs to ' + (to || 'the customer') + ' now?\n\nYou get a copy.' : 'Switch on the licence for ' + (r.shop || refOf(r)) + ' now?\n\nTheir Pesa unlocks by itself when it is online. No email is sent.') + ' This cannot be undone.')) return;
         send.disabled = true; msg2(out, 'Sending…', 'warn');
         call('send', { id:r.id, confirm:true, email:to })
-          .then(function(j){ if(j.emailed === false) msg('reqMsg', 'Done. ' + (r.shop || r.ref) + ' is marked issued, and their Pesa switches on by itself when it is online. No email was sent.'); else msg('reqMsg', 'Sent to ' + (to || 'the customer') + ' and marked issued.' + (j.copyError ? ' ' + j.copyError : ' A copy was emailed to you.')); tab = 'issued'; loadReqs(); })
+          .then(function(j){ if(j.emailed === false) msg('reqMsg', 'Done. ' + (r.shop || refOf(r)) + ' is marked issued, and their Pesa switches on by itself when it is online. No email was sent.'); else msg('reqMsg', 'Sent to ' + (to || 'the customer') + ' and marked issued.' + (j.copyError ? ' ' + j.copyError : ' A copy was emailed to you.')); tab = 'issued'; loadReqs(); })
           .catch(function(e){ send.disabled = false; msg2(out, e.message, 'bad'); });
       };
       acts.appendChild(send);
