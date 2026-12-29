@@ -21206,7 +21206,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.73';
+var APP_VERSION = '2026.11.74';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21540,6 +21540,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.74', items:[
+    'Blaze now hears a call for his agents while a booking waits for Confirm'
+  ] },
   { v:'2026.11.73', items:[
     'Agents at work: every page now has its own agent. They keep checking your lodge while RoyalStay is open and show what needs you',
     'New: waiting list, lost and found, messages to guests written for you, and rooms shared fairly between the cleaners'
@@ -30494,9 +30497,9 @@ function rgJobAnswer(act, lines){ return { text:act[0] + '?', lines:(lines || []
 function rgOneJob(key, i){ var r = rgRun(rgJobs(rgA(key))[i]); if(!r) return null; var act = r.next.find(function(n){ return n[2]; }); return act ? rgJobAnswer(act, []) : { text:r.text, lines:r.lines, run:function(){ openAgentPanel(key); }, label:L3('Open the agent', 'Maak die agent oop', 'Agent öffnen') }; }
 function rgBlaze(raw){
   var text = String(raw || '').trim(), q = text.toLowerCase().replace(/[?!.]+$/, '').replace(/^(?:please|blaze|asseblief|bitte)[\s,]+/, ''), a, m;
-  if(currentLangCode() === 'en' && !_bl.lang){ if(/\b(?:agente|waglys|verdeel|kombuis|kyk na|het gekry|gevind)\b/.test(q)) _bl.lang = 'af'; else if(/\b(?:agenten|warteliste|verteile?|k\u00fcche|gefunden|pr\u00fcfe?)\b/.test(q)) _bl.lang = 'de'; }
+  if(currentLangCode() === 'en' && !_bl.lang){ if(/\b(?:agente|waglys|verdeel|kombuis|kyk na|hele lodge|het gekry|gevind)\b/.test(q)) _bl.lang = 'af'; else if(/\b(?:agenten|warteliste|verteile?|k\u00fcche|gefunden|ganze lodge|pr\u00fcfe?)\b/.test(q)) _bl.lang = 'de'; }
   if(/^(?:(?:show|open) (?:me )?)?(?:the |my |all )?agents(?: at work| working| live)?$|^are (?:the |my |all )?agents (?:working|busy|alive|active|awake)$|^(?:wys (?:my )?)?(?:die |my )?agente(?: aan die werk)?$|^werk (?:die |my )?agente$|^(?:zeige? (?:mir )?)?(?:die |meine )?agenten(?: bei der arbeit)?$|^arbeiten (?:die|meine) agenten$/.test(q)){ rgCheckAll(); return { text:G3('Yes, your agents are at work.', 'Ja, jou agente is aan die werk.', 'Ja, deine Agenten arbeiten.') + ' ' + RG.n + ' ' + G3('checks done so far.', 'kontroles tot nou toe gedoen.', 'Prüfungen bisher.'), run:openAgentsSheet, label:G3('See them at work', 'Sien hulle werk', 'Bei der Arbeit ansehen') }; }
-  if(/^(?:check|look at|scan) (?:the )?(?:whole lodge|entire lodge|everything|whole place)$|^what needs me(?: now)?$|^(?:kyk na|kontroleer) (?:die hele lodge|alles)$|^(?:prüfe?|kontrolliere?) (?:die ganze lodge|alles)$/.test(q)){ var h = rgCheckAll(); return { text:h.length ? G3('My agents checked every page. This needs you:', 'My agente het elke bladsy nagegaan. Dit het jou nodig:', 'Meine Agenten haben jede Seite geprüft. Das braucht dich:') : G3('My agents checked every page. Nothing needs you now.', 'My agente het elke bladsy nagegaan. Niks het jou nou nodig nie.', 'Meine Agenten haben jede Seite geprüft. Gerade braucht dich nichts.'), lines:h.slice(0, 10).map(function(x){ return rgName(rgA(x.k)) + ': ' + x.r.text; }), run:openAgentsSheet, label:G3('Open all agents', 'Maak alle agente oop', 'Alle Agenten öffnen') }; }
+  if(/^(?:check|look at|scan) (?:the )?(?:whole lodge|entire lodge|everything|whole place)$|^what needs me(?: now)?$|^(?:kyk na|kontroleer) (?:die hele lodge|alles)$|^gaan (?:die hele lodge|alles) na$|^(?:prüfe?|kontrolliere?|überprüfe?) (?:die ganze lodge|alles)$/.test(q)){ var h = rgCheckAll(); return { text:h.length ? G3('My agents checked every page. This needs you:', 'My agente het elke bladsy nagegaan. Dit het jou nodig:', 'Meine Agenten haben jede Seite geprüft. Das braucht dich:') : G3('My agents checked every page. Nothing needs you now.', 'My agente het elke bladsy nagegaan. Niks het jou nou nodig nie.', 'Meine Agenten haben jede Seite geprüft. Gerade braucht dich nichts.'), lines:h.slice(0, 10).map(function(x){ return rgName(rgA(x.k)) + ': ' + x.r.text; }), run:openAgentsSheet, label:G3('Open all agents', 'Maak alle agente oop', 'Alle Agenten öffnen') }; }
   if((m = q.match(/^(?:ask|tell|let|call|vra|laat|frage?|lass) (?:the |die |den )?(.+?)[\s-]*(?:agent|agente|agenten)\b/)) || (m = q.match(/^(.+?)[\s-]agent(?: please)?$/))){ a = rgFindAgent(m[1]); if(a) return rgTell(a); }
   if(/\b(?:share|divide|split|assign|give out)\b.*\brooms?\b.*\b(?:clean|fair|housekeep|staff|team)|^(?:share|divide|assign) (?:the )?(?:rooms|cleaning)(?: fairly)?$|^verdeel (?:die )?(?:kamers|skoonmaak)|^verteile? (?:die )?(?:zimmer|reinigung)/.test(q)) return rgOneJob('v-house', 0);
   if(/\btell the (?:kitchen|cook|chef)\b.*\b(?:meals?|numbers?|guests?|breakfast|dinner)|^(?:send|give) (?:the )?(?:meal )?numbers to the kitchen$|^vertel die kombuis|^sag der küche/.test(q)) return rgOneJob('v-day', 0);
@@ -30522,7 +30525,14 @@ function rgLostJob(t){
 }
 
 (function(){ try{
-  var ap = agentParse; agentParse = function(raw){ if(State.session && isManagerOrOwner() && agentOn() && !_bl.job){ _gTalk = true; try{ blHear(String(raw || '')); var r = rgBlaze(raw); if(r) return r; }catch(e){ RG.err.push('blaze: ' + e.message); } finally { _gTalk = false; } } return ap.apply(this, arguments); };
+  var ap = agentParse, hear = function(raw){ _gTalk = true; try{ blHear(String(raw || '')); return rgBlaze(raw); }catch(e){ RG.err.push('blaze: ' + e.message); } finally { _gTalk = false; } return null; };
+  agentParse = function(raw){
+    var on = State.session && isManagerOrOwner() && agentOn(), was = _bl.job, r = on && !was ? hear(raw) : null; if(r) return r;
+    r = ap.apply(this, arguments);
+    /* he let go of the job he was busy with: the words may be for his agents */
+    if(on && was && !_bl.job && !(r && (r.confirm || r.work || r.run))) return hear(raw) || r;
+    return r;
+  };
   /* Blaze fills in a form: the agent of that page is his hand, and is named */
   var bd = blDrive; blDrive = async function(o){ var a = o.page && rgA(o.page), p = bd(o), s = document.querySelector('#blWork span'); if(a && s) s.textContent += ', ' + rgName(a); var r = await p; if(a){ RG.log.unshift({ k:a[0], name:G3('Worked for Blaze', 'Het vir Blaze gewerk', 'Für Blaze gearbeitet'), hot:0, at:Date.now() }); rgFront(a[0]); } return r; };
   /* know which page is open, also when it draws itself again */
