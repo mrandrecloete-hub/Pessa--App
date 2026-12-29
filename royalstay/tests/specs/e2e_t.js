@@ -9,7 +9,8 @@ function handler(r){
     return r.fulfill({status:bad?401:201,body:''});
   }
   const ws=(u.searchParams.get('ws')||'').replace(/^eq\./,''); const gt=(u.searchParams.get('updated_at')||'').replace(/^gt\./,''); const lim=+u.searchParams.get('limit')||1000;
-  let rows=[...store.values()].filter(x=>x.ws===ws && ws===hdr && (!gt||x.updated_at>gt)).sort((a,b)=>a.updated_at<b.updated_at?-1:1).slice(0,lim);
+  const co=(u.searchParams.get('coll')||'').replace(/^eq\./,'');
+  let rows=[...store.values()].filter(x=>x.ws===ws && ws===hdr && (!co||x.coll===co) && (!gt||x.updated_at>gt)).sort((a,b)=>a.updated_at<b.updated_at?-1:1).slice(0,lim);
   return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(rows)});
 }
 async function newDevice(b){ const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}); await ctx.route('https://mock.test/**',handler); const p=await ctx.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message)); await p.goto('http://localhost:8933/index.html'); return p; }
@@ -72,6 +73,9 @@ async function newDevice(b){ const ctx=await b.newContext({viewport:{width:390,h
   ck('device joining the upgraded shop picks v2 and reads it', (await M.evaluate(()=>window.__t.Sync.cfg().v))===2 && await M.evaluate(()=>window.__t.State.products.some(p=>p.name==='Legacy Plain Item')));
   // and one joining a never-upgraded legacy shop stays v1
   const LS='OLDY-OLDY-OLDY-OLDY-OLDY'; store.set(LS+'|products|z',{ws:LS,coll:'products',id:'z',data:{name:'Z Item'},deleted:false,updated_at:new Date(1792000000000).toISOString()});
+  const LP='SHOP-SHOP-SHOP-SHOP-SHOP'; store.set(LP+'|products|z',{ws:LP,coll:'products',id:'z',data:{name:'Shop Item'},deleted:false,updated_at:new Date(1792000000000).toISOString()}); store.set(LS+'|hosRooms|r',{ws:LS,coll:'hosRooms',id:'r',data:{name:'Room 1'},deleted:false,updated_at:new Date(1792000000001).toISOString()});
+  const PW='v2-'+require('crypto').createHash('sha256').update('pesa-ws-v2|'+LP).digest('hex').slice(0,40); store.set(PW+'|products|y',{ws:PW,coll:'products',id:'y',data:{name:'Shop Item 2'},deleted:false,updated_at:new Date(1792000000000).toISOString()});
+  const PS=await newDevice(b); await PS.evaluate(c=>window.__t.Sync.join('https://mock.test','k',c),LP); await PS.waitForTimeout(2000); ck('the sync code of a Pesa shop opens nothing in RoyalStay', (await PS.evaluate(()=>window.__t.State.products.length))===0 && (await PS.evaluate(()=>window.__t.Sync.cfg().ws))!==PW);
   const N=await newDevice(b); await N.evaluate(c=>window.__t.Sync.join('https://mock.test','k',c),LS); await N.waitForTimeout(2000);
   ck('joining an old readable business stays on v1 and reads it', (await N.evaluate(()=>window.__t.Sync.cfg().v))===1 && await N.evaluate(()=>window.__t.State.products.some(p=>p.name==='Z Item')));
   // settings UI

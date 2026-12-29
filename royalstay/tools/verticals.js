@@ -655,7 +655,7 @@ function openEarningsSheet(){
 /* ==================================== HOSPITALITY ==================================== */
 function vRooms(){ return vList('hosRooms').filter(function(r){ return r.active !== false; }); }
 function vStaysOn(date){ return vList('hosBookings').filter(function(b){ return b.status !== 'cancelled' && b.checkIn <= date && b.checkOut > date; }); }
-function vRoomFree(roomId, a, b, exceptId){ return !vList('hosBookings').some(function(x){ return x.id !== exceptId && x.roomId === roomId && x.status !== 'cancelled' && x.status !== 'out' && x.checkIn < b && x.checkOut > a; }); }
+function vRoomFree(roomId, a, b, exceptId){ return !vList('hosBookings').some(function(x){ return x.id !== exceptId && x.roomId === roomId && x.status !== 'cancelled' && x.status !== 'out' && x.checkIn < b && x.checkOut > a; }) && !calHits(roomId, a, b, exceptId); }
 /* one card per department with its own live numbers; a tap opens that department */
 function vDeptCards(t){
   var tasks = vList('hosTasks').filter(function(x){ return x.status !== 'cancelled'; }), done = tasks.filter(function(x){ return x.status === 'done'; }).length, open = tasks.length - done,

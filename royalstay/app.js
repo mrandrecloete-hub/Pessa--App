@@ -892,7 +892,8 @@ var E2E = {
   b64:function(buf){ var u = new Uint8Array(buf), s = ''; for(var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); },
   unb64:function(t){ var b = atob(t), u = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; },
   hex:function(buf){ return Array.prototype.map.call(new Uint8Array(buf), function(x){ return ('0'+x.toString(16)).slice(-2); }).join(''); },
-  wsId:async function(code){ return 'v2-' + E2E.hex(await crypto.subtle.digest('SHA-256', E2E.enc('pesa-ws-v2|' + code))).slice(0, 40); },
+  // Pesa and RoyalStay never share records: the same sync code typed into both apps gives two different stores
+  wsId:async function(code, old){ return 'v2-' + E2E.hex(await crypto.subtle.digest('SHA-256', E2E.enc((old ? 'pesa-ws-v2|' : 'royalstay-ws-v2|') + code))).slice(0, 40); },
   key:async function(code){
     if(E2E.keys[code]) return E2E.keys[code];
     var base = await crypto.subtle.importKey('raw', E2E.enc(code), 'PBKDF2', false, ['deriveKey']);
@@ -1178,6 +1179,8 @@ var Sync = (function(){
     return out.replace(/(.{4})(?=.)/g, '$1-');
   }
   function normCode(v){ return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-'); }
+  // a lodge that was connected before RoyalStay had its own store name moves over by itself, with everything it has
+  async function ownName(){ var c = cfg(); if(!usable() || c.v !== 2 || !E2E.ok() || c.ws !== await E2E.wsId(c.code, true)) return; saveCfg({ wsid:await E2E.wsId(c.code), last:'' }); queueEverything(); }
   function start(){
     if(st.started) return; st.started = true;
     Store.setWriteHook(function(c, i, d, was){ queue(c, i, d, was); try{ nearbyNote(c, i, d); }catch(e){} });
@@ -1185,10 +1188,10 @@ var Sync = (function(){
     window.addEventListener('offline', refresh);
     document.addEventListener('visibilitychange', function(){ if(!document.hidden) syncNow(); });
     st.timer = setInterval(function(){ if(!document.hidden) syncNow(); }, 6000);
-    syncNow();
+    ownName().then(syncNow, syncNow);
   }
   return {
-    start:start, syncNow:syncNow, status:status, queue:queue, isPending:function(coll, id){ return usable() && !!outbox()[coll+'|'+id]; }, cfg:cfg, saveCfg:saveCfg, pendingCount:pendingCount, genCode:genCode, normCode:normCode, usable:usable,
+    start:start, syncNow:syncNow, status:status, lastOk:function(){ return st.lastOk; }, queue:queue, isPending:function(coll, id){ return usable() && !!outbox()[coll+'|'+id]; }, cfg:cfg, saveCfg:saveCfg, pendingCount:pendingCount, genCode:genCode, normCode:normCode, usable:usable,
     lastError:function(){ return st.error; }, refused:function(){ return st.refused || 0; },
     // Owner: turn sync on for this business (uploads everything already here)
     enable:async function(url, key, code, opts){
@@ -1199,11 +1202,11 @@ var Sync = (function(){
     // New device: join an existing business (nothing to upload, just download). It finds out by itself whether the business is locked (version 2) or the older readable copy.
     join:async function(url, key, code){
       var nc = normCode(code), u = String(url||'').trim().replace(/\/+$/, ''), k = String(key||'').trim(), v = 1, wsid = '';
-      function probe(ws){ return fetchJson(u+'/rest/v1/pesa_docs?select=id&ws=eq.'+encodeURIComponent(ws)+'&limit=1', { method:'GET', headers:headers({ key:k, ws:ws }) }).then(function(r){ return !!(r && r.length); }, function(){ return false; }); }
+      function probe(ws, coll){ return fetchJson(u+'/rest/v1/pesa_docs?select=id&ws=eq.'+encodeURIComponent(ws)+(coll ? '&coll=eq.'+coll : '')+'&limit=1', { method:'GET', headers:headers({ key:k, ws:ws }) }).then(function(r){ return !!(r && r.length); }, function(){ return false; }); }
       if(E2E.ok()){
         wsid = await E2E.wsId(nc);
         if(await probe(wsid)) v = 2;
-        else if(await probe(nc)) v = 1;
+        else if(await probe(nc, 'hosRooms')) v = 1;   // an older readable copy, and only one that is a lodge
         else v = 2;
       }
       saveCfg({ url:u, key:k, code:nc, on:true, last:'', v:v, wsid:v === 2 ? wsid : '' });
@@ -20129,7 +20132,7 @@ function brainFindProducts(q){
 function brainAnswer(raw){
   var q = String(raw||'').toLowerCase().trim();
   if(!q) return { text:'Type or say a question, for example: how much did I sell today?' };
-  var dl = acctAnswer(q); if(dl) return dl;
+  var dl = acctAnswer(q) || calAnswer(q); if(dl) return dl;
   var per = brainPeriod(q);
   var sales = State.sales.filter(function(s){ var t = new Date(s.createdAt).getTime(); return t >= per.s && t < per.e; });
   var total = sales.reduce(function(a,s){ return a + (Number(s.total)||0); }, 0);
@@ -20272,6 +20275,7 @@ function openSmartToolsSheet(){
 }
 function openSmartSection(k){
   if(k === 'devlogin'){ openAccountOwnerSheet(); return; }
+  if(k === 'calsync'){ openCalSync(); return; }
   if(k==='brain') openBrainSheet();
   else if(k==='alerts') openAlertCentreSheet();
   else if(k==='reorder') openReorderSheet();
@@ -21202,7 +21206,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.69';
+var APP_VERSION = '2026.11.70';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21536,6 +21540,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.70', items:[
+    'Booking site calendars: tie each room to Airbnb, Booking.com and other sites. Nights booked there are closed here, and nights booked here are closed there, also while the app is closed.',
+    'RoyalStay and Pesa now use fully separate stores for sync, even if the same sync code is typed into both.',
+    'The privacy agreement says what is kept for booking site calendars. You will be asked to read and accept it once.'
+  ] },
   { v:'2026.11.69', items:[
     'One confirmation, quote or bill for a whole group, with every room and one total. Untick it to send a single room.',
     'Ask the assistant how to use RoyalStay on another phone, or what to do when a phone is lost.',
@@ -22037,7 +22046,7 @@ function openNearbySheet(){
 /* ============================== PRIVACY AND CONFIDENTIALITY ============================== */
 // Plain language agreement every user accepts after registering or signing
 // in for the first time on a device. No hyphen or dash characters in the text.
-var PRIVACY_VERSION = '1.4';
+var PRIVACY_VERSION = '1.5';
 var PRIVACY_INTRO = 'RoyalStay respects your business. This agreement explains, in plain words, how your information is kept confidential and safe. It is between you and RoyalStay, provided by RoyalStay Hospitality.';
 var PRIVACY_SECTIONS = [
   { h:'1. Your business information belongs to you', items:[
@@ -22070,6 +22079,7 @@ var PRIVACY_SECTIONS = [
   { h:'6. Other services you choose to use', items:[
     'Password reset emails are sent through an email service that you set up. It receives only the email address and the reset code. If you switch on log in from other devices, the code, the reset link and the recovery key go to your email through Resend, the company outside Namibia that delivers them and may keep them for a time',
     'When you share an invoice or report through WhatsApp or email, that app receives what you choose to share',
+    'If you connect a room to Airbnb, Booking.com or another booking site, our server keeps the calendar links and the taken nights of that room, without guest names, and gives those nights to the sites you choose. It reads their calendars too, also while the app is closed. Disconnect the site to have the link and its nights removed from our server',
     'If you connect RoyalStay email, the emails you send with it (the receiver, the message and the PDF) pass through the mail service run by the RoyalStay team, which does not keep a copy of them, and through Resend, the company outside Namibia that delivers them and keeps them for a time. We keep your lodge’s name and email address, and for about a month when emails were sent, so we can count the daily limits and stop misuse. You can disconnect it in Settings',
     'Your online project for the Advanced RoyalStay Connection is held by you, under that provider’s own terms'
   ]},
@@ -25477,7 +25487,7 @@ function agentParse(raw){
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
   var staff = true; try{ staff = isManagerOrOwner(); }catch(e){}
   if(!staff) return { text:'The assistant helps owners and managers.' };
-  var dl = acctAnswer(q); if(dl) return dl;
+  var dl = acctAnswer(q) || calAnswer(q); if(dl) return dl;
   var rem = text.match(/^(?:please\s+)?remember(?:\s+that)?[:\s]+(.{3,300})$/i);
   if(rem){ var note = rem[1].trim(); return { text:'Save this note? It stays on this phone and you can delete it any time.', lines:[note], confirm:function(){ aiNoteAdd(note); return 'Saved. See and delete notes under RoyalStay AI, My saved notes.'; } }; }
   if(/^(what do you remember|what have you remembered|show (my )?(saved )?notes|my saved notes|forget (everything|all))$/.test(q)) return { text:'Opening your saved notes. You can edit or delete any of them there.', go:'ainotes', open:true };
@@ -27391,7 +27401,7 @@ function openEarningsSheet(){
 /* ==================================== HOSPITALITY ==================================== */
 function vRooms(){ return vList('hosRooms').filter(function(r){ return r.active !== false; }); }
 function vStaysOn(date){ return vList('hosBookings').filter(function(b){ return b.status !== 'cancelled' && b.checkIn <= date && b.checkOut > date; }); }
-function vRoomFree(roomId, a, b, exceptId){ return !vList('hosBookings').some(function(x){ return x.id !== exceptId && x.roomId === roomId && x.status !== 'cancelled' && x.status !== 'out' && x.checkIn < b && x.checkOut > a; }); }
+function vRoomFree(roomId, a, b, exceptId){ return !vList('hosBookings').some(function(x){ return x.id !== exceptId && x.roomId === roomId && x.status !== 'cancelled' && x.status !== 'out' && x.checkIn < b && x.checkOut > a; }) && !calHits(roomId, a, b, exceptId); }
 /* one card per department with its own live numbers; a tap opens that department */
 function vDeptCards(t){
   var tasks = vList('hosTasks').filter(function(x){ return x.status !== 'cancelled'; }), done = tasks.filter(function(x){ return x.status === 'done'; }).length, open = tasks.length - done,
@@ -28379,11 +28389,12 @@ function openOnlineBookingSheet(){
   var ov = openSheet(rsHead('Online booking') + rsNote('Share your booking page. A guest fills it in and sends the request to your WhatsApp. Copy that message, paste it below and choose a free room. Nothing is booked until you do.') +
     (mgr ? vField('WhatsApp number that receives requests', '<input id="obWa" inputmode="tel" placeholder="081 234 5678" value="' + esc(State.settings.bookWa || '') + '">') + rsBar(rsBtn('obSaveWa', 'Save number')) : '') +
     (link ? vField('Your booking page', '<input id="obLink" readonly value="' + esc(link) + '">') + rsBar(rsBtn('obCopy', 'Copy link', 'btn-primary') + rsBtn('obOpen', 'See the page')) : rsNote('Save the WhatsApp number to get your booking page link.')) +
-    '<div class="section-title">' + tr('Add a booking request') + '</div>' + vField('Paste the WhatsApp message here', '<textarea id="obMsg" rows="4"></textarea>') + '<div id="obErr"></div>' + rsBar(rsBtn('obRead', 'Read request', 'btn-primary')));
+    (mgr ? rsBar(rsBtn('obCal', 'Booking site calendars')) : '') + '<div class="section-title">' + tr('Add a booking request') + '</div>' + vField('Paste the WhatsApp message here', '<textarea id="obMsg" rows="4"></textarea>') + '<div id="obErr"></div>' + rsBar(rsBtn('obRead', 'Read request', 'btn-primary')));
   rsOn(ov, 'obSaveWa', function(){
     var v = ov.querySelector('#obWa').value.trim(); if(v.replace(/\D/g, '').length < 9) return rsErr(ov, 'obErr', 'Enter a full WhatsApp number.');
     rsSetting({ bookWa:v }); closeModal(); setTimeout(openOnlineBookingSheet, 80);
   });
+  rsOn(ov, 'obCal', rsGo(openCalSync));
   rsOn(ov, 'obCopy', function(){ copyText(link, tr('Link copied')); });
   rsOn(ov, 'obOpen', function(){ window.open(link, '_blank', 'noopener'); });
   rsOn(ov, 'obRead', function(){
@@ -28572,8 +28583,8 @@ var _lgFrom = '', _lgTab = 'now', _lgFind = '';
 function lgBoard(from, days){
   var rooms = vRooms(), t = todayKey(), keys = []; for(var i = 0; i < days; i++) keys.push(vAddDays(from, i));
   if(!rooms.length) return '';
-  var live = vList('hosBookings').filter(function(b){ return b.status !== 'cancelled' && b.checkIn < vAddDays(from, days) && b.checkOut > from; }), clash = 0;
-  var cell = 'border:1px solid rgba(255,255,255,.10);height:34px;padding:1px;', col = function(b){ return b.status === 'in' ? ['#2B57D4', '#fff'] : b.status === 'out' ? ['#4B5675', '#fff'] : b.hold ? ['repeating-linear-gradient(45deg,#F2C25A,#F2C25A 6px,#D9A53C 6px,#D9A53C 12px)', '#1b1300'] : ['#F2C25A', '#1b1300']; };
+  var live = vList('hosBookings').filter(function(b){ return b.status !== 'cancelled' && b.checkIn < vAddDays(from, days) && b.checkOut > from; }).concat(calRows().filter(function(b){ return b.checkIn < vAddDays(from, days) && b.checkOut > from; })), clash = 0;
+  var cell = 'border:1px solid rgba(255,255,255,.10);height:34px;padding:1px;', col = function(b){ return b.status === 'site' ? ['#8E5BD0', '#fff'] : b.status === 'in' ? ['#2B57D4', '#fff'] : b.status === 'out' ? ['#4B5675', '#fff'] : b.hold ? ['repeating-linear-gradient(45deg,#F2C25A,#F2C25A 6px,#D9A53C 6px,#D9A53C 12px)', '#1b1300'] : ['#F2C25A', '#1b1300']; };
   var rows = rooms.map(function(r){
     var out = '', mine = live.filter(function(b){ return b.roomId === r.id; }).sort(function(a, b){ return String(a.checkIn).localeCompare(String(b.checkIn)); });
     for(var i = 0; i < days;){
@@ -28581,7 +28592,7 @@ function lgBoard(from, days){
       if(here.filter(function(x){ return x.status !== 'out'; }).length > 1) clash++;
       if(!b){ var we = [0, 6].indexOf(new Date(d + 'T12:00:00').getDay()) >= 0; out += '<td style="' + cell + 'background:' + (r.status === 'maintenance' && d === t ? 'rgba(220,70,70,.45)' : we ? 'rgba(255,255,255,.07)' : 'transparent') + ';">' + (d >= t ? '<button type="button" data-free="' + r.id + '|' + d + '" aria-label="' + esc(tr('Book') + ' ' + r.name + ' ' + vDayLabel(d)) + '" style="width:100%;height:30px;min-height:0;background:none;border:0;padding:0;cursor:pointer;"></button>' : '') + '</td>'; i++; continue; }
       var n = 1; while(i + n < days && keys[i + n] < b.checkOut && !mine.some(function(x){ return x !== b && x.status !== 'out' && b.status === 'out' && x.checkIn <= keys[i + n] && x.checkOut > keys[i + n]; })) n++;
-      var c = col(b); out += '<td colspan="' + n + '" style="' + cell + '"><button type="button" data-st="' + b.id + '" title="' + esc(b.guestName) + '" style="display:block;width:100%;max-width:' + (n * 44) + 'px;height:30px;min-height:0;border:0;border-radius:7px;padding:0 6px;background:' + c[0] + ';color:' + c[1] + ';font-size:11.5px;font-weight:700;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;">' + esc(b.guestName) + '</button></td>'; i += n;
+      var c = col(b); out += '<td colspan="' + n + '" style="' + cell + '"><button type="button" ' + (b.status === 'site' ? 'data-calgo' : 'data-st') + '="' + esc(b.id) + '" title="' + esc(b.guestName) + '" style="display:block;width:100%;max-width:' + (n * 44) + 'px;height:30px;min-height:0;border:0;border-radius:7px;padding:0 6px;background:' + c[0] + ';color:' + c[1] + ';font-size:11.5px;font-weight:700;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;">' + esc(b.guestName) + '</button></td>'; i += n;
     }
     return '<tr><th scope="row" style="' + cell + 'position:sticky;left:0;z-index:1;background:#0d1638;color:#EAEFFB;text-align:left;padding:2px 8px;white-space:nowrap;font-size:12px;max-width:120px;overflow:hidden;text-overflow:ellipsis;">' + esc(r.name) + '</th>' + out + '</tr>';
   }).join('');
@@ -28590,7 +28601,7 @@ function lgBoard(from, days){
     '<div style="display:flex;gap:6px;align-items:center;margin:6px 0;"><button class="btn btn-ghost" type="button" data-mv="-7" aria-label="' + esc(tr('One week back')) + '" style="padding:6px 12px;">&lsaquo;</button><input id="lbFrom" type="date" value="' + from + '" aria-label="' + esc(tr('First day')) + '" style="flex:1;min-width:0;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#F6F9FF;font-size:14px;"><button class="btn btn-ghost" type="button" data-mv="0" style="padding:6px 12px;">' + tr('Today') + '</button><button class="btn btn-ghost" type="button" data-mv="7" aria-label="' + esc(tr('One week on')) + '" style="padding:6px 12px;">&rsaquo;</button></div>' +
     '<div class="lg-board" style="overflow-x:auto;border-radius:12px;"><table style="border-collapse:collapse;font-size:11px;color:#EAEFFB;table-layout:fixed;width:' + (120 + days * 44) + 'px;"><colgroup><col style="width:120px;">' + keys.map(function(){ return '<col style="width:44px;">'; }).join('') + '</colgroup><tr><th style="' + cell + 'position:sticky;left:0;z-index:1;background:#0d1638;color:#EAEFFB;">' + tr('Room') + '</th>' + keys.map(function(d){ var x = new Date(d + 'T12:00:00'); return '<th style="' + cell + (d === t ? 'background:#1f6bff;color:#fff;' : '') + '">' + x.toLocaleDateString(uiLocale(), { weekday:'short' }).slice(0, 2) + '<br><b>' + x.getDate() + '</b></th>'; }).join('') + '</tr>' + rows +
     '<tr><th style="' + cell + 'position:sticky;left:0;z-index:1;background:#0d1638;color:#EAEFFB;">' + tr('Free rooms') + '</th>' + free.map(function(n){ return '<td style="' + cell + 'text-align:center;font-weight:700;">' + Math.max(0, n) + '</td>'; }).join('') + '</tr></table></div>' +
-    '<div class="sub" style="margin:6px 0 10px;font-size:12.5px;line-height:1.5;"><span style="color:#5b84ff;">&#9632;</span> ' + tr('In house') + ' &nbsp;<span style="color:#F2C25A;">&#9632;</span> ' + tr('Reserved') + ' (' + tr('striped is on hold') + ') &nbsp;<span style="color:#7e8bb3;">&#9632;</span> ' + tr('Checked out') + '<br>' + tr('Tap an open day to book it, or a name to open the booking.') + '</div>';
+    '<div class="sub" style="margin:6px 0 10px;font-size:12.5px;line-height:1.5;"><span style="color:#5b84ff;">&#9632;</span> ' + tr('In house') + ' &nbsp;<span style="color:#F2C25A;">&#9632;</span> ' + tr('Reserved') + ' (' + tr('striped is on hold') + ') &nbsp;<span style="color:#7e8bb3;">&#9632;</span> ' + tr('Checked out') + (live.some(function(b){ return b.status === 'site'; }) ? ' &nbsp;<span style="color:#a97be6;">&#9632;</span> ' + tr('Taken on a booking site') : '') + '<br>' + tr('Tap an open day to book it, or a name to open the booking.') + '</div>';
 }
 function lgBkRow(b){
   var f = stayFolio(b), late = lgIsHold(b) && b.holdUntil && b.holdUntil < todayKey();
@@ -28608,8 +28619,8 @@ function openBookingsSheet(from){
     '<div class="field"><input id="bkFind" type="search" value="' + esc(_lgFind) + '" placeholder="' + esc(tr('Search name, phone or booking number')) + '" aria-label="' + esc(tr('Search bookings')) + '"></div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;">' + tabs.map(function(x){ return '<button type="button" class="btn ' + (_lgTab === x[0] && !q ? 'btn-primary' : 'btn-ghost') + '" data-bt="' + x[0] + '" style="padding:7px 12px;flex:0 0 auto;">' + tr(x[1]) + '</button>'; }).join('') + '</div>' +
     (list.length ? '<div class="rowlist">' + list.slice(0, 80).map(lgBkRow).join('') + '</div>' : '<div class="empty"><div class="t">' + tr(q ? 'No booking matches that' : 'No bookings here') + '</div></div>') +
-    '<div class="actions"><button class="btn btn-ghost btn-block" id="bkClose" type="button">' + tr('Close') + '</button></div>');
-  ov.querySelector('#bkClose').addEventListener('click', closeModal);
+    (isManagerOrOwner() ? rsBar(rsBtn('bkCal', 'Booking site calendars')) : '') + '<div class="actions"><button class="btn btn-ghost btn-block" id="bkClose" type="button">' + tr('Close') + '</button></div>');
+  ov.querySelector('#bkClose').addEventListener('click', closeModal); rsOn(ov, 'bkCal', rsGo(openCalSync));
   ov.querySelector('#bkNew').addEventListener('click', function(){ closeModal(); openStayForm(null); });
   ov.querySelector('#bkFree').addEventListener('click', function(){ closeModal(); openFindRoom(); });
   var fd = ov.querySelector('#lbFrom'); if(fd) fd.addEventListener('change', function(){ if(fd.value) openBookingsSheet(fd.value); });
@@ -28638,7 +28649,7 @@ function openFindRoom(p){
 function openStayForm(b, pre){
   var rooms = vRooms(), t = todayKey(), cfg = lgCfg(), v = Object.assign({ checkIn:t, checkOut:vAddDays(t, 1), adults:2, children:0, planId:'', source:'Walk in' }, pre || {}, b || {});
   if(!rooms.length){ toast(tr('Add your rooms first.')); openRoomsSheet(); return; }
-  if(!b && !v.roomId){ var open1 = rooms.find(function(r){ return r.status !== 'maintenance' && !vList('hosBookings').some(function(x){ return x.roomId === r.id && lgLive(x) && x.checkIn < v.checkOut && x.checkOut > v.checkIn; }); }); if(open1) v.roomId = open1.id; }   // start with a room that is free
+  if(!b && !v.roomId){ var open1 = rooms.find(function(r){ return r.status !== 'maintenance' && vRoomFree(r.id, v.checkIn, v.checkOut); }); if(open1) v.roomId = open1.id; }   // start with a room that is free
   if(b && !rooms.some(function(r){ return r.id === b.roomId; })){ var hid = vList('hosRooms').find(function(r){ return r.id === b.roomId; }); if(hid) rooms = rooms.concat([hid]); }
   var unit = function(r){ return r.name + ' (' + fmtMoney(r.rate || 0) + (r.rateBasis === 'person' ? ' ' + tr('per person') : '') + ')'; };
   var ov = openSheet('<div class="sheet-head"><h2>' + tr(b ? 'Edit booking' : 'New room booking') + '</h2></div>' + vField('Guest name', '<input id="sfGuest" list="sfGuests" value="' + esc(v.guestName || '') + '"><datalist id="sfGuests">' + vClientsList().map(function(c){ return '<option value="' + esc(c.name) + '">'; }).join('') + '</datalist>') +
@@ -28663,7 +28674,7 @@ function openStayForm(b, pre){
     var plan = $('sfPlan') ? $('sfPlan').value : '', n = vNights(a, c), total, txt;
     if(manual){ var m = lgNum(rateEl.value); nightly = []; for(var i = 0; i < n; i++) nightly.push(mRound2(m)); total = mRound2(mRound2(m) * n); txt = tr('Your own price'); }
     else { var q = lgQuote(r, a, c, plan, p.ad, p.ch); nightly = q.nightly; total = q.total; rateEl.value = nightly.length ? mRound2(total / nightly.length) : ''; txt = lgRoomLines({ checkIn:a, checkOut:c, nightly:nightly }).map(function(x){ return x.n + ' x ' + fmtMoney(x.amt); }).join(' + '); }
-    var free = vRoomFree(r.id, a, c, b && b.id), cap = Number(r.capacity) || 2;
+    var free = vRoomFree(r.id, a, c, b ? b.id : v.calId), cap = Number(r.capacity) || 2;
     box.innerHTML = '<b>' + fmtMoney(total) + '</b> ' + tr('for') + ' ' + nightsTxt(n) + ' (' + txt + ')' + (manual ? ' <button type="button" class="btn btn-ghost" id="sfAuto" style="padding:3px 10px;min-height:0;">' + tr('Use the normal price') + '</button>' : '') + (free ? '' : '<br><b style="color:#ff9d8a;">' + tr('That room is already booked for those dates. Choose another room or other dates.') + '</b>') + (p.ad + p.ch > cap ? '<br>' + tr('This room sleeps') + ' ' + cap + '.' : '') + (r.status === 'maintenance' ? '<br>' + tr('This room is out of order now.') : '');
     var au = $('sfAuto'); if(au) au.addEventListener('click', function(){ manual = false; quote(); }); extra(a, c, plan);
   }
@@ -28682,7 +28693,7 @@ function openStayForm(b, pre){
     function fail(m){ $('sfErr').innerHTML = '<div class="banner">' + esc(tr(m)) + '</div>'; }
     quote(); var g = $('sfGuest').value.trim(), a = $('sfIn').value, c = $('sfOut').value, r = room(), p = pax(), rate = parseFloat(rateEl.value), dep = $('sfDep') ? mRound2(lgNum($('sfDep').value)) : 0, hold = $('sfHold').checked, plan = $('sfPlan') ? $('sfPlan').value : '';
     if(!g) return fail('Enter the guest name.'); if(!a || !c || c <= a) return fail('Check out must be after check in.'); if(!isFinite(rate) || rate < 0) return fail('Enter the rate per night.'); if(dep < 0) return fail('Enter the amount.');
-    if(!vRoomFree(r.id, a, c, b && b.id)) return fail('That room is already booked for those dates. Choose another room or other dates.');
+    if(!vRoomFree(r.id, a, c, b ? b.id : v.calId)) return fail('That room is already booked for those dates. Choose another room or other dates.');
     if(hold && !$('sfHoldD').value) return fail('Choose until when to hold the room.');
     if(!uiOnce('staysave', 900)) return;
     var phone = $('sfPhone').value.trim(), mail = $('sfMail').value.trim(), diet = $('sfDiet').value.trim(), cust = b && b.customerId && String(b.guestName).toLowerCase() === g.toLowerCase() ? lgCust(b) : vClientsList().find(function(x){ return String(x.name).toLowerCase() === g.toLowerCase(); });
@@ -28696,7 +28707,7 @@ function openStayForm(b, pre){
       if(i && !vRoomFree(rid, a, c)) return;
       var old = b ? Object.assign({}, lgBk(b.id) || b) : {}, doc = Object.assign({}, old, { guestName:g, customerId:cust.id, phone:phone, email:mail, adults:p.ad, children:p.ch, roomId:rm.id, roomName:rm.name, checkIn:a, checkOut:c, rate:avg, nightly:nn, rateManual:manual, normalTotal:manual ? mRound2(vSum(lgQuote(rm, a, c, plan, p.ad, p.ch).nightly, function(v){ return v; })) : 0, rateBy:!manual ? '' : old.rateManual && JSON.stringify(old.nightly) === JSON.stringify(nn) ? old.rateBy || '' : (State.session ? State.session.name : ''), rateAt:!manual ? '' : old.rateManual && JSON.stringify(old.nightly) === JSON.stringify(nn) ? old.rateAt || '' : now, planId:plan, planName:plan && lgPlan(plan) ? lgPlan(plan).name : '', meals:$('sfMeal').value, source:$('sfSrc').value, agent:$('sfAgent').value.trim(), agentRef:$('sfAgRef').value.trim(), diet:diet, eta:$('sfEta').value, notes:$('sfNotes').value.trim(), hold:hold, holdUntil:hold ? $('sfHoldD').value : '', groupId:grp, groupName:grp ? old.groupName || g : '', status:b ? old.status || b.status : 'reserved', deposit:Number(old.deposit) || 0, createdAt:b ? old.createdAt || b.createdAt : now, takenBy:old.takenBy || (State.session ? State.session.name : '') });
       delete doc.id; var id = b ? b.id : uid('bk'); doc.ref = lgRef({ id:id, ref:old.ref });
-      if(b){ var ch = {}; Object.keys(doc).forEach(function(k){ if(JSON.stringify(doc[k]) !== JSON.stringify(old[k])) ch[k] = doc[k]; }); vPatch('hosBookings', id, ch); } else { doc.payV = 1; vSave('hosBookings', id, doc); }
+      if(b){ var ch = {}; Object.keys(doc).forEach(function(k){ if(JSON.stringify(doc[k]) !== JSON.stringify(old[k])) ch[k] = doc[k]; }); vPatch('hosBookings', id, ch); } else { doc.payV = 1; if(v.ext && !i) doc.ext = v.ext; vSave('hosBookings', id, doc); }
       if(b && old.roomId !== rm.id && old.status === 'in') vPatch('hosRooms', old.roomId, { status:'dirty' });
       if(!first) first = id; logAudit(b ? 'update' : 'create', 'booking', id, (b ? 'Changed the booking of ' : 'Room booking for ') + g + ', ' + rm.name + ', ' + a + ' to ' + c + ', ' + fmtMoney(vSum(nn, function(x){ return x; })) + (manual ? ' (own price)' : ''));
     });
@@ -29030,6 +29041,7 @@ function lgAlerts(){
   add(all.filter(function(b){ return b.status === 'cancelled' && lgHeld(b) > 0.004; }), 'cancelled bookings still have money to settle');
   var sp = vList('appointments').filter(function(x){ return (x.status === 'cancelled' || x.status === 'noshow') && lgHeld(lgSpa(x)) > 0.004; });
   if(sp.length) a.push('<button class="row" type="button" data-vq="appt" data-id="' + sp[0].id + '" style="width:100%;text-align:left;border-color:#F2C25A;"><div class="main"><div class="title">' + sp.length + ' ' + tr('spa bookings still have money to settle') + '</div><div class="sub">' + esc(sp.slice(0, 3).map(function(x){ return x.clientName; }).join(', ')) + '</div></div><div class="trail">' + tr('Open') + '</div></button>');
+  var ca = calAlerts(); if(ca) a.unshift(ca);
   return a.length ? '<div class="section-title">' + tr('Needs your attention') + '</div><div class="rowlist">' + a.join('') + '</div>' : '';
 }
 (function(){ try{
@@ -29043,6 +29055,136 @@ function lgAlerts(){
 }catch(e){ console.error(e); } })();
 /*LODGE:END*/
 
+/*CALSYNC:START (generated by tools/embed_block.py from tools/calsync.js, edit that file instead)*/
+/* ============================== room calendars shared with Airbnb, Booking.com and other sites ==============================
+   Each room can be tied to a booking site with two links: theirs (read by our server) and ours (read by theirs). The server (supabase/functions/calendar) joins them, also while
+   this app is closed. Only dates and links are sent, never a guest's name. What a site has booked is not a booking of ours yet: it keeps the room taken and is shown on the
+   calendar until somebody adds the guest. The links are kept on the room (cu_airbnb and so on), so every device of the lodge has them. */
+var CAL_URL = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/calendar';
+var CAL_SITES = [['airbnb', 'Airbnb'], ['booking', 'Booking.com'], ['vrbo', 'Vrbo'], ['lekke', 'LekkeSlaap'], ['other', 'Another site']];
+var CAL_HOW = { airbnb:'On Airbnb: open Calendar, choose this listing, then Availability, then Connect calendars. Copy the Airbnb link there, and paste your RoyalStay link in the same place.',
+  booking:'On Booking.com: open Rates and availability, then Sync calendars. It is only offered to places with 20 room types or fewer, and one room of each type.', other:'Look in the calendar settings of the site for iCal, import calendar or export calendar.' };
+var CAL_ERR = { bad_link:'That is not a full link. Copy the whole link, starting with https.', own_link:'That is your RoyalStay link. Paste the link that the booking site gives you here.', other_site:'That link is from another booking site. Choose the right site first.', unknown_site:'That link is not from a booking site we know. Check that you copied the calendar link.',
+  not_calendar_link:'That is the page of the listing. Copy the calendar link instead: it has the word ical in it.', not_calendar:'The site did not give a calendar on that link. Make a new link on the site and paste it here.', gone:'That link no longer works. Make a new link on the site and paste it here.', blocked:'That link leads to another website, so it was not opened.', too_big:'That calendar is too big to read.', no_answer:'The site did not answer. We keep trying, and the last known dates stay taken.' };
+var _cal = null, _calSent = '', _calBusy = false, _calErr = '';
+function calName(s){ var x = CAL_SITES.find(function(c){ return c[0] === s; }); return x ? (s === 'other' ? tr(x[1]) : x[1]) : s; }
+function calCode(source){ var x = CAL_SITES.find(function(c){ return c[1] === source && c[0] !== 'other'; }); return x ? x[0] : ''; }
+function calKey(){ return (State.settings || {}).calKey || ''; }
+function calSitesOf(r){ return CAL_SITES.map(function(c){ return c[0]; }).filter(function(s){ return typeof r['cu_' + s] === 'string'; }); }   // '' means only our link goes out so far, null means taken away
+function calRooms(){ return calKey() ? vList('hosRooms').filter(function(r){ return calSitesOf(r).length; }) : []; }
+function calStore(){ return 'calsync:' + calKey().slice(0, 10); }
+function calData(){ if(!_cal || _cal.k !== calKey()){ _cal = { k:calKey(), rooms:{}, now:'' }; try{ var o = JSON.parse(localStorage.getItem(calStore()) || 'null'); if(o && o.rooms) _cal = Object.assign(o, { k:calKey() }); }catch(e){} } return _cal; }
+/* everything one site has for one room, with the booking of ours it belongs to */
+function calEvents(r){
+  if(!calKey()) return []; var t = todayKey(), d = calData().rooms[r.id] || {}, out = [], ign = (State.settings || {}).calIgn || {}, mine = vList('hosBookings');
+  calSitesOf(r).forEach(function(s){ ((d[s] || {}).ev || []).forEach(function(e){
+    if(!(e[2] > t)) return; var key = 'cal:' + r.id + ':' + s + ':' + e[0] + ':' + e[1];
+    var own = mine.find(function(b){ return b.ext && b.ext.s === s && b.ext.r === r.id && b.ext.u === e[0] && b.status !== 'cancelled'; }) || mine.find(function(b){ return b.roomId === r.id && b.checkIn === e[1] && b.checkOut === e[2] && b.status !== 'cancelled' && (b.ext ? b.ext.s === s && b.ext.r === r.id : b.source === calName(s)); });
+    out.push({ id:key, room:r, site:s, u:e[0], a:e[1], c:e[2], kind:e[3], echo:!!e[4], own:own || null, ign:!!ign[key] });
+  }); });
+  return out;
+}
+function calTaken(r){ return calEvents(r).filter(function(e){ return !e.echo && !e.own; }); }
+function calHits(roomId, a, c, except){ if(!calKey()) return false; var r = vList('hosRooms').find(function(x){ return x.id === roomId; }); return !!r && calTaken(r).some(function(e){ return e.id !== except && e.a < c && e.c > a; }); }
+/* the same nights in the shape of bookings, for the calendar board */
+function calRows(){ var o = []; if(calKey()) vRooms().forEach(function(r){ calTaken(r).forEach(function(e){ o.push({ id:e.id, guestName:calName(e.site), roomId:r.id, checkIn:e.a, checkOut:e.c, status:'site' }); }); }); return o; }
+function calPayload(){
+  var t = todayKey();
+  return calRooms().map(function(r){
+    var ev = calEvents(r), busy = vList('hosBookings').filter(function(b){ return b.roomId === r.id && lgLive(b) && b.checkOut > t && b.checkIn < b.checkOut; }).map(function(b){ var e = ev.find(function(x){ return x.own && x.own.id === b.id; }), s = e ? e.site : b.ext && b.ext.r === r.id ? b.ext.s : ''; return s ? [b.checkIn, b.checkOut, s] : [b.checkIn, b.checkOut]; }).sort();
+    return { id:r.id, busy:busy.slice(0, 500), sites:calSitesOf(r).map(function(s){ return { site:s, url:r['cu_' + s] || '' }; }) };
+  });
+}
+async function calSync(o){
+  o = o || {}; for(var w = 0; _calBusy && w < 60; w++) await new Promise(function(f){ setTimeout(f, 250); }); if(_calBusy || !calKey() || navigator.onLine === false) return false; var rooms = calPayload(); if(!rooms.length && !o.gone) return false;
+  _calBusy = true; var sig = JSON.stringify(rooms), k = calKey();
+  try{
+    var r = await fetch(CAL_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ a:'sync', key:k, rooms:rooms, gone:o.gone, force:!!o.force }) }), j = await r.json(); if(!r.ok) throw new Error(j.error || 'failed');
+    var before = JSON.stringify(calData().rooms); _cal = { k:k, rooms:j.rooms, now:j.now }; _calSent = sig; _calErr = ''; try{ localStorage.setItem(calStore(), JSON.stringify({ rooms:j.rooms, now:j.now })); }catch(e){}
+    if(before !== JSON.stringify(j.rooms)) calFresh(); return true;
+  }catch(e){ _calErr = String(e && e.message || 'failed'); return false; }finally{ _calBusy = false; }
+}
+function calFresh(){ try{ if(!document.querySelector('.overlay') && State.tab === 'home') render(); }catch(e){} }
+/* a device that has not caught up with the others yet must not send its old list of bookings */
+function calReady(){ if(!State.session || !State.ready || !State.ready.settings) return false; try{ var s = Sync.status().state; return s === 'off' || s === 'cloud' || (s === 'ok' && Sync.lastOk() > 0); }catch(e){ return true; } }
+function calTick(){ if(document.hidden || !calReady() || !calRooms().length) return; var age = Date.now() - (Date.parse(calData().now) || 0); if(age > 10 * 60e3 || JSON.stringify(calPayload()) !== _calSent && Date.now() - _calTry > 12000){ _calTry = Date.now(); calSync(); } }
+var _calTry = 0; setTimeout(function(){ calTick(); setInterval(calTick, 15000); }, 12000);
+
+/* ---- what reception must see ---- */
+function calAlerts(){
+  if(!calKey()) return ''; var out = [], t = todayKey(), all = [], lost = [], bad = [], row = function(id, title, sub){ return '<button class="row" type="button" data-calgo="' + esc(id) + '" style="width:100%;text-align:left;border-color:#F2C25A;"><div class="main"><div class="title">' + title + '</div><div class="sub">' + esc(sub) + '</div></div><div class="trail">' + tr('Open') + '</div></button>'; };
+  calRooms().forEach(function(r){
+    var ev = calEvents(r), d = calData().rooms[r.id] || {}; all = all.concat(ev);
+    vList('hosBookings').forEach(function(b){ if(!b.ext || b.ext.r !== r.id || b.status !== 'reserved' || b.checkIn <= t) return; var f = d[b.ext.s]; if(!f || !f.at || f.err) return; var e = ev.find(function(x){ return x.own && x.own.id === b.id; }); if(e ? (e.a !== b.ext.a || e.c !== b.ext.c) && (e.a !== b.checkIn || e.c !== b.checkOut) : !ev.some(function(x){ return x.site === b.ext.s && x.a <= b.checkIn && x.c >= b.checkOut; })) lost.push(b); });
+    calSitesOf(r).forEach(function(s){ var f = d[s]; if(f && f.err && r['cu_' + s] && !(Date.now() - (Date.parse(f.at) || 0) < 6 * 3600e3)) bad.push(r); });
+  });
+  var clash = all.filter(function(e){ return !e.echo && !e.own && vList('hosBookings').some(function(b){ return b.roomId === e.room.id && lgLive(b) && b.checkIn < e.c && b.checkOut > e.a; }); }), fresh = all.filter(function(e){ return !e.echo && !e.own && !e.ign && e.kind !== 'block' && clash.indexOf(e) < 0; }), names = function(l){ return l.slice(0, 3).map(function(e){ return calName(e.site) + ', ' + e.room.name + ', ' + vDayLabel(e.a); }).join('; '); };
+  if(clash.length) out.push(row(clash[0].id, '<span style="color:#ff9d8a;">' + clash.length + ' ' + tr('double bookings with a booking site. Move a guest or call them') + '</span>', names(clash)));
+  if(fresh.length) out.push(row(fresh[0].id, fresh.length + ' ' + tr('stays from booking sites still need the guest'), names(fresh)));
+  if(lost.length) out.push(row('bk:' + lost[0].id, lost.length + ' ' + tr('stays were changed or cancelled on the booking site'), lost.slice(0, 3).map(function(b){ return b.guestName; }).join(', ')));
+  if(bad.length) out.push(row('room:' + bad[0].id, tr('A booking site calendar cannot be read'), bad.slice(0, 3).map(function(r){ return r.name; }).join(', ')));
+  return out.join('');
+}
+function calOpen(id){
+  if(id.indexOf('bk:') === 0){ var b = lgBk(id.slice(3)); if(b) openStayView(b); return; } if(id.indexOf('room:') === 0) return isManagerOrOwner() ? openCalRoom(id.slice(5)) : openBookingsSheet();
+  var e = null; vList('hosRooms').forEach(function(r){ calEvents(r).forEach(function(x){ if(x.id === id) e = x; }); }); if(e) openCalStay(e); else openBookingsSheet();
+}
+document.addEventListener('click', function(ev){ var el = ev.target && ev.target.closest ? ev.target.closest('[data-calgo]') : null; if(!el) return; ev.preventDefault(); if(!vJobMay('v-bookings')) return; closeModal(); setTimeout(function(){ calOpen(el.getAttribute('data-calgo')); }, 80); });
+function openCalStay(e){
+  var free = vRooms().filter(function(r){ return r.id !== e.room.id && r.status !== 'maintenance' && vRoomFree(r.id, e.a, e.c); }), clash = vList('hosBookings').filter(function(b){ return b.roomId === e.room.id && lgLive(b) && b.checkIn < e.c && b.checkOut > e.a; }), n = calName(e.site);
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Taken on') + ' ' + esc(n) + '</h2></div>' + rsList(rsRow(e.room.name, vDayLabel(e.a) + ' ' + tr('to') + ' ' + vDayLabel(e.c), nightsTxt(vNights(e.a, e.c)))) +
+    (clash.length ? lgWarn('<b>' + tr('This room is booked twice.') + '</b> ' + esc(clash.map(function(b){ return b.guestName + ', ' + vDayLabel(b.checkIn) + ' ' + tr('to') + ' ' + vDayLabel(b.checkOut); }).join('; ')) + '. ' + (free.length ? tr('Free on these nights:') + ' ' + esc(free.slice(0, 6).map(function(r){ return r.name; }).join(', ')) + '.' : tr('No other room is free on these nights.')) + ' ' + tr('Move one of the two to another room, or call the guest.')) + rsBar(clash.slice(0, 2).map(function(b, i){ return rsBtn('csB' + i, b.guestName); }).join('')) : '') +
+    '<div class="banner" style="display:block;">' + tr(e.kind === 'block' ? 'These nights are closed on the site. It is not a booking.' : e.kind === 'stay' ? 'This is a booking. The site does not send the name or the price here. Look them up on the site and add the guest, so you can check them in and send a bill.' : 'The site does not say if this is a booking or if the nights were only closed. Look it up on the site. If it is a guest, add them here.') + '</div>' +
+    rsBar((e.kind === 'block' ? '' : rsBtn('csAdd', 'Add the guest', 'btn-primary')) + (e.kind === 'block' || e.ign ? '' : rsBtn('csNo', 'No guest, only closed')) + rsBtn('csBack', 'Back')));
+  clash.slice(0, 2).forEach(function(b, i){ rsOn(ov, 'csB' + i, rsGo(function(){ openStayView(b); })); });
+  rsOn(ov, 'csBack', rsGo(function(){ openBookingsSheet(); })); rsOn(ov, 'csNo', function(){ var o = {}, old = (State.settings || {}).calIgn || {}, t = todayKey(); Object.keys(old).forEach(function(k){ if(old[k] > t) o[k] = old[k]; }); o[e.id] = e.c; rsSetting({ calIgn:o }); closeModal(); toast(tr('Saved. The room stays taken on those nights.')); setTimeout(openBookingsSheet, 80); });
+  rsOn(ov, 'csAdd', rsGo(function(){ var to = clash.length && free.length ? free[0].id : e.room.id; openStayForm(null, { roomId:to, checkIn:e.a, checkOut:e.c, source:e.site === 'other' ? 'Other' : CAL_SITES.find(function(c){ return c[0] === e.site; })[1], calId:e.id, ext:{ s:e.site, u:e.u, r:e.room.id, a:e.a, c:e.c } }); }));
+}
+
+/* ---- setting it up ---- */
+function calAgo(iso){ if(!iso) return ''; var d = new Date(iso); return (todayKey(d) === todayKey() ? '' : vDayLabel(todayKey(d)) + ', ') + d.toLocaleTimeString(uiLocale(), { hour:'2-digit', minute:'2-digit' }); }
+function openCalSync(){
+  if(!isManagerOrOwner()){ toast(tr('That page is for owners and managers.')); return; }
+  var ov = openSheet(rsHead('Booking site calendars') + rsNote('Tie each room to Airbnb, Booking.com and other sites. Nights booked there are closed here, and nights booked here are closed there.') +
+    '<div class="rowlist">' + vRooms().map(function(r){ var l = calSitesOf(r), d = calData().rooms[r.id] || {}, bad = l.some(function(s){ return (d[s] || {}).err; }), half = l.some(function(s){ return !r['cu_' + s]; }); return '<button class="row" type="button" data-cr="' + r.id + '" style="width:100%;text-align:left;"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub"' + (bad ? ' style="color:#ff9d8a;"' : '') + '>' + (l.length ? esc(l.map(calName).join(', ')) + (bad ? ': ' + tr('needs a look') : half ? ': ' + tr('not finished') : '') : tr('Not connected')) + '</div></div><div class="trail">' + tr(l.length ? 'Open' : 'Connect') + '</div></button>'; }).join('') + '</div>' +
+    '<div class="banner" style="display:block;">' + tr('Good to know: booking sites only look at the links from time to time, often a few hours apart. Until then the same night can still be sold twice, so check a last minute booking on both sides.') + '</div>' + rsBar((calRooms().length ? rsBtn('caNow', 'Check now', 'btn-primary') : '') + rsBtn('caClose', 'Close')));
+  if(!vRooms().length){ closeModal(); toast(tr('Add your rooms first.')); openRoomsSheet(); return; }
+  ov.querySelectorAll('[data-cr]').forEach(function(x){ x.addEventListener('click', function(){ closeModal(); openCalRoom(x.getAttribute('data-cr')); }); }); rsOn(ov, 'caClose', closeModal);
+  rsOn(ov, 'caNow', async function(){ var b = ov.querySelector('#caNow'); b.disabled = true; b.textContent = tr('Checking...'); var ok = await calSync({ force:true }); toast(tr(ok ? 'The calendars are up to date' : 'Could not reach the RoyalStay server. Check the internet and try again.')); closeModal(); openCalSync(); });
+}
+function openCalRoom(id, open){
+  var r = vList('hosRooms').find(function(x){ return x.id === id; }); if(!r || !isManagerOrOwner()) return; var l = calSitesOf(r), d = calData().rooms[id] || {}, left = CAL_SITES.filter(function(c){ return l.indexOf(c[0]) < 0; });
+  var ov = openSheet('<div class="sheet-head"><h2>' + esc(r.name) + '</h2></div>' + l.map(function(s){
+    var f = d[s] || {}, u = r['cu_' + s], n = esc(calName(s)), ev = calEvents(r).filter(function(e){ return e.site === s; }), rep = ev.filter(function(e){ return e.echo && !e.own; }).length;
+    return '<div class="card" style="padding:12px;margin:0 0 12px;border:1px solid rgba(255,255,255,.14);border-radius:14px;" data-site="' + s + '"><div class="section-title" style="margin-top:0;">' + n + '</div><div class="sub" style="line-height:1.5;margin-bottom:8px;">' + tr(CAL_HOW[s] || CAL_HOW.other) + '</div>' +
+      vField('1. Paste the calendar link from the site', '<input id="cu-' + s + '" inputmode="url" autocomplete="off" value="' + esc(u) + '" placeholder="https://">') + '<div id="ce-' + s + '">' + (f.err ? lgWarn(esc(tr(CAL_ERR[f.err] || CAL_ERR.no_answer))) : '') + '</div>' + rsBar(rsBtn('cs-' + s, u ? 'Save the link' : 'Connect', 'btn-primary')) +
+      vField('2. Give the site your RoyalStay link', '<input id="cl-' + s + '" readonly value="' + esc(f.token ? CAL_URL + '/' + f.token + '.ics' : '') + '" placeholder="' + esc(tr('Your link appears here when you are online')) + '">') + rsBar(rsBtn('cc-' + s, 'Copy link') + rsBtn('cd-' + s, 'Disconnect', 'btn-danger')) +
+      '<div class="sub" style="line-height:1.6;margin-top:6px;">' + (u && f.at ? tr('We last read their calendar at') + ' ' + esc(calAgo(f.at)) + '. ' + ev.filter(function(e){ return !e.echo || e.own; }).length + ' ' + tr('stays or closed dates') + '.<br>' : '') + (f.seen ? tr('They last read your link at') + ' ' + esc(calAgo(f.seen)) + '.' : tr('They have not read your link yet.')) + (rep ? '<br>' + rep + ' ' + tr('dates are the same as your own bookings. The site may only repeat them. If you also have a booking there for those nights, it is a double booking.') : '') + '</div></div>'; }).join('') +
+    (left.length ? vField(l.length ? 'Add another site' : 'Which site is this room on?', '<select id="caSite">' + vOpts(left.map(function(c){ return [c[0], calName(c[0])]; }), open || left[0][0]) + '</select>') + rsBar(rsBtn('caAdd', 'Add this site', l.length ? '' : 'btn-primary')) : '') + rsBar(rsBtn('caBack', 'Back')));
+  rsOn(ov, 'caBack', rsGo(openCalSync));
+  rsOn(ov, 'caAdd', async function(){ if(!uiOnce('caladd', 900)) return; var s = ov.querySelector('#caSite').value, p = {}; if(!calKey()) rsSetting({ calKey:acctHex(crypto.getRandomValues(new Uint8Array(32))) }); p['cu_' + s] = ''; vPatch('hosRooms', id, p); logAudit('update', 'room', id, r.name + ' connected to ' + calName(s)); syncNowSafe(); await calSync(); closeModal(); openCalRoom(id); });
+  l.forEach(function(s){
+    rsOn(ov, 'cc-' + s, function(){ var v = ov.querySelector('#cl-' + s).value; if(!v){ toast(tr('Your link appears here when you are online')); return; } copyText(v, tr('Link copied')); });
+    rsOn(ov, 'cd-' + s, function(){ confirmSheet(tr('Disconnect this site?'), tr('Nights booked there will no longer be closed here, and the site can sell nights you have already booked. Also remove your RoyalStay link on the site.'), tr('Disconnect'), async function(){ var p = {}; p['cu_' + s] = null; vPatch('hosRooms', id, p); logAudit('update', 'room', id, r.name + ' disconnected from ' + calName(s)); syncNowSafe(); await calSync({ gone:[[id, s]] }); closeModal(); openCalRoom(id); }, true); });
+    rsOn(ov, 'cs-' + s, async function(){
+      var v = ov.querySelector('#cu-' + s).value.trim(), box = ov.querySelector('#ce-' + s), say = function(m){ box.innerHTML = lgWarn(esc(tr(m))); }, b = ov.querySelector('#cs-' + s); if(!/^(https?|webcals?):\/\/\S+\.\S+/i.test(v)) return say(CAL_ERR.bad_link);
+      var dup = vList('hosRooms').find(function(x){ return CAL_SITES.some(function(c){ return x['cu_' + c[0]] === v && (x.id !== id || c[0] !== s); }); }); if(dup) return box.innerHTML = lgWarn(tr('That link is already used for') + ' ' + esc(dup.name) + '. ' + tr('Each room needs its own link.'));
+      if(!uiOnce('calsave', 900)) return; b.disabled = true; b.textContent = tr('Checking...'); var old = r['cu_' + s], p = {}; p['cu_' + s] = v; vPatch('hosRooms', id, p); var ok = await calSync({ force:true }), f = (calData().rooms[id] || {})[s] || {};
+      if(ok && ['bad_link', 'own_link', 'other_site', 'unknown_site', 'not_calendar_link'].indexOf(f.err) >= 0){ p['cu_' + s] = old; vPatch('hosRooms', id, p); say(CAL_ERR[f.err]); b.disabled = false; b.textContent = tr('Connect'); calSync(); return; }
+      logAudit('update', 'room', id, r.name + ' calendar link of ' + calName(s) + ' saved'); syncNowSafe(); toast(tr(ok ? (f.err ? 'Saved, but the calendar could not be read yet' : 'Connected') : 'Saved. It connects when you are online.')); closeModal(); openCalRoom(id);
+    });
+  });
+}
+/* what the assistant says about it */
+function calAnswer(q){
+  q = String(q || '').toLowerCase(); if(!/(airbnb|booking\.?com|vrbo|lekkeslaap|ical|channel manager|booking sites?|besprekingswebwerf|buchungsportal)/.test(q) || !/(connect|sync|link|calendar|double|import|export|koppel|kalender|dubbel|verbind|synchron|doppel)/.test(q)) return null;
+  var n = calRooms().length; return Object.assign({ text:n ? 'Your rooms are tied to booking sites. Open the page to see each room.' : 'Yes. You can tie each room to Airbnb, Booking.com and other sites, so a night booked on one side is closed on the other.', lines:['Open Booking site calendars, choose a room and add the site.', 'Paste the calendar link from the site, then give the site your RoyalStay link.', 'The sites only look from time to time, so check a last minute booking on both sides.'] }, isManagerOrOwner() ? { go:'calsync', label:'Booking site calendars' } : {});
+}
+(function(){ try{
+  // opened from Room bookings and Online booking, so the menu stays short
+  var base = vertDrawerAction; vertDrawerAction = function(key){ if(key !== 'v-cal') return base(key); openCalSync(); return true; };
+}catch(e){ console.error(e); } })();
+/*CALSYNC:END*/
 /*ACCTLOGIN:START (generated by tools/embed_block.py from tools/account_login.js, edit that file instead)*/
 /* RoyalStay's copy of Pesa's log in from other devices. The service keeps the two apart: every call says app:'royalstay'. */
 /* ============================== log in to the lodge from any device ==============================
