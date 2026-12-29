@@ -1,0 +1,32 @@
+// Waiting list, lost and found and messages to guests in RoyalStay.
+const fs=require('fs');const src=fs.readFileSync(__dirname+'/blodge_t.js','utf8');
+const head=src.slice(src.indexOf('const {chromium}'),src.indexOf('(async()=>'));eval(head.replace(/const (start|seed|BASE)=/g,'global.$1=').replace('const {chromium}=','var {chromium}='));
+(async()=>{const x=await start();const {ev,ck,W,p,c}=x;await seed(x);await ev(()=>{const t=window.__t,T=t.todayKey(),d=n=>t.vAddDays(T,n);
+ t.State.users.push({id:'u8',name:'Selma Haufiku',role:'cashier',jobTitle:'Housekeeper',active:true},{id:'u9',name:'Tomas Uugwanga',role:'cashier',jobTitle:'Housekeeping',active:true});
+ t.vPatch('hosBookings','b3',{phone:'0811234567',checkIn:d(2),checkOut:d(4)});t.vPatch('hosBookings','b2',{meals:'dbb'});t.render();});await W(300);
+await ev(()=>window.__t.rgCheckAll());
+// waiting list: a full house, then a cancellation
+const D=await ev(()=>[...Array(12)].map((_,i)=>window.__t.vAddDays(window.__t.todayKey(),i)));
+await ev(D=>{const t=window.__t;['kudu','oryx','eland','r4'].forEach((r,i)=>t.vSave('hosBookings','f'+i,{guestName:'Full '+i,roomId:r,roomName:r,checkIn:D[8],checkOut:D[10],rate:1,adults:2,status:'reserved',payV:1,createdAt:new Date().toISOString()}));t.wlSave({guestName:'Anna Smith',phone:'0812223333',checkIn:D[8],checkOut:D[10],adults:2,children:0,type:'',flex:0});t.wlSave({guestName:'Ben Louw',phone:'',checkIn:D[8],checkOut:D[10],adults:2,children:0,type:'',flex:0});},D);
+ck('nobody can have a room while all are full',await ev(()=>window.__t.wlPlan().every(y=>!y.hit)));await ev(()=>window.__t.vPatch('hosBookings','f0',{status:'cancelled'}));
+r=await ev(()=>window.__t.wlPlan().map(y=>[y.w.guestName,y.hit&&y.hit.room.name]));ck('one free room is offered to the first in line only',r[0][0]==='Anna Smith'&&r[0][1]==='Kudu'&&!r[1][1],r);
+await p.waitForFunction(()=>window.__t.rgHot('v-wait').length===1,null,{timeout:14000}).then(()=>ck('the agent sees the free room by itself',true)).catch(()=>ck('the agent sees the free room by itself',false));
+await ev(()=>window.__t.openWaitSheet());await W(200);ck('the list shows it',/Kudu is free/.test(await x.txt()),await x.txt());if(process.env.PIC)await p.screenshot({path:process.env.PIC+'/ag_wait.png'});await p.locator('[data-vx]').first().click();await W(200);await p.click('#wvBook');await W(300);ck('the booking form is filled in',await p.inputValue('#sfGuest')==='Anna Smith'&&await p.inputValue('#sfPhone')==='0812223333');await p.click('#sfSave');await W(600);
+ck('booked, and off the list',await ev(()=>window.__t.State.hosBookings.some(b=>b.guestName==='Anna Smith'&&b.roomId==='kudu')&&!window.__t.wlOpen().some(w=>w.guestName==='Anna Smith')));await x.shut();
+ck('dates that can move',await ev(D=>{const t=window.__t;t.wlSave({guestName:'Cara',checkIn:D[9],checkOut:D[10],adults:2,children:0,type:'',flex:2});const y=t.wlPlan().find(z=>z.w.guestName==='Cara');return y.hit&&y.hit.moved!==0&&t.vRoomFree(y.hit.room.id,y.hit.a,y.hit.c);},D));
+// lost and found: the last guest of the room
+r=await ev(D=>{const t=window.__t;t.vSave('hosBookings','o1',{guestName:'Old Guest',phone:'0815556666',roomId:'r4',roomName:'Room 4',checkIn:t.vAddDays(D[0],-3),checkOut:t.vAddDays(D[0],-1),status:'out',adults:1});return t.lfSave('Black phone','r4','under the bed','','Office safe');},D);ck('the last guest of the room is found',r.guestName==='Old Guest'&&r.where==='Room 4, under the bed',r);
+await ev(()=>window.__t.handleDrawerAction('v-house'));await W(300);await p.click('#hkLost');await W(200);await p.locator('[data-vx]').first().click();await W(200);await p.click('#lvBackTo');await W(400);ck('given back',await ev(()=>window.__t.lfOpen().length===0));await x.shut();
+// messages
+r=await ev(()=>window.__t.gmDue().map(y=>[y.b.guestName,y.k]));ck('a message is due for the guest who comes in 2 days',r.some(y=>y[0]==='Petrus Nel'&&y[1]==='pre'),r);const cu=await ev(()=>window.__t.State.customers.length);
+r=await ev(()=>{const t=window.__t;return ['pre','stay','bye'].map(k=>t.gmText(t.lgBk('b3'),k)).join('\n#\n')+t.gmText(Object.assign({},t.lgBk('b3'),{nationality:'Germany'}),'pre');});ck('the message is complete and in the guest’s language',/Room 4/.test(r)&&/wir freuen uns/.test(r)&&!/undefined|NaN/.test(r)&&!/ [–—-] /.test(r),r);ck('looking makes no customer',await ev(()=>window.__t.State.customers.length)===cu);
+await ev(()=>window.__t.handleDrawerAction('v-guests'));await W(300);await p.click('#guMsg');await W(300);ck('Guests opens the messages',/Messages to guests/.test(await x.txt()));await W(200);if(process.env.PIC)await p.screenshot({path:process.env.PIC+'/ag_msg.png'});await x.shut();
+// automatic email: off by default, sends once, claims first
+r=await ev(async()=>{const t=window.__t,sent=[];const real=window.fetch;window.fetch=async(u,o)=>{if(/functions\/v1\/mail/.test(String(u))){sent.push(JSON.parse(o.body||'{}'));return new Response('{"ok":true,"attached":false}',{status:200});}return real(u,o);};
+ localStorage.setItem(t.pmKey(),JSON.stringify({token:'a'.repeat(64),email:'lodge@example.com'}));t.vPatch('hosBookings','b3',{email:'guest@example.com'});const D0=Date.prototype.getHours;Date.prototype.getHours=()=>10;t._gm.at=0;const off=await t.gmAuto(10);t.lgSet({autoMsg:true});t._gm.at=0;const a=await t.gmAuto(10);t._gm.at=0;const n=sent.length;await t.gmAuto(10);const two=sent.filter(s=>s.to==='guest@example.com').length;
+ t.vPatch('hosBookings','b3',{msg_pre:null});t.vPatch('hosBookings','b3',{msg_pre:{how:'sending',at:new Date(Date.now()-900000).toISOString(),tag:'x'}});t._gm.at=0;const cut=await t.gmAuto(10),shown=t.gmDue().some(y=>y.b.id==='b3'&&y.cut);t.vPatch('hosBookings','b3',{msg_pre:null});Date.prototype.getHours=()=>22;t._gm.at=0;const night=await t.gmAuto(10);Date.prototype.getHours=D0;window.fetch=real;localStorage.removeItem(t.pmKey());return {cut,shown,off,a,n,two,night,to:sent[0]&&sent[0].to};});
+ck('email goes by itself only when switched on, once, and not at night',r.cut===false&&r.shown&&r.off===false&&r.a===true&&r.n===1&&r.two===1&&r.night===false,r);
+// backup carries the new lists
+ck('backup carries both lists',await ev(()=>['hosWait','hosLost'].every(k=>window.__t.BACKUP_ARRAYS.includes(k))));
+ck('nothing went wrong in the background',await ev(()=>window.__t.RG.err.length)===0,await ev(()=>window.__t.RG.err));ck('no page errors',x.errs.length===0,x.errs);
+await x.b.close();console.log(x.fails?'FAILED '+x.fails:'ALL OK');process.exit(x.fails?1:0);})().catch(e=>{console.error(e);process.exit(1);});
