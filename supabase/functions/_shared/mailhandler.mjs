@@ -1,6 +1,7 @@
 // Pesa email: pure logic (no Deno, no network of its own) so it can be tested in Node. Used by supabase/functions/mail.
 // A shop confirms its own email address with a code, gets a private token for that device, and can then send its documents from the Pesa address.
 // Built so it can never be an open door for spam: a confirmed address first, one receiver per email, PDF only, no foreign web links, and limits counted in the database.
+// Two apps use it. The app sends app:'royalstay' for RoyalStay; anything else is Pesa. Only these two names can ever appear.
 // deps: { ready, db, mail, sha256, pepper, ipHash, now, code, token, support }
 export const LIMITS = { sendsPerShop:20, codesPerEmail:4, codesPerIp:6, sendsPerIp:40, dayAll:90, daySends:80, monthAll:2900, pdf:3000000, text:6000, codeMinutes:15 };
 const out = (status, body) => ({ status, body });
@@ -23,7 +24,7 @@ function pdfOk(b64){
 export const safeName = raw => { const s = String(raw || 'document.pdf').replace(/[^\w.\- ]+/g, '_').replace(/\s+/g, ' ').trim().replace(/\.pdf$/i, '').slice(0, 76) || 'document'; return s + '.pdf'; };
 
 export async function handleMail(req, deps){
-  const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.action;
+  const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.action, app = b.app === 'royalstay' ? 'RoyalStay' : 'Pesa';
   if(a === 'status') return out(200, { ready:!!deps.ready });
   if(req.method !== 'POST') return err(405, 'post_only');
   if(!deps.ready) return err(503, 'not_ready');
@@ -36,7 +37,7 @@ export async function handleMail(req, deps){
     if(t !== 'ok') return err(429, t === 'shop_limit' ? 'code_limit' : t);
     const code = deps.code();
     await db.putCode({ email, code_hash:await codeHash(email, code), exp:new Date(deps.now() + LIMITS.codeMinutes * 60000).toISOString(), tries:0 });
-    try{ await deps.mail({ name:'Pesa', to:email, subject:'Your Pesa email code: ' + code, text:'Your code is ' + code + '.\n\nType it in Pesa to confirm that this email address belongs to your shop. It works for ' + LIMITS.codeMinutes + ' minutes.\n\nIf you did not ask for this, ignore this email. Never give the code to anyone else.' }); }
+    try{ await deps.mail({ app, name:app, to:email, subject:'Your ' + app + ' email code: ' + code, text:'Your code is ' + code + '.\n\nType it in ' + app + ' to confirm that this email address belongs to your ' + (app === 'Pesa' ? 'shop' : 'lodge') + '. It works for ' + LIMITS.codeMinutes + ' minutes.\n\nIf you did not ask for this, ignore this email. Never give the code to anyone else.' }); }
     catch(e){ return err(502, 'mail_failed'); }
     return out(200, { ok:true });
   }
@@ -62,8 +63,8 @@ export async function handleMail(req, deps){
   try{
     // Mail to the shop's own address comes from Pesa to the shop (owner, 2026-12-28); mail to anyone else carries the shop's name
     const own = to === shop.email;
-    await deps.mail({ name:own ? 'Pesa' : name + ' via Pesa', to, replyTo:shop.email, subject, attachments:b.pdf ? [{ filename:safeName(b.filename), base64:b.pdf }] : [],
-      text:body.text.trim() + '\n\n--\n' + (own ? 'Sent by Pesa to ' + name + ' (' + shop.email + ').' : 'Sent by ' + name + ' (' + shop.email + ') with Pesa. Your reply goes to them.') + '\nNot expecting this email? Tell us: ' + deps.support });
+    await deps.mail({ app, name:own ? app : name + ' via ' + app, to, replyTo:shop.email, subject, attachments:b.pdf ? [{ filename:safeName(b.filename), base64:b.pdf }] : [],
+      text:body.text.trim() + '\n\n--\n' + (own ? 'Sent by ' + app + ' to ' + name + ' (' + shop.email + ').' : 'Sent by ' + name + ' (' + shop.email + ') with ' + app + '. Your reply goes to them.') + '\nNot expecting this email? Tell us: ' + deps.support });
   }catch(e){ return err(502, 'mail_failed'); }
   return out(200, { ok:true, attached:!!b.pdf, linksRemoved:body.removed });
 }

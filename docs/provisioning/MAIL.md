@@ -12,3 +12,5 @@ The option stays hidden in Pesa until both secrets below are saved.
 Safety: one receiver per email, PDF only, web links removed except to pesanamibia.com, 20 emails a day per shop, 80 a day and 2,900 a month for all shops (Resend's free plan allows 100 and 3,000). No customer address or message is stored in our tables.
 Stop a shop: in the table `pesa_mail_shops` set `blocked` to true. More emails: move to a paid Resend plan and raise `LIMITS` in `_shared/mailhandler.mjs`.
 Tests: `node tests/mail_srv_t.mjs` and `tests/specs/pesamail_t.js`.
+
+RoyalStay uses the same service (since RoyalStay 2026.11.64). It sends `app: 'royalstay'`, so guests see `The lodge via RoyalStay` from `royalstay@` on the same domain, and replies go to the lodge. Both apps share the 80 emails a day. Test: `royalstay/tests/specs/rsmail_t.js`.

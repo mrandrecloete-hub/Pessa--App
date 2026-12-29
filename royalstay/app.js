@@ -445,7 +445,7 @@ var OneWindow = (function(){
   function show(){
     if(cover) return;
     cover = document.createElement('div'); cover.id = 'pesaOneWin';
-    cover.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#063B2D;color:#fff;font:500 16px/1.5 Inter,system-ui,sans-serif;text-align:center;');
+    cover.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:#0B1A4A;color:#fff;font:500 16px/1.5 Inter,system-ui,sans-serif;text-align:center;');
     cover.innerHTML = '<div style="max-width:380px;"><div style="font:700 24px/1.3 Inter,system-ui,sans-serif;margin-bottom:10px;">' + t('Pesa is open in another window') + '</div><div style="margin-bottom:20px;">' + t('Pesa works in one window at a time, so a sale is never overwritten by an older copy.') + '</div><button type="button" id="pesaOneGo" style="border:0;border-radius:14px;padding:14px 22px;font:700 16px Inter,system-ui,sans-serif;background:#F2B53A;color:#3D2A02;cursor:pointer;">' + t('Use Pesa here') + '</button></div>';
     (document.body || document.documentElement).appendChild(cover);
     cover.querySelector('#pesaOneGo').addEventListener('click', function(){
@@ -10669,7 +10669,14 @@ function pdfNoOpenAction(u8){
   }
   return u8;
 }
-function getJsPDF(){ if(!(window.jspdf && window.jspdf.jsPDF)){ try{ window.__loadJsPdf && window.__loadJsPdf(); }catch(e){} } return (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : null; }
+function getJsPDF(){ if(!(window.jspdf && window.jspdf.jsPDF)){ try{ window.__loadJsPdf && window.__loadJsPdf(); }catch(e){} } if(window.jspdf && window.jspdf.jsPDF){ pdfSmallPictures(window.jspdf.jsPDF); return window.jspdf.jsPDF; } return null; }
+/* pictures go into a PDF packed, without losing quality: a lodge logo alone made a PDF of 1 MB and more, too big for email (owner, 2026-12-28) */
+function pdfSmallPictures(J){
+  var api = J.API; if(!api || !api.addImage || api.addImage._small) return;
+  var was = api.addImage;
+  api.addImage = function(img, fmt, x, y, w, h, alias, pack, turn){ return typeof fmt === 'string' && arguments.length >= 6 ? was.call(this, img, fmt, x, y, w, h, alias, pack || 'FAST', turn) : was.apply(this, arguments); };
+  api.addImage._small = true;
+}
 // The PDF library loads from an external CDN via a <script> tag; on a slow
 // connection or right after a cold app launch it may not have finished
 // loading yet by the time someone taps a PDF button. Poll briefly instead
@@ -10818,7 +10825,9 @@ function hexToRgb(hex){
 }
 
 var DOC_TEMPLATES = {
-  classic: { key:'classic', name:'Classic', primary:[11,74,56], accent:[201,150,42], muted:[110,120,115], dark:[27,36,32],
+  classic: { key:'classic', name:'RoyalStay blue', primary:[18,43,122], accent:[201,150,42], muted:[108,116,138], dark:[22,28,46],
+    totalLabel:'TOTAL DUE', defaultNote:'Thank you for your business. Payment is due within the terms agreed above.' },
+  green: { key:'green', name:'Green', primary:[11,74,56], accent:[201,150,42], muted:[110,120,115], dark:[27,36,32],
     totalLabel:'TOTAL DUE', defaultNote:'Thank you for your business. Payment is due within the terms agreed above.' },
   mono: { key:'mono', name:'Black & White', primary:[35,35,35], accent:[95,95,95], muted:[125,125,125], dark:[15,15,15],
     totalLabel:'TOTAL DUE', defaultNote:'Thank you for your business. Please settle this invoice by the due date shown above.' },
@@ -10851,7 +10860,7 @@ function getActiveTemplate(){
 function pdMix(a, b, k){ return [Math.round(a[0] + (b[0]-a[0])*k), Math.round(a[1] + (b[1]-a[1])*k), Math.round(a[2] + (b[2]-a[2])*k)]; }
 function pdPal(t){
   if(t.key === 'classic'){
-    return { deep:[8,46,34], mid:[11,74,56], light:[14,106,80], gold:[201,150,42], gold2:[233,199,102], mint:[242,248,245], border:[210,227,218], line:[143,179,162], text:[16,33,26], muted:[78,98,88], teal:[14,124,102] };
+    return { deep:[6,18,62], mid:[18,43,122], light:[43,87,212], gold:[201,150,42], gold2:[233,199,102], mint:[243,246,253], border:[208,218,240], line:[143,161,208], text:[16,23,45], muted:[76,86,114], teal:[31,70,200] };
   }
   var P = t.primary, G = t.accent, W = [255,255,255];
   return { deep:pdMix(P,[0,0,0],.4), mid:P, light:pdMix(P,W,.16), gold:G, gold2:pdMix(G,W,.4), mint:pdMix(P,W,.955), border:pdMix(P,W,.84), line:pdMix(P,W,.6), text:[20,26,24], muted:[84,96,90], teal:pdMix(P,W,.1) };
@@ -11324,7 +11333,7 @@ function xpBlocks(d){
 /* ---- shared helpers ---- */
 function xpXe(s){ return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function xpHex(rgb){ return rgb.map(function(v){ var h = Math.max(0, Math.min(255, Math.round(v))).toString(16); return h.length < 2 ? '0' + h : h; }).join('').toUpperCase(); }
-function xpPrimary(){ try{ return getActiveTemplate().primary || [11,74,56]; }catch(e){ return [11,74,56]; } }
+function xpPrimary(){ try{ return getActiveTemplate().primary || [18,43,122]; }catch(e){ return [18,43,122]; } }
 function xpShop(){ return (State.settings && State.settings.shopName) || ''; }
 function xpNum(s){
   s = String(s).trim();
@@ -11543,7 +11552,7 @@ function xpHtml(blocks, title){
   });
   var css = 'body{margin:0;background:#EEF0F4;color:#141926;font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}.page{max-width:820px;margin:24px auto;background:#fff;border:1px solid #D2D8E3;border-top:6px solid ' + hex + ';border-radius:4px;padding:32px 36px}' +
     '.shop{font-size:20px;font-weight:700;color:' + hex + ';margin:0 0 18px}h1{font-size:28px;letter-spacing:.08em;color:' + hex + ';margin:6px 0 14px}h2{font-size:17px;color:' + hex + ';margin:22px 0 6px}h3{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:' + hex + ';margin:20px 0 6px;border-bottom:2px solid #C9962A;display:inline-block;padding-bottom:2px}' +
-    'p{margin:3px 0}.b{font-weight:700}table{border-collapse:collapse;width:100%;margin:8px 0 12px}table.g td{padding:3px 12px 3px 0;vertical-align:top}table.t{border:1px solid #D2D8E3}table.t th{background:' + hex + ';color:#fff;text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:8px 10px}table.t td{padding:7px 10px;border-top:1px solid #D2D8E3}table.t tbody tr:nth-child(even){background:#F2F4F8}.r{text-align:right!important;font-variant-numeric:tabular-nums}.c{text-align:center}.foot{margin-top:26px;padding-top:10px;border-top:1px solid #D2D8E3;color:#6C8379;font-size:12px}' +
+    'p{margin:3px 0}.b{font-weight:700}table{border-collapse:collapse;width:100%;margin:8px 0 12px}table.g td{padding:3px 12px 3px 0;vertical-align:top}table.t{border:1px solid #D2D8E3}table.t th{background:' + hex + ';color:#fff;text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:8px 10px}table.t td{padding:7px 10px;border-top:1px solid #D2D8E3}table.t tbody tr:nth-child(even){background:#F2F4F8}.r{text-align:right!important;font-variant-numeric:tabular-nums}.c{text-align:center}.foot{margin-top:26px;padding-top:10px;border-top:1px solid #D2D8E3;color:#6C7694;font-size:12px}' +
     '@media print{body{background:#fff}.page{margin:0;border:0;border-top:6px solid ' + hex + ';max-width:none}}';
   var html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + xpXe(title) + '</title><style>' + css + '</style></head><body><div class="page">' +
     (shop ? '<p class="shop">' + xpXe(shop) + '</p>' : '') + body + '<div class="foot">' + xpXe(tr('Created with RoyalStay')) + '. Run your whole property from one app</div></div></body></html>';
@@ -11857,8 +11866,8 @@ function gmailToken(cid){
     tc.requestAccessToken({ prompt: '' });
   }); });
 }
-async function gmailDraft(cid, to, subject, body, file){
-  var tok = await gmailToken(cid), raw = await gmailMime(to, subject, body, file);
+async function gmailDraft(cid, to, subject, body, file, tokP){
+  var tok = await (tokP || gmailToken(cid)), raw = await gmailMime(to, subject, body, file);
   var rawUrl = btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   var r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', { method:'POST', headers:{ 'Authorization':'Bearer ' + tok, 'Content-Type':'application/json' }, body:JSON.stringify({ message:{ raw:rawUrl } }) });
   if(r.status === 401){ _gmTok = { v:'', exp:0 }; }
@@ -11867,6 +11876,7 @@ async function gmailDraft(cid, to, subject, body, file){
   return (j && j.message && j.message.id) || (j && j.id) || '';
 }
 function openSendSheet(ctx){
+  try{ if(gmailCid()) gmailLoadGis().catch(function(){}); }catch(e){}
   var allowC = ctx.allowCustomers !== false, allowS = ctx.allowSuppliers !== false;
   var opts = '';
   if(allowC && State.customers.length){
@@ -11892,16 +11902,17 @@ function openSendSheet(ctx){
       '<div class="field"'+(ctx.waOnly ? ' style="display:none;"' : '')+'><label>'+tr('Email')+'</label><input id="sdEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com, another@example.com"></div>' +
       '<div class="field"'+(ctx.emailOnly ? ' style="display:none;"' : '')+'><label>'+tr('Mobile number')+'</label><input id="sdPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="081 234 5678"></div>' +
     '</div>' +
+    '<div id="sdPm"></div>' +
     '<div class="section-title">'+tr('Send by')+'</div>' +
     '<div class="actions" style="margin-top:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
       (!ctx.waOnly && emailSendCfg() ? '<button class="btn btn-primary" type="button" data-channel="emailnow">'+tr('Send now by email')+'</button>' : '') +
-      (ctx.waOnly ? '' : '<button class="btn '+(emailSendCfg() ? 'btn-ghost' : 'btn-primary')+'" type="button" data-channel="email">'+(emailSendCfg() ? tr('Email with PDF') : tr('Email'))+'</button>') +
-      ((ctx.emailOnly || ctx.waOnly) ? '' : '<button class="btn btn-ghost" type="button" data-channel="gmail">'+tr('Gmail')+'</button>') +
+      (ctx.waOnly || (pmCfg() && !ctx.showEmailApp) ? '' : '<button class="btn '+(emailSendCfg() ? 'btn-ghost' : 'btn-primary')+'" type="button" data-channel="email">'+(emailSendCfg() ? tr('Email with PDF') : tr('Email'))+'</button>') +
+      ((ctx.emailOnly || ctx.waOnly || pmCfg()) ? '' : '<button class="btn btn-ghost" type="button" data-channel="gmail">'+tr('Gmail')+'</button>') +
       (!ctx.emailOnly && waReady() ? '<button class="btn btn-primary" type="button" data-channel="wanow">'+tr('Send now by WhatsApp')+'</button>' : '') +
       (ctx.emailOnly ? '' : '<button class="btn btn-ghost" type="button" data-channel="whatsapp">'+(waReady() ? tr('WhatsApp app') : tr('WhatsApp'))+'</button>') +
       ((ctx.emailOnly || ctx.waOnly) ? '' : '<button class="btn btn-ghost" type="button" data-channel="sms">'+tr('SMS')+'</button>') +
     '</div>' +
-    '<div class="banner" style="margin-top:12px;">'+(emailSendCfg() ? tr('Send now emails straight from RoyalStay. The PDF is attached only if your EmailJS plan allows attachments (turn that on under Notifications in Settings); otherwise the details are sent without it. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : tr('This opens your own email, WhatsApp or SMS app with everything filled in. Check it, then tap Send there. RoyalStay does not send messages by itself.'))+'</div>' +
+    '<div class="banner" style="margin-top:12px;">'+(pmCfg() ? tr('Send now emails the document straight from RoyalStay with the PDF attached. WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : emailSendCfg() ? tr('Send now emails straight from RoyalStay. The PDF is attached only if your EmailJS plan allows attachments (turn that on under Notifications in Settings); otherwise the details are sent without it. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : tr('This opens your own email, WhatsApp or SMS app with everything filled in. Check it, then tap Send there. RoyalStay does not send messages by itself.'))+'</div>' +
     '<div id="sdResult"></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" type="button" id="sdDone">'+tr('Done')+'</button></div>' +
   '</div>';
@@ -11955,6 +11966,7 @@ function openSendSheet(ctx){
       (url ? '<a href="'+esc(url)+'" '+(/^https?:/i.test(url)?'target="_blank" rel="noopener"':'')+' style="color:var(--primary);font-weight:600;">'+tr('If nothing opened, tap here')+'</a>' : '') +
       (text ? '<button class="btn btn-ghost" type="button" id="sdCopy" style="align-self:flex-start;padding:6px 12px;min-height:0;">'+tr('Copy message')+'</button>' : '') +
     '</div>';
+    try{ result.scrollIntoView({ block:'nearest', behavior:'smooth' }); }catch(e){}
     var cp = result.querySelector('#sdCopy');
     if(cp) cp.addEventListener('click', function(){
       try{
@@ -11999,6 +12011,7 @@ function openSendSheet(ctx){
         // fall through to the download + mailto path below
       }
     }
+    body = ctx.emailBody(name, false);   // the PDF is not in the message yet, so it must not say so
     var url = buildMailtoUrl(to, ctx.subject, body);
     openExternalUrl(url);
     if(file){
@@ -12017,14 +12030,16 @@ function openSendSheet(ctx){
   async function sendGmail(){
     var to = emailIn.value.trim();
     if(to && !to.split(/[;,]/).every(function(a){ a = a.trim(); return !a || looksLikeEmail(a); })){ toast(tr('Enter a valid email address')); emailIn.focus(); return; }
-    var name = recipientName(), file = null;
+    var name = recipientName(), file = null, cid0 = gmailCid(), tokP = null;
+    /* ask Google for permission straight away, on the tap, so the browser does not block its window */
+    if(cid0 && ctx.buildFile){ tokP = gmailToken(cid0); tokP.catch(function(){}); }
     if(ctx.buildFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
     var body = ctx.emailBody(name, !!file), cid = gmailCid(), why = '';
     // best way: a Gmail draft with the PDF already attached
     if(cid && file){
       showResult(tr('Preparing your Gmail draft…'), null, null);
       try{
-        var mid = await gmailDraft(cid, to, ctx.subject, body, file);
+        var mid = await gmailDraft(cid, to, ctx.subject, body, file, tokP);
         var durl = 'https://mail.google.com/mail/u/0/#drafts' + (mid ? '?compose=' + encodeURIComponent(mid) : '');
         openExternalUrl(durl);
         logSend('email', 'Gmail draft created with the PDF attached');
@@ -12033,6 +12048,7 @@ function openSendSheet(ctx){
         return;
       }catch(e){ why = String((e && e.message) || ''); }
     }
+    body = ctx.emailBody(name, false);   // a link cannot attach the PDF, so the message must not say that it is attached
     // otherwise: a Gmail message with the details filled in, and the PDF saved (and draggable) so it can be added
     var url = 'https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=' + encodeURIComponent(to.replace(/;/g, ',').replace(/\s+/g, '')) + '&su=' + encodeURIComponent(ctx.subject || '') + '&body=' + encodeURIComponent(body || '');
     openExternalUrl(url);
@@ -12040,7 +12056,7 @@ function openSendSheet(ctx){
     if(file) saved = await saveBlobFile(file.name, file);
     logSend('email', saved ? 'Gmail opened, PDF downloaded' : 'Gmail opened');
     toast(saved ? tr('PDF saved. Add it to the Gmail message with the paperclip, then tap Send.') : tr('Opening Gmail…'));
-    showResult((why ? tr('The automatic Gmail attachment did not work, so the message was opened instead.') + ' ' : '') + (saved ? tr('Gmail is opening with the message ready. The PDF was saved to your Downloads: add it with the paperclip or drag the file below into the message, then tap Send.') : tr('Gmail is opening with the message ready.')), url, body);
+    showResult((why ? tr('The automatic Gmail attachment did not work, so the message was opened instead.') + ' (' + tr('Reason') + ': ' + why.slice(0, 60) + ') ' : '') + (saved ? tr('Gmail is opening with the message ready. The PDF was saved to your Downloads: add it with the paperclip or drag the file below into the message, then tap Send.') : tr('Gmail is opening with the message ready.')), url, body);
     if(file){
       var chip = document.createElement('div'); chip.id = 'sdDrag'; chip.draggable = true; chip.textContent = '\uD83D\uDCCE ' + file.name;
       chip.style.cssText = 'margin-top:8px;padding:10px 12px;border-radius:12px;border:1px dashed var(--border);cursor:grab;font-weight:700;';
@@ -12059,18 +12075,32 @@ function openSendSheet(ctx){
     var list = emailIn.value.split(/[;,]/).map(function(a){ return a.trim(); }).filter(Boolean);
     if(!list.length || !list.every(looksLikeEmail)){ toast(tr('Enter a valid email address')); emailIn.focus(); return; }
     if(list.length > 5){ toast(tr('Send to 5 addresses or fewer at a time')); return; }
-    var name = recipientName(), okN = 0, why = '', wanted = false, attachedAll = true, file = null;
-    btn.disabled = true; showResult(tr('Sending…'), null, null);
-    if(ctx.buildFile && emailAttachOn()){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
-    var body = ctx.emailBody(name, !!file);
+    var name = recipientName(), okN = 0, why = '', pdfWhy = '', attachedAll = true, linksOut = 0, file = null;
+    btn.disabled = true; showResult(tr('Sending…'), null, null); toast(tr('Sending…'));
+    var needFile = !!ctx.buildFile && emailAttachOn();
+    if(needFile){ file = (readyFile !== undefined) ? readyFile : await filePromise; }
+    var attachPdf = !!file;
+    var plain = ctx.emailBody(name, false), body = attachPdf ? ctx.emailBody(name, true) : plain;
     for(var i = 0; i < list.length; i++){
-      var res = await emailSendNow(list[i], ctx.subject, body, file ? { file:file } : null);
-      if(res.ok){ okN++; if(res.wanted) wanted = true; if(file && !res.attached) attachedAll = false; } else why = res.reason;
+      var res = await emailSendNow(list[i], ctx.subject, body, attachPdf ? { file:file } : null, plain);
+      if(res.ok){ okN++; linksOut += res.links || 0; if(attachPdf && !res.attached){ attachedAll = false; pdfWhy = res.pdfWhy; } } else why = res.reason;
     }
     btn.disabled = false;
-    if(okN){ logSend('email', 'sent from RoyalStay through the email service to ' + okN + ' address(es)' + (file && attachedAll ? ' with the PDF' : '')); }
-    if(okN === list.length) showResult(tr('Sent to')+' '+list.join(', ')+'.' + (file ? (attachedAll ? ' '+tr('The PDF was attached.') : ' '+tr('Your EmailJS plan did not accept the PDF, so the details were sent without it. Use Email with PDF to attach it.')) : ''), null, null);
-    else showResult(why === 'daily_limit' ? tr('Today’s limit of 30 direct emails on this device is used up. Use Email with PDF instead.') : tr('The email could not be sent. Check your internet connection and the EmailJS settings, or use Email with PDF.'), null, body);
+    if(okN){ logSend('email', 'sent from RoyalStay through the email service to ' + okN + ' address(es)' + (attachPdf && attachedAll ? ' with the PDF' : '')); }
+    var pdfNote = !ctx.buildFile ? '' : needFile && !file ? tr('The PDF could not be made, so the details went without it.') : emailPdfNote({ attached:attachPdf && attachedAll, wanted:attachPdf, why:pdfWhy, size:file ? file.size : 0 });
+    if(linksOut) pdfNote += ' ' + tr('Web links in the message were left out for safety.');
+    toast(okN === list.length ? tr('Email sent to') + ' ' + list.join(', ') : tr('The email could not be sent'));
+    if(okN === list.length){
+      showResult(tr('Sent to')+' '+list.join(', ')+'.' + (pdfNote ? ' ' + pdfNote : ''), null, null);
+      if(ctx.buildFile && !(attachPdf && attachedAll)){   // the free way is one tap away
+        var again = document.createElement('button'); again.type = 'button'; again.id = 'sdPdfAgain'; again.className = 'btn btn-primary'; again.style.cssText = 'margin-top:8px;'; again.textContent = tr('Email with PDF');
+        again.addEventListener('click', function(){ sendEmail(); }); result.appendChild(again);
+      }
+    } else showResult(why && (pmCfg() || why === 'bad_token') ? (okN ? tr('Sent to') + ' ' + okN + ' ' + tr('of') + ' ' + list.length + '. ' : '') + tr(pmWhy(why)) : why === 'daily_limit' ? tr('Today’s limit of 30 direct emails on this device is used up. Use Email with PDF instead.') : tr('The email could not be sent. Check your internet connection and the EmailJS settings, or use Email with PDF.'), null, body);
+    if(okN < list.length && pmCfg() && !overlay.querySelector('[data-channel="email"]')){   // with RoyalStay email the own email app is only offered when a send did not go
+      var own = document.createElement('button'); own.type = 'button'; own.id = 'sdOwnApp'; own.className = 'btn btn-ghost btn-block'; own.style.cssText = 'margin-top:8px;'; own.textContent = tr('Email with PDF');
+      own.addEventListener('click', function(){ sendEmail(); }); result.appendChild(own);
+    }
   }
   async function sendWaNow(btn){
     var phone = phoneIn.value.trim();
@@ -12120,6 +12150,20 @@ function openSendSheet(ctx){
     toast(tr('Opening WhatsApp…'));
     showResult(tr('Opening WhatsApp…') + (saved ? ' ' + tr('The PDF was saved to your Downloads. In the chat tap the paperclip, choose Document, pick the PDF and send.') : '') + (n ? '' : ' ' + tr('No number entered, so choose the contact in the app.')), url, text);
   }
+  /* not connected yet: the owner or a manager can connect RoyalStay email right here, and comes back to the same document with Send now ready */
+  if(ctx.buildFile && !ctx.waOnly && !emailSendCfg() && !isRestricted()) pmAvailable().then(function(ready){
+    var spot = overlay.querySelector('#sdPm'); if(!ready || !spot || !document.body.contains(overlay) || pmCfg()) return;
+    spot.innerHTML = '<div class="banner" style="display:block;margin-top:12px;"><b>'+esc(tr('Send with the PDF attached, straight from RoyalStay'))+'</b><div style="margin:4px 0 10px;">'+esc(tr('Confirm your email address once. After that, one tap sends it.'))+'</div><button class="btn btn-primary btn-block" id="sdPmGo" type="button">'+esc(tr('Connect RoyalStay email'))+'</button></div>';
+    spot.querySelector('#sdPmGo').addEventListener('click', function(){
+      spot.innerHTML = pmSettingsHtml(); spot.firstChild.style.display = '';
+      wirePmSettings(spot, function(){
+        var who = sel.value, em = emailIn.value, ph = phoneIn.value; close();
+        var nv = openSendSheet(Object.assign({}, ctx, { defaultRecipient:who })); nv.querySelector('#sdEmail').value = em; nv.querySelector('#sdPhone').value = ph;
+        toast(tr('Connected. Send now by email is ready to use.'));
+      });
+      try{ spot.scrollIntoView({ block:'nearest', behavior:'smooth' }); }catch(e){}
+    });
+  });
   overlay.querySelectorAll('[data-channel]').forEach(function(b){
     b.addEventListener('click', function(){
       var ch = b.getAttribute('data-channel');
@@ -12175,7 +12219,7 @@ function documentSendCtx(draft, kind, opts){
       var lines = [];
       lines.push('Dear ' + (name || 'Sir/Madam') + ',', '');
       if(isReceipt){
-        lines.push('Thank you for your purchase. ' + (hasPdf ? 'Please find attached' : 'Here is') + ' your receipt ' + draft.number + ' from ' + me.name + '.', '');
+        lines.push('Thank you for choosing us. ' + (hasPdf ? 'Please find attached' : 'Here is') + ' your receipt ' + draft.number + ' from ' + me.name + '.', '');
         lines.push('Amount paid: ' + total);
         lines.push('Date: ' + fmtDateNice(draft.dateStr));
       } else {
@@ -12194,7 +12238,7 @@ function documentSendCtx(draft, kind, opts){
       var hi = 'Hello' + (name ? ' ' + name : '') + ', ';
       var t;
       if(isReceipt){
-        t = hi + 'thank you for shopping at ' + me.name + '. Receipt ' + draft.number + ': ' + total + ' paid on ' + fmtDateNice(draft.dateStr) + '.';
+        t = hi + 'thank you for choosing ' + me.name + '. Receipt ' + draft.number + ': ' + total + ' paid on ' + fmtDateNice(draft.dateStr) + '.';
       } else {
         t = hi + 'this is invoice ' + draft.number + ' from ' + me.name + '. Amount due: ' + total + '.' +
           (draft.dueDateStr ? ' Due date: ' + fmtDateNice(draft.dueDateStr) + '.' : '');
@@ -12590,32 +12634,104 @@ function emailAlertCfg(){
   return { on:!!a.on, to:String(a.to || ''), template:tpl, service:svc, key:key, ready: !!(a.on && isEmail(a.to) && svc && key && tpl) };
 }
 /** Direct sending of documents: needs the EmailJS service, public key and the message template (the same one email alerts use). */
-function emailSendCfg(){ var c = emailAlertCfg(); return (c.service && c.key && c.template) ? c : null; }
-function emailAttachOn(){ try{ return !!(JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}).attach; }catch(e){ return false; } }
+/*MAIL:START (generated by tools/embed_block.py from tools/rs_mail.js, edit that file instead)*/
+/* ---- RoyalStay email: documents go from the pesanamibia.com address, in the lodge's name, through the mail service (supabase/functions/mail).
+   The lodge confirms its own email address once on each device that sends. The private token stays on that device; replies go to the lodge. ---- */
+var PESA_MAIL_URL = 'https://trinqddnhirohnqotbax.supabase.co/functions/v1/mail', _pmPending = '';
+function pmKey(){ return 'royalstay_mail_v1_' + WS.id; }
+function pmCfg(){ try{ var c = JSON.parse(localStorage.getItem(pmKey()) || 'null'); return c && /^[a-f0-9]{64}$/.test(c.token || '') && isEmail(c.email) ? c : null; }catch(e){ return null; } }
+async function pmCall(action, body){
+  var c = pmCfg(), h = { 'Content-Type':'application/json' }, ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function(){ ctl.abort(); }, 45000) : 0; if(c) h['x-pesa-token'] = c.token;
+  try{
+    var o = body ? { method:'POST', headers:h, body:JSON.stringify(Object.assign({ app:'royalstay' }, body)) } : {}; if(ctl) o.signal = ctl.signal;
+    var r = await fetch(PESA_MAIL_URL + '?a=' + action, o), j = {}; try{ j = await r.json(); }catch(e){}
+    if(r.ok) return Object.assign({ ok:true }, j);
+    if(j.error === 'bad_token') try{ localStorage.removeItem(pmKey()); }catch(e){}
+    return { ok:false, reason:j.error || 'mail_failed' };
+  }catch(e){ return { ok:false, reason:ctl && ctl.signal.aborted ? 'unsure' : 'network' }; }
+  finally{ clearTimeout(t); }
+}
+var _pmOn = { at:0, ready:false };
+async function pmAvailable(){ if(Date.now() - _pmOn.at < 600000) return _pmOn.ready; var r = await pmCall('status'); if(r.ok) _pmOn = { at:Date.now(), ready:!!r.ready }; return !!(r.ok && r.ready); }
+async function pmSend(to, subject, message, file, plain){
+  var uri = file ? await fileToDataUrl(file) : '', b64 = uri.indexOf('base64,') > 0 ? uri.slice(uri.indexOf('base64,') + 7) : '';
+  var r = await pmCall('send', { to:to, subject:subject, text:file && !b64 && plain ? plain : message, shop:(State.settings && State.settings.shopName) || '', pdf:b64, filename:file ? file.name : '' });
+  return r.ok ? { ok:true, attached:!!r.attached, wanted:!!file, links:r.linksRemoved || 0 } : { ok:false, reason:r.reason };
+}
+function pmWhy(why){
+  return ({
+    shop_limit:'Your lodge has used its 20 emails for today, so it was not sent. Use Email with PDF or WhatsApp instead.', service_full:'RoyalStay email has reached its limit for everyone for now, so it was not sent. Use Email with PDF or WhatsApp instead.',
+    code_limit:'Too many codes were asked for today. Try again tomorrow.', bad_email:'Enter a valid email address', bad_code:'That code is wrong or too old. Check it, or ask for a new one.',
+    bad_token:'This device is no longer connected to RoyalStay email. Connect it again in Settings, Notifications and email.', blocked:'RoyalStay email is switched off for this address. Contact RoyalStay support.',
+    pdf_too_big:'The PDF is too big to send.', bad_pdf:'The PDF could not be read, so nothing was sent.', not_ready:'RoyalStay email is not available yet.', network:'Could not reach RoyalStay email. Check your internet connection.',
+    unsure:'RoyalStay got no answer in time. The email may or may not have gone, so check before you send it again.'
+  })[why] || 'The email service did not take the email, so it was not sent. Try again later, or use Email with PDF.';
+}
+function pmSettingsHtml(){
+  var c = pmCfg();
+  return '<div id="pmBox"'+(c ? '' : ' style="display:none;"')+'><div class="section-title">'+tr('RoyalStay email')+'</div>' +
+    '<div class="banner">'+(c ? ICONS.check : ICONS.info)+'<span>'+(c ? tr('This device sends documents in your lodge’s name from RoyalStay’s address. Replies go to')+' <b>'+esc(c.email)+'</b>.' : tr('Send booking confirmations, bills and receipts with the PDF attached, in your lodge’s name, from RoyalStay’s address. Replies come to you. No other account is needed.'))+' '+tr('Up to 20 emails a day for your lodge. The email passes through RoyalStay’s mail service, which does not keep a copy of it, and through Resend, the company that delivers it and keeps it for a time.')+'</span></div>' +
+    (c ? '<div class="actions"><button class="btn btn-ghost" id="pmTest" type="button">'+tr('Send me a test')+'</button><button class="btn btn-ghost" id="pmOff" type="button">'+tr('Disconnect this device')+'</button></div>' :
+      '<div class="field"><label>'+tr('Your lodge’s email address')+'</label><input id="pmEmail" type="email" autocomplete="email" placeholder="you@example.com" value="'+esc(_pmPending || (isEmail((State.settings||{}).email) ? State.settings.email : ''))+'"></div>' +
+      '<div class="actions"><button class="btn btn-primary" id="pmStart" type="button">'+tr('Send me a code')+'</button></div>' +
+      '<div id="pmStep2"'+(_pmPending ? '' : ' style="display:none;"')+'><div class="field"><label>'+tr('6-digit code from the email')+'</label><input id="pmCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456"></div>' +
+      '<div class="actions"><button class="btn btn-primary" id="pmConfirm" type="button">'+tr('Confirm')+'</button></div></div>') +
+    '<div id="pmMsg"></div></div>';
+}
+function wirePmSettings(ov, onDone){
+  var box = ov.querySelector('#pmBox'); if(!box) return;
+  var $ = function(s){ return box.querySelector(s); }, say = function(t, ok){ var m = $('#pmMsg'); if(m) m.innerHTML = '<div class="banner">'+(ok?ICONS.check:ICONS.warn)+'<span>'+esc(t)+'</span></div>'; };
+  function again(t, ok){ var d = document.createElement('div'); d.innerHTML = pmSettingsHtml(); var n = d.firstChild; n.style.display = ''; box.replaceWith(n); wirePmSettings(ov); box = n; say(t, ok); }
+  async function run(b, f){ b.disabled = true; say(tr('Sending…'), true); try{ await f(); }finally{ b.disabled = false; } }
+  if(!pmCfg()) pmCall('status').then(function(r){ if(r.ok && r.ready) box.style.display = ''; });   // the option only shows once the service is switched on
+  var st = $('#pmStart'), cf = $('#pmConfirm'), ts = $('#pmTest'), of = $('#pmOff');
+  if(st) st.addEventListener('click', function(){ var e = $('#pmEmail').value.trim().toLowerCase(); if(!isEmail(e)) return say(tr('Enter a valid email address'), false);
+    run(st, async function(){ var r = await pmCall('start', { email:e }); if(!r.ok) return say(tr(pmWhy(r.reason)), false); _pmPending = e; $('#pmStep2').style.display = ''; say(tr('A code is on its way to') + ' ' + e + '. ' + tr('Check spam too.'), true); $('#pmCode').focus(); }); });
+  if(cf) cf.addEventListener('click', function(){ var c = $('#pmCode').value.trim(); if(!/^\d{6}$/.test(c)) return say(tr('Enter the 6-digit code from the email.'), false);
+    run(cf, async function(){ var r = await pmCall('confirm', { email:_pmPending, code:c, shop:(State.settings && State.settings.shopName) || '' }); if(!r.ok) return say(tr(pmWhy(r.reason)), false);
+      try{ localStorage.setItem(pmKey(), JSON.stringify({ token:r.token, email:r.email })); }catch(e){ return say(tr('This browser could not save the connection.'), false); }
+      _pmPending = ''; logAudit('other', 'settings', null, 'RoyalStay email connected on this device, replies to ' + r.email); if(onDone) return onDone(); again(tr('Connected. Send now by email is ready to use.'), true); }); });
+  if(ts) ts.addEventListener('click', function(){ run(ts, async function(){ var to = pmCfg(); if(!to) return; var r = await pmSend(to.email, tr('RoyalStay email is working'), tr('This is a test from RoyalStay. Your confirmations, bills and receipts will arrive like this, with the PDF attached.')); say(r.ok ? tr('Test email sent to') + ' ' + to.email + '.' : tr(pmWhy(r.reason)), r.ok); }); });
+  if(of) of.addEventListener('click', function(){ run(of, async function(){ await pmCall('forget', {}); try{ localStorage.removeItem(pmKey()); }catch(e){} logAudit('other', 'settings', null, 'RoyalStay email disconnected on this device'); again(tr('Disconnected.'), true); }); });
+}
+function emailSendCfg(){ if(pmCfg()) return { pesa:true }; var c = emailAlertCfg(); return (c.service && c.key && c.template) ? c : null; }
+function emailAttachOn(){ if(pmCfg()) return true; try{ return !!(JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}).attach; }catch(e){ return false; } }
+/*MAIL:END*/
 function fileToDataUrl(file){ return new Promise(function(res){ try{ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result || '')); }; fr.onerror = function(){ res(''); }; fr.readAsDataURL(file); }catch(e){ res(''); } }); }
 /** Sends one email straight away through EmailJS. attach = { file } adds the PDF as the "document" attachment variable
  * (EmailJS paid plans only). Resolves { ok, attached } or { ok:false, reason }. At most 30 a day on this device. */
-async function emailSendNow(to, subject, message, attach){
+async function emailSendNow(to, subject, message, attach, plain){   // plain: the wording without "attached", for when the PDF is refused
   var c = emailSendCfg(); if(!c) return { ok:false, reason:'not_configured' };
+  if(c.pesa) return pmSend(to, subject, message, attach && attach.file, plain);
   var day = new Date().toISOString().slice(0,10), k = 'pesa_email_send_count_v1', n = 0;
   try{ var o = JSON.parse(localStorage.getItem(k) || '{}') || {}; n = o.day === day ? (o.n || 0) : 0; }catch(e){}
   if(n >= 30) return { ok:false, reason:'daily_limit' };
   var params = { to_email:to, subject:subject, message:message, shop_name:(State.settings && State.settings.shopName) || 'RoyalStay', app_name:'RoyalStay' };
   var uri = (attach && attach.file) ? await fileToDataUrl(attach.file) : '';
   async function post(withPdf){
-    var pr = Object.assign({}, params); if(withPdf){ pr.document = uri; pr.document_name = attach.file.name; }
+    var pr = Object.assign({}, params); if(withPdf){ pr.document = uri; pr.document_name = attach.file.name; } else if(uri && plain) pr.message = plain;
     var r = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method:'POST', headers:{ 'Content-Type':'application/json' },
       body: JSON.stringify({ service_id:c.service, template_id:c.template, user_id:c.key, template_params:pr }) });
+    if(!r.ok){ var et = ''; try{ et = await r.text(); }catch(e){} lastErr = (r.status ? r.status + ' ' : '') + String(et || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200); }
     return r.ok;
   }
+  var lastErr = '', pdfWhy = '';
   try{
     var attached = false, ok = false;
-    if(uri){ try{ ok = await post(true); attached = ok; }catch(e){ ok = false; } }
+    if(uri){ try{ ok = await post(true); attached = ok; }catch(e){ ok = false; } if(!ok) pdfWhy = lastErr || 'refused'; }
     if(!ok){ ok = await post(false); attached = false; }
-    if(!ok) return { ok:false, reason:'failed' };
+    if(!ok) return { ok:false, reason:'failed', detail:lastErr };
     try{ localStorage.setItem(k, JSON.stringify({ day:day, n:n + 1 })); }catch(e){}
-    return { ok:true, attached:attached, wanted:!!uri };
+    return { ok:true, attached:attached, wanted:!!uri, pdfWhy:pdfWhy };
   }catch(e){ return { ok:false, reason:'network' }; }
+}
+/* what happened to the PDF, in plain words. EmailJS only says that it took the email, never whether its template passes the PDF on. */
+function emailPdfNote(o){
+  if(o.attached && pmCfg()) return tr('The PDF went with it.');
+  if(o.attached) return tr('The PDF went with it.') + ' ' + tr('If the email arrives without the PDF, open your message template in EmailJS, tap Attachments and add a Variable Attachment with the parameter name document.');
+  var no = '';
+  if(o.wanted) no = tr('EmailJS did not take the PDF ({0} KB), so the details went without it. Its free plan takes no attachments, and the Personal plan takes up to 500 KB.').replace('{0}', Math.max(1, Math.round((o.size || 0) * 4 / 3 / 1024))) + (o.why && o.why !== 'refused' ? ' (' + o.why + ')' : '');
+  return no || tr('No PDF went with it: attaching the PDF is not set up on this device (Settings, Notifications and email).');
 }
 /* ---- Send now by WhatsApp: through the shop's own Supabase function (supabase/functions/whatsapp), which holds the Meta token ---- */
 var WA_KEY = 'pesa_wa_v1';
@@ -12822,7 +12938,7 @@ function wireEmailAlertSettings(ov){
     }catch(e){ say(tr('The email could not be sent. Check the values and your internet connection.'), false); }
   });
 }
-function notificationSettingsHtml(){ return notifyDeviceHtml() + emailAlertSettingsHtml() + waSettingsHtml(); }
+function notificationSettingsHtml(){ return notifyDeviceHtml() + (isRestricted() ? '' : pmSettingsHtml() + emailAlertSettingsHtml() + waSettingsHtml()); }
 function notifyDeviceHtml(){
   var html = '<div class="section-title">'+tr('Notifications')+'</div>';
   if(!notifySupported()){
@@ -12838,6 +12954,7 @@ function notifyDeviceHtml(){
     '<div class="banner" id="stNotifyNote">'+esc(notifyStatusCopy())+'</div>';
 }
 function wireNotificationSettings(ov){
+  try{ wirePmSettings(ov); }catch(e){}
   try{ wireEmailAlertSettings(ov); }catch(e){}
   try{ wireWaSettings(ov); }catch(e){}
   var seg = ov.querySelector('#stNotifySeg');
@@ -21066,7 +21183,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.63';
+var APP_VERSION = '2026.11.64';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21400,6 +21517,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.64', items:[
+    'Send booking confirmations, quotes, bills and receipts by email with the PDF attached. Connect once with a code to your own email address, and the replies of guests come to you. Documents with a logo are now much smaller',
+    'All documents now have the blue and gold of RoyalStay. The green design can still be chosen in Settings, Document template'
+  ] },
   { v:'2026.11.63', items:[
     'Safer cash up: count the cash first, then see the amounts. Cash paid out needs a reason and a manager. New for the owner: a Forensics page that watches for signs of theft, also in room bookings. New in Accounting: Financial Statements for any month, financial year or your own dates'
   ] },
@@ -21905,6 +22026,7 @@ var PRIVACY_SECTIONS = [
   { h:'6. Other services you choose to use', items:[
     'Password reset emails are sent through an email service that you set up. It receives only the email address and the reset code',
     'When you share an invoice or report through WhatsApp or email, that app receives what you choose to share',
+    'If you connect RoyalStay email, the emails you send with it (the receiver, the message and the PDF) pass through the mail service run by the RoyalStay team, which does not keep a copy of them, and through Resend, the company outside Namibia that delivers them and keeps them for a time. We keep your lodge’s name and email address, and for about a month when emails were sent, so we can count the daily limits and stop misuse. You can disconnect it in Settings',
     'Your online project for the Advanced RoyalStay Connection is held by you, under that provider’s own terms'
   ]},
   { h:'7. Confidentiality for everyone who uses the app', items:[
@@ -28517,9 +28639,10 @@ function openGuestCard(b){
   rsOn(ov, 'gcBack', rsGo(function(){ openStayView(b); })); rsOn(ov, 'gcSave', function(){ save(); toast(tr('Saved')); closeModal(); setTimeout(function(){ openStayView(b); }, 60); });
   rsOn(ov, 'gcPrint', function(){ var p = save(), cf = lgCfg(); lgPdf('Guest registration card', 'Guest', [['Guest', c.name], ['Booking number', lgRef(b)], ['Room', b.roomName], ['Stay', b.checkIn + ' ' + tr('to') + ' ' + b.checkOut]], [], [{ label:'Detail', width:60 }, { label:'Guest', width:122, wrap:true }], [[tr('Phone or WhatsApp'), b.phone || ''], [tr('Email'), b.email || '']].concat(F.slice(0, 6).map(function(x){ return [tr(x[1]), p[x[0]] || '']; })).concat([[tr('Guests'), lgPaxText(b)], [tr('Terms'), cf.terms || ''], [tr('Date'), ''], [tr('Signature of the guest'), '\n\n']]), [], 'registration-' + lgRef(b)); });
 }
+function lgPdfDoc(title, pill, details, notes, cols, rows, bold){ return acctTableDoc(getJsPDF(), { title:title, pill:pill, details:details, notes:notes, cols:cols, rows:rows, bold:bold }); }
 async function lgPdf(title, pill, details, notes, cols, rows, bold, file, csv){
   if(!await ensureJsPDF()){ toast(tr('Couldn’t load the PDF engine. Check your connection and try again')); return; }
-  var doc = acctTableDoc(getJsPDF(), { title:title, pill:pill, details:details, notes:notes, cols:cols, rows:rows, bold:bold }); await saveGeneratedPdf(doc, file + '.pdf', csv ? { csv:csv } : {});
+  await saveGeneratedPdf(lgPdfDoc(title, pill, details, notes, cols, rows, bold), file + '.pdf', csv ? { csv:csv } : {});
 }
 /* ---- confirmation, quote and bill ---- */
 function lgMessage(b){
@@ -28527,15 +28650,30 @@ function lgMessage(b){
   if(f.paid) L.push(tr('Paid') + ': ' + fmtMoney(f.paid)); if(lgLive(b)) L.push(tr('Balance to pay') + ': ' + fmtMoney(Math.max(0, f.due)));
   if(lgLive(b) && f.due > 0.004 && c.bank) L.push('', tr('Bank details') + ':', c.bank, tr('Reference') + ': ' + lgRef(b)); if(c.terms && lgLive(b)) L.push('', c.terms); return L.join('\n');
 }
-function openStayDocs(b){
-  var out = b.status === 'out', ov = openSheet(rsHead(lgLive(b) ? 'Confirmation or bill' : 'Bill') + '<div class="banner" style="display:block;white-space:pre-wrap;">' + esc(lgMessage(b)) + '</div>' + (lgCfg().bank || out ? '' : rsNote('Add your bank details and booking terms under Rates and lodge settings, so guests see how to pay.')) + rsBar((b.phone ? rsBtn('sdWa', 'Send on WhatsApp', 'btn-primary') : '') + rsBtn('sdCopy', 'Copy the message') + rsBtn('sdPdf', 'Save as PDF') + rsBtn('sdBack', 'Back')));
-  rsOn(ov, 'sdBack', rsGo(function(){ openStayView(b); })); rsOn(ov, 'sdCopy', function(){ copyText(lgMessage(b), tr('Copied')); }); rsOn(ov, 'sdWa', function(){ var l = vWaLink(b.phone, lgMessage(b)); if(l) window.open(l, '_blank', 'noopener'); });
-  rsOn(ov, 'sdPdf', function(){
-    var f = stayFolio(b), c = lgCfg(), rows = f.lines.map(function(x){ return [tr('Room') + ' ' + b.roomName, String(x.n), fmtMoney(x.amt), fmtMoney(x.n * x.amt)]; }); f.tabs.forEach(function(t){ (t.items || []).forEach(function(i){ rows.push([i.name, String(i.qty), fmtMoney(i.unitPrice), fmtMoney(i.qty * i.unitPrice)]); }); });
-    rows.push([tr('Total'), '', '', fmtMoney(f.total)]); if(f.paid) rows.push([tr('Paid'), '', '', fmtMoney(f.paid)]); if(lgLive(b)) rows.push([tr('Balance to pay'), '', '', fmtMoney(Math.max(0, f.due))]);
-    var hold = lgIsHold(b), notes = [tr('Meals') + ': ' + lgMealName(b.meals) + '.  ' + tr('Check in') + ' ' + tr('from') + ' ' + c.inTime + ', ' + tr('Check out') + ' ' + tr('before') + ' ' + c.outTime + '.']; if(lgLive(b) && f.due > 0.004 && c.bank) notes.push(tr('Bank details') + ': ' + c.bank.replace(/\n/g, ', ') + '. ' + tr('Reference') + ': ' + lgRef(b)); if(c.terms) notes.push(c.terms); notes.push(tr('This is not a tax invoice. The tax invoice or receipt is given when the stay is charged.'));
-    lgPdf(out ? 'Statement of stay' : hold ? 'Quote and room hold' : 'Booking confirmation', lgStatusName(b), [['Guest', b.guestName], ['Booking number', lgRef(b)], ['Check in', b.checkIn], ['Check out', b.checkOut], ['Guests', lgPaxText(b)]], notes, [{ label:'Description', width:92, wrap:true }, { label:'Number', width:22, align:'right' }, { label:'Price', width:34, align:'right' }, { label:'Amount', width:34, align:'right' }], rows, [f.lines.length + vSum(f.tabs, function(t){ return (t.items || []).length; }), rows.length - 1], (out ? 'stay-' : 'booking-') + lgRef(b));
+/* the confirmation, quote or bill of a stay: what goes in the PDF */
+function lgStayPdf(b){
+  var out = b.status === 'out';
+  var f = stayFolio(b), c = lgCfg(), rows = f.lines.map(function(x){ return [tr('Room') + ' ' + b.roomName, String(x.n), fmtMoney(x.amt), fmtMoney(x.n * x.amt)]; }); f.tabs.forEach(function(t){ (t.items || []).forEach(function(i){ rows.push([i.name, String(i.qty), fmtMoney(i.unitPrice), fmtMoney(i.qty * i.unitPrice)]); }); });
+  rows.push([tr('Total'), '', '', fmtMoney(f.total)]); if(f.paid) rows.push([tr('Paid'), '', '', fmtMoney(f.paid)]); if(lgLive(b)) rows.push([tr('Balance to pay'), '', '', fmtMoney(Math.max(0, f.due))]);
+  var hold = lgIsHold(b), notes = [tr('Meals') + ': ' + lgMealName(b.meals) + '.  ' + tr('Check in') + ' ' + tr('from') + ' ' + c.inTime + ', ' + tr('Check out') + ' ' + tr('before') + ' ' + c.outTime + '.']; if(lgLive(b) && f.due > 0.004 && c.bank) notes.push(tr('Bank details') + ': ' + c.bank.replace(/\n/g, ', ') + '. ' + tr('Reference') + ': ' + lgRef(b)); if(c.terms) notes.push(c.terms); notes.push(tr('This is not a tax invoice. The tax invoice or receipt is given when the stay is charged.'));
+  return [out ? 'Statement of stay' : hold ? 'Quote and room hold' : 'Booking confirmation', lgStatusName(b), [['Guest', b.guestName], ['Booking number', lgRef(b)], ['Check in', b.checkIn], ['Check out', b.checkOut], ['Guests', lgPaxText(b)]], notes, [{ label:'Description', width:92, wrap:true }, { label:'Number', width:22, align:'right' }, { label:'Price', width:34, align:'right' }, { label:'Amount', width:34, align:'right' }], rows, [f.lines.length + vSum(f.tabs, function(t){ return (t.items || []).length; }), rows.length - 1], (out ? 'stay-' : 'booking-') + lgRef(b)];
+}
+/* sent by email with the PDF attached. The guest's address comes from the booking, else from the guest's own card */
+function lgStaySend(b){
+  var a = lgStayPdf(b), me = senderIdentity(), c = vClientsList().find(function(x){ return x.id === b.customerId; }) || {}, t = tr(a[0]), file = a[7] + '.pdf';
+  return openSendSheet({
+    title:tr('Send by email'), summaryHtml:esc(t + ' ' + lgRef(b)) + ' · ' + esc(b.guestName), subject:t + ' ' + lgRef(b) + ', ' + me.name, emailOnly:true,
+    defaultRecipient:'manual', manualName:b.guestName, manualEmail:b.email || c.email || '', manualPhone:b.phone || c.phone || '', allowSuppliers:false,
+    emailBody:function(name, hasPdf){ var l = senderContactLine(); return lgMessage(b) + '\n\n' + (hasPdf ? tr('All the details are in the attached PDF.') + '\n\n' : '') + (l ? tr('Questions? Contact us on') + ' ' + l + '.\n\n' : '') + tr('Kind regards,') + '\n' + me.name; },
+    shortText:function(){ return lgMessage(b); },
+    buildFile:async function(){ if(!(await ensureJsPDF())) return null; return new File([lgPdfDoc.apply(null, a).output('blob')], file, { type:'application/pdf' }); },
+    audit:{ action:'other', entityType:'booking', entityId:b.id, label:a[0] + ' ' + lgRef(b), reference:lgRef(b) }
   });
+}
+function openStayDocs(b){
+  var out = b.status === 'out', ov = openSheet(rsHead(lgLive(b) ? 'Confirmation or bill' : 'Bill') + '<div class="banner" style="display:block;white-space:pre-wrap;">' + esc(lgMessage(b)) + '</div>' + (lgCfg().bank || out ? '' : rsNote('Add your bank details and booking terms under Rates and lodge settings, so guests see how to pay.')) + rsBar((b.phone ? rsBtn('sdWa', 'Send on WhatsApp', 'btn-primary') : '') + rsBtn('sdMail', 'Send by email', 'btn-primary') + rsBtn('sdCopy', 'Copy the message') + rsBtn('sdPdf', 'Save as PDF') + rsBtn('sdBack', 'Back')));
+  rsOn(ov, 'sdBack', rsGo(function(){ openStayView(b); })); rsOn(ov, 'sdCopy', function(){ copyText(lgMessage(b), tr('Copied')); }); rsOn(ov, 'sdWa', function(){ var l = vWaLink(b.phone, lgMessage(b)); if(l) window.open(l, '_blank', 'noopener'); });
+  rsOn(ov, 'sdMail', function(){ lgStaySend(lgBk(b.id) || b); }); rsOn(ov, 'sdPdf', function(){ lgPdf.apply(null, lgStayPdf(b)); });
 }
 
 /* ---- the guest book ---- */

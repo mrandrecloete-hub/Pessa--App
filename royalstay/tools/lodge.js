@@ -360,9 +360,10 @@ function openGuestCard(b){
   rsOn(ov, 'gcBack', rsGo(function(){ openStayView(b); })); rsOn(ov, 'gcSave', function(){ save(); toast(tr('Saved')); closeModal(); setTimeout(function(){ openStayView(b); }, 60); });
   rsOn(ov, 'gcPrint', function(){ var p = save(), cf = lgCfg(); lgPdf('Guest registration card', 'Guest', [['Guest', c.name], ['Booking number', lgRef(b)], ['Room', b.roomName], ['Stay', b.checkIn + ' ' + tr('to') + ' ' + b.checkOut]], [], [{ label:'Detail', width:60 }, { label:'Guest', width:122, wrap:true }], [[tr('Phone or WhatsApp'), b.phone || ''], [tr('Email'), b.email || '']].concat(F.slice(0, 6).map(function(x){ return [tr(x[1]), p[x[0]] || '']; })).concat([[tr('Guests'), lgPaxText(b)], [tr('Terms'), cf.terms || ''], [tr('Date'), ''], [tr('Signature of the guest'), '\n\n']]), [], 'registration-' + lgRef(b)); });
 }
+function lgPdfDoc(title, pill, details, notes, cols, rows, bold){ return acctTableDoc(getJsPDF(), { title:title, pill:pill, details:details, notes:notes, cols:cols, rows:rows, bold:bold }); }
 async function lgPdf(title, pill, details, notes, cols, rows, bold, file, csv){
   if(!await ensureJsPDF()){ toast(tr('Couldn’t load the PDF engine. Check your connection and try again')); return; }
-  var doc = acctTableDoc(getJsPDF(), { title:title, pill:pill, details:details, notes:notes, cols:cols, rows:rows, bold:bold }); await saveGeneratedPdf(doc, file + '.pdf', csv ? { csv:csv } : {});
+  await saveGeneratedPdf(lgPdfDoc(title, pill, details, notes, cols, rows, bold), file + '.pdf', csv ? { csv:csv } : {});
 }
 /* ---- confirmation, quote and bill ---- */
 function lgMessage(b){
@@ -370,15 +371,30 @@ function lgMessage(b){
   if(f.paid) L.push(tr('Paid') + ': ' + fmtMoney(f.paid)); if(lgLive(b)) L.push(tr('Balance to pay') + ': ' + fmtMoney(Math.max(0, f.due)));
   if(lgLive(b) && f.due > 0.004 && c.bank) L.push('', tr('Bank details') + ':', c.bank, tr('Reference') + ': ' + lgRef(b)); if(c.terms && lgLive(b)) L.push('', c.terms); return L.join('\n');
 }
-function openStayDocs(b){
-  var out = b.status === 'out', ov = openSheet(rsHead(lgLive(b) ? 'Confirmation or bill' : 'Bill') + '<div class="banner" style="display:block;white-space:pre-wrap;">' + esc(lgMessage(b)) + '</div>' + (lgCfg().bank || out ? '' : rsNote('Add your bank details and booking terms under Rates and lodge settings, so guests see how to pay.')) + rsBar((b.phone ? rsBtn('sdWa', 'Send on WhatsApp', 'btn-primary') : '') + rsBtn('sdCopy', 'Copy the message') + rsBtn('sdPdf', 'Save as PDF') + rsBtn('sdBack', 'Back')));
-  rsOn(ov, 'sdBack', rsGo(function(){ openStayView(b); })); rsOn(ov, 'sdCopy', function(){ copyText(lgMessage(b), tr('Copied')); }); rsOn(ov, 'sdWa', function(){ var l = vWaLink(b.phone, lgMessage(b)); if(l) window.open(l, '_blank', 'noopener'); });
-  rsOn(ov, 'sdPdf', function(){
-    var f = stayFolio(b), c = lgCfg(), rows = f.lines.map(function(x){ return [tr('Room') + ' ' + b.roomName, String(x.n), fmtMoney(x.amt), fmtMoney(x.n * x.amt)]; }); f.tabs.forEach(function(t){ (t.items || []).forEach(function(i){ rows.push([i.name, String(i.qty), fmtMoney(i.unitPrice), fmtMoney(i.qty * i.unitPrice)]); }); });
-    rows.push([tr('Total'), '', '', fmtMoney(f.total)]); if(f.paid) rows.push([tr('Paid'), '', '', fmtMoney(f.paid)]); if(lgLive(b)) rows.push([tr('Balance to pay'), '', '', fmtMoney(Math.max(0, f.due))]);
-    var hold = lgIsHold(b), notes = [tr('Meals') + ': ' + lgMealName(b.meals) + '.  ' + tr('Check in') + ' ' + tr('from') + ' ' + c.inTime + ', ' + tr('Check out') + ' ' + tr('before') + ' ' + c.outTime + '.']; if(lgLive(b) && f.due > 0.004 && c.bank) notes.push(tr('Bank details') + ': ' + c.bank.replace(/\n/g, ', ') + '. ' + tr('Reference') + ': ' + lgRef(b)); if(c.terms) notes.push(c.terms); notes.push(tr('This is not a tax invoice. The tax invoice or receipt is given when the stay is charged.'));
-    lgPdf(out ? 'Statement of stay' : hold ? 'Quote and room hold' : 'Booking confirmation', lgStatusName(b), [['Guest', b.guestName], ['Booking number', lgRef(b)], ['Check in', b.checkIn], ['Check out', b.checkOut], ['Guests', lgPaxText(b)]], notes, [{ label:'Description', width:92, wrap:true }, { label:'Number', width:22, align:'right' }, { label:'Price', width:34, align:'right' }, { label:'Amount', width:34, align:'right' }], rows, [f.lines.length + vSum(f.tabs, function(t){ return (t.items || []).length; }), rows.length - 1], (out ? 'stay-' : 'booking-') + lgRef(b));
+/* the confirmation, quote or bill of a stay: what goes in the PDF */
+function lgStayPdf(b){
+  var out = b.status === 'out';
+  var f = stayFolio(b), c = lgCfg(), rows = f.lines.map(function(x){ return [tr('Room') + ' ' + b.roomName, String(x.n), fmtMoney(x.amt), fmtMoney(x.n * x.amt)]; }); f.tabs.forEach(function(t){ (t.items || []).forEach(function(i){ rows.push([i.name, String(i.qty), fmtMoney(i.unitPrice), fmtMoney(i.qty * i.unitPrice)]); }); });
+  rows.push([tr('Total'), '', '', fmtMoney(f.total)]); if(f.paid) rows.push([tr('Paid'), '', '', fmtMoney(f.paid)]); if(lgLive(b)) rows.push([tr('Balance to pay'), '', '', fmtMoney(Math.max(0, f.due))]);
+  var hold = lgIsHold(b), notes = [tr('Meals') + ': ' + lgMealName(b.meals) + '.  ' + tr('Check in') + ' ' + tr('from') + ' ' + c.inTime + ', ' + tr('Check out') + ' ' + tr('before') + ' ' + c.outTime + '.']; if(lgLive(b) && f.due > 0.004 && c.bank) notes.push(tr('Bank details') + ': ' + c.bank.replace(/\n/g, ', ') + '. ' + tr('Reference') + ': ' + lgRef(b)); if(c.terms) notes.push(c.terms); notes.push(tr('This is not a tax invoice. The tax invoice or receipt is given when the stay is charged.'));
+  return [out ? 'Statement of stay' : hold ? 'Quote and room hold' : 'Booking confirmation', lgStatusName(b), [['Guest', b.guestName], ['Booking number', lgRef(b)], ['Check in', b.checkIn], ['Check out', b.checkOut], ['Guests', lgPaxText(b)]], notes, [{ label:'Description', width:92, wrap:true }, { label:'Number', width:22, align:'right' }, { label:'Price', width:34, align:'right' }, { label:'Amount', width:34, align:'right' }], rows, [f.lines.length + vSum(f.tabs, function(t){ return (t.items || []).length; }), rows.length - 1], (out ? 'stay-' : 'booking-') + lgRef(b)];
+}
+/* sent by email with the PDF attached. The guest's address comes from the booking, else from the guest's own card */
+function lgStaySend(b){
+  var a = lgStayPdf(b), me = senderIdentity(), c = vClientsList().find(function(x){ return x.id === b.customerId; }) || {}, t = tr(a[0]), file = a[7] + '.pdf';
+  return openSendSheet({
+    title:tr('Send by email'), summaryHtml:esc(t + ' ' + lgRef(b)) + ' · ' + esc(b.guestName), subject:t + ' ' + lgRef(b) + ', ' + me.name, emailOnly:true,
+    defaultRecipient:'manual', manualName:b.guestName, manualEmail:b.email || c.email || '', manualPhone:b.phone || c.phone || '', allowSuppliers:false,
+    emailBody:function(name, hasPdf){ var l = senderContactLine(); return lgMessage(b) + '\n\n' + (hasPdf ? tr('All the details are in the attached PDF.') + '\n\n' : '') + (l ? tr('Questions? Contact us on') + ' ' + l + '.\n\n' : '') + tr('Kind regards,') + '\n' + me.name; },
+    shortText:function(){ return lgMessage(b); },
+    buildFile:async function(){ if(!(await ensureJsPDF())) return null; return new File([lgPdfDoc.apply(null, a).output('blob')], file, { type:'application/pdf' }); },
+    audit:{ action:'other', entityType:'booking', entityId:b.id, label:a[0] + ' ' + lgRef(b), reference:lgRef(b) }
   });
+}
+function openStayDocs(b){
+  var out = b.status === 'out', ov = openSheet(rsHead(lgLive(b) ? 'Confirmation or bill' : 'Bill') + '<div class="banner" style="display:block;white-space:pre-wrap;">' + esc(lgMessage(b)) + '</div>' + (lgCfg().bank || out ? '' : rsNote('Add your bank details and booking terms under Rates and lodge settings, so guests see how to pay.')) + rsBar((b.phone ? rsBtn('sdWa', 'Send on WhatsApp', 'btn-primary') : '') + rsBtn('sdMail', 'Send by email', 'btn-primary') + rsBtn('sdCopy', 'Copy the message') + rsBtn('sdPdf', 'Save as PDF') + rsBtn('sdBack', 'Back')));
+  rsOn(ov, 'sdBack', rsGo(function(){ openStayView(b); })); rsOn(ov, 'sdCopy', function(){ copyText(lgMessage(b), tr('Copied')); }); rsOn(ov, 'sdWa', function(){ var l = vWaLink(b.phone, lgMessage(b)); if(l) window.open(l, '_blank', 'noopener'); });
+  rsOn(ov, 'sdMail', function(){ lgStaySend(lgBk(b.id) || b); }); rsOn(ov, 'sdPdf', function(){ lgPdf.apply(null, lgStayPdf(b)); });
 }
 
 /* ---- the guest book ---- */
