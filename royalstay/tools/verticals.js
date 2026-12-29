@@ -173,6 +173,14 @@ function vJobOf(t){
   var hit = VH_JOBS.filter(function(j){ return j.re.test(t); }); if(!hit.length) return null;
   return { sell:hit.some(function(j){ return j.sell; }), p:['v-tasks', 'v-maint', 'v-news'].concat([].concat.apply([], hit.map(function(j){ return j.p; }))) };
 }
+/* what a person can do, for the staff form and the sign up page: their pages by name when the job title has its own set, else the general text of the role */
+function vRoleInfo(role, job, all){
+  var ri = ROLE_INFO[role], j = bizType() === 'hospitality' && !all && (role === 'cashier' || role === 'stockclerk') ? vJobOf(String(job || '')) : null; if(!ri || !j) return ri;
+  var names = {}; VH_DEPTS.forEach(function(d){ d[1].forEach(function(p){ names[p[0]] = p[1]; }); });
+  var can = j.p.filter(function(k){ return names[k]; }).map(function(k){ return names[k]; });
+  if(role === 'stockclerk') can = can.concat(ri.can); else if(j.sell) can = can.concat(['Open and close your own till', 'See your own sales and records']);
+  return { desc:ri.desc, can:can, cannot:ri.cannot };
+}
 function vJobMay(key){ var j = vJob(); return !j || j.p.indexOf(key) > -1; }
 function vJobSells(){ var j = vJob(); return !j || !!j.sell || !!(State.till && State.till.current); }
 var VERT_ROLE_BASE = null;

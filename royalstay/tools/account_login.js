@@ -344,3 +344,21 @@ document.addEventListener('click', function(e){
   }
   closeModal(); openAccountOwnerSheet();
 });
+
+/* ---- what the assistant says about using the lodge on another device ---- */
+function acctAnswer(q){
+  q = String(q || '').toLowerCase().replace(/[‘’´`]/g, "'");
+  var dev = '(phones?|cell ?phones?|tablets?|computers?|laptops?|pcs?|devices?|foon|fone|selfoon|selfone|rekenaars?|skootrekenaar|toestel|toestelle|handys?|telefon|ger[aä]te?s?|rechner)';
+  var key = /(recovery key|herstelsleutel|wiederherstellungsschl)/.test(q);
+  var lost = new RegExp('(lost|stolen|stole|broken?|died|verloor|gesteel|gebreek|verloren|gestohlen|kaputt)').test(q) && new RegExp('\\b' + dev + '\\b').test(q);
+  var other = new RegExp('\\b(another|other|second|two|2|new|different|own|more than one|ander|tweede|nuwe|twee|eie|ander\\w*|zweite\\w*|neue\\w*|eigene\\w*|zwei)\\b[ a-zäöü]{0,18}\\b' + dev + '\\b').test(q);
+  var use = /\b(log|login|logs|logging|sign|use|using|open|work|works|get|move|connect|teken|aanteken|inteken|meld|gebruik|werk|oopmaak|kry|melde|anmelden|einloggen|nutzen|benutzen|[öo]ffnen|verwenden)\b/.test(q);
+  if(/\b(price|sell|sold|stock|cost|buy|prys|verkoop|voorraad|preis|verkauf\w*|lager)\b/.test(q) || !(key || lost || other && use)) return null;
+  var a = acctOn(), own = isOwner(), go = own ? { go:'devlogin', label:'Log in from other devices' } : {}, R = function(t, l){ return Object.assign({ text:t, lines:l }, go); };
+  if(key) return R('The recovery key opens your lodge if you forget your password.', ['The owner finds it in Settings, under Log in from other devices, once that is on.', 'Save it as a PDF or write it down, and keep it somewhere safe.', 'Never give it to anyone. Whoever has it can open your lodge.']);
+  if(lost) return R('It depends on whether log in from other devices was on before the phone was lost.', ['If it was on: open RoyalStay on the new device, tap Log in to my lodge and use the email and password of the lodge.', 'If the password is forgotten too, reset it on that page. You need your recovery key for that.', 'If it was off: your records were only on that phone. If you kept a backup file, restore it on the new device. Without one, the records cannot be brought back.']);
+  if(!own) return R('The owner can give you your own log in.', ['Ask the owner to open Settings, then Log in from other devices, and to set a password for you.', 'On your own device, open RoyalStay, tap Log in to my lodge and use the email of the lodge, your name and that password.']);
+  var staff = 'For staff, tap Set password next to their name on that same page. They log in with your email, their name and that password.';
+  if(a) return R('Yes, and it is already on for this lodge.', ['On the other device, open RoyalStay, tap Log in to my lodge and use your email and your password.', staff, 'Both devices need internet to share changes. Without internet each one keeps working and catches up later.']);
+  return R('Yes. You can open your lodge on another phone, tablet or computer. Turn it on once first.', ['1. On this device, open Settings, then Log in from other devices.', '2. Ask for a code by email, type it in with your password and tap Turn on. Keep the recovery key somewhere safe.', '3. On the other device, open RoyalStay, tap Log in to my lodge and use the same email and password.', staff]);
+}

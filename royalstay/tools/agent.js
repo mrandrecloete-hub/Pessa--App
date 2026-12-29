@@ -250,6 +250,7 @@ function agentParse(raw){
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
   var staff = true; try{ staff = isManagerOrOwner(); }catch(e){}
   if(!staff) return { text:'The assistant helps owners and managers.' };
+  var dl = acctAnswer(q); if(dl) return dl;
   var rem = text.match(/^(?:please\s+)?remember(?:\s+that)?[:\s]+(.{3,300})$/i);
   if(rem){ var note = rem[1].trim(); return { text:'Save this note? It stays on this phone and you can delete it any time.', lines:[note], confirm:function(){ aiNoteAdd(note); return 'Saved. See and delete notes under RoyalStay AI, My saved notes.'; } }; }
   if(/^(what do you remember|what have you remembered|show (my )?(saved )?notes|my saved notes|forget (everything|all))$/.test(q)) return { text:'Opening your saved notes. You can edit or delete any of them there.', go:'ainotes', open:true };
