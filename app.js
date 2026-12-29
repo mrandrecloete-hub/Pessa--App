@@ -23588,7 +23588,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.622';
+var APP_VERSION = '2026.10.623';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23972,6 +23972,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.623', items:[
+    'The app always starts at once with the program already on the phone, even when a new version has only partly arrived.'
+  ] },
   { v:'2026.10.622', items:[
     'Update now really opens the new version, shows how far the download is, and never keeps waiting on a bad connection.'
   ] },

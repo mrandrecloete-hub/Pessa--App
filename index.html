@@ -186,7 +186,7 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   if(!basics){ if(d.readyState === 'loading') d.addEventListener('DOMContentLoaded', show); else show(); return; }
   // Pesa sets __pesaBoot as soon as its main code starts. If the page has finished loading and it never did,
   // the browser could not read the code at all (too old).
-  w.addEventListener('load', function(){ setTimeout(function(){ if(!w.__pesaBoot) show(); }, 800); });
+  w.addEventListener('load', function(){ setTimeout(function(){ if(!w.__pesaBoot && !w.__pesaWait) show(); }, 800); });
 })();
 </script>
 <title>Pesa Retail Namibia</title>
@@ -3305,4 +3305,72 @@ html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !import
   window.addEventListener('online', function(){ window.__loadJsPdf(); });
 })();
 </script>
-<script src="app.js?v=2026.10.622"></script>
+<script>
+/*START:BEGIN*/
+/* Starts the program. The copy saved on this device for this version is used at once. If only the page of a new version arrived and its program file did not,
+   the program already saved here starts instead (nobody waits for a download to begin work) and the new version comes in by itself in the background.
+   Only a device with nothing saved downloads first, with the progress on the screen, and tries again by itself when the connection drops. */
+(function(){
+  var w = window, d = document, TAG = '<script src="app.js?v=2026.10.623">', U = TAG.slice(13, -2), SIZE = 5730800;
+  var lang = String(navigator.language || 'en').slice(0, 2).toLowerCase(), busy = false;
+  var M = { en:['Downloading the app, only once', 'The internet connection is weak. Trying again', 'Try now'],
+            af:['Die toep word afgelaai, net een keer', 'Die internetverbinding is swak. Probeer weer', 'Probeer nou'],
+            de:['Die App wird einmalig geladen', 'Die Internetverbindung ist schwach. Neuer Versuch', 'Jetzt versuchen'] }, m = M[lang] || M.en;
+  w.__pesaWait = true;   // the browser check waits until the program file is here
+  function say(t){ try{ var b = d.querySelector('#pesaBootMsg .bm-sub'); if(b) b.textContent = t; }catch(e){} }
+  function good(t){ return !!t && t.length > 200000 && t.indexOf('__pesaBoot') !== -1 && /\}\)\(\);\s*$/.test(t); }   // a cut off file is never started
+  function run(t, v){
+    if(w.__pesaBoot) return;
+    w.__pesaCode = v;
+    var s = d.createElement('script'); s.textContent = t; d.body.appendChild(s); w.__pesaWait = false;
+    if(!w.__pesaBoot && w.__pesaShowOldBrowser) w.__pesaShowOldBrowser();
+  }
+  function num(u){ return ((/v=([\d.]+)/.exec(u) || [])[1] || '0').split('.').reduce(function(a, x){ return a * 100000 + (+x || 0); }, 0); }
+  function saved(){
+    if(!w.caches || !caches.keys) return Promise.resolve(null);
+    var own = new URL(U, location.href).href, path = own.split('?')[0], all = [];
+    return caches.keys().then(function(ks){
+      return Promise.all(ks.map(function(k){ return caches.open(k).then(function(c){ return c.keys().then(function(rs){ rs.forEach(function(r){ if(r.url.split('?')[0] === path) all.push({ c:c, r:r, own:r.url === own, n:num(r.url) }); }); }); }); }));
+    }).then(function(){
+      all.sort(function(a, b){ return (b.own - a.own) || (b.n - a.n); });
+      var next = function(){
+        var x = all.shift(); if(!x) return null;
+        return x.c.match(x.r).then(function(r){ return r ? r.text() : ''; }).then(function(t){ return good(t) ? { t:t, v:(/v=([\d.]+)/.exec(x.r.url) || [])[1] } : next(); }, next);
+      };
+      return next();
+    });
+  }
+  function keep(t){   // saved at once, so the next opening and the background helper never download it again
+    try{ if(w.caches) caches.open('pesa-shell-v0').then(function(c){ return c.put(U, new Response(t, { headers:{ 'Content-Type':'text/javascript; charset=utf-8' } })); }).catch(function(){}); }catch(e){}
+  }
+  function down(){
+    if(busy || w.__pesaBoot) return; busy = true;
+    var ac = w.AbortController ? new AbortController() : null, timer = 0, got = 0, stop, stalled = new Promise(function(_, no){ stop = no; });
+    var alive = function(){ clearTimeout(timer); timer = setTimeout(function(){ stop(new Error('stalled')); try{ ac && ac.abort(); }catch(e){} }, 25000); };
+    alive();
+    var slow = setTimeout(function(){ say(m[0]); }, 2500);
+    var work = fetch(U, { signal: ac ? ac.signal : undefined }).then(function(r){
+      if(!r.ok) throw new Error('x'); alive();
+      if(!r.body || !r.body.getReader) return r.text();
+      var rd = r.body.getReader(), parts = [], t0 = Date.now();
+      var next = function(){ return rd.read().then(function(x){ if(x.done) return new Blob(parts).text(); alive(); parts.push(x.value); got += x.value.length; if(Date.now() - t0 > 2500) say(m[0] + ' ' + Math.min(99, Math.round(got / SIZE * 100)) + '%'); return next(); }); };
+      return next();
+    });
+    Promise.race([work, stalled]).then(function(t){ clearTimeout(timer); clearTimeout(slow); busy = false; if(!good(t)) throw new Error('cut'); say(''); run(t, U.slice(9)); keep(t); }).catch(function(){
+      clearTimeout(timer); clearTimeout(slow); busy = false; if(w.__pesaBoot) return;
+      say(m[1]);
+      var b = d.getElementById('pesaBootMsg');
+      if(b && !d.getElementById('pesaBootTry')){
+        var g = d.createElement('button'); g.type = 'button'; g.id = 'pesaBootTry'; g.textContent = m[2];
+        g.setAttribute('style', 'margin-top:20px;border:0;border-radius:12px;padding:12px 24px;font:800 15px system-ui,sans-serif;background:#F2B53A;color:#3D2A02;cursor:pointer;');
+        g.onclick = function(){ say(m[0]); down(); }; b.appendChild(g);
+      }
+      setTimeout(down, 4000);
+    });
+  }
+  w.addEventListener('online', down);
+  var late = new Promise(function(ok){ setTimeout(function(){ ok(null); }, 8000); });   // a device whose saved files do not answer downloads instead
+  Promise.race([saved(), late]).then(function(x){ if(x) run(x.t, x.v); else down(); }, down);
+})();
+/*START:END*/
+</script>
