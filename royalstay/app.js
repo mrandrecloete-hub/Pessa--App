@@ -294,8 +294,41 @@ function i18nLookup(core){
   for(var pi=0; pi<I18N_PREFIX.length; pi++){ var pf = I18N_PREFIX[pi]; if(core.length > pf.length && core.indexOf(pf) === 0 && lang.strings[pf]) return lang.strings[pf] + core.slice(pf.length); }
   var dy = I18N.dyn[code];
   if(dy) for(var i=0;i<dy.length;i++){ var m = core.match(dy[i][0]); if(m) return dy[i][1].apply(null, m.slice(1).map(function(x){ return x; })); }
+  return i18nSent(core, lang.strings);
+}
+/* sentences with names, dates or amounts inside: [how it reads in English, the dictionary entry, which parts are translated too] */
+var I18N_SENT = [
+  [/^(\d+) split sale\(s\) or refund\(s\) have payment parts .* before version ([\d.]+) gave back too much\. /, '{0} split sale(s) or refund(s) have payment parts that do not add up to what was due. Refunds of voucher and split sales made before version {1} gave back too much. Check the money given back on them.'],
+  [/^(.+) is below zero \((.+?)\)\. (.+)$/, '{0} is below zero ({1}). {2}', [0, 2]],
+  [/^(about) (.+) to pay NamRA$/, 'about {1} to pay NamRA'],
+  [/^(about) (.+) to claim back$/, 'about {1} to claim back'],
+  [/^VAT return for (.+) is marked as submitted\.$/, 'VAT return for {0} is marked as submitted.'],
+  [/^VAT return for (.+) was due on (.+) \((\d+) days ago\): (.+)\.$/, 'VAT return for {0} was due on {1} ({2} days ago): {3}.', [3]],
+  [/^VAT return for (.+) is due on (.+) \(in (\d+) days\): (.+)\.$/, 'VAT return for {0} is due on {1} (in {2} days): {3}.', [3]],
+  [/^(.+)\. Get the working figures in the Accountant, then mark it as submitted\.$/, '{0}. Get the working figures in the Accountant, then mark it as submitted.'],
+  [/^Operating expenses this month \((.+?)\) are already more than 30% above all of (.+) \((.+?)\)\.$/, 'Operating expenses this month ({0}) are already more than 30% above all of {1} ({2}).'],
+  [/^Your gross margin this month is only (-?\d+)%\. /, 'Your gross margin this month is only {0}%. After the cost of what you sold, very little is left to pay expenses. Check your selling prices and cost prices.'],
+  [/^Customer credit in the books agrees with the customer list \((.+)\)\.$/, 'Customer credit in the books agrees with the customer list ({0}).'],
+  [/^Supplier payables in the books agree with the supplier pages \((.+)\)\.$/, 'Supplier payables in the books agree with the supplier pages ({0}).'],
+  [/^Customer credit in the books is (.+) but the customer list shows (.+)\. A balance may have been edited by hand\.$/, 'Customer credit in the books is {0} but the customer list shows {1}. A balance may have been edited by hand.'],
+  [/^Supplier payables in the books are (.+) but the supplier pages show (.+)\. Check opening balances for suppliers\.$/, 'Supplier payables in the books are {0} but the supplier pages show {1}. Check opening balances for suppliers.'],
+  [/^Up (.+) on the (\d+) days before \((.+)\)$/, 'Up {0} on the {1} days before ({2})', [2]],
+  [/^Down (.+) on the (\d+) days before \((.+)\)$/, 'Down {0} on the {1} days before ({2})', [2]],
+  [/^Up (.+) on the (\d+) day before \((.+)\)$/, 'Up {0} on the {1} day before ({2})', [2]],
+  [/^Down (.+) on the (\d+) day before \((.+)\)$/, 'Down {0} on the {1} day before ({2})', [2]],
+  [/^The same as the (\d+) days before \((.+)\)$/, 'The same as the {0} days before ({1})', [1]],
+  [/^The same as the (\d+) day before \((.+)\)$/, 'The same as the {0} day before ({1})', [1]]
+];
+function i18nSent(core, strings){
+  for(var i = 0; i < I18N_SENT.length; i++){
+    var s = I18N_SENT[i]; if(!strings[s[1]]) continue;
+    var m = core.match(s[0]); if(!m) continue;
+    return strings[s[1]].replace(/\{(\d+)\}/g, function(_, k){ var v = m[+k + 1]; return s[2] && s[2].indexOf(+k) > -1 ? i18nSay(v) : v; });
+  }
   return null;
 }
+/** A whole sentence in the chosen language, also when it has figures inside. Used for text that goes into a document. */
+function i18nSay(t){ return i18nLookup(String(t)) || t; }
 function i18nText(raw){
   var core = raw.trim(); if(!core) return raw;
   var t = i18nLookup(core); if(t == null) return raw;
@@ -305,6 +338,8 @@ function i18nTextNode(n){
   if(n.parentNode && n.parentNode.closest && n.parentNode.closest('[translate="no"]')) return;
   var rec = I18N.map.get(n), base = (rec && n.nodeValue === rec.out) ? rec.orig : n.nodeValue;
   var out = currentLangCode() === 'en' ? base : i18nText(base);
+  /* a choice in a list keeps its English value: only the word on the screen changes, never what is saved */
+  if(out !== base && n.parentNode && n.parentNode.nodeName === 'OPTION' && !n.parentNode.hasAttribute('value')) n.parentNode.setAttribute('value', base.trim());
   if(out !== n.nodeValue) n.nodeValue = out;
   if(out !== base || rec) I18N.map.set(n, { orig: base, out: out });
 }
@@ -5270,7 +5305,7 @@ function eliteAuditHtml(){
   var a = eliteAuditCart(State.cart);
   if(!a.length) return '';
   return '<div class="banner" style="display:block;margin:8px 0;border-color:var(--warn);">' + a.slice(0,4).map(function(x){
-    return '<div style="font-size:13px;line-height:1.5;">'+ICONS.warn+' <strong>'+esc(x.name)+'</strong> '+esc(tr(x.text))+'</div>';
+    return '<div style="font-size:13px;line-height:1.5;">'+ICONS.warn+' <strong>'+esc(x.name)+'</strong> '+esc(i18nSay(x.text))+'</div>';
   }).join('') + (a.length > 4 ? '<div style="font-size:12px;color:var(--text-muted);">+ '+(a.length-4)+' '+esc(tr('more'))+'</div>' : '') +
   '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">'+esc(tr('This is a check, not a block. Confirm tax rules with NamRA if you are unsure.'))+'</div></div>';
 }
@@ -6167,12 +6202,12 @@ function startNewBusiness(){
   WS.add(nid);
   WS.setActive(nid);
   try{ clearSessionLocal(); }catch(e){}
-  location.reload();
+  pesaSafeReload();
 }
 function switchBusiness(id){
   if(!State.company && WS.id !== 'default') WS.remove(WS.id);
   WS.setActive(id);
-  location.reload();
+  pesaSafeReload();
 }
 /* Delete a business that is stored on this device. Protected by that business's Owner password. */
 function openDeleteBusinessSheet(rid){
@@ -11023,7 +11058,7 @@ function pdStrip(doc, pal, x, y, W, heading, fields){
   var extra = Math.max(0, (avail - sum) / Math.max(1, fields.length)), scale = sum > avail ? avail / sum : 1;
   pdCard(doc, pal, x, y, W, h, null);
   pdSet(doc, 'f', pal.teal); doc.roundedRect(x + 4, y + 5.2, 1.3, 3.7, 0.4, 0.4, 'F');
-  doc.setFont('helvetica','bold'); doc.setFontSize(8); pdSet(doc, 't', pal.mid); pdCS(doc, 0.5); doc.text(String(tr(heading)).toUpperCase(), x + 7.2, y + 8.4); pdCS(doc, 0);
+  doc.setFont('helvetica','bold'); var hs = 8, ht = String(tr(heading)).toUpperCase(); doc.setFontSize(hs); while(hs > 5.4 && doc.getTextWidth(ht) + ht.length*0.5 > 43){ hs -= 0.2; doc.setFontSize(hs); } pdSet(doc, 't', pal.mid); pdCS(doc, 0.5); doc.text(ht, x + 7.2, y + 8.4); pdCS(doc, 0);   /* a long heading gets smaller, it never runs into the first field */
   var fx = x + 52;
   fields.forEach(function(f, i){
     var fw = ws[i]*scale + extra;
@@ -16583,7 +16618,7 @@ function attemptCloudReconnect(){
       toast('Reconnected, your offline sales and changes are now synced to the cloud');
       // Reload so every part of the app re-subscribes cleanly against the
       // now-available cloud database instead of the local fallback.
-      pesaKeepForReload(); setTimeout(function(){ location.reload(); }, 1200);
+      setTimeout(function(){ pesaSafeReload(true); }, 1200);
     }catch(e){
       _reconnectTried = false; // allow a later retry (e.g. next 'online' event)
     }
@@ -16981,11 +17016,26 @@ var ACCT_CHART = [
 ].map(function(a){ return { code:a[0], name:a[1], type:a[2], group:a[3] }; });
 var ACCT_BY = {}; ACCT_CHART.forEach(function(a){ ACCT_BY[a.code] = a; });
 var ACCT_EXP = { 'Stock purchase':'1200', 'Rent':'5110', 'Electricity':'5120', 'Water':'5125', 'Transport':'5100', 'Wages':'5130', 'Airtime/Data':'5140', 'Maintenance':'5150', 'Other':'5190' };
+/* before 2026.11.77 a category or payment source chosen in Afrikaans or German was saved as the translated word */
+var ACCT_CAT_OLD = { 'Voorraadaankoop':'Stock purchase', 'Bestandseinkauf':'Stock purchase', 'Huur':'Rent', 'Miete':'Rent', 'Instandhouding':'Maintenance', 'Wartung':'Maintenance', 'Ander':'Other', 'Andere':'Other', 'Sonstige':'Other' };
+function acctCat(c){ c = String(c || ''); return ACCT_CAT_OLD[c] || c; }
+var ACCT_TYPE = { ASSET:'Asset', LIABILITY:'Liability', EQUITY:'Equity', REVENUE:'Income', EXPENSE:'Expense' };
+/** The description of an entry in the chosen language. Names, products and numbers stay as they were typed. The saved text is never changed. */
+function acctMemoSay(m){
+  if(!m || currentLangCode() === 'en') return m;
+  m = String(m);
+  var w = currentLangCode() === 'af' ? { from:'van', to:'aan', 'for':'vir', rc:'van kwitansie' } : currentLangCode() === 'de' ? { from:'von', to:'an', 'for':'für', rc:'zu Beleg' } : null;
+  if(w) m = m.replace(/^((?:Sale|Refund|Void)(?: \S+)?) of receipt /, '$1 ' + w.rc + ' ')
+    .replace(/^((?:Sale|Refund|Void)(?: \d\S*)?(?: (?:van kwitansie|zu Beleg) \S+)?|Supplier invoice(?: \S+)?|Payment received|Money given back) (from|to|for) /, function(_, x, y){ return x + ' ' + w[y] + ' '; });
+  var h = m.match(/^(Sale|Refund|Void|Supplier invoice|Payment to|Payment received|Money given back|Customer balance brought forward|Opening balances|Wastage|Stock purchase|Rent|Electricity|Water|Transport|Wages|Airtime\/Data|Maintenance|Other|Expense)(?=$|[ :(])/);
+  if(h) m = tr(h[1]) + m.slice(h[1].length);
+  return m.replace(/\((cash|card|credit|on credit|wallet|voucher|bank transfer|Cash|Card|Bank transfer|Mobile wallet|Cheque|Other)\)/, function(_, w){ return '(' + tr(w) + ')'; });
+}
 function acctSrc(label){
   var s = String(label || '').toLowerCase();
-  if(/cash/.test(s)) return '1000';
-  if(/wallet/.test(s)) return '1010';
-  if(/bank|transfer|eft|cheque|card/.test(s)) return '1020';
+  if(/cash|kontant|kassenschublade|^bar$/.test(s)) return '1000';
+  if(/wallet|beursie/.test(s)) return '1010';
+  if(/bank|transfer|eft|cheque|card|tjek|scheck|kaart|karte/.test(s)) return '1020';
   return '1040';
 }
 function acctC(n){ var v = Number(n); if(!isFinite(v)) return 0; return Math.round(v * 100 + (v >= 0 ? 1e-7 : -1e-7)); }
@@ -17066,8 +17116,8 @@ function acctSaleJournal(s, ctx){
 function acctExpenseJournal(e, ctx){
   var A = acctC(e.amount), flags = [], V = taxRegisteredOn(ctx.dateKey(e.createdAt)) ? acctC(e.vat) : 0;
   if(V < 0 || V > A){ V = 0; flags.push('VAT_IGNORED'); }
-  var acct = ACCT_EXP[e.category || ''] || '5190';
-  if(!ACCT_EXP[e.category || '']) flags.push('CATEGORY_UNKNOWN');
+  var acct = ACCT_EXP[acctCat(e.category)] || '5190';
+  if(!ACCT_EXP[acctCat(e.category)]) flags.push('CATEGORY_UNKNOWN');
   return { id:'EXP-' + e.id, date:ctx.dateKey(e.createdAt), kind:'EXPENSE', ref:e.ref || e.id, memo:(e.category || 'Expense') + (e.note ? ': ' + e.note : ''),
     lines:acctKeep([acctLine(acct, A - V, 0), acctLine('1400', V, 0), acctLine(acctSrc(e.paidFrom), 0, A)]), flags:flags };
 }
@@ -17248,7 +17298,7 @@ function acctChecks(G, B, v){
   neg.forEach(function(r){ add('warn', r.name + ' is below zero (' + acctM(r.close) + '). ' + (r.code === '1200' ? 'Usually opening stock has not been entered, or stock was sold that was not recorded as bought. Enter opening balances.' : 'Check that opening balances and every payment have been recorded.')); });
   if(v.tb.rows.some(function(r){ return r.code === '1040' && r.close !== 0; })) add('info', 'Customer payments and some payments have no cash, bank or wallet recorded, so they sit in “Receipts and payments with no source recorded”. Your accountant can move them when the bank statement is checked.');
   if(v.tb.rows.some(function(r){ return r.code === '1030' && r.close !== 0; })) add('info', 'Card takings stay in “Card takings not yet settled to the bank” until they are matched to the bank statement. RoyalStay does not see the bank.');
-  var stockBuy = G.expenses.some(function(e){ return e.category === 'Stock purchase' && acctDK(e.createdAt) >= v.from && acctDK(e.createdAt) <= v.to; });
+  var stockBuy = G.expenses.some(function(e){ return acctCat(e.category) === 'Stock purchase' && acctDK(e.createdAt) >= v.from && acctDK(e.createdAt) <= v.to; });
   var supBuy = G.supInv.some(function(i){ var d = i.date || acctDK(i.createdAt); return d >= v.from && d <= v.to; });
   if(stockBuy && supBuy) add('warn', 'This period has both Stock purchase expenses and supplier invoices. Record each purchase once, or stock and payables will be counted twice.');
   if(v.to >= B.last && B.last){
@@ -17336,7 +17386,7 @@ function maybeAutoFileAccounts(){
 }
 
 /* ---- the documents ---- */
-function acctLabelOf(key){ return periodLabelOf(key); }
+function acctLabelOf(key){ var p = key.split('-'); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString(uiLocale(), { month:'long', year:'numeric' }); }
 function acctDateText(k){ return fmtDateNice(k + 'T00:00:00'); }
 function acctDocNo(meta){ return meta.periodKey ? 'ACC-' + meta.periodKey + '-R' + meta.revision : 'ACC-' + String(meta.from).replace(/-/g, '') + '-' + String(meta.to).replace(/-/g, '') + '-I'; }
 /** The accounting pack: summary and checks, income statement, VAT working figures, trial balance, balance sheet, daily ledger summary. */
@@ -17359,7 +17409,7 @@ function acctDrawPdf(v, meta){
   pdPill(doc, pal, m + W, ty + 1.5, meta.interim ? tr('Interim') : tr('Filed'));
   var gen = new Date(meta.generatedAt);
   y += pdStrip(doc, pal, m, y, W, 'Document details', [
-    ['Business', meta.shopName], ['Period', acctDateText(v.from) + ' to ' + acctDateText(v.to)], ['Document no', acctDocNo(meta)],
+    ['Business', meta.shopName], ['Period', acctRangeText(v.from, v.to)], ['Document no', acctDocNo(meta)],
     ['Prepared', fmtDateNice(gen) + ' ' + gen.toLocaleTimeString(uiLocale(), { hour:'2-digit', minute:'2-digit' })]
   ]) + 5;
   note([meta.tin ? tr('TIN') + ' ' + meta.tin : '', meta.vatNumber ? tr('VAT number') + ' ' + meta.vatNumber : tr('Not VAT registered'), meta.generatedBy ? tr('Prepared by') + ' ' + meta.generatedBy : ''].filter(Boolean).join('   |   '));
@@ -17369,12 +17419,12 @@ function acctDrawPdf(v, meta){
   two([[tr('Sales (excluding VAT)'), acctM(P.revenue)], [tr('Cost of goods sold and wastage'), acctM(-(P.cogs + P.wastage))], [tr('Gross profit'), acctM(P.grossProfit)], [tr('Operating expenses'), acctM(-P.opex)]], [2]);
   need(14); y += pdTotalBar(doc, pal, m, y, W, P.net >= 0 ? 'Net profit' : 'Net loss', acctM(Math.abs(P.net)), 13) + 8;
   sect('Checks on these figures', 24);
-  tbl([{ label:'Result', width:22 }, { label:'Check', width:W - 22, wrap:true }], v.checks.map(function(c){ return [c.level === 'ok' ? tr('Passed') : c.level === 'fail' ? tr('FAILED') : c.level === 'warn' ? tr('Review') : tr('Note'), tr(c.text)]; }));
+  tbl([{ label:'Result', width:22 }, { label:'Check', width:W - 22, wrap:true }], v.checks.map(function(c){ return [c.level === 'ok' ? tr('Passed') : c.level === 'fail' ? tr('FAILED') : c.level === 'warn' ? tr('Review') : tr('Note'), i18nSay(c.text)]; }));
 
   sect('Income statement', 70);
   var rows = [[tr('Sales, standard rated'), acctM(P.salesStandard)], [tr('Sales, zero rated (0%)'), acctM(P.salesZero)], [tr('Sales, VAT exempt'), acctM(P.salesExempt)], [tr('Total sales (excluding VAT)'), acctM(P.revenue)],
     [tr('Cost of goods sold'), acctM(-P.cogs)], [tr('Stock wastage and shrinkage'), acctM(-P.wastage)], [tr('Gross profit'), acctM(P.grossProfit)]];
-  P.expenses.forEach(function(r){ rows.push([r.name, acctM(-r.amount)]); });
+  P.expenses.forEach(function(r){ rows.push([tr(r.name), acctM(-r.amount)]); });
   rows.push([tr('Total operating expenses'), acctM(-P.opex)], [P.net >= 0 ? tr('Net profit for the period') : tr('Net loss for the period'), acctM(P.net)]);
   var boldIdx = [3, 6, rows.length - 2, rows.length - 1];
   two(rows, boldIdx);
@@ -17391,25 +17441,25 @@ function acctDrawPdf(v, meta){
 
   sect('Trial balance', 50);
   var T = v.tb;
-  var trows = T.rows.map(function(r){ return [r.code + '  ' + r.name, acctM(r.open), acctM(r.dr), acctM(r.cr), acctM(r.close)]; });
+  var trows = T.rows.map(function(r){ return [r.code + '  ' + tr(r.name), acctM(r.open), acctM(r.dr), acctM(r.cr), acctM(r.close)]; });
   trows.push([tr('Totals'), acctM(T.openNet), acctM(T.totalDr), acctM(T.totalCr), acctM(T.closeNet)]);
   tbl([{ label:'Account', width:W - 120, wrap:true }, { label:'Opening', width:30, align:'right' }, { label:'Debits', width:30, align:'right' }, { label:'Credits', width:30, align:'right' }, { label:'Closing', width:30, align:'right' }], trows, [trows.length - 1]);
   note('Opening and closing are debit minus credit: a positive figure is a debit balance, a negative figure is a credit balance. Balances are cumulative from the start of the books.');
 
   sect('Statement of financial position', 70);
   var Bs = v.bs, bsr = [[tr('ASSETS'), '']];
-  Bs.assets.forEach(function(r){ bsr.push([r.code + '  ' + r.name, acctM(r.amount)]); });
+  Bs.assets.forEach(function(r){ bsr.push([r.code + '  ' + tr(r.name), acctM(r.amount)]); });
   bsr.push([tr('Total assets'), acctM(Bs.totalAssets)], [tr('LIABILITIES'), '']);
-  Bs.liabilities.forEach(function(r){ bsr.push([r.code + '  ' + r.name, acctM(r.amount)]); });
+  Bs.liabilities.forEach(function(r){ bsr.push([r.code + '  ' + tr(r.name), acctM(r.amount)]); });
   bsr.push([tr('Total liabilities'), acctM(Bs.totalLiabilities)], [tr('EQUITY'), '']);
   Bs.equity.forEach(function(r){ bsr.push([tr(r.name), acctM(r.amount)]); });
   bsr.push([tr('Total equity'), acctM(Bs.totalEquity)], [tr('Total liabilities and equity'), acctM(Bs.totalLiabilities + Bs.totalEquity)]);
-  var bb = []; bsr.forEach(function(r, i){ if(r[1] === '' || /^(Total|Totaal|Gesamt)/.test(r[0])) bb.push(i); });
+  var bb = []; bsr.forEach(function(r, i){ if(r[1] === '' || /^(Tota|Gesamt)/.test(r[0])) bb.push(i); });
   two(bsr, bb);
 
   sect('Ledger summary by day', 40);
   if(v.daily.length){
-    var drows = v.daily.map(function(d){ return [d[0], d[1] + '  ' + (ACCT_BY[d[1]] ? ACCT_BY[d[1]].name : ''), String(d[4]), d[2] ? acctM(d[2]) : '', d[3] ? acctM(d[3]) : '']; });
+    var drows = v.daily.map(function(d){ return [d[0], d[1] + '  ' + (ACCT_BY[d[1]] ? tr(ACCT_BY[d[1]].name) : ''), String(d[4]), d[2] ? acctM(d[2]) : '', d[3] ? acctM(d[3]) : '']; });
     tbl([{ label:'Date', width:24 }, { label:'Account', width:W - 24 - 14 - 54, wrap:true }, { label:'Lines', width:14, align:'right' }, { label:'Debits', width:27, align:'right' }, { label:'Credits', width:27, align:'right' }], drows);
     note('Every sale, expense, supplier invoice, payment, wastage entry and customer payment is a journal in RoyalStay. The journal lists each line one by one.');
   } else note('No transactions in this period.');
@@ -17487,10 +17537,12 @@ function acctTableDoc(ctor, o){
   pdfTable(doc, { x:m, y:y, width:W, columns:o.cols, rows:o.rows, boldRows:o.bold });
   return doc;
 }
-function acctXlsxBlocks(title, info, cols, rows, bold){
-  var b = [{ k:'p', c:{ t:title, b:true, fs:16 }, lv:'title' }];
-  info.forEach(function(r){ b.push({ k:'p', c:{ t:r[0] + ': ' + r[1], b:false, fs:9 }, lv:'p' }); });
-  b.push({ k:'table', cols:cols.map(function(c){ return { label:c.label, align:c.align || 'left', width:c.width }; }), rows:rows, bold:bold || [] });
+/* cells: which columns hold words that are translated (account names, headings) */
+function acctXlsxBlocks(title, info, cols, rows, bold, cells){
+  if(cells) rows = rows.map(function(r){ r = r.slice(); cells.forEach(function(i){ r[i] = typeof r[i] === 'string' ? tr(r[i]) : r[i]; }); return r; });
+  var b = [{ k:'p', c:{ t:tr(title), b:true, fs:16 }, lv:'title' }];
+  info.forEach(function(r){ b.push({ k:'p', c:{ t:tr(r[0]) + ': ' + r[1], b:false, fs:9 }, lv:'p' }); });
+  b.push({ k:'table', cols:cols.map(function(c){ return { label:tr(c.label), align:c.align || 'left', width:c.width }; }), rows:rows, bold:bold || [] });
   return b;
 }
 async function acctJournalData(from, to, rec){
@@ -17500,7 +17552,7 @@ async function acctJournalData(from, to, rec){
     j.lines.forEach(function(l, i){
       n++; dr += l.dr; cr += l.cr;
       rows.push([j.id, j.date, j.kind, j.ref, j.memo, i + 1, l.account, ACCT_BY[l.account].name, l.dr ? acctNum(l.dr) : '', l.cr ? acctNum(l.cr) : '']);
-      pdf.push([j.date, (j.ref || j.id) + ' / ' + (i + 1), (j.memo || (j.kind + ' ' + (j.ref || ''))), l.account + '  ' + ACCT_BY[l.account].name, l.dr ? acctNum(l.dr) : '', l.cr ? acctNum(l.cr) : '']);
+      pdf.push([j.date, (j.ref || j.id) + ' / ' + (i + 1), (acctMemoSay(j.memo) || (j.kind + ' ' + (j.ref || ''))), l.account + '  ' + tr(ACCT_BY[l.account].name), l.dr ? acctNum(l.dr) : '', l.cr ? acctNum(l.cr) : '']);
     });
   });
   pdf.push(['', n + ' ' + tr('lines'), '', tr('Totals'), acctNum(dr), acctNum(cr)]);
@@ -17512,28 +17564,28 @@ async function acctDownloadJournal(from, to, rec){
   var ready = await ensureJsPDF(); if(!ready){ toast(tr('Couldn’t load the PDF engine. Check your connection and try again')); return; }
   toast(tr('Preparing documents…'));
   var d = await acctJournalData(from, to, rec), G = d.G, csv = await acctJournalCsv(from, to, rec);
-  var details = [['Business', G.shopName], ['Period', acctDateText(from) + ' to ' + acctDateText(to)], ['Entries', String(d.n) + ' ' + tr('lines')], ['Status', d.match]];
+  var details = [['Business', G.shopName], ['Period', acctRangeText(from, to)], ['Entries', String(d.n) + ' ' + tr('lines')], ['Status', d.match]];
   var doc = acctTableDoc(getJsPDF(), { title:'Accounting journal', pill:rec ? 'Filed' : 'Interim', details:details,
     notes:[[G.tin ? tr('TIN') + ' ' + G.tin : '', G.vatNumber ? tr('VAT number') + ' ' + G.vatNumber : tr('Not VAT registered')].filter(Boolean).join('   |   '), tr('Source fingerprint (SHA-256)') + ': ' + d.fp, tr('Amounts are in NAD. Each line is one side of a journal: debits equal credits in every journal.')],
     cols:[{ label:'Date', width:20 }, { label:'Journal / line', width:34, wrap:true }, { label:'Description', width:50, wrap:true }, { label:'Account', width:38, wrap:true }, { label:'Debit', width:20, align:'right' }, { label:'Credit', width:20, align:'right' }],
     rows:d.pdf, bold:[d.pdf.length - 1] });
   var xcols = [{ label:'Journal id' }, { label:'Date' }, { label:'Kind' }, { label:'Reference' }, { label:'Description' }, { label:'Line', align:'right' }, { label:'Account code' }, { label:'Account name' }, { label:'Debit', align:'right' }, { label:'Credit', align:'right' }];
-  var xb = acctXlsxBlocks('Accounting journal', [['Business', G.shopName], ['TIN', G.tin], ['VAT number', G.vatNumber], ['Period', from + ' to ' + to], ['Source fingerprint (SHA-256)', d.fp], ['Status', d.match], ['Amounts in', 'NAD']], xcols, d.rows, [d.rows.length - 1]);
+  var xb = acctXlsxBlocks('Accounting journal', [['Business', G.shopName], ['TIN', G.tin], ['VAT number', G.vatNumber], ['Period', from + ' to ' + to], ['Source fingerprint (SHA-256)', d.fp], ['Status', d.match], ['Amounts in', 'NAD']], xcols, d.rows, [d.rows.length - 1], [0, 7]);
   var ok = await saveGeneratedPdf(doc, 'journal-' + from + '-to-' + to + '.pdf', { csv:csv, xlsxBlocks:xb, maxPicturePages:8 });
   if(ok){ logAudit('accounts_downloaded', 'accounting', rec ? rec.periodKey : null, 'Downloaded journal ' + from + ' to ' + to); toast(tr('Journal downloaded')); }
 }
 async function acctDownloadTb(rec){
   var ready = await ensureJsPDF(); if(!ready){ toast(tr('Couldn’t load the PDF engine. Check your connection and try again')); return; }
-  var T = rec.tb, pdf = T.rows.map(function(r){ return [r.code, r.name, r.type, acctNum(r.open), acctNum(r.dr), acctNum(r.cr), acctNum(r.close)]; }), tot = [tr('Totals'), '', '', acctNum(T.openNet), acctNum(T.totalDr), acctNum(T.totalCr), acctNum(T.closeNet)];
+  var T = rec.tb, pdf = T.rows.map(function(r){ return [r.code, tr(r.name), tr(ACCT_TYPE[r.type] || r.type), acctNum(r.open), acctNum(r.dr), acctNum(r.cr), acctNum(r.close)]; }), tot = [tr('Totals'), '', '', acctNum(T.openNet), acctNum(T.totalDr), acctNum(T.totalCr), acctNum(T.closeNet)];
   pdf.push(tot);
-  var details = [['Business', rec.shopName], ['Period', acctDateText(rec.from) + ' to ' + acctDateText(rec.to)], ['Revision', String(rec.revision)], ['Filed', fmtDateNice(new Date(rec.generatedAt))]];
+  var details = [['Business', rec.shopName], ['Period', acctRangeText(rec.from, rec.to)], ['Revision', String(rec.revision)], ['Filed', fmtDateNice(new Date(rec.generatedAt))]];
   var doc = acctTableDoc(getJsPDF(), { title:'Trial balance', pill:rec.revision === 'interim' ? 'Interim' : 'Filed', details:details,
     notes:[tr('Record hash') + ': ' + rec.hash, tr('Opening and closing are debit minus credit: a positive figure is a debit balance, a negative figure is a credit balance. Amounts are in NAD.')],
     cols:[{ label:'Code', width:16 }, { label:'Account', width:52, wrap:true }, { label:'Type', width:22 }, { label:'Opening', width:23, align:'right' }, { label:'Debits', width:23, align:'right' }, { label:'Credits', width:23, align:'right' }, { label:'Closing', width:23, align:'right' }],
     rows:pdf, bold:[pdf.length - 1] });
   var xrows = T.rows.map(function(r){ return [r.code, r.name, r.type, acctNum(r.open), acctNum(r.dr), acctNum(r.cr), acctNum(r.close)]; }); xrows.push(['Totals', '', '', acctNum(T.openNet), acctNum(T.totalDr), acctNum(T.totalCr), acctNum(T.closeNet)]);
   var xb = acctXlsxBlocks('Trial balance', [['Business', rec.shopName], ['Period', rec.from + ' to ' + rec.to], ['Revision', String(rec.revision)], ['Record hash', rec.hash], ['Amounts in', 'NAD']],
-    [{ label:'Account code' }, { label:'Account name' }, { label:'Type' }, { label:'Opening (debit minus credit)', align:'right' }, { label:'Debits', align:'right' }, { label:'Credits', align:'right' }, { label:'Closing (debit minus credit)', align:'right' }], xrows, [xrows.length - 1]);
+    [{ label:'Account code' }, { label:'Account name' }, { label:'Type' }, { label:'Opening (debit minus credit)', align:'right' }, { label:'Debits', align:'right' }, { label:'Credits', align:'right' }, { label:'Closing (debit minus credit)', align:'right' }], xrows.map(function(r){ r = r.slice(); r[2] = ACCT_TYPE[r[2]] || r[2]; return r; }), [xrows.length - 1], [0, 1, 2]);
   var ok = await saveGeneratedPdf(doc, 'trial-balance-' + rec.periodKey + '-r' + rec.revision + '.pdf', { csv:acctTbCsv(rec), xlsxBlocks:xb, maxPicturePages:8 });
   if(ok){ logAudit('accounts_downloaded', 'accounting', rec.periodKey, 'Downloaded trial balance ' + rec.periodKey + ' revision ' + rec.revision); toast(tr('Trial balance downloaded')); }
 }
@@ -17558,7 +17610,7 @@ function acctVatPeriodsFor(cat, nowKey, keysWithActivity){
     return { end:e, start:startKey, months:[startKey, e], due:todayKey(due), open:e >= nowKey };
   });
 }
-function acctVatLabel(p){ return acctLabelOf(p.start) + ' to ' + acctLabelOf(p.end); }
+function acctVatLabel(p){ return acctLabelOf(p.start) + ' ' + tr('to') + ' ' + acctLabelOf(p.end); }
 async function acctVatDoc(p){
   var ready = await ensureJsPDF(); if(!ready){ toast(tr('Couldn’t load the PDF engine. Check your connection and try again')); return null; }
   var G = await acctGather(), B = acctBuild(G), have = {}; State.accountingPeriods.forEach(function(r){ have[r.periodKey] = r; });
@@ -17601,7 +17653,7 @@ function acctChip(text, kind){ return '<span class="chip inv-type" style="'+(kin
 function acctCheckHtml(c){
   var col = c.level === 'ok' ? 'var(--success)' : c.level === 'fail' ? 'var(--danger)' : c.level === 'warn' ? '#c47f00' : 'var(--text-muted)';
   var mark = c.level === 'ok' ? '✓' : c.level === 'fail' ? '✗' : c.level === 'warn' ? '!' : 'i';
-  return '<div style="display:flex;gap:8px;padding:5px 0;font-size:12.5px;line-height:1.4;"><b style="color:'+col+';min-width:14px;text-align:center;">'+mark+'</b><span>'+esc(tr(c.text))+'</span></div>';
+  return '<div style="display:flex;gap:8px;padding:5px 0;font-size:12.5px;line-height:1.4;"><b style="color:'+col+';min-width:14px;text-align:center;">'+mark+'</b><span>'+esc(i18nSay(c.text))+'</span></div>';
 }
 function acctRowHtml(r, st){
   var P = r.pl || {}, net = P.net || 0;
@@ -17637,7 +17689,7 @@ function acctListHtml(status){
 function acctVatListHtml(plist){
   var cat = acctVatCategory();
   var html = '<div class="field" style="margin-bottom:10px;"><label>'+tr('Your VAT category')+'</label><select id="acVatCat"><option value="">'+tr('Choose')+'</option>' +
-    '<option value="A"'+(cat === 'A' ? ' selected' : '')+'>A: periods end Jan, Mar, May, Jul, Sep, Nov</option><option value="B"'+(cat === 'B' ? ' selected' : '')+'>B: periods end Feb, Apr, Jun, Aug, Oct, Dec</option></select>' +
+    '<option value="A"'+(cat === 'A' ? ' selected' : '')+'>'+tr('A: periods end Jan, Mar, May, Jul, Sep, Nov')+'</option><option value="B"'+(cat === 'B' ? ' selected' : '')+'>'+tr('B: periods end Feb, Apr, Jun, Aug, Oct, Dec')+'</option></select>' +
     '<div class="hint" style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">'+tr('Check your VAT registration certificate or ITAS. RoyalStay cannot tell which one NamRA gave you.')+'</div></div>';
   if(!cat) return html;
   if(!plist.length) return html + '<div class="empty" style="padding:10px 0;"><div class="s">'+tr('No VAT periods with activity yet.')+'</div></div>';
@@ -17709,7 +17761,7 @@ function acctAlerts(){
     if(acctVatDone(p.end) || p.days > 10) return out;
     out.push({ id:'vatdue-' + p.end, level:p.days < 0 ? 'high' : 'med', notify:true,
       title:p.days < 0 ? 'Your VAT return is ' + Math.abs(p.days) + ' day' + (Math.abs(p.days) === 1 ? '' : 's') + ' overdue' : p.days === 0 ? 'Your VAT return is due today' : 'Your VAT return is due in ' + p.days + ' day' + (p.days === 1 ? '' : 's'),
-      body:acctLabelOf(p.start) + ' to ' + acctLabelOf(p.end) + '. Get the working figures in the Accountant, then mark it as submitted.', go:'accountant', label:'Open Accountant' });
+      body:acctVatLabel(p) + '. Get the working figures in the Accountant, then mark it as submitted.', go:'accountant', label:'Open Accountant' });
   }catch(e){}
   return out;
 }
@@ -17738,7 +17790,7 @@ function acctSmart(G, B, vAll){
     var p = acctVatLatest(cat, now), done = acctVatDone(p.end);
     var net = 0; p.months = [p.start, p.end];
     p.months.forEach(function(k){ var h = State.accountingPeriods.find(function(r){ return r.periodKey === k; }); net += h ? h.vat.netPayable : acctView(G, B, k + '-01', acctMonthEnd(k)).vat.netPayable; });
-    var what = acctLabelOf(p.start) + ' to ' + acctLabelOf(p.end), est = (net >= 0 ? 'about ' + acctM(net) + ' to pay NamRA' : 'about ' + acctM(-net) + ' to claim back');
+    var what = acctVatLabel(p), est = (net >= 0 ? 'about ' + acctM(net) + ' to pay NamRA' : 'about ' + acctM(-net) + ' to claim back');
     if(done) add('ok', 'VAT return for ' + what + ' is marked as submitted.');
     else if(p.days < 0) add('bad', 'VAT return for ' + what + ' was due on ' + acctDateText(p.due) + ' (' + Math.abs(p.days) + ' days ago): ' + est + '.', 'vatdone', 'Mark submitted', p.end);
     else add(p.days <= 10 ? 'warn' : 'info', 'VAT return for ' + what + ' is due on ' + acctDateText(p.due) + ' (in ' + p.days + ' days): ' + est + '.', 'vatdone', 'Mark submitted', p.end);
@@ -17763,7 +17815,7 @@ function acctSmartHtml(S){
   var col = { ok:'var(--success)', info:'var(--text-muted)', warn:'#c47f00', bad:'var(--danger)' }, mark = { ok:'✓', info:'i', warn:'!', bad:'✗' };
   var tiles = '<div class="ac-tiles">' + S.tiles.map(function(t){ return '<div class="ac-tile"><div class="l">'+esc(tr(t.l))+'</div><div class="v num"'+(t.c ? ' style="color:var(--'+t.c+');"' : '')+'>'+esc(t.v)+'</div><div class="s">'+esc(tr(t.s))+'</div></div>'; }).join('') + '</div>';
   var list = S.todo.length ? S.todo.map(function(x, i){
-    return '<div class="ac-todo"><b style="background:'+col[x.level]+';">'+mark[x.level]+'</b><div class="tx">'+esc(tr(x.text))+'</div>' + (x.act && x.label ? '<button class="btn btn-ghost" data-acsa="'+i+'" type="button">'+esc(tr(x.label))+'</button>' : '') + '</div>';
+    return '<div class="ac-todo"><b style="background:'+col[x.level]+';">'+mark[x.level]+'</b><div class="tx">'+esc(i18nSay(x.text))+'</div>' + (x.act && x.label ? '<button class="btn btn-ghost" data-acsa="'+i+'" type="button">'+esc(tr(x.label))+'</button>' : '') + '</div>';
   }).join('') : '<div class="ac-todo"><b style="background:var(--success);">✓</b><div class="tx">'+tr('Nothing needs your attention. RoyalStay is keeping your books up to date for you.')+'</div></div>';
   return '<div class="section-title">'+tr('Your books right now')+'</div>' + tiles +
     '<div class="section-title">'+tr('RoyalStay suggests')+'</div><div class="tillcard" style="padding:6px 14px;">'+list+'</div>';
@@ -17821,10 +17873,10 @@ function acctHeroHtml(v, prevV, prevR){
     '<div class="ac-hero-l" style="color:' + col + ';">' + esc(word) + '</div>' +
     '<div class="ac-hero-n num" style="color:' + col + ';">' + esc(acctM(Math.abs(net))) + '</div>' +
     '<div class="ac-hero-s">' + esc(acctRangeText(v.from, v.to)) + '</div>';
-  if(P.revenue > 0 && net > 0) h += '<div class="ac-hero-s">' + esc(tr('That is') + ' ' + acctPct1(net, P.revenue) + ' ' + tr('of your sales')) + '</div>';
+  if(P.revenue > 0 && net > 0) h += '<div class="ac-hero-s">' + esc(i18nSay('That is ' + acctPct1(net, P.revenue) + ' of your sales')) + '</div>';
   if(prevV){
-    var d = net - prevV.pl.net, dw = d === 0 ? tr('The same as') : d > 0 ? tr('Up') + ' ' + acctM(d) + ' ' + tr('on') : tr('Down') + ' ' + acctM(-d) + ' ' + tr('on');
-    h += '<div class="ac-hero-c">' + esc(dw + ' ' + tr('the') + ' ' + prevR.days + ' ' + (prevR.days === 1 ? tr('day') : tr('days')) + ' ' + tr('before') + ' (' + (prevV.pl.net < 0 ? tr('loss') + ' ' : '') + acctM(Math.abs(prevV.pl.net)) + ')') + '</div>';
+    var d = net - prevV.pl.net, dw = d === 0 ? 'The same as' : d > 0 ? 'Up ' + acctM(d) + ' on' : 'Down ' + acctM(-d) + ' on';
+    h += '<div class="ac-hero-c">' + esc(i18nSay(dw + ' the ' + prevR.days + (prevR.days === 1 ? ' day' : ' days') + ' before (' + (prevV.pl.net < 0 ? 'loss ' : '') + acctM(Math.abs(prevV.pl.net)) + ')')) + '</div>';
   }
   return h + '</div>';
 }
@@ -17840,7 +17892,7 @@ function acctBreakdownHtml(v){
     row(tr('Gross profit'), acctM(P.grossProfit), 'ac-sub') +
     row(tr('Running costs'), '', 'ac-grp');
   if(!P.expenses.length) h += row(tr('None recorded'), acctM(0), '', 12);
-  P.expenses.forEach(function(r){ h += row(r.name, acctM(-r.amount), '', 12); });
+  P.expenses.forEach(function(r){ h += row(tr(r.name), acctM(-r.amount), '', 12); });
   h += row(tr('Total running costs'), acctM(-P.opex), 'ac-sub') + row(P.net < 0 ? tr('Net loss') : tr('Net profit'), acctM(Math.abs(P.net)), 'grand') + '</div>';
   return h;
 }
@@ -17880,14 +17932,14 @@ function acctDrawPlPdf(v, meta){
   ]) + 5;
   note([meta.tin ? tr('TIN') + ' ' + meta.tin : '', meta.vatNumber ? tr('VAT number') + ' ' + meta.vatNumber : tr('Not VAT registered'), meta.generatedBy ? tr('Prepared by') + ' ' + meta.generatedBy : ''].filter(Boolean).join('   |   '));
   need(14); y += pdTotalBar(doc, pal, m, y, W, P.net < 0 ? tr('Net loss') : P.net === 0 ? tr('Break even') : tr('Net profit'), acctM(Math.abs(P.net)), 13) + 6;
-  if(P.revenue > 0 && P.net > 0) note(tr('Profit is') + ' ' + acctPct1(P.net, P.revenue) + ' ' + tr('of sales for this period.'));
+  if(P.revenue > 0 && P.net > 0) note(i18nSay('Profit is ' + acctPct1(P.net, P.revenue) + ' of sales for this period.'));
   sect('Income statement', 70);
   var rows = [[tr('Sales, standard rated'), acctM(P.salesStandard)], [tr('Sales, zero rated (0%)'), acctM(P.salesZero)], [tr('Sales, VAT exempt'), acctM(P.salesExempt)]];
   if(P.salesNonVat) rows.push([tr('Sales, no VAT charged'), acctM(P.salesNonVat)]);
   var ti = rows.length; rows.push([tr('Total sales (excluding VAT)'), acctM(P.revenue)]);
   rows.push([tr('Cost of goods sold'), acctM(-P.cogs)], [tr('Stock wastage and shrinkage'), acctM(-P.wastage)]);
   var gi = rows.length; rows.push([tr('Gross profit'), acctM(P.grossProfit)]);
-  P.expenses.forEach(function(r){ rows.push([r.name, acctM(-r.amount)]); });
+  P.expenses.forEach(function(r){ rows.push([tr(r.name), acctM(-r.amount)]); });
   rows.push([tr('Total running costs'), acctM(-P.opex)], [P.net < 0 ? tr('Net loss for the period') : tr('Net profit for the period'), acctM(P.net)]);
   two(rows, [ti, gi, rows.length - 2, rows.length - 1]);
   if(meta.prev){
@@ -17897,7 +17949,7 @@ function acctDrawPlPdf(v, meta){
       [[acctRangeText(pp.from, pp.to), acctM(pp.v.pl.revenue), acctM(pp.v.pl.net), ''], [acctRangeText(v.from, v.to), acctM(P.revenue), acctM(P.net), (dn > 0 ? '+' : '') + acctM(dn)]], [1]);
   }
   sect('Checks on these figures', 24);
-  tbl([{ label:tr('Result'), width:22 }, { label:tr('Check'), width:W - 22, wrap:true }], v.checks.map(function(c){ return [c.level === 'ok' ? tr('Passed') : c.level === 'fail' ? tr('FAILED') : c.level === 'warn' ? tr('Review') : tr('Note'), tr(c.text)]; }));
+  tbl([{ label:tr('Result'), width:22 }, { label:tr('Check'), width:W - 22, wrap:true }], v.checks.map(function(c){ return [c.level === 'ok' ? tr('Passed') : c.level === 'fail' ? tr('FAILED') : c.level === 'warn' ? tr('Review') : tr('Note'), i18nSay(c.text)]; }));
   sect('How to check this report later', 50);
   note(tr('Report no') + ': ' + meta.no);
   note(tr('Records fingerprint') + ' (SHA-256): ' + meta.fingerprint);
@@ -17921,7 +17973,7 @@ function acctPlCsv(v, meta){
     [tr('Records fingerprint'), meta.fingerprint], [tr('Figures fingerprint'), meta.figuresHash], [], [tr('Item'), tr('Amount')],
     [tr('Sales, standard rated'), acctNum(P.salesStandard)], [tr('Sales, zero rated (0%)'), acctNum(P.salesZero)], [tr('Sales, VAT exempt'), acctNum(P.salesExempt)], [tr('Sales, no VAT charged'), acctNum(P.salesNonVat)],
     [tr('Total sales (excluding VAT)'), acctNum(P.revenue)], [tr('Cost of goods sold'), acctNum(-P.cogs)], [tr('Stock wastage and shrinkage'), acctNum(-P.wastage)], [tr('Gross profit'), acctNum(P.grossProfit)]];
-  P.expenses.forEach(function(r){ rows.push([r.name, acctNum(-r.amount)]); });
+  P.expenses.forEach(function(r){ rows.push([tr(r.name), acctNum(-r.amount)]); });
   rows.push([tr('Total running costs'), acctNum(-P.opex)], [P.net < 0 ? tr('Net loss') : tr('Net profit'), acctNum(P.net)]);
   return rows.map(function(r){ return r.map(acctCsvQ).join(','); }).join('\r\n');
 }
@@ -18113,7 +18165,7 @@ function acctTableHtml(head, rows, boldRows){
 }
 function acctTbViewHtml(v){
   var T = v.tb, ok = T.totalDr === T.totalCr && T.closeNet === 0;
-  var rows = T.rows.map(function(r){ return [r.code, r.name, acctM(r.open), acctM(r.dr), acctM(r.cr), acctM(r.close)]; });
+  var rows = T.rows.map(function(r){ return [r.code, tr(r.name), acctM(r.open), acctM(r.dr), acctM(r.cr), acctM(r.close)]; });
   rows.push([tr('Totals'), '', acctM(T.openNet), acctM(T.totalDr), acctM(T.totalCr), acctM(T.closeNet)]);
   return '<div class="ac-badge ' + (ok ? 'ok' : 'bad') + '">' + (ok ? tr('In balance: debits equal credits') : tr('Not in balance. Check the notes on the Profit and Loss view')) + '</div>' +
     (T.rows.length ? acctTableHtml([tr('Code'), tr('Account'), tr('Opening'), tr('Debits'), tr('Credits'), tr('Closing')], rows, [rows.length - 1]) : '<div class="ac-help">' + tr('No entries for these dates yet.') + '</div>') +
@@ -18122,7 +18174,7 @@ function acctTbViewHtml(v){
 function acctBsViewHtml(v){
   var b = v.bs, ok = b.totalAssets === b.totalLiabilities + b.totalEquity;
   function part(title, list, total, totalLabel){
-    var rows = list.filter(function(r){ return r.amount !== 0 || r.code === 'CP'; }).map(function(r){ return [r.name, acctM(r.amount)]; });
+    var rows = list.filter(function(r){ return r.amount !== 0 || r.code === 'CP'; }).map(function(r){ return [tr(r.name), acctM(r.amount)]; });
     rows.push([tr(totalLabel), acctM(total)]);
     return '<div class="section-title"><span>' + tr(title) + '</span></div>' + acctTableHtml([tr('Account'), { l:'Amount', r:true }], rows, [rows.length - 1]);
   }
@@ -18150,17 +18202,17 @@ function acctGlViewHtml(B, from, to){
   if(!L.length) return '<div class="ac-help">' + tr('No entries for these dates yet.') + '</div>';
   return L.map(function(a){
     var shown = a.lines.slice(-60), hidden = a.lines.length - shown.length;
-    return '<details class="ac-gl"><summary><span><b>' + esc(a.code) + '</b> ' + esc(a.name) + '</span><span class="num">' + esc(acctM(a.close)) + '</span></summary>' +
+    return '<details class="ac-gl"><summary><span><b>' + esc(a.code) + '</b> ' + esc(tr(a.name)) + '</span><span class="num">' + esc(acctM(a.close)) + '</span></summary>' +
       '<div class="ac-help" style="margin:6px 0 4px;">' + tr('Opening') + ': ' + esc(acctM(a.open)) + ' · ' + a.lines.length + ' ' + tr('entries') + (hidden > 0 ? ' · ' + tr('showing the latest 60, download for all') : '') + '</div>' +
-      (shown.length ? acctTableHtml([tr('Date'), tr('Description'), { l:'Debit', r:true }, { l:'Credit', r:true }, { l:'Balance', r:true }], shown.map(function(x){ return [x.date, x.memo, x.dr ? acctM(x.dr) : '', x.cr ? acctM(x.cr) : '', acctM(x.bal)]; })) : '') + '</details>';
+      (shown.length ? acctTableHtml([tr('Date'), tr('Description'), { l:'Debit', r:true }, { l:'Credit', r:true }, { l:'Balance', r:true }], shown.map(function(x){ return [x.date, acctMemoSay(x.memo), x.dr ? acctM(x.dr) : '', x.cr ? acctM(x.cr) : '', acctM(x.bal)]; })) : '') + '</details>';
   }).join('');
 }
 function acctJrViewHtml(B, from, to){
   var js = B.journals.filter(function(j){ return j.date >= from && j.date <= to; }), shown = js.slice(-40).reverse();
   if(!js.length) return '<div class="ac-help">' + tr('No entries for these dates yet.') + '</div>';
   return '<div class="ac-help">' + js.length + ' ' + tr('entries') + (js.length > shown.length ? ' · ' + tr('showing the latest 40, download for all') : '') + '</div>' + shown.map(function(j){
-    return '<div class="ac-je"><div class="h"><b>' + esc(j.date) + '</b> <span>' + esc(j.memo || (j.kind + ' ' + (j.ref || ''))) + '</span></div>' +
-      j.lines.map(function(l){ return '<div class="r"><span>' + esc(l.account + ' ' + (ACCT_BY[l.account] ? ACCT_BY[l.account].name : '')) + '</span><span class="num">' + esc(l.dr ? acctM(l.dr) + ' Dr' : acctM(l.cr) + ' Cr') + '</span></div>'; }).join('') + '</div>';
+    return '<div class="ac-je"><div class="h"><b>' + esc(j.date) + '</b> <span>' + esc(acctMemoSay(j.memo) || (j.kind + ' ' + (j.ref || ''))) + '</span></div>' +
+      j.lines.map(function(l){ return '<div class="r"><span>' + esc(l.account + ' ' + (ACCT_BY[l.account] ? tr(ACCT_BY[l.account].name) : '')) + '</span><span class="num">' + esc(l.dr ? acctM(l.dr) + ' ' + tr('Dr') : acctM(l.cr) + ' ' + tr('Cr')) + '</span></div>'; }).join('') + '</div>';
   }).join('');
 }
 function acctDlHtml(label){ return '<div class="ac-btns"><button class="btn btn-primary" id="acViewDl" type="button">' + tr(label) + '</button></div><div class="ac-help">' + tr('Choose PDF, Excel or another format, or tap Email it to send it to anyone.') + '</div>'; }
@@ -18168,16 +18220,16 @@ async function acctDownloadBs(v, G){
   var ready = await ensureJsPDF(); if(!ready){ toast(tr('Couldn’t load the PDF engine. Check your connection and try again')); return; }
   var b = v.bs, pdf = [], bold = [], xr = [];
   function part(label, list, total, tl){
-    pdf.push([label, '']); bold.push(pdf.length - 1);
-    list.filter(function(r){ return r.amount !== 0 || r.code === 'CP'; }).forEach(function(r){ pdf.push([r.name, acctNum(r.amount)]); xr.push([label, r.name, acctNum(r.amount)]); });
-    pdf.push([tl, acctNum(total)]); bold.push(pdf.length - 1); xr.push([label, tl, acctNum(total)]);
+    pdf.push([tr(label), '']); bold.push(pdf.length - 1);
+    list.filter(function(r){ return r.amount !== 0 || r.code === 'CP'; }).forEach(function(r){ pdf.push([tr(r.name), acctNum(r.amount)]); xr.push([label, r.name, acctNum(r.amount)]); });
+    pdf.push([tr(tl), acctNum(total)]); bold.push(pdf.length - 1); xr.push([label, tl, acctNum(total)]);
   }
   part('Assets', b.assets, b.totalAssets, 'Total assets'); part('Liabilities', b.liabilities, b.totalLiabilities, 'Total liabilities'); part('Equity', b.equity, b.totalEquity, 'Total equity');
   var details = [['Business', G.shopName], ['Period end', acctDateText(v.to)], ['Amounts in', 'NAD']];
   var doc = acctTableDoc(getJsPDF(), { title:'Balance sheet', pill:'Interim', details:details,
     notes:[tr('A working view from the records in RoyalStay. It does not include your bank, fixed assets, loans or owner drawings. To be confirmed with your accountant.')],
     cols:[{ label:'Account', width:132, wrap:true }, { label:'Amount', width:50, align:'right' }], rows:pdf, bold:bold });
-  var xb = acctXlsxBlocks('Balance sheet', [['Business', G.shopName], ['Period end', v.to], ['Amounts in', 'NAD']], [{ label:'Section' }, { label:'Account' }, { label:'Amount', align:'right' }], xr, []);
+  var xb = acctXlsxBlocks('Balance sheet', [['Business', G.shopName], ['Period end', v.to], ['Amounts in', 'NAD']], [{ label:'Section' }, { label:'Account' }, { label:'Amount', align:'right' }], xr, [], [0, 1]);
   var csv = '﻿' + [['Section', 'Account', 'Amount']].concat(xr).map(function(r){ return r.map(acctCsvQ).join(','); }).join('\r\n') + '\r\n';
   var ok = await saveGeneratedPdf(doc, 'balance-sheet-' + v.to + '.pdf', { csv:csv, xlsxBlocks:xb, maxPicturePages:8 });
   if(ok){ logAudit('accounts_downloaded', 'accounting', null, 'Downloaded balance sheet ' + v.to); toast(tr('Balance sheet downloaded')); }
@@ -18186,16 +18238,16 @@ async function acctDownloadGl(from, to){
   var ready = await ensureJsPDF(); if(!ready){ toast(tr('Couldn’t load the PDF engine. Check your connection and try again')); return; }
   var G = await acctGather(), B = acctBuild(G), L = acctLedger(B, from, to), pdf = [], bold = [], xr = [];
   L.forEach(function(a){
-    pdf.push([a.code + '  ' + a.name, '', tr('Opening'), '', acctNum(a.open)]); bold.push(pdf.length - 1);
-    a.lines.forEach(function(x){ pdf.push([x.date, x.memo, x.dr ? acctNum(x.dr) : '', x.cr ? acctNum(x.cr) : '', acctNum(x.bal)]); xr.push([a.code, a.name, x.date, x.id, x.memo, x.dr ? acctNum(x.dr) : '', x.cr ? acctNum(x.cr) : '', acctNum(x.bal)]); });
+    pdf.push([a.code + '  ' + tr(a.name), '', tr('Opening'), '', acctNum(a.open)]); bold.push(pdf.length - 1);
+    a.lines.forEach(function(x){ pdf.push([x.date, acctMemoSay(x.memo), x.dr ? acctNum(x.dr) : '', x.cr ? acctNum(x.cr) : '', acctNum(x.bal)]); xr.push([a.code, a.name, x.date, x.id, x.memo, x.dr ? acctNum(x.dr) : '', x.cr ? acctNum(x.cr) : '', acctNum(x.bal)]); });
     pdf.push(['', tr('Closing'), '', '', acctNum(a.close)]); bold.push(pdf.length - 1);
   });
-  var details = [['Business', G.shopName], ['Period', acctDateText(from) + ' to ' + acctDateText(to)], ['Accounts', String(L.length)]];
+  var details = [['Business', G.shopName], ['Period', acctRangeText(from, to)], ['Accounts', String(L.length)]];
   var doc = acctTableDoc(getJsPDF(), { title:'General ledger', pill:'Interim', details:details,
     notes:[tr('Balance is debit minus credit: a positive figure is a debit balance, a negative figure a credit balance. Amounts are in NAD.')],
     cols:[{ label:'Date', width:34, wrap:true }, { label:'Description', width:62, wrap:true }, { label:'Debit', width:28, align:'right' }, { label:'Credit', width:28, align:'right' }, { label:'Balance', width:30, align:'right' }], rows:pdf, bold:bold });
   var xcols = [{ label:'Account code' }, { label:'Account name' }, { label:'Date' }, { label:'Journal id' }, { label:'Description' }, { label:'Debit', align:'right' }, { label:'Credit', align:'right' }, { label:'Balance', align:'right' }];
-  var xb = acctXlsxBlocks('General ledger', [['Business', G.shopName], ['Period', from + ' to ' + to], ['Amounts in', 'NAD']], xcols, xr, []);
+  var xb = acctXlsxBlocks('General ledger', [['Business', G.shopName], ['Period', from + ' to ' + to], ['Amounts in', 'NAD']], xcols, xr, [], [1]);
   var csv = '﻿' + [xcols.map(function(c){ return c.label; })].concat(xr).map(function(r){ return r.map(acctCsvQ).join(','); }).join('\r\n') + '\r\n';
   var ok = await saveGeneratedPdf(doc, 'general-ledger-' + from + '-to-' + to + '.pdf', { csv:csv, xlsxBlocks:xb, maxPicturePages:8 });
   if(ok){ logAudit('accounts_downloaded', 'accounting', null, 'Downloaded general ledger ' + from + ' to ' + to); toast(tr('General ledger downloaded')); }
@@ -18225,8 +18277,8 @@ var ACCT_CSS3 = '<style>' +
   '.ac-badge{border-radius:14px;padding:11px 13px;font-size:13.5px;font-weight:700;margin:6px 0 10px;border:1px solid;}.ac-badge.ok{background:rgba(75,120,227,.14);border-color:rgba(75,120,227,.5);color:#8FABF0;}.ac-badge.bad{background:rgba(255,138,122,.14);border-color:rgba(255,138,122,.5);color:#FFB3A8;}' +
   '.ac-tw{overflow-x:auto;border:1px solid rgba(124,157,240,.22);border-radius:14px;margin:6px 0 10px;}.ac-t{width:100%;border-collapse:collapse;font-size:12.5px;min-width:600px;}.ac-t td:nth-child(2){min-width:170px;}.ac-t th{background:rgba(43,87,212,.18);color:#CFDBF5;text-transform:uppercase;font-size:10.5px;letter-spacing:.08em;padding:8px 10px;text-align:left;}' +
   '.ac-t td{color:#EAEFFB;padding:7px 10px;border-top:1px solid rgba(124,157,240,.14);}.ac-t .r{text-align:right;white-space:nowrap;}.ac-t tr.b td{font-weight:800;background:rgba(255,255,255,.06);}' +
-  '.ac-gl{border:1px solid rgba(124,157,240,.22);border-radius:14px;padding:4px 12px 8px;margin-bottom:8px;background:rgba(255,255,255,.05);}.ac-gl summary{display:flex;justify-content:space-between;gap:10px;padding:9px 0;cursor:pointer;font-size:13.5px;}' +
-  '.ac-je{border:1px solid rgba(124,157,240,.22);border-radius:14px;padding:9px 12px;margin-bottom:8px;background:rgba(255,255,255,.05);font-size:12.5px;}.ac-je .h{margin-bottom:5px;}.ac-je .h span{color:var(--text-muted);}.ac-je .r{display:flex;justify-content:space-between;gap:10px;padding:2px 0;}' +
+  '.ac-gl{border:1px solid rgba(124,157,240,.22);border-radius:14px;padding:4px 12px 8px;margin-bottom:8px;background:rgba(255,255,255,.05);}.ac-gl summary .num{white-space:nowrap;}.ac-gl summary{display:flex;justify-content:space-between;gap:10px;padding:9px 0;cursor:pointer;font-size:13.5px;}' +
+  '.ac-je{border:1px solid rgba(124,157,240,.22);border-radius:14px;padding:9px 12px;margin-bottom:8px;background:rgba(255,255,255,.05);font-size:12.5px;}.ac-je .h{margin-bottom:5px;}.ac-je .r .num,.ac-dark .tillrow .v,.ac-dark .ac-tile .v{white-space:nowrap;}.ac-je .h span{color:var(--text-muted);}.ac-je .r{display:flex;justify-content:space-between;gap:10px;padding:2px 0;}' +
   '</style>';
 
 /** The Accountant page. */
@@ -21208,7 +21260,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.76';
+var APP_VERSION = '2026.11.77';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21220,17 +21272,26 @@ function pesaKeepForReload(){
     if(State.cart && State.cart.length) sessionStorage.setItem('pesa_cart_keep', JSON.stringify(State.cart));
   }catch(e){}
 }
+/* Records reach the device database a moment after they change, so every reload the app does itself first waits until all of them are stored. */
+function pesaSafeReload(keep){
+  var go = function(){ if(go.done) return; go.done = true; if(keep) pesaKeepForReload(); try{ location.reload(); }catch(e){} };
+  try{ Persist.saved().then(go, go); }catch(e){ go(); }
+  setTimeout(go, 6000);
+}
 function pesaAfterUpdateFresh(){
   try{ var t = parseInt(sessionStorage.getItem('pesa_after_update') || '0', 10); return !!t && Date.now() - t < 3*60000; }catch(e){ return false; }
 }
 function pesaRestoreKept(){
   try{
     var raw = sessionStorage.getItem('pesa_cart_keep'); if(!raw) return;
-    if(!State.session || !(State.ready && State.ready.products)){ if((pesaRestoreKept._n = (pesaRestoreKept._n||0) + 1) < 12) setTimeout(pesaRestoreKept, 1000); return; }
+    var again = function(){ if((pesaRestoreKept._n = (pesaRestoreKept._n||0) + 1) > 60) return false; setTimeout(pesaRestoreKept, 1000); return true; };
+    if(!State.session || !(State.ready && State.ready.products)){ again(); return; }
+    var cart = JSON.parse(raw), has = function(i){ return State.products.some(function(p){ return p.id === i.productId; }); };
+    // a product may still be on its way (slow phone, cloud): wait for it a little instead of dropping it from the sale
+    if(Array.isArray(cart) && !(State.cart && State.cart.length) && !cart.every(has) && (pesaRestoreKept._n||0) < 15 && again()) return;
     sessionStorage.removeItem('pesa_cart_keep');
-    var cart = JSON.parse(raw);
     if(Array.isArray(cart) && cart.length && !(State.cart && State.cart.length)){
-      State.cart = cart.filter(function(i){ return State.products.some(function(p){ return p.id === i.productId; }); });
+      State.cart = cart.filter(has);
       try{ renderCartBar(); }catch(e){}
       if(State.cart.length) toast(tr('RoyalStay updated. Your sale in progress was kept.'));
     }
@@ -21292,7 +21353,7 @@ function pesaShowUpdateBar(v){
   b.querySelector('#pesaUpdGo').addEventListener('click', pesaForceRefresh);
 }
 function pesaForceRefresh(){
-  var go = function(){ pesaKeepForReload(); try{ location.reload(); }catch(e){} };
+  var go = function(){ pesaSafeReload(true); };
   // download the newest page first and save it into the app cache, then reload from that saved copy. Nothing is deleted,
   // so a weak mobile connection can never leave RoyalStay without a copy, and the reload itself needs no network.
   toast(tr('Downloading the update...'));
@@ -21542,6 +21603,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.77', items:[
+    'Accounting now reads fully in Afrikaans and German, on the screen and in the documents. An expense category chosen in Afrikaans or German is always booked under the right account.'
+  ] },
   { v:'2026.11.76', items:[
     'The farmstall and curio shop are fully RoyalStay now, each with its own shop till, items and sales. They are part of RoyalStay Premium',
     'Payment references now start with RS, and downloaded files carry the RoyalStay name',
@@ -26195,7 +26259,7 @@ function fsBuild(G, B, from, to, back){
       T('Change in cash for the period', C.operating, D.operating), R('Cash at the start of the period', C.open, D.open, { k:1 }), R('Opening cash entered when the books started', C.start, D.start), T('Cash at the end of the period', C.open + C.start + C.operating, D.open + D.start + D.operating)]));
   var cd = keep([R('Received from customers, less refunds', C.by.customers, D.by.customers, { k:1 }), R('Paid for stock and to suppliers', C.by.stock, D.by.stock), R('Paid for wages and wage deductions', C.by.wages, D.by.wages), R('Paid for other running costs', C.by.other, D.by.other), T('Net cash from operating activities', C.direct, D.by.customers + D.by.stock + D.by.wages + D.by.other)]);
   var cb = FS_CASH.map(function(c){ var x = A(ACCT_BY[c].name, [c], 1); return x; }), ce = keep(cb.concat([T('Cash and cash equivalents', close(v, FS_CASH), close(pv, FS_CASH))]));
-  var tb = v.tb.rows.map(function(r){ return { l:r.code + '  ' + r.name, a:[r.close > 0 ? r.close : 0, r.close < 0 ? -r.close : 0], raw:1 }; });
+  var tb = v.tb.rows.map(function(r){ return { l:r.code + '  ' + tr(r.name), a:[r.close > 0 ? r.close : 0, r.close < 0 ? -r.close : 0], raw:1 }; });
   tb.push({ l:'Totals', b:true, a:[tb.reduce(function(a, r){ return a + r.a[0]; }, 0), tb.reduce(function(a, r){ return a + r.a[1]; }, 0)] });
   F.parts = [
     { k:'pl', t:'Statement of profit or loss', cols:span, rows:pl },
@@ -26347,7 +26411,7 @@ function fsDrawPdf(F, G, print){
     approval();
   });
   sect('Checks on these figures', 24);
-  y = pdfTable(doc, { x:m, y:y, width:W, columns:[{ label:tr('Result'), width:22 }, { label:tr('Check'), width:W - 22, wrap:true }], rows:F.checks.map(function(c){ return [c.level === 'ok' ? tr('Passed') : c.level === 'fail' ? tr('FAILED') : c.level === 'warn' ? tr('Review') : tr('Note'), tr(c.text)]; }) }) + 6;
+  y = pdfTable(doc, { x:m, y:y, width:W, columns:[{ label:tr('Result'), width:22 }, { label:tr('Check'), width:W - 22, wrap:true }], rows:F.checks.map(function(c){ return [c.level === 'ok' ? tr('Passed') : c.level === 'fail' ? tr('FAILED') : c.level === 'warn' ? tr('Review') : tr('Note'), i18nSay(c.text)]; }) }) + 6;
   if(print) note(tr('Records fingerprint') + ' (SHA-256): ' + print);
   var pages = doc.getNumberOfPages();
   for(var pg = 1; pg <= pages; pg++){ doc.setPage(pg); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); pdSet(doc, 't', pal.muted); doc.text(tr('Financial statements') + '  |  ' + (G.shopName || '') + '  |  ' + acctRangeText(F.from, F.to) + '  |  ' + tr('Page') + ' ' + pg + ' ' + tr('of') + ' ' + pages, m, 271.8); }
@@ -30917,7 +30981,7 @@ setInterval(updateHeader, 60000);
             if(!hadController || reloaded) return; reloaded = true;
             // never reload under someone who is signed in (it would lose their place and could look like a sign out): offer the Update now bar instead
             if(State.session){ try{ pesaCheckVersion(false); }catch(e){} return; }
-            try{ window.location.reload(); }catch(e){}
+            pesaSafeReload();
           });
         }).catch(function(){ /* not available in this host, ignore */ });
     }

@@ -7,7 +7,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  await p.evaluate(()=>{ const t=window.__t; t.addToCart(t.State.products[0].id); t.addToCart(t.State.products[1].id); });
  const n0 = await p.evaluate(()=>window.__t.State.cart.length);
  // an update reload: stay signed in, no sign in page, sale in progress kept
- await p.evaluate(()=>{ window.__loginSeen=false; window.__t.pesaKeepForReload(); location.reload(); });
+ await p.evaluate(()=>{ window.__loginSeen=false; window.__t.pesaSafeReload(true); });
  await p.waitForLoadState('load'); await p.waitForTimeout(500);
  await p.waitForFunction(()=>window.__t && window.__t.State.session, null, {timeout:15000}).catch(()=>{});
  const r = await p.evaluate(()=>({ session: !!window.__t.State.session, loginSeen: window.__loginSeen, authShown: getComputedStyle(document.getElementById('authScreen')).display!=='none' }));

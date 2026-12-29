@@ -75,7 +75,7 @@ function fsBuild(G, B, from, to, back){
       T('Change in cash for the period', C.operating, D.operating), R('Cash at the start of the period', C.open, D.open, { k:1 }), R('Opening cash entered when the books started', C.start, D.start), T('Cash at the end of the period', C.open + C.start + C.operating, D.open + D.start + D.operating)]));
   var cd = keep([R('Received from customers, less refunds', C.by.customers, D.by.customers, { k:1 }), R('Paid for stock and to suppliers', C.by.stock, D.by.stock), R('Paid for wages and wage deductions', C.by.wages, D.by.wages), R('Paid for other running costs', C.by.other, D.by.other), T('Net cash from operating activities', C.direct, D.by.customers + D.by.stock + D.by.wages + D.by.other)]);
   var cb = FS_CASH.map(function(c){ var x = A(ACCT_BY[c].name, [c], 1); return x; }), ce = keep(cb.concat([T('Cash and cash equivalents', close(v, FS_CASH), close(pv, FS_CASH))]));
-  var tb = v.tb.rows.map(function(r){ return { l:r.code + '  ' + r.name, a:[r.close > 0 ? r.close : 0, r.close < 0 ? -r.close : 0], raw:1 }; });
+  var tb = v.tb.rows.map(function(r){ return { l:r.code + '  ' + tr(r.name), a:[r.close > 0 ? r.close : 0, r.close < 0 ? -r.close : 0], raw:1 }; });
   tb.push({ l:'Totals', b:true, a:[tb.reduce(function(a, r){ return a + r.a[0]; }, 0), tb.reduce(function(a, r){ return a + r.a[1]; }, 0)] });
   F.parts = [
     { k:'pl', t:'Statement of profit or loss', cols:span, rows:pl },
@@ -227,7 +227,7 @@ function fsDrawPdf(F, G, print){
     approval();
   });
   sect('Checks on these figures', 24);
-  y = pdfTable(doc, { x:m, y:y, width:W, columns:[{ label:tr('Result'), width:22 }, { label:tr('Check'), width:W - 22, wrap:true }], rows:F.checks.map(function(c){ return [c.level === 'ok' ? tr('Passed') : c.level === 'fail' ? tr('FAILED') : c.level === 'warn' ? tr('Review') : tr('Note'), tr(c.text)]; }) }) + 6;
+  y = pdfTable(doc, { x:m, y:y, width:W, columns:[{ label:tr('Result'), width:22 }, { label:tr('Check'), width:W - 22, wrap:true }], rows:F.checks.map(function(c){ return [c.level === 'ok' ? tr('Passed') : c.level === 'fail' ? tr('FAILED') : c.level === 'warn' ? tr('Review') : tr('Note'), i18nSay(c.text)]; }) }) + 6;
   if(print) note(tr('Records fingerprint') + ' (SHA-256): ' + print);
   var pages = doc.getNumberOfPages();
   for(var pg = 1; pg <= pages; pg++){ doc.setPage(pg); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); pdSet(doc, 't', pal.muted); doc.text(tr('Financial statements') + '  |  ' + (G.shopName || '') + '  |  ' + acctRangeText(F.from, F.to) + '  |  ' + tr('Page') + ' ' + pg + ' ' + tr('of') + ' ' + pages, m, 271.8); }
