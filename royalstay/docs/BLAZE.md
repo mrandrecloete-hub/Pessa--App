@@ -44,6 +44,16 @@ Business type tools are only offered to that business type. A shop sees 29 tools
 ## Training Blaze on the RoyalStay tools
 Blaze today only knows three demo tools. It must be retrained before it calls RoyalStay's tools reliably. See `tools/blaze_training/README.md`: it makes `train.jsonl` from the same tool list the app uses, then you retrain in Colab, export new GGUF files, and replace the hosted files.
 
+## Blaze the lodge assistant (works without any AI model)
+Since 2026.11.71 the assistant on the round button is Blaze. He answers and works from the lodge's own records on the device, with no model and no internet:
+- `tools/blaze_lodge.js` (block BZLODGE): reads dates, nights, people, room, guest and money from a sentence in English, Afrikaans or German; jobs, lodge questions, advice and the day brief. Jobs show a Confirm button, then fill in the app's own form (`blDrive`), and he says "done" only when the record is found.
+- `tools/blaze_book.js` (BZBOOK): the answer book of "how do I" questions. `tools/blaze_talk.js` (BZTALK): small talk. `tools/blaze_alive.js` (BZALIVE): his live face on `blaze-body.webp`.
+- Cancelling, giving money back, taking payment at check out and deleting stay with a person.
+- The talk is kept in memory only and belongs to the person signed in.
+- RoyalStay and Pesa never share records, notes or learned facts. Only program code was used as an example.
+- Lodge training examples for the model: `node tools/blaze_training/make_lodge_examples.mjs` writes `teach_more.jsonl`, then `make_dataset.py --extra teach_more.jsonl`. They only take effect after a new training run on a GPU.
+Tests: `tests/specs/blodge_t.js`.
+
 ## Privacy and licence
 - Do not log requests on the model server. Do not put keys in the app: the address and key a shop owner pastes stay on that device, and the Hugging Face file addresses are public.
 - Qwen2.5 1.5B Instruct is Apache 2.0 licensed. Keep `MODEL_LICENSE_NOTICE.txt` next to the hosted model files. If a larger Qwen size is ever used, check its licence first.

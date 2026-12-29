@@ -401,5 +401,5 @@ function blazeHeadline(){
   if(d.on && !blazeDownloaded()) return { on:false, text:'Blaze is turned on but not downloaded yet. Tap to finish setting it up.', go:'Set up' };
   if(d.on && !blazeCapability().ok) return { on:false, text:'This device cannot run Blaze. Tap to see why.', go:'Details' };
   if(c.ready && !d.only) return { on:true, text:'RoyalStay AI is connected through your own server', go:'Settings' };
-  return { on:false, text:'Blaze, your own AI, is off. Tap to set it up, then ask me anything.', go:'Set up' };
+  return { on:false, text:'I answer lodge questions now. For open questions, turn on my bigger AI model here.', go:'Set up' };
 }

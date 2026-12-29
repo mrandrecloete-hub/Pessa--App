@@ -254,7 +254,7 @@ function openStayForm(b, pre){
     if(!uiOnce('staysave', 900)) return;
     var phone = $('sfPhone').value.trim(), mail = $('sfMail').value.trim(), diet = $('sfDiet').value.trim(), cust = b && b.customerId && String(b.guestName).toLowerCase() === g.toLowerCase() ? lgCust(b) : vClientsList().find(function(x){ return String(x.name).toLowerCase() === g.toLowerCase(); });
     // money already received stays with the guest who paid it
-    if(b && lgHeld(b) > 0 && (!cust || cust.id !== b.customerId)) return fail('Money was received under the first name. Give it back first, or keep the name and put the new name in the notes.');
+    if(b && lgHeld(b) > 0 && (!cust || cust.id !== (b.customerId || lgCust(b).id))) return fail('Money was received under the first name. Give it back first, or keep the name and put the new name in the notes.');
     if(!cust) cust = lgCust({ customerId:uid('c'), guestName:g, phone:phone });
     var cp = {}; if(phone && !cust.phone) cp.phone = phone; if(mail && !cust.email) cp.email = mail; if(diet && diet !== cust.diet) cp.diet = diet; if(Object.keys(cp).length){ refs.customers.doc(cust.id).update(cp); Object.assign(cust, cp); }
     var ids = [r.id].concat(b ? [] : Object.keys(more)), grp = ids.length > 1 ? uid('gr') : (b ? b.groupId || '' : ''), now = new Date().toISOString(), first = null;

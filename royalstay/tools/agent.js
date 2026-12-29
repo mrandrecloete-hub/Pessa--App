@@ -175,8 +175,8 @@ function agentFabInit(){
   document.head.appendChild(st);
   var b = document.createElement('button');
   b.id = 'agFabBtn'; b.type = 'button';
-  b.setAttribute('aria-label', 'Max, the RoyalStay AI Assistant');
-  b.title = 'Max, the RoyalStay AI Assistant';
+  b.setAttribute('aria-label', 'Blaze, the RoyalStay AI Assistant');
+  b.title = 'Blaze, the RoyalStay AI Assistant';
   b.innerHTML = '<img src="./max-ai-s.webp" alt="" draggable="false">';
   b.addEventListener('click', function(){ try{ openAgentSheet(); }catch(e){} });
   document.body.appendChild(b);
@@ -250,7 +250,7 @@ function agentParse(raw){
   if(!q) return { text:'Type or say what you need, for example: how much did I sell today?' };
   var staff = true; try{ staff = isManagerOrOwner(); }catch(e){}
   if(!staff) return { text:'The assistant helps owners and managers.' };
-  var dl = acctAnswer(q) || calAnswer(q); if(dl) return dl;
+  var bl = _bl.job ? blzAnswer(raw) : null, dl = bl || acctAnswer(q) || calAnswer(q) || blzAnswer(raw); if(dl) return dl;   // the lodge comes first: tools/blaze_lodge.js
   var rem = text.match(/^(?:please\s+)?remember(?:\s+that)?[:\s]+(.{3,300})$/i);
   if(rem){ var note = rem[1].trim(); return { text:'Save this note? It stays on this phone and you can delete it any time.', lines:[note], confirm:function(){ aiNoteAdd(note); return 'Saved. See and delete notes under RoyalStay AI, My saved notes.'; } }; }
   if(/^(what do you remember|what have you remembered|show (my )?(saved )?notes|my saved notes|forget (everything|all))$/.test(q)) return { text:'Opening your saved notes. You can edit or delete any of them there.', go:'ainotes', open:true };
@@ -358,19 +358,20 @@ function agentParse(raw){
   var r = brainAnswer(text);
   if(r && !/^I did not understand/.test(r.text)) return r;
   var pg2 = AGENT_PAGES.find(function(x){ return x[0].test(q); });
-  if(pg2) return { text:'I can open ' + pg2[2] + ' for you.', page:pg2[1], label:'Open ' + pg2[2] };
-  return { text:'I did not understand that yet. I can answer questions about your sales, stock and customers, open any page, add an expense, a product or stock, change a price, message your team, make a backup and file the month. Try one of the examples.' + (aiReady() ? '' : ' For open questions like this one, turn on Blaze: tap the Blaze line under the question box.') };
+  if(pg2 && !/^(write|draft|compose|translate|skryf|vertaal|schreibe?|\u00fcbersetze?)\b/.test(q)) return { text:'I can open ' + pg2[2] + ' for you.', page:pg2[1], label:'Open ' + pg2[2] };
+  return { text:'I did not understand that yet. I can answer questions about your rooms, bookings, guests, sales and stock, book and change stays, open any page, add an expense, a product or stock, change a price, message your team, make a backup and file the month. Try one of the examples.' + (aiReady() ? '' : ' For open questions like this one, turn on Blaze: tap the Blaze line under the question box.') };
 }
 
 /* ---- the page ---- */
 var AGENT_CSS = '<style>' +
   '.ag-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:0;margin:0 0 14px;min-height:190px;}.ag-hero .tx{flex:1 1 50%;position:relative;z-index:1;}' +
   '.ag-hello{font-size:26px;line-height:1.12;font-weight:800;color:#fff;margin:0;}.ag-hello b{color:#F2C25A;}.ag-sub{font-size:13.5px;line-height:1.45;color:#DDE4F5;margin-top:8px;}' +
-  '.ag-robot{flex:0 0 40%;max-width:300px;width:50%;height:auto;margin:-14px -10px -14px 0;border:0;border-radius:0;background:none;-webkit-mask-image:radial-gradient(ellipse 62% 62% at 50% 50%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 62% 62% at 50% 50%,#000 55%,transparent 100%);}' +
+  '.ag-robot{display:block;width:calc(100% + 10px);height:auto;margin:-14px -10px -14px 0;border:0;border-radius:0;background:none;-webkit-mask-image:radial-gradient(ellipse 62% 62% at 50% 50%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 62% 62% at 50% 50%,#000 55%,transparent 100%);}' +
   '.ag-ask{display:flex;align-items:center;gap:8px;border-radius:999px;padding:6px 6px 6px 14px;background:rgba(255,255,255,.1);border:1px solid rgba(124,157,240,.4);}' +
   '.ac-dark .ag-ask input#agQ{background:transparent !important;border:0 !important;box-shadow:none !important;}.ag-ask svg.sp{flex:0 0 auto;color:#7C9DF0;}.ag-ask input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#F6F9FF;font:inherit;font-size:15px;padding:9px 2px;}.ag-ask input::placeholder{color:#CDD7EF;opacity:.85;}' +
   '.ag-send{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:0;background:linear-gradient(135deg,#2B57D4,#143799);color:#040C25;display:flex;align-items:center;justify-content:center;cursor:pointer;}' +
   '.ag-mic{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:#CFDBF5;cursor:pointer;}' +
+  '.ag-btns .btn-primary{color:#fff !important;}.ag-ask.talk{position:sticky;top:6px;z-index:5;background:#0A1C52;}body:has(#agQ) #agFabBtn{display:none !important;}' +
   '.ag-out{margin:12px 0 4px;}.ag-msg{border-radius:18px;padding:12px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(124,157,240,.26);color:#F6F9FF;margin-bottom:8px;}' +
   '.ag-msg.me{background:rgba(43,87,212,.16);border-color:rgba(43,87,212,.4);margin-left:28px;font-weight:600;}.ag-msg .ln{font-size:13px;line-height:1.5;margin-top:5px;color:#E8EEFB;}' +
   '@keyframes agin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes agdot{0%,80%,100%{opacity:.25;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}.ag-msg{animation:agin .35s ease both;}' +
@@ -384,26 +385,27 @@ var AGENT_CSS = '<style>' +
   '.ag-try{border-radius:18px;padding:12px 14px;background:rgba(43,87,212,.12);border:1px solid rgba(124,157,240,.3);}.ag-try b{display:block;margin-bottom:6px;color:#fff;}' +
   '.ag-try button{display:block;width:100%;text-align:left;background:transparent;border:0;color:#E8EEFB;font:inherit;font-size:13.5px;padding:5px 0;cursor:pointer;}.ag-try button:before{content:"\\2022  ";color:#7C9DF0;}' +
   '.ag-pill{margin-left:auto;display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:8px 14px;background:rgba(43,87,212,.18);border:1px solid rgba(124,157,240,.35);color:#EAEFFB;font-size:14px;font-weight:600;}.ag-pill i{width:9px;height:9px;border-radius:50%;background:#4B78E3;display:inline-block;}.ag-pill.off i{background:#E0A93A;}' +
-  '.ag-word{font-size:34px;font-weight:800;color:#fff;line-height:1;}.ag-word small{display:block;font-size:11px;letter-spacing:.28em;font-weight:600;color:#CFDBF5;margin-top:4px;}' +
+  '.ag-word{font-size:34px;font-weight:800;color:#fff;line-height:1;}.ag-word small{display:block;font-size:12px;letter-spacing:.02em;font-weight:600;color:#CFDBF5;margin-top:4px;}' +
   '</style>';
 var AGENT_TILES = [
   ['Today\'s sales', 'See what you sold today', 'How much did I sell today?', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
-  ['Low stock', 'What to reorder', 'What should I reorder?', '<path d="M3 7l9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7"/>'],
+  ['My day', 'What needs me today', 'What must I do today?', '<path d="M3 5h18v16H3zM3 9h18M8 3v4M16 3v4"/>'],
+  ['Free rooms', 'Tonight and the price', 'Which rooms are free tonight?', '<path d="M3 20v-9M3 15h18v5M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>'],
   ['Who owes me', 'Late and unpaid', 'Who owes me money?', '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M18 8v6M15 11h6"/>'],
   ['Risk check', 'Tills, removals, prices', 'Check for risks', '<path d="M12 3l9 16H3L12 3Z"/><path d="M12 10v4M12 17v.5"/>'],
-  ['Month end', 'File the books', 'File the month end accounts', '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'],
-  ['Backup now', 'Save your records', 'Make a backup now', '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>']
+  ['Month end', 'File the books', 'File the month end accounts', '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>']
 ];
-var AGENT_TRY = ['What is my profit this week?', 'Add expense 150 for transport', 'Tell Sam to count the till before closing', 'Add 20 to the stock of Milk', 'Set price of Bread to 18', 'Open Accountant'];
+var AGENT_TRY = ['Book a room for Maria tomorrow for 2 nights', 'Who arrives today?', 'What must I do today?', 'How full are we this month?', 'Should I lower my prices?', 'What is my profit this week?'];
 var SEND_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>';
-function openAgentSheet(){
+function openAgentSheet(say){
+  say = typeof say === 'string' ? say : '';
   var notes = agentNotesList().slice(0, 30), on = agentOn(), online = agentOnline();
   var logo = (typeof PESA_LOGO_DATA_URL !== 'undefined' && PESA_LOGO_DATA_URL) ? PESA_LOGO_DATA_URL : '';
   var col = { high:'#FF9B8C', med:'#F2C25A', info:'#CDD7EF' };
   var html = ACCT_CSS3 + AGENT_CSS +
     '<div class="ac-wm"><img src="' + logo + '" alt="" draggable="false"></div>' +
-    '<div class="ac-top"><img src="./max-ai-s.webp" alt="" draggable="false" style="height:54px;width:54px;object-fit:cover;border-radius:50%;"><span class="ag-word">RoyalStay<small>' + tr('AI ASSISTANT') + '</small></span><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span></div>' +
-    '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('Hello, I am your') + '<br><b>RoyalStay</b> ' + tr('AI Assistant') + '</h2><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div></div><img class="ag-robot" src="./max-ai.webp" alt="" draggable="false"></div>' +
+    '<div class="ac-top"><img src="./max-ai-s.webp" alt="" draggable="false" style="height:54px;width:54px;object-fit:cover;border-radius:50%;"><span class="ag-word">Blaze<small>' + tr('RoyalStay AI Assistant') + '</small></span><span class="ag-pill' + (on && online ? '' : ' off') + '"><i></i>' + tr(!on ? 'Paused' : (online ? 'Online' : 'Offline')) + '</span></div>' +
+    '<div class="ag-hero"><div class="tx"><h2 class="ag-hello">' + tr('Hello, I am') + '<br><b>Blaze</b>' + '</h2><div class="ag-sub">' + tr('I help you run your lodge: I book rooms, check guests in, keep the bills, watch the day and answer your questions.') + '</div></div><div id="agBody" style="flex:0 0 46%;max-width:300px;"></div></div>' +
     '<div class="ag-ask"><svg class="sp" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7L12 2Z"/></svg><input id="agQ" type="text" autocomplete="off" placeholder="' + esc(tr('Ask me anything...')) + '">' +
       (voiceSupported() ? '<button class="ag-mic" id="agMic" type="button" aria-label="' + esc(tr('Voice')) + '">' + MIC_ICON + '</button>' : '') + '<button class="ag-send" id="agGo" type="button" aria-label="' + esc(tr('Send')) + '">' + SEND_ICON + '</button></div>' +
     (function(){ var h = blazeHeadline(); return '<button type="button" id="agBz" class="ag-bz' + (h.on ? ' on' : '') + '" style="all:unset;box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;margin:8px 0 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.28);cursor:pointer;font-size:13px;line-height:1.35;color:inherit;background:rgba(255,255,255,.08);"><span style="width:9px;height:9px;border-radius:50%;flex:none;background:' + (h.on ? '#3D6DDC' : '#f2c25a') + ';"></span><span style="flex:1;">' + esc(tr(h.text)) + '</span><b style="flex:none;text-decoration:underline;">' + esc(tr(h.go)) + '</b></button>'; })() +
@@ -422,46 +424,53 @@ function openAgentSheet(){
     '<div class="actions"><button class="btn btn-ghost btn-block" id="agClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   var shEl = ov.querySelector('.sheet'); if(shEl) shEl.classList.add('ac-dark');
-  var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut');
-  function go(r){ closeModal(); if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
-  function show(q, r){
-    var h = '<div class="ag-msg me" style="animation:none">' + esc(q) + '</div><div class="ag-msg"><div style="font-weight:700;">' + esc(r.text) + '</div>' +
-      (r.lines ? r.lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') : '') + '<div class="ag-btns">' +
-      (r.confirm ? '<button class="btn btn-primary" id="agYes" type="button">' + tr('Confirm') + '</button><button class="btn btn-ghost" id="agNo" type="button">' + tr('Cancel') + '</button>' : '') +
-      ((r.go || r.page) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + '</div></div>';
-    out.innerHTML = '<div class="ag-msg me ag-in">' + esc(q) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div>';
-    var token = ++_agent.say;
-    setTimeout(function(){ if(token !== _agent.say) return; paint(h, r); }, 750);
+  var inp = ov.querySelector('#agQ'), out = ov.querySelector('#agOut'), me = State.session ? State.session.userId || State.session.name : '';
+  if(_bl.who !== me){ _bl.who = me; _bl.log = []; _bl.job = null; }   // the talk belongs to the person who is signed in, and is never stored
+  function go(r){ closeModal(); if(r.run){ setTimeout(r.run, 120); return; } if(r.go === 'ainotes'){ openAiNotesSheet(); return; } if(r.page) handleDrawerAction(r.page); else if(r.go === 'alerts') openSmartSection('alerts'); else if(r.go) openSmartSection(r.go); }
+  function add(q, r){ _bl.log.push({ q:q, r:r }); if(_bl.log.length > 20) _bl.log.shift(); }
+  function bubble(m, last){
+    var r = m.r, b = '';
+    if(last){
+      b = (r.confirm ? '<button class="btn btn-primary" id="agYes" type="button">' + tr('Confirm') + '</button><button class="btn btn-ghost" id="agNo" type="button">' + tr('Cancel') + '</button>' : '') +
+        ((r.go || r.page || r.run) && !r.open ? '<button class="btn btn-ghost" id="agOpen" type="button">' + tr(r.label || 'Open') + '</button>' : '') + (r.opts || []).map(function(o, i){ return '<button class="btn btn-ghost" type="button" data-ago="' + i + '">' + esc(o[0]) + '</button>'; }).join('');
+    }
+    return (m.q ? '<div class="ag-msg me" style="animation:none">' + esc(m.q) + '</div>' : '') + '<div class="ag-msg"' + (last ? '' : ' style="animation:none"') + '><div style="font-weight:700;white-space:pre-wrap;">' + esc(r.text) + '</div>' +
+      (r.lines || []).map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (last && r.confirm && r.note ? '<div class="ln" style="opacity:.8;">' + esc(r.note) + '</div>' : '') + (b ? '<div class="ag-btns">' + b + '</div>' : '') + '</div>';
   }
-  function paint(h, r){
-    out.innerHTML = h;
-    var y = out.querySelector('#agYes'), n = out.querySelector('#agNo'), o = out.querySelector('#agOpen');
+  function paint(){
+    var l = _bl.log, m = l[l.length - 1], bar = ov.querySelector('.ag-ask'); if(bar) bar.classList.toggle('talk', l.length > 0); out.innerHTML = l.map(function(x, i){ return bubble(x, i === l.length - 1); }).join('') + (l.length > 1 ? '<button type="button" id="agClear" style="all:unset;cursor:pointer;font-size:13px;color:#CDD7EF;text-decoration:underline;padding:4px 2px;">' + tr('Clear this talk') + '</button>' : ''); if(!m) return; var r = m.r;
+    var y = out.querySelector('#agYes'), n = out.querySelector('#agNo'), o = out.querySelector('#agOpen'), c = out.querySelector('#agClear');
     if(y) y.addEventListener('click', function(){
-      y.disabled = true;
-      Promise.resolve().then(function(){ return r.confirm(); }).then(function(msg){ out.innerHTML = '<div class="ag-msg"><div style="font-weight:700;">' + esc(msg || 'Done.') + '</div></div>'; }, function(){ out.innerHTML = '<div class="ag-msg">' + esc(tr('That did not work. Nothing was changed.')) + '</div>'; });
+      if(y.disabled) return; y.disabled = true; _bl.job = null; var f = r.confirm; r.confirm = null;
+      Promise.resolve().then(function(){ return f(); }).then(function(x){ x = x && x.text ? x : { text:x || 'Done.' }; add('', x); if(r.work) openAgentSheet(); else paint(); }, function(){ add('', { text:tr('That did not work. Nothing was changed.') }); if(out.isConnected) paint(); else openAgentSheet(); });
     });
-    if(n) n.addEventListener('click', function(){ out.innerHTML = '<div class="ag-msg">' + esc(tr('Cancelled. Nothing was changed.')) + '</div>'; });
+    if(n) n.addEventListener('click', function(){ r.confirm = null; _bl.job = null; add('', { text:tr('Cancelled. Nothing was changed.') }); paint(); });
     if(o) o.addEventListener('click', function(){ go(r); });
-    if(r.open){ setTimeout(function(){ go(r); }, 350); }
-    try{ out.scrollIntoView({ behavior:'smooth', block:'nearest' }); }catch(e){}
+    if(c) c.addEventListener('click', function(){ _bl.log = []; _bl.job = null; paint(); });
+    out.querySelectorAll('[data-ago]').forEach(function(e){ e.addEventListener('click', function(){ ask(r.opts[+e.getAttribute('data-ago')][1], r.opts[+e.getAttribute('data-ago')][0]); }); });
+    if(r.open && !r.went){ r.went = true; setTimeout(function(){ go(r); }, 350); }
+    try{ var bs = out.querySelectorAll('.ag-msg'); bs[bs.length - 1].scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
   }
-  function ask(t){
+  function wait(q){ _bl.log.forEach(function(x){ x.r.confirm = null; }); out.innerHTML = _bl.log.map(function(x){ return bubble(x, false); }).join('') + '<div class="ag-msg me ag-in">' + esc(q) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div>'; }
+  function show(q, r){ wait(q); var token = ++_agent.say; setTimeout(function(){ if(token !== _agent.say) return; add(q, r); paint(); }, 500); }
+  function ask(t, said){
     t = String(t || '').trim(); if(!t) return; inp.value = '';
+    // "yes" and "no" press the buttons that are on the screen
+    var w = t.toLowerCase().replace(/[.! ]+$/, ''), y = out.querySelector('#agYes'), n = out.querySelector('#agNo'); if(y && /^(yes|yes please|ja|ja asseblief|ja bitte|ok|okay|confirm|do it|go ahead|bevestig|best\u00e4tigen)$/.test(w)){ y.click(); return; } if(n && /^(no|nee|nein|cancel|stop|kanselleer|abbrechen)$/.test(w)){ n.click(); return; }
     var r; try{ r = agentParse(t); }catch(e){ r = { text:'Something went wrong with that request. Nothing was changed.' }; }
     if(!r.confirm && !r.go && !r.page && /^I did not understand/.test(r.text) && aiReady()){ askAi(t); return; }
-    show(t, r);
+    show(said || t, r);
   }
   function askAi(t){
-    var token = ++_agent.say;
-    out.innerHTML = '<div class="ag-msg me ag-in">' + esc(t) + '</div><div class="ag-msg ag-think" aria-label="' + esc(tr('Thinking')) + '"><i></i><i></i><i></i></div><div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>';
+    var token = ++_agent.say; wait(t);
+    out.insertAdjacentHTML('beforeend', '<div class="ag-btns"><button class="btn btn-ghost" id="agStop" type="button">' + tr('Cancel') + '</button></div>');
     var stop = out.querySelector('#agStop'); if(stop) stop.addEventListener('click', function(){ aiCancel(); });
     aiAsk(t).then(function(a){
       if(token !== _agent.say) return;
-      var lines = (a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }));
-      out.innerHTML = '<div class="ag-msg me" style="animation:none">' + esc(t) + '</div><div class="ag-msg"><div style="font-weight:700;white-space:pre-wrap;">' + esc(a.text) + '</div>' +
-        lines.map(function(l){ return '<div class="ln">' + esc(l) + '</div>'; }).join('') + (aiViaLabel(a) ? '<div class="ln" style="opacity:.85;">' + esc(tr(aiViaLabel(a))) + '</div>' : '') + '<div class="ln" style="opacity:.75;">' + esc(tr('Written by AI. It can make mistakes, so check important figures.')) + '</div></div>';
+      add(t, { text:a.text, lines:(a.lines || []).concat((a.notes || []).map(function(n){ return 'Note: ' + n; }), aiViaLabel(a) ? [tr(aiViaLabel(a))] : [], [tr('Written by AI. It can make mistakes, so check important figures.')]) }); if(out.isConnected) paint();
     }, function(e){ if(token !== _agent.say) return; show(t, { text:aiErrorText(e) }); });
   }
+  raStart(ov.querySelector('#agBody')); if(_bl.log.length) paint(); if(say) setTimeout(function(){ ask(say); }, 200);
   ov.querySelector('#agGo').addEventListener('click', function(){ ask(inp.value); });
   inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ask(inp.value); } });
   var mic = ov.querySelector('#agMic'); if(mic) mic.addEventListener('click', function(){ startVoiceSearch(mic, ask); });
