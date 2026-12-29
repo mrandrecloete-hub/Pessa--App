@@ -6,7 +6,7 @@ const ck = (n, c, d) => { console.log((c ? 'ok   ' : 'FAIL ') + n, c || d === un
   let sent = 0, status = 200; await p.route('**/api.emailjs.com/**', r => { sent++; r.fulfill({ status, body: status === 200 ? 'OK' : 'The template ID not found' }); });
   await boot(p, { demo: true });
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (/email/i.test(k)) console.log(k); });
-  const open = async () => { await p.evaluate(() => { try { window.__t.closeModal(); } catch (e) {} window.__t.openSettingsSheet(); }); await p.waitForSelector('#eaTpl', { state: 'attached' }); await p.evaluate(() => { for (let e = document.getElementById('eaTpl'); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true; }); await p.waitForTimeout(300); };
+  const open = async () => { await p.evaluate(() => { try { window.__t.closeModal(); } catch (e) {} window.__t.openSettingsSheet(); }); await p.waitForSelector('#eaTpl', { state: 'attached' }); await p.evaluate(() => { document.querySelectorAll('.st-grp').forEach(e => { e.open = true; }); }); await p.waitForTimeout(300); };
   const set = (id, v) => p.evaluate(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, [id, v]);
   const bad = id => p.evaluate(id => { const e = document.getElementById(id + 'Bad'); return e && e.style.display !== 'none' ? e.textContent : ''; }, id);
   const tap = id => p.evaluate(id => document.getElementById(id).click(), id); const txt = id => p.evaluate(id => document.getElementById(id).innerText, id);

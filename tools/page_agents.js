@@ -467,7 +467,7 @@ function paEmailAct(text, q){
   var withPdf = !!(job.ctx.buildFile && ready && emailAttachOn());
   var lines = [tr('To:') + ' ' + to, tr('Subject:') + ' ' + job.ctx.subject];
   var withLink = !!(job.ctx.buildFile && ready && pdfLinkReady());
-  if(job.ctx.buildFile) lines.push(withPdf ? tr('The PDF goes with it.') : withLink ? tr('A link to the PDF goes in the email.') : ready ? tr('The details go in the email. Attaching the PDF needs the attachment option under Notifications in Settings.') : tr('The PDF can be added in the next step.'));
+  if(job.ctx.buildFile) lines.push(withPdf ? tr('The PDF goes with it.') : withLink ? tr('A link to the PDF goes in the email.') : ready ? tr('The details go in the email. Attaching the PDF needs the attachment option under Advanced in Settings.') : tr('The PDF can be added in the next step.'));
   if(job.plain) lines.push(job.ctx.emailBody('', false).split('\n')[2]);
   _paMail = null;
   function audit(how){ try{ var u = job.ctx.audit || {}; logAudit(u.action || 'other', u.entityType || 'email', u.entityId || null, (u.label || job.what) + ' ' + how + ' to ' + to + ' by the Email agent at the owner request'); }catch(e){} }
@@ -495,7 +495,7 @@ function paEmailAct(text, q){
       return tr('Sent to') + ' ' + to + '.' + (job.ctx.buildFile ? ' ' + ((withPdf || withLink) && !file ? tr('The PDF could not be made, so the details went without it.') : emailPdfNote({ attached:!!res.attached, wanted:att, why:res.pdfWhy, size:file ? file.size : 0, link:!!link, linkWhy:linkWhy })) : '') + ' ' + tr('If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
     }catch(e){ return tr('The email could not be sent because of an error in Pesa:') + ' ' + String(e && e.message || e).slice(0, 120) + '. ' + tr('Nothing was sent.'); }
   } };
-  return { agent:a, text:a.name + ': ' + tr('Pesa cannot send emails by itself yet, so I will get this one ready for you to send to') + ' ' + to + '. ' + tr('To let me send straight away, add your EmailJS details in Settings, Notifications and email.'), lines:lines, confirmLabel:'Get it ready', confirm:async function(){
+  return { agent:a, text:a.name + ': ' + tr('Pesa cannot send emails by itself yet, so I will get this one ready for you to send to') + ' ' + to + '. ' + tr('To let me send straight away, connect Pesa email in Settings, Notifications and email.'), lines:lines, confirmLabel:'Get it ready', confirm:async function(){
     paMark(a);
     try{ return await showReady(tr('Email sending is not set up yet.')); }
     catch(e){ return tr('I could not open the email because of an error in Pesa:') + ' ' + String(e && e.message || e).slice(0, 120) + '.'; }
@@ -504,16 +504,17 @@ function paEmailAct(text, q){
 /* why a direct send did not go, in plain words */
 function paMailPending(){ return _paMail && Date.now() - _paMail.at < 5 * 60000 ? _paMail : null; }
 function paMailWhy(res){
-  if(!res || res.reason === 'not_configured') return tr('Email sending is not set up yet: add your EmailJS service ID, public key and message template in Settings, Notifications and email.');
+  if(!res || res.reason === 'not_configured') return tr('Email sending is not set up yet. Connect Pesa email in Settings, Notifications and email.');
+  if(pmCfg() && res.reason !== 'daily_limit') return tr(pmWhy(res.reason));
   if(res.reason === 'daily_limit') return tr('Today\u2019s limit of 30 emails from this phone is used up, so it was not sent.');
   if(res.reason === 'network') return tr('There is no internet connection, so it was not sent.');
   var d = String(res.detail || ''), hint = '';
-  if(/public key|user id|user_id/i.test(d)) hint = tr('Check the public key in Settings, Notifications and email.');
-  else if(/template/i.test(d)) hint = tr('Check the message template ID in Settings, Notifications and email.');
-  else if(/service/i.test(d)) hint = tr('Check the service ID in Settings, Notifications and email.');
+  if(/public key|user id|user_id/i.test(d)) hint = tr('Check the public key in Settings, Advanced.');
+  else if(/template/i.test(d)) hint = tr('Check the message template ID in Settings, Advanced.');
+  else if(/service/i.test(d)) hint = tr('Check the service ID in Settings, Advanced.');
   else if(/non-browser|disabled|blocked|origin|domain/i.test(d)) hint = tr('In your EmailJS account, under Account, Security, allow this website.');
   else if(/limit|quota|429/i.test(d)) hint = tr('Your EmailJS account has used up its emails for now.');
-  else hint = tr('Check the EmailJS details in Settings, Notifications and email.');
+  else hint = tr('Check the EmailJS details in Settings, Advanced.');
   return tr('EmailJS did not send it') + (d ? ' (' + d + ')' : '') + '. ' + hint;
 }
 /* the email on screen: To, Subject, the message, and buttons that open the phone's own email app or Gmail */

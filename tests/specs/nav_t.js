@@ -16,8 +16,9 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  console.log('   menu rows:',keys.length);
  await p.click('#menuBtn'); await p.waitForTimeout(300); await p.evaluate(()=>[...document.querySelectorAll('[data-drawer-row="settings"]')].filter(e=>e.offsetParent).pop().click()); await p.waitForSelector('.st-grp');
  const more=await p.evaluate(()=>{ [...document.querySelectorAll('.st-grp')].forEach(d=>d.open=true); return [...document.querySelectorAll('[data-more]')].map(e=>e.getAttribute('data-more')); });
- for(const k of ['audit','security','helpsearch','display','compat','pilotform','legal','about']) ck('Settings lists '+k, more.includes(k), more);
- for(const k of ['legal','about','audit','security','display']){
+ for(const k of ['audit','security','helpsearch','compat','pilotform','legal','agent']) ck('Settings lists '+k, more.includes(k), more);
+ ck('nothing is listed twice', new Set(more).size===more.length, more); ck('text size and About Pesa have their own buttons', !!(await p.$('#acctDisplay'))&&!!(await p.$('#stAboutBtn')));
+ for(const k of ['legal','audit','security','compat']){
    await p.evaluate(()=>{ const s=document.querySelector('.st-grp'); }); 
    await p.evaluate(k=>document.querySelector('[data-more="'+k+'"]').click(),k); await p.waitForTimeout(400);
    const open=await p.evaluate(()=>!!document.querySelector('.sheet,.modal'));

@@ -2214,7 +2214,10 @@ function wireForgot(root){
     var email = $('#fpEmail').value.trim().toLowerCase(), err = $('#fpError1');
     banner(err, '');
     if(!isEmail(email)) return banner(err, tr('Enter a valid email address'));
-    if(!emailCfg()) return banner(err, tr('Email sending is not set up on this device yet. Ask the Owner to set it up in Settings → Password reset email. Managers and Cashiers can ask the Owner or a Manager to reset their password in Settings → Team.'));
+    if(!emailCfg()){
+      var la = acctOn(); if(la && String(la.email).toLowerCase() === email) return openForgotSheet(email);   // the owner of a shop with log in from other devices gets the emailed link
+      return banner(err, tr(la ? 'Staff: ask the owner or a manager to set a new password for you in Settings, Team. Owner: type the email address you log in with.' : 'Reset by email is not switched on for this shop. Staff: ask the owner or a manager to set a new password for you in Settings, Team. Owner: contact Pesa support.'));
+    }
     var accts = resetAccountsForEmail(email);
     if(accts.length > 1 && chosen === null){
       $('#fpPick').innerHTML = '<div class="field"><label>'+tr('Which account?')+'</label><select id="fpAcct">' +
@@ -2321,7 +2324,6 @@ function openChangePasswordSheet(){
 function wireAccountSection(ov){
   var cp = ov.querySelector('#acctChangePwBtn'); if(cp) cp.addEventListener('click', function(){ closeModal(); openChangePasswordSheet(); });
   try{ wireBioBox(ov); }catch(e){}
-  var ac = ov.querySelector('#acctCompat'); if(ac) ac.addEventListener('click', function(){ closeModal(); openCompatSheet(); });
   var ad = ov.querySelector('#acctDisplay'); if(ad) ad.addEventListener('click', function(){ closeModal(); openDisplaySheet(); });
 }
 
@@ -2349,7 +2351,7 @@ function emailServiceSettingsHtml(){
   var c = {}; try{ c = JSON.parse(localStorage.getItem(EMAIL_CFG_KEY) || '{}') || {}; }catch(e){}
   var on = !!emailCfg();
   return '<div class="section-title">'+tr('Password reset email')+'</div>' +
-    '<div class="banner">'+(on ? ICONS.check : ICONS.warn)+'<span>'+(on ? tr('Email sending is set up on this device. “Forgot password” will send reset codes.') : tr('Not set up yet. To let people reset a forgotten password by email, connect a free EmailJS account below.'))+'</span></div>' +
+    '<div class="banner" id="emNote">'+(on || acctOn() ? ICONS.check : ICONS.info)+'<span>'+(on ? tr('Email sending is set up on this device. “Forgot password” will send reset codes.') : tr(acctOn() ? 'You can already reset your password by email, because log in from other devices is on. You need your recovery key for it. The boxes below are not needed.' : 'To reset a forgotten owner password by email, turn on Log in from other devices under Cloud sync and backup. The boxes below are only for a shop that has its own EmailJS account.'))+'</span></div>' +
     '<div class="field"><label>EmailJS Service ID</label><input id="emSvc" name="ejs-service" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="service_xxxxxxx" value="'+esc(c.service||'')+'"></div>' +
     '<div class="field"><label>EmailJS Template ID</label><input id="emTpl" name="ejs-reset-template" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="template_xxxxxxx" value="'+esc(c.template||'')+'"></div>' +
     '<div class="field"><label>EmailJS Public Key</label><input id="emKey" name="ejs-public" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Public key" value="'+esc(c.key||'')+'"></div>' +
@@ -2414,7 +2416,16 @@ function syncStatusLineHtml(){
     (err && ss.state === 'error' ? '<div style="font-size:11.5px;color:var(--danger);margin-top:4px;word-break:break-word;">'+esc(err)+'</div>' : '');
 }
 function syncSettingsRefresh(){
-  var el = document.getElementById('syncStatusLine'); if(el) el.innerHTML = syncStatusLineHtml();
+  document.querySelectorAll('.sync-line').forEach(function(el){ el.innerHTML = syncStatusLineHtml(); });
+}
+/* where this shop's records are kept, in one true line. pesa: the Pesa server, own: the shop's own cloud project, '': only this device */
+function dataPlace(){ try{ var c = Sync.cfg(); if(!(c.on && c.url && c.key && c.code)) return ''; return String(c.url).indexOf(ACCT_DB_URL) === 0 ? 'pesa' : 'own'; }catch(e){ return ''; } }
+function dataPlaceHtml(){
+  var w = dataPlace();
+  if(Store.isCloud()) return tr('Your data is stored in your own private Pesa cloud space and kept only for you, no one else can see it unless you export and share a file yourself.');
+  if(!w) return tr('Your data is stored only on this device. Export a backup regularly and keep a copy somewhere safe, clearing your browser data would otherwise erase it.');
+  return tr(w === 'pesa' ? 'Your data is saved on this device first. A locked copy is kept on the Pesa server, so your other devices can fetch it.' : 'Your data is saved on this device first. A copy is kept in your own cloud project, so your other devices can fetch it.') + ' ' +
+    tr('Still save a backup file now and then. It brings back something that was deleted by mistake.') + '<div class="sync-line" style="margin-top:8px;">' + syncStatusLineHtml() + '</div>';
 }
 function syncSettingsHtml(){
   if(Store.mode() !== 'local') return '';
@@ -2424,7 +2435,7 @@ function syncSettingsHtml(){
     '<div class="banner" style="display:block;">'+(on
       ? tr('Sync is ON. Every change is saved on this device first, then sent to the cloud automatically. Your other devices receive it within seconds.')
       : tr('This connects your devices. Turn it on so your shop’s data is the same on every phone and computer, and safe in the cloud. It works automatically and also while you are offline, changes send when the internet returns.'))+
-      '<div id="syncStatusLine" style="margin-top:8px;">'+syncStatusLineHtml()+'</div></div>' +
+      '<div class="sync-line" style="margin-top:8px;">'+syncStatusLineHtml()+'</div></div>' +
     (on
       ? '<div class="field"><label>'+tr('Your sync code (keep it private)')+'</label><input id="syCodeShow" readonly value="'+esc(c.code)+'" style="font-family:monospace;letter-spacing:0.5px;"></div>' +
         (c.v === 2
@@ -2488,7 +2499,7 @@ function joinSyncHtml(){
 function openJoinSyncSheet(){
   var baked = !!(SYNC_DEFAULTS.url && SYNC_DEFAULTS.key), c = Sync.cfg();
   var html = '<div class="sheet-head"><h2>'+tr('Connect to an existing business')+'</h2></div>' +
-    '<div class="banner">'+tr('Enter the cloud details and the sync code from the Owner’s phone (Settings → Advanced Pesa Connection settings). This device will download the business, then you sign in with your own password or PIN.')+'</div>' +
+    '<div class="banner">'+tr('Enter the cloud details and the sync code from the Owner’s phone (Settings, Advanced). This device will download the business, then you sign in with your own password or PIN.')+'</div>' +
     (baked ? '' : '<div class="field"><label>Supabase Project URL</label><input id="jsUrl" placeholder="https://xxxx.supabase.co" value="'+esc(c.url)+'"></div><div class="field"><label>Supabase anon public key</label><input id="jsKey" placeholder="eyJ…" value="'+esc(c.key)+'"></div>') +
     '<div class="field"><label>'+tr('Sync code')+'</label><input id="jsCode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:monospace;"></div>' +
     '<div id="jsMsg"></div>' +
@@ -12900,7 +12911,7 @@ function openSendSheet(ctx){
       (ctx.emailOnly ? '' : '<button class="btn btn-ghost" type="button" data-channel="whatsapp">'+(waReady() ? tr('WhatsApp app') : tr('WhatsApp'))+'</button>') +
       ((ctx.emailOnly || ctx.waOnly) ? '' : '<button class="btn btn-ghost" type="button" data-channel="sms">'+tr('SMS')+'</button>') +
     '</div>' +
-    '<div class="banner" style="margin-top:12px;">'+(pmCfg() ? tr('Send now emails the document straight from Pesa with the PDF attached. WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : emailSendCfg() ? tr('Send now emails straight from Pesa. The PDF is attached only if your EmailJS plan allows attachments (turn that on under Notifications in Settings); otherwise the details are sent without it. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : tr('This opens your own email, WhatsApp or SMS app with everything filled in. Check it, then tap Send there. Pesa does not send messages by itself.'))+'</div>' +
+    '<div class="banner" style="margin-top:12px;">'+(pmCfg() ? tr('Send now emails the document straight from Pesa with the PDF attached. WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : emailSendCfg() ? tr('Send now emails straight from Pesa. The PDF is attached only if your EmailJS plan allows attachments (turn that on under Advanced in Settings); otherwise the details are sent without it. Email with PDF, WhatsApp and SMS open your own app with everything filled in, so you check it and tap Send there.') : tr('This opens your own email, WhatsApp or SMS app with everything filled in. Check it, then tap Send there. Pesa does not send messages by itself.'))+'</div>' +
     '<div id="sdResult"></div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" type="button" id="sdDone">'+tr('Done')+'</button></div>' +
   '</div>';
@@ -13056,7 +13067,7 @@ function openSendSheet(ctx){
     }
     if(!cid){
       var setup = document.createElement('div'); setup.className = 'banner'; setup.style.cssText = 'display:block;margin-top:8px;';
-      setup.innerHTML = '<div style="font-weight:700;margin-bottom:4px;">'+esc(tr('Want the PDF attached automatically?'))+'</div><div style="font-size:12.5px;line-height:1.5;margin-bottom:6px;">'+esc(tr('Paste a free Google client ID once (see docs/provisioning/GMAIL.md). Pesa will then make a Gmail draft with the PDF already attached. It can only create drafts, never read your mail.'))+'</div><div style="display:flex;gap:8px;"><input id="gmCid" placeholder="123456789-abc.apps.googleusercontent.com" style="flex:1;min-width:0;"><button class="btn btn-primary" type="button" id="gmSave">'+esc(tr('Save'))+'</button></div>';
+      setup.innerHTML = '<div style="font-weight:700;margin-bottom:4px;">'+esc(tr('Want the PDF attached automatically?'))+'</div><div style="font-size:12.5px;line-height:1.5;margin-bottom:6px;">'+esc(tr('Paste a free Google client ID once. Ask Pesa support for the steps. Pesa will then make a Gmail draft with the PDF already attached. It can only create drafts, never read your mail.'))+'</div><div style="display:flex;gap:8px;"><input id="gmCid" placeholder="123456789-abc.apps.googleusercontent.com" style="flex:1;min-width:0;"><button class="btn btn-primary" type="button" id="gmSave">'+esc(tr('Save'))+'</button></div>';
       result.appendChild(setup);
       setup.querySelector('#gmSave').addEventListener('click', function(){ var v = setup.querySelector('#gmCid').value.trim(); if(!/\.apps\.googleusercontent\.com$/.test(v)){ toast(tr('That does not look like a Google client ID')); return; } gmailSetCid(v); toast(tr('Saved. Tap Gmail again.')); });
     }
@@ -13641,7 +13652,7 @@ function emailAlertCfg(){
   try{ a = JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}; }catch(e){}
   try{ c = JSON.parse(localStorage.getItem(EMAIL_CFG_KEY) || '{}') || {}; }catch(e){}
   var svc = emOk('service', c.service) || EMAILJS_DEFAULTS.service, key = emOk('key', c.key) || EMAILJS_DEFAULTS.key, tpl = emOk('template', a.template);
-  return { on:!!a.on, to:String(a.to || ''), template:tpl, service:svc, key:key, ready: !!(a.on && isEmail(a.to) && svc && key && tpl) };
+  return { on:!!a.on, to:String(a.to || ''), template:tpl, service:svc, key:key, pesa:!!pmCfg(), ejs:!!(svc && key && tpl), ready: !!(a.on && isEmail(a.to) && (pmCfg() || svc && key && tpl)) };
 }
 /** Direct sending of documents: needs the EmailJS service, public key and the message template (the same one email alerts use). */
 /* ---- Pesa email: documents go from the pesanamibia.com address, in the shop's name, through the mail service (supabase/functions/mail).
@@ -13690,7 +13701,7 @@ function pmSettingsHtml(){
 function wirePmSettings(ov, onDone){
   var box = ov.querySelector('#pmBox'); if(!box) return;
   var $ = function(s){ return box.querySelector(s); }, say = function(t, ok){ var m = $('#pmMsg'); if(m) m.innerHTML = '<div class="banner">'+(ok?ICONS.check:ICONS.warn)+'<span>'+esc(t)+'</span></div>'; };
-  function again(t, ok){ var d = document.createElement('div'); d.innerHTML = pmSettingsHtml(); var n = d.firstChild; n.style.display = ''; box.replaceWith(n); wirePmSettings(ov); box = n; say(t, ok); }
+  function again(t, ok){ var d = document.createElement('div'); d.innerHTML = pmSettingsHtml(); var n = d.firstChild; n.style.display = ''; box.replaceWith(n); wirePmSettings(ov); box = n; say(t, ok); var en = ov.querySelector('#eaNote'), et = ov.querySelector('#eaTo'); if(en) en.innerHTML = emailAlertNote(); if(et && !et.value && pmCfg()) et.value = pmCfg().email; }
   async function run(b, f){ b.disabled = true; say(tr('Sending…'), true); try{ await f(); }finally{ b.disabled = false; } }
   if(!pmCfg()) pmCall('status').then(function(r){ if(r.ok && r.ready) box.style.display = ''; });   // the option only shows once the service is switched on
   var st = $('#pmStart'), cf = $('#pmConfirm'), ts = $('#pmTest'), of = $('#pmOff');
@@ -13740,7 +13751,7 @@ function emailPdfNote(o){
   var no = '';
   if(o.wanted) no = tr('EmailJS did not take the PDF ({0} KB), so the details went without it. Its free plan takes no attachments, and the Personal plan takes up to 500 KB.').replace('{0}', Math.max(1, Math.round((o.size || 0) * 4 / 3 / 1024))) + (o.why && o.why !== 'refused' ? ' (' + o.why + ')' : '');
   if(o.link) return (no ? no + ' ' : '') + tr('A link to the PDF was added.');
-  if(!no && !o.linkWhy) no = tr('No PDF went with it: attaching the PDF and PDF links are not set up on this device (Settings, Notifications and email).');
+  if(!no && !o.linkWhy) no = tr('No PDF went with it: Pesa email is not connected on this device. Connect it in Settings, Notifications and email.');
   return no + (o.linkWhy ? (no ? ' ' : '') + tr('No PDF link was added:') + ' ' + tr(pdfLinkReasonText(o.linkWhy)) : '');
 }
 /* ---- Send now by WhatsApp: through the shop's own Supabase function (supabase/functions/whatsapp), which holds the Meta token ---- */
@@ -13770,7 +13781,7 @@ async function waSendNow(to, name, text, file, filename){
 }
 function waReasonText(why){
   return ({
-    bad_key:'The send key does not match. Check it under Notifications in Settings.', not_configured:'WhatsApp sending is not set up yet. See Notifications in Settings.',
+    bad_key:'The send key does not match. Check it under Advanced in Settings.', not_configured:'WhatsApp sending is not set up yet. See Advanced in Settings.',
     token_invalid:'Meta rejected the access token. Make a new permanent token and save it as the WHATSAPP_TOKEN secret.',
     template_missing:'Meta has no approved template with that name. Create and get approval for the pesa_document and pesa_message templates.',
     number_not_allowed:'This number is not allowed yet. While your Meta app is in test mode, add the number as a test recipient.',
@@ -13805,7 +13816,7 @@ async function pdfLinkMake(file, filename){
 }
 function pdfLinkReasonText(why){
   return ({
-    bad_key:'The link key does not match. Check it under Notifications in Settings.', not_configured:'PDF links are not set up yet. See Notifications in Settings.',
+    bad_key:'The link key does not match. Check it under Advanced in Settings.', not_configured:'PDF links are not set up yet. See Advanced in Settings.',
     bucket_missing:'The storage bucket is missing. Run the file 06_pdf_links.sql in your Supabase project.', pdf_too_big:'The PDF is too big to share as a link.',
     hourly_limit:'Too many links this hour. Try again later.', daily_limit:'Today’s limit of 30 PDF links on this device is used up.',
     network:'Could not reach the link service. Check your internet connection.', bad_key_chars:'The link key has a character a web request cannot carry (an accent, a fancy quote or a dash). Use only plain letters, numbers and simple symbols, the same in Supabase and here.'
@@ -13814,7 +13825,7 @@ function pdfLinkReasonText(why){
 function pdfLinkSettingsHtml(){
   var c = pdfLinkCfg();
   return '<div class="section-title">'+tr('PDF links')+'</div>' +
-    '<div class="banner" id="plNote">'+(c.ready ? ICONS.check : ICONS.info)+'<span>'+tr('Send now by email can add a link to the PDF, so the customer opens it with one tap even on the free EmailJS plan. The PDF is kept in your own Supabase storage, in a private bucket, and the link stops working after 30 days. Anyone who has the link can open that one document, so send it only to the customer. It needs a small service in your own Supabase project. The steps are in docs/provisioning/PDFLINK.md.')+'</span></div>' +
+    '<div class="banner" id="plNote">'+(c.ready ? ICONS.check : ICONS.info)+'<span>'+tr('Send now by email can add a link to the PDF, so the customer opens it with one tap even on the free EmailJS plan. The PDF is kept in your own Supabase storage, in a private bucket, and the link stops working after 30 days. Anyone who has the link can open that one document, so send it only to the customer. It needs a small service in your own Supabase project. Ask Pesa support for the steps. You do not need this when Pesa email is connected, because then the PDF itself goes with the email.')+'</span></div>' +
     '<div class="field"><label>'+tr('PDF links on this device')+'</label><div class="segbtns" id="plSeg"><button type="button" class="segbtn'+(c.on?'':' active')+'" data-pl="off">'+tr('Off')+'</button><button type="button" class="segbtn'+(c.on?' active':'')+'" data-pl="on">'+tr('On')+'</button></div></div>' +
     '<div class="field"><label>'+tr('Link service address')+'</label><input id="plUrl" placeholder="https://xxxx.supabase.co/functions/v1/invoicelink" value="'+esc(c.url)+'"></div>' +
     '<div class="field"><label>'+tr('Link key')+'</label><input id="plKey" type="password" autocomplete="off" placeholder="'+esc(tr('The same key you set as PESA_LINK_KEY'))+'" value="'+esc(c.key)+'"></div>' +
@@ -13839,7 +13850,7 @@ function wirePdfLinkSettings(ov){
 function waSettingsHtml(){
   var c = waCfg();
   return '<div class="section-title">'+tr('WhatsApp sending')+'</div>' +
-    '<div class="banner" id="waNote">'+(c.ready ? ICONS.check : ICONS.info)+'<span>'+tr('Send invoices, receipts and reports to a customer’s WhatsApp straight from Pesa, with the PDF. It needs a WhatsApp Business account from Meta and a small sending service in your own Supabase project. The steps are in docs/provisioning/WHATSAPP.md. Meta charges for some business messages, and it only allows a first message to a customer through a template it has approved.')+'</span></div>' +
+    '<div class="banner" id="waNote">'+(c.ready ? ICONS.check : ICONS.info)+'<span>'+tr('Send invoices, receipts and reports to a customer’s WhatsApp straight from Pesa, with the PDF. It needs a WhatsApp Business account from Meta and a small sending service in your own Supabase project. Ask Pesa support for the steps. Meta charges for some business messages, and it only allows a first message to a customer through a template it has approved.')+'</span></div>' +
     '<div class="field"><label>'+tr('Sending service address')+'</label><input id="waUrl" placeholder="https://xxxx.supabase.co/functions/v1/whatsapp" value="'+esc(c.url)+'"></div>' +
     '<div class="field"><label>'+tr('Send key')+'</label><input id="waKey" type="password" autocomplete="off" placeholder="'+esc(tr('The same key you set as PESA_SEND_KEY'))+'" value="'+esc(c.key)+'"></div>' +
     '<div class="field"><label>'+tr('Send a test WhatsApp to')+'</label><input id="waTo" type="tel" inputmode="tel" placeholder="081 234 5678"></div>' +
@@ -13861,23 +13872,30 @@ function wireWaSettings(ov){
 }
 function emailAlertsOn(){ try{ return emailAlertCfg().ready; }catch(e){ return false; } }
 /** Sends one alert email. The same alert (same tag) is sent at most once every 6 hours and no more than 10 a day,
- * so a busy shop cannot use up the free EmailJS allowance. A failed send is written to the log and never stops a sale. */
+ * so a busy shop cannot use up its emails. Pesa email is used when this device is connected to it, with at most 5 alerts a day, because the
+ * shop has 20 emails a day and its invoices come first. Otherwise EmailJS. A failed send is written to the log and never stops a sale. */
+function emailAlertEjs(c, title, body, shop){
+  return fetch('https://api.emailjs.com/api/v1.0/email/send', {
+    method:'POST', headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ service_id:c.service, template_id:c.template, user_id:c.key, template_params:{ to_email:c.to, subject:title + ' (' + shop + ')', message:body, shop_name:shop, app_name:'Pesa' } })
+  });
+}
 function sendEmailAlert(title, body, tag){
   try{
     var c = emailAlertCfg(); if(!c.ready || navigator.onLine === false) return false;
     var log = {}; try{ log = JSON.parse(localStorage.getItem(EMAIL_ALERT_LOG) || '{}') || {}; }catch(e){}
     var now = Date.now(), day = new Date().toISOString().slice(0,10), t = String(tag || title);
     if(log.day !== day){ log = { day:day, n:0, tags:log.tags || {} }; }
-    if(log.n >= 10) return false;
+    if(log.n >= (c.pesa ? 5 : 10)) return false;
     if(log.tags && log.tags[t] && now - log.tags[t] < 6*3600000) return false;
     log.tags = log.tags || {}; log.tags[t] = now; log.n++;
     Object.keys(log.tags).forEach(function(k){ if(now - log.tags[k] > 86400000) delete log.tags[k]; });
     try{ localStorage.setItem(EMAIL_ALERT_LOG, JSON.stringify(log)); }catch(e){}
     var shop = (State.settings && State.settings.shopName) || 'Pesa';
-    fetch('https://api.emailjs.com/api/v1.0/email/send', {
-      method:'POST', headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({ service_id:c.service, template_id:c.template, user_id:c.key, template_params:{ to_email:c.to, subject:title + ' (' + shop + ')', message:body, shop_name:shop, app_name:'Pesa' } })
-    }).then(function(r){ if(!r.ok) try{ localStorage.setItem('pesa_lasterr', new Date().toISOString() + ' email alert not sent (' + r.status + ')'); }catch(e){} }).catch(function(){});
+    var miss = function(why){ try{ localStorage.setItem('pesa_lasterr', new Date().toISOString() + ' email alert not sent (' + why + ')'); }catch(e){} };
+    var ejs = function(){ emailAlertEjs(c, title, body, shop).then(function(r){ if(!r.ok) miss(r.status); }).catch(function(){}); };
+    if(c.pesa) pmSend(c.to, title + ' (' + shop + ')', body).then(function(r){ if(r.ok) return; miss(r.reason); if(c.ejs && r.reason !== 'unsure') ejs(); }).catch(function(){});   // no answer in time: it may have gone, so it is not sent twice
+    else ejs();
     return true;
   }catch(e){ return false; }
 }
@@ -13946,27 +13964,48 @@ function notifyStatusCopy(){
   }
   return base;
 }
+function emailAlertNote(){
+  var c = emailAlertCfg();
+  return (c.ready ? ICONS.check : ICONS.info) + '<span>' + tr('The same low stock, till and smart alerts can also be emailed to you, so you see them even when Pesa is closed.') + ' ' +
+    tr(c.pesa ? 'They are sent with Pesa email from this device: the same alert at most once every 6 hours, and at most 5 a day so that your invoices always have room.' : c.ejs ? 'They are sent from this device through your own EmailJS account: the same alert at most once every 6 hours, and at most 10 a day.' : 'Connect Pesa email above first. You only need your email address and the code we send you.') + '</span>';
+}
 function emailAlertSettingsHtml(){
   var a = {}; try{ a = JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}; }catch(e){}
-  var c = emailAlertCfg(), me = (State.users || []).find(function(x){ return x.id === (State.session||{}).userId; }) || {};
+  var me = (State.users || []).find(function(x){ return x.id === (State.session||{}).userId; }) || {};
   return '<div class="section-title">'+tr('Email alerts')+'</div>' +
-    '<div class="banner" id="eaNote">'+(c.ready ? ICONS.check : ICONS.info)+'<span>'+tr('The same low stock, till and smart alerts can also be emailed to you, so you see them even when Pesa is closed. Emails are sent from this device through your own EmailJS account (set up above), so the alert text passes through that service. The same alert is emailed at most once every 6 hours and no more than 10 emails a day.')+'</span></div>' +
+    '<div class="banner" id="eaNote">'+emailAlertNote()+'</div>' +
     '<div class="field"><label>'+tr('Email alerts on this device')+'</label><div class="segbtns" id="eaSeg"><button type="button" class="segbtn'+(a.on?'':' active')+'" data-ea="off">'+tr('Off')+'</button><button type="button" class="segbtn'+(a.on?' active':'')+'" data-ea="on">'+tr('On')+'</button></div></div>' +
-    '<div class="field"><label>'+tr('Send alerts to')+'</label><input id="eaTo" type="email" placeholder="you@example.com" value="'+esc(a.to || (isEmail(me.email) ? me.email : ''))+'"></div>' +
+    '<div class="field"><label>'+tr('Send alerts to')+'</label><input id="eaTo" type="email" placeholder="you@example.com" value="'+esc(a.to || (pmCfg() || {}).email || (isEmail(me.email) ? me.email : ''))+'"></div>' +
+    '<div class="actions" style="flex-wrap:wrap;"><button class="btn btn-ghost" id="eaSave" type="button">'+tr('Save email alerts')+'</button><button class="btn btn-ghost" id="eaTest" type="button">'+tr('Send test alert')+'</button></div>' +
+    '<div id="eaMsg"></div>';
+}
+/* the EmailJS part of the alerts, for a shop with its own account. Shown under Advanced. */
+function emailAlertAdvHtml(){
+  var a = {}; try{ a = JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}; }catch(e){}
+  return '<div class="section-title">'+tr('EmailJS for alerts and Send now')+'</div>' +
     '<div class="field"><label>'+tr('EmailJS message Template ID (alerts and Send now)')+'</label><input id="eaTpl" name="ejs-alert-template" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="template_xxxxxxx" value="'+esc(a.template||'')+'"></div>' +
     '<div class="field"><label>'+tr('Attach the PDF when using Send now')+'</label><div class="segbtns" id="eaAttSeg"><button type="button" class="segbtn'+(a.attach?'':' active')+'" data-eaatt="off">'+tr('Off')+'</button><button type="button" class="segbtn'+(a.attach?' active':'')+'" data-eaatt="on">'+tr('On')+'</button></div><div class="small" style="font-size:12px;color:var(--text-muted);margin-top:4px;">'+tr('Needs a paid EmailJS plan (Personal or higher). In the template add an Attachment of type Variable with the parameter name document. The free plan allows only 50 KB per message, which is smaller than a Pesa PDF.')+'</div></div>' +
-    '<div class="actions"><button class="btn btn-ghost" id="eaSave" type="button">'+tr('Save email alerts')+'</button><button class="btn btn-ghost" id="eaTest" type="button">'+tr('Send test alert')+'</button></div>' +
-    '<details style="margin-top:10px;font-size:12.5px;color:var(--text-muted);line-height:1.6;"><summary style="cursor:pointer;font-weight:700;color:var(--text);">'+tr('How to set this up (2 minutes)')+'</summary><ol style="padding-left:18px;margin:8px 0;"><li>In EmailJS, create a second Email Template for alerts.</li><li>Set “To email” to <b>{{to_email}}</b>, Subject to <b>{{subject}}</b> and the body to <b>{{message}}</b>.</li><li>Paste its Template ID above. The Service ID and Public Key are the ones from Password reset email.</li><li>Tap Save email alerts, then Send test alert.</li></ol></details>' +
-    '<div id="eaMsg"></div>';
+    '<div class="actions"><button class="btn btn-ghost" id="eaTplSave" type="button">'+tr('Save')+'</button></div>' +
+    '<details style="margin-top:10px;font-size:12.5px;color:var(--text-muted);line-height:1.6;"><summary style="cursor:pointer;font-weight:700;color:var(--text);">'+tr('How to set this up (2 minutes)')+'</summary><ol style="padding-left:18px;margin:8px 0;"><li>In EmailJS, create a second Email Template for alerts.</li><li>Set “To email” to <b>{{to_email}}</b>, Subject to <b>{{subject}}</b> and the body to <b>{{message}}</b>.</li><li>Paste its Template ID above. The Service ID and Public Key are the ones from Password reset email.</li><li>Tap Save, then Send test alert under Notifications and email.</li></ol></details>' +
+    '<div id="eaTplMsg"></div>';
 }
 function wireEmailAlertSettings(ov){
   var save = ov.querySelector('#eaSave'); if(!save) return;
   var tplBad = emWatch(ov, 'eaTpl', 'template');
   var attach = emailAttachOn();
   var msg = ov.querySelector('#eaMsg'), on = (function(){ try{ return !!(JSON.parse(localStorage.getItem(EMAIL_ALERT_KEY) || '{}') || {}).on; }catch(e){ return false; } })();
-  function say(t, ok){ msg.innerHTML = '<div class="banner">'+(ok?ICONS.check:ICONS.warn)+'<span>'+esc(t)+'</span></div>'; }
+  function say(t, ok){ msg.innerHTML = '<div class="banner">'+(ok?ICONS.check:ICONS.warn)+'<span>'+esc(t)+'</span></div>'; var n = ov.querySelector('#eaNote'); if(n) n.innerHTML = emailAlertNote(); }
+  /* what still stops an alert, '' when nothing does. Pesa email needs only the address. */
+  function stops(c){
+    if(!isEmail(c.to)) return tr('Enter a valid email address');
+    if(c.pesa) return '';
+    var w = tplBad(); if(w) return w;
+    if(!c.service && !c.key && !c.template) return tr('Connect Pesa email above first. You only need your email address and the code we send you.');
+    if(!c.service || !c.key) return needs(c);
+    return c.template ? '' : tr('Add the alert Template ID.');
+  }
   function paint(){ ov.querySelectorAll('[data-ea]').forEach(function(b){ b.classList.toggle('active', (b.getAttribute('data-ea') === 'on') === on); }); }
-  function needs(c){ return tr(!c.service && !c.key ? 'The Service ID and the Public Key are still missing. Paste them under Password reset email, higher on this page, and tap Save email settings.' : !c.service ? 'The Service ID is still missing. Paste it under Password reset email, higher on this page, and tap Save email settings.' : 'The Public Key is still missing. Paste it under Password reset email, higher on this page, and tap Save email settings.'); }
+  function needs(c){ return tr(!c.service && !c.key ? 'The Service ID and the Public Key are still missing. Paste them under Password reset email in the Advanced part of Settings, and tap Save email settings.' : !c.service ? 'The Service ID is still missing. Paste it under Password reset email in the Advanced part of Settings, and tap Save email settings.' : 'The Public Key is still missing. Paste it under Password reset email in the Advanced part of Settings, and tap Save email settings.'); }
   function persist(){
     var cfg = { on:on, attach:attach, to:ov.querySelector('#eaTo').value.trim(), template:emOk('template', ov.querySelector('#eaTpl').value.trim()) };
     try{ localStorage.setItem(EMAIL_ALERT_KEY, JSON.stringify(cfg)); }catch(e){}
@@ -13975,27 +14014,30 @@ function wireEmailAlertSettings(ov){
   ov.querySelectorAll('[data-ea]').forEach(function(b){ b.addEventListener('click', function(){ on = b.getAttribute('data-ea') === 'on'; paint(); persist(); }); });
   ov.querySelectorAll('[data-eaatt]').forEach(function(b){ b.addEventListener('click', function(){ attach = b.getAttribute('data-eaatt') === 'on'; ov.querySelectorAll('[data-eaatt]').forEach(function(x){ x.classList.toggle('active', (x.getAttribute('data-eaatt') === 'on') === attach); }); persist(); }); });
   save.addEventListener('click', function(){
-    persist(); var c = emailAlertCfg(), w = tplBad(); if(w) return say(w, false);
-    if(c.ready) return say(tr('Email alerts saved. They will be sent to')+' '+c.to+'.', true);
-    say(!isEmail(c.to) ? tr('Enter a valid email address') : (!c.service || !c.key ? needs(c) : (!c.template ? tr('Add the alert Template ID.') : tr('Saved. Switch email alerts on to start.'))), false);
+    persist(); var c = emailAlertCfg(), w = stops(c); if(w) return say(w, false);
+    say(c.on ? tr('Email alerts saved. They will be sent to')+' '+c.to+'.' : tr('Saved. Switch email alerts on to start.'), c.on);
   });
+  var ts = ov.querySelector('#eaTplSave'); if(ts) ts.addEventListener('click', function(){ persist(); var w = tplBad(); ov.querySelector('#eaTplMsg').innerHTML = '<div class="banner">'+(w?ICONS.warn:ICONS.check)+'<span>'+esc(w || tr('Saved'))+'</span></div>'; });
   ov.querySelector('#eaTest').addEventListener('click', async function(){
-    persist(); var c = emailAlertCfg();
-    var w = tplBad(); if(w) return say(w, false);
-    if(!isEmail(c.to)) return say(tr('Enter a valid email address'), false);
-    if(!c.service || !c.key) return say(needs(c), false);
-    if(!c.template) return say(tr('Add the alert Template ID.'), false);
-    say(tr('Sending…'), true);
-    var shop = State.settings.shopName || 'Pesa';
+    persist(); var c = emailAlertCfg(), w = stops(c), btn = this; if(w) return say(w, false);
+    say(tr('Sending…'), true); btn.disabled = true;
+    var shop = State.settings.shopName || 'Pesa', text = 'Email alerts are working. You will get low stock, till and smart alerts here.';
     try{
-      var r = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method:'POST', headers:{ 'Content-Type':'application/json' },
-        body: JSON.stringify({ service_id:c.service, template_id:c.template, user_id:c.key, template_params:{ to_email:c.to, subject:'Pesa test alert (' + shop + ')', message:'Email alerts are working. You will get low stock, till and smart alerts here.', shop_name:shop, app_name:'Pesa' } }) });
+      if(c.pesa){ var m = await pmSend(c.to, 'Pesa test alert (' + shop + ')', text); return say(m.ok ? tr('Test alert sent to')+' '+c.to+'.' : tr(pmWhy(m.reason)), m.ok); }
+      var r = await emailAlertEjs(c, 'Pesa test alert', text, shop);
       say(r.ok ? tr('Test alert sent to')+' '+c.to+'.' : tr('The email could not be sent. Check the values and your internet connection.') + ' (' + String(await r.text().catch(function(){ return r.status; })).slice(0, 120) + ')', r.ok);
     }catch(e){ say(tr('The email could not be sent. Check the values and your internet connection.'), false); }
+    finally{ btn.disabled = false; }
   });
 }
 /* where alerts and documents are sent, and the keys for it, are only for the owner and managers */
-function notificationSettingsHtml(){ return notifyDeviceHtml() + (isRestricted() ? '' : pmSettingsHtml() + emailAlertSettingsHtml() + pdfLinkSettingsHtml() + waSettingsHtml()); }
+function notificationSettingsHtml(){ return notifyDeviceHtml() + (isRestricted() ? '' : pmSettingsHtml() + emailAlertSettingsHtml()); }
+/* the parts for a shop that runs its own services (owner, 2026-12-29: kept out of the way of everybody else) */
+function advancedSettingsHtml(){
+  if(isRestricted()) return '';
+  return '<div class="banner" id="advNote" style="display:block;">'+tr('For a shop that runs its own online services. Most shops never need anything here, and Pesa works without it. If you are not sure, leave it as it is or ask Pesa support.')+'</div>' +
+    (isOwner() ? syncSettingsHtml() + emailServiceSettingsHtml() : '') + emailAlertAdvHtml() + pdfLinkSettingsHtml() + waSettingsHtml();
+}
 function notifyDeviceHtml(){
   var desk = roleDesk((State.session||{}).role);   // HR, Finance and Accountant get their messages here, not stock and till news
   var html = '<div class="section-title">'+tr('Notifications')+'</div>';
@@ -16487,8 +16529,7 @@ function accountSectionHtml(){
       '<div class="main"><div class="n">'+esc(u.name||'')+'</div><div class="e">'+esc(tr(ROLE_LABELS[u.role]||''))+'</div></div>' +
     '</div>' +
     '<div class="actions" style="margin:-6px 0 12px;"><button class="btn btn-ghost btn-block" id="acctChangePwBtn" type="button">'+tr('Change password / PIN')+'</button></div>' +
-    '<div class="actions"><button class="btn btn-ghost btn-block" id="acctDisplay" type="button">'+tr('Text size and contrast')+'</button></div>' +
-    '<div class="actions"><button class="btn btn-ghost btn-block" id="acctCompat" type="button">'+tr('Check this computer')+'</button></div>';
+    '<div class="actions"><button class="btn btn-ghost btn-block" id="acctDisplay" type="button">'+tr('Text size and contrast')+'</button></div>';
 }
 
 /* ============================== DASHBOARD SIDE DRAWER ============================== */
@@ -16844,7 +16885,7 @@ function shareAppHtml(){
       '<button class="btn btn-ghost" id="shWa" type="button">WhatsApp</button>' +
       '<button class="btn btn-ghost" id="shMore" type="button">'+tr('Share')+'</button>' +
     '</div>' +
-    '<div class="banner" style="display:block;">'+tr('Anyone can open this link in a browser and add Pesa to their home screen. Their shop data stays on their own device.')+'</div>';
+    '<div class="banner" style="display:block;">'+tr('Anyone can open this link and see what Pesa is. A new business asks for access first, and the Pesa team answers. Each business has its own records and never sees yours.')+'</div>';
 }
 function wireShareApp(root){
   var msg = 'Try Pesa, a shop and point of sale app for Namibia. Your Mula, Your Pride. ';
@@ -16914,33 +16955,31 @@ function settingsMoreHtml(){
   if(isOwner()) rows.push(['forensic','Forensics','Signs of theft, fraud, embezzlement and money laundering']);
   if(isOwner()) rows.push(['security','Security check','Passwords, sign in and data safety']);
   if(isOwner() && licOn()) rows.push(['licence','Licence and subscription','Your plan and renewal']);
-  if(isOwner()) rows.unshift(['pay','Pay for Pesa','Plans, prices and how to pay']);
-  if(isManagerOrOwner()) rows.splice(isOwner() ? 1 : 0, 0, ['pesaad','Pesa Ad','Watch the promo video and share it']);
+  if(bsOn()) rows.unshift(['blaze','Ask Blaze','Prices, stock, your shifts and how to use Pesa']);   // the owner and managers have him at the top
   if(!isInstalledApp()) rows.push(['install','Install Pesa on this device','Open it like a normal app']);
   if(isManagerOrOwner()) rows.push(['vouchers','Vouchers','Sanlam, BestHome and other platforms']);
   if(!isManagerOrOwner()) rows.push(['training','Training','Short lessons and the manual']);   // owners and managers find it under Pesa account and ads
   rows.push(['helpsearch','Search help','Find an answer fast']);
-  rows.push(['display','Text size and contrast','Make Pesa easier to read']);
   rows.push(['compat','Check this computer','See if everything works here']);
   rows.push(['pilotform','Pilot feedback form','Tell us how Pesa is working']);
   rows.push(['legal','Terms, privacy and support','Rules, privacy and how to reach us']);
-  rows.push(['about','About Pesa','What Pesa is and does']);
   return '<div class="rowlist">' + rows.map(function(r){
     return '<button class="row" type="button" data-more="'+r[0]+'" style="width:100%;text-align:left;"><div class="main"><div class="title">'+tr(r[1])+'</div><div class="sub">'+tr(r[2])+'</div></div></button>';
   }).join('') + '</div>';
 }
 function wireSettingsMore(ov){
   ov.querySelectorAll('[data-more]').forEach(function(b){
-    b.addEventListener('click', function(){ var k = b.getAttribute('data-more'); closeModal(); setTimeout(function(){ if(k === 'addemp') openStaffSheet(null); else if(k === 'design') openDocDesign(); else handleDrawerAction(k); }, 60); });
+    b.addEventListener('click', function(){ var k = b.getAttribute('data-more'); closeModal(); setTimeout(function(){ if(k === 'addemp') openStaffSheet(null); else if(k === 'design') openDocDesign(); else if(k === 'blaze') pcOpen(PC_BZ); else handleDrawerAction(k); }, 60); });
   });
 }
 function settingsTopRowsHtml(){
-  function row(key, title, sub, icon){
-    return '<button class="row" type="button" data-more="'+key+'" style="width:100%;text-align:left;display:flex;align-items:center;gap:10px;"><span style="width:44px;height:44px;flex-shrink:0;display:block;">'+ico3(icon)+'</span><div class="main"><div class="title">'+tr(title)+'</div><div class="sub">'+tr(sub)+'</div></div></button>';
+  function row(key, title, sub, icon, raw){
+    return '<button class="row" type="button" data-more="'+key+'" style="width:100%;text-align:left;display:flex;align-items:center;gap:10px;"><span style="width:44px;height:44px;flex-shrink:0;display:block;">'+(icon ? ico3(icon) : '<img src="'+BZ_FACE+'" alt="" width="44" height="44" style="border-radius:50%;object-fit:cover;">')+'</span><div class="main"><div class="title">'+tr(title)+'</div><div class="sub">'+(raw ? sub : tr(sub))+'</div></div></button>';
   }
   var r = '';
   if(isManagerOrOwner()) r += row('addemp','Add employees','Invite staff or set their PIN','team');
-  if(isManagerOrOwner()) r += row('design','Design my documents','Invoices, quotes, receipts and statements','invoices');
+  if(isManagerOrOwner()) r += row('agent','Ask Blaze','Ask him, teach him or set him up','');
+  if(isManagerOrOwner()) r += row('design','Design my documents', tr('In use now') + ': ' + esc(DOC_TEMPLATES[dsgNow().id] ? tr(dsgNow().name) : dsgNow().name),'invoices', true);
   if(isOwner()) r += row('pay','Pay for Pesa','Plans, prices and how to pay','pay');
   if(isManagerOrOwner()) r += row('pesaad','Pesa Ad','Watch the promo video and share it','about');
   return r ? '<div class="rowlist st-top" style="margin-bottom:20px;">'+r+'</div>' : '';
@@ -16997,9 +17036,8 @@ function openSettingsSheet(){
     '</select></div>' +
     '<div class="banner">'+ICONS.warn+'<span>Languages marked “partly translated” or “not yet translated” show their remaining screens in English until a native speaker reviews them, this matters most for money and invoice wording, so please double-check before relying on them with customers.</span></div>' +
 '', false) +
-    stGrp('Invoices and documents','Design, logo, letterhead and business details',
+    stGrp('Invoices and documents','Logo, letterhead, font and business details',
 ''+
-    '<button class="btn btn-accent btn-block" id="stDesign" type="button" style="min-height:54px;margin-bottom:6px;">'+tr('Design my documents')+'</button><div style="font-size:13px;margin:0 2px 14px;">'+tr('See your own invoice change while you choose. In use now')+': <b>'+esc(DOC_TEMPLATES[dsgNow().id] ? tr(dsgNow().name) : dsgNow().name)+'</b></div>' +
     '<div class="section-title">'+tr('Invoice branding')+'</div>' +
     '<div class="field"><label>'+tr('Business details (shown on invoices)')+'</label><textarea id="stContact" rows="3" placeholder="Address, phone, email, VAT/registration number…">'+esc(s.businessContact||'')+'</textarea></div>' +
     '<div class="field">' +
@@ -17039,42 +17077,40 @@ function openSettingsSheet(){
     '<div class="actions"><button class="btn btn-ghost btn-block" id="stDrawerTest" type="button">'+tr('Connect printer and test the drawer')+'</button></div>' +
     '<div style="font-size:12px;color:var(--text-muted);margin:6px 2px 14px;">'+tr('The drawer plugs into your receipt printer, which sends the open signal. Use Chrome or Edge. For a network or built in printer on Android, install the RawBT app. Without a printer, Pesa tells you to open the drawer by hand.')+'</div>' +
 '', false) +
-    (isManagerOrOwner() ? stGrp('Backups','Show my backup files when I open Pesa',
-    '<label class="pf-tg" style="margin-top:4px;"><input type="checkbox" id="stBkOpen"'+(State.settings.bkShowOnOpen ? ' checked' : '')+'><span><b>'+tr('Show my backup files every time I open Pesa')+'</b><i>'+tr('After you sign in, your saved backups appear so you can download a copy, restore one or back up now. You can close the list at any time. This setting is saved for this business.')+'</i></span></label>' +
-    '<div class="actions"><button class="btn btn-ghost btn-block" id="stBkNow" type="button">'+tr('See my backup files now')+'</button></div>' +
-'', false) : '') +
     stGrp('Notifications and email','Alerts and the email service',
 ''+
     notificationSettingsHtml() +
-    (isOwner() ? emailServiceSettingsHtml() : '') +
 '', false) +
     stGrp('Cloud sync and backup','Keep your data safe and on every device',
 ''+
-    (isOwner() ? acctSettingsHtml() + syncSettingsHtml() : '') +
-    '<div class="section-title">Backup &amp; data safety</div>' +
-    '<div class="banner">'+(Store.isCloud()?'Your data is stored in your own private Pesa cloud space and kept only for you, no one else can see it unless you export and share a file yourself.':'Your data is stored only on this device. Export a backup regularly and keep a copy somewhere safe, clearing your browser data would otherwise erase it.')+'</div>' +
+    (isOwner() ? acctSettingsHtml() : '') +
+    '<div class="section-title">'+tr('Backups')+'</div>' +
+    '<div class="banner" id="stDataPlace" style="display:block;">'+dataPlaceHtml()+'</div>' +
+    (isManagerOrOwner() ? '<div class="actions"><button class="btn btn-ghost btn-block" id="stBkNow" type="button">'+tr('See my backup files now')+'</button></div>' : '') +
     '<div class="actions">' +
       '<button class="btn btn-ghost" id="stExportBtn" type="button">'+tr('Export all data (.json)')+'</button>' +
-      '<button class="btn btn-ghost" id="stImportBtn" type="button">Restore from backup</button>' +
+      '<button class="btn btn-ghost" id="stImportBtn" type="button">'+tr('Restore from backup')+'</button>' +
     '</div>' +
+    (isOwner() ? '<div class="actions"><button class="btn btn-ghost btn-block" id="stRecX" type="button">'+tr('Backup and recovery')+'</button></div>' : '') +
+    (isManagerOrOwner() ? '<label class="pf-tg" style="margin-top:4px;"><input type="checkbox" id="stBkOpen"'+(State.settings.bkShowOnOpen ? ' checked' : '')+'><span><b>'+tr('Show my backup files every time I open Pesa')+'</b><i>'+tr('After you sign in, your saved backups appear so you can download a copy, restore one or back up now. You can close the list at any time. This setting is saved for this business.')+'</i></span></label>' : '') +
     '<input type="file" id="stImportInput" accept="application/json" style="display:none;">' +
 '', false) +
-    (isOwner() ? stGrp('Privacy, tax and data controls','Privacy, VAT settings, integrity checks and recovery',
+    (isOwner() ? stGrp('Privacy, tax and data controls','Privacy, VAT settings and integrity checks',
       '<div class="banner" style="display:block;">'+tr(PRIVACY_NOTE)+'</div>' +
       '<div class="actions"><button class="btn btn-ghost" id="stPrivX" type="button">'+tr('Privacy and data controls')+'</button><button class="btn btn-ghost" id="stTaxX" type="button">'+tr('Tax settings')+'</button></div>' +
-      '<div class="actions"><button class="btn btn-ghost" id="stIntX" type="button">'+tr('Accounting integrity report')+'</button><button class="btn btn-ghost" id="stRecX" type="button">'+tr('Backup and recovery')+'</button></div>', false) : '') +
+      '<div class="actions"><button class="btn btn-ghost btn-block" id="stIntX" type="button">'+tr('Accounting integrity report')+'</button></div>', false) : '') +
     stGrp('Share Pesa','Send the app link to other people',
 ''+
     shareAppHtml() +
 '', false) +
     stGrp('Security, help and about','Activity log, training, support and legal',settingsMoreHtml(), false) +
+    (isRestricted() ? '' : stGrp('Advanced','Only for a shop that runs its own online services', advancedSettingsHtml(), false)) +
     '<div class="actions"><button class="btn btn-primary btn-block" id="stSave">'+tr('Save settings')+'</button></div>' +
     (isOwner() ? '<div style="text-align:center;margin:8px 0 2px;"><button class="btn btn-ghost" id="stDelBiz" type="button">'+ICONS.trash+' '+tr('Delete this business')+'</button></div>' : '') +
     settingsAboutFooterHtml();
   var ov = openSheet(html); wireSettingsMore(ov);
   var _db = ov.querySelector('#stDelBiz'); if(_db) _db.addEventListener('click', function(){ closeModal(); openDeleteBusinessSheet(WS.id); });
 
-  var dsgB = ov.querySelector('#stDesign'); if(dsgB) dsgB.addEventListener('click', function(){ closeModal(); setTimeout(openDocDesign, 60); });
   ov.querySelector('#stFont').addEventListener('change', function(){
     // preview at once; saved with "Save settings"
     var k = ov.querySelector('#stFont').value, f = FONT_SETS[k]; _fontTry = true;
@@ -21273,7 +21309,7 @@ var LESSONS = [
     { title:'Promise one: total data sovereignty', text:'Your sales, inventory and customer credits belong strictly to your shop. We do not sell them, and the privacy agreement says exactly what our server receives.',
       where:'Menu → About Pesa → Your privacy and confidentiality' },
     { title:'Promise two: your own device first', text:'Pesa saves your data to your own computer or device first. If you switch on online options, such as log in from other devices, Blaze or online orders, some information goes through or is kept on our server. The privacy agreement lists it.',
-      where:'Settings → Advanced Pesa Connection settings' },
+      where:'Settings → Cloud sync and backup' },
     { title:'Promise three: no hidden backdoors', text:'The application does not send usage tracking, background analytics or financial reports back to me.',
       where:'Menu → About Pesa → Your privacy and confidentiality',
       tip:'To be fully open: the first time Pesa is opened online it fetches its fonts and its PDF tool from public servers, a password reset email is sent only if the owner sets that up, and tax records go to NamRA only if you enter its details. None of these carry your business records to me.' },
@@ -21319,7 +21355,7 @@ var LESSONS = [
       steps:['Open Pesa in Safari.','Tap the Share button, then Add to Home Screen.','Tap Add. Open Pesa from the new icon.'],
       tip:'Notifications on an iPhone only work after Pesa is added to the Home Screen.' },
     { title:'Connect to the business', text:'Every computer or device must be connected to the same business to share sales, stock, messages and tracking.',
-      where:'Settings → Advanced Pesa Connection',
+      where:'Settings → Advanced',
       steps:['The owner turns on Advanced Pesa Connection in Settings and shares the connection code.','On the other computer or device, open Pesa, choose Connect to an existing business and enter the code.','Employees then use New employee sign up with the invite code from the owner.'],
       tip:'The Sync now button on the employee dashboard forces an update when the connection is slow.' },
     { title:'Printing, PDFs and the till drawer', text:'Reports, receipts and invoices are PDFs you can download or print from any computer or device.',
@@ -21649,8 +21685,8 @@ var LESSONS = [
       steps:['Tap the gear icon.','Find App language and choose your language.','Tap Save settings.','English, Afrikaans and German are checked. Other languages may be only partly translated, and unfinished screens show in English.'],
       tip:'The training voice speaks English.' },
     { title:'Alerts on this device', text:'Pesa can warn you about low stock and closed tills.',
-      where:'Settings → Notifications',
-      steps:['Open Settings and find Notifications.','Tap On. Your phone asks for permission. Tap Allow.','These alerts show on this device only. They are not emails or texts.','If you refuse, alerts stay inside Pesa.'],
+      where:'Settings → Notifications and email',
+      steps:['Open Settings and find Notifications.','Tap On. Your phone asks for permission. Tap Allow.','These alerts show on this device only. To get them by email too, connect Pesa email on the same page.','If you refuse, alerts stay inside Pesa.'],
       tip:'Each phone decides for itself, so a cashier’s phone can have alerts off.' }
   ]}
 ];
@@ -23376,7 +23412,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.617';
+var APP_VERSION = '2026.10.618';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23692,7 +23728,7 @@ async function healthChecks(){
   add(navigator.onLine ? 'ok' : 'warn', navigator.onLine ? 'This device is online' : 'This device is offline', navigator.onLine ? 'Updates and cloud connection can work.' : 'Pesa works offline. Connect to the internet to get updates and to sync.');
   try{
     var ss = Sync.status();
-    if(ss.state === 'off') add('warn','Cloud connection is off','Devices are not connected. Turn it on in Settings, Advanced Pesa Connection settings, if you use more than one device.');
+    if(ss.state === 'off') add('warn','Cloud connection is off','Devices are not connected. Turn on Log in from other devices in Settings, Cloud sync and backup, if you use more than one device.');
     else if(ss.state === 'error') add('bad','Cloud connection has a problem', Sync.lastError() || 'It will retry automatically.');
     else if(ss.state === 'cloud') add('ok','Saving to Claude storage','This is the preview copy.');
     else add(ss.state === 'ok' ? 'ok':'warn', 'Cloud connection: '+ss.label, 'Changes waiting: '+(ss.state==='pending'?ss.label:'none')+'.');
@@ -23719,6 +23755,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.618', items:[
+    'Settings is clearer: the technical parts now sit in one closed Advanced section, the backup buttons are together, nothing is listed twice, and Blaze has his own row',
+    'Email alerts for low stock and the till now go through Pesa email. You only need your email address and the code we send you'
+  ] },
   { v:'2026.10.617', items:[
     'Every employee can now ask Blaze, from their own dashboard or in Pesa Chat: prices, stock, how to do things, their own hours, and what you taught him.',
     'Profit, other people\'s records and changes stay with the owner and managers.'
@@ -26371,7 +26411,7 @@ var ABOUT_CONNECTION = [
   { h:'What it does', items:[
     'It connects your computers, tablets and other devices to one business, so every device shows the same sales, stock, customers and credit',
     'Changes are sent to a private online store and picked up by your other devices automatically',
-    'You find it in Settings, under Advanced Pesa Connection settings. Only the Owner sees it'
+    'You find it in Settings, under Advanced. Only the Owner sees it'
   ]},
   { h:'How it works', items:[
     'Step 1: You save something, for example a sale. It is stored on your device straight away',
@@ -26384,7 +26424,7 @@ var ABOUT_CONNECTION = [
     'Step 1: Create a free project at supabase.com. This is your own private online store',
     'Step 2: In the project, open SQL Editor, paste the setup script from Pesa (tap Copy setup script) and run it',
     'Step 3: Open Project Settings, then API. Copy the Project URL and the anon public key',
-    'Step 4: In Pesa, open Settings, Advanced Pesa Connection settings. Paste the URL and key, tap Generate code, then tap Test connection',
+    'Step 4: In Pesa, open Settings, Advanced. Paste the URL and key, tap Generate code, then tap Test connection',
     'Step 5: Tap Turn on sync. The status shows Sync is ON, and the sync code appears. Keep this code private'
   ]},
   { h:'Connecting another device', items:[
@@ -27505,9 +27545,24 @@ async function openIntegritySheet(){
 /* ---------------- Privacy and data controls ---------------- */
 var PRIVACY_NOTE = 'Designed to support privacy and applicable legal requirements. The business owner remains responsible for lawful use of customer and employee information.';
 function privacyServices(){
-  var out = [{ n:'This device', d:'All records are stored in this browser by default.', on:true }];
-  try{ var c = Sync.cfg(); out.push({ n:'Cloud connection (Supabase)', d:'Business records are uploaded to the server you set up' + (E2E.ok() ? ', encrypted on the device first.' : ', not end to end encrypted.'), on:!!c.on }); }catch(e){}
-  try{ if(State.settings.fiscal && State.settings.fiscal.enabled) out.push({ n:'Tax record module', d:'Records are kept in a local outbox and are only sent if a tax endpoint is configured.', on:true }); }catch(e){}
+  var out = [{ n:'This device', d:'All records are saved in this browser first.', on:true }], place = dataPlace();
+  function add(n, d, f){ var on = false; try{ on = !!f(); }catch(e){} out.push({ n:n, d:d, on:on }); }
+  function own(n, d, f){ try{ if(f()) out.push({ n:n, d:d, on:true }); }catch(e){} }   // only listed when the shop has set it up
+  add('Log in from other devices (Pesa server)', 'A locked copy of your records is kept on the Pesa server, with your log in email and staff log in names. The Pesa team cannot read the records without your password or recovery key.', function(){ return acctOn() || place === 'pesa'; });
+  add('Your own cloud project (Supabase)', 'Business records are uploaded to the project you set up' + (E2E.ok() ? ', locked on the device first.' : ', not locked first.'), function(){ return place === 'own'; });
+  add('Pesa email (Pesa mail service and Resend)', 'The emails and alerts you send with it, with the receiver and the PDF. The Pesa mail service keeps no copy of them. Resend, the company that delivers them, keeps them for a time.', pmCfg);
+  own('EmailJS', 'Password reset codes, alerts and documents you send through your own EmailJS account.', function(){ return emailCfg() || !pmCfg() && emailAlertCfg().ejs; });
+  add('Blaze (Pesa AI server, or Blaze’s computer)', 'When you ask Blaze, your question, recent messages in that chat and what he looks up in your records can be sent there, and to the AI service it uses. This can include names and amounts. Tick Never send shop data off this device in Pesa AI settings to stop it.', function(){ var c = aiCfg(); return !c.deviceOnly && (c.ready || aiBlazeSrvOn()); });
+  add('Blaze’s web search', 'Only the words of your question go out, to the Pesa AI server and its search service, or to Wikipedia, Wikimedia, an exchange rate service or a weather service. Pictures he finds load from Google or Wikimedia.', aiWebOn);
+  own('Studio voice', 'The words Blaze says aloud are sent to the voice service on your own server.', bvRemoteWanted);
+  add('Product pictures', 'The product name or barcode goes to Open Food Facts, its sister databases or Wikimedia to find a picture.', ppAutoOn);
+  add('Pesa Shop page', 'Our server keeps what the page shows and the orders customers place on it, with their name, phone number, items, area and note. This is not locked.', function(){ return shopCfg().slug; });
+  add('Phone alerts', 'The words of each alert pass through our server and the alert service of your phone or browser.', function(){ return localStorage.getItem('pesa_push_who'); });
+  own('PDF links', 'PDFs you send as a link are kept in your own Supabase storage for 30 days.', function(){ return pdfLinkCfg().ready; });
+  own('WhatsApp sending', 'Messages and PDFs go through your own sending service and Meta.', waReady);
+  own('Gmail', 'Email drafts with the PDF are made in your own Gmail account.', gmailCid);
+  own('Tax record module', 'Records are kept in a local outbox and are only sent if a tax endpoint is configured.', function(){ return State.settings.fiscal && State.settings.fiscal.enabled; });
+  if(ACCESS_SERVER) out.push({ n:'Access to Pesa', d:'When you ask for access, we keep your business name, your name, your phone number or email address and the date.', on:true });
   out.push({ n:'Receipts and messages you send', d:'Anything you share by WhatsApp, email or print leaves Pesa and goes to that service.', on:true });
   return out;
 }
@@ -27524,7 +27579,7 @@ function openPrivacyControlsSheet(){
   var cust = State.customers.slice().sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || '')); });
   var ov = openSheet('<div class="sheet-head"><h2>'+tr('Privacy and data controls')+'</h2></div>' +
     '<div class="banner" style="display:block;">'+tr(PRIVACY_NOTE)+'</div>' +
-    '<div style="font-weight:700;margin:12px 0 4px;">'+tr('Where your data goes')+'</div><div class="rowlist">' + privacyServices().map(function(s){ return '<div class="row"><div class="main"><div class="title">'+tr(s.n)+'</div><div class="sub">'+tr(s.d)+'</div></div><div class="trail">'+(s.on?tr('On'):tr('Off'))+'</div></div>'; }).join('') + '</div>' +
+    '<div style="font-weight:700;margin:12px 0 4px;">'+tr('Where your data goes')+'</div><div class="rowlist">' + privacyServices().map(function(s){ return '<div class="row"><div class="main"><div class="title" style="white-space:normal;">'+tr(s.n)+'</div><div class="sub" style="white-space:normal;overflow:visible;line-height:1.45;">'+tr(s.d)+'</div></div><div class="trail">'+(s.on?tr('On'):tr('Off'))+'</div></div>'; }).join('') + '</div>' +
     '<div style="font-weight:700;margin:12px 0 4px;">'+tr('One customer')+'</div>' +
     '<select class="input" id="pcCust"><option value="">'+tr('Choose a customer')+'</option>' + cust.map(function(c){ return '<option value="'+esc(c.id)+'">'+esc(c.name || '')+'</option>'; }).join('') + '</select>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="pcExp" type="button">'+tr('Download this customer’s data')+'</button></div>' +
@@ -32543,7 +32598,9 @@ var DOC_GO = [
   ['company|company details', 'Company details', function(){ docShowSetting('Company details'); }],
   ['language', 'Language', function(){ docShowSetting('Language'); }],
   ['invoice branding|branding|logo|letterhead|slogan', 'Invoice branding', function(){ docShowSetting('Invoice branding'); }],
-  ['(document )?template|font', 'Document template', function(){ docShowSetting('Document template'); }],
+  ['(document )?(template|design)s?', 'Design my documents', function(){ openDocDesign(); }],
+  ['(document |app )?font', 'Document and app font', function(){ docShowSetting('Document and app font'); }],
+  ['advanced|emailjs|pdf links?|whatsapp sending', 'Advanced', function(){ docShowSetting('Advanced'); }],
   ['cash drawer|printer|receipt printer|hardware', 'Cash drawer and printer', function(){ docShowSetting('Cash drawer'); }],
   ['tax records|namra', 'Tax records', function(){ docShowSetting('Tax records'); }],
   ['customer display', 'Customer display', function(){ docShowSetting('Customer display'); }],
@@ -34557,7 +34614,7 @@ function openAgentSheet(keep){
       '<div class="ag-tp" data-ag-tp="set"' + (tab === 'set' ? '' : ' hidden') + '>' + (agSpeakSupported() ? sw('agSpeak', agSpeakOn(), 'Read answers aloud') : '') +
       sw('agWatch', agWatchOn(), 'Watch Blaze work on the screen') +
       sw('agLead', ldOn(), 'Blaze tells me when something needs me') +
-      (bvStudioShown() ? sw('agEl', bvRemoteWanted(), 'Use the studio voice', 'Needs the speak function on your own server (see docs/provisioning/VOICE.md). With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') : '') +
+      (bvStudioShown() ? sw('agEl', bvRemoteWanted(), 'Use the studio voice', 'Needs the voice service on your own server. Ask Pesa support for the steps. With the free Kokoro voice on your own PC it costs nothing; with ElevenLabs each line uses your credits. If it cannot be reached, the phone voice is used.') : '') +
     '<div class="ac-btns" style="margin-top:10px;"><button class="btn btn-primary" id="agRun" type="button">' + tr('Check now') + '</button><button class="btn btn-ghost" id="agToggle" type="button">' + tr(on ? 'Pause assistant' : 'Turn assistant on') + '</button></div>' +
     '<details class="ag-fold ag-about"><summary>' + tr('About Blaze') + '</summary><div class="ag-fbody"><div class="ag-sub">' + tr('I help you run your shop: answer questions, open pages, record expenses and stock, message your team and keep watch.') + '</div>' +
     '<div class="rep-note">' + tr('The assistant works from your own records on this device and only does what you confirm. These are signs worth checking, not proof that anyone did anything wrong. It will not remove records: that needs a manager or owner password and a reason on the page itself. Anything it does while offline sends when the connection returns.') + '</div></div></details>' +
@@ -38435,7 +38492,7 @@ function paEmailAct(text, q){
   var withPdf = !!(job.ctx.buildFile && ready && emailAttachOn());
   var lines = [tr('To:') + ' ' + to, tr('Subject:') + ' ' + job.ctx.subject];
   var withLink = !!(job.ctx.buildFile && ready && pdfLinkReady());
-  if(job.ctx.buildFile) lines.push(withPdf ? tr('The PDF goes with it.') : withLink ? tr('A link to the PDF goes in the email.') : ready ? tr('The details go in the email. Attaching the PDF needs the attachment option under Notifications in Settings.') : tr('The PDF can be added in the next step.'));
+  if(job.ctx.buildFile) lines.push(withPdf ? tr('The PDF goes with it.') : withLink ? tr('A link to the PDF goes in the email.') : ready ? tr('The details go in the email. Attaching the PDF needs the attachment option under Advanced in Settings.') : tr('The PDF can be added in the next step.'));
   if(job.plain) lines.push(job.ctx.emailBody('', false).split('\n')[2]);
   _paMail = null;
   function audit(how){ try{ var u = job.ctx.audit || {}; logAudit(u.action || 'other', u.entityType || 'email', u.entityId || null, (u.label || job.what) + ' ' + how + ' to ' + to + ' by the Email agent at the owner request'); }catch(e){} }
@@ -38443,11 +38500,11 @@ function paEmailAct(text, q){
   async function showReady(why){
     if(job.prepare){ try{ await job.prepare(); }catch(e){} }
     if(job.plain){ paMailSheet(to, job.ctx.subject, job.ctx.emailBody('', false), why); audit('prepared'); return why + ' ' + tr('The email is ready on the screen: tap Open in email app or Open in Gmail, then Send.'); }
-    var ctx = Object.assign({}, job.ctx, { defaultRecipient:'manual', manualEmail:to, manualName:job.name || '', showEmailApp:true });
+    var ctx = Object.assign({}, job.ctx, { defaultRecipient:'manual', manualEmail:to, manualName:job.name || '' });
     try{ closeModal(); }catch(e){}
     try{ closeAgentPanel(); }catch(e){}
     openSendSheet(ctx);
-    return why + ' ' + tr('The send page is open with') + ' ' + to + ' ' + tr(pmCfg() ? 'filled in. Tap Email with PDF there to send it.' : 'filled in. Tap Email or Gmail there to send it.');
+    return why + ' ' + tr('The send page is open with') + ' ' + to + ' ' + tr('filled in. Tap Email or Gmail there to send it.');
   }
   if(ready) return { agent:a, text:a.name + ': ' + tr('send') + ' ' + (job.plain ? tr('this email') : job.what) + ' ' + tr('to') + ' ' + to + '? ' + tr('It goes only when you tap Send email.'), lines:lines, confirmLabel:'Send email', confirm:async function(){
     try{
@@ -38460,10 +38517,10 @@ function paEmailAct(text, q){
       if(!res.ok) return await showReady(paMailWhy(res));
       audit('emailed');
       try{ syncNowSafe(); }catch(e){}
-      return tr('Sent to') + ' ' + to + '.' + (job.ctx.buildFile ? ' ' + ((withPdf || withLink) && !file ? tr('The PDF could not be made, so the details went without it.') : emailPdfNote({ attached:!!res.attached, wanted:att, why:res.pdfWhy, size:file ? file.size : 0, link:!!link, linkWhy:linkWhy })) : '') + ' ' + tr(pmCfg() ? 'If it does not arrive, ask them to check spam.' : 'If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
+      return tr('Sent to') + ' ' + to + '.' + (job.ctx.buildFile ? ' ' + ((withPdf || withLink) && !file ? tr('The PDF could not be made, so the details went without it.') : emailPdfNote({ attached:!!res.attached, wanted:att, why:res.pdfWhy, size:file ? file.size : 0, link:!!link, linkWhy:linkWhy })) : '') + ' ' + tr('If it does not arrive, check spam, and check that your EmailJS template sends To email {{to_email}}.');
     }catch(e){ return tr('The email could not be sent because of an error in Pesa:') + ' ' + String(e && e.message || e).slice(0, 120) + '. ' + tr('Nothing was sent.'); }
   } };
-  return { agent:a, text:a.name + ': ' + tr('Pesa cannot send emails by itself yet, so I will get this one ready for you to send to') + ' ' + to + '. ' + tr('To let me send straight away, add your EmailJS details in Settings, Notifications and email.'), lines:lines, confirmLabel:'Get it ready', confirm:async function(){
+  return { agent:a, text:a.name + ': ' + tr('Pesa cannot send emails by itself yet, so I will get this one ready for you to send to') + ' ' + to + '. ' + tr('To let me send straight away, connect Pesa email in Settings, Notifications and email.'), lines:lines, confirmLabel:'Get it ready', confirm:async function(){
     paMark(a);
     try{ return await showReady(tr('Email sending is not set up yet.')); }
     catch(e){ return tr('I could not open the email because of an error in Pesa:') + ' ' + String(e && e.message || e).slice(0, 120) + '.'; }
@@ -38472,17 +38529,17 @@ function paEmailAct(text, q){
 /* why a direct send did not go, in plain words */
 function paMailPending(){ return _paMail && Date.now() - _paMail.at < 5 * 60000 ? _paMail : null; }
 function paMailWhy(res){
-  if(res && (pmCfg() || res.reason === 'bad_token')) return tr(pmWhy(res.reason));
-  if(!res || res.reason === 'not_configured') return tr('Email sending is not set up yet: add your EmailJS service ID, public key and message template in Settings, Notifications and email.');
+  if(!res || res.reason === 'not_configured') return tr('Email sending is not set up yet. Connect Pesa email in Settings, Notifications and email.');
+  if(pmCfg() && res.reason !== 'daily_limit') return tr(pmWhy(res.reason));
   if(res.reason === 'daily_limit') return tr('Today\u2019s limit of 30 emails from this phone is used up, so it was not sent.');
   if(res.reason === 'network') return tr('There is no internet connection, so it was not sent.');
   var d = String(res.detail || ''), hint = '';
-  if(/public key|user id|user_id/i.test(d)) hint = tr('Check the public key in Settings, Notifications and email.');
-  else if(/template/i.test(d)) hint = tr('Check the message template ID in Settings, Notifications and email.');
-  else if(/service/i.test(d)) hint = tr('Check the service ID in Settings, Notifications and email.');
+  if(/public key|user id|user_id/i.test(d)) hint = tr('Check the public key in Settings, Advanced.');
+  else if(/template/i.test(d)) hint = tr('Check the message template ID in Settings, Advanced.');
+  else if(/service/i.test(d)) hint = tr('Check the service ID in Settings, Advanced.');
   else if(/non-browser|disabled|blocked|origin|domain/i.test(d)) hint = tr('In your EmailJS account, under Account, Security, allow this website.');
   else if(/limit|quota|429/i.test(d)) hint = tr('Your EmailJS account has used up its emails for now.');
-  else hint = tr('Check the EmailJS details in Settings, Notifications and email.');
+  else hint = tr('Check the EmailJS details in Settings, Advanced.');
   return tr('EmailJS did not send it') + (d ? ' (' + d + ')' : '') + '. ' + hint;
 }
 /* the email on screen: To, Subject, the message, and buttons that open the phone's own email app or Gmail */
@@ -46861,7 +46918,7 @@ function acctSettingsHtml(){
   if(Store.mode() !== 'local' || !isOwner()) return '';
   var a = acctOn();
   return '<div class="section-title">' + tr('Log in from other devices') + '</div>' +
-    '<div class="banner" style="display:block;">' + (a ? esc(tr('On. Log in on any device with') + ' ' + a.email) : tr('Off. Turn it on to open your shop on another phone, computer or till with your email and password.')) + '</div>' +
+    '<div class="banner" style="display:block;">' + (a ? esc(tr('On. Log in on any device with') + ' ' + a.email) : tr('Off. Turn it on to open your shop on another phone, computer or till with your email and password. It also lets you reset a forgotten password by email.')) + '</div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" type="button" data-acct="open">' + tr(a ? 'Manage log ins' : 'Turn on') + '</button></div>';
 }
 async function openAccountOwnerSheet(replace){
