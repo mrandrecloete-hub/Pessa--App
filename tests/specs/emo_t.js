@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   await require('./biz_boot.js')(p, { demo: true });
   let fail = 0; const ck = (n, ok) => { console.log((ok ? 'ok  ' : 'FAIL ') + n); if (!ok) fail++; };
   await p.evaluate(() => window.__t.openInboxSheet()); await p.waitForTimeout(400);
-  await p.locator('[data-conv="pesa-ai"]').first().click().catch(() => p.getByText('Blaze').last().click()); await p.waitForTimeout(400);
+  await p.locator('#pcList').getByText('Ask Blaze', { exact: true }).click(); await p.waitForTimeout(400);
   await p.click('#mvEmo'); await p.waitForTimeout(200);
   const x = await p.locator('#mvEmoX').boundingBox(), w = await p.locator('.mv-emowrap').boundingBox();
   ck('the close button sits at the top right of the emoji window', !!x && !!w && x.y - w.y < 12 && (w.x + w.width) - (x.x + x.width) < 12);
