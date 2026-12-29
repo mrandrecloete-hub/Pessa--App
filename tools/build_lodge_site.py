@@ -42,7 +42,7 @@ def head(title,desc,extra=''):
 <meta name="theme-color" content="#050B22">
 <link rel="icon" type="image/png" href="img/favicon.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preload" href="fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=7">
+<link rel="stylesheet" href="css/site.css?v=8">
 {extra}<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
