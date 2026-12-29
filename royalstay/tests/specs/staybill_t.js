@@ -1,0 +1,31 @@
+// The bill of a guest who has left shows everything that guest paid, also at check out.
+const {chromium}=require('playwright');
+const BASE=process.env.PESA_BASE||'http://localhost:8933/index.html';
+const start=async(vp,opt)=>{const b=await chromium.launch();const c=await b.newContext({viewport:vp||{width:390,height:844},serviceWorkers:'block',acceptDownloads:true});const p=await c.newPage();p.setDefaultTimeout(9000);const errs=[];p.on('pageerror',e=>errs.push(e.message+' '+String(e.stack).split('\n')[1]));p.on('console',m=>{if(m.type()==='error'&&!/net::|Failed to load/.test(m.text()))errs.push('C:'+m.text().slice(0,200));});
+await p.goto(BASE);await p.waitForSelector('#rcCompanyName');await p.fill('#rcCompanyName','Kudu Lantern Lodge');await p.fill('#rcOwnerPassword','aaaa1111');await p.fill('#rcOwnerPassword2','aaaa1111');await p.click('#rcSubmit');await p.waitForSelector('#cnAgree');await p.click('#cnAgree');await p.click('#cnAccept');await p.waitForSelector('.hero-card');await p.waitForTimeout(900);
+const x={b,c,p,errs};x.ev=(f,a)=>p.evaluate(f,a);x.W=n=>p.waitForTimeout(n||350);x.txt=()=>p.evaluate(()=>{const s=[...document.querySelectorAll('.overlay .sheet')].pop();return (s||document.querySelector('#posRoot')&&document.querySelector('#posRoot').innerText&&document.querySelector('#posRoot')||document.querySelector('#content')).innerText;});x.shut=()=>p.evaluate(()=>{for(let i=0;i<5;i++)window.__t.closeModal();});x.page=async k=>{await x.shut();await p.evaluate(k=>window.__t.vertDrawerAction(k),k);await x.W(450);};
+x.fails=0;x.ck=(n,ok,i)=>{if(!ok)x.fails++;console.log((ok?'  ok   ':'  FAIL ')+n+(ok?'':'  -> '+(typeof i==='string'?i.slice(0,500):JSON.stringify(i)||'').slice(0,600)));};return x;};
+
+(async()=>{const x=await start();const {ev,ck,txt,W,page,p}=x;
+const r=await ev(()=>{const t=window.__t,at=new Date().toISOString(),d=t.todayKey(),e=t.vAddDays(d,1),out={};
+ const bk=(id,rate,dep,paid,name)=>t.vSave('hosBookings',id,{guestName:'G '+id,customerId:'',roomId:'r'+id,roomName:name||'Room 1',checkIn:t.vAddDays(d,-1),checkOut:d,rate:rate,adults:1,status:'out',createdAt:at,checkedOutAt:at,paidTotal:paid,payV:1,depositUsed:dep});
+ const S=t.State.sales,sale=o=>S.push(Object.assign({createdAt:at,items:[],receiptNo:'T'+S.length},o));
+ bk('A',400,100,400);sale({id:'sA',bookingId:'A',total:400,depositUsed:100,depositParts:[{id:'A',amount:100}],paymentMethod:'cash',payments:[{method:'cash',amount:300},{method:'credit',amount:100}]});
+ bk('B',400,100,400,'7');sale({id:'sB',bookingId:'B',total:400,depositUsed:100,depositParts:[{id:'B',amount:100}],paymentMethod:'credit'});
+ bk('C',400,0,400);
+ bk('D',1000,200,1000);bk('E',500,0,500);sale({id:'sD',bookingId:'D',bookingIds:['D','E'],total:1350,discount:{amount:150},depositUsed:200,depositParts:[{id:'D',amount:200}],paymentMethod:'split',payments:[{method:'cash',amount:650},{method:'credit',amount:700}]});
+ bk('F',400,0,400);sale({id:'sF',bookingId:'F',total:400,paymentMethod:'card'});S.push({id:'rF',bookingId:'F',refundOf:'sF',total:-400,paymentMethod:'card',items:[],createdAt:at});
+ 'ABCDEF'.split('').forEach(k=>{const b=t.lgBk(k);out[k]={s:t.lgSettled(b),m:t.lgMessage(b),p:t.lgStayPdf(b)[5].map(x=>x[0]+' '+x[3])};});return out;});
+ck('paid in full: 100 before, 300 at check out, bill says 400',r.A.s.paid===400&&r.A.s.now===300&&!r.A.s.owe&&/Paid: N\$400\.00/.test(r.A.m)&&!/account/.test(r.A.m),r.A);
+ck('the PDF says the same, and does not say Room Room 1',r.A.p.includes('Paid N$400.00')&&/^Room 1 /.test(r.A.p[0]),r.A.p);
+ck('a room called 7 is written Room 7',/^Room 7 /.test(r.B.p[0]),r.B.p);
+ck('left on account: 100 paid, 300 on the account',r.B.s.paid===100&&r.B.s.owe===300&&/Put on your account at check out: N\$300\.00/.test(r.B.m),r.B);
+ck('no sale on this device: it does not guess, it shows what was charged',r.C.s===null&&/Charged at check out: N\$400\.00/.test(r.C.m)&&!/Paid:/.test(r.C.m),r.C);
+ck('group with a discount: the shares add up to the sale',r.D.s.discount+r.E.s.discount===150&&Math.abs(r.D.s.owe+r.E.s.owe-500)<0.011&&Math.abs(r.D.s.paid+r.E.s.paid-850)<0.011,[r.D.s,r.E.s]);
+ck('a refund is not taken for the check out sale',r.F.s.paid===400,r.F.s);
+await ev(()=>window.__t.openStayView(window.__t.lgBk('B')));await W();const v=await txt();ck('the stay page shows the account part',/Put on the guest’s account/.test(v)&&/300\.00/.test(v),v);
+await page('v-rooms');await p.click('#rmBatch');await W();const pre=async s=>{await p.fill('#rbPre',s);await W(150);return p.textContent('#rbPrev');};
+ck('Room gives Room 1, A gives A1',/^Room 1 to/.test(await pre('Room'))&&/^A1 to/.test(await pre('A'))&&/^Room 1 to/.test(await pre('Room ')),await pre('Room'));
+await ev(()=>{window.__t.closeModal();window.__t.btSave({language:'de'});});await W(900);const de=await ev(()=>[window.__t.vDayLabel('2026-03-04'),window.__t.lgMessage(window.__t.lgBk('B')),['Huishoudster','Kellner','Kelner','Rezeptionist','Koch','Kok','Zimmerreinigung'].map(j=>{const o=window.__t.vJobOf(j);return !o?'all':o.p.includes('v-house')?'clean':o.p.includes('v-tabs')?'serve':o.p.includes('v-yield')?'cook':'?';})]);
+ck('dates and the bill follow the language',/^Mi/.test(de[0])&&/Bei der Abreise auf Ihr Konto gebucht/.test(de[1]),de);ck('Afrikaans and German job titles get the right pages',de[2].join(' ')==='clean serve serve all cook cook clean',de[2]);
+ck('no page errors',!x.errs.length,x.errs);await x.b.close();console.log(x.fails?x.fails+' PROBLEMS':'ALL OK');process.exit(x.fails?1:0);})().catch(e=>{console.log('CRASH',e.message);process.exit(1);});

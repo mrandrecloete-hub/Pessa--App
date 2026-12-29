@@ -13,7 +13,7 @@ var BIZ_TYPES = [
 function bizType(){ return 'hospitality'; }   // RoyalStay is for lodges, guest houses, hotels, restaurants and bars only
 function vertActive(){ return true; }
 function vAddDays(key, n){ var d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + n); return todayKey(d); }
-function vDayLabel(key){ try{ return new Date(key + 'T12:00:00').toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' }); }catch(e){ return key; } }
+function vDayLabel(key, loc){ try{ return new Date(key + 'T12:00:00').toLocaleDateString(loc || uiLocale(), { weekday:'short', day:'numeric', month:'short' }); }catch(e){ return key; } }
 function nightsTxt(n){ return n + ' ' + tr(n === 1 ? 'night' : 'nights'); }
 function vNights(a, b){ return Math.max(1, Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000)); }
 function vList(n){ var a = State[n]; return Array.isArray(a) ? a : []; }
@@ -154,12 +154,12 @@ var VERT_MGR = { 'v-menu':1, 'v-services':1, 'v-earn':1, 'v-comply':1, 'v-type':
 /* the pages follow the job title: a housekeeper has no use for bills, guest records or the till. A title that is not in this list, front desk staff,
    owners and managers see everything, and the owner can switch this off for one person (user.allPages). It keeps pages tidy: the money rules stay with the role. */
 var VH_JOBS = [
-  { re:/housekeep|room attend|chamber|clean|laundry/i, p:['v-house', 'v-day', 'v-stores'] },
-  { re:/wait(er|ress)|bartend|barman|bar ?maid|barista|bar staff/i, p:['v-tabs', 'v-resv', 'v-kds', 'v-bar', 'v-day'], sell:1 },
-  { re:/\bcook\b|chef|kitchen|scull/i, p:['v-kds', 'v-yield', 'v-resv', 'v-day', 'v-stores'] },
+  { re:/housekeep|room attend|chamber|clean|laundry|huishoud|skoonma|wasgoed|zimmer|reinigung|hauswirtschaft/i, p:['v-house', 'v-day', 'v-stores'] },
+  { re:/wait(er|ress)|bartend|barman|bar ?maid|barista|bar staff|kelner|kroeg|kellner|service ?kraft|bar ?kraft/i, p:['v-tabs', 'v-resv', 'v-kds', 'v-bar', 'v-day'], sell:1 },
+  { re:/\bcook\b|chef|kitchen|scull|\bkok\b|kombuis|\bk(o|ö)ch|küche/i, p:['v-kds', 'v-yield', 'v-resv', 'v-day', 'v-stores'] },
   { re:/\bspa\b|massage|therap|beautic/i, p:['v-spa'], sell:1 },
-  { re:/guide|driver|ranger|tracker/i, p:['v-activities', 'v-day'] },
-  { re:/mainten|garden|handy ?man|plumb|electric|security|guard|watchman/i, p:[] },
+  { re:/guide|driver|ranger|tracker|\bgids|toergids|fahrer|reiseleiter/i, p:['v-activities', 'v-day'] },
+  { re:/mainten|garden|handy ?man|instandhou|tuinier|sekuriteit|wartung|gärtner|hausmeister|wachmann|plumb|electric|security|guard|watchman/i, p:[] },
   { re:/shop|curio|farmstall/i, p:['v-shops', 'v-stall', 'v-curio'], sell:1 },
   { re:/store ?(keeper|man|room)|stock/i, p:['v-stores', 'v-yield'] }
 ];
@@ -169,7 +169,7 @@ function vJob(){   // null when this person sees every page of their role
   return me.allPages ? null : vJobOf(t);
 }
 function vJobOf(t){
-  if(!t || /recep|front|desk|reserv|manag|superv|cashier|owner/i.test(t)) return null;
+  if(!t || /recep|front|desk|reserv|manag|superv|cashier|owner|ontvangs|bestuurder|kassier|eienaar|rezep|empfang|leiter|inhaber/i.test(t)) return null;
   var hit = VH_JOBS.filter(function(j){ return j.re.test(t); }); if(!hit.length) return null;
   return { sell:hit.some(function(j){ return j.sell; }), p:['v-tasks', 'v-maint', 'v-news'].concat([].concat.apply([], hit.map(function(j){ return j.p; }))) };
 }
@@ -475,7 +475,7 @@ function apptAction(id, act, date){
   else if(act === 'cancel'){ vPatch('appointments', id, { status:'cancelled' }); logAudit('other', 'appointment', id, 'Cancelled: ' + a.clientName); }
   else if(act === 'rebook'){ closeModal(); openApptForm(null, vAddDays(todayKey(), 1), a); return; }
   else if(act === 'remind'){
-    var link = vWaLink(a.clientPhone, 'Hello ' + (a.clientName || '') + ', this is a reminder of your appointment at ' + vShop() + ' on ' + vDayLabel(a.date) + ' at ' + a.time + '. Reply to confirm. Thank you.');
+    var link = vWaLink(a.clientPhone, 'Hello ' + (a.clientName || '') + ', this is a reminder of your appointment at ' + vShop() + ' on ' + vDayLabel(a.date, 'en-GB') + ' at ' + a.time + '. Reply to confirm. Thank you.');
     if(!link){ toast(tr('Add the client phone number first.')); return; } window.open(link, '_blank', 'noopener'); return;
   } else if(act === 'charge'){
     if(!vCartIsFree()) return;
@@ -729,13 +729,13 @@ var VH_SAMPLE_ROOMS = [
   { name:'Luxury King Room', type:'Double', capacity:2, beds:'King size bed', unit:'Free standing unit', who:'All ages welcome' },
   { name:'Luxury Room Self Catering', type:'Family', capacity:4, beds:'Single or three quarter beds', unit:'Free standing unit', who:'2 adults and 2 children. All ages welcome', selfCatering:true }
 ];
-function vRoomDetails(r){ return [r.beds ? tr(r.beds) : '', r.unit ? tr(r.unit) : '', r.selfCatering ? tr('Self catering') : '', r.who || ''].filter(Boolean).join(' · '); }
+function vRoomDetails(r){ return [r.beds ? tr(r.beds) : '', r.unit ? tr(r.unit) : '', r.selfCatering ? tr('Self catering') : '', r.who ? tr(r.who) : ''].filter(Boolean).join(' · '); }
 function openRoomsSheet(){
   var rooms = vRooms(), inhouse = vList('hosBookings').filter(function(b){ return b.status === 'in'; });
   var td = todayKey(), cnt = {}, live = {}; rooms.forEach(function(r){ var x = vRoomLive(r, td); live[r.id] = x.k; cnt[x.k] = (cnt[x.k] || 0) + 1; });
   var html = '<div class="sheet-head"><h2>' + tr('Rooms') + '</h2></div>' + (rooms.length ? '<div class="rm-sum">' + Object.keys(VH_LIVE).filter(function(k){ return cnt[k]; }).map(function(k){ return '<span class="rm-pill" style="--rc:' + VH_LIVE[k][0] + ';"><i></i><b>' + cnt[k] + '</b> ' + tr(VH_LIVE[k][1]) + '</span>'; }).join('') + '</div>' : '') +
-    (rooms.length ? '<div class="rowlist rm-list">' + rooms.map(function(r){ var occ = inhouse.find(function(b){ return b.roomId === r.id; }); return '<div class="row rm-row" style="display:block;--rc:' + VH_LIVE[live[r.id]][0] + ';"><div style="display:flex;justify-content:space-between;"><div class="main"><div class="title">' + esc(r.name) + '</div>' + vRoomPill(live[r.id]) + '<div class="sub">' + esc(r.type || '') + ' · ' + (r.capacity || 2) + ' ' + tr('guests') + (occ ? ' · ' + tr('In use by') + ' ' + esc(occ.guestName) : '') + '</div>' + (vRoomDetails(r) ? '<div class="sub">' + esc(vRoomDetails(r)) + '</div>' : '') + '</div><div class="trail num"><b>' + fmtMoney(r.rate || 0) + '</b><div class="sub">' + tr('per night') + '</div></div></div><div class="actions" style="margin:8px 0 0;"><select data-rs="' + r.id + '" style="flex:1;">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select><button class="btn btn-ghost" type="button" data-re="' + r.id + '" style="padding:6px 10px;">' + tr('Edit') + '</button></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No rooms yet') + '</div></div>') +
-    '<div class="actions"><button class="btn btn-primary" id="rmAdd" type="button">' + tr('Add a room') + '</button><button class="btn btn-ghost" id="rmBatch" type="button">' + tr('Add several rooms') + '</button><button class="btn btn-ghost" id="rmSample" type="button">' + tr('Add sample rooms') + '</button><button class="btn btn-ghost" id="rmClose" type="button">' + tr('Close') + '</button></div>';
+    (rooms.length ? '<div class="rowlist rm-list">' + rooms.map(function(r){ var occ = inhouse.find(function(b){ return b.roomId === r.id; }); return '<div class="row rm-row" style="display:block;--rc:' + VH_LIVE[live[r.id]][0] + ';"><div style="display:flex;justify-content:space-between;"><div class="main"><div class="title">' + esc(r.name) + '</div>' + vRoomPill(live[r.id]) + '<div class="sub">' + esc(tr(r.type || '')) + ' · ' + (r.capacity || 2) + ' ' + tr('guests') + (occ ? ' · ' + tr('In use by') + ' ' + esc(occ.guestName) : '') + '</div>' + (vRoomDetails(r) ? '<div class="sub">' + esc(vRoomDetails(r)) + '</div>' : '') + '</div><div class="trail num"><b>' + fmtMoney(r.rate || 0) + '</b><div class="sub">' + tr('per night') + '</div></div></div><div class="actions" style="margin:8px 0 0;"><select data-rs="' + r.id + '" style="flex:1;">' + vOpts(Object.keys(VH_STATUS).map(function(k){ return [k, tr(VH_STATUS[k])]; }), r.status || 'clean') + '</select><button class="btn btn-ghost" type="button" data-re="' + r.id + '" style="padding:6px 10px;">' + tr('Edit') + '</button></div></div>'; }).join('') + '</div>' : '<div class="empty"><div class="t">' + tr('No rooms yet') + '</div></div>') +
+    '<div class="actions" style="flex-wrap:wrap;"><button class="btn btn-primary" id="rmAdd" type="button">' + tr('Add a room') + '</button><button class="btn btn-ghost" id="rmBatch" type="button">' + tr('Add several rooms') + '</button><button class="btn btn-ghost" id="rmSample" type="button">' + tr('Add sample rooms') + '</button><button class="btn btn-ghost" id="rmClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#rmClose').addEventListener('click', closeModal);
   ov.querySelector('#rmAdd').addEventListener('click', function(){ closeModal(); openRoomForm(null); });
@@ -762,7 +762,7 @@ function openRoomsBatchForm(){
     '<div id="rbPrev" class="note" style="margin:6px 0;"></div><div id="rbErr"></div>' +
     '<div class="actions"><button class="btn btn-primary" id="rbSave" type="button">' + tr('Add the rooms') + '</button><button class="btn btn-ghost" id="rbBack" type="button">' + tr('Back') + '</button></div>';
   var ov = openSheet(html, { center:true });
-  function names(){ var pre = ov.querySelector('#rbPre').value, from = parseInt(ov.querySelector('#rbFrom').value, 10), n = parseInt(ov.querySelector('#rbCount').value, 10), out = []; if(!isFinite(from) || !isFinite(n) || n < 1) return out; for(var i = 0; i < Math.min(n, 60); i++) out.push((pre + (from + i)).trim()); return out; }
+  function names(){ var pre = ov.querySelector('#rbPre').value.replace(/([^\d\s\W_]{3})$/, '$1 '), from = parseInt(ov.querySelector('#rbFrom').value, 10), n = parseInt(ov.querySelector('#rbCount').value, 10), out = []; if(!isFinite(from) || !isFinite(n) || n < 1) return out; for(var i = 0; i < Math.min(n, 60); i++) out.push((pre + (from + i)).trim()); return out; }
   function prev(){ var a = names(); ov.querySelector('#rbPrev').textContent = a.length ? (a.length > 1 ? a[0] + ' ' + tr('to') + ' ' + a[a.length - 1] : a[0]) : ''; }
   ['#rbPre', '#rbFrom', '#rbCount'].forEach(function(id){ ov.querySelector(id).addEventListener('input', prev); }); prev();
   ov.querySelector('#rbBack').addEventListener('click', function(){ closeModal(); openRoomsSheet(); });

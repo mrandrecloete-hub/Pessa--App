@@ -277,6 +277,23 @@ function stayFolio(b){
   var lines = lgRoomLines(b), room = mRound2(vSum(lines, function(x){ return x.n * x.amt; })), st = b.status === 'out' ? 'closed' : 'open', tabs = vList('hosTabs').filter(function(x){ return x.bookingId === b.id && x.status === st; }), extras = mRound2(vSum(tabs, function(x){ return vSum(x.items || [], function(i){ return i.qty * i.unitPrice; }); })), paid = lgPaid(b);
   return { nights:vNights(b.checkIn, b.checkOut), lines:lines, room:room, tabs:tabs, extras:extras, total:mRound2(room + extras), paid:paid, due:mRound2(room + extras - paid) };
 }
+/* what happened to the bill at check out: how much was paid by then, how much went on the guest's account. Null when that sale is not on this device */
+function lgSettled(b){
+  if(b.status !== 'out') return null;
+  var mine = (State.sales || []).filter(function(s){ return s.bookingId === b.id || (s.bookingIds || []).indexOf(b.id) >= 0; }), s = mine.find(function(x){ return Number(x.total) >= 0 && !x.isRefund && !x.refundOf; }); if(!s) return null;
+  var disc = s.discount ? Number(s.discount.amount) || 0 : 0, gross = Number(b.paidTotal) || 0, all = mRound2(Number(s.total) + disc), share = all > 0 ? Math.min(1, gross / all) : 1, used = Number(s.depositUsed) || 0;
+  var early = mRound2(vSum((s.depositParts || []).filter(function(p){ return p.id === b.id; }), function(p){ return p.amount; })), myDisc = mRound2(disc * share), net = Math.max(0, mRound2(gross - myDisc - early)), rest = mRound2(Number(s.total) - used);
+  var cr = Math.max(0, mRound2((s.payments && s.payments.length ? vSum(s.payments.filter(function(p){ return p.method === 'credit'; }), function(p){ return p.amount; }) : s.paymentMethod === 'credit' ? Number(s.total) : 0) - used)), owe = rest > 0 ? mRound2(net * Math.min(1, cr / rest)) : 0;
+  return { discount:myDisc, now:mRound2(net - owe), owe:owe, paid:mRound2(early + net - owe) };
+}
+/* the lines under the total of a bill */
+function lgPayLines(b, f){
+  var o = lgSettled(b), L = [];
+  if(o){ if(o.discount) L.push([tr('Discount'), '-' + fmtMoney(o.discount)]); L.push([tr('Paid'), fmtMoney(o.paid)]); if(o.owe) L.push([tr('Put on your account at check out'), fmtMoney(o.owe)]); }
+  else if(b.status === 'out') L.push([tr('Charged at check out'), fmtMoney(b.paidTotal || 0)]);
+  else if(f.paid) L.push([tr('Paid'), fmtMoney(f.paid)]);
+  if(lgLive(b)) L.push([tr('Balance to pay'), fmtMoney(Math.max(0, f.due))]); return L;
+}
 function lgGroup(b){ return b.groupId ? vList('hosBookings').filter(function(x){ return x.groupId === b.groupId && x.status !== 'cancelled'; }) : [b]; }
 function lgCheckOut(list){
   if(!vCartIsFree()) return; list = list.map(function(b){ return lgBk(b.id) || b; });
@@ -288,7 +305,7 @@ function lgCheckOut(list){
   vOpenCharge();
 }
 function openStayView(b){
-  b = lgBk(b.id) || b; var f = stayFolio(b), t = todayKey(), held = lgHeld(b), g = lgGroup(b), rm = vList('hosRooms').find(function(r){ return r.id === b.roomId; }) || {}, cu = vClientsList().find(function(c){ return c.id === b.customerId; }) || {}, live = lgLive(b);
+  b = lgBk(b.id) || b; var f = stayFolio(b), t = todayKey(), held = lgHeld(b), g = lgGroup(b), rm = vList('hosRooms').find(function(r){ return r.id === b.roomId; }) || {}, cu = vClientsList().find(function(c){ return c.id === b.customerId; }) || {}, live = lgLive(b), so = lgSettled(b);
   var line = function(l, r, bold, sub, cls){ return '<div class="row' + (cls ? ' ' + cls : '') + '"><div class="main"><div class="title">' + (bold ? '<b>' + l + '</b>' : l) + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div><div class="trail num">' + (bold ? '<b>' + r + '</b>' : r) + '</div></div>'; }, B = function(k, l, c){ return '<button class="btn ' + (c || 'btn-ghost') + '" data-sa="' + k + '" type="button">' + tr(l) + '</button>'; };
   var early = b.status === 'in' && b.checkOut > t;
   var ov = openSheet('<div class="sheet-head"><h2>' + esc(b.guestName) + '</h2></div><div class="rowlist"><div class="row"><div class="main"><div class="title">' + esc(b.roomName) + '</div><div class="sub">' + esc(vDayLabel(b.checkIn)) + ' ' + tr('to') + ' ' + esc(vDayLabel(b.checkOut)) + ' · ' + nightsTxt(f.nights) + ' · ' + lgPaxText(b) + '<br>' + tr('Booking number') + ' ' + esc(lgRef(b)) + ' · ' + lgMealName(b.meals) + (b.planName ? ' · ' + esc(b.planName) : '') + (b.eta ? ' · ' + tr('arrives at') + ' ' + esc(b.eta) : '') + (b.agent ? '<br>' + esc(b.agent) + (b.agentRef ? ', ' + esc(b.agentRef) : '') : '') + '</div></div><div class="trail"><span class="rolebadge">' + lgStatusName(b) + '</span></div></div></div>' +
@@ -297,7 +314,7 @@ function openStayView(b){
     '<div class="section-title">' + tr('The bill') + '</div><div class="rowlist folio">' + f.lines.map(function(x){ return line(tr('Room') + ' (' + x.n + ' x ' + fmtMoney(x.amt) + ')', fmtMoney(x.n * x.amt)); }).join('') +
     f.tabs.map(function(x){ return line(esc(x.name), fmtMoney(vSum(x.items || [], function(i){ return i.qty * i.unitPrice; })), 0, esc((x.items || []).map(function(i){ return i.qty + ' x ' + i.name; }).join(', ').slice(0, 140))); }).join('') + line(tr('Total'), fmtMoney(f.total), 1, '', 'fo-tot') +
     (b.payV ? lgPays(b) : f.paid ? [{ at:b.createdAt, amount:f.paid }] : []).map(function(p){ return line(tr(p.amount < 0 ? 'Money given back' : 'Paid') + (p.method ? ', ' + tr(lgPayName(p.method)) : ''), fmtMoney(p.amount), 0, esc(fmtDateTime(p.at) + (p.ref ? ' · ' + p.ref : '') + (p.by ? ' · ' + p.by : ''))); }).join('') +
-    (live ? line(tr(f.due < -0.004 ? 'Paid too much' : 'Balance to collect'), fmtMoney(Math.abs(f.due)), 1, '', f.due > 0.004 ? 'fo-due' : 'fo-ok') : b.status === 'out' ? line(tr('Charged at check out'), fmtMoney(b.paidTotal || 0), 1) : '') + (!live && held > 0 ? line(tr('Still held for this guest'), fmtMoney(held), 1) : '') + '</div>' +
+    (live ? line(tr(f.due < -0.004 ? 'Paid too much' : 'Balance to collect'), fmtMoney(Math.abs(f.due)), 1, '', f.due > 0.004 ? 'fo-due' : 'fo-ok') : b.status === 'out' ? (so ? (so.discount ? line(tr('Discount'), '-' + fmtMoney(so.discount)) : '') + line(tr('Paid at check out'), fmtMoney(so.now), 1) + (so.owe ? line(tr('Put on the guest’s account'), fmtMoney(so.owe), 1, '', 'fo-due') : '') : line(tr('Charged at check out'), fmtMoney(b.paidTotal || 0), 1)) : '') + (!live && held > 0 ? line(tr('Still held for this guest'), fmtMoney(held), 1) : '') + '</div>' +
     (g.length > 1 ? '<div class="section-title">' + tr('Rooms in this group') + ' (' + g.length + ')</div><div class="rowlist">' + g.filter(function(x){ return x.id !== b.id; }).map(lgBkRow).join('') + '</div>' : '') +
     '<div class="actions vs-acts" style="flex-wrap:wrap;">' + (b.status === 'reserved' ? B('in', 'Check in', 'btn-accent') : '') + (b.status === 'in' ? B('out', 'Check out and charge', 'btn-primary') : '') + (b.status === 'in' && g.filter(function(x){ return x.status === 'in'; }).length > 1 ? B('outall', 'Check out the whole group') : '') +
     (lgIsHold(b) ? B('confirm', 'Confirm the booking') : '') + (live ? B('pay', 'Receive a payment') : '') + (held > 0 && (!live || f.due < -0.004) || (live && held > 0) ? B('back$', 'Give money back') : '') + (b.status === 'in' ? B('tab', 'Add food or drinks') : '') + (live ? B('extra', 'Add another charge') + B('act', 'Book an activity') + B('edit', 'Edit') + B('card', 'Guest details') : '') + (b.status !== 'cancelled' ? B('doc', live ? 'Confirmation or bill' : 'Bill') : '') + (b.phone ? B('wa', 'WhatsApp') : '') + (b.status === 'reserved' ? B('cancel', 'Cancel booking') : '') + (b.status === 'cancelled' && b.checkOut > t ? B('again', 'Bring this booking back') : '') + B('back', 'Back') + '</div>');
@@ -381,14 +398,14 @@ async function lgPdf(title, pill, details, notes, cols, rows, bold, file, csv){
 /* ---- confirmation, quote and bill ---- */
 function lgMessage(b){
   var f = stayFolio(b), c = lgCfg(), L = [tr('Hello') + ' ' + b.guestName + ',', '', b.status === 'out' ? tr('Thank you for staying with us at') + ' ' + vShop() + '.' : lgIsHold(b) ? tr('We are holding this room for you at') + ' ' + vShop() + (b.holdUntil ? ' ' + tr('until') + ' ' + vDayLabel(b.holdUntil) : '') + '.' : tr('Your booking is confirmed at') + ' ' + vShop() + '.', '', tr('Booking number') + ': ' + lgRef(b), tr('Room') + ': ' + b.roomName, tr('Check in') + ': ' + vDayLabel(b.checkIn) + ', ' + tr('from') + ' ' + c.inTime, tr('Check out') + ': ' + vDayLabel(b.checkOut) + ', ' + tr('before') + ' ' + c.outTime, tr('Guests') + ': ' + lgPaxText(b), tr('Meals') + ': ' + lgMealName(b.meals), '', tr('Total') + ': ' + fmtMoney(f.total)];
-  if(f.paid) L.push(tr('Paid') + ': ' + fmtMoney(f.paid)); if(lgLive(b)) L.push(tr('Balance to pay') + ': ' + fmtMoney(Math.max(0, f.due)));
+  lgPayLines(b, f).forEach(function(x){ L.push(x[0] + ': ' + x[1]); });
   if(lgLive(b) && f.due > 0.004 && c.bank) L.push('', tr('Bank details') + ':', c.bank, tr('Reference') + ': ' + lgRef(b)); if(c.terms && lgLive(b)) L.push('', c.terms); return L.join('\n');
 }
 /* the confirmation, quote or bill of a stay: what goes in the PDF */
 function lgStayPdf(b){
   var out = b.status === 'out';
-  var f = stayFolio(b), c = lgCfg(), rows = f.lines.map(function(x){ return [tr('Room') + ' ' + b.roomName, String(x.n), fmtMoney(x.amt), fmtMoney(x.n * x.amt)]; }); f.tabs.forEach(function(t){ (t.items || []).forEach(function(i){ rows.push([i.name, String(i.qty), fmtMoney(i.unitPrice), fmtMoney(i.qty * i.unitPrice)]); }); });
-  rows.push([tr('Total'), '', '', fmtMoney(f.total)]); if(f.paid) rows.push([tr('Paid'), '', '', fmtMoney(f.paid)]); if(lgLive(b)) rows.push([tr('Balance to pay'), '', '', fmtMoney(Math.max(0, f.due))]);
+  var f = stayFolio(b), c = lgCfg(), rows = f.lines.map(function(x){ return [(/^\d/.test(b.roomName) ? tr('Room') + ' ' : '') + b.roomName, String(x.n), fmtMoney(x.amt), fmtMoney(x.n * x.amt)]; }); f.tabs.forEach(function(t){ (t.items || []).forEach(function(i){ rows.push([i.name, String(i.qty), fmtMoney(i.unitPrice), fmtMoney(i.qty * i.unitPrice)]); }); });
+  rows.push([tr('Total'), '', '', fmtMoney(f.total)]); lgPayLines(b, f).forEach(function(x){ rows.push([x[0], '', '', x[1]]); });
   var hold = lgIsHold(b), notes = [tr('Meals') + ': ' + lgMealName(b.meals) + '.  ' + tr('Check in') + ' ' + tr('from') + ' ' + c.inTime + ', ' + tr('Check out') + ' ' + tr('before') + ' ' + c.outTime + '.']; if(lgLive(b) && f.due > 0.004 && c.bank) notes.push(tr('Bank details') + ': ' + c.bank.replace(/\n/g, ', ') + '. ' + tr('Reference') + ': ' + lgRef(b)); if(c.terms) notes.push(c.terms); notes.push(tr('This is not a tax invoice. The tax invoice or receipt is given when the stay is charged.'));
   return [out ? 'Statement of stay' : hold ? 'Quote and room hold' : 'Booking confirmation', lgStatusName(b), [['Guest', b.guestName], ['Booking number', lgRef(b)], ['Check in', b.checkIn], ['Check out', b.checkOut], ['Guests', lgPaxText(b)]], notes, [{ label:'Description', width:92, wrap:true }, { label:'Number', width:22, align:'right' }, { label:'Price', width:34, align:'right' }, { label:'Amount', width:34, align:'right' }], rows, [f.lines.length + vSum(f.tabs, function(t){ return (t.items || []).length; }), rows.length - 1], (out ? 'stay-' : 'booking-') + lgRef(b)];
 }
