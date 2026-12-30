@@ -3004,10 +3004,9 @@ function authFailed(uid, name){
 }
 function authLockText(uid){ var s = authLeft(uid); return s ? tr('Too many wrong tries. Try again in')+' '+s+' '+tr('seconds')+'.' : ''; }
 
-// Automatic sign out when nobody uses Pesa for a while (the owner chooses how long in Security check).
+// Automatic sign out is off: people stay signed in until they press Log out. An owner can still choose a time in Security check (signOutMin; the older autoLogoutMin is no longer used).
 var _lastActive = Date.now(), _idleStarted = false;
-var IDLE_DEFAULT = 30;   // until the owner chooses; 0 (Off) stays off
-function idleMinutes(){ var raw = State.settings && State.settings.autoLogoutMin; if(raw === undefined || raw === null || raw === '') return IDLE_DEFAULT; var m = Number(raw); return m > 0 ? m : 0; }
+function idleMinutes(){ var m = Number(State.settings && State.settings.signOutMin); return m > 0 ? m : 0; }
 function startIdleWatch(){
   if(_idleStarted) return; _idleStarted = true;
   ['pointerdown','keydown','touchstart','wheel'].forEach(function(ev){ document.addEventListener(ev, function(){ _lastActive = Date.now(); sessionTouch(); }, { capture:true, passive:true }); });
@@ -3047,7 +3046,7 @@ function openSecuritySheet(){
     row(secure, tr('Secure connection'), secure ? tr('Pesa is open on a secure address (HTTPS). Information moving to your cloud project is encrypted on the way.') : tr('This address is not secure. Open Pesa from its https website or the installed app.')) +
     row(true, tr('Guessing is limited'), tr('After 3 wrong passwords or PINs, signing in locks for 1 minute, then 5, then 15. Every lock is written to the Activity log.')+(locks.length ? ' '+locks.length+' '+tr('lock(s) in the last 30 days. Check the Activity log.') : '')) +
     row(true, tr('Strong passwords'), tr('New passwords need at least 8 characters and cannot be a common password. Cashiers use a 4 digit PIN, so keep them on a device you trust.')) +
-    row(mins > 0, tr('Automatic sign out'), mins > 0 ? tr('Pesa signs people out after')+' '+mins+' '+tr('minutes without use.') : tr('Off. Turn it on so a computer left open does not stay signed in.')) +
+    row(mins > 0 ? true : null, tr('Automatic sign out'), mins > 0 ? tr('Pesa signs people out after')+' '+mins+' '+tr('minutes without use.') : tr('Off. People stay signed in until they press Log out. On a shared device, log out when you leave.')) +
     '<div class="field" style="margin:4px 0 10px 34px;"><select id="secIdle">' +
       [0,5,15,30,60].map(function(m){ return '<option value="'+m+'"'+(m===mins?' selected':'')+'>'+(m ? tr('After')+' '+m+' '+tr('minutes') : tr('Off'))+'</option>'; }).join('') + '</select></div>' +
     row(uid && bioEnrolled(uid) ? true : null, tr('Fingerprint or face'), uid && bioEnrolled(uid) ? tr('Set up on this device.') : tr('Not set up on this device. Add it under Menu → Fingerprint or face.')) +
@@ -3060,7 +3059,7 @@ function openSecuritySheet(){
     '<div class="actions"><button class="btn btn-ghost btn-block" id="secLog" type="button">'+tr('Open Activity log')+'</button></div>';
   var ov = openSheet(html);
   ov.querySelector('#secIdle').addEventListener('change', function(e){
-    State.settings = Object.assign({}, State.settings, { autoLogoutMin: Number(e.target.value) }); refs.settings.set(State.settings);
+    State.settings = Object.assign({}, State.settings, { signOutMin: Number(e.target.value) }); refs.settings.set(State.settings);
     toast(tr('Settings saved')); closeModal(); openSecuritySheet();
   });
   ov.querySelector('#secLog').addEventListener('click', function(){ closeModal(); openAuditLogSheet(); });
@@ -21866,7 +21865,7 @@ var LESSONS = [
       tip:'Set it up on each computer or device you use. If several people share one computer login, the computer cannot tell them apart, so use it on your own computer or device.' },
     { title:'Security check', text:'See how your business is protected and switch on automatic sign out.',
       where:'Menu → Security check (Owner)',
-      steps:['Open the menu and tap Security check.','Read each line. A green tick means it is protected, an exclamation mark means there is something to do.','Under Automatic sign out choose how long Pesa waits before it signs people out.','If sign in locks after wrong tries, look in the Activity log to see who was trying.','Make a backup from Settings now and then.'],
+      steps:['Open the menu and tap Security check.','Read each line. A green tick means it is protected, an exclamation mark means there is something to do.','Nobody is signed out automatically. If you want that, choose a time under Automatic sign out.','If sign in locks after wrong tries, look in the Activity log to see who was trying.','Make a backup from Settings now and then.'],
       tip:'Passwords need at least 8 characters. Cashiers use a 4 digit PIN, so only let them use Pesa on devices you trust.' },
     { title:'Slow or older computers', text:'Check that Pesa suits this computer and make it faster.',
       where:'Menu → Check this computer',
@@ -23668,7 +23667,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.624';
+var APP_VERSION = '2026.10.625';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24052,6 +24051,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.625', items:[
+    'Automatic sign out is now off. You stay signed in until you press Log out.'
+  ] },
   { v:'2026.10.624', items:[
     'The Pay page now has a fraud warning. Our bank details are locked: ask for them there, and they show on your device when we approve.'
   ] },

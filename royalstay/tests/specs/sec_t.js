@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
   console.log('CSP violations after features:', JSON.stringify(await p.evaluate(()=>window.__csp)), cons);
   // security sheet
   await p.evaluate(()=>window.__t.openSecuritySheet()); await p.waitForSelector('#secIdle'); await p.screenshot({path:'sec_sheet.png'});
-  await p.selectOption('#secIdle','5'); await p.waitForTimeout(400); console.log('autoLogoutMin', await p.evaluate(()=>window.__t.State.settings.autoLogoutMin));
+  await p.selectOption('#secIdle','5'); await p.waitForTimeout(400); console.log('signOutMin', await p.evaluate(()=>window.__t.State.settings.signOutMin));
   await p.evaluate(()=>window.__t.closeModal());
   // idle auto sign-out
   await p.clock.fastForward('06:00'); await p.waitForTimeout(500);
