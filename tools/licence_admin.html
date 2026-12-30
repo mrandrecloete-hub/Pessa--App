@@ -15,7 +15,7 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 .msg{padding:9px 12px;border-radius:8px;font-size:14px}.msg.good{background:#E3F3EA;color:#1D5A37}.msg.bad{background:#FBE9E5;color:var(--bad)}.msg.warn{background:#FFF4DB;color:#7A5200}
 .hint{color:var(--mut);font-size:13px;margin:0}code,.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all}
-.req{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px}.req.awaiting_payment{border-left:5px solid var(--gold)}.req.ready_to_send{border-left:5px solid #2F6BD9}.req.issued{border-left:5px solid var(--ok)}.req.rejected,.req.cancelled{border-left:5px solid #999;opacity:.8}
+.req{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px}.req.awaiting_payment{border-left:5px solid var(--gold)}.req.ready_to_send{border-left:5px solid #2F6BD9}.req.pending{border-left:5px solid var(--gold)}.req.released{border-left:5px solid var(--ok)}.req.refused,.req.locked{border-left:5px solid #999;opacity:.8}a.btn{font-weight:700;padding:10px 14px;border-radius:10px;background:#fff;color:var(--g);border:1px solid var(--g);text-decoration:none}.req.issued{border-left:5px solid var(--ok)}.req.rejected,.req.cancelled{border-left:5px solid #999;opacity:.8}
 .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--tint);border:1px solid var(--line)}
 .tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button{padding:6px 12px}.tabs button.on{background:var(--g);color:#fff}
 .kv{display:grid;grid-template-columns:130px 1fr;gap:2px 10px;font-size:14px}.kv b{color:var(--mut);font-weight:600}
@@ -54,6 +54,13 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
   <div id="reqMsg"></div>
   <div id="reqs" style="display:grid;gap:10px"></div>
 </section>
+<section class="card" id="bank">
+  <h2>3. Bank details requests</h2>
+  <p class="hint">Your account stays locked. Release it only to a customer you know. Then only the device that asked can see it, for the days you choose. You can lock it again at any time.</p>
+  <div class="actions"><button class="ghost" id="bankReload">Refresh</button></div>
+  <div id="bankMsg" role="status"></div>
+  <div id="bankReqs" style="display:grid;gap:10px"></div>
+</section>
 </div>
 </main>
 <script>
@@ -71,10 +78,10 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
   function msg(id, text, kind){ var b = $(id); b.textContent = ''; if(text) b.appendChild(el('div', { cls:'msg ' + (kind || 'good'), text:text })); }
   function money(n){ return 'N$' + Number(n || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function day(s){ return s ? String(s).slice(0, 10) : ''; }
-  var fn = function(){ return cfg.url.replace(/\/+$/, '') + '/functions/v1/licence'; };
+  var fn = function(){ return cfg.url.replace(/\/+$/, '') + '/functions/v1/'; };
 
-  function call(action, body, raw){
-    return fetch(fn() + '?a=' + action, { method:'POST', headers:{ 'content-type':'application/json', apikey:cfg.anon, authorization:'Bearer ' + token }, body:JSON.stringify(body || {}) }).then(function(r){
+  function call(action, body, raw, where){
+    return fetch(fn() + (where || 'licence') + '?a=' + action, { method:'POST', headers:{ 'content-type':'application/json', apikey:cfg.anon, authorization:'Bearer ' + token }, body:JSON.stringify(body || {}) }).then(function(r){
       if(r.status === 401){ signOut(); throw new Error('Please sign in again.'); }
       if(raw && r.ok) return r.blob().then(function(b){ return { blob:b, name:(/filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'download' }; });
       return r.json().then(function(j){ if(!r.ok) throw Object.assign(new Error(j.message || j.warning || j.error || 'Something went wrong.'), { body:j, status:r.status }); return j; });
@@ -86,7 +93,7 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
   function show(){
     var ready = !!(cfg.url && cfg.anon);
     $('setup').hidden = ready; $('login').hidden = !ready || !!token; $('app').hidden = !token; $('logout').hidden = !token;
-    if(token){ call('me').then(function(m){ hasMail = !!m.mail; $('who').textContent = m.email; drawReqs(); }).catch(function(){}); loadKeys(); loadReqs(); }
+    if(token){ call('me').then(function(m){ hasMail = !!m.mail; $('who').textContent = m.email; drawReqs(); }).catch(function(){}); loadKeys(); loadReqs(); loadBank(); }
   }
   function signOut(){ token = ''; try{ sessionStorage.removeItem('licadmin_tok'); }catch(e){} $('who').textContent = ''; show(); }
   $('logout').onclick = signOut;
@@ -208,6 +215,37 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
       });
     }
     return c;
+  }
+  /* ---------- bank details: the account itself never comes to this page ---------- */
+  var bank = [], bankSaid = {};
+  function bankCall(a, body){ return call(a, body, false, 'bank'); }
+  function bankWant(){ return (/^#bank-([A-HJ-NP-Z2-9]{8})$/.exec(location.hash) || [])[1] || ''; }
+  function loadBank(){ return bankCall('list').then(function(j){ bank = j.requests || []; drawBank(); var w = bankWant(); if(w){ msg('bankMsg', bank.some(function(r){ return r.id === w; }) ? '' : 'Request ' + w + ' has not arrived yet. Tap Refresh in a moment.', 'warn'); $('bank').scrollIntoView(); } }).catch(function(e){ msg('bankMsg', e.message === 'Failed to fetch' ? 'No internet. Please try again.' : e.message, 'bad'); }); }
+  $('bankReload').onclick = function(){ msg('bankMsg', ''); loadBank(); };
+  window.addEventListener('hashchange', function(){ if(token) loadBank(); });
+  function drawBank(){
+    var box = $('bankReqs'), w = bankWant(), over = function(r){ return r.status === 'released' && !(Date.parse(r.until) > Date.now()); }; box.textContent = '';
+    var order = function(r){ return r.id === w ? 0 : r.status === 'pending' ? 1 : r.status === 'released' && !over(r) ? 2 : 3; };
+    if(!bank.length) box.appendChild(el('p', { cls:'hint', text:'Nobody has asked yet.' }));
+    bank.slice().sort(function(a, b){ return order(a) - order(b); }).forEach(function(r){
+      var c = el('div', { cls:'req ' + r.status, 'data-bank':r.id }, [ el('div', { cls:'actions' }, [ el('h3', { text:r.business }), el('span', { cls:'pill', text:over(r) ? 'time is over' : { pending:'waiting', released:'released', refused:'refused', locked:'locked' }[r.status] }) ]) ]), kv = el('div', { cls:'kv' });
+      [['Name', r.person], ['Phone', r.phone ? '+' + r.phone : ''], ['Email', r.email], ['Asked from', { pesa:'Pesa', royalstay:'RoyalStay', mula:'Mula Pride website' }[r.app]], ['Reference', r.ref], ['Asked', day(r.created_at)], ['Request', r.id], ['Open until', r.status === 'released' ? day(r.until) : ''], ['Looked at', r.seen ? r.seen + ' times, last on ' + day(r.seen_at) : '']].forEach(function(x){ if(x[1]){ kv.appendChild(el('b', { text:x[0] })); kv.appendChild(el('span', { text:x[1] })); } });
+      var out = el('div', {}), acts = el('div', { cls:'actions' }), wa = function(t){ return 'https://wa.me/' + r.phone + '?text=' + encodeURIComponent(t); };
+      c.appendChild(kv); if(bankSaid[r.id]) msg2(out, bankSaid[r.id], 'good');
+      function go(a, body, ask, said){ return function(){ var b = this; if(ask && !confirm(ask)) return; b.disabled = true; bankCall(a, Object.assign({ id:r.id }, body && body())).then(function(j){ bankSaid[r.id] = said(j); return loadBank(); }).catch(function(e){ b.disabled = false; msg2(out, e.message, 'bad'); }); }; }
+      if(r.status !== 'released' || over(r)){
+        var sel = el('select', {}, [[3, '3 days'], [14, '14 days'], [30, '30 days'], [60, '60 days']].map(function(o){ return el('option', { value:String(o[0]), text:o[1] }); })); sel.value = '14';
+        c.appendChild(el('label', {}, ['Show the account for', sel]));
+        var ok = el('button', { cls:'gold', 'data-release':'1', text:'Release bank details' });
+        ok.onclick = go('release', function(){ return { days:Number(sel.value) }; }, 'Release your bank details to ' + r.business + '?\n\nOnly do this when you know this customer.', function(j){ return 'Released.' + (j.mailed ? ' They were emailed that it is open, without the account number.' : ' Tell them on WhatsApp that it is open.'); }); acts.appendChild(ok);
+        if(r.phone) acts.appendChild(el('a', { cls:'btn', target:'_blank', rel:'noopener', href:wa('Hello ' + r.person + ', this is Mula Pride Technologies about your request for our bank details (' + r.business + ').'), text:'Talk on WhatsApp' }));
+        if(r.status === 'pending'){ var no = el('button', { cls:'ghost', 'data-refuse':'1', text:'Refuse' }); no.onclick = go('refuse', null, 'Refuse ' + r.business + '?', function(){ return 'Refused. They cannot see your account.'; }); acts.appendChild(no); }
+      } else {
+        if(r.phone) acts.appendChild(el('a', { cls:'btn', target:'_blank', rel:'noopener', 'data-tell':'1', href:wa('Hello ' + r.person + ', our bank details are now unlocked for ' + r.business + '. Open ' + (r.app === 'mula' ? 'our bank details page' : 'the Pay page in ' + (r.app === 'royalstay' ? 'RoyalStay' : 'Pesa')) + ' on the same device where you asked.\n\nIf anyone gives you different bank details, do not pay and phone us first.'), text:'Tell them on WhatsApp' }));
+        var lk = el('button', { cls:'bad', 'data-lock':'1', text:'Lock again' }); lk.onclick = go('lock', null, 'Lock your bank details for ' + r.business + ' again?', function(){ return 'Locked. They cannot open it any more.'; }); acts.appendChild(lk);
+      }
+      c.appendChild(out); c.appendChild(acts); box.appendChild(c);
+    });
   }
   function msg2(box, text, kind){ box.textContent = ''; box.appendChild(el('div', { cls:'msg ' + kind, text:text })); }
 

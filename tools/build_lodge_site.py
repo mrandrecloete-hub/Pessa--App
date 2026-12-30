@@ -42,7 +42,7 @@ def head(title,desc,extra=''):
 <meta name="theme-color" content="#050B22">
 <link rel="icon" type="image/png" href="img/favicon.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preload" href="fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=8">
+<link rel="stylesheet" href="css/site.css?v=9">
 {extra}<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -107,7 +107,8 @@ P=head('RoyalStay | Lodge and guest house software, made in Namibia',DESC,og)+f'
 <div class="field"><b>How you pay<small>A year costs 10 months</small></b><div class="sw" id="sw"><button type="button" aria-pressed="true">Monthly</button><button type="button" aria-pressed="false">Yearly</button></div></div></div>
 <div class="ans" aria-live="polite"><p class="for">Your plan for the app</p><h3 id="pn">RoyalStay Starter</h3><p id="pw">For a property with 6 to 10 rooms.</p><div class="price"><span id="pp">N$950</span><small id="pu"> a month for the app</small></div><p class="sv" id="ps">Pay by the year and save N$1,900.</p><ul class="plan"><li id="pl">6 to 10 rooms</li><li id="pt">5 staff logins</li><li id="po">Setup and training N$2,500 once</li></ul><a class="btn btn-gold" href="{APP}">Ask for 14 days free</a></div></div>
 <div class="tw"><table class="plans"><thead><tr><th scope="col">Plan</th><th scope="col">For</th><th scope="col">A month</th><th scope="col">A year</th><th scope="col">Setup, once</th></tr></thead><tbody><tr><th scope="row">Lite</th><td>Up to 5 rooms: rooms, bookings and billing only</td><td>N$500</td><td>N$5,000</td><td>N$1,000</td></tr><tr><th scope="row">Starter</th><td>6 to 10 rooms</td><td>N$950</td><td>N$9,500</td><td>N$2,500</td></tr><tr><th scope="row">Standard</th><td>11 to 30 rooms, restaurant included</td><td>N$1,650</td><td>N$16,500</td><td>N$2,500</td></tr><tr><th scope="row">Premium</th><td>31 rooms or more, or several departments</td><td>N$2,500</td><td>N$25,000</td><td>N$2,500</td></tr></tbody></table></div>
-<p class="under">These are prices for the RoyalStay app, per property. You pay by bank transfer or debit order to Mula Pride Technologies CC.</p>
+<p class="under">These are prices for the RoyalStay app, per property. You pay by bank transfer to Mula Pride Technologies CC.</p>
+<div class="fraud" role="note"><h3>Beware of fake bank details</h3><p>Our account is locked. We release it only after you ask and we approve. If a message, email or call gives you other or new bank details, do not pay. Phone us first on +264 83 676 8512.</p><a class="btn btn-ghost" href="https://pesanamibia.com/mula/bank.html">Ask for our bank confirmation</a></div>
 <ol class="startl"><li><h3>Ask for access</h3><p>Open RoyalStay and send us a short message on WhatsApp or by email.</p></li><li><h3>We agree</h3><p>We talk about your lodge and the terms, then approve you.</p></li><li><h3>Try it for 14 days</h3><p>Add your rooms and work with your own bookings.</p></li><li><h3>Choose your plan</h3><p>Pay, get your licence key and carry on. Nothing is deleted.</p></li></ol></div></section>
 
 <section class="lt" id="install" style="padding-top:0"><div class="wrap two"><div><h2 class="h2">Put it at reception today.</h2><p class="lead">No app store needed. RoyalStay installs from your browser and opens with its own icon.</p><div class="dtabs" role="tablist" aria-label="Choose your device"><button role="tab" id="d1t" aria-controls="d1" aria-selected="true">Android</button><button role="tab" id="d2t" aria-controls="d2" aria-selected="false" tabindex="-1">iPhone and iPad</button><button role="tab" id="d3t" aria-controls="d3" aria-selected="false" tabindex="-1">Computer</button></div>

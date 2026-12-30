@@ -1,0 +1,25 @@
+import { mkBank } from './bank_mock.mjs'; import { LIMITS } from '../supabase/functions/_shared/bankhandler.mjs';
+let bad = 0; const ok = (c, n, x) => { console.log((c ? '  ok   ' : '  FAIL ') + n + (c ? '' : ' -> ' + JSON.stringify(x))); if(!c) bad++; };
+const S = 'a'.repeat(64), W = 'b'.repeat(64), N = '1234567890', id = 'ABCD2345', base = { id, secret:S, app:'pesa', business:'Kudu Shop', person:'Anna', phone:'081 234 5678', email:'anna@shop.na', ref:'PESA-AAAA-BBBB' }, all = [];
+let h = mkBank(); const call = async (...a) => { const r = await h.call(...a); all.push(r); return r; };
+let r = await call('ask', base); ok(r.body.status === 'pending' && h.sent[0].to === 'me@mula.na' && /licence_admin\.html#bank-ABCD2345/.test(h.sent[0].text), 'a request reaches the owner, with the page to decide', r);
+r = await call('see', { id, secret:S }); ok(r.body.status === 'pending' && !r.body.details, 'nothing is shown before the owner releases it', r);
+for(const t of ['', 'bad', 'other']) for(const a of ['list', 'release', 'refuse', 'lock']) if((await call(a, { id }, t)).status !== 401) ok(false, 'open to strangers: ' + a);
+ok(h.rows.get(id).status === 'pending', 'only the signed in owner can list, release, refuse or lock');
+ok(!JSON.stringify(all).includes(N), 'the account number is in no answer so far');
+for(const d of [0, -1, 61, 1.5, 'x', null]) if((await call('release', { id, days:d }, 'good')).status !== 400) ok(false, 'days ' + d);
+r = await call('release', { id }, 'good'); ok(r.body.status === 'released' && r.body.mailed && Math.round((Date.parse(r.body.until) - h.deps.now()) / 864e5) === LIMITS.days, 'the owner releases it for 14 days', r);
+ok(!JSON.stringify(h.sent).includes(N) && !JSON.stringify(r).includes(N), 'the account number is never in an email or in the owner answer');
+r = await call('see', { id, secret:W }); ok(r.status === 404 && !JSON.stringify(r).includes(N), 'the request number alone opens nothing', r);
+r = await call('see', { id }); ok(r.status === 400, 'and not without a secret'); r = await h.call('see', { id, secret:S }, '', 'GET'); ok(r.status === 405, 'and not from an address in a browser');
+r = await call('see', { id, secret:S }); ok(r.body.details.accountNumber === N && r.body.details.branchCode === '123456' && !('secretNote' in r.body.details) && h.rows.get(id).seen === 1, 'the device that asked sees the account, and it is counted', r);
+r = await call('list', {}, 'good'); ok(r.body.requests.length === 1 && !/secret|ip_hash/.test(JSON.stringify(r.body)) && !JSON.stringify(r.body).includes(N), 'the list holds no secrets and no account number', r);
+await call('lock', { id }, 'good'); r = await call('see', { id, secret:S }); ok(r.body.status === 'locked' && !r.body.details, 'the owner can lock it again at once', r);
+await call('release', { id, days:3 }, 'good'); h.tick(4 * 864e5); r = await call('see', { id, secret:S }); ok(r.body.status === 'expired' && !r.body.details, 'after the time is over it locks by itself', r);
+h = mkBank(); await call('ask', base); await call('refuse', { id }, 'good'); r = await call('see', { id, secret:S }); ok(r.body.status === 'refused' && !r.body.details, 'a refused request shows nothing');
+ok((await call('ask', base)).body.status === 'refused' && (await call('ask', { ...base, secret:W })).status === 409, 'asking again with the same number changes nothing, and nobody can take it over');
+for(const [o, e] of [[{ app:'x' }, 'bad_request'], [{ app:'toString' }, 'bad_request'], [{ id:'abc' }, 'bad_request'], [{ business:' ' }, 'no_name'], [{ person:'' }, 'no_name'], [{ email:'nope' }, 'bad_email'], [{ phone:'12' }, 'bad_phone'], [{ phone:'', email:'' }, 'bad_phone']]){ const x = await call('ask', { ...base, id:'ZZZZ2222', ...o }); ok(x.status === 400 && x.body.error === e, 'refused: ' + JSON.stringify(o), x); }
+h = mkBank(); let n = 0; for(let i = 0; i < 12; i++) if((await call('ask', { ...base, id:'ABCD234' + 'ABCDEFGHJKLM'[i] })).status === 200) n++; ok(n === LIMITS.ipDay, 'one place can only ask ' + LIMITS.ipDay + ' times a day', n);
+h = mkBank(); await call('ask', { ...base, business:'A\r\nBcc: x@y.na' }); ok(!/[\r\n]/.test(h.sent[0].subject), 'a name cannot add mail lines');
+h = mkBank(); h.deps.details = async () => ({}); await call('ask', base); await call('release', { id }, 'good'); ok((await call('see', { id, secret:S })).status === 503, 'if the account is not saved yet it says so');
+console.log(bad ? 'FAILED' : 'ALL OK'); process.exit(bad ? 1 : 0);

@@ -105,3 +105,5 @@ footer{background:#030818;padding:52px 0 34px;color:var(--muted);font-size:15px}
 @media(max-width:520px){.d-top .ring{display:none}.d-top b{font-size:17px}}
 .ans .for{color:var(--gold2);font-weight:700;font-size:15px;margin-bottom:6px}.price small{display:block;margin-top:8px}
 @media(max-width:640px){.tw table.plans{min-width:0;}.plans{font-size:14.5px}.plans th,.plans td{padding:13px 6px 13px 0}.plans thead th{font-size:13px;line-height:1.25;vertical-align:bottom}.plans td{white-space:nowrap}.plans td:last-child,.plans th:last-child{padding-right:0}.foot>*{min-width:0}.foot>:nth-child(2){grid-column:1/-1}#srun{display:grid;grid-template-columns:1fr;border-radius:20px}#srun button{width:100%}}
+
+.fraud{margin:30px auto 0;max-width:860px;padding:22px 24px;border-radius:18px;border:1px solid var(--line);border-left:6px solid var(--gold);background:var(--card);text-align:left}.fraud h3{margin:0 0 8px}.fraud p{margin:0 0 16px;color:inherit}
