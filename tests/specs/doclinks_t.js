@@ -1,0 +1,40 @@
+// Web addresses, email addresses and phone numbers open with a tap in every document and every format that can hold a link.
+const { chromium } = require('playwright'); const fs=require('fs'); const OUT=process.env.LK;
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,700):'')); if(!c) fail++; };
+const uris=b=>[...b.toString('latin1').matchAll(/\/URI \(((?:\\.|[^)\\])*)\)/g)].map(m=>m[1].replace(/\\(.)/g,'$1'));
+(async()=>{
+ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:412,height:915},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await require('./biz_boot.js')(p,{demo:true});
+ const PAY='https://pay.mamashop.com.na/invoice/INV-0042/9f8e7d6c5b4a39281706f5e4d3c2b1a0/secure-checkout?customer=maria-nghishidimbwa&amount=1150.00&currency=NAD&lang=en&reference=INV-0042-OCTOBER-2026';
+ const r=await p.evaluate(async(PAY)=>{ const T=window.__t,S=T.State,out={}; await T.ensureJsPDF();
+   Object.assign(S.settings,{shopName:'Mama Shop',businessContact:'12 Independence Avenue, Windhoek\nTel: 081 234 5678\ninfo@mamashop.com.na\nwww.mamashop.com.na',bankAccountNumber:'0812349999'});
+   const b64=async bl=>{ const u=new Uint8Array(await bl.arrayBuffer()); let s=''; for(let i=0;i<u.length;i+=8192) s+=String.fromCharCode.apply(null,u.subarray(i,i+8192)); return btoa(s); };
+   const dr=()=>({number:'INV-0042',dateStr:'2026-10-04',dueDateStr:'2026-11-03',billToName:'Maria Nghi',billToContact:'0813456789\nmaria.with.a.very.long.address.for.this.card@customer-company-namibia.com.na\n5 Sunset Road',items:[{desc:'Website hosting www.host.africa',qty:1,unitPrice:1000},{desc:'Bread',qty:2,unitPrice:15}],notes:'Pay online: '+PAY+' Bank account 0812349999. Thank you.',payMethod:'credit'});
+   const inv=T.buildInvoicePdf(dr()); out.lines=inv.__cap.ops.filter(o=>o.k==='text').map(o=>o.t).filter(x=>/pay\.mamashop/.test(x)).map(x=>{ const f=T.dlFind(x,inv.__dl.broken)[0]; return f&&f.e===x.length; }); out.invoice=await b64(inv.output('blob')); out.invoiceTwice=await b64(inv.output('blob'));
+   out.receipt=await b64(T.buildReceiptPdf(dr()).output('blob'));
+   for(const f of ['docx','xlsx','html','rtf','txt','csv','png']) out[f]=await b64(await T.xpBlob(T.buildInvoicePdf(dr()),f,'INV-0042.pdf'));
+   try{ out.report=await b64(T.buildReportPdf(new Date(2026,9,1),new Date(2026,10,1),'October 2026').output('blob')); }catch(e){ out.reportErr=e.message; }
+   S.settings.language='af'; try{ out.af=await b64(T.buildInvoicePdf(dr()).output('blob')); }catch(e){ out.afErr=e.message; } S.settings.language='en';
+   const c={}; for(const x of ['Acc no: 0812345670','INV-0812345678','6001234567890','2026-12-31 08:15','javascript:alert(1)','Mr. T.Nel','0812349999']) c[x]=T.dlFind(x).length; out.none=c;
+   return out; },PAY);
+ const B=k=>Buffer.from(r[k]||'','base64'); if(OUT) for(const k of Object.keys(r)) if(typeof r[k]==='string') fs.writeFileSync(OUT+'/'+(/^(docx|xlsx|html|rtf|txt|csv|png)$/.test(k)?'inv.'+k:k+'.pdf'),B(k));
+ const u=uris(B('invoice')), has=(l,x)=>l.includes(x);
+ ck('invoice: the shop email, website and phone open', has(u,'mailto:info@mamashop.com.na')&&has(u,'https://www.mamashop.com.na')&&has(u,'tel:+264812345678'), u);
+ ck('invoice: the customer phone and email open, also when the email is cut on the card', has(u,'tel:+264813456789')&&has(u,'mailto:maria.with.a.very.long.address.for.this.card@customer-company-namibia.com.na'), u);
+ ck('invoice: a link in an item opens', has(u,'https://www.host.africa'), u);
+ ck('invoice: a long pay link opens whole from every line it covers', u.filter(x=>x===PAY).length>=2 && !u.some(x=>x!==PAY&&/pay\.mamashop/.test(x)), u);
+ck('the first line of it opens to its very end', r.lines.length===1&&r.lines[0]===true, r.lines);
+ ck('the bank account number is never a phone link', !u.some(x=>/2349999/.test(x)), u);
+ ck('making the file twice does not double the links', uris(B('invoiceTwice')).length===u.length);
+ ck('receipt: links open', has(uris(B('receipt')),'mailto:info@mamashop.com.na'), uris(B('receipt')));
+ ck('report: links open', !r.reportErr&&has(uris(B('report')),'mailto:info@mamashop.com.na'), r.reportErr||uris(B('report')));
+ ck('Afrikaans invoice: links open', !r.afErr&&has(uris(B('af')),PAY), r.afErr||uris(B('af')));
+ const x=PAY.replace(/&/g,'&amp;'), tx=k=>B(k).toString('utf8');
+ for(const k of ['docx','xlsx']) ck(k+': links are in the file', tx(k).includes('Target="'+x+'" TargetMode="External"')&&/hyperlink/.test(tx(k))&&!/Target="https:\/\/pay\.mamashop[^"]{0,150}" TargetMode/.test(tx(k)), [...tx(k).matchAll(/Target="([^"]*)" TargetMode/g)].map(m=>m[1]));
+ ck('Word: the shop contact line is there and opens', tx('docx').includes('Target="mailto:info@mamashop.com.na"'));
+ ck('web page: links open', tx('html').includes('<a href="'+x+'"')&&tx('html').includes('<a href="mailto:info@mamashop.com.na"')&&tx('html').includes('<a href="tel:+264812345678"'), [...tx('html').matchAll(/<a href="([^"]*)"/g)].map(m=>m[1]));
+ ck('rich text: links open', tx('rtf').includes('HYPERLINK "'+PAY+'"')&&tx('rtf').includes('HYPERLINK "mailto:info@mamashop.com.na"'));
+ ck('other numbers and words are left alone', Object.values(r.none).every(n=>n===0), r.none);
+ ck('no page errors', errs.length===0, errs);
+ await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
+})();
