@@ -11,7 +11,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
    document.getElementById('efCat').value='Rent'; document.getElementById('efAmt').value='8000'; document.getElementById('efNote').value='Shop rent';
    o.hasRepeat=!!document.getElementById('efRepeat'); document.getElementById('efRepeat').checked=true; document.getElementById('efSave').click(); await wt(700);
    const e=S.expenses.find(x=>x.note==='Shop rent'); o.repeat=e&&e.repeat;
-   const last=new Date(); last.setMonth(last.getMonth()-1); last.setDate(1);
+   const last=new Date(); last.setDate(1); last.setMonth(last.getMonth()-1);
    await r.expenses.doc(e.id).update({createdAt:last.toISOString(),repeatDay:1}); await wt(500);
    o.due=T.autoRepeatDue().length; o.alert=T.smartAlerts().some(a=>a.id==='auto-rep');
    const bz=T.agentParse('record the repeating expenses'); o.bz=bz.text; o.bzRec=bz.confirm(); await wt(700);

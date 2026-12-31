@@ -2,8 +2,9 @@
 // A shop confirms its own email address with a code, gets a private token for that device, and can then send its documents from the Pesa address.
 // Built so it can never be an open door for spam: a confirmed address first, one receiver per email, PDF only, no foreign web links, and limits counted in the database.
 // Two apps use it. The app sends app:'royalstay' for RoyalStay; anything else is Pesa. Only these two names can ever appear.
+// 'staff' sends a new employee their first login. The words are fixed here, and only a business that Mula Pride approved can use it (its access pass is compared with the saved one), so it needs no code first.
 // deps: { ready, db, mail, sha256, pepper, ipHash, now, code, token, support }
-export const LIMITS = { sendsPerShop:20, codesPerEmail:4, codesPerIp:6, sendsPerIp:40, dayAll:90, daySends:80, monthAll:2900, pdf:3000000, text:6000, codeMinutes:15 };
+export const LIMITS = { sendsPerShop:20, staffPerShop:20, codesPerEmail:4, codesPerIp:6, sendsPerIp:40, dayAll:90, daySends:80, monthAll:2900, pdf:3000000, text:6000, codeMinutes:15 };
 const out = (status, body) => ({ status, body });
 const err = (status, e) => out(status, { error:e });
 export function cleanEmail(v){ const s = String(v || '').trim().toLowerCase(); return s.length <= 200 && /^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(s) ? s : ''; }
@@ -22,6 +23,12 @@ function pdfOk(b64){
   return b64.slice(0, 6) === 'JVBERi' ? '' : 'bad_pdf';   // %PDF
 }
 export const safeName = raw => { const s = String(raw || 'document.pdf').replace(/[^\w.\- ]+/g, '_').replace(/\s+/g, ' ').trim().replace(/\.pdf$/i, '').slice(0, 76) || 'document'; return s + '.pdf'; };
+
+/** The request number inside an access pass. It is only used to find the saved pass, which must then be exactly the same. */
+export function passRef(raw){
+  const p = String(raw || '').split('.'); if(p.length !== 3 || p[0] !== 'PESA1') return '';
+  try{ const s = p[1].replace(/-/g, '+').replace(/_/g, '/'), o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0)))); return o.plan === 'access' && /^[A-HJ-NP-Z2-9]{8}$/.test(o.ref || '') ? o.ref : ''; }catch(e){ return ''; }
+}
 
 export async function handleMail(req, deps){
   const b = req.body && typeof req.body === 'object' ? req.body : {}, a = req.action, app = b.app === 'royalstay' ? 'RoyalStay' : 'Pesa';
@@ -48,6 +55,19 @@ export async function handleMail(req, deps){
     await db.dropCode(email); await db.putShop(email, fromName(b.shop));
     const token = deps.token(); await db.putToken(await deps.sha256(token), email);
     return out(200, { ok:true, token, email });
+  }
+  if(a === 'staff'){
+    const raw = String(b.pass || ''), ref = raw.length < 2000 ? passRef(raw) : '', row = ref ? await db.access(ref) : null;
+    if(!row || row.status !== 'approved' || !row.pass || await deps.sha256(row.pass) !== await deps.sha256(raw)) return err(403, 'bad_pass');
+    const to = cleanEmail(b.to); if(!to) return err(400, 'bad_email');
+    const user = String(b.username || ''), secret = String(b.secret || ''), pin = b.pin === true; if(!/^[a-z0-9]{3,20}$/.test(user) || !(pin ? /^\d{4}$/ : /^[A-Za-z0-9!#@%]{8,20}$/).test(secret)) return err(400, 'empty');
+    const label = row.app === 'royalstay' ? 'RoyalStay' : 'Pesa', shop = fromName(stripLinks(row.business).text), hello = fromName(stripLinks(oneLine(b.name, 60)).text.replace(/[^\p{L}\p{M}\s.'’-]/gu, ' ')).split(' ').slice(0, 4).join(' ');
+    const t = await db.take(await whoOf('pass:' + ref), deps.ipHash || '', 'staff', LIMITS.staffPerShop, LIMITS.sendsPerIp, LIMITS.daySends, LIMITS.monthAll); if(t !== 'ok') return err(429, t);
+    const what = pin ? 'PIN' : 'password';
+    try{ await deps.mail({ app:label, name:shop + ' via ' + label, to, replyTo:cleanEmail(row.email) || deps.support, subject:'Your ' + label + ' login for ' + shop, attachments:[],
+      text:'Hi ' + hello + ',\n\nYour login for ' + shop + ':\n\nUsername: ' + user + '\n' + (pin ? 'PIN' : 'Password') + ': ' + secret + '\n\nOpen ' + label + ' at work and tap "Sign in with a username". You choose your own ' + what + ' the first time.\n\nThis login works for 7 days. Please keep it private.\n\nNot expecting this email? Tell us: ' + deps.support }); }
+    catch(e){ return err(502, 'mail_failed'); }
+    return out(200, { ok:true });
   }
   // from here on the private token of the device is needed
   const tok = String((req.headers || {})['x-pesa-token'] || ''); if(!/^[a-f0-9]{64}$/.test(tok)) return err(401, 'bad_token');

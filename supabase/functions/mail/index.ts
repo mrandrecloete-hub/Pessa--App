@@ -19,6 +19,7 @@ const db = {
   putCode: row => up('pesa_mail_codes', 'email', row), tryCode: e => rpc('pesa_mail_try', { p_email:e }), dropCode: e => del('pesa_mail_codes?email=eq.' + q(e)),
   putToken: (token_hash, email) => up('pesa_mail_tokens', 'token_hash', { token_hash, email }), dropToken: h => del('pesa_mail_tokens?token_hash=eq.' + q(h)),
   byToken: h => get('pesa_mail_tokens?select=pesa_mail_shops(email,shop,blocked)&token_hash=eq.' + q(h)).then(r => (r[0] && r[0].pesa_mail_shops) || null),
+  access: id => get('access_requests?select=app,status,pass,business,email&id=eq.' + q(id)).then(r => r[0] || null),
   take: (p_who, p_ip, p_kind, p_max_who, p_max_ip, p_max_day, p_max_month) => rpc('pesa_mail_take', { p_who, p_ip, p_kind, p_max_who, p_max_ip, p_max_day, p_max_month }),
 };
 const hex = u => Array.from(u, b => b.toString(16).padStart(2, '0')).join('');

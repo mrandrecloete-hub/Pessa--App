@@ -13,7 +13,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.evaluate(()=>{ localStorage.setItem('pesa_emailjs_v1',JSON.stringify({service:'service_test',template:'t',key:'testkey'})); localStorage.setItem('pesa_email_alerts_v1',JSON.stringify({template:'template_test'})); });
  await p.click('#tlRetry'); await p.waitForSelector('#tlDone'); await p.waitForTimeout(500);
  ck('email sent to the employee', mails.length===1 && mails[0].template_params.to_email==='nomsa@example.com', mails.length);
- const msg=mails[0]?mails[0].template_params.message:''; const user=(msg.match(/Username: (\S+)/)||[])[1], pass=(msg.match(/Temporary password: (\S+)/)||[])[1];
+ const msg=mails[0]?mails[0].template_params.message:''; const user=(msg.match(/Username: (\S+)/)||[])[1], pass=(msg.match(/Password: (\S+)/)||[])[1];
  const u=await p.evaluate(()=>window.__t.State.users.find(x=>x.name==='Nomsa'));
  ck('username and temporary password in the email, only a hash stored', !!user && !!pass && u.username===user && u.mustChange===true && !JSON.stringify(u).includes(pass));
  await p.evaluate(()=>{ document.querySelector('#modalRoot').innerHTML=''; const t=window.__t; t.State.session=null; localStorage.removeItem(Object.keys(localStorage).find(k=>/session/i.test(k))||'x'); t.showAuthScreen('login'); });

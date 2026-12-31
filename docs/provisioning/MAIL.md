@@ -9,6 +9,8 @@ The option stays hidden in Pesa until both secrets below are saved.
 4. Supabase, Edge Functions, Secrets: add `RESEND_API_KEY` (the key) and `MAIL_SHOP_FROM` (`invoices@pesanamibia.com`). Type the key only there, never in Pesa, a chat or a file.
 5. For licence emails from the admin page also add `MAIL_FROM` (`Pesa <licence@pesanamibia.com>`).
 
+Staff logins (since Pesa 2026.10.626): the action `staff` emails a new employee their username and temporary PIN or password. An approved business needs no setup for it: the service compares its access pass with the one saved in `access_requests`. The words are fixed in the service, at most 20 a day per business. Test: `tests/specs/staffdel_t.js`.
+
 Safety: one receiver per email, PDF only, web links removed except to pesanamibia.com, 20 emails a day per shop, 80 a day and 2,900 a month for all shops (Resend's free plan allows 100 and 3,000). No customer address or message is stored in our tables.
 Stop a shop: in the table `pesa_mail_shops` set `blocked` to true. More emails: move to a paid Resend plan and raise `LIMITS` in `_shared/mailhandler.mjs`.
 Tests: `node tests/mail_srv_t.mjs` and `tests/specs/pesamail_t.js`.
