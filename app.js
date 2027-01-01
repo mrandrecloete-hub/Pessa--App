@@ -23829,7 +23829,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.639';
+var APP_VERSION = '2026.10.640';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24213,6 +24213,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.640', items:[
+    'No logo behind the messages in Chat and Blaze'
+  ] },
   { v:'2026.10.639', items:[
     'Stock page is calmer: search and scan first, one row of tools, and the same flat product cards as on Sell, so products start much higher on the screen',
     'Reports page is calmer: one title, one bright button, and on a computer the graphs stand two next to each other'

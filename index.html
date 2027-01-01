@@ -1649,7 +1649,9 @@ try{ if(/^https?:$/.test(location.protocol) && location.pathname === '/') locati
   .mv-ib svg{ width:20px; height:20px; } .mv-ib:hover, .mv-ib.on{ background:rgba(255,255,255,.32); } .mv-ib.dark{ background:var(--surface-2); color:var(--text-muted); width:32px; height:32px; }
   .mv-bar > .btn{ flex:none; }
   .mv-wall{ position:relative; flex:1; min-height:0; overflow:hidden; background-color:var(--mv-wall); background-image:radial-gradient(circle at 12% 8%, rgba(245,158,11,.16), transparent 42%), radial-gradient(circle at 92% 88%, rgba(20,163,122,.22), transparent 46%); }
-  .mv-wall::before{ content:""; position:absolute; left:50%; top:50%; width:min(78vw,330px); height:min(78vw,330px); transform:translate(-50%,-50%) rotate(-6deg); background-image:var(--brand-logo-img); background-size:contain; background-repeat:no-repeat; background-position:center; opacity:.13; pointer-events:none; z-index:0; }
+  /* no logo behind the messages (owner, 2027-01-01) */
+  .mv-wall::before{ content:none; }
+  html body .sheet.mv-c-sheet::before{ content:none; }
   .mv-wall .mv-chat{ position:absolute; top:0; right:0; bottom:0; left:0; inset:0; max-height:none; min-height:0; overflow-y:auto; padding:12px 10px 14px; gap:6px; scroll-behavior:auto; z-index:1; }
   .mv-wall .mv-list{ position:absolute; top:0; right:0; bottom:0; left:0; inset:0; max-height:none; overflow-y:auto; padding:10px; z-index:1; }
   .mv-wall .mv-card{ background:var(--mv-bub-in); } .mv-wall .mv-card.unread{ background:linear-gradient(135deg,rgba(20,163,122,.16),var(--mv-bub-in) 70%); }
@@ -3383,7 +3385,7 @@ html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-
    the program already saved here starts instead (nobody waits for a download to begin work) and the new version comes in by itself in the background.
    Only a device with nothing saved downloads first, with the progress on the screen, and tries again by itself when the connection drops. */
 (function(){
-  var w = window, d = document, TAG = '<script src="app.js?v=2026.10.639">', U = TAG.slice(13, -2), SIZE = 5730800;
+  var w = window, d = document, TAG = '<script src="app.js?v=2026.10.640">', U = TAG.slice(13, -2), SIZE = 5730800;
   var lang = String(navigator.language || 'en').slice(0, 2).toLowerCase(), busy = false;
   var M = { en:['Downloading the app, only once', 'The internet connection is weak. Trying again', 'Try now'],
             af:['Die toep word afgelaai, net een keer', 'Die internetverbinding is swak. Probeer weer', 'Probeer nou'],
