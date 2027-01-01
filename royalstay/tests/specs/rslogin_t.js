@@ -1,0 +1,46 @@
+// The login email: a username and a temporary PIN or password go out by themselves for an approved lodge, and must be changed at the first sign in.
+const { chromium } = require('playwright'); const boot=require('./biz_boot.js');
+let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,400):'')); if(!c) fail++; };
+(async()=>{
+ const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:360,height:800},serviceWorkers:'block'}); const p=await ctx.newPage(); const errs=[], mails=[], ejs=[]; let answer={ status:200, body:{ ok:true } };
+ p.on('pageerror',e=>errs.push(e.message)); const H={'access-control-allow-origin':'*','access-control-allow-headers':'*'};
+ await p.route('**/functions/v1/mail**', r=>{ const q=r.request(); if(q.method()==='OPTIONS') return r.fulfill({status:204,headers:H}); if(q.url().includes('a=staff')){ mails.push(JSON.parse(q.postData())); return r.fulfill({status:answer.status,headers:H,contentType:'application/json',body:JSON.stringify(answer.body)}); } r.fulfill({status:200,headers:H,contentType:'application/json',body:'{"ready":true}'}); });
+ await p.route('https://api.emailjs.com/**', r=>{ ejs.push(JSON.parse(r.request().postData())); r.fulfill({status:200,body:'OK',headers:H}); });
+ await boot(p,{name:'Namib Sunset Lodge'}); const ev=(f,a)=>p.evaluate(f,a), clear=()=>ev(()=>{ window.__t.closeModal(); document.querySelector('#modalRoot').innerHTML=''; }), user=n=>ev(n=>window.__t.State.users.find(u=>u.name===n),n);
+ const open=async(name,role)=>{ await clear(); await ev(()=>window.__t.openStaffSheet(null)); await p.fill('#sfName',name); if(role) await p.selectOption('#sfRole',role); };
+ const out=async()=>{ await clear(); await ev(()=>{ const t=window.__t; t.State.session=null; t.clearSessionLocal(); t.showAuthScreen('login'); }); };
+ const sign=async(u,s)=>{ await p.click('#loginByName'); await p.fill('#lnUser',u); await p.fill('#lnPass',s); await p.click('#lnGo'); };
+ ck('no username button before anyone has a username', await ev(()=>{ const t=window.__t; return !/loginByName/.test(t.renderLoginHtml()); }));
+ await open('Nomsa Uugwanga'); ck('the email login is the first choice', await p.isVisible('#sfTempMail')); ck('it says that email is not connected', /not connected/.test(await p.textContent('#sfCredFields')));
+ if(process.env.PIC){ await p.locator('#sfTempMail').scrollIntoViewIfNeeded(); await p.waitForTimeout(3500); await p.screenshot({path:process.env.PIC+'/form.png'}); }
+ ck('nothing is wider than a small phone', await ev(()=>document.documentElement.scrollWidth<=360&&[...document.querySelectorAll('#modalRoot .segbtn')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=360&&e.scrollWidth<=e.clientWidth+1;})));
+ await p.click('#sfSave'); await p.waitForTimeout(200); ck('an email address is needed', !(await user('Nomsa Uugwanga')));
+ await p.fill('#sfTempMail','nomsa@example.com'); await p.click('#sfSave'); await p.waitForSelector('#tlDone'); ck('not connected: nothing is sent and the login is shown to pass on', mails.length===0 && ejs.length===0 && await p.isVisible('#tlPass') && await p.isVisible('#tlWa'));
+ const body=decodeURIComponent(await p.getAttribute('#tlApp','href')); ck('the email says RoyalStay, by Mula Pride Technologies', /subject=Your login for RoyalStay, by Mula Pride Technologies/.test(body) && /Business: Namib Sunset Lodge\nUsername: nomsa\d{3}\nTemporary PIN: \d{4}\n/.test(body) && /1\. Open RoyalStay on the lodge's device\.\n2\. Tap "Sign in with a username"\.\n3\. Choose your own PIN\./.test(body) && /within 7 days/.test(body), body);
+ ck('the email never says Pesa', !/pesa/i.test(body), body);
+ if(process.env.PIC) await p.screenshot({path:process.env.PIC+'/notsent.png',fullPage:true});
+ await ev(()=>{ window.__t.State.settings.accessPass='PESA1.test.pass'; }); const pin=(await p.textContent('#tlPass')).trim(); await p.click('#tlRetry'); await p.waitForFunction(()=>document.querySelector('#tlDone')&&!document.querySelector('#tlRetry'));
+ ck('an approved lodge needs no setup: trying again sends the same login', mails.length===1 && mails[0].app==='royalstay' && mails[0].to==='nomsa@example.com' && mails[0].secret===pin && mails[0].pin===true && mails[0].pass==='PESA1.test.pass', mails); ck('once it is sent the PIN is not shown', !(await p.$('#tlPass')));
+ const u=await user('Nomsa Uugwanga'); ck('only a hash is kept, and it must be changed', u.mustChange===true && u.username===mails[0].username && !JSON.stringify(u).includes('"'+pin+'"'), u);
+ const pos=()=>ev(()=>window.__t.posLockHtml(null)); ck('not on the point of sale before an own PIN is chosen', !/Nomsa/.test(await pos()));
+ // sign in
+ await out(); await sign(u.username,'0000'===pin?'1111':'0000'); await p.waitForTimeout(600); ck('a wrong PIN is refused', /not right/.test(await p.textContent('#lnErr')));
+ if(process.env.PIC) await p.screenshot({path:process.env.PIC+'/byname.png',fullPage:true});
+ await p.fill('#lnPass',pin); await p.click('#lnGo'); await p.waitForSelector('#tcNew'); ck('the first sign in asks for an own PIN, the app stays closed', await ev(()=>document.getElementById('app').style.display==='none'));
+ if(process.env.PIC) await p.screenshot({path:process.env.PIC+'/change.png',fullPage:true});
+ await p.reload(); await p.waitForSelector('#tcNew',{timeout:15000}); ck('closing and opening the app does not get past it', await ev(()=>document.getElementById('app').style.display==='none'));
+ await p.fill('#tcNew',pin); await p.fill('#tcNew2',pin); await p.click('#tcSave'); await p.waitForTimeout(700); ck('the temporary PIN cannot be kept', await p.isVisible('#tcNew'));
+ const own=pin==='7391'?'7392':'7391'; await p.fill('#tcNew',own); await p.fill('#tcNew2',own); await p.click('#tcSave'); await p.waitForSelector('#cnAgree'); ck('with an own PIN they go on', !(await user('Nomsa Uugwanga')).mustChange); ck('and then the point of sale has them', /Nomsa/.test(await pos()));
+ await out(); await sign(u.username,pin); await p.waitForTimeout(700); ck('the temporary PIN is dead', /not right/.test(await p.textContent('#lnErr'))); await p.fill('#lnPass',own); await p.click('#lnGo'); await p.waitForSelector('#cnAgree'); ck('the own PIN works, also after the 7 days', true);
+ // owner again: a manager gets a password, and an old login stops
+ const owner=async()=>{ await clear(); await ev(()=>{ const t=window.__t, o=t.State.users.find(x=>x.role==='owner'); t.State.session={userId:o.id,name:o.name,role:o.role}; t.saveSessionLocal(o.id); t.checkAuthAndRoute(); t.State.settings.accessPass='PESA1.test.pass'; }); await p.waitForTimeout(300); };
+ await owner(); await open('Johan','manager'); await p.fill('#sfTempMail','johan@example.com'); await p.click('#sfSave'); await p.waitForSelector('#tlDone'); const jm=mails[mails.length-1]; ck('a manager gets a password', jm.pin===false && jm.secret.length>=8 && jm.to==='johan@example.com', jm);
+ const j=await user('Johan'); await ev(id=>window.__t.guardRun(()=>window.__t.refs.users.doc(id).update({tempExpires:new Date(Date.now()-1000).toISOString()})),j.id); await p.waitForTimeout(200); await out(); await sign(j.username,jm.secret); await p.waitForTimeout(800); ck('after 7 days it is refused', /expired/.test(await p.textContent('#lnErr')) && !(await p.$('#tcNew')));
+ await p.click('[data-staff="'+j.id+'"]'); await p.fill('#loginPass',jm.secret); await p.click('#loginUnlockBtn'); await p.waitForTimeout(800); ck('also by tapping the name', /expired/.test(await p.textContent('#loginError')));
+ await owner(); await clear(); await ev(id=>window.__t.openStaffSheet(window.__t.State.users.find(u=>u.id===id)),j.id); await p.click('#sfResend'); await p.waitForSelector('#tlDone'); const j2=mails[mails.length-1]; ck('the owner sends a new one', j2.username===j.username && j2.secret!==jm.secret); await out(); await sign(j.username,j2.secret); await p.waitForSelector('#tcNew'); ck('the new one works', true);
+ // the mail service refuses, a connected email takes over
+ await owner(); answer={ status:403, body:{ error:'bad_pass' } }; await ev(()=>{ localStorage.setItem(window.__t.EMAIL_ALERT_KEY,JSON.stringify({template:'template_test'})); localStorage.setItem('pesa_emailjs_v1',JSON.stringify({service:'service_test',template:'t',key:'testkey'})); });
+ if(await ev(()=>!!window.__t.emailSendCfg())){ await open('Petra'); await p.fill('#sfTempMail','petra@example.com'); await p.click('#sfSave'); await p.waitForSelector('#tlDone'); ck('without a pass it goes through the connected email', ejs.length===1 && ejs[0].template_params.subject==='Your login for RoyalStay, by Mula Pride Technologies', ejs); } else ck('connected email test could start', false, await ev(()=>window.__t.emailAlertCfg()));
+ for(const m of ['invite','direct']){ await open('X'); await p.click('[data-sfmode='+m+']'); ck('still possible: '+m, !(await p.$('#sfTempMail')) && await p.isVisible(m==='invite'?'#sfContact':'#sfPass')); }
+ ck('no page errors', errs.length===0, errs); await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
+})().catch(e=>{ console.log('  FAIL stopped '+e.message.slice(0,500)); process.exit(1); });
