@@ -63,9 +63,9 @@ export async function handleMail(req, deps){
     const user = String(b.username || ''), secret = String(b.secret || ''), pin = b.pin === true; if(!/^[a-z0-9]{3,20}$/.test(user) || !(pin ? /^\d{4}$/ : /^[A-Za-z0-9!#@%]{8,20}$/).test(secret)) return err(400, 'empty');
     const label = row.app === 'royalstay' ? 'RoyalStay' : 'Pesa', shop = fromName(stripLinks(row.business).text), hello = fromName(stripLinks(oneLine(b.name, 60)).text.replace(/[^\p{L}\p{M}\s.'’-]/gu, ' ')).split(' ').slice(0, 4).join(' ');
     const t = await db.take(await whoOf('pass:' + ref), deps.ipHash || '', 'staff', LIMITS.staffPerShop, LIMITS.sendsPerIp, LIMITS.daySends, LIMITS.monthAll); if(t !== 'ok') return err(429, t);
-    const what = pin ? 'PIN' : 'password';
-    try{ await deps.mail({ app:label, name:shop + ' via ' + label, to, replyTo:cleanEmail(row.email) || deps.support, subject:'Your ' + label + ' login for ' + shop, attachments:[],
-      text:'Hi ' + hello + ',\n\nYour login for ' + shop + ':\n\nUsername: ' + user + '\nTemporary ' + what + ': ' + secret + '\n\n1. Open ' + label + ' on the ' + (label === 'Pesa' ? 'shop' : 'lodge') + '\'s device.\n2. Tap "Sign in with a username".\n3. Choose your own ' + what + '.\n\nPlease do this within 7 days. After that the temporary ' + what + ' stops working and you must ask for a new one. Keep it private.\n\nNot expecting this email? Tell us: ' + deps.support }); }
+    const what = pin ? 'PIN' : 'password', title = 'Your login for ' + label + ', by Mula Pride Technologies';
+    try{ await deps.mail({ app:label, name:label + ' by Mula Pride Technologies', to, replyTo:cleanEmail(row.email) || deps.support, subject:title, attachments:[],
+      text:'Hi ' + hello + ',\n\n' + title + ':\n\nBusiness: ' + shop + '\nUsername: ' + user + '\nTemporary ' + what + ': ' + secret + '\n\n1. Open ' + label + ' on the ' + (label === 'Pesa' ? 'shop' : 'lodge') + '\'s device.\n2. Tap "Sign in with a username".\n3. Choose your own ' + what + '.\n\nPlease do this within 7 days. After that the temporary ' + what + ' stops working and you must ask for a new one. Keep it private.\n\nNot expecting this email? Tell us: ' + deps.support }); }
     catch(e){ return err(502, 'mail_failed'); }
     return out(200, { ok:true });
   }

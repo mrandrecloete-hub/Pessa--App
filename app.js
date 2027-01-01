@@ -7035,7 +7035,7 @@ function nextEmployeeNo(){
    service knows it by its access pass and writes the short email itself (see 'staff' in supabase/functions/_shared/mailhandler.mjs).
    Without a pass it goes through the email that is connected on this device.
    Only the hash is stored, it lasts 7 days, and it must be changed at the first sign in before anything opens. */
-var TEMP_DAYS = 7;
+var TEMP_DAYS = 7, TEMP_TITLE = 'Your login for Pesa, by Mula Pride Technologies';   // the product first, then the maker (owner, 2027-01-01)
 function randPick(set, n){ var a = new Uint32Array(n), o = ''; crypto.getRandomValues(a); for(var i = 0; i < n; i++) o += set.charAt(a[i] % set.length); return o; }
 function tempSecret(role){
   if(role === 'cashier'){ var p; do{ p = randPick('0123456789', 4); }while(/^(\d)\1+$/.test(p) || p === '1234' || p === '4321'); return p; }
@@ -7050,7 +7050,7 @@ function tempExpired(u){ return !!(u && u.mustChange && u.tempExpires && new Dat
 function tempShop(){ var co = State.company || {}; return co.tradingName || co.companyName || 'our shop'; }
 function tempLoginMessage(u, secret){   // kept short on purpose (owner, 2026-12-31). The same words as the mail service uses
   var what = u.role === 'cashier' ? 'PIN' : 'password';
-  return 'Hi ' + u.name + ',\n\nYour login for ' + tempShop() + ':\n\nUsername: ' + u.username + '\nTemporary ' + what + ': ' + secret +
+  return 'Hi ' + u.name + ',\n\n' + TEMP_TITLE + ':\n\nBusiness: ' + tempShop() + '\nUsername: ' + u.username + '\nTemporary ' + what + ': ' + secret +
     '\n\n1. Open Pesa on the shop\'s device.\n2. Tap "Sign in with a username".\n3. Choose your own ' + what + '.\n\nPlease do this within ' + TEMP_DAYS + ' days. After that the temporary ' + what + ' stops working and you must ask for a new one. Keep it private.';
 }
 function tempCanMail(){ return !!((State.settings && State.settings.accessPass) || emailSendCfg()); }
@@ -7061,7 +7061,7 @@ async function tempMailSend(u, secret){
     r = await pmCall('staff', { pass:pass, to:u.email, name:u.name, username:u.username, secret:secret, pin:u.role === 'cashier' });
     if(r.ok || r.reason === 'network' || r.reason === 'unsure' || r.reason === 'bad_email') return r;
   }
-  return emailSendCfg() ? emailSendNow(u.email, 'Your Pesa login for ' + tempShop(), tempLoginMessage(u, secret)) : r;
+  return emailSendCfg() ? emailSendNow(u.email, TEMP_TITLE, tempLoginMessage(u, secret)) : r;
 }
 async function sendTempLogin(u, secret){
   var r; try{ r = await tempMailSend(u, secret); }catch(e){ r = { ok:false, reason:'failed' }; }
@@ -7078,7 +7078,7 @@ function openTempResult(u, secret, r){
       : esc(tr(why)) + ' ' + tr('The account is saved. Send the login another way below, or try again.')) + '</div>' +
     '<div class="tillcard">' + row('Username', u.username, 'tlUser') + (r.ok ? '' : row(u.role === 'cashier' ? 'Temporary PIN' : 'Temporary password', secret, 'tlPass')) + '</div>' +
     (r.ok ? '' : '<div class="actions"><button class="btn btn-primary btn-block" id="tlRetry" type="button">' + tr('Try sending again') + '</button></div>' +
-      '<div class="actions"><button class="btn btn-accent btn-block" id="tlWa" type="button">' + tr('Send on WhatsApp') + '</button><a class="btn btn-ghost btn-block" id="tlApp" style="text-decoration:none;justify-content:center;" href="mailto:' + encodeURIComponent(u.email).replace('%40', '@') + '?subject=' + encodeURIComponent('Your Pesa login for ' + tempShop()) + '&body=' + encodeURIComponent(msg) + '">' + tr('Open my email app') + '</a></div>' +
+      '<div class="actions"><button class="btn btn-accent btn-block" id="tlWa" type="button">' + tr('Send on WhatsApp') + '</button><a class="btn btn-ghost btn-block" id="tlApp" style="text-decoration:none;justify-content:center;" href="mailto:' + encodeURIComponent(u.email).replace('%40', '@') + '?subject=' + encodeURIComponent(TEMP_TITLE) + '&body=' + encodeURIComponent(msg) + '">' + tr('Open my email app') + '</a></div>' +
       '<div class="actions"><button class="btn btn-ghost btn-block" id="tlCopy" type="button">' + tr('Copy message') + '</button></div>') +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="tlDone" type="button">' + tr('Done') + '</button></div>';
   closeModal(); var ov = openSheet(html, { center:true });
@@ -23829,7 +23829,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.641';
+var APP_VERSION = '2026.10.642';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24213,6 +24213,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.642', items:[
+    'The login email now says Pesa, by Mula Pride Technologies, and names the business on its own line'
+  ] },
   { v:'2026.10.641', items:[
     'The login email to staff now explains the temporary login in three clear steps'
   ] },
