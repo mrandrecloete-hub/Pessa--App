@@ -28,19 +28,43 @@ try{ new MutationObserver(function(list){
   list.forEach(function(m){ if(m.type === 'characterData') coPaint(m.target); else m.addedNodes.forEach(coPaint); });
 }).observe(document.body, { childList:true, subtree:true, characterData:true }); }catch(e){}
 function coHasRecords(){ return !!((State.sales || []).length || (State.invoices || []).length); }
-function coSet(code){
-  if(!isOwner() || coHasRecords()) return false;
-  var c = CO_LIST.filter(function(x){ return x[0] === code; })[0]; if(!c) return false;
+function coPatch(code){
+  var c = CO_LIST.filter(function(x){ return x[0] === code; })[0]; if(!c) return null;
   var patch = { country:code };
   if(c[3] !== null){
     var old = taxConfig();
     patch.vatRate = c[3];
-    patch.taxConfig = { versions:[{ v:1, effective:'2000-01-01', vatRate:c[3], reason:c[1] + ' standard VAT rate', by:'', at:new Date().toISOString() }], vatRegistered:old.vatRegistered, registeredFrom:old.registeredFrom || '' };
-    if(patch.taxConfig.vatRegistered === undefined) delete patch.taxConfig.vatRegistered;
+    patch.taxConfig = { versions:[{ v:1, effective:'2000-01-01', vatRate:c[3], reason:c[1] + ' standard VAT rate', by:'', at:new Date().toISOString() }], registeredFrom:old.registeredFrom || '' };
+    if(old.vatRegistered !== undefined) patch.taxConfig.vatRegistered = old.vatRegistered;
   }
+  return patch;
+}
+function coSet(code){
+  if(!isOwner() || coHasRecords()) return false;
+  var patch = coPatch(code); if(!patch) return false;
   btSave(patch);
-  logAudit('update', 'tax', null, 'Country set to ' + c[1]);
+  logAudit('update', 'tax', null, 'Country set to ' + coGet()[1]);
   return true;
+}
+/* The country and language boxes on the sign up page. The choice is kept for this visit, so changing the language does not lose it. */
+var _coNew = 'NA';
+function coOptions(sel){ return CO_LIST.map(function(c){ return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + esc(c[1]) + ', ' + esc(c[2]) + '</option>'; }).join(''); }
+function coSignupHtml(){
+  var now = currentLangCode();
+  return '<div class="field"><label for="rcCountry">' + tr('Country') + '</label><select id="rcCountry">' + coOptions(_coNew) + '</select></div>' +
+    '<div class="field"><label for="rcLang">' + tr('Language') + '</label><select id="rcLang">' + Object.keys(LANGS).map(function(k){ return '<option value="' + k + '"' + (k === now ? ' selected' : '') + '>' + esc(LANGS[k].native) + '</option>'; }).join('') + '</select></div>';
+}
+function coSignupWire(root){
+  var co = root.querySelector('#rcCountry'), lg = root.querySelector('#rcLang');
+  if(co) co.addEventListener('change', function(){ _coNew = co.value; });
+  if(lg) lg.addEventListener('change', function(){
+    var ids = ['rcCompanyName','rcOwnerPassword','rcOwnerPassword2'], kept = {};
+    ids.forEach(function(id){ var e = document.getElementById(id); if(e) kept[id] = e.value; });
+    try{ sessionStorage.setItem('pesa_new_lang', JSON.stringify({ ws:WS.id, v:lg.value })); }catch(e){}
+    var draw = function(){ showAuthScreen('register'); ids.forEach(function(id){ var e = document.getElementById(id); if(e && kept[id]) e.value = kept[id]; }); };
+    draw();
+    if(lg.value !== 'en') setTimeout(draw, 700);   /* the word list of some languages loads after it is first asked for */
+  });
 }
 function openCountrySheet(){
   if(!isOwner()) return;
@@ -58,4 +82,4 @@ function openCountrySheet(){
     if(was !== 'NA') setTimeout(function(){ location.reload(); }, 900); else { render(); coPaint(document.body); }
   });
 }
-window.__co = { sym:coSym, set:coSet, open:openCountrySheet, money:fmtMoney, rate:function(){ return taxRateAt().rate; } };
+window.__co = { patch:coPatch, sym:coSym, set:coSet, open:openCountrySheet, money:fmtMoney, rate:function(){ return taxRateAt().rate; } };

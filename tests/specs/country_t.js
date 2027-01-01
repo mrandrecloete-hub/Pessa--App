@@ -11,4 +11,11 @@ const ck = (n, c, d) => { console.log((c ? 'ok   ' : 'FAIL ') + n, c || d === un
   ck('no N$ left on the sell page', await p.evaluate(() => !document.getElementById('content').textContent.includes('N$')));
   await p.evaluate(() => { window.__t.State.sales.push({ id: 'x', total: 1 }); }); await tile();
   ck('locked once there are sales', await p.evaluate(() => document.getElementById('coSel').disabled && !document.getElementById('coSave') && window.__co.set('ZA') === false));
+  const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); const q = await c2.newPage(); q.on('pageerror', e => errs.push(e.message));
+  await q.goto('http://localhost:8933/index.html'); await q.waitForSelector('#rcCountry');
+  await q.fill('#rcCompanyName', 'Gaborone Shop'); await q.selectOption('#rcCountry', 'BW'); await q.selectOption('#rcLang', 'af'); await q.waitForTimeout(1500);
+  ck('language change keeps the name and country', await q.evaluate(() => document.getElementById('rcCompanyName').value === 'Gaborone Shop' && document.getElementById('rcCountry').value === 'BW' && document.getElementById('rcLang').value === 'af'));
+  await q.screenshot({ path: '/tmp/signup.png', fullPage: true });
+  await q.fill('#rcOwnerPassword', 'aaaa1111'); await q.fill('#rcOwnerPassword2', 'aaaa1111'); await q.click('#rcSubmit'); await q.waitForSelector('#cnAgree'); await q.click('#cnAgree'); await q.click('#cnAccept'); await q.waitForSelector('.hero-card');
+  ck('a new Botswana shop starts in Pula at 14 percent', await q.evaluate(() => window.__co.money(5) === 'P5.00' && window.__co.rate() === 14 && window.__t.State.settings.language === 'af'));
   ck('no page errors', errs.length === 0, errs); await b.close(); console.log(fail ? 'FAILED ' + fail : 'ALL OK'); process.exit(fail ? 1 : 0); })();

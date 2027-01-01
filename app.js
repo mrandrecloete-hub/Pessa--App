@@ -6864,6 +6864,7 @@ function renderRegisterCompanyHtml(){
       regSecHtml('building', tr('Register your business')) +
       moveRegHtml() +
       '<div class="banner"><span class="bi">'+regIc('bulb')+'</span><span>'+tr('Add your business name and a password to start. Add your registration number, VAT, address and contact details later in Settings.')+'</span></div>' +
+      coSignupHtml() +
       regF(tr('Business name'), 'building', '<input id="rcCompanyName" value="'+esc(accOn() ? accGet().business || '' : '')+'" placeholder="e.g. Nangolo General Dealer">', false, true) +
       '<div class="field-row">' +
         regF(tr('Password'), 'lock', '<input id="rcOwnerPassword" type="password" placeholder="Min. 4 chars">', false, true) +
@@ -6939,6 +6940,7 @@ function wireAccountPicker(root){
 
 function wireRegisterCompany(root){
   wireBusinessSwitcher(root);
+  coSignupWire(root);
   wireAccountPicker(root);
   var js = root.querySelector('[data-joinsync]'); if(js) js.addEventListener('click', openJoinSyncSheet);
   var jn = root.querySelector('[data-joinnearby]'); if(jn) jn.addEventListener('click', openNearbySheet);
@@ -6989,6 +6991,7 @@ function wireRegisterCompany(root){
         var displayName = tradingName || companyName;
         State.settings.shopName = displayName; State.settings.startedV = APP_VERSION; accUse();
         if(startLang && !State.settings.language) State.settings.language = startLang;
+        var coNew = coPatch(v('#rcCountry')); if(coNew && coNew.country !== 'NA') Object.assign(State.settings, coNew);
         // optional logo, letterhead and style chosen on the sign up page; a picture that cannot be read never stops the sign up
         var pick = function(id){ var el = root.querySelector(id); return el && el.files && el.files[0]; };
         State.settings.invoiceTemplate = v('#rcStyle') || State.settings.invoiceTemplate;
@@ -23812,7 +23815,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.631';
+var APP_VERSION = '2026.10.632';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24196,6 +24199,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.632', items:[
+    'Choose your country and language on the sign up page'
+  ] },
   { v:'2026.10.631', items:[
     'Pesa for all SADC countries: choose your country under Smart tools, Country, before your first sale. It sets your currency and VAT rate. Namibia stays as before'
   ] },
@@ -46715,19 +46721,43 @@ try{ new MutationObserver(function(list){
   list.forEach(function(m){ if(m.type === 'characterData') coPaint(m.target); else m.addedNodes.forEach(coPaint); });
 }).observe(document.body, { childList:true, subtree:true, characterData:true }); }catch(e){}
 function coHasRecords(){ return !!((State.sales || []).length || (State.invoices || []).length); }
-function coSet(code){
-  if(!isOwner() || coHasRecords()) return false;
-  var c = CO_LIST.filter(function(x){ return x[0] === code; })[0]; if(!c) return false;
+function coPatch(code){
+  var c = CO_LIST.filter(function(x){ return x[0] === code; })[0]; if(!c) return null;
   var patch = { country:code };
   if(c[3] !== null){
     var old = taxConfig();
     patch.vatRate = c[3];
-    patch.taxConfig = { versions:[{ v:1, effective:'2000-01-01', vatRate:c[3], reason:c[1] + ' standard VAT rate', by:'', at:new Date().toISOString() }], vatRegistered:old.vatRegistered, registeredFrom:old.registeredFrom || '' };
-    if(patch.taxConfig.vatRegistered === undefined) delete patch.taxConfig.vatRegistered;
+    patch.taxConfig = { versions:[{ v:1, effective:'2000-01-01', vatRate:c[3], reason:c[1] + ' standard VAT rate', by:'', at:new Date().toISOString() }], registeredFrom:old.registeredFrom || '' };
+    if(old.vatRegistered !== undefined) patch.taxConfig.vatRegistered = old.vatRegistered;
   }
+  return patch;
+}
+function coSet(code){
+  if(!isOwner() || coHasRecords()) return false;
+  var patch = coPatch(code); if(!patch) return false;
   btSave(patch);
-  logAudit('update', 'tax', null, 'Country set to ' + c[1]);
+  logAudit('update', 'tax', null, 'Country set to ' + coGet()[1]);
   return true;
+}
+/* The country and language boxes on the sign up page. The choice is kept for this visit, so changing the language does not lose it. */
+var _coNew = 'NA';
+function coOptions(sel){ return CO_LIST.map(function(c){ return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + esc(c[1]) + ', ' + esc(c[2]) + '</option>'; }).join(''); }
+function coSignupHtml(){
+  var now = currentLangCode();
+  return '<div class="field"><label for="rcCountry">' + tr('Country') + '</label><select id="rcCountry">' + coOptions(_coNew) + '</select></div>' +
+    '<div class="field"><label for="rcLang">' + tr('Language') + '</label><select id="rcLang">' + Object.keys(LANGS).map(function(k){ return '<option value="' + k + '"' + (k === now ? ' selected' : '') + '>' + esc(LANGS[k].native) + '</option>'; }).join('') + '</select></div>';
+}
+function coSignupWire(root){
+  var co = root.querySelector('#rcCountry'), lg = root.querySelector('#rcLang');
+  if(co) co.addEventListener('change', function(){ _coNew = co.value; });
+  if(lg) lg.addEventListener('change', function(){
+    var ids = ['rcCompanyName','rcOwnerPassword','rcOwnerPassword2'], kept = {};
+    ids.forEach(function(id){ var e = document.getElementById(id); if(e) kept[id] = e.value; });
+    try{ sessionStorage.setItem('pesa_new_lang', JSON.stringify({ ws:WS.id, v:lg.value })); }catch(e){}
+    var draw = function(){ showAuthScreen('register'); ids.forEach(function(id){ var e = document.getElementById(id); if(e && kept[id]) e.value = kept[id]; }); };
+    draw();
+    if(lg.value !== 'en') setTimeout(draw, 700);   /* the word list of some languages loads after it is first asked for */
+  });
 }
 function openCountrySheet(){
   if(!isOwner()) return;
@@ -46745,7 +46775,7 @@ function openCountrySheet(){
     if(was !== 'NA') setTimeout(function(){ location.reload(); }, 900); else { render(); coPaint(document.body); }
   });
 }
-window.__co = { sym:coSym, set:coSet, open:openCountrySheet, money:fmtMoney, rate:function(){ return taxRateAt().rate; } };
+window.__co = { patch:coPatch, sym:coSym, set:coSet, open:openCountrySheet, money:fmtMoney, rate:function(){ return taxRateAt().rate; } };
 /*COUNTRY:END*/
 /*WORDBOOK:START (generated by tools/embed_block.py from tools/word_book.js, edit that file instead)*/
 /* Oshiwambo and English word book (owner, 2026-12-27: "a native Oshiwambo book, translate from and to English, embedded into Pesa").
