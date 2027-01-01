@@ -65,7 +65,7 @@ export async function handleMail(req, deps){
     const t = await db.take(await whoOf('pass:' + ref), deps.ipHash || '', 'staff', LIMITS.staffPerShop, LIMITS.sendsPerIp, LIMITS.daySends, LIMITS.monthAll); if(t !== 'ok') return err(429, t);
     const what = pin ? 'PIN' : 'password';
     try{ await deps.mail({ app:label, name:shop + ' via ' + label, to, replyTo:cleanEmail(row.email) || deps.support, subject:'Your ' + label + ' login for ' + shop, attachments:[],
-      text:'Hi ' + hello + ',\n\nYour login for ' + shop + ':\n\nUsername: ' + user + '\n' + (pin ? 'PIN' : 'Password') + ': ' + secret + '\n\nOpen ' + label + ' at work and tap "Sign in with a username". You choose your own ' + what + ' the first time.\n\nThis login works for 7 days. Please keep it private.\n\nNot expecting this email? Tell us: ' + deps.support }); }
+      text:'Hi ' + hello + ',\n\nYour login for ' + shop + ':\n\nUsername: ' + user + '\nTemporary ' + what + ': ' + secret + '\n\n1. Open ' + label + ' on the ' + (label === 'Pesa' ? 'shop' : 'lodge') + '\'s device.\n2. Tap "Sign in with a username".\n3. Choose your own ' + what + '.\n\nPlease do this within 7 days. After that the temporary ' + what + ' stops working and you must ask for a new one. Keep it private.\n\nNot expecting this email? Tell us: ' + deps.support }); }
     catch(e){ return err(502, 'mail_failed'); }
     return out(200, { ok:true });
   }

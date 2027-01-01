@@ -7050,8 +7050,8 @@ function tempExpired(u){ return !!(u && u.mustChange && u.tempExpires && new Dat
 function tempShop(){ var co = State.company || {}; return co.tradingName || co.companyName || 'our shop'; }
 function tempLoginMessage(u, secret){   // kept short on purpose (owner, 2026-12-31). The same words as the mail service uses
   var what = u.role === 'cashier' ? 'PIN' : 'password';
-  return 'Hi ' + u.name + ',\n\nYour login for ' + tempShop() + ':\n\nUsername: ' + u.username + '\n' + (what === 'PIN' ? 'PIN' : 'Password') + ': ' + secret +
-    '\n\nOpen Pesa at work and tap "Sign in with a username". You choose your own ' + what + ' the first time.\n\nThis login works for ' + TEMP_DAYS + ' days. Please keep it private.';
+  return 'Hi ' + u.name + ',\n\nYour login for ' + tempShop() + ':\n\nUsername: ' + u.username + '\nTemporary ' + what + ': ' + secret +
+    '\n\n1. Open Pesa on the shop\'s device.\n2. Tap "Sign in with a username".\n3. Choose your own ' + what + '.\n\nPlease do this within ' + TEMP_DAYS + ' days. After that the temporary ' + what + ' stops working and you must ask for a new one. Keep it private.';
 }
 function tempCanMail(){ return !!((State.settings && State.settings.accessPass) || emailSendCfg()); }
 /** Sends the login. The access pass goes first; the connected email is only tried when the pass is not taken, never when the email may already have gone. */
@@ -23829,7 +23829,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.640';
+var APP_VERSION = '2026.10.641';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24213,6 +24213,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.641', items:[
+    'The login email to staff now explains the temporary login in three clear steps'
+  ] },
   { v:'2026.10.640', items:[
     'No logo behind the messages in Chat and Blaze'
   ] },

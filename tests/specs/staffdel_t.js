@@ -16,7 +16,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('it says sent, and does not show the PIN', !(await p.$('#tlRetry')) && !(await p.$('#tlPass')));
  answer={ status:502, body:{ error:'mail_failed' } }; await add('Selma','selma@example.com');
  ck('when it fails it says so', await p.isVisible('#tlRetry')); const m=mails[1];
- ck('and gives the login to pass on another way', (await p.textContent('#tlPass'))===m.secret && (await p.isVisible('#tlWa')) && decodeURIComponent(await p.getAttribute('#tlApp','href')).includes('PIN: '+m.secret));
+ ck('and gives the login to pass on another way', (await p.textContent('#tlPass'))===m.secret && (await p.isVisible('#tlWa')) && decodeURIComponent(await p.getAttribute('#tlApp','href')).includes('Temporary PIN: '+m.secret));
  answer={ status:200, body:{ ok:true } }; await p.click('#tlRetry'); await p.waitForFunction(()=>document.querySelector('#tlDone')&&!document.querySelector('#tlRetry')); ck('trying again sends the same login', mails.length===3 && mails[2].secret===m.secret);
  const nos=await ev(()=>window.__t.State.users.map(u=>u.employeeNo).filter(Boolean)); ck('employee numbers are not repeated', new Set(nos).size===nos.length, nos);
  // delete
