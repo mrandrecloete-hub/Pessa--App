@@ -4,7 +4,7 @@ const fs=require('fs'),path=require('path');
 const root=process.cwd(),out=path.join(root,'tests','.build');
 fs.mkdirSync(path.join(out,'fonts'),{recursive:true});
 // the picture on the sign up page: every test starts there
-fs.mkdirSync(path.join(out,'assets'),{recursive:true}); fs.copyFileSync(path.join('assets','signup-devices.webp'),path.join(out,'assets','signup-devices.webp'));
+fs.mkdirSync(path.join(out,'assets'),{recursive:true}); ['hero.webp','hero-patch.webp','hero-plant.webp'].forEach(function(n){ fs.copyFileSync(path.join('assets',n),path.join(out,'assets',n)); });
 for(const f of fs.readdirSync('fonts'))if(f.endsWith('.ttf')||f.endsWith('.woff2'))fs.copyFileSync(path.join('fonts',f),path.join(out,'fonts',f));
 let s=fs.readFileSync('index.html','utf8');
 // the app code lives in app.js; the test build puts it back inline so the test hooks can be added
