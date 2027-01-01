@@ -3234,6 +3234,53 @@ html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !import
   }
   @media (min-width:1290px){ .regpage .reg-scene{ -webkit-mask-image:linear-gradient(to right,#000 86%,transparent 100%); mask-image:linear-gradient(to right,#000 86%,transparent 100%); } }
 </style>
+<style id="calmSell">
+/* Calm working pages (owner, 2027-01-01: "Fix and tidy Sell"). On Sell the products come first: a slim title, one thin line each for the agents and Blaze, flat cards, one bright colour for what is picked. The full show stays on Home, sign up and the sales card. Rules marked ALL are faults fixed on every page. */
+/* ALL: a tick shows only when the thing is picked */
+html body .tick:not(.on) svg{opacity:0 !important;}
+/* ALL: a search box is one box */
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) .searchbar input{border:0 !important;background:none !important;box-shadow:none !important;border-radius:0 !important;padding-left:0;}
+/* ALL: the plus button stands clear of Blaze on a phone */
+@media (max-width:1023px){html body .app.app:has(#fabBtn) > .fab{bottom:calc(max(var(--ft-h,56px), 60px) + 12px + env(safe-area-inset-bottom,0px)) !important;}}
+/* ALL: two amounts in one tile go under each other when they do not fit, and are never cut off */
+html body .app .tk-v.sm{white-space:normal;overflow-wrap:normal;}html body .app .tk-v.sm .tk-amt{white-space:nowrap;display:inline-block;margin-left:0;}
+@media (max-width:379px){html body .app .tk-stat:has(.tk-v.sm) .tk-ic{display:none;}}
+/* ALL: graphs keep a readable size on a wide screen, and room above them */
+html body .pchart>svg{max-width:520px;margin:0 auto;}html body #content .btn-row + .pchart-all,html body #content .pchart-all{margin-top:14px;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"]{min-height:0;padding:0 2px;margin:0 0 6px;background:none !important;border:0;box-shadow:none;border-radius:0;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"]::after,html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] .pp-tag{display:none;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] h2,html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] h2 span{font-size:22px;margin:0;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] ~ #awLine{min-height:36px;padding:4px 12px;margin:0 0 8px;border-radius:12px;background:none;border-color:rgba(143,240,192,.28);}
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ #awLine u{display:flex;gap:8px;align-items:baseline;}html:not(.pesa-classic) #ppHead[data-k="sell"] ~ #awLine b{flex:none;}html:not(.pesa-classic) #ppHead[data-k="sell"] ~ #awLine span{flex:1;min-width:0;}
+/* Blaze on one line: what he says, with the rest one tap away */
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ #brainCard{display:flex !important;align-items:center;gap:8px;min-height:40px;padding:6px 12px !important;margin:0 0 8px !important;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ #brainCard{background:rgba(242,194,90,.10) !important;border:1px solid rgba(242,194,90,.4) !important;border-radius:12px !important;box-shadow:none !important;}
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ #brainCard>div{margin:0 !important;white-space:nowrap;}html:not(.pesa-classic) #ppHead[data-k="sell"] ~ #brainCard>div:first-child{flex:none;color:#FFD067;font-size:13px;}
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ #brainCard>div:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}html:not(.pesa-classic) #ppHead[data-k="sell"] ~ #brainCard>div:nth-child(3){display:none;}
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ #brainCard::after{content:"\203A";flex:none;font-size:20px;line-height:1;color:#FFD067;}
+/* search and scan are one row of the same height */
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ .sell-find{display:flex;gap:8px;align-items:stretch;}html:not(.pesa-classic) #ppHead[data-k="sell"] ~ .sell-find .searchbar{margin:0 !important;min-height:48px;padding-top:0;padding-bottom:0;box-sizing:border-box;}
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ .sell-find .searchbar input{font-size:16px;height:46px;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .sell-find #sellScanBtn{width:52px;height:48px;min-height:48px;border-radius:12px !important;margin:0;color:#2A1B00 !important;background:linear-gradient(180deg,#FFEDB5,#F2C25A 60%,#DDA638) !important;border:0 !important;}
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ .sell-find #sellScanBtn svg{width:24px;height:24px;color:#2A1B00;}
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ .tickbar{margin:8px 0;min-height:40px;flex-wrap:nowrap;}html:not(.pesa-classic) #ppHead[data-k="sell"] ~ .tickbar .tc{font-size:14px;color:#DCF7EA;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .tickbar .btn{min-height:40px;padding:0 10px;font-size:13px;background:none !important;border:0 !important;box-shadow:none !important;color:#8FF0C0 !important;}
+/* product cards: flat, picture left, tick right, the price is the strongest thing */
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ .grid{gap:8px;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .grid .pcard{min-height:92px;padding:10px 12px 10px 96px;gap:2px;justify-content:center;border-radius:16px !important;background:#0B4534 !important;border:1.5px solid rgba(143,240,192,.2) !important;box-shadow:none !important;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .grid .pcard:has(.tick.on){background:#0E6249 !important;border-color:#4BE3A2 !important;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .grid .pcard::before,html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .grid .pcard::after{display:none;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] ~ .grid .pcard .pc-pic{left:12px;top:50%;bottom:auto;transform:translateY(-50%);width:72px;height:72px;max-width:72px;max-height:72px;object-fit:contain;filter:none;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] ~ .grid .pcard .tick{left:auto;right:10px;top:10px;width:28px;height:28px;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .grid .pcard .pname{padding:0 34px 0 0;font-size:16px;font-weight:700;overflow-wrap:break-word;}
+html:not(.pesa-classic) #ppHead[data-k="sell"] ~ .grid .pcard .pcat{font-size:12px !important;color:#B9DCCB !important;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .grid .pcard .pprice{margin:2px 0 0;padding-right:74px;font-size:20px;color:#FFD983 !important;}
+html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] ~ .grid .pcard .stockbadge{position:absolute;top:auto;right:10px;bottom:10px;margin:0;font-size:12px;}
+/* cards next to each other are narrow: how many are left goes under the price, so a big price never runs into it */
+@media (min-width:480px),(max-width:359px){html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] ~ .grid .pcard .stockbadge{position:static;order:5;align-self:flex-start;margin-top:4px;}html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .grid .pcard .pprice{padding-right:0;}}
+/* a touch screen till: everything that is pressed is at least 48 high */
+html.pesa-pride.touch:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] ~ #awLine,html.pesa-pride.touch:not(.pesa-classic) body:not(#v1):not(#v2) #ppHead[data-k="sell"] ~ #brainCard,html.pesa-pride.touch:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-k="sell"] ~ .tickbar .btn{min-height:48px;}
+</style>
 <div id="pesaBootMsg" role="status" aria-live="polite" aria-label="Please wait"><div class="bm-img"></div><div class="bm-title" aria-hidden="true">Pesa</div><div class="bm-sub">Preparing your shop</div><div class="bm-pow">Pesa powered by <b>Blaze Intelligence</b> AI model 1.0</div></div>
 <div class="app" id="app">
   <!-- One shared watermark element for the whole app shell (behind the
@@ -3311,7 +3358,7 @@ html.pesa-pride body:not(#v1):not(#v2) #content .me-msg .s{color:#CFEFE0 !import
    the program already saved here starts instead (nobody waits for a download to begin work) and the new version comes in by itself in the background.
    Only a device with nothing saved downloads first, with the progress on the screen, and tries again by itself when the connection drops. */
 (function(){
-  var w = window, d = document, TAG = '<script src="app.js?v=2026.10.637">', U = TAG.slice(13, -2), SIZE = 5730800;
+  var w = window, d = document, TAG = '<script src="app.js?v=2026.10.638">', U = TAG.slice(13, -2), SIZE = 5730800;
   var lang = String(navigator.language || 'en').slice(0, 2).toLowerCase(), busy = false;
   var M = { en:['Downloading the app, only once', 'The internet connection is weak. Trying again', 'Try now'],
             af:['Die toep word afgelaai, net een keer', 'Die internetverbinding is swak. Probeer weer', 'Probeer nou'],

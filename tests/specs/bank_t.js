@@ -32,10 +32,10 @@ let bad = 0; const ok = (c, n, x) => { console.log((c ? '  ok   ' : '  FAIL ') +
   const id = row().id; await a.goto(new URL('/', BASE).origin.replace(/:\d+$/, ':8933') + '/tools/licence_admin.html#bank-' + id).catch(() => {});
   const hasAdmin = await a.$('#lEmail');
   if(hasAdmin){
-    await a.fill('#lEmail', 'boss@mula.na'); await a.fill('#lPass', 'x'); await a.click('#lGo'); await a.waitForSelector('[data-bank=' + id + ']');
-    ok(/Kudu Shop/.test(await a.innerText('[data-bank=' + id + ']')) && !(await a.content()).includes(N), 'the request is on the licence admin page, without the account number');
+    await a.fill('#lEmail', 'boss@mula.na'); await a.fill('#lPass', 'x'); await a.click('#lGo'); await a.waitForSelector('[data-bank="' + id + '"]');
+    ok(/Kudu Shop/.test(await a.innerText('[data-bank="' + id + '"]')) && !(await a.content()).includes(N), 'the request is on the licence admin page, without the account number');
     if(OUT) await (await a.$('#bank')).screenshot({ path:OUT + 'bank_admin1.png' });
-    await a.click('[data-bank=' + id + '] [data-release]'); await a.waitForSelector('[data-bank=' + id + '] [data-lock]'); ok(row().status === 'released', 'one tap releases it');
+    await a.click('[data-bank="' + id + '"] [data-release]'); await a.waitForSelector('[data-bank="' + id + '"] [data-lock]'); ok(row().status === 'released', 'one tap releases it');
     ok(!decodeURIComponent(await a.getAttribute('[data-tell]', 'href')).includes(N), 'the WhatsApp message to the customer holds no account number'); if(OUT) await (await a.$('#bank')).screenshot({ path:OUT + 'bank_admin2.png' });
   } else await h.call('release', { id }, 'good');
 
@@ -43,7 +43,7 @@ let bad = 0; const ok = (c, n, x) => { console.log((c ? '  ok   ' : '  FAIL ') +
   ok(/Test Company CC/.test(t) && /123456/.test(t) && /Unlocked for you until/.test(t) && /Beware of fake/.test(t) && !!(await p.$('#payWa')), 'then the account shows on this device, with the fraud warning and the proof of payment button', t);
   if(OUT){ await p.setViewportSize({ width:390, height:1700 }); await p.waitForTimeout(300); await p.screenshot({ path:OUT + 'bank_open_' + APP + '.png' }); await p.setViewportSize({ width:390, height:844 }); }
   ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes(N), 'the account is never saved on the device');
-  await p.evaluate(() => window.__t.closeModal()); if(hasAdmin) { await a.click('[data-lock]'); await a.waitForFunction(i => /locked/.test(document.querySelector('[data-bank=' + i + '] .pill').textContent), id); } else await h.call('lock', { id }, 'good');
+  await p.evaluate(() => window.__t.closeModal()); if(hasAdmin) { await a.click('[data-lock]'); await a.waitForFunction(i => /locked/.test(document.querySelector('[data-bank="' + i + '"] .pill').textContent), id); } else await h.call('lock', { id }, 'good');
   await open(); await p.waitForSelector('#blAsk'); ok(!(await txt()).includes(N) && /can ask again/.test(await txt()), 'after Lock again it is closed at once');
 
   // the page on the website

@@ -7485,7 +7485,7 @@ function renderTeamTracking(){
     tkStat('clock', tr('Tills open now'), team.open, false, 'shop') +
     tkStat('cash', tr('Cash in open tills'), fmtMoney(team.drawer), true, 'wallet') +
     tkStat('pulse', tr('Active now'), team.active + ' / ' + staff.length, false, 'user') +
-    tkStat('card', tr('Cash') + ' / ' + tr('Card'), fmtMoney(team.cash) + '<span class="tk-sub">/ ' + fmtMoney(team.card) + '</span>', true, 'card', true) + '</div>';
+    tkStat('card', tr('Cash') + ' / ' + tr('Card'), '<span class="tk-amt">' + fmtMoney(team.cash) + '</span> <span class="tk-sub tk-amt">/ ' + fmtMoney(team.card) + '</span>', true, 'card', true) + '</div>';
   h += '<div class="tk-acts"><button class="tk-act main" data-trkmsg="all" type="button">'+tkIcon('send', 22)+'<span class="t">'+tr('Send a message')+'</span>'+tkIcon('arrow', 16)+'</button><button class="tk-act alt" data-trklog="1" type="button">'+tkIcon('chat', 22)+'<span class="t">'+tr('Messages')+(unreadMessages().length?' ('+unreadMessages().length+')':'')+'</span>'+tkIcon('arrow', 16)+'</button></div>';
   if(!staff.length) return h + '<div class="tk-empty"><span style="color:var(--tk-g);">'+tkIcon('people', 46)+'</span><div class="t">'+tr('No employees yet')+'</div><div class="s">'+tr('Add employees under Settings → Team.')+'</div></div></div>';
   var best = stats[0] && stats[0].s.total > 0 ? stats[0].u.id : null;
@@ -9717,9 +9717,9 @@ function renderSell(){
       '<div style="margin-top:14px;"><button class="btn btn-primary" id="goStock">'+tr('Go to Stock')+'</button></div></div>';
   }
 
-  var html = namePriceBannerHtml() + brainCardHtml() + '<div style="display:flex;gap:8px;align-items:center;">' +
+  var html = namePriceBannerHtml() + brainCardHtml() + '<div class="sell-find" style="display:flex;gap:8px;align-items:center;">' +
     '<div class="searchbar" style="flex:1 1 0;min-width:0;">' + ICONS.search + '<input style="min-width:0;width:100%;" id="sellSearchInput" placeholder="Search products…" value="'+esc(State.sellSearch)+'"></div>' +
-    '<button class="icon-btn" id="sellScanBtn" type="button" title="Scan barcode" style="flex:0 0 auto;">'+ICONS.search+'</button>' +
+    '<button class="icon-btn" id="sellScanBtn" type="button" title="'+tr('Scan barcode')+'" aria-label="'+tr('Scan barcode')+'" style="flex:0 0 auto;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7.5 8v8M10.5 8v8M13.5 8v8M16.5 8v8"/></svg></button>' +
   '</div>';
 
   if(list.length === 0){
@@ -23820,7 +23820,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.637';
+var APP_VERSION = '2026.10.638';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24204,6 +24204,12 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.638', items:[
+    'Sell page is calmer: products start higher on the screen, flat cards, bigger prices, and the barcode button has its own picture',
+    'A tick shows only on products you picked, product names are no longer broken in the middle of a word, and the search box is one clean box',
+    'The plus button on Stock stands clear of Blaze, cash and card amounts on Team are shown in full, and graphs have a normal size on a computer',
+    'The country setting is translated to Afrikaans and German'
+  ] },
   { v:'2026.10.637', items:[
     'Pesa logo back on the sign up page; the picture now blends in without a frame'
   ] },
