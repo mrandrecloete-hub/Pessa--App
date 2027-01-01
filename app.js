@@ -9705,6 +9705,7 @@ function categoriesFor(products){
   return Object.keys(set).sort();
 }
 
+function scanBtnHtml(id){ return '<button class="icon-btn" id="'+id+'" type="button" title="'+tr('Scan barcode')+'" aria-label="'+tr('Scan barcode')+'" style="flex:0 0 auto;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7.5 8v8M10.5 8v8M13.5 8v8M16.5 8v8"/></svg></button>'; }
 function renderSell(){
   var q = State.sellSearch.trim().toLowerCase();
   var list = searchProducts(State.products, State.sellSearch);
@@ -9719,7 +9720,7 @@ function renderSell(){
 
   var html = namePriceBannerHtml() + brainCardHtml() + '<div class="sell-find" style="display:flex;gap:8px;align-items:center;">' +
     '<div class="searchbar" style="flex:1 1 0;min-width:0;">' + ICONS.search + '<input style="min-width:0;width:100%;" id="sellSearchInput" placeholder="Search products…" value="'+esc(State.sellSearch)+'"></div>' +
-    '<button class="icon-btn" id="sellScanBtn" type="button" title="'+tr('Scan barcode')+'" aria-label="'+tr('Scan barcode')+'" style="flex:0 0 auto;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7.5 8v8M10.5 8v8M13.5 8v8M16.5 8v8"/></svg></button>' +
+    scanBtnHtml('sellScanBtn') +
   '</div>';
 
   if(list.length === 0){
@@ -11192,20 +11193,28 @@ function renderStock(){
       '<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><button class="btn btn-primary" id="emptyAddOneBtn">'+tr('Add product')+'</button><button class="btn btn-ghost" id="bulkAddBtnEmpty">'+tr('Add in bulk')+'</button></div></div>';
     return html;
   }
-  html += mockStripHtml();
-  html += renderSelectToolbar('stock');
-  html += '<div style="display:flex;gap:8px;margin-bottom:12px;">' +
-    '<button class="btn btn-ghost" id="bulkAddBtn" style="flex:1;">'+ICONS.stack+' '+tr('Add stock in bulk')+'</button>' +
-    '<button class="btn btn-ghost" id="stockScanBtn" style="flex:1;">'+ICONS.search+' Scan barcode</button>' +
-  '</div>' +
-  (isManagerOrOwner() ? '<div style="display:flex;gap:8px;margin-bottom:12px;"><button class="btn btn-ghost" id="stockVarBtn" type="button" style="flex:1;">Stock take &amp; variances</button>'+(pesaClassic() ? '' : '<button class="btn btn-ghost" id="stockPicBtn" type="button" style="flex:1;">'+tr('Product pictures')+'</button>')+'</div>' : '');
   var selS = selState('stock');
   var sq = (State.stockSearch||'').trim().toLowerCase();
   var stockList = !sq ? State.products : searchProducts(State.products, State.stockSearch);
   var stockLimit = State.stockLimit || LIST_PAGE;
   var stTot = stockTotals();
-  html += '<div class="searchbar" style="margin-bottom:10px;">'+ICONS.search+'<input id="stockSearchInput" placeholder="'+esc(tr('Search products…'))+'" value="'+esc(State.stockSearch||'')+'"></div>';
-  html += '<div class="banner" style="display:block;"><strong>'+stTot.items.toLocaleString()+'</strong> products · <strong>'+stTot.qty.toLocaleString()+'</strong> units · stock at cost <strong>'+fmtMoney(stTot.cost)+'</strong> · at selling price <strong>'+fmtMoney(stTot.retail)+'</strong></div>';
+  var totHtml = '<strong>'+stTot.items.toLocaleString()+'</strong> products · <strong>'+stTot.qty.toLocaleString()+'</strong> units · stock at cost <strong>'+fmtMoney(stTot.cost)+'</strong> · at selling price <strong>'+fmtMoney(stTot.retail)+'</strong>';
+  if(pesaClassic()){
+    html += mockStripHtml();
+    html += renderSelectToolbar('stock');
+    html += '<div style="display:flex;gap:8px;margin-bottom:12px;">' +
+      '<button class="btn btn-ghost" id="bulkAddBtn" style="flex:1;">'+ICONS.stack+' '+tr('Add stock in bulk')+'</button>' +
+      '<button class="btn btn-ghost" id="stockScanBtn" style="flex:1;">'+ICONS.search+' Scan barcode</button>' +
+    '</div>' +
+    (isManagerOrOwner() ? '<div style="display:flex;gap:8px;margin-bottom:12px;"><button class="btn btn-ghost" id="stockVarBtn" type="button" style="flex:1;">Stock take &amp; variances</button>'+(pesaClassic() ? '' : '<button class="btn btn-ghost" id="stockPicBtn" type="button" style="flex:1;">'+tr('Product pictures')+'</button>')+'</div>' : '');
+    html += '<div class="searchbar" style="margin-bottom:10px;">'+ICONS.search+'<input id="stockSearchInput" placeholder="'+esc(tr('Search products…'))+'" value="'+esc(State.stockSearch||'')+'"></div>';
+    html += '<div class="banner" style="display:block;">' + totHtml + '</div>';
+  } else {   // calm page: find first, then one row of quiet tools, then notices, then the products
+    html = '<div class="sell-find"><div class="searchbar">'+ICONS.search+'<input id="stockSearchInput" placeholder="'+esc(tr('Search products…'))+'" value="'+esc(State.stockSearch||'')+'"></div>' + scanBtnHtml('stockScanBtn') + '</div>' +
+      '<div class="stk-bar"><div class="stk-tools"><button class="btn btn-ghost" id="bulkAddBtn" type="button">'+tr('Add stock in bulk')+'</button>' +
+      (isManagerOrOwner() ? '<button class="btn btn-ghost" id="stockVarBtn" type="button">Stock take &amp; variances</button><button class="btn btn-ghost" id="stockPicBtn" type="button">'+tr('Product pictures')+'</button>' : '') + '</div><div class="stk-tot'+(selS.active?' busy':'')+'">' + totHtml + '</div>' + renderSelectToolbar('stock') + '</div>' +
+      html + mockStripHtml();
+  }
   if(sq && stockList.length === 0) html += '<div class="empty"><div class="t">'+tr('No matches')+'</div></div>';
   var stockGroups = deptGroupsFor(stockList), stShown = 0;
   function stockRow(p){
@@ -23820,7 +23829,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.638';
+var APP_VERSION = '2026.10.639';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24204,6 +24213,10 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.639', items:[
+    'Stock page is calmer: search and scan first, one row of tools, and the same flat product cards as on Sell, so products start much higher on the screen',
+    'Reports page is calmer: one title, one bright button, and on a computer the graphs stand two next to each other'
+  ] },
   { v:'2026.10.638', items:[
     'Sell page is calmer: products start higher on the screen, flat cards, bigger prices, and the barcode button has its own picture',
     'A tick shows only on products you picked, product names are no longer broken in the middle of a word, and the search box is one clean box',
