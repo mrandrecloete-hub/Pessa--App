@@ -48,7 +48,7 @@ function ppWaveAll(){
   var els = document.querySelectorAll('.app, .pp-hd');
   for(var i = 0; i < els.length; i++){
     var el = els[i]; if(el.__ppWave || !el.animate) continue;
-    var tile = el.classList.contains('pp-hd') ? 300 : 420;
+    var tile = el.classList.contains('pp-hd') ? 300 : 1680;
     try{ el.__ppWave = el.animate([{ '--ppw':'0px' }, { '--ppw':tile + 'px' }], { duration:tile * 55, iterations:Infinity, easing:'linear' }); }catch(e){ el.__ppWave = true; }
   }
 }

@@ -23810,7 +23810,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.629';
+var APP_VERSION = '2026.10.630';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24194,6 +24194,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.630', items:[
+    'Mountains now stand in the valleys of the gold waves: Spitzkoppe and Brandberg from Namibia, Table Mountain and Kilimanjaro'
+  ] },
   { v:'2026.10.629', items:[
     'Spam protection: our email address is no longer written where robots can copy it. You still see it and can tap it'
   ] },
@@ -37678,7 +37681,7 @@ function ppWaveAll(){
   var els = document.querySelectorAll('.app, .pp-hd');
   for(var i = 0; i < els.length; i++){
     var el = els[i]; if(el.__ppWave || !el.animate) continue;
-    var tile = el.classList.contains('pp-hd') ? 300 : 420;
+    var tile = el.classList.contains('pp-hd') ? 300 : 1680;
     try{ el.__ppWave = el.animate([{ '--ppw':'0px' }, { '--ppw':tile + 'px' }], { duration:tile * 55, iterations:Infinity, easing:'linear' }); }catch(e){ el.__ppWave = true; }
   }
 }
