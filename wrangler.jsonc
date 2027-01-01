@@ -11,5 +11,5 @@
     { "pattern": "www.pesanamibia.com", "custom_domain": true },
     { "pattern": "app.pesanamibia.com", "custom_domain": true }
   ],
-  "assets": { "directory": "./", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/"] }
+  "assets": { "directory": "./", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none", "run_worker_first": ["/", "/media/*", "/mula/media/*"] }
 }
