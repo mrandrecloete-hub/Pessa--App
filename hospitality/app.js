@@ -21233,7 +21233,7 @@ var ABOUT_FEATURES = [
   'Terms, privacy and support pages that say plainly what Pesa Hospitality does and does not do'
 ];
 
-var DEV_EMAIL = 'mulapride@pesanamibia.com';   // contact details are removed for now; buttons and lines that use them hide themselves while these are empty
+var DEV_EMAIL = ['mulapride', 'pesanamibia.com'].join('@');   // contact details are removed for now; buttons and lines that use them hide themselves while these are empty
 var DEV_WHATSAPP = '+264 83 676 8512';
 
 // "Working with and without internet" section shown on the About page.

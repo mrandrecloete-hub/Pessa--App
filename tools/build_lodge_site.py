@@ -28,7 +28,7 @@ FAQ=[('What kind of business is it for?','Lodges, guest houses, hotels, bed and 
 ('Which languages does it speak?','English, Afrikaans and German. You choose in Settings.','language languages afrikaans german deutsch english oshiwambo'),
 ('What if I stop paying?','Your licence works until the end of the period you paid for, plus 7 days. Then RoyalStay locks, but your records stay where they are and you can still download a backup.','stop paying cancel late lock locked grace refund'),
 ('Who can see my records?','Your records are kept on your own devices. If you switch on online options, such as log in from other devices, some information goes through or is kept on our server. We do not sell it.','privacy private safe secure security data records see spy steal hacked'),
-('Can I speak to a person?','Yes. Message us on WhatsApp at 083 676 8512 or email mulapride@pesanamibia.com.','speak person call phone contact whatsapp email number support help human talk')]
+('Can I speak to a person?','Yes. Message us on WhatsApp at 083 676 8512 or email [EMAIL].','speak person call phone contact whatsapp email number support help human talk')]
 ST=[('Reception','Bookings, day sheet, check in and out, guests and online requests.'),('Restaurant','Tables, table reservations, menu, kitchen board and plate costs.'),('Bar','Tabs, drink stock and the profit on drinks.'),('Housekeeping','Rooms to clean, inspections, repairs and lost items.'),('Activities','Game drives and tours, booked and added to the room bill.'),('Spa','Appointments and treatments, charged to the room or paid.'),('Shops','A farmstall and curio till, in the same stock list. Included in Premium.'),('Management','Reports, staff, licence dates, the levy and an activity log.')]
 LD={"@context":"https://schema.org","@type":"SoftwareApplication","name":"RoyalStay","alternateName":"RoyalStay Hospitality","applicationCategory":"BusinessApplication","operatingSystem":"Any, runs in a web browser","url":URL,"image":URL+"img/og.jpg?v=5","description":DESC,"publisher":{"@type":"Organization","name":"Mula Pride Technologies CC","url":"https://pesanamibia.com/mula/"}}
 def head(title,desc,extra=''):
@@ -50,7 +50,7 @@ def head(title,desc,extra=''):
 BR='<a class="brand" href="{h}" aria-label="RoyalStay home"><img src="img/logo.png" width="36" height="36" alt=""><span>RoyalStay<small>Run your whole property from one app</small></span></a>'
 FOOT=f'''<footer><div class="wrap"><div class="foot">
 <div>{BR.format(h='./')}<p>Proudly Namibian product. Est. 2026, Windhoek, Namibia.</p><p>By Mula Pride Technologies CC, registration number CC/2026/14761.</p></div>
-<div><h4>Talk to us</h4><a href="{WA}" target="_blank" rel="noopener">WhatsApp 083 676 8512</a><a href="mailto:mulapride@pesanamibia.com">mulapride@pesanamibia.com</a></div>
+<div><h4>Talk to us</h4><a href="{WA}" target="_blank" rel="noopener">WhatsApp 083 676 8512</a><a href="mailto:[EMAIL]">[EMAIL]</a></div>
 <div><h4>RoyalStay</h4><a href="{APP}">Open the app</a><a href="./#install">Install</a><a href="./#prices">Prices</a><a href="https://pesanamibia.com/mula/">Mula Pride Technologies</a><a href="https://pesanamibia.com/">Pesa, for shops</a></div>
 <div><h4>Read</h4><a href="terms.html">Terms of service</a><a href="privacy.html">Privacy</a><a href="refunds.html">Refunds and cancellation</a></div></div>
 <div class="fine"><span>&copy; 2026 RoyalStay Hospitality. All rights reserved.</span><span>Pictures of the app show an invented lodge and invented guests. Tax, levy and records wording is to be confirmed with the relevant legal bodies, authorities and entities of Namibia.</span></div></div></footer>
@@ -124,17 +124,18 @@ P=head('RoyalStay | Lodge and guest house software, made in Namibia',DESC,og)+f'
 </body>
 </html>
 '''
-open(D+'index.html','w').write(P)
+import sys; sys.path.insert(0,R+'tools'); from hide_mail import hide, EMAIL
+open(D+'index.html','w').write(hide(P.replace('[EMAIL]',EMAIL)))
 # the legal pages say exactly what the app says: one source, royalstay/docs/legal.json
 J=json.load(open(R+'royalstay/docs/legal.json'))
 e=lambda t:html.escape(t,quote=False)
 def legal(f,k,d):
     b=''.join(f'<h2>{e(s["h"])}</h2><ul>'+''.join(f'<li>{e(x)}.</li>' if not x.rstrip().endswith('.') else f'<li>{e(x)}</li>' for x in s['items'])+'</ul>' for s in d['sections'])
-    open(D+f,'w').write(head(d['title']+' | RoyalStay',e(d['intro'][:150]))+f'''<header class="nav"><div class="wrap">{BR.format(h='./')}<a class="btn btn-gold" href="./">Back to the website</a></div></header>
+    open(D+f,'w').write(hide((head(d['title']+' | RoyalStay',e(d['intro'][:150]))+f'''<header class="nav"><div class="wrap">{BR.format(h='./')}<a class="btn btn-gold" href="./">Back to the website</a></div></header>
 <main class="doc"><div class="wrap"><h1>{e(d['title'])}</h1><p>Version {J['version']}{', '+J['updated'] if k!='privacy' else ''}. This is the same agreement as in the app.</p><p>{e(d['intro'])}</p>{b}<nav aria-label="More"><a href="terms.html">Terms of service</a><a href="privacy.html">Privacy</a><a href="refunds.html">Refunds and cancellation</a></nav></div></main>
 {FOOT}</body>
 </html>
-''')
+''').replace('[EMAIL]',EMAIL)))
 V=json.load(open(R+'docs/lodge_privacy.json'))['v'];V['title']='Confidentiality and privacy';VJ=J['version'];J['version']='1.5'
 legal('privacy.html','privacy',V);J['version']=VJ
 legal('terms.html','terms',J['docs']['terms']);legal('refunds.html','refunds',J['docs']['refunds'])

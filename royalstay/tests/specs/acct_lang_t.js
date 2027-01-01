@@ -5,7 +5,7 @@ const ENG=/\b(the|and|of|is|are|your|with|from|for|to|this|by|profit|loss|balanc
 // words that are the same in the language, or names typed by the shop
 const same={ af:/\b(is|of|by|OF|Dinner Shop|Fresh Foods|Gauze pack)\b/g, de:/\b(Dinner Shop|Fresh Foods|Gauze pack)\b/g };
 (async()=>{
-  const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}); await ctx.route('**/jspdf.umd.min.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(__dirname+'/../../jspdf.umd.min.js')})); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+  const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}); await ctx.route('**/jspdf.umd.min.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(__dirname+'/../../jspdf.umd.min.js')})); const p=await ctx.newPage(); await p.clock.install({ time: new Date('2026-12-30T10:00:00') });   /* a fixed day: this month is compared with the same days of last month, so the first days of a month or year gave other answers */ const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await p.goto('http://localhost:8933/index.html'); await p.waitForSelector('#rcCompanyName');
   await p.fill('#rcCompanyName','Dinner Shop');
   await p.fill('#rcOwnerPassword','aaaa1111'); await p.fill('#rcOwnerPassword2','aaaa1111'); await p.click('#rcSubmit');

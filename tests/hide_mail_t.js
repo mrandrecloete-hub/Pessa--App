@@ -1,0 +1,10 @@
+// The websites never carry the email address in plain text (spam robots), and a person still sees it and can tap it.
+// Run: node tests/serve.js . 8931 & node tests/hide_mail_t.js
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), R = path.join(__dirname, '..'), E = ['mulapride', 'pesanamibia.com'].join('@'); let fail = 0;
+const ck = (n, c, x) => { if (!c) { fail++; console.log('  FAIL ' + n, x === undefined ? '' : JSON.stringify(x).slice(0, 300)); } };
+(async () => { const b = await chromium.launch(), ctx = await b.newContext({ viewport:{ width:412, height:900 }, serviceWorkers:'block' }), pages = ['site', 'mula', 'lodge'].flatMap(d => fs.readdirSync(path.join(R, d)).filter(f => /\.html$/.test(f) && !/^(google|_)/.test(f)).map(f => d + '/' + f)); let shown = 0;
+  await Promise.all(pages.map(async f => { const raw = fs.readFileSync(path.join(R, f), 'utf8'); ck(f + ': no address in the file', !/[a-z0-9._%+-]+@(pesanamibia|gmail|outlook)\.com/i.test(raw) && !/mailto:[a-z]/i.test(raw.replace(/href='mailto:'/g, '')));
+    const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:8931/' + f, { waitUntil:'load' }); const r = await p.evaluate(() => [...document.querySelectorAll('[data-em]')].map(x => [x.tagName, x.textContent, x.href || '', x.scrollWidth > innerWidth])); shown += r.length;
+    ck(f + ': a person sees it and can tap it', r.every(x => x[1] === E && (x[0] !== 'A' || x[2] === 'mailto:' + E) && !x[3]), r); ck(f + ': no errors', !errs.length, errs); await p.close(); }));
+  const p = await ctx.newPage(); await p.goto('http://localhost:8931/site/index.html'); await p.fill('#askq', 'can I speak to a person'); await p.press('#askq', 'Enter'); await p.waitForTimeout(1200); ck('the question box gives the address', (await p.textContent('#log')).includes(E), await p.textContent('#log'));
+  ck('pages were checked', pages.length >= 18 && shown >= 20, [pages.length, shown]); await b.close(); console.log(fail ? 'FAILED ' + fail : 'ALL OK, ' + pages.length + ' pages, ' + shown + ' places'); process.exit(fail ? 1 : 0); })();

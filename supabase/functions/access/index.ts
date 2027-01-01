@@ -35,7 +35,7 @@ Deno.serve(async (request) => {
     let body = {}; try{ body = JSON.parse(text || '{}'); }catch(e){}
     const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim();
     out = await handleAccess({ method:request.method, action:new URL(request.url).searchParams.get('a') || '', body, token:(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') },
-      { db, sign, mail, sha256, ipHash:ip ? await sha256('pesa-access-ip:' + SRK + ip) : '', now:() => Date.now(), token:() => hex(crypto.getRandomValues(new Uint8Array(32))), verifyAdmin, adminEmail:env('ADMIN_EMAIL'), notify:env('ACCESS_NOTIFY') || 'mulapride@pesanamibia.com', admin:'https://app.pesanamibia.com/tools/approve.html' });
+      { db, sign, mail, sha256, ipHash:ip ? await sha256('pesa-access-ip:' + SRK + ip) : '', now:() => Date.now(), token:() => hex(crypto.getRandomValues(new Uint8Array(32))), verifyAdmin, adminEmail:env('ADMIN_EMAIL'), notify:env('ACCESS_NOTIFY') || ['mulapride', 'pesanamibia.com'].join('@'), admin:'https://app.pesanamibia.com/tools/approve.html' });
   }catch(e){ out = { status:500, body:{ error:'server_error' } }; console.error('server error', String(e && e.message || e).slice(0, 80)); }
   return new Response(JSON.stringify(out.body), { status:out.status, headers:Object.assign({ 'content-type':'application/json', 'cache-control':'no-store' }, CORS) });
 });

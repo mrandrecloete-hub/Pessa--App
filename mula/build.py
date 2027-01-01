@@ -8,7 +8,7 @@ import demos
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CONFIG = dict(
     company='Mula Pride Technologies CC',
-    email='mulapride@pesanamibia.com',                       # also set in js/main.js
+    email='mulapride' + '@' + 'pesanamibia.com',                       # also set in js/main.js
     address='Unit 30, La Rene Complex, Kleine Kuppe, Windhoek, Namibia',
     base='https://pesanamibia.com/mula/',
     retail='https://app.pesanamibia.com/', hosp='https://app.pesanamibia.com/royalstay/', pesa_site='https://pesanamibia.com/site/',
@@ -16,6 +16,7 @@ CONFIG = dict(
     regno='CC/2026/14761',                             # as shown on the BIPA business name search
     status='Registered with BIPA as a Close Corporation. Registration number CC/2026/14761, registered on 7 December 2026.',
 )
+import sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools')); from hide_mail import hide   # no email address in plain text for spam robots
 C = CONFIG
 I = {
  'code': '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
@@ -318,7 +319,7 @@ pages = {
  'terms.html': ('Terms of use | Mula Pride Technologies CC', 'The terms for using the Mula Pride Technologies CC website.', terms_page),
 }
 for f, (t, d, b) in pages.items():
-    open(os.path.join(ROOT, f), 'w', encoding='utf-8').write(_v(page(f, t, d, b)))
+    open(os.path.join(ROOT, f), 'w', encoding='utf-8').write(hide(_v(page(f, t, d, b))))
 open(os.path.join(ROOT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s%s</loc></url>\n' % (C['base'], '' if f == 'index.html' else f) for f in pages if f != 'bank.html') + '</urlset>\n')
 open(os.path.join(ROOT, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n' % C['base'])
 print('wrote', len(pages), 'pages')

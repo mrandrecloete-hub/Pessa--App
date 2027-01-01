@@ -27,7 +27,7 @@ Deno.serve(async (request) => {
     let body = {}; try{ body = JSON.parse(text || '{}'); }catch(e){}
     const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim();
     out = await handleBank({ method:request.method, action:new URL(request.url).searchParams.get('a') || '', body, token:(request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '') },
-      { db, mail, details:async () => JSON.parse(await rpc('licence_vault_get', { p_name:'mula_bank_details' }) || '{}'), sha256, ipHash:ip ? await sha256('mula-bank-ip:' + SRK + ip) : '', now:() => Date.now(), verifyAdmin, adminEmail:env('ADMIN_EMAIL'), notify:env('ACCESS_NOTIFY') || 'mulapride@pesanamibia.com', admin:'https://app.pesanamibia.com/tools/licence_admin.html' });
+      { db, mail, details:async () => JSON.parse(await rpc('licence_vault_get', { p_name:'mula_bank_details' }) || '{}'), sha256, ipHash:ip ? await sha256('mula-bank-ip:' + SRK + ip) : '', now:() => Date.now(), verifyAdmin, adminEmail:env('ADMIN_EMAIL'), notify:env('ACCESS_NOTIFY') || ['mulapride', 'pesanamibia.com'].join('@'), admin:'https://app.pesanamibia.com/tools/licence_admin.html' });
   }catch(e){ out = { status:500, body:{ error:'server_error' } }; console.error('server error', String(e && e.message || e).slice(0, 80)); }
   return new Response(JSON.stringify(out.body), { status:out.status, headers:Object.assign({ 'content-type':'application/json', 'cache-control':'no-store' }, CORS) });
 });

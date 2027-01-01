@@ -21545,7 +21545,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.11.83';
+var APP_VERSION = '2026.11.84';
 /* ---- newer version check: a tiny version note is read straight from the network; if it is newer, an Update now bar appears ---- */
 /* An update or reconnect reload must never feel like a sign out: the signed in person stays signed in, a fingerprint lock is not asked again
    for this reload, and a sale in progress (the cart) is kept. Only this tab's own storage is used, and it is used once. */
@@ -21920,6 +21920,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.11.84', items:[
+    'Spam protection: our email address is no longer written where robots can copy it. You still see it and can tap it'
+  ] },
   { v:'2026.11.83', items:[
     'Up and down scroll buttons for the menu, the dashboard and every page and window, and a scroll bar you can see on computers. Press and hold to keep moving'
   ] },
@@ -22699,7 +22702,7 @@ var ABOUT_FEATURES = [
   'Blaze, the RoyalStay assistant, answers questions about your lodge from your own records, books rooms and does other tasks after you confirm. Blaze can make mistakes, so check important figures'
 ];
 
-var DEV_EMAIL = 'mulapride@pesanamibia.com';   // contact details are removed for now; buttons and lines that use them hide themselves while these are empty
+var DEV_EMAIL = ['mulapride', 'pesanamibia.com'].join('@');   // contact details are removed for now; buttons and lines that use them hide themselves while these are empty
 var DEV_WHATSAPP = '+264 83 676 8512';
 
 // "Working with and without internet" section shown on the About page.

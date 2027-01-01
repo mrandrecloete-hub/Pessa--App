@@ -1,6 +1,6 @@
 /* Mula Pride Technologies CC: small script. No tracking, no cookies, nothing is sent from this site. */
 (function(){
-  var SITE = { email:'mulapride@pesanamibia.com', wa:'264836768512', company:'Mula Pride Technologies CC' };   // change the contact email here, in one place
+  var SITE = { email:['mulapride', 'pesanamibia.com'].join('@'), wa:'264836768512', company:'Mula Pride Technologies CC' };   // change the contact email here, in one place
   // menu on small screens
   var b = document.querySelector('.burger'), n = document.querySelector('nav.nav');
   if(b && n){
