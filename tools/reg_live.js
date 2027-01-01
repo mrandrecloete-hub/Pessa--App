@@ -1,5 +1,5 @@
 /* ============================== LIVE SIGN UP PICTURE ==============================
-   The owner's own picture of 2027-01-01 (assets/hero.webp), shown exactly as sent. He asked for its graphs to move like real ones and for
+   The owner's picture of 2027-01-01 (assets/hero.webp), with Pesa's own logo put on its screens (the one it arrived with was not Pesa's). He asked for its graphs to move like real ones and for
    the plant to sway in a breeze. A canvas over the picture draws only what moves: the bars are cut from his picture, the yellow line is
    drawn again through its own points, and the leaves (assets/hero-plant.webp) bend over a patched background (assets/hero-patch.webp).
    Moved by requestAnimationFrame, so it plays in the simple look. Still for reduced motion and in automated browsers (unless
@@ -19,7 +19,7 @@ function regLiveStart(root){
   var stage = document.createElement('div'); stage.setAttribute('data-live', '1'); stage.style.cssText = 'position:relative;will-change:transform;';
   img.parentNode.insertBefore(stage, img); stage.appendChild(img);
   var cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.setAttribute('aria-hidden', 'true');
-  cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;border-radius:18px;';
+  cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;';
   stage.appendChild(cv);
   var g = cv.getContext('2d'), pic = new Image(), patch = new Image(), plant = new Image(), waiting = 3;
   function ready(){ if(!--waiting) requestAnimationFrame(frame); }
