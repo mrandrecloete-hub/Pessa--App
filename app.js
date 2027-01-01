@@ -23817,7 +23817,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.634';
+var APP_VERSION = '2026.10.635';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24201,6 +24201,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.635', items:[
+    'The graphs on the sign up page keep moving'
+  ] },
   { v:'2026.10.634', items:[
     'The screens on the sign up page now move, with a 3D feel'
   ] },
@@ -46863,25 +46866,37 @@ function regLiveStart(root){
     aim.x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / r.width)); aim.y = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / r.height)); held = Date.now();
   });
   function money(v){ return 'N$ ' + v.toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ' '); }
+  // the owner asked (2027-01-01) that the graphs always move: on the two wide screens they stay on, only the phone takes turns with his logo
+  function wave(ms, n){ return .58 + .24 * Math.sin(ms / 620 + n * .85) + .15 * Math.sin(ms / 370 + n * 1.9); }
   function paint(ms){
     SCREENS.forEach(function(c, i){
-      // 11 seconds a turn: the owner's own screen first, then the live one
-      var p = ((ms - c.at) % 11000 + 11000) % 11000, q = p - 3000, g = svg.querySelector('[data-scr="' + i + '"]');
-      var a = ms < c.at || q < 0 ? 0 : Math.min(1, q / 600, Math.max(0, (8000 - q) / 600));
+      var wide = c.draw === dash, g = svg.querySelector('[data-scr="' + i + '"]');
+      // wide screens: his own screen for a moment, then the graphs stay. Phone: 11 seconds a turn
+      var q = wide ? ms - 900 - i * 500 : ((ms - c.at) % 11000 + 11000) % 11000 - 3000;
+      var a = wide ? Math.max(0, Math.min(1, q / 600)) : (ms < c.at || q < 0 ? 0 : Math.min(1, q / 600, Math.max(0, (8000 - q) / 600)));
       g.setAttribute('opacity', a.toFixed(2));
       svg.querySelector('[data-glint="' + i + '"]').setAttribute('x', Math.round(-200 + ((ms + c.at) % 6000) / 6000 * 2200));
       if(!a) return;
-      var grow = Math.min(1, q / 2600), ease = 1 - Math.pow(1 - grow, 3), $ = function(k){ return g.querySelector('[data-k="' + k + '"]'); };
-      if(c.draw === dash){
-        $('total').textContent = money(4860 * ease + (q > 4200 ? 85 : 0)); $('count').textContent = String(Math.round(37 * ease) + (q > 4200 ? 1 : 0));
-        var high = [.35,.5,.42,.66,.55,.74,.62,.86,.98], room = c.h - 150, base = c.h - 22, gap = (c.w - 52) / high.length, pts = [];
-        high.forEach(function(v, n){
-          var bh = Math.max(0, room * v * Math.min(1, Math.max(0, (q - n * 120) / 1400)) * (1 + Math.sin(ms / 700 + n) * .05));
-          var bar = g.querySelector('[data-bar="' + n + '"]'); bar.setAttribute('y', (base - bh).toFixed(1)); bar.setAttribute('height', bh.toFixed(1));
-          if(q > n * 220) pts.push([26 + n * gap + gap * .3, base - bh - 10]);
-        });
+      var $ = function(k){ return g.querySelector('[data-k="' + k + '"]'); };
+      if(wide){
+        var ease = 1 - Math.pow(1 - Math.min(1, q / 2200), 3), sales = Math.floor(Math.max(0, q - 2200) / 1500);
+        $('total').textContent = money(4860 * ease + sales * 85); $('count').textContent = String(Math.round(37 * ease) + sales);
+        var room = c.h - 150, base = c.h - 22, gap = (c.w - 52) / 9, n;
+        for(n = 0; n < 9; n++){
+          var bh = Math.max(2, room * wave(ms + i * 900, n) * ease), bar = g.querySelector('[data-bar="' + n + '"]');
+          bar.setAttribute('y', (base - bh).toFixed(1)); bar.setAttribute('height', bh.toFixed(1));
+        }
+        // the trend line runs from right to left like a live feed
+        var pts = [], step = (c.w - 52) / 13, roll = (ms % 500) / 500, first = Math.floor(ms / 500), k;
+        for(k = 0; k <= 14; k++){
+          var at = first + k, v = .5 + .3 * Math.sin(at * .55) + .18 * Math.sin(at * 1.7 + i);
+          pts.push([26 + (k - roll) * step, base - room * (.25 + v * .75) * ease - 8]);
+        }
+        // cut the two ends exactly at the edges of the card
+        pts[0] = [26, pts[0][1] + (pts[1][1] - pts[0][1]) * roll];
+        var end = [c.w - 26, pts[13][1] + (pts[14][1] - pts[13][1]) * roll]; pts[14] = end;
         $('line').setAttribute('points', pts.map(function(x){ return x[0].toFixed(1) + ',' + x[1].toFixed(1); }).join(' '));
-        var end = pts[pts.length - 1] || [-50, -50]; $('dot').setAttribute('cx', end[0]); $('dot').setAttribute('cy', end[1]); $('dot').setAttribute('r', (3.5 + Math.sin(ms / 220)).toFixed(1));
+        $('dot').setAttribute('cx', end[0].toFixed(1)); $('dot').setAttribute('cy', end[1].toFixed(1)); $('dot').setAttribute('r', (4 + 1.5 * Math.sin(ms / 160)).toFixed(1));
       } else {
         var sum = 0, prices = [14, 42, 38.5];
         prices.forEach(function(v, n){ var s = Math.min(1, Math.max(0, (q - 700 - n * 1100) / 300)); var it = g.querySelector('[data-item="' + n + '"]'); it.setAttribute('opacity', s); it.setAttribute('transform', 'translate(' + ((1 - s) * 30).toFixed(1) + ' 0)'); if(s) sum += v; });
