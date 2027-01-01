@@ -4,7 +4,7 @@ let fail = 0; const ck = (n, c, extra) => { console.log((c ? '  ok   ' : '  FAIL
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await ctx.route('**/jspdf.umd.min.js', r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(__dirname + '/../../jspdf.umd.min.js') }));
-  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const p = await ctx.newPage(); await p.clock.install({ time: new Date('2026-12-30T10:00:00') });   /* a fixed day: the figures compare this month with the same days of last month, so the 1st to the 9th and a new year gave other answers */ const errs = []; p.on('pageerror', e => errs.push(e.message));
   await require('./biz_boot.js')(p, { demo: true });
   await p.evaluate(() => { const T = window.__t, S = T.State, now = Date.now(), pr = S.products[0];
     for (let i = 0; i < 12; i++) S.sales.push({ id: 'sx' + i, items: [{ productId: pr.id, name: pr.name, qty: 2, unitPrice: 30, cost: 18, lineTotal: 60 }], total: 60, cost: 36, profit: 24, paymentMethod: 'cash', cashierName: 'Owner', createdAt: new Date(now - i * 3600000).toISOString() });

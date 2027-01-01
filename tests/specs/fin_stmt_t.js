@@ -4,7 +4,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const fresh = async (vp) => { const ctx = await b.newContext({ viewport: vp || { width: 390, height: 844 }, serviceWorkers: 'block', deviceScaleFactor: 1 }); await ctx.route('**/jspdf.umd.min.js', r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(__dirname + '/../../jspdf.umd.min.js') }));
-    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await boot(p); return p; };
+    const p = await ctx.newPage(); await p.clock.install({ time: new Date('2026-12-30T10:00:00') });   /* a fixed day: the figures compare this month with the same days of last month, so the 1st to the 9th and a new year gave other answers */ p.on('pageerror', e => errs.push(e.message)); await boot(p); return p; };
   const p = await fresh();
   await p.evaluate(async () => {
     const T = window.__t, R = T.refs, now = new Date(), cur = now.toISOString(), lm = new Date(now.getFullYear(), now.getMonth() - 1, 10, 12), last = lm.toISOString(), k0 = T.todayKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
