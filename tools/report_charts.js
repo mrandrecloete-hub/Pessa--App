@@ -31,9 +31,11 @@ function pchQuarters(now){
   var before = dpFinSummary((y - 1) + '-10-01', (y - 1) + '-12-31').revenue;
   var list = [0, 1, 2, 3].map(function(i){
     var from = y + '-' + starts[i], to = y + '-' + ends[i], started = from <= t, f = started ? dpFinSummary(from, to > t ? t : to) : null;
-    return { name:'Q' + (i + 1), started:started, rev:f ? f.revenue : 0, cost:f ? dpNum(f.cost + f.expenses) : 0, net:f ? f.net : 0, growth:null };
+    // the running quarter is compared with the same number of days of the quarter before, not with the whole of it
+    var pf = i ? y + '-' + starts[i - 1] : (y - 1) + '-10-01', pe = i ? y + '-' + ends[i - 1] : (y - 1) + '-12-31', pt = started && to > t ? btAddDays(pf, Math.round((new Date(t + 'T12:00:00') - new Date(from + 'T12:00:00')) / 864e5)) : '';
+    return { name:'Q' + (i + 1), part:pt ? dpFinSummary(pf, pt < pe ? pt : pe).revenue : null, started:started, rev:f ? f.revenue : 0, cost:f ? dpNum(f.cost + f.expenses) : 0, net:f ? f.net : 0, growth:null };
   });
-  list.forEach(function(q){ if(q.started && before > 0) q.growth = Math.round((q.rev - before) * 1000 / before) / 10; before = q.started ? q.rev : 0; });
+  list.forEach(function(q){ var b = q.part != null ? q.part : before; if(q.started && b > 0) q.growth = Math.round((q.rev - b) * 1000 / b) / 10; before = q.started ? q.rev : 0; });
   return { year:y, q:list };
 }
 function pchTrendSvg(Q){
@@ -142,7 +144,7 @@ function pchAllHtml(cats, range, key){
   pchStyle(); PCH_K = key || 'r:';
   var Q = pchQuarters(), months = pchMonths(12), year = String(Q.year) + (months.some(function(m){ return m.f.vat; }) ? ' · ' + tr('VAT left out') : '');
   return '<div class="pchart-all">' + pchCard('Sales and net profit by quarter', year, pchTrendSvg(Q)) +
-    pchCard('Quarterly growth', tr('Sales against the quarter before'), pchGrowthSvg(Q)) +
+    pchCard('Quarterly growth', tr('Sales against the same days of the quarter before'), pchGrowthSvg(Q)) +
     pchCard('Expenses breakdown', range, pchPieHtml(cats)) +
     pchCard('Sales by payment method', tr('Last 12 months'), pchAreaHtml(months)) +
     pchCard('Sales growth', tr('Last 6 months') + (year.length > 4 ? ' · ' + tr('VAT left out') : ''), pchRiseHtml(months.slice(-6))) +

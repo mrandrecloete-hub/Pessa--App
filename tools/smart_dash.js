@@ -580,8 +580,8 @@ function sdFxAttHtml(items){
 }
 function sdFxPeriodHtml(selectHtml, p, prev, customHtml){
   return '<div class="fx-card fx-per">' + sdFxIcon('cal', 30) + '<div class="f"><label for="fdPeriod">' + tr('Period') + '</label>' + selectHtml + '</div>' +
-    '<span class="rng">' + sdFxIcon('cal', 16) + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</span>' +
-    '<div class="cmp">' + esc(tr('Arrows compare with') + ' ' + prev.from + ' ' + tr('to') + ' ' + prev.to + '.') + '</div></div>' + (customHtml || '');
+    '<span class="rng">' + sdFxIcon('cal', 16) + esc(fmtDateNice(p.from)) + ' ' + tr('to') + ' ' + esc(fmtDateNice(p.to)) + '</span>' +
+    '<div class="cmp">' + esc(tr('Arrows compare with') + ' ' + fmtDateNice(prev.from) + ' ' + tr('to') + ' ' + fmtDateNice(prev.to) + '.') + '</div></div>' + (customHtml || '');
 }
 function sdFxKpisHtml(f, fp, ser){
   var col = function(fn){ return ser.map(fn); };

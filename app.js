@@ -478,10 +478,13 @@ function i18nText(raw){
   var t = i18nLookup(core); if(t == null) return raw;
   return raw.slice(0, raw.indexOf(core)) + t + raw.slice(raw.indexOf(core) + core.length);
 }
+/** "1 product(s) are low" reads "1 product is low", and "3 product(s)" reads "3 products". Only what the screen shows changes. */
+var SAY_ONE = { are:'is', owe:'owes', have:'has', need:'needs', sell:'sells', were:'was' };
+function sayCount(t){ return t.indexOf('(s)') < 0 ? t : t.replace(/(\d[\d,]*) ((?:[a-z]+ )?[a-z]+)\(s\)(?: (are|owe|have|need|sell|were)\b)?/g, function(m, n, w, v){ var one = n === '1'; return n + ' ' + w + (one ? '' : 's') + (v ? ' ' + (one ? SAY_ONE[v] : v) : ''); }); }
 function i18nTextNode(n){
   if(n.parentNode && n.parentNode.closest && n.parentNode.closest('[translate="no"]')) return;
   var rec = I18N.map.get(n), base = (rec && n.nodeValue === rec.out) ? rec.orig : n.nodeValue;
-  var out = currentLangCode() === 'en' ? base : i18nText(base);
+  var out = currentLangCode() === 'en' ? sayCount(base) : i18nText(base);
   /* a choice in a list keeps its English value: only the word on the screen changes, never what is saved */
   if(out !== base && n.parentNode && n.parentNode.nodeName === 'OPTION' && !n.parentNode.hasAttribute('value')) n.parentNode.setAttribute('value', base.trim());
   if(out !== n.nodeValue) n.nodeValue = out;
@@ -493,7 +496,7 @@ function i18nElement(el){
   I18N_ATTRS.forEach(function(a){
     if(!el.hasAttribute || !el.hasAttribute(a)) return;
     var cur = el.getAttribute(a), r = rec[a], base = (r && cur === r.out) ? r.orig : cur;
-    var out = currentLangCode() === 'en' ? base : i18nText(base);
+    var out = currentLangCode() === 'en' ? sayCount(base) : i18nText(base);
     if(out !== cur) el.setAttribute(a, out);
     if(out !== base || r) rec[a] = { orig: base, out: out };
   });
@@ -2863,7 +2866,8 @@ function askPasswordSheet(title, onOk){
     '<div class="actions"><button class="btn btn-ghost btn-block" id="apCancel" type="button">'+tr('Cancel')+'</button><button class="btn btn-primary btn-block" id="apOk" type="button">'+tr('Confirm')+'</button></div>', {center:true});
   var inp = ov.querySelector('#apPass'); inp.focus();
   function go(){
-    if(!inp.value || !u) return;
+    if(!u) return;
+    if(!inp.value){ ov.querySelector('#apErr').innerHTML = '<div class="banner">'+ICONS.warn+'<span>'+esc(isCash ? tr('Type your PIN first.') : tr('Type your password first.'))+'</span></div>'; inp.focus(); return; }
     var lt = authLockText(u.id); if(lt){ ov.querySelector('#apErr').innerHTML = '<div class="banner">'+ICONS.warn+'<span>'+esc(lt)+'</span></div>'; inp.value = ''; return; }
     pwCheck(inp.value, u.passHash).then(function(ok){
       if(ok){ authOk(u.id); pwUpgrade(u, inp.value); closeModal(); onOk(); }
@@ -3137,8 +3141,8 @@ function openCompatSheet(){
  * currency and the setup guide. Everything runs on this device from the shop's own records. */
 function btSave(patch){ State.settings = Object.assign({}, State.settings, patch); refs.settings.set(State.settings); }
 function btShop(){ return (State.company && (State.company.tradingName||State.company.companyName)) || State.settings.shopName || 'our shop'; }
-function btBack(){ return '<div class="actions"><button class="btn btn-ghost btn-block" id="btBack" type="button">'+tr('Back to Business tools')+'</button></div>'; }
-function btWireBack(ov){ var b = ov.querySelector('#btBack'); if(b) b.addEventListener('click', function(){ closeModal(); openBizHub(); }); }
+function btBack(){ return '<div class="actions"><button class="btn btn-ghost btn-block" id="btBack" type="button">'+tr('Back')+'</button></div>'; }   // goes back to the page it was opened from
+function btWireBack(ov){ var b = ov.querySelector('#btBack'); if(b) b.addEventListener('click', function(){ NavBack.back(); }); }
 function btAddDays(key, n){ var d = new Date(key+'T12:00:00'); d.setDate(d.getDate()+n); return todayKey(d); }
 function btDiffDays(fromKey, toKey){ return Math.round((new Date(toKey+'T00:00:00') - new Date(fromKey+'T00:00:00')) / DAY_MS); }
 function btBar(pct, color){ return smartBar(pct, color); }
@@ -3317,18 +3321,6 @@ function clockOut(u, byManager){
   toast(tr('Clocked out') + ', ' + fmtHM(new Date(now) - new Date(open.inAt) - entBreakMs(open)));
 }
 function tipsOf(uid, month){ return r2(State.tips.filter(function(t){ return t.userId === uid && todayKey(new Date(t.createdAt)).slice(0, 7) === month; }).reduce(function(a, t){ return a + (Number(t.amount) || 0); }, 0)); }
-function tmCardHtml(){
-  var me = tmMe(); if(!me) return '';
-  var open = clockOpenLog(me.id), month = todayKey().slice(0, 7), tot = clockMonthTotals(me.id, month), tp = tipsOf(me.id, month), tipsOn = !isRestricted() || (State.session||{}).role === 'cashier';
-  return '<div class="tillcard tm-card"><div class="section-title" style="margin-top:0;">' + tr('My shift') + '</div>' +
-    '<div class="tillrow"><span class="l">' + (open ? (entOnBreak(open) ? tr('On a break, shift since') : tr('On shift since')) : tr('Not clocked in')) + '</span><span class="v num"' + (open ? ' data-clocktimer="' + open.inAt + '"' : '') + '>' + (open ? fmtClock(open.inAt) + ' (' + fmtHM(clockMs(open)) + ')' : '') + '</span></div>' +
-    '<div class="tillrow"><span class="l">' + tr('This month') + '</span><span class="v num">' + tot.days + ' ' + tr('days') + ', ' + fmtHM(tot.ms) + '</span></div>' +
-    (tipsOn || tp > 0 ? '<div class="tillrow"><span class="l">' + tr('Tips this month') + '</span><span class="v num">' + fmtMoney(tp) + '</span></div>' : '') +
-    '<div class="actions" style="margin-top:10px;"><button class="btn ' + (open ? 'btn-danger' : 'btn-primary') + ' btn-block" type="button" data-tm="clock">' + (open ? tr('Clock out') : tr('Clock in')) + '</button></div>' +
-    (open ? '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" type="button" data-tm="break">' + (entOnBreak(open) ? tr('End break') : tr('Start break')) + '</button></div>' : '') +
-    '<div class="actions" style="margin-top:8px;">' + (tipsOn ? '<button class="btn btn-ghost btn-block" type="button" data-tm="tip">' + tr('Record a tip') + '</button>' : '') + '<button class="btn btn-ghost btn-block" type="button" data-tm="mytimes">' + tr('My hours') + '</button></div>' +
-    '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" type="button" data-tm="calendar">' + tr('Calendar') + '</button></div></div>';
-}
 function tmDashHtml(){
   if(!tmManager()) return '';
   var on = State.clockLogs.filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; }).length;
@@ -3573,7 +3565,7 @@ document.addEventListener('click', function(e){
   else if(k === 'attend') openAttendanceSheet();
   else if(k === 'tips') openTipsSheet();
 });
-setInterval(function(){ try{ document.querySelectorAll('[data-clocktimer]').forEach(function(el){ var iso = el.getAttribute('data-clocktimer'); el.textContent = fmtClock(iso) + ' (' + fmtHM(Date.now() - new Date(iso)) + ')'; }); }catch(e){} }, 30000);
+setInterval(function(){ try{ document.querySelectorAll('[data-clocktimer]').forEach(function(el){ var iso = el.getAttribute('data-clocktimer'), lg = State.clockLogs.find(function(l){ return l.inAt === iso && !l.outAt; }); el.textContent = fmtClock(iso) + ' (' + fmtHM(lg ? clockMs(lg) : Date.now() - new Date(iso)) + ')'; }); }catch(e){} }, 30000);
 
 /* ============================== REAL PRACTICAL TRAINING: THEORY AND PRACTICAL ==============================
    Courses (content in tools/courses.js) with reading, slides, a practical activity and a quiz for every module, then a final
@@ -5228,7 +5220,7 @@ function openSetupSheet__oct(){
   var ov = openSheet(html);
   ov.querySelector('#sgClose').addEventListener('click', closeModal);
   ov.querySelector('#sgHide').addEventListener('click', function(){ btSave({ setupHidden: !State.settings.setupHidden }); toast(tr('Saved')); closeModal(); });
-  ov.querySelectorAll('[data-sg]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); btSetupGo(b.getAttribute('data-sg')); }); });
+  ov.querySelectorAll('[data-sg]').forEach(function(b){ var go = function(){ closeModal(); btSetupGo(b.getAttribute('data-sg')); }, row = b.closest('.row'); if(row){ row.setAttribute('data-sgrow', '1'); row.addEventListener('click', go); } else b.addEventListener('click', go); });
 }
 function openSetupSheet(){
   if(pesaClassic()) return openSetupSheet__oct.apply(this, arguments);
@@ -5246,7 +5238,7 @@ function openSetupSheet(){
   var ov = openSheet(html); stMarkSheet(ov);
   ov.querySelector('#sgClose').addEventListener('click', closeModal);
   ov.querySelector('#sgHide').addEventListener('click', function(){ btSave({ setupAuto: !State.settings.setupAuto }); toast(tr('Saved')); closeModal(); });
-  ov.querySelectorAll('[data-sg]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); btSetupGo(b.getAttribute('data-sg')); }); });
+  ov.querySelectorAll('[data-sg]').forEach(function(b){ var go = function(){ closeModal(); btSetupGo(b.getAttribute('data-sg')); }, row = b.closest('.row'); if(row){ row.setAttribute('data-sgrow', '1'); row.addEventListener('click', go); } else b.addEventListener('click', go); });
 }
 var _setupPrompted = false;
 function btMaybeSetupPrompt(){
@@ -5450,7 +5442,7 @@ function openStaffPerfSheet(range){
     (stats.length ? stats.map(function(m, i){
       var short = m.short ? '<span style="color:var(--danger);">'+m.short+' '+tr(m.short===1?'short till':'short tills')+'</span>' : (m.tills ? '<span style="color:var(--success);">'+tr('Tills balanced')+'</span>' : '');
       return '<div style="margin:12px 0;"><div style="display:flex;justify-content:space-between;gap:8px;"><b>'+(i+1)+'. '+esc(m.name)+'</b><b class="num">'+fmtMoney(m.revenue)+'</b></div>'+btBar(m.revenue/max*100, i===0?'var(--success)':'var(--primary)') +
-        '<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">'+m.count+' '+tr(m.count===1?'sale':'sales')+' · '+tr('average')+' '+fmtMoney(m.avg)+' · '+m.items+' '+tr('items')+(short?' · '+short:'')+'</div></div>';
+        '<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">'+m.count+' '+tr(m.count===1?'sale':'sales')+' · '+tr('average')+' '+fmtMoney(m.avg)+' · '+m.items+' '+tr(m.items===1?'item':'items')+(short?' · '+short:'')+'</div></div>';
     }).join('') : '<div class="empty"><div class="t">'+tr('No sales in this period')+'</div></div>') +
     '<div class="section-title" style="margin-top:14px;">'+tr('Bonus goals this month')+'</div>' +
     '<div class="banner" style="display:block;">'+tr('Set a monthly sales goal and a bonus for each person. Pesa shows who is on track and what each person has earned. Pesa does not pay anyone, it only tracks the goal.')+'</div>' +
@@ -7177,7 +7169,7 @@ function wireEmployeeSignup(root){
   function step2(u){
     var isCash = u.role === 'cashier', co = State.company || {};
     box.innerHTML = '<div class="section-title" style="margin-top:0;">'+tr('Welcome')+', '+esc(u.name)+'</div>' +
-      '<div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">'+tr('You are joining')+' '+esc(co.tradingName||co.companyName||'')+' '+tr('as')+' <b>'+esc(u.jobTitle||tr(ROLE_LABELS[u.role]||u.role))+'</b>.</div>' +
+      '<div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">'+tr('You are joining')+' '+esc(co.tradingName||co.companyName||'')+' '+tr('as')+' <b>'+esc(shJob(u, u.role))+'</b>.</div>' +
       (ROLE_INFO[u.role] ? '<div class="banner" style="display:block;font-size:12.5px;"><b>'+tr('What this job can do')+'</b><br>'+ROLE_INFO[u.role].can.map(function(x){ return '✓ '+esc(tr(x)); }).join('<br>')+'</div>' : '') +
       '<div class="field"><label>'+tr('Phone (optional)')+'</label><input id="empPhone" value="'+esc(u.phone||'')+'" placeholder="081 234 5678"></div>' +
       '<div class="field"><label>'+tr('Email (optional)')+'</label><input id="empEmail" type="email" value="'+esc(u.email||'')+'" placeholder="name@example.com"></div>' +
@@ -7208,72 +7200,103 @@ function wireEmployeeSignup(root){
 }
 
 /* ---- personal dashboard ---- */
-function renderMe(){
-  var me = State.users.find(function(x){ return x.id === (State.session||{}).userId; }) || {};
-  var role = State.session.role, tk = todayKey(), co = State.company || {};
-  var h = new Date().getHours(), hi = h < 12 ? tr('Good morning') : (h < 18 ? tr('Good afternoon') : tr('Good evening'));
-  var out = '<div class="me-hero"><div class="me-av">'+userAvatarInner(me.photo ? me : { name:State.session.name })+'</div><div class="me-hi"><div class="hi">'+hi+' 👋</div><div class="nm">'+esc(State.session.name)+'</div><div class="meta">'+esc(me.jobTitle || tr(ROLE_LABELS[role]||role))+(me.employeeNo?' · '+esc(me.employeeNo):'')+' · '+esc(co.tradingName||co.companyName||'')+'</div></div></div>';
-  out += meTopHtml();
-  var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }).sort(function(a,b){ return a.stockQty - b.stockQty; });
-  var lowHtml = '<div class="section-title" data-lowlist="1">'+tr('Running low')+' ('+low.length+')</div>' + (low.length ? '<div class="rowlist">'+low.slice(0,6).map(function(p){
-    return '<div class="row"><div class="main"><div class="title">'+esc(p.name)+'</div></div><div class="trail"><div class="amt num" style="color:'+(p.stockQty<=0?'var(--danger)':'inherit')+'">'+(p.stockQty<=0?tr('Out'):p.stockQty+' '+esc(p.unit||tr('left')))+'</div></div></div>'; }).join('')+'</div>' : '<div style="font-size:13px;color:var(--text-muted);">'+tr('Nothing is running low.')+'</div>');
-  if(role === 'hr' || role === 'finance' || role === 'accountant'){
-    out += '<div class="me-actions"><button class="me-act" data-me="' + (role === 'hr' ? 'hrdash">' : role === 'finance' ? 'findash">' : 'acctdash">') + ICONS.chartbar + tr(role === 'hr' ? 'HR dashboard' : role === 'finance' ? 'Finance dashboard' : 'Accounting dashboard') + '</button>' +
-      '<button class="me-act" data-me="myhr">' + ICONS.clock + tr('My leave and attendance') + '</button>' +
-      '<button class="me-act" data-me="inbox">' + ICONS.bolt + tr('Messages') + '</button>' +
-      (meHasRecords() ? '<button class="me-act" data-me="records">' + ICONS.clipboard + tr('My records') + '</button>' : '') +
-      '<button class="me-act" data-me="profile">' + ICONS.people + tr('My profile') + '</button></div>';
-    return out + meEndHtml();
-  }
-  if(role === 'stockclerk'){
-    var outN = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= 0; }).length;
-    out += '<div class="me-actions"><button class="me-act" data-me="stock">'+ICONS.box+tr('Open stock')+'</button><button class="me-act" data-me="waste">'+ICONS.trash+tr('Record wastage')+'</button>' +
-      '<button class="me-act" data-me="addprod">'+ICONS.plus+tr('Add a product')+'</button><button class="me-act" data-me="profile">'+ICONS.people+tr('My profile')+'</button></div>' +
-      '<div class="me-grid"><div class="me-stat"><div class="l">'+tr('Products')+'</div><div class="v num">'+State.products.length+'</div></div><div class="me-stat"><div class="l">'+tr('Running low')+'</div><div class="v num">'+low.length+'</div></div><div class="me-stat"><div class="l">'+tr('Out of stock')+'</div><div class="v num" style="color:var(--danger)">'+outN+'</div></div><div class="me-stat"><div class="l">'+tr('Wastage logged')+'</div><div class="v num">'+State.wastage.filter(function(w){ return w.userName === State.session.name || w.recordedBy === State.session.name; }).length+'</div></div></div>' + lowHtml;
-    return out + meEndHtml();
-  }
-  // cashier
-  var all = State.sales.filter(function(s){ return s.cashierName === State.session.name; });
-  var mine = all.filter(function(s){ return todayKey(new Date(s.createdAt)) === tk; });
-  var by = { cash:0, card:0, wallet:0, credit:0 }; mine.forEach(function(s){ salePayParts(s).forEach(function(q){ by[q.method] = (by[q.method]||0) + q.amount; }); });
-  var till = State.till.current, tt = till ? tillTotals(till.id) : null;
-  out += '<div class="me-actions">'+(me.posAccess === false ? '<button class="me-act" data-me="sell">'+ICONS.cart+tr('New sale')+'</button>' : '<button class="me-act" data-me="pos">'+ICONS.till+tr('Point of sale')+'</button>') +
-    '<button class="me-act" data-me="'+(till?'till-close':'till-open')+'">'+ICONS.clock+(till?tr('Close till'):tr('Open till'))+'</button><button class="me-act" data-me="profile">'+ICONS.people+tr('My profile')+'</button></div>';
-  out += '<div class="section-title" style="margin-top:0;">'+tr('Your sales today')+'</div><div class="me-grid">' +
-    '<div class="me-stat"><div class="l">'+tr('Sales')+'</div><div class="v num">'+mine.length+'</div></div><div class="me-stat"><div class="l">'+tr('Total')+'</div><div class="v num">'+fmtMoney(posSum(mine))+'</div></div>' +
-    (till && tillBlind(till) ? '</div>' : '<div class="me-stat"><div class="l">'+tr('Cash')+'</div><div class="v num">'+fmtMoney(by.cash)+'</div></div><div class="me-stat"><div class="l">'+tr('Card')+'</div><div class="v num">'+fmtMoney(by.card)+'</div></div>' +
-    '<div class="me-stat"><div class="l">'+tr('Mobile wallet')+'</div><div class="v num">'+fmtMoney(by.wallet)+'</div></div><div class="me-stat"><div class="l">'+tr('Credit')+'</div><div class="v num">'+fmtMoney(by.credit)+'</div></div></div>');
-  var _todayT = posSum(mine), _best = 0; for(var bi=1; bi<=7; bi++){ var bd = new Date(); bd.setDate(bd.getDate()-bi); var bk = todayKey(bd); _best = Math.max(_best, posSum(all.filter(function(s){ return todayKey(new Date(s.createdAt)) === bk; }))); }
-  if((_best > 0 || _todayT > 0) && me.showGoal !== false){
-    var pct = _best > 0 ? Math.min(100, Math.round(_todayT/_best*100)) : 100;
-    out += '<div class="me-goal"><div class="gt"><span>'+(_todayT >= _best && _todayT > 0 ? '🏆 '+tr('New best day!') : '🎯 '+tr('Beat your best day'))+'</span><b class="num">'+pct+'%</b></div><div class="gbar"><i style="width:'+pct+'%"></i></div><div class="gs">'+(_todayT >= _best && _todayT > 0 ? tr('Well done, keep going!') : fmtMoney(Math.max(0,_best-_todayT))+' '+tr('to go'))+'</div></div>';
-  }
-  out += '<div class="tillcard"><div class="section-title" style="margin-top:0;">'+tr('My till')+'</div>' + (till
-    ? '<div class="tillrow"><span class="l">'+tr('Open since')+'</span><span class="v">'+fmtDateTime(till.openedAt)+'</span></div><div class="tillrow"><span class="l">'+tr('Opening float')+'</span><span class="v num">'+fmtMoney(till.openingFloat||0)+'</span></div>' + (tillBlind(till) ? '<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">'+tr('Count the cash first. Pesa shows the amounts after your count.')+'</div>' : '<div class="tillrow grand"><span class="l">'+tr('Cash expected in drawer')+'</span><span class="v num">'+fmtMoney((till.openingFloat||0)+tt.totals.cash-(tt.cashBack||0))+'</span></div>')
-    : '<div style="font-size:13px;color:var(--text-muted);">'+tr('Your till is closed. Open it before you start selling.')+'</div>') + '</div>';
-  // last 7 days
-  var days = [], mx = 1;
-  for(var i=6;i>=0;i--){ var d = new Date(); d.setDate(d.getDate()-i); var k = todayKey(d); var t = posSum(all.filter(function(s){ return todayKey(new Date(s.createdAt)) === k; })); days.push({ l:d.toLocaleDateString(uiLocale(),{weekday:'short'}).slice(0,2), t:t }); mx = Math.max(mx, t); }
-  out += '<div class="section-title">'+tr('My last 7 days')+'</div><div class="me-week">'+days.map(function(d){ return '<i style="height:'+Math.round(d.t/mx*100)+'%" title="'+fmtMoney(d.t)+'"></i>'; }).join('')+'</div><div class="me-weekl">'+days.map(function(d){ return '<span>'+esc(d.l)+'</span>'; }).join('')+'</div>';
-  out += '<div class="section-title">'+tr('My recent sales')+'</div>' + (all.length ? '<div class="rowlist">'+all.slice(0,5).map(function(s){ return '<div class="row" data-me-sale="'+s.id+'"><div class="main"><div class="title">'+esc(posSaleWho(s))+'</div><div class="sub">'+esc(fmtDateTime(s.createdAt))+' · '+tr(saleIsSplit(s)?'Split payment':s.paymentMethod==='wallet'?'Mobile wallet':(s.paymentMethod||'cash').charAt(0).toUpperCase()+(s.paymentMethod||'cash').slice(1))+'</div></div><div class="trail"><div class="amt num">'+fmtMoney(s.total)+'</div></div></div>'; }).join('')+'</div>' : '<div style="font-size:13px;color:var(--text-muted);">'+tr('No sales yet.')+'</div>');
-  return out + '<div data-lowbox="1" style="display:none;">' + lowHtml + '</div>' + meEndHtml();
+/*STAFFHOME:START (generated by tools/embed_block.py from tools/staff_home.js, edit that file instead)*/
+/* ---- Staff dashboards: who I am and my shift, the next thing to do, my buttons, my own figures. One layout for every job. ---- */
+function shJob(u, role){ var j = String((u && u.jobTitle) || '').trim(); return j ? tr(j.charAt(0).toUpperCase() + j.slice(1)) : tr(ROLE_LABELS[role] || role); }
+function cntWord(n, one, many){ return (n || 0) + ' ' + tr(Number(n) === 1 ? one : many); }
+function cutWords(t, n){ t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, '').replace(/[ ,.:;]+$/, '') + '…'; }
+function shIco(name, svg){ var i = ico3(name); return '<span class="sh-ico">' + (i || svg || '') + '</span>'; }
+function shBtn(k, ico, label, n){ return '<button class="sh-act" type="button" ' + (k === 'calendar' ? 'data-tm' : 'data-me') + '="' + k + '">' + shIco(ico) + '<span class="sh-al">' + tr(label) + '</span>' + (n ? '<b class="sh-n">' + n + '</b>' : '') + '</button>'; }
+function shLow(){ return State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }).sort(function(a,b){ return a.stockQty - b.stockQty; }); }
+function shHero(me, role){
+  var h = new Date().getHours(), hi = h < 12 ? tr('Good morning') : (h < 18 ? tr('Good afternoon') : tr('Good evening')), log = clockOpenLog(me.id), brk = log && entOnBreak(log);
+  return '<div class="me-hero sh-hero"><div class="sh-top"><div class="me-av">' + userAvatarInner(me.photo ? me : { name:State.session.name }) + '</div><div class="me-hi"><div class="hi">' + hi + '</div><div class="nm">' + esc(State.session.name) + '</div><div class="meta">' + esc(shJob(me, role)) + (me.employeeNo ? ' · ' + esc(me.employeeNo) : '') + '</div></div></div>' +
+    (me.id ? '<div class="sh-shift' + (log ? (brk ? ' brk' : ' on') : '') + '"><div class="sh-st"><span class="l"><i></i>' + (log ? (brk ? tr('On a break, shift since') : tr('On shift since')) : tr('Not clocked in')) + '</span>' + (log ? '<span class="v num" data-clocktimer="' + log.inAt + '">' + fmtClock(log.inAt) + ' (' + fmtHM(clockMs(log)) + ')</span>' : '<span class="v">' + tr('Your hours start when you clock in.') + '</span>') + '</div>' +
+      '<div class="sh-sb">' + (log ? '<button class="sh-cb quiet" type="button" data-tm="break">' + (brk ? tr('End break') : tr('Start break')) + '</button>' : '') + '<button class="sh-cb' + (log ? ' out' : '') + '" type="button" data-tm="clock">' + (log ? tr('Clock out') : tr('Clock in')) + '</button></div></div>' : '') + '</div>';
 }
-// the end of a staff dashboard: the pilot form, and the sync strip only where this person can use it
-function meEndHtml(){ var off = true; try{ off = Sync.status().state === 'off'; }catch(e){} return pilotCardHtml() + (off ? '' : syncStripHtml()); }
-function meTopHtml(){
-  var um = unreadMessages(), out = '';
-  if(um.length){ var m0 = um[0]; out += '<div class="me-msg'+(um.some(function(m){ return m.urgent; })?' urgent':'')+'" data-me="inbox"><div class="t">'+ICONS.bolt+'<span>'+um.length+' '+tr(um.length===1?'new message':'new messages')+'</span></div><div class="s">'+esc(msgFromName(m0))+': '+esc((m0.title||msgPreview(m0)).slice(0,90))+'</div></div>'; }
-  var low = State.products.filter(function(p){ return p.stockQty != null && p.stockQty <= (p.lowStock != null ? p.lowStock : State.settings.lowStockDefault); }), outN = low.filter(function(p){ return p.stockQty <= 0; }).length;
-  if(bsOn()) out += '<div class="me-msg" data-me="blaze"><div class="t"><img src="' + BZ_FACE + '" alt="" style="width:26px;height:26px;border-radius:50%;"><span>'+tr('Ask Blaze')+'</span></div><div class="s">'+tr('Prices, stock, how to do things and your own hours.')+'</div></div>';
-  if(low.length && State.session.role === 'cashier') out += '<div class="me-msg stock" data-me="'+('lowlist')+'"><div class="t">'+ICONS.warn+'<span>'+tr('Stock alert')+': '+low.length+' '+tr('products need stock')+(outN?' ('+outN+' '+tr('out of stock')+')':'')+'</span></div><div class="s">'+esc(low.slice(0,3).map(function(p){ return p.name; }).join(', '))+(low.length>3?'…':'')+'</div></div>';
-  if(!isInstalledApp() && !(function(){ var m = State.users.find(function(x){ return x.id === (State.session||{}).userId; }); return m && m.showHints === false; })()) out += '<div class="me-msg" data-me="install"><div class="t">'+ICONS.info+'<span>'+tr('Install Pesa on this device')+'</span></div><div class="s">'+tr('Opens in its own window and works offline.')+'</div></div>';
-  var _btns = ['<button class="me-act" data-me="inbox">'+ICONS.bolt+tr('Messages')+(um.length?' ('+um.length+')':'')+'</button>'];
-  if(!roleDesk(State.session.role)) _btns.push('<button class="me-act" data-me="report">'+ICONS.chartbar+tr('Work report')+'</button>');
-  if(!roleDesk(State.session.role) || meHasRecords()) _btns.push('<button class="me-act" data-me="records">'+ICONS.clipboard+tr('My records')+'</button>');
-  if(!roleDesk(State.session.role)) out += '<div class="me-actions" style="grid-template-columns:repeat(3,1fr);">'+_btns.join('')+'</div>';
-  out += tmCardHtml();
+/** What this person should do now, most important first. Only from records this job may see. Each is [button, icon, title, line, colour]. */
+function shSteps(me, role, low){
+  var out = [], um = unreadMessages(), urgent = um.some(function(m){ return m.urgent; }), till = State.till.current, outN = low.filter(function(p){ return p.stockQty <= 0; }).length;
+  var names = low.slice(0, 3).map(function(p){ return p.name; }).join(', ') + (low.length > 3 ? '…' : '');
+  if(um.length){ var m0 = um[0]; out.push(['inbox', 'messages', um.length + ' ' + tr(um.length === 1 ? 'new message' : 'new messages'), msgFromName(m0) + ': ' + cutWords(m0.title || msgPreview(m0), 90), urgent ? 'red' : 'gold']); }
+  if(role === 'cashier' && !till) out[urgent ? 'push' : 'unshift'](['till-open', 'till', tr('Open your till'), tr('Count the float first, then start selling.'), 'gold']);
+  if(low.length && (role === 'cashier' || role === 'stockclerk')) out.push([role === 'cashier' ? 'lowlist' : 'stock', 'stock', tr('Stock alert') + ': ' + low.length + ' ' + tr(low.length === 1 ? 'product needs stock' : 'products need stock') + (outN ? ' (' + outN + ' ' + tr('out of stock') + ')' : ''), names, outN ? 'red' : 'gold']);
+  if(role === 'hr'){ var pl = dpPendingLeave(); if(pl.length) out.push(['hrdash', 'hr', pl.length + ' ' + tr(pl.length === 1 ? 'leave request is waiting' : 'leave requests are waiting'), pl.slice(0, 3).map(function(l){ return (dpUser(l.userId) || {}).name || ''; }).filter(Boolean).join(', '), 'gold']); }
+  if(!out.length || roleDesk(role) || (role === 'cashier' && till && !urgent)){
+    var go = role === 'cashier' ? (me.posAccess === false ? ['sell', 'sell', tr('Ready to sell'), tr('Start the next sale.')] : ['pos', 'pos', tr('Ready to sell'), tr('Open the point of sale and serve the next customer.')]) :
+      role === 'stockclerk' ? ['stock', 'stock', tr('Shelves look good'), tr('Nothing is running low.')] : role === 'hr' ? ['hrdash', 'hr', tr('HR dashboard'), tr('Staff, leave and hours in one place.')] : role === 'finance' ? ['findash', 'finance', tr('Finance dashboard'), tr('Money in, money out and bills in one place.')] : ['acctdash', 'accountant', tr('Accounting dashboard'), tr('Books, VAT and reports in one place.')];
+    out[roleDesk(role) ? 'push' : 'unshift'](go.concat(['green']));
+  }
   return out;
 }
+function shNextHtml(steps){
+  return '<div class="sh-next">' + steps.slice(0, 4).map(function(s, i){ return '<button class="sh-step ' + s[4] + (i ? '' : ' first') + '" type="button" data-me="' + s[0] + '">' + shIco(s[1]) + '<span class="sh-tx">' + (i ? '' : '<span class="sh-k">' + tr(s[4] === 'green' ? 'Start here' : 'Do this next') + '</span>') + '<span class="sh-t">' + esc(s[2]) + '</span><span class="sh-s">' + esc(s[3]) + '</span></span><span class="sh-go" aria-hidden="true">›</span></button>'; }).join('') + '</div>';
+}
+function shKpis(list){ return '<div class="sh-kpis">' + list.map(function(x){ return '<' + (x[3] ? 'button type="button" data-me="' + x[3] + '"' : 'div') + ' class="sh-kpi' + (x[2] ? ' ' + x[2] : '') + '"><span class="l">' + tr(x[0]) + '</span><span class="v num">' + x[1] + '</span></' + (x[3] ? 'button' : 'div') + '>'; }).join('') + '</div>'; }
+function shBars(days, cls){ var mx = Math.max.apply(null, days.map(function(d){ return d.t; }).concat([1])); return '<div class="sh-bars' + (cls ? ' ' + cls : '') + '">' + days.map(function(d, i){ return '<div class="c' + (i === 6 ? ' now' : '') + '" title="' + esc(d.l + ': ' + d.s) + '"><em class="num">' + (d.t && (i === 6 || d.t === mx) ? esc(d.b) : '') + '</em><span><i class="lc-auto" style="height:' + (d.t ? Math.max(5, Math.round(d.t / mx * 100)) : 0) + '%"></i></span><b>' + esc(d.l) + '</b></div>'; }).join('') + '</div>'; }
+function shDays(fn){ var out = []; for(var i = 6; i >= 0; i--){ var d = new Date(); d.setDate(d.getDate() - i); out.push(Object.assign({ l:d.toLocaleDateString(uiLocale(), { weekday:'short' }).slice(0, 2) }, fn(todayKey(d)))); } return out; }
+/** My own hours: the last 7 days as bars, this month, tips, and the three buttons. */
+function tmCardHtml(){
+  var me = tmMe(); if(!me) return '';
+  var month = todayKey().slice(0, 7), tot = clockMonthTotals(me.id, month), tp = tipsOf(me.id, month), tipsOn = !isRestricted() || (State.session||{}).role === 'cashier', wk = 0;
+  var logs = State.clockLogs.filter(function(l){ return l.userId === me.id && Date.now() - new Date(l.inAt) < 8 * 864e5; }), days = shDays(function(k){ var t = logs.filter(function(l){ return todayKey(new Date(l.inAt)) === k; }).reduce(function(a, l){ return a + clockMs(l); }, 0); wk += t; return { t:t, s:fmtHM(t), b:fmtHM(t) }; });
+  return '<div class="sh-card tm-card"><div class="sh-h"><span class="section-title">' + tr('My hours') + '</span><b class="num">' + tr('This month') + ': ' + fmtHM(tot.ms) + '</b></div>' +
+    (wk ? shBars(days, 'hrs') : '<div class="sh-empty">' + tr('No hours in the last 7 days.') + '</div>') +
+    '<div class="sh-line"><span>' + tr('Days worked this month') + '</span><b class="num">' + tot.days + '</b></div>' + (tipsOn || tp > 0 ? '<div class="sh-line"><span>' + tr('Tips this month') + '</span><b class="num">' + fmtMoney(tp) + '</b></div>' : '') +
+    '<div class="sh-chips"><button type="button" data-tm="mytimes">' + tr('My hours') + '</button><button type="button" data-tm="calendar">' + tr('Calendar') + '</button>' + (tipsOn ? '<button type="button" data-tm="tip">' + tr('Record a tip') + '</button>' : '') + '</div></div>';
+}
+var shFin = { at:0, key:'', v:null };
+function shFinNow(){ var key = [WS.id, todayKey(), State.sales.length, State.expenses.length, State.invoices.length].join('|'); if(shFin.key !== key || Date.now() - shFin.at > 15000) shFin = { at:Date.now(), key:key, v:dpFinSummary(dpMonthStart(), todayKey()) }; return shFin.v; }
+function shSalesHtml(me, all, till){
+  var tk = todayKey(), day = function(s){ return todayKey(new Date(s.createdAt)); }, mine = all.filter(function(s){ return day(s) === tk; }), total = posSum(mine), blind = till && tillBlind(till), by = { cash:0, card:0, wallet:0, credit:0 }, best = 0, wk = 0;
+  mine.forEach(function(s){ salePayParts(s).forEach(function(q){ by[q.method] = (by[q.method] || 0) + q.amount; }); });
+  var days = shDays(function(k){ var t = posSum(all.filter(function(s){ return day(s) === k; })); wk += t; if(k !== tk) best = Math.max(best, t); return { t:t, s:fmtMoney(t), b:fmtMoney(t).replace(/[.,]\d\d$/, '') }; }), sum = by.cash + by.card + by.wallet + by.credit;
+  var M = [['cash', 'Cash'], ['card', 'Card'], ['wallet', 'Mobile wallet'], ['credit', 'Credit']];
+  var out = '<div class="sh-card sh-sales"><span class="section-title">' + tr('Your sales today') + '</span><div class="sh-big num">' + fmtMoney(total) + '</div><div class="sh-sub">' + (mine.length ? mine.length + ' ' + tr(mine.length === 1 ? 'sale' : 'sales') + ' · ' + tr('average') + ' ' + fmtMoney(total / mine.length) : tr('No sales yet today. Your first sale shows here.')) + '</div>';
+  if(!blind && sum > 0) out += '<div class="sh-split">' + M.map(function(m){ return by[m[0]] > 0 ? '<i class="p-' + m[0] + '" style="flex:' + by[m[0]] + '"></i>' : ''; }).join('') + '</div><div class="sh-leg">' + M.map(function(m){ return by[m[0]] > 0 ? '<span><i class="p-' + m[0] + '"></i>' + tr(m[1]) + ' <b class="num">' + fmtMoney(by[m[0]]) + '</b></span>' : ''; }).join('') + '</div>';
+  if((best > 0 || total > 0) && me.showGoal !== false){
+    var won = total >= best && total > 0, pct = best > 0 ? Math.min(100, Math.round(total / best * 100)) : 100;
+    out += '<div class="me-goal sh-goal"><div class="gt"><span>' + (won ? tr('New best day!') : tr('Beat your best day')) + '</span><b class="num">' + pct + '%</b></div><div class="gbar"><i style="width:' + pct + '%"></i></div><div class="gs">' + (won ? tr('Well done, keep going!') : fmtMoney(Math.max(0, best - total)) + ' ' + tr('to go')) + '</div></div>';
+  }
+  out += '</div>';
+  out += '<div class="sh-card"><div class="sh-h"><span class="section-title">' + tr('My till') + '</span><em class="sh-pill' + (till ? ' on' : '') + '">' + (till ? tr('Open') : tr('Closed')) + '</em></div>' + (till
+    ? '<div class="sh-line"><span>' + tr('Open since') + '</span><b>' + fmtDateTime(till.openedAt) + '</b></div><div class="sh-line"><span>' + tr('Opening float') + '</span><b class="num">' + fmtMoney(till.openingFloat || 0) + '</b></div>' + (blind ? '<div class="sh-empty">' + tr('Count the cash first. Pesa shows the amounts after your count.') + '</div>' : (function(){ var tt = tillTotals(till.id); return '<div class="sh-line big"><span>' + tr('Cash expected in drawer') + '</span><b class="num">' + fmtMoney((till.openingFloat || 0) + tt.totals.cash - (tt.cashBack || 0)) + '</b></div>'; })())
+    : '<div class="sh-empty">' + tr('Your till is closed. Open it before you start selling.') + '</div>') + '</div>';
+  if(wk > 0) out += '<div class="sh-card"><div class="sh-h"><span class="section-title">' + tr('My last 7 days') + '</span><b class="num">' + fmtMoney(wk) + '</b></div>' + shBars(days) + '</div>';
+  if(all.length) out += '<div class="section-title">' + tr('My recent sales') + '</div><div class="rowlist">' + all.slice(0, 5).map(function(s){ return '<div class="row" role="button" tabindex="0" data-me-sale="' + s.id + '"><div class="main"><div class="title">' + esc(posSaleWho(s)) + '</div><div class="sub">' + esc(fmtDateTime(s.createdAt)) + ' · ' + tr(saleIsSplit(s) ? 'Split payment' : s.paymentMethod === 'wallet' ? 'Mobile wallet' : (s.paymentMethod || 'cash').charAt(0).toUpperCase() + (s.paymentMethod || 'cash').slice(1)) + '</div></div><div class="trail"><div class="amt num">' + fmtMoney(s.total) + '</div></div></div>'; }).join('') + '</div>';
+  return out;
+}
+function renderMe(){
+  var me = State.users.find(function(x){ return x.id === (State.session||{}).userId; }) || {}, role = State.session.role, desk = roleDesk(role), low = shLow(), um = unreadMessages().length, till = State.till.current, mid = '', acts = '';
+  var lowHtml = '<div class="section-title" data-lowlist="1">' + tr('Running low') + ' (' + low.length + ')</div>' + (low.length ? '<div class="rowlist">' + low.slice(0, 6).map(function(p){
+    return '<div class="row"><div class="main"><div class="title">' + esc(p.name) + '</div></div><div class="trail"><div class="amt num" style="color:' + (p.stockQty <= 0 ? 'var(--danger)' : 'inherit') + '">' + (p.stockQty <= 0 ? tr('Out') : p.stockQty + ' ' + esc(p.unit || tr('left'))) + '</div></div></div>'; }).join('') + '</div>' : '<div style="font-size:13px;color:var(--text-muted);">' + tr('Nothing is running low.') + '</div>');
+  var rec = !desk || meHasRecords() ? shBtn('records', 'stocktake', 'My records') : '', tail = (desk ? '' : shBtn('report', 'reports', 'Work report')) + rec + shBtn('myhr', 'hr', 'My leave') + (role === 'stockclerk' ? '' : shBtn('calendar', 'reconcile', 'Calendar')) + shBtn('profile', 'team', 'My profile');
+  if(role === 'cashier'){
+    acts = (me.posAccess === false ? shBtn('sell', 'sell', 'New sale') : shBtn('pos', 'pos', 'Point of sale')) + shBtn(till ? 'till-close' : 'till-open', 'till', till ? 'Close till' : 'Open till');
+    mid = shSalesHtml(me, State.sales.filter(function(s){ return s.cashierName === State.session.name; }), till);
+  } else if(role === 'stockclerk'){
+    acts = shBtn('stock', 'stock', 'Open stock') + shBtn('waste', 'wastage', 'Record wastage') + shBtn('addprod', 'purchase', 'Add a product');
+    var outN = low.filter(function(p){ return p.stockQty <= 0; }).length, good = State.products.length - low.length, pct = State.products.length ? Math.round(good / State.products.length * 100) : 0;
+    mid = '<div class="sh-card"><div class="sh-h"><span class="section-title">' + tr('My shelves') + '</span>' + (State.products.length ? '<b class="num">' + pct + '% ' + tr('well stocked') + '</b>' : '') + '</div>' + (State.products.length ? '<div class="sh-meter"><i style="flex:' + good + '"></i><i class="lo" style="flex:' + (low.length - outN) + '"></i><i class="no" style="flex:' + outN + '"></i></div>' : '') +
+      shKpis([['Products', State.products.length, '', 'stock'], ['Running low', low.length - outN, low.length - outN ? 'gold' : '', 'stock'], ['Out of stock', outN, outN ? 'red' : '', 'stock'], ['Wastage logged', State.wastage.filter(function(w){ return w.userName === State.session.name || w.recordedBy === State.session.name; }).length, '', 'waste']]) + '</div>' + (low.length ? lowHtml : '');
+  } else if(role === 'hr'){
+    var on = State.clockLogs.filter(function(l){ return !l.outAt && Date.now() - new Date(l.inAt) < 16 * 3600000; }).length, pl = dpPendingLeave().length;
+    mid = '<div class="sh-card"><span class="section-title">' + tr('The team today') + '</span>' + shKpis([['Staff', dpStaff().length, '', 'hrdash'], ['On shift now', on, '', 'hrdash'], ['On leave today', dpOnLeave(todayKey()).length, '', 'hrdash'], ['Leave requests', pl, pl ? 'gold' : '', 'hrdash']]) + '</div>';
+  } else if(role === 'finance' || role === 'accountant'){
+    var fin = role === 'finance', f = null;
+    try{ f = (fin ? dpCanFin() : dpCanAcct()) ? shFinNow() : null; }catch(e){}
+    if(f) mid = '<div class="sh-card"><div class="sh-h"><span class="section-title">' + tr('This month') + '</span></div>' + shKpis(fin ? [['Takings', fmtMoney(f.takings), '', 'findash'], ['Spent', fmtMoney(f.spent), 'gold', 'findash'], ['Customers owe', fmtMoney(f.receivables), '', 'findash'], ['You owe suppliers', fmtMoney(f.payables), f.payables > 0 ? 'gold' : '', 'findash']]
+      : [['Income', fmtMoney(f.revenue), '', 'acctdash'], ['Costs', fmtMoney(dpNum(f.cost + f.expenses)), 'gold', 'acctdash'], ['Profit', fmtMoney(f.net), f.net < 0 ? 'red' : '', 'acctdash'], ['VAT on sales', fmtMoney(f.vat), '', 'acctdash']]) + '</div>';
+  }
+  acts += shBtn('inbox', 'messages', 'Messages', um);
+  return '<div class="sh">' + shHero(me, role) + shNextHtml(shSteps(me, role, low)) +
+    (bsOn() ? '<button class="sh-blaze" type="button" data-me="blaze"><img src="' + BZ_FACE + '" alt=""><span><b>' + tr('Ask Blaze') + '</b><em>' + tr('Prices, stock, how to do things and your own hours.') + '</em></span><span class="sh-go" aria-hidden="true">›</span></button>' : '') +
+    '<div class="sh-dock">' + acts + tail + '</div><div class="sh-cols">' + mid + tmCardHtml() + '</div>' + (role === 'cashier' ? '<div data-lowbox="1" style="display:none;">' + lowHtml + '</div>' : '') +
+    (!isInstalledApp() && me.showHints !== false ? '<div class="me-msg" data-me="install"><div class="t">' + ICONS.info + '<span>' + tr('Install Pesa on this device') + '</span></div><div class="s">' + tr('Opens in its own window and works offline.') + '</div></div>' : '') + meEndHtml() + '</div>';
+}
+/*STAFFHOME:END*/
+// the end of a staff dashboard: the pilot form, and the sync strip only where this person can use it
+function meEndHtml(){ var off = true; try{ off = Sync.status().state === 'off'; }catch(e){} return pilotCardHtml() + (off ? '' : syncStripHtml()); }
 function wireMe(root){
   root.querySelectorAll('[data-me]').forEach(function(b){ b.addEventListener('click', function(){
     var k = b.getAttribute('data-me');
@@ -7323,7 +7346,7 @@ function openMyProfileSheet(){
       (me.photo ? '<button class="btn btn-ghost" id="mpPhotoDel" type="button">'+ICONS.trash+' '+tr('Remove photo')+'</button>' : '') +
       '<input type="file" id="mpPhotoFile" accept="image/*" style="display:none">' +
     '</div></div><div id="mpPhotoMsg"></div>' +
-    line(tr('Name'), me.name) + line(tr('Job'), me.jobTitle || tr(ROLE_LABELS[me.role]||me.role)) + line(tr('Employee number'), me.employeeNo) + line(tr('Joined'), me.joinedAt ? fmtDateTime(me.joinedAt) : '') +
+    line(tr('Name'), me.name) + line(tr('Job'), shJob(me, me.role)) + line(tr('Employee number'), me.employeeNo) + line(tr('Joined'), me.joinedAt ? fmtDateNice(me.joinedAt) : '') +
     '<div class="field" style="margin-top:10px;"><label>'+tr('Phone')+'</label><input id="mpPhone" value="'+esc(me.phone||'')+'"></div>' +
     '<div class="field"><label>'+tr('Email')+'</label><input id="mpEmail" type="email" value="'+esc(me.email||'')+'"></div>' +
     '<div class="section-title">'+tr('My work settings')+'</div>' +
@@ -7413,7 +7436,7 @@ var TRK = { range:'today' };
 function teamCardHtml(){
   if(!isManagerOrOwner()) return '';
   var _ur = unreadMessages().length;
-  return (_ur ? '<div class="me-msg" data-goinbox="1"><div class="t">'+ICONS.bolt+'<span>'+_ur+' '+tr(_ur===1?'new message':'new messages')+'</span></div><div class="s">'+esc(msgFromName(unreadMessages()[0])+': '+msgPreview(unreadMessages()[0]).slice(0,90))+'</div></div>' : '');
+  return (_ur ? '<div class="me-msg" data-goinbox="1"><div class="t">'+ICONS.bolt+'<span>'+_ur+' '+tr(_ur===1?'new message':'new messages')+'</span></div><div class="s">'+esc(msgFromName(unreadMessages()[0])+': '+cutWords(msgPreview(unreadMessages()[0]), 90))+'</div></div>' : '');
 }
 var TK_CSS = '<style>' +
   '.tk{--tk-g:#0B6B50;--tk-g2:#1FA97F;--tk-y:#C97A0A;--tk-card:linear-gradient(160deg,#FFFFFF 0%,#F1F8F4 100%);}' +
@@ -7462,7 +7485,7 @@ function tkIcon(k, sz){
   })[k] || '';
 }
 function tkStat(ic, label, value, y, corner, small){
-  return '<div class="tk-stat' + (y ? ' y' : '') + '"><span class="tk-ic">' + tkIcon(ic, 28) + '</span><div class="tk-tx"><div class="tk-l">' + label + '</div><div class="tk-v num' + (small ? ' sm' : '') + '">' + value + '</div></div><span class="tk-corner">' + tkIcon(corner, 22) + '</span></div>';
+  return '<div class="tk-stat' + (y ? ' y' : '') + '"><span class="tk-ic">' + tkIcon(ic, 28) + '</span><div class="tk-tx"><div class="tk-l">' + label + '</div><div class="tk-v num' + (small ? ' sm' : String(value).length > 9 ? ' lng' : '') + '">' + value + '</div></div><span class="tk-corner">' + tkIcon(corner, 22) + '</span></div>';
 }
 function tkBannerHtml(){
   var st = { state:'off', label:'' }; try{ st = Sync.status(); }catch(e){}
@@ -7493,9 +7516,9 @@ function renderTeamTracking(){
     var u = x.u, s = x.s;
     var tillTxt = s.openTill ? tr('Till open')+' · '+fmtMoney(s.expected)+' '+tr('expected') : tr('Till closed');
     var varTxt = s.closed.length ? (Math.abs(s.variance) < 0.01 ? tr('Cash ups balanced') : (s.variance < 0 ? tr('Short')+' '+fmtMoney(Math.abs(s.variance)) : tr('Over')+' '+fmtMoney(s.variance))) : '';
-    var main = u.role === 'stockclerk' ? s.waste.length+' '+tr('wastage records') : s.count+' '+tr('sales')+' · '+tr('avg')+' '+fmtMoney(s.avg);
+    var main = u.role === 'stockclerk' ? s.waste.length+' '+tr('wastage records') : s.count+' '+tr(s.count===1?'sale':'sales')+' · '+tr('avg')+' '+fmtMoney(s.avg);
     return '<div class="row" data-trku="'+u.id+'"><div class="avatar">'+userAvatarInner(u)+'</div><div class="main"><div class="title">'+esc(u.name)+(u.id===best?' ★':'')+(u.active===false?' ('+tr('deactivated')+')':'')+'</div>' +
-      '<div class="sub">'+esc(u.jobTitle||tr(ROLE_LABELS[u.role]||u.role))+' · '+esc(lastSeenText(u))+'</div>' +
+      '<div class="sub">'+esc(shJob(u, u.role))+' · '+esc(lastSeenText(u))+'</div>' +
       '<div class="sub">'+esc(main)+(u.role!=='stockclerk'?' · '+esc(tillTxt):'')+(varTxt?' · '+esc(varTxt):'')+'</div></div>' +
       '<div class="trail"><div class="amt num">'+(u.role==='stockclerk'?'':fmtMoney(s.total))+'</div></div></div>';
   }).join('') + '</div></div>';
@@ -7515,8 +7538,8 @@ function openStaffDetailSheet(uid){
   function line(a,b){ return '<div class="sumline"><span>'+a+'</span><span class="num" style="text-align:right;">'+b+'</span></div>'; }
   var rangeLbl = { today:'Today', '7':'Last 7 days', month:'This month', all:'All' }[TRK.range];
   var h = '<div class="sheet-head"><h2>'+esc(u.name)+'</h2></div>' +
-    '<div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">'+esc(u.jobTitle||tr(ROLE_LABELS[u.role]||u.role))+(u.employeeNo?' · '+esc(u.employeeNo):'')+' · '+esc(lastSeenText(u))+'</div>' +
-    '<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">'+(u.joinedAt?tr('Joined')+' '+fmtDateTime(u.joinedAt):'')+(u.approvedBy?' · '+tr('Approved by')+' '+esc(u.approvedBy):'')+(u.phone?' · '+esc(u.phone):'')+(u.email?' · '+esc(u.email):'')+' · '+tr('Point of sale')+': '+(u.posAccess===false||u.role==='stockclerk'?tr('No'):tr('Yes'))+'</div>' +
+    '<div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">'+esc(shJob(u, u.role))+(u.employeeNo?' · '+esc(u.employeeNo):'')+' · '+esc(lastSeenText(u))+'</div>' +
+    '<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">'+(u.joinedAt?tr('Joined')+' '+fmtDateNice(u.joinedAt):'')+(u.approvedBy?' · '+tr('Approved by')+' '+esc(u.approvedBy):'')+(u.phone?' · '+esc(u.phone):'')+(u.email?' · '+esc(u.email):'')+' · '+tr('Point of sale')+': '+(u.posAccess===false||u.role==='stockclerk'?tr('No'):tr('Yes'))+'</div>' +
     '<div class="section-title">'+tr(rangeLbl)+'</div>';
   if(u.role === 'stockclerk'){
     h += line(tr('Wastage records'), s.waste.length) + s.waste.slice(0,15).map(function(w){ return line(esc(fmtDateTime(w.createdAt))+' · '+esc(w.productName||''), w.qty+' · '+esc(w.reason||'')); }).join('');
@@ -8161,7 +8184,7 @@ function openWorkReportSheet(uid){
     var r = workReportSnapshot(u, kind, period()), f = r.figures;
     ov.querySelector('#wrPrev').innerHTML = '<div class="rowlist">' + (u.role === 'stockclerk'
       ? '<div class="row"><div class="main"><div class="title">'+tr('Wastage records')+'</div></div><div class="trail num">'+f.waste.length+'</div></div>'
-      : '<div class="row"><div class="main"><div class="title">'+tr('Sales')+'</div><div class="sub">'+f.count+' · '+f.items+' '+tr('items')+'</div></div><div class="trail num">'+fmtMoney(f.total)+'</div></div>' +
+      : '<div class="row"><div class="main"><div class="title">'+tr('Sales')+'</div><div class="sub">'+f.count+' · '+f.items+' '+tr(f.items===1?'item':'items')+'</div></div><div class="trail num">'+fmtMoney(f.total)+'</div></div>' +
         '<div class="row"><div class="main"><div class="title">'+tr('Cash')+' / '+tr('Card')+'</div></div><div class="trail num">'+fmtMoney(f.by.cash.t)+' / '+fmtMoney(f.by.card.t)+'</div></div>' +
         '<div class="row"><div class="main"><div class="title">'+tr('Till sessions')+'</div></div><div class="trail num">'+f.tills.length+'</div></div>') + '</div>';
   }
@@ -9451,7 +9474,7 @@ function warmHello(){ var nm = warmName(); return tr(warmGreeting()) + (nm ? ', 
    you opened instead of leaving Pesa. History entries are kept in line with what is on screen:
    one base entry, one per page you moved away from, and one while a sheet is open. */
 var NavBack = (function(){
-  var tabStack = [], sheetPushed = false, ignore = 0, ready = false;
+  var tabStack = [], sheetPushed = false, depth = 0, ignore = 0, ready = false;
   function sheetOpen(){ var r = document.getElementById('modalRoot'), a = document.getElementById('authModalRoot'); var g = document.getElementById('agentRoot'); return !!((r && r.firstChild) || (a && a.firstChild) || (g && g.firstChild)); }
   function homeTab(){ try{ return State.session ? roleTabs(State.session.role)[0] : 'dashboard'; }catch(e){ return 'dashboard'; } }
   function init(){
@@ -9459,18 +9482,18 @@ var NavBack = (function(){
     try{ history.replaceState({ pesa:'base' }, ''); }catch(e){}
     window.addEventListener('popstate', function(){
       if(ignore > 0){ ignore--; return; }
-      if(sheetOpen()){ sheetPushed = false; closeModal(); return; }
+      if(sheetOpen()){ if(depth > 1) depth = 1; else { sheetPushed = false; depth = 0; } npClose(); return; }   // two steps deep: the main page comes back and keeps its own step
       if(tabStack.length){ State.tab = tabStack.pop(); render(); }
     });
   }
   function onOwnEntry(kind){ try{ return !!(history.state && history.state.pesa === kind); }catch(e){ return false; } }
-  function sheetOpened(){ init(); if(!sheetPushed){ try{ history.pushState({ pesa:'sheet' }, ''); sheetPushed = true; }catch(e){} } }
+  function sheetOpened(nested){ init(); try{ if(!sheetPushed){ history.pushState({ pesa:'sheet' }, ''); sheetPushed = true; depth = 1; } if(nested && depth === 1){ history.pushState({ pesa:'sheet' }, ''); depth = 2; } }catch(e){} }
   function sheetClosed(){
     setTimeout(function(){
       if(sheetPushed && !sheetOpen()){
-        sheetPushed = false;
+        var n = Math.max(1, depth); sheetPushed = false; depth = 0;
         // only step back over an entry Pesa pushed itself. Going back from the base entry would leave the app (a blank page)
-        if(onOwnEntry('sheet')){ ignore++; try{ history.back(); }catch(e){ ignore--; } }
+        if(onOwnEntry('sheet')){ ignore++; try{ history.go(-n); }catch(e){ ignore--; } }
       }
     }, 0);
   }
@@ -9478,14 +9501,14 @@ var NavBack = (function(){
     init(); if(from === to) return;
     tabStack.push(from);
     try{
-      if(sheetPushed && !sheetOpen()){ sheetPushed = false; history.replaceState({ pesa:'tab' }, ''); }   // the closed sheet's entry becomes this page's entry
+      if(sheetPushed && !sheetOpen()){ sheetPushed = false; depth = 0; history.replaceState({ pesa:'tab' }, ''); }   // the closed sheet's entry becomes this page's entry
       else history.pushState({ pesa:'tab' }, '');
     }catch(e){}
   }
   function canGoBack(){ return sheetOpen() || tabStack.length > 0 || State.tab !== homeTab(); }
   function back(){
     // never call history.back() from the base entry: it would leave Pesa. Close the sheet or go to the earlier page directly instead
-    if(sheetOpen() && !onOwnEntry('sheet')){ sheetPushed = false; closeModal(); return; }
+    if(sheetOpen() && !onOwnEntry('sheet')){ sheetPushed = false; depth = 0; npClose(); return; }
     if(!sheetOpen() && tabStack.length && !onOwnEntry('tab')){ State.tab = tabStack.pop(); render(); return; }
     if(sheetOpen() || tabStack.length){ try{ history.back(); }catch(e){} return; }
     if(State.tab !== homeTab()){ State.tab = homeTab(); render(); }
@@ -9541,8 +9564,9 @@ function openSheet(innerHtml, opts){
   overlay.addEventListener('mousedown', function(e){ if(e.target === overlay) closeModal(); });
   root.innerHTML = '';
   root.appendChild(overlay);
+  if(!opts.root && !opts.center) npOpened(overlay);
   try{
-    NavBack.sheetOpened();
+    NavBack.sheetOpened(!!overlay._npParent);
     var sh = overlay.firstChild;
     if(!opts.center && !opts.noBack && !overlay.querySelector('.drawer-close, #vsBack, #vlBack, .mv-full, #cnAgree, #licGate, [data-noback]')){
       var bb = document.createElement('button'); bb.type = 'button'; bb.className = 'sheet-backrow'; bb.innerHTML = ICONS.back + '<span>' + esc(tr('Back')) + '</span>';
@@ -10705,7 +10729,7 @@ function openPosSettleSheet(id){
   var past = State.posBatches.filter(function(b){ return b.deviceId === id; }).slice(0,4);
   var html = '<div class="sheet-head"><h2>'+tr('Settle card batch')+'</h2></div>' +
     '<div class="banner">'+ICONS.info+'<span>'+tr('Run the end of day settlement on the card machine, then type in the totals it printed. Pesa compares them with the card sales recorded here.')+'</span></div>' +
-    '<div class="sumline"><span>'+tr('Recorded in Pesa')+'</span><span class="num">'+fmtMoney(st.batchTotal)+' · '+st.batchCount+' '+tr('sales')+'</span></div>' +
+    '<div class="sumline"><span>'+tr('Recorded in Pesa')+'</span><span class="num">'+fmtMoney(st.batchTotal)+' · '+st.batchCount+' '+tr(st.batchCount===1?'sale':'sales')+'</span></div>' +
     '<div class="field"><label>'+tr('Terminal batch total (N$)')+'</label><input id="sbTotal" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>' +
     '<div class="field"><label>'+tr('Terminal transaction count')+'</label><input id="sbCount" type="number" inputmode="numeric" placeholder="0"></div>' +
     '<div id="sbRes"></div>' +
@@ -14818,7 +14842,7 @@ function openInvoiceSheet(prefill){
       if(c){ prefillCustomerId = c.id; ov.querySelector('#invBillName').value = c.name || ''; var ct = [c.phone, c.email, c.address].filter(Boolean).join('\n'); ov.querySelector('#invBillContact').value = ct; }
     }
     var total = sales.reduce(function(a,x){ return a + (x.total||0); }, 0);
-    msg.innerHTML = '<div class="banner" style="display:block;color:var(--success);">'+sales.length+' '+tr('sales gathered')+' · '+order.length+' '+tr('items')+' · '+fmtMoney(total)+'</div>';
+    msg.innerHTML = '<div class="banner" style="display:block;color:var(--success);">'+sales.length+' '+tr(sales.length===1?'sale gathered':'sales gathered')+' · '+order.length+' '+tr(order.length===1?'item':'items')+' · '+fmtMoney(total)+'</div>';
   });
   var pickBtn = ov.querySelector('#invPickBtn');
   if(pickBtn) pickBtn.addEventListener('click', function(){
@@ -15235,7 +15259,7 @@ function openCustomReportSheet(){
     if(e){ pv.innerHTML = ''; return; }
     var f = customReportFigures(v.from, v.to, v.scope);
     pv.innerHTML = '<div class="rowlist">' +
-      '<div class="row"><div class="main"><div class="title">'+tr(f.vatOnSales ? 'Sales, excluding VAT' : 'Sales')+'</div><div class="sub">'+f.salesCount+' '+tr('sales')+'</div></div><div class="trail num">'+fmtMoney(f.revenue)+'</div></div>' +
+      '<div class="row"><div class="main"><div class="title">'+tr(f.vatOnSales ? 'Sales, excluding VAT' : 'Sales')+'</div><div class="sub">'+f.salesCount+' '+tr(f.salesCount===1?'sale':'sales')+'</div></div><div class="trail num">'+fmtMoney(f.revenue)+'</div></div>' +
       '<div class="row"><div class="main"><div class="title">'+tr('Cost of sales')+'</div></div><div class="trail num">'+fmtMoney(f.cogs)+'</div></div>' +
       '<div class="row"><div class="main"><div class="title">'+tr('Running costs')+'</div></div><div class="trail num">'+fmtMoney(f.expensesTotal)+'</div></div>' +
       '<div class="row"><div class="main"><div class="title">'+tr('Profit after expenses')+'</div></div><div class="trail num"><b>'+fmtMoney(f.netProfit)+'</b></div></div>' +
@@ -23829,7 +23853,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.642';
+var APP_VERSION = '2026.10.643';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24129,7 +24153,7 @@ function openBackupsSheet(){
   function paint(){
     Backups.list().then(function(rows){
       ov.querySelector('#bkList').innerHTML = rows.length ? '<div class="rowlist">' + rows.map(function(r){
-        return '<div class="row"><div class="main"><div class="title">'+fmtDateTime(new Date(r.at).toISOString())+'</div><div class="sub">'+(r.counts?r.counts.products+' '+tr('products')+', '+r.counts.customers+' '+tr('customers')+', '+r.counts.sales+' '+tr('sales')+' · ':'')+fmtBytes(r.size)+' · '+(r.reason==='auto'?tr('automatic'):tr('manual'))+'</div></div>' +
+        return '<div class="row"><div class="main"><div class="title">'+fmtDateTime(new Date(r.at).toISOString())+'</div><div class="sub">'+(r.counts?cntWord(r.counts.products, 'product', 'products')+', '+cntWord(r.counts.customers, 'customer', 'customers')+', '+cntWord(r.counts.sales, 'sale', 'sales')+' · ':'')+fmtBytes(r.size)+' · '+(r.reason==='auto'?tr('automatic'):tr('manual'))+'</div></div>' +
           '<div class="trail" style="display:flex;gap:6px;"><button class="btn btn-ghost" data-bk-dl="'+r.key+'" type="button">'+tr('Download')+'</button><button class="btn btn-ghost" data-bk-rs="'+r.key+'" type="button">'+tr('Restore')+'</button></div></div>';
       }).join('') + '</div>' : '<div class="empty"><div class="t">'+tr('No backups yet')+'</div></div>';
       ov.querySelectorAll('[data-bk-dl]').forEach(function(b){ b.addEventListener('click', function(){
@@ -24213,6 +24237,11 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.643', items:[
+    'Every staff dashboard has a new look: clock in at the top, the one thing to do next, and only the buttons and figures for that job',
+    'Back now returns to the page you came from, at the same place',
+    'Every page of the menu was checked: customers who owe you and suppliers you owe open with a tap, large amounts fit on phones, and growth compares the same number of days'
+  ] },
   { v:'2026.10.642', items:[
     'The login email now says Pesa, by Mula Pride Technologies, and names the business on its own line'
   ] },
@@ -35797,7 +35826,7 @@ function openBranchDashSheet(period){
     '<div class="actions" style="margin-bottom:8px;">' + [['today', 'Today'], ['month', 'This month'], ['year', 'This year']].map(function(p){ return '<button class="btn ' + (p[0] === period ? 'btn-primary' : 'btn-ghost') + '" type="button" data-bp="' + p[0] + '">' + tr(p[1]) + '</button>'; }).join('') + '</div>' +
     '<div class="stats"><div class="stat"><div class="lbl">' + tr('Sales') + '</div><div class="v num">' + fmtMoney(tot.sales) + '</div></div><div class="stat"><div class="lbl">' + tr('Profit on sales') + '</div><div class="v num">' + fmtMoney(tot.profit) + '</div></div><div class="stat"><div class="lbl">' + tr('Sales made') + '</div><div class="v num">' + tot.count + '</div></div><div class="stat"><div class="lbl">' + tr('Stock at cost') + '</div><div class="v num">' + fmtMoney(tot.stock) + '</div></div></div>' +
     (rows.length ? '<div class="rowlist">' + rows.map(function(r){ var w = best > 0 ? Math.max(2, Math.round(Math.max(0, r.sales) * 100 / best)) : 0;
-      return '<div class="row" data-bbranch="' + esc(r.id) + '"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + r.count + ' ' + tr('sales') + ' · ' + tr('profit') + ' ' + fmtMoney(r.profit) + ' · ' + tr('stock') + ' ' + fmtMoney(r.stockCost) + (r.low ? ' · ' + r.low + ' ' + tr('low') : '') + '</div><div style="height:6px;border-radius:3px;background:rgba(8,120,90,.15);margin-top:6px;"><div style="height:6px;border-radius:3px;background:#0B7A5C;width:' + w + '%;"></div></div></div><div class="trail num">' + fmtMoney(r.sales) + '</div></div>'; }).join('') + '</div>' : '<div class="empty-note">' + tr('No branches yet. Add branches from the menu.') + '</div>') +
+      return '<div class="row" data-bbranch="' + esc(r.id) + '"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + r.count + ' ' + tr(r.count === 1 ? 'sale' : 'sales') + ' · ' + tr('profit') + ' ' + fmtMoney(r.profit) + ' · ' + tr('stock') + ' ' + fmtMoney(r.stockCost) + (r.low ? ' · ' + r.low + ' ' + tr('low') : '') + '</div><div style="height:6px;border-radius:3px;background:rgba(8,120,90,.15);margin-top:6px;"><div style="height:6px;border-radius:3px;background:#0B7A5C;width:' + w + '%;"></div></div></div><div class="trail num">' + fmtMoney(r.sales) + '</div></div>'; }).join('') + '</div>' : '<div class="empty-note">' + tr('No branches yet. Add branches from the menu.') + '</div>') +
     '<div class="note" style="margin:8px 0;">' + tr('Stock with no branch is shown as Whole shop. Refunds are taken off the sales.') + ' ' + tr('Profit on sales leaves VAT out and is before running costs.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost" id="bdCsv" type="button">' + tr('Download CSV') + '</button><button class="btn btn-ghost" id="bdClose" type="button">' + tr('Close') + '</button></div>';
   var ov = openSheet(html);
@@ -36676,7 +36705,7 @@ function openCashFlowSheet(from, to){
   var html = '<div class="sheet-head"><h2>' + tr('Cash flow') + '</h2></div><div class="field-row">' + dpField('From', '<input id="cfFrom" type="date" value="' + from + '">') + dpField('To', '<input id="cfTo" type="date" value="' + to + '">') + '</div>' +
     '<div class="stats">' + dpStat('Money in', fmtMoney(cf.inn), 'var(--success)') + dpStat('Money out', fmtMoney(cf.out), 'var(--danger)') + dpStat('Net', fmtMoney(dpNum(cf.inn - cf.out)), cf.inn >= cf.out ? 'var(--success)' : 'var(--danger)') + '</div>' +
     '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><tr style="text-align:right;color:var(--text-muted);"><th style="text-align:left;padding:4px 6px;">' + tr('Day') + '</th><th style="padding:4px 6px;">' + tr('In') + '</th><th style="padding:4px 6px;">' + tr('Out') + '</th><th style="padding:4px 6px;">' + tr('Running') + '</th></tr>' +
-      cf.rows.filter(function(x){ return x.inn || x.out; }).map(function(x){ return '<tr style="text-align:right;border-top:1px solid var(--border);"><td style="text-align:left;padding:4px 6px;">' + esc(x.day.slice(5)) + '</td><td style="padding:4px 6px;">' + fmtMoney(x.inn) + '</td><td style="padding:4px 6px;">' + fmtMoney(x.out) + '</td><td style="padding:4px 6px;">' + fmtMoney(x.run) + '</td></tr>'; }).join('') + '</table></div>' +
+      cf.rows.filter(function(x){ return x.inn || x.out; }).map(function(x){ return '<tr style="text-align:right;border-top:1px solid var(--border);"><td style="text-align:left;padding:4px 6px;">' + esc(fmtDateNice(x.day)) + '</td><td style="padding:4px 6px;">' + fmtMoney(x.inn) + '</td><td style="padding:4px 6px;">' + fmtMoney(x.out) + '</td><td style="padding:4px 6px;">' + fmtMoney(x.run) + '</td></tr>'; }).join('') + '</table></div>' +
     '<div class="banner" style="display:block;">' + tr('Money in is cash, card and mobile wallet takings. Money out is expenses and payments to suppliers. Credit sales are not money in until the customer pays, and customer payments on account are not included.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="cfCsv" type="button">' + tr('Download as CSV') + '</button></div>' + dpBackBtn('cfBack');
   var ov = openSheet(html);
@@ -36690,9 +36719,9 @@ function openExpenseCatSheet(){
   var p = dpPeriod(), f = dpFinSummary(p.from, p.to), cats = Object.keys(f.cats).sort(function(a, b){ return f.cats[b] - f.cats[a]; }), months = [];
   for(var i = 5; i >= 0; i--){ var m = dpAddMonths(todayKey(), -i); months.push({ m:m.slice(0, 7), v:dpNum(btExpensesBetween(m, dpMonthEnd(m)).reduce(function(a, e){ return a + (Number(e.amount) || 0); }, 0)) }); }
   var mx = Math.max.apply(null, months.map(function(x){ return x.v; }).concat([1]));
-  var html = '<div class="sheet-head"><h2>' + tr('Expenses by category') + '</h2></div><div class="banner" style="display:block;">' + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + ' · ' + tr('Total') + ' <b>' + fmtMoney(f.spent) + '</b></div>' +
+  var html = '<div class="sheet-head"><h2>' + tr('Expenses by category') + '</h2></div><div class="banner" style="display:block;">' + esc(fmtDateNice(p.from)) + ' ' + tr('to') + ' ' + esc(fmtDateNice(p.to)) + ' · ' + tr('Total') + ' <b>' + fmtMoney(f.spent) + '</b></div>' +
     (cats.length ? '<div class="rowlist">' + cats.map(function(c){ var pc = f.spent ? Math.round(f.cats[c] * 100 / f.spent) : 0; return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><span>' + esc(c) + '</span><span class="num">' + fmtMoney(f.cats[c]) + ' · ' + pc + '%</span></div>' + btBar(pc, 'var(--primary)') + '</div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('No expenses in these dates.') + '</div>') +
-    '<div class="section-title">' + tr('Last six months') + '</div><div class="rowlist">' + months.map(function(x){ return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><span>' + esc(x.m) + '</span><span class="num">' + fmtMoney(x.v) + '</span></div>' + btBar(Math.round(x.v * 100 / mx), 'var(--accent)') + '</div>'; }).join('') + '</div>' +
+    '<div class="section-title">' + tr('Last six months') + '</div><div class="rowlist">' + months.map(function(x){ return '<div class="row" style="display:block;"><div style="display:flex;justify-content:space-between;"><span>' + esc(payMonthLabel(x.m)) + '</span><span class="num">' + fmtMoney(x.v) + '</span></div>' + btBar(Math.round(x.v * 100 / mx), 'var(--accent)') + '</div>'; }).join('') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="ecCsv" type="button">' + tr('Download as CSV') + '</button></div>' + dpBackBtn('ecBack');
   var ov = openSheet(html);
   ov.querySelector('#ecBack').addEventListener('click', function(){ closeModal(); openFinanceDept(); });
@@ -36703,11 +36732,12 @@ function openPayablesSheet(){
   var rows = (State.suppliers || []).map(function(s){ var a = dpAgeing(s.id); return { s:s, a:a }; }).filter(function(x){ return x.a.total > 0; }).sort(function(a, b){ return b.a.total - a.a.total; });
   var tot = rows.reduce(function(a, x){ return a + x.a.total; }, 0), col = function(k){ return dpNum(rows.reduce(function(a, x){ return a + x.a[k]; }, 0)); };
   var html = '<div class="sheet-head"><h2>' + tr('Suppliers and ageing') + '</h2></div><div class="stats">' + dpStat('You owe suppliers', fmtMoney(dpNum(tot)), tot > 0 ? 'var(--danger)' : '') + dpStat('0 to 30 days', fmtMoney(col('cur'))) + dpStat('31 to 60 days', fmtMoney(col('d30'))) + dpStat('61 to 90 days', fmtMoney(col('d60'))) + dpStat('Over 90 days', fmtMoney(col('d90')), col('d90') > 0 ? 'var(--danger)' : '') + '</div>' +
-    (rows.length ? '<div class="rowlist">' + rows.map(function(x){ return '<div class="row"><div class="main"><div class="title">' + esc(x.s.name) + '</div><div class="sub">' + tr('Current') + ' ' + fmtMoney(x.a.cur) + ' · 31+ ' + fmtMoney(dpNum(x.a.d30 + x.a.d60 + x.a.d90)) + '</div></div><div class="trail num">' + fmtMoney(x.a.total) + '</div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('You owe no supplier anything.') + '</div>') +
+    (rows.length ? '<div class="rowlist">' + rows.map(function(x){ return '<div class="row" role="button" tabindex="0" data-pys="' + esc(x.s.id) + '"><div class="main"><div class="title">' + esc(x.s.name) + '</div><div class="sub">' + tr('Current') + ' ' + fmtMoney(x.a.cur) + ' · 31+ ' + fmtMoney(dpNum(x.a.d30 + x.a.d60 + x.a.d90)) + '</div></div><div class="trail num">' + fmtMoney(x.a.total) + '</div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('You owe no supplier anything.') + '</div>') +
     '<div class="banner" style="display:block;">' + tr('Payments are matched to the oldest bills first. Add supplier bills and payments on the Suppliers page.') + '</div>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="pyCsv" type="button">' + tr('Download as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="pySup" type="button">' + tr('Open suppliers') + '</button></div>' + dpBackBtn('pyBack');
   var ov = openSheet(html);
   ov.querySelector('#pyBack').addEventListener('click', function(){ closeModal(); openFinanceDept(); });
+  ov.querySelectorAll('[data-pys]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openSupplierStatementSheet(b.getAttribute('data-pys')); }); });
   ov.querySelector('#pySup').addEventListener('click', function(){ dpGo('suppliers'); });
   ov.querySelector('#pyCsv').addEventListener('click', function(){ dpDownload('suppliers-ageing-' + todayKey() + '.csv', [['Supplier', 'Total owed', '0 to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days']].concat(rows.map(function(x){ return [x.s.name, x.a.total, x.a.cur, x.a.d30, x.a.d60, x.a.d90]; }))); });
 }
@@ -36715,10 +36745,11 @@ function openReceivablesSheet(){
   if(!dpCanFin()){ toast(tr('That page is for owners and managers.')); return; }
   var list = (State.customers || []).filter(function(c){ return (Number(c.balance) || 0) > 0; }).sort(function(a, b){ return b.balance - a.balance; }), tot = dpNum(list.reduce(function(a, c){ return a + c.balance; }, 0));
   var html = '<div class="sheet-head"><h2>' + tr('Customers who owe you') + '</h2></div><div class="stats">' + dpStat('Total owed', fmtMoney(tot), tot > 0 ? 'var(--danger)' : '') + dpStat('Customers', String(list.length)) + '</div>' +
-    (list.length ? '<div class="rowlist">' + list.map(function(c){ var lim = Number(c.creditLimit) || 0; return '<div class="row"><div class="main"><div class="title">' + esc(c.name) + '</div><div class="sub">' + esc(c.phone || '') + (lim ? ' · ' + tr('limit') + ' ' + fmtMoney(lim) + (c.balance > lim ? ' · ' + tr('over the limit') : '') : '') + '</div></div><div class="trail num">' + fmtMoney(c.balance) + '</div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('Nobody owes you anything.') + '</div>') +
+    (list.length ? '<div class="rowlist">' + list.map(function(c){ var lim = Number(c.creditLimit) || 0; return '<div class="row" role="button" tabindex="0" data-rvc="' + esc(c.id) + '"><div class="main"><div class="title">' + esc(c.name) + '</div><div class="sub">' + esc(c.phone || '') + (lim ? ' · ' + tr('limit') + ' ' + fmtMoney(lim) + (c.balance > lim ? ' · ' + tr('over the limit') : '') : '') + '</div></div><div class="trail num">' + fmtMoney(c.balance) + '</div></div>'; }).join('') + '</div>' : '<div class="empty" style="padding:14px 8px;">' + tr('Nobody owes you anything.') + '</div>') +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="rvCsv" type="button">' + tr('Download as CSV') + '</button></div><div class="actions"><button class="btn btn-ghost btn-block" id="rvCr" type="button">' + tr('Open credit') + '</button></div>' + dpBackBtn('rvBack');
   var ov = openSheet(html);
   ov.querySelector('#rvBack').addEventListener('click', function(){ closeModal(); openFinanceDept(); });
+  ov.querySelectorAll('[data-rvc]').forEach(function(b){ b.addEventListener('click', function(){ closeModal(); openCustomerProfileSheet(b.getAttribute('data-rvc')); }); });
   ov.querySelector('#rvCr').addEventListener('click', function(){ dpGo('tab-credit'); });
   ov.querySelector('#rvCsv').addEventListener('click', function(){ dpDownload('customers-owing-' + todayKey() + '.csv', [['Customer', 'Phone', 'Balance', 'Credit limit']].concat(list.map(function(c){ return [c.name, c.phone || '', dpNum(c.balance), Number(c.creditLimit) || 0]; }))); });
 }
@@ -37443,9 +37474,11 @@ function pchQuarters(now){
   var before = dpFinSummary((y - 1) + '-10-01', (y - 1) + '-12-31').revenue;
   var list = [0, 1, 2, 3].map(function(i){
     var from = y + '-' + starts[i], to = y + '-' + ends[i], started = from <= t, f = started ? dpFinSummary(from, to > t ? t : to) : null;
-    return { name:'Q' + (i + 1), started:started, rev:f ? f.revenue : 0, cost:f ? dpNum(f.cost + f.expenses) : 0, net:f ? f.net : 0, growth:null };
+    // the running quarter is compared with the same number of days of the quarter before, not with the whole of it
+    var pf = i ? y + '-' + starts[i - 1] : (y - 1) + '-10-01', pe = i ? y + '-' + ends[i - 1] : (y - 1) + '-12-31', pt = started && to > t ? btAddDays(pf, Math.round((new Date(t + 'T12:00:00') - new Date(from + 'T12:00:00')) / 864e5)) : '';
+    return { name:'Q' + (i + 1), part:pt ? dpFinSummary(pf, pt < pe ? pt : pe).revenue : null, started:started, rev:f ? f.revenue : 0, cost:f ? dpNum(f.cost + f.expenses) : 0, net:f ? f.net : 0, growth:null };
   });
-  list.forEach(function(q){ if(q.started && before > 0) q.growth = Math.round((q.rev - before) * 1000 / before) / 10; before = q.started ? q.rev : 0; });
+  list.forEach(function(q){ var b = q.part != null ? q.part : before; if(q.started && b > 0) q.growth = Math.round((q.rev - b) * 1000 / b) / 10; before = q.started ? q.rev : 0; });
   return { year:y, q:list };
 }
 function pchTrendSvg(Q){
@@ -37554,7 +37587,7 @@ function pchAllHtml(cats, range, key){
   pchStyle(); PCH_K = key || 'r:';
   var Q = pchQuarters(), months = pchMonths(12), year = String(Q.year) + (months.some(function(m){ return m.f.vat; }) ? ' · ' + tr('VAT left out') : '');
   return '<div class="pchart-all">' + pchCard('Sales and net profit by quarter', year, pchTrendSvg(Q)) +
-    pchCard('Quarterly growth', tr('Sales against the quarter before'), pchGrowthSvg(Q)) +
+    pchCard('Quarterly growth', tr('Sales against the same days of the quarter before'), pchGrowthSvg(Q)) +
     pchCard('Expenses breakdown', range, pchPieHtml(cats)) +
     pchCard('Sales by payment method', tr('Last 12 months'), pchAreaHtml(months)) +
     pchCard('Sales growth', tr('Last 6 months') + (year.length > 4 ? ' · ' + tr('VAT left out') : ''), pchRiseHtml(months.slice(-6))) +
@@ -38329,8 +38362,8 @@ function sdFxAttHtml(items){
 }
 function sdFxPeriodHtml(selectHtml, p, prev, customHtml){
   return '<div class="fx-card fx-per">' + sdFxIcon('cal', 30) + '<div class="f"><label for="fdPeriod">' + tr('Period') + '</label>' + selectHtml + '</div>' +
-    '<span class="rng">' + sdFxIcon('cal', 16) + esc(p.from) + ' ' + tr('to') + ' ' + esc(p.to) + '</span>' +
-    '<div class="cmp">' + esc(tr('Arrows compare with') + ' ' + prev.from + ' ' + tr('to') + ' ' + prev.to + '.') + '</div></div>' + (customHtml || '');
+    '<span class="rng">' + sdFxIcon('cal', 16) + esc(fmtDateNice(p.from)) + ' ' + tr('to') + ' ' + esc(fmtDateNice(p.to)) + '</span>' +
+    '<div class="cmp">' + esc(tr('Arrows compare with') + ' ' + fmtDateNice(prev.from) + ' ' + tr('to') + ' ' + fmtDateNice(prev.to) + '.') + '</div></div>' + (customHtml || '');
 }
 function sdFxKpisHtml(f, fp, ser){
   var col = function(fn){ return ser.map(fn); };
@@ -45304,7 +45337,7 @@ function pcCardHtml(m){
     if(s && (isManagerOrOwner() || s.cashierName === State.session.name)) act = '<button type="button" data-cact="sale" data-cid="' + esc(c.id) + '">' + tr('Open receipt') + '</button>';
   } else if(c.t === 'cust'){
     var u = (State.customers || []).find(function(x){ return x.id === c.id; }); h = '<span class="mv-c-ci">👤</span><div><b>' + esc(c.name) + '</b>' + (u && isManagerOrOwner() ? '<span class="mv-c-big">' + tr('Owes') + ' ' + fmtMoney(u.balance || 0) + '</span>' : '') + '<small>' + esc(u && u.phone || '') + '</small></div>';
-  } else if(c.t === 'today') h = '<span class="mv-c-ci">💰</span><div><b>' + tr('Sales so far') + '</b><span class="mv-c-big">' + fmtMoney(c.total) + '</span><small>' + c.n + ' ' + tr('sales') + ' · ' + esc(fmtDateTime(c.at)) + '</small></div>';
+  } else if(c.t === 'today') h = '<span class="mv-c-ci">💰</span><div><b>' + tr('Sales so far') + '</b><span class="mv-c-big">' + fmtMoney(c.total) + '</span><small>' + c.n + ' ' + tr(c.n === 1 ? 'sale' : 'sales') + ' · ' + esc(fmtDateTime(c.at)) + '</small></div>';
   else if(c.t === 'low'){
     var rows = (c.ids || []).map(function(id){ return (State.products || []).find(function(x){ return x.id === id; }); }).filter(Boolean);
     return '<div class="mv-c-card list"><b>⚠️ ' + tr('Low stock list') + '</b>' + rows.map(function(x){ var ok = pcFree(x) > lowOf(x); return '<div class="ln"><span>' + (ok ? '✅ ' : '') + esc(x.name) + '</span><em>' + esc(pcStockText(x)) + '</em></div>'; }).join('') + '<small><i class="mv-c-live"></i>' + tr('Live') + '</small></div>';
@@ -47975,6 +48008,34 @@ setInterval(updateHeader, 60000);
   });
 })();
 
+/*NAVPARENT:START (generated by tools/embed_block.py from tools/nav_parent.js, edit that file instead)*/
+/* ---- Back goes one page back: a page opened from HR, Finance, Accounting, Settings or a menu group returns there, at the same place. ---- */
+var _npFrom = null;   // the last press inside such a page: { go, at }
+function npHub(fn){
+  return function wrapped(){
+    var self = this, args = arguments, r = fn.apply(this, arguments);
+    try{ var root = document.getElementById('modalRoot'), ov = root && root.lastElementChild; if(ov && ov.classList.contains('overlay')){ ov._npGo = function(){ _npFrom = null; wrapped.apply(self, args); }; ov._npParent = null; } }catch(e){}
+    return r;
+  };
+}
+/** Called by openSheet for every new page. */
+function npOpened(ov){ if(_npFrom && Date.now() - _npFrom.at < 1500){ ov._npParent = _npFrom.go; } }
+/** Closes the page on top and, when it was opened from a main page, shows that page again. */
+function npClose(){
+  var root = document.getElementById('modalRoot'), ov = root && root.lastElementChild, go = ov && ov._npParent;
+  _npFrom = null; closeModal();
+  if(go && State.session) try{ go(); }catch(e){}
+}
+document.addEventListener('click', function(e){
+  var ov = e.target && e.target.closest ? e.target.closest('#modalRoot .overlay') : null; if(!ov){ _npFrom = null; return; }
+  if(e.target.closest('.sheet-backrow')) return;
+  var go = ov._npParent || null;
+  if(ov._npGo){ var again = ov._npGo, sh = ov.querySelector('.sheet'), top = sh ? sh.scrollTop : 0, otop = ov.scrollTop;
+    go = function(){ again(); var put = function(){ var o = document.querySelector('#modalRoot .overlay'), s = o && o.querySelector('.sheet'); if(s && o._npGo){ s.scrollTop = top; o.scrollTop = otop; } }; put(); setTimeout(put, 120); }; }
+  _npFrom = go ? { go:go, at:Date.now() } : null;
+}, true);
+openHrDept = npHub(openHrDept); openFinanceDept = npHub(openFinanceDept); openAccountantSheet = npHub(openAccountantSheet); openSettingsSheet = npHub(openSettingsSheet); openMenuHub = npHub(openMenuHub); openBizHub = npHub(openBizHub);
+/*NAVPARENT:END*/
 (function registerServiceWorker(){
   try{
     if('serviceWorker' in navigator && window.self === window.top){

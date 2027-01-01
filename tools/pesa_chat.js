@@ -135,7 +135,7 @@ function pcCardHtml(m){
     if(s && (isManagerOrOwner() || s.cashierName === State.session.name)) act = '<button type="button" data-cact="sale" data-cid="' + esc(c.id) + '">' + tr('Open receipt') + '</button>';
   } else if(c.t === 'cust'){
     var u = (State.customers || []).find(function(x){ return x.id === c.id; }); h = '<span class="mv-c-ci">👤</span><div><b>' + esc(c.name) + '</b>' + (u && isManagerOrOwner() ? '<span class="mv-c-big">' + tr('Owes') + ' ' + fmtMoney(u.balance || 0) + '</span>' : '') + '<small>' + esc(u && u.phone || '') + '</small></div>';
-  } else if(c.t === 'today') h = '<span class="mv-c-ci">💰</span><div><b>' + tr('Sales so far') + '</b><span class="mv-c-big">' + fmtMoney(c.total) + '</span><small>' + c.n + ' ' + tr('sales') + ' · ' + esc(fmtDateTime(c.at)) + '</small></div>';
+  } else if(c.t === 'today') h = '<span class="mv-c-ci">💰</span><div><b>' + tr('Sales so far') + '</b><span class="mv-c-big">' + fmtMoney(c.total) + '</span><small>' + c.n + ' ' + tr(c.n === 1 ? 'sale' : 'sales') + ' · ' + esc(fmtDateTime(c.at)) + '</small></div>';
   else if(c.t === 'low'){
     var rows = (c.ids || []).map(function(id){ return (State.products || []).find(function(x){ return x.id === id; }); }).filter(Boolean);
     return '<div class="mv-c-card list"><b>⚠️ ' + tr('Low stock list') + '</b>' + rows.map(function(x){ var ok = pcFree(x) > lowOf(x); return '<div class="ln"><span>' + (ok ? '✅ ' : '') + esc(x.name) + '</span><em>' + esc(pcStockText(x)) + '</em></div>'; }).join('') + '<small><i class="mv-c-live"></i>' + tr('Live') + '</small></div>';

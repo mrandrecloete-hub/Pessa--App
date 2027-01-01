@@ -43,7 +43,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('payroll hours come from the clock and tips are added to net', pr.hrs>=8.5 && pr.tips===70 && Math.abs(pr.net-(pr.gross+70))<0.01, pr);
  // dashboard widgets
  ck('dashboard widgets render', await p.evaluate(()=>/On shift now/.test(window.__t.tmDashHtml()) && /Calendar today/.test(window.__t.tmDashHtml())));
- ck('home card renders', await p.evaluate(()=>/My shift/.test(window.__t.tmCardHtml())));
+ ck('home card renders', await p.evaluate(()=>/My hours/.test(window.__t.tmCardHtml())));
  ck('no page errors', errs.length===0, errs);
  await b.close(); console.log(fail?'FAILED '+fail:'ALL OK'); process.exit(fail?1:0);
 })();

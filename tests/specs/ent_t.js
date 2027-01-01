@@ -69,9 +69,9 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  r=await p.evaluate(()=>{ const T=window.__t; const u=T.tmMe(); const open=T.clockOpenLog(u.id); T.entToggleBreak(u); const on=T.entOnBreak(T.clockOpenLog(u.id)); T.clockOut(u); return new Promise(res=>setTimeout(()=>{ const l=T.State.clockLogs.find(x=>x.id===open.id); res({on, closed:l&&l.outAt&&!T.entOnBreak(l)}); },400)); });
  ck('clocking out ends an open break', r.on===true && r.closed===true);
  await p.evaluate(()=>{ window.__t.closeModal(); });
- r=await p.evaluate(()=>{ const T=window.__t; return T.tmCardHtml(); }); ck('shift card has no break button when not clocked in', !/data-tm="break"/.test(r));
+ r=await p.evaluate(()=>{ const T=window.__t; return T.shHero(T.tmMe(),'cashier'); }); ck('shift card has no break button when not clocked in', /data-tm="clock"/.test(r) && !/data-tm="break"/.test(r));
  await p.evaluate(()=>{ const T=window.__t; T.clockIn(T.tmMe()); }); await p.waitForTimeout(400);
- r=await p.evaluate(()=>window.__t.tmCardHtml()); ck('shift card offers Start break when clocked in', /data-tm="break"[^>]*>Start break/.test(r));
+ r=await p.evaluate(()=>window.__t.shHero(window.__t.tmMe(),'cashier')); ck('shift card offers Start break when clocked in', /data-tm="break"[^>]*>Start break/.test(r));
 
  // ---------- the hub function exists
  r=await p.evaluate(()=>{ const T=window.__t; const was=T.isManagerOrOwner; return typeof T.openEnterpriseSheet==='function'; }); ck('hub function exists', r);
