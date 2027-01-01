@@ -21307,7 +21307,7 @@ function accTake(pass, business){
   });
 }
 function accWaUrl(r){
-  return 'https://wa.me/' + ACC_WA + '?text=' + encodeURIComponent('Hello Mula Pride, I would like access to ' + ACCESS_NAME + '.\n\nBusiness: ' + r.business + '\nName: ' + r.person + '\nRequest: ' + r.id + '\nI have read and accept the user agreement.\n\nFor Mula Pride to approve: ' + ACC_ADMIN + '#' + r.id);
+  return 'https://wa.me/' + ACC_WA + '?text=' + encodeURIComponent('Hello Mula Pride, I would like access to ' + ACCESS_NAME + '.\n\nBusiness: ' + r.business + (typeof coNewName === 'function' ? '\nCountry: ' + coNewName() : '') + '\nName: ' + r.person + '\nRequest: ' + r.id + '\nI have read and accept the user agreement.\n\nFor Mula Pride to approve: ' + ACC_ADMIN + '#' + r.id);
 }
 function accSend(r){ return accCall('request', { id:r.id, secret:r.secret, app:ACCESS_APP, business:r.business, person:r.person, phone:r.phone, email:r.email, channel:r.channel, terms:'terms and privacy ' + PRIVACY_VERSION, lang:(State.settings && State.settings.language) || 'en' }); }
 var ACC_WHY = { bad_email:'Check the email address.', bad_phone:'Check the phone number.', no_name:'Fill in your business name and your name.', too_many:'Too many requests today. Please message us on WhatsApp.' };
@@ -21340,6 +21340,7 @@ function accHtml(){
   }
   if(r.status === 'refused') h += '<div class="banner">' + ICONS.warn + '<span>' + T('This request was not approved. Message us on WhatsApp if you think this is a mistake, or ask again.') + '</span></div>';
   h += '<div class="banner"><span class="bi">' + regIc('bulb') + '</span><span>' + T('Tell us about your business. We talk to you about the user agreement and the free trial, and then switch on your access.') + '</span></div>' +
+    (typeof coSignupHtml === 'function' ? coSignupHtml() : '') +
     regF(T('Business name'), 'building', '<input id="accBiz" maxlength="80" autocomplete="organization" value="' + esc(r.business || '') + '">', false, true) +
     regF(T('Your name'), 'user', '<input id="accName" maxlength="80" autocomplete="name" value="' + esc(r.person || '') + '">', false, true) +
     '<div class="field-row">' + regF(T('WhatsApp number'), 'phone', '<input id="accPhone" type="tel" autocomplete="tel" placeholder="081 234 5678" value="' + esc(r.phone || '') + '">') +
@@ -23815,7 +23816,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.632';
+var APP_VERSION = '2026.10.633';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24199,6 +24200,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.633', items:[
+    'Country and language are now on the Ask for access page too'
+  ] },
   { v:'2026.10.632', items:[
     'Choose your country and language on the sign up page'
   ] },
@@ -46740,8 +46744,10 @@ function coSet(code){
   return true;
 }
 /* The country and language boxes on the sign up page. The choice is kept for this visit, so changing the language does not lose it. */
-var _coNew = 'NA';
+var CO_NEW = 'pesa_new_country', _coNew = 'NA';
+try{ _coNew = localStorage.getItem(CO_NEW) || 'NA'; var _coL = localStorage.getItem('pesa_new_lang_kept'); if(_coL && !sessionStorage.getItem('pesa_new_lang')) sessionStorage.setItem('pesa_new_lang', JSON.stringify({ ws:WS.id, v:_coL })); }catch(e){}
 function coOptions(sel){ return CO_LIST.map(function(c){ return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + esc(c[1]) + ', ' + esc(c[2]) + '</option>'; }).join(''); }
+function coNewName(){ var c = CO_LIST.filter(function(x){ return x[0] === _coNew; })[0]; return c ? c[1] : 'Namibia'; }
 function coSignupHtml(){
   var now = currentLangCode();
   return '<div class="field"><label for="rcCountry">' + tr('Country') + '</label><select id="rcCountry">' + coOptions(_coNew) + '</select></div>' +
@@ -46749,12 +46755,13 @@ function coSignupHtml(){
 }
 function coSignupWire(root){
   var co = root.querySelector('#rcCountry'), lg = root.querySelector('#rcLang');
-  if(co) co.addEventListener('change', function(){ _coNew = co.value; });
+  if(co) co.addEventListener('change', function(){ _coNew = co.value; try{ localStorage.setItem(CO_NEW, _coNew); }catch(e){} });
   if(lg) lg.addEventListener('change', function(){
-    var ids = ['rcCompanyName','rcOwnerPassword','rcOwnerPassword2'], kept = {};
+    var ids = ['rcCompanyName','rcOwnerPassword','rcOwnerPassword2','accBiz','accName','accPhone','accMail'], kept = {};
+    var agreed = !!(document.getElementById('accAgree') || {}).checked;
     ids.forEach(function(id){ var e = document.getElementById(id); if(e) kept[id] = e.value; });
-    try{ sessionStorage.setItem('pesa_new_lang', JSON.stringify({ ws:WS.id, v:lg.value })); }catch(e){}
-    var draw = function(){ showAuthScreen('register'); ids.forEach(function(id){ var e = document.getElementById(id); if(e && kept[id]) e.value = kept[id]; }); };
+    try{ sessionStorage.setItem('pesa_new_lang', JSON.stringify({ ws:WS.id, v:lg.value })); localStorage.setItem('pesa_new_lang_kept', lg.value); }catch(e){}
+    var draw = function(){ showAuthScreen('register'); ids.forEach(function(id){ var e = document.getElementById(id); if(e && kept[id]) e.value = kept[id]; }); var a = document.getElementById('accAgree'); if(a) a.checked = agreed; };
     draw();
     if(lg.value !== 'en') setTimeout(draw, 700);   /* the word list of some languages loads after it is first asked for */
   });

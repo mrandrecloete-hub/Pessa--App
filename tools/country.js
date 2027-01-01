@@ -47,8 +47,10 @@ function coSet(code){
   return true;
 }
 /* The country and language boxes on the sign up page. The choice is kept for this visit, so changing the language does not lose it. */
-var _coNew = 'NA';
+var CO_NEW = 'pesa_new_country', _coNew = 'NA';
+try{ _coNew = localStorage.getItem(CO_NEW) || 'NA'; var _coL = localStorage.getItem('pesa_new_lang_kept'); if(_coL && !sessionStorage.getItem('pesa_new_lang')) sessionStorage.setItem('pesa_new_lang', JSON.stringify({ ws:WS.id, v:_coL })); }catch(e){}
 function coOptions(sel){ return CO_LIST.map(function(c){ return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + esc(c[1]) + ', ' + esc(c[2]) + '</option>'; }).join(''); }
+function coNewName(){ var c = CO_LIST.filter(function(x){ return x[0] === _coNew; })[0]; return c ? c[1] : 'Namibia'; }
 function coSignupHtml(){
   var now = currentLangCode();
   return '<div class="field"><label for="rcCountry">' + tr('Country') + '</label><select id="rcCountry">' + coOptions(_coNew) + '</select></div>' +
@@ -56,12 +58,13 @@ function coSignupHtml(){
 }
 function coSignupWire(root){
   var co = root.querySelector('#rcCountry'), lg = root.querySelector('#rcLang');
-  if(co) co.addEventListener('change', function(){ _coNew = co.value; });
+  if(co) co.addEventListener('change', function(){ _coNew = co.value; try{ localStorage.setItem(CO_NEW, _coNew); }catch(e){} });
   if(lg) lg.addEventListener('change', function(){
-    var ids = ['rcCompanyName','rcOwnerPassword','rcOwnerPassword2'], kept = {};
+    var ids = ['rcCompanyName','rcOwnerPassword','rcOwnerPassword2','accBiz','accName','accPhone','accMail'], kept = {};
+    var agreed = !!(document.getElementById('accAgree') || {}).checked;
     ids.forEach(function(id){ var e = document.getElementById(id); if(e) kept[id] = e.value; });
-    try{ sessionStorage.setItem('pesa_new_lang', JSON.stringify({ ws:WS.id, v:lg.value })); }catch(e){}
-    var draw = function(){ showAuthScreen('register'); ids.forEach(function(id){ var e = document.getElementById(id); if(e && kept[id]) e.value = kept[id]; }); };
+    try{ sessionStorage.setItem('pesa_new_lang', JSON.stringify({ ws:WS.id, v:lg.value })); localStorage.setItem('pesa_new_lang_kept', lg.value); }catch(e){}
+    var draw = function(){ showAuthScreen('register'); ids.forEach(function(id){ var e = document.getElementById(id); if(e && kept[id]) e.value = kept[id]; }); var a = document.getElementById('accAgree'); if(a) a.checked = agreed; };
     draw();
     if(lg.value !== 'en') setTimeout(draw, 700);   /* the word list of some languages loads after it is first asked for */
   });

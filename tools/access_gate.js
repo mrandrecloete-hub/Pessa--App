@@ -50,7 +50,7 @@ function accTake(pass, business){
   });
 }
 function accWaUrl(r){
-  return 'https://wa.me/' + ACC_WA + '?text=' + encodeURIComponent('Hello Mula Pride, I would like access to ' + ACCESS_NAME + '.\n\nBusiness: ' + r.business + '\nName: ' + r.person + '\nRequest: ' + r.id + '\nI have read and accept the user agreement.\n\nFor Mula Pride to approve: ' + ACC_ADMIN + '#' + r.id);
+  return 'https://wa.me/' + ACC_WA + '?text=' + encodeURIComponent('Hello Mula Pride, I would like access to ' + ACCESS_NAME + '.\n\nBusiness: ' + r.business + (typeof coNewName === 'function' ? '\nCountry: ' + coNewName() : '') + '\nName: ' + r.person + '\nRequest: ' + r.id + '\nI have read and accept the user agreement.\n\nFor Mula Pride to approve: ' + ACC_ADMIN + '#' + r.id);
 }
 function accSend(r){ return accCall('request', { id:r.id, secret:r.secret, app:ACCESS_APP, business:r.business, person:r.person, phone:r.phone, email:r.email, channel:r.channel, terms:'terms and privacy ' + PRIVACY_VERSION, lang:(State.settings && State.settings.language) || 'en' }); }
 var ACC_WHY = { bad_email:'Check the email address.', bad_phone:'Check the phone number.', no_name:'Fill in your business name and your name.', too_many:'Too many requests today. Please message us on WhatsApp.' };
@@ -83,6 +83,7 @@ function accHtml(){
   }
   if(r.status === 'refused') h += '<div class="banner">' + ICONS.warn + '<span>' + T('This request was not approved. Message us on WhatsApp if you think this is a mistake, or ask again.') + '</span></div>';
   h += '<div class="banner"><span class="bi">' + regIc('bulb') + '</span><span>' + T('Tell us about your business. We talk to you about the user agreement and the free trial, and then switch on your access.') + '</span></div>' +
+    (typeof coSignupHtml === 'function' ? coSignupHtml() : '') +
     regF(T('Business name'), 'building', '<input id="accBiz" maxlength="80" autocomplete="organization" value="' + esc(r.business || '') + '">', false, true) +
     regF(T('Your name'), 'user', '<input id="accName" maxlength="80" autocomplete="name" value="' + esc(r.person || '') + '">', false, true) +
     '<div class="field-row">' + regF(T('WhatsApp number'), 'phone', '<input id="accPhone" type="tel" autocomplete="tel" placeholder="081 234 5678" value="' + esc(r.phone || '') + '">') +

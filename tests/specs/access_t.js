@@ -17,6 +17,10 @@ let bad = 0; const ok = (c, n, x) => { console.log((c ? '  ok   ' : '  FAIL ') +
   let c = await ctx(), p = await page(c); await p.waitForSelector('#accBox');
   ok(await p.$('#rcSubmit') === null && await p.$('#rcOwnerPassword') === null, 'a visitor cannot sign up, only ask');
   ok(await p.$('[data-joinsync]') !== null, 'staff can still join a shop that is already registered');
+  ok(await p.$('#accBox #rcCountry') !== null && await p.$('#accBox #rcLang') !== null, 'country and language are on the ask for access page');
+  await p.fill('#accBiz', 'Kept'); await p.selectOption('#rcCountry', 'BW'); await p.selectOption('#rcLang', 'af'); await p.waitForTimeout(1200);
+  ok(await p.inputValue('#accBiz') === 'Kept' && await p.inputValue('#rcLang') === 'af' && await p.inputValue('#rcCountry') === 'BW', 'changing the language keeps what was chosen and typed');
+  await p.selectOption('#rcLang', 'en'); await p.waitForTimeout(800); await p.selectOption('#rcCountry', 'NA'); await p.fill('#accBiz', '');
   await p.screenshot({ path:OUT + 'acc_ask_' + APP + '.png', fullPage:true });
   await p.click('#accWa'); ok(/business name/.test(await p.textContent('#accErr')), 'names are needed');
   await fill(p, { accBiz:'Kudu Shop', accName:'Anna' }); await p.click('#accWa'); ok(/WhatsApp number/.test(await p.textContent('#accErr')), 'a WhatsApp number is needed');
