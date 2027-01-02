@@ -11,7 +11,9 @@ const add = (p, n, tag) => p.evaluate(async ([n, tag]) => { const T = window.__t
   const b = await chromium.launch(), errs = [];
   const dev = async () => { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); await ctx.route('https://mock.test/**', handler); const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); return p; };
   const A = await dev(); await require('./biz_boot.js')(A); await add(A, 450, 'old');
+  await A.evaluate(() => { window.__derive = 0; const o = crypto.subtle.deriveKey.bind(crypto.subtle); crypto.subtle.deriveKey = (...a) => { window.__derive++; return o(...a); }; });
   await A.evaluate(c => window.__t.Sync.enable('https://mock.test', 'k', c), CODE); await settle(A);
+  ck('the key that locks the records is worked out once, not once for every record', (await A.evaluate(() => window.__derive)) === 1, await A.evaluate(() => window.__derive));
   const B = await dev(); await B.goto('http://localhost:8933/index.html'); await B.waitForFunction(() => window.__t && window.__t.Sync);
   await B.evaluate(c => window.__t.Sync.join('https://mock.test', 'k', c), CODE); await settle(B);
   ck('a new device gets all 450 sales', (await count(B)) === 450, await count(B));

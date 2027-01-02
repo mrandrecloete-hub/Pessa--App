@@ -136,6 +136,6 @@ def legal(f,k,d):
 {FOOT}</body>
 </html>
 ''').replace('[EMAIL]',EMAIL)))
-V=json.load(open(R+'docs/lodge_privacy.json'))['v'];V['title']='Confidentiality and privacy';VJ=J['version'];J['version']='1.5'
+V=json.load(open(R+'docs/lodge_privacy.json'))['v'];V['title']='Confidentiality and privacy';VJ=J['version'];J['version']='1.6'
 legal('privacy.html','privacy',V);J['version']=VJ
 legal('terms.html','terms',J['docs']['terms']);legal('refunds.html','refunds',J['docs']['refunds'])

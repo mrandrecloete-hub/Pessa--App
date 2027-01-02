@@ -1,11 +1,11 @@
 {
-  "version": "1.2",
-  "updated": "4 October 2026",
-  "seller": "RoyalStay, provided by RoyalStay Hospitality",
+  "version": "1.3",
+  "updated": "2 January 2027",
+  "seller": "Mula Pride Technologies CC",
   "docs": {
     "terms": {
       "title": "Terms of Service",
-      "intro": "These terms are the agreement between you (the business using RoyalStay) and RoyalStay, provided by RoyalStay Hospitality (we, us). Please read them. By registering a business or using RoyalStay you accept them, and you confirm that you may accept them for your business.",
+      "intro": "These terms are the agreement between you (the business using RoyalStay) and Mula Pride Technologies CC, registration number CC/2026/14761, Unit 30, La Rene Complex, Kleine Kuppe, Windhoek, which provides RoyalStay (we, us). Please read them. By registering a business or using RoyalStay you accept them, and you confirm that you may accept them for your business.",
       "sections": [
         { "h": "1. The service", "items": [
           "RoyalStay is business software for lodges, guest houses, hotels, restaurants and bars. It runs on your own computers and devices, and stores your records there. If you switch on the Advanced RoyalStay Connection, your records are also kept in your own online project that you create and control. If you switch on log in from other devices, a locked copy of your records is also kept on the RoyalStay server so your other devices can fetch them",
