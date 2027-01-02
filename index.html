@@ -3171,7 +3171,9 @@ html.pesa-pride.pesa-pride body #app.app .grid .pcard .pname{padding-right:52px;
 html.pesa-pride body:not(#v1):not(#v2) .app .app-emblem span{text-transform:uppercase !important;letter-spacing:.2em !important;}
 @media (max-width:640px){html.pesa-pride body:not(#v1):not(#v2) .app .app-emblem span{letter-spacing:.06em !important;font-size:8.5px !important;justify-content:flex-start !important;padding-left:12px;}}
 @media (max-width:640px){html.pesa-pride.pesa-pride body .app{background-size:auto 140px,auto,auto,auto !important;background-position:left -160px bottom,0 0,0 0,0 0 !important;}}
-html.pesa-pride.pesa-pride body .app .app-emblem small{display:none;}
+html.pesa-pride body:not(#v1):not(#v2) .app .app-emblem{flex-direction:column !important;gap:0 !important;}
+html.pesa-pride body:not(#v1):not(#v2) .app .app-emblem small{display:block;margin:0;text-align:center;white-space:nowrap;text-transform:uppercase !important;letter-spacing:.2em !important;font-weight:700;font-size:10px !important;line-height:14px;color:#F4FFF9;text-shadow:0 1px 4px rgba(0,0,0,.85);}
+@media (max-width:640px){html.pesa-pride body:not(#v1):not(#v2) .app .app-emblem small{letter-spacing:.06em !important;font-size:8px !important;}}
 html.pesa-pride.pesa-pride body .app .app-emblem::before{content:none;}
 html.pesa-pride.pesa-pride body .app .app-emblem span{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.6vw,14px);white-space:nowrap;text-transform:uppercase;font-weight:800;font-size:clamp(8px,2.5vw,12px);letter-spacing:.2em;line-height:18px;color:#F4FFF9;text-shadow:0 1px 4px rgba(0,0,0,.85);}
 html.pesa-pride.pesa-pride body .app .app-emblem span::before,html.pesa-pride.pesa-pride body .app .app-emblem span::after{content:'';width:clamp(14px,6vw,86px);height:1px;background:linear-gradient(90deg,rgba(242,194,90,0),#F2C25A);}
@@ -3446,7 +3448,7 @@ html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-
    the program already saved here starts instead (nobody waits for a download to begin work) and the new version comes in by itself in the background.
    Only a device with nothing saved downloads first, with the progress on the screen, and tries again by itself when the connection drops. */
 (function(){
-  var w = window, d = document, TAG = '<script src="app.js?v=2026.10.650">', U = TAG.slice(13, -2), SIZE = 5730800;
+  var w = window, d = document, TAG = '<script src="app.js?v=2026.10.651">', U = TAG.slice(13, -2), SIZE = 5730800;
   var lang = String(navigator.language || 'en').slice(0, 2).toLowerCase(), busy = false;
   var M = { en:['Downloading the app, only once', 'The internet connection is weak. Trying again', 'Try now'],
             af:['Die toep word afgelaai, net een keer', 'Die internetverbinding is swak. Probeer weer', 'Probeer nou'],
