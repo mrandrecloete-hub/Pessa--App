@@ -23855,7 +23855,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.644';
+var APP_VERSION = '2026.10.645';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -23910,7 +23910,7 @@ function pesaCheckVersion(manual){
   try{
     if(navigator.onLine === false){ if(manual) toast(tr('You are offline. Pesa keeps working and will update when you are connected.')); return; }
     fetch('version.json?t=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.ok ? r.json() : Promise.reject(); }).then(function(j){
-      if(j && pesaVerNewer(j.version, APP_VERSION)){ _pesaNewVer = String(j.version); pesaShowUpdateBar(j.version); pesaAutoTry(); }
+      if(j && pesaVerNewer(j.version, APP_VERSION)){ _pesaNewVer = String(j.version); pesaPreload(_pesaNewVer); pesaShowUpdateBar(j.version); pesaAutoTry(); }
       else if(manual) toast(tr('You already have the newest version.') + ' (' + APP_VERSION + ')');
     }).catch(function(){ if(manual) toast(tr('Could not check for updates right now. Try again when the connection is better.')); });
   }catch(e){}
@@ -23973,6 +23973,47 @@ function pesaUpdFetch(url, tell){
   return Promise.race([work, stalled]).then(function(t){ clearTimeout(timer); return t; }, function(e){ clearTimeout(timer); throw e; });
 }
 var _pesaUpdWait = 25000, _pesaUpdBusy = false;
+/* The new program file is fetched once. A copy already on the phone is used at once; otherwise it is downloaded (and shared by
+   everyone who asks while it is coming in) and kept, so tapping Update now has nothing left to download. */
+var _pesaGet = null;
+function pesaGetCode(file, ver, tell){
+  if(_pesaGet && _pesaGet.file === file){ if(tell) _pesaGet.tell = tell; return _pesaGet.p; }
+  var job = { file: file, tell: tell }, mark = "APP_VERSION = '" + ver + "'";
+  var have = window.caches ? caches.match('./' + file).then(function(r){ return r ? r.text() : ''; }).catch(function(){ return ''; }) : Promise.resolve('');
+  job.p = have.then(function(t){
+    if(t.indexOf(mark) !== -1) return t;
+    return pesaUpdFetch(file, function(n){ if(job.tell) job.tell(n); }).then(function(js){
+      if(js.indexOf(mark) === -1) throw new Error('notyet');
+      if(!window.caches) return js;
+      return caches.open('pesa-next').then(function(c){
+        return c.keys().then(function(old){ return Promise.all(old.map(function(k){ return c.delete(k); })); })
+          .then(function(){ return c.put(new Request('./' + file), new Response(js, { headers:{ 'Content-Type':'text/javascript; charset=utf-8' } })); });
+      }).then(function(){ return js; }, function(){ return js; });
+    });
+  });
+  _pesaGet = job;
+  var done = function(){ if(_pesaGet === job) _pesaGet = null; };
+  job.p.then(done, done);
+  return job.p;
+}
+/* gets the new version ready in the background, after the background helper has finished its own download so nothing comes twice */
+function pesaPreload(ver){
+  try{
+    if(!window.caches || !/^[0-9.]+$/.test(ver) || (navigator.connection && navigator.connection.saveData)) return;
+    var go = function(){ pesaGetCode('app.js?v=' + ver, ver).catch(function(){}); };
+    var sw = navigator.serviceWorker;
+    if(!(sw && sw.getRegistration)) return go();
+    sw.getRegistration().then(function(rg){
+      if(!rg) return go();
+      // ask for the new helper first, so it is already downloading when we look
+      return rg.update().catch(function(){}).then(function(){
+        var w = rg.installing;
+        if(!w) return go();
+        w.addEventListener('statechange', function(){ if(w.state !== 'installing') go(); });
+      });
+    }).catch(go);
+  }catch(e){}
+}
 function pesaUpdSay(text, done){
   try{
     var b = document.getElementById('pesaUpdBar'); if(!b) return;
@@ -23992,7 +24033,7 @@ function pesaForceRefresh(){
     // the page must really be the newer one (the internet can still hand out the previous page just after a release)
     if(!mj || (_pesaNewVer && pesaVerNewer(APP_VERSION, mj[2])) || (_pesaNewVer && pesaVerNewer(_pesaNewVer, APP_VERSION) && !pesaVerNewer(mj[2], APP_VERSION))) throw new Error('notyet');
     html = txt; file = mj[1];
-    return pesaUpdFetch(file, function(n){ pesaUpdSay(tr('Downloading the update...') + ' ' + (n / 1048576).toFixed(1) + ' MB'); });
+    return pesaGetCode(file, mj[2], function(n){ pesaUpdSay(tr('Downloading the update...') + ' ' + (n / 1048576).toFixed(1) + ' MB'); });
   }).then(function(js){
     pesaUpdSay(tr('Opening the new version...'));
     if(!(window.caches && caches.keys)) return null;
@@ -24239,6 +24280,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.645', items:[
+    'Updates are much faster: the new version is fetched quietly ahead of time, and pictures and fonts already on your phone are not downloaded again'
+  ] },
   { v:'2026.10.644', items:[
     'Opening and closing pages very quickly can no longer take you out of Pesa'
   ] },

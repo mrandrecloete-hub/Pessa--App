@@ -5,8 +5,9 @@
 //
 // Bump CACHE whenever the shell changes so old installs pick up new
 // deploys immediately instead of serving one version stale.
-var CACHE = 'pesa-shell-v678';
-var APPJS = './app.js?v=2026.10.644';
+var CACHE = 'pesa-shell-v679';
+var APPJS = './app.js?v=2026.10.645';
+var ASSETS = '5a445a77fea9'; // set by node tools/assets_v.js
 var SHELL = ['./index.html', APPJS, './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-512-maskable.png', './jspdf.umd.min.js', './lang_af.js', './lang_de.js', './assets/hero.webp', './assets/hero-patch.webp', './assets/hero-plant.webp', './assets/dg2-bulb.webp', './assets/dg2-cart.webp', './assets/dg2-check.webp', './assets/dg2-cube.webp', './assets/dg2-cubes.webp', './assets/dg2-gear.webp', './assets/dg2-pay.webp', './assets/dg2-people.webp', './assets/dg2-rbox.webp', './assets/dg2-rclock.webp', './assets/dg2-rtri.webp', './assets/dg2-ruser.webp', './assets/dg2-shield.webp', './assets/dg2-stock.webp', './assets/dg2-warn.webp', './assets/dg2-warnsh.webp', './assets/st-brain.webp', './assets/st-alerts.webp', './assets/st-reorder.webp', './assets/st-insights.webp', './assets/st-risk.webp', './assets/st-agent.webp', './assets/st-customers.webp', './assets/st-eod.webp', './assets/st-backups.webp', './assets/st-bolt.webp', './assets/st-bulb.webp', './assets/st-logo.webp', './assets/rx-bars.webp', './assets/rx-batch.webp', './assets/rx-card.webp', './assets/rx-cart.webp', './assets/rx-cash.webp', './assets/rx-coins.webp', './assets/rx-credit.webp', './assets/rx-eod.webp', './assets/rx-p.webp', './assets/rx-scales.webp', './assets/rx-tick.webp', './assets/rx-till.webp', './assets/rx-wallet.webp', './assets/sk-art.webp', './assets/sk-box.webp', './assets/sk-cal.webp', './assets/sk-cnt.webp', './assets/sk-coins.webp', './assets/sk-info.webp', './assets/sk-play.webp', './assets/sk-stock.webp', './assets/sk-warn.webp', './assets/sp-bank.webp', './assets/sp-bank2.webp', './assets/sp-cal.webp', './assets/sp-card.webp', './assets/sp-card2.webp', './assets/sp-contact.webp', './assets/sp-hand.webp', './assets/sp-mail.webp', './assets/sp-pct.webp', './assets/sp-phone.webp', './assets/sp-save.webp', './assets/sp-team.webp', './assets/sp-user.webp', './assets/sp-x.webp', './assets/rf-book.webp', './assets/rf-box.webp', './assets/rf-brief.webp', './assets/rf-cap.webp', './assets/rf-chat.webp', './assets/bf-finger.webp', './assets/bf-face.webp', './assets/bf-btn.webp', './assets/bf-shield.webp', './assets/bf-info.webp', './assets/bf-big.webp', './assets/rf-check.webp', './assets/rf-cloud.webp', './assets/rf-dl.webp', './assets/rf-group.webp', './assets/rf-logo.webp', './assets/rf-one.webp', './assets/rf-pdf.webp', './assets/rf-phone.webp', './assets/rf-play.webp', './assets/rf-prod.webp', './assets/rf-shield.webp', './assets/rf-sky.webp', './assets/rf-tag.webp', './assets/rf-target.webp', './assets/rf-uplus.webp', './assets/ae-art.webp', './assets/ae-cal.webp', './assets/ae-cart.webp', './assets/ae-cash.webp', './assets/ae-coins.webp', './assets/ae-doc2.webp', './assets/ae-note.webp', './assets/ae-tag.webp', './assets/ae-wallet.webp', './assets/ae-wallet2.webp', './assets/ex-wallet.webp', './assets/ex-cal.webp', './assets/ex-art.webp', './assets/ex-doc.webp', './assets/ex-plus.webp', './assets/xf-pdf.webp', './assets/xf-docx.webp', './assets/xf-xlsx.webp', './assets/xf-csv.webp', './assets/xf-html.webp', './assets/xf-rtf.webp', './assets/xf-txt.webp', './assets/xf-png.webp', './assets/xf-jpg.webp', './assets/xf-folder.webp', './assets/xp-doc.webp', './assets/xp-pdf.webp', './assets/xp-info.webp', './assets/xp-x.webp', './assets/xp-mail.webp', './assets/xp-dl.webp', './assets/xp-close.webp', './assets/xp-art.webp', './assets/lr-tile.webp', './assets/lr-pdf.webp', './assets/lr-cal.webp', './assets/lr-calw.webp', './assets/lr-bars.webp', './assets/lr-cart.webp', './assets/lr-coins.webp', './assets/lr-bank.webp', './assets/lr-ppl.webp', './assets/lr-warn.webp', './assets/lr-dl.webp', './assets/rp-chart.webp', './assets/rp-doc.webp', './assets/rp-cal.webp', './assets/rp-hist.webp', './assets/rp-warn.webp', './assets/rp-bulb.webp', './assets/rp-arrow.webp', './assets/pos-lock-closed.webp', './assets/pos-lock-open.webp', './assets/pos-lockterm.webp', './assets/rc-badge.webp', './assets/rc-art.webp', './assets/rc-sup.webp', './assets/rc-stock.webp', './assets/rc-cash.webp', './assets/pos-printer.webp', './assets/pos-terminal.webp', './assets/pos-soap.webp', './assets/pos-biltong.webp', './assets/pos-boerewors.webp', './assets/pos-bread.webp', './assets/pos-butter.webp', './assets/pos-chocolate.webp', './assets/pos-cola.webp', './assets/pos-oil.webp', './assets/pos-oil2.webp', './assets/pos-dish.webp', './assets/pos-eggs.webp', './assets/pos-maize.webp', './assets/acct-header-art.webp', './assets/acct-tile-tb.webp', './assets/acct-tile-bs.webp', './assets/acct-tile-pl.webp', './assets/pesa-mark.webp', './assets/acct-tile-fs.webp', './assets/acct-tile-gl.webp', './assets/acct-tile-jr.webp', './assets/hr-clock.webp', './assets/hr-header-art.webp', './assets/hr-ico-card.webp', './assets/hr-ico-gift.webp', './assets/hr-ico-people.webp', './assets/hr-ico-spark.webp', './assets/hr-kpi-emp-l.webp', './assets/hr-kpi-emp-r.webp', './assets/hr-kpi-lv-l.webp', './assets/hr-kpi-lv-r.webp', './assets/hr-kpi-pa-l.webp', './assets/hr-kpi-pa-r.webp', './assets/hr-kpi-sh-l.webp', './assets/hr-kpi-sh-r.webp', './assets/hr-tool-add.webp', './assets/hr-tool-att.webp', './assets/hr-tool-dir.webp', './assets/hr-tool-lv.webp', './assets/hr-tool-pay.webp', './assets/hr-tool-perf.webp', './assets/hr-tool-rep.webp', './assets/hr-tool-set.webp', './assets/acct-header-city.webp', './assets/vat-head.webp', './assets/vat-ico.webp', './assets/cs-title.webp', './assets/cs-cust.webp', './assets/cs-box.webp', './assets/cs-tag.webp', './assets/cs-phone.webp', './assets/cs-mail.webp', './assets/cs-pin.webp', './assets/cs-id.webp', './assets/cs-calc.webp', './assets/cs-hand.webp', './assets/cs-f-user.webp', './assets/cs-f-phone.webp', './assets/cs-f-mail.webp', './assets/cs-f-home.webp', './assets/cs-f-id.webp',
   './fonts/PlusJakartaSans-Regular.ttf', './fonts/PlusJakartaSans-Bold.ttf', './fonts/PlusJakartaSans-Italic.ttf', './fonts/Inter-Regular.ttf', './fonts/Inter-Bold.ttf', './fonts/Inter-Italic.ttf', './fonts/PlayfairDisplay-Bold.ttf',
   './fonts/Montserrat-Bold.ttf', './fonts/Lora-Regular.ttf', './fonts/Lora-Bold.ttf', './fonts/Lora-Italic.ttf', './fonts/PermanentMarker.woff2'];
@@ -35,10 +36,24 @@ function keep(cache, u, fresh){
   // a file that cannot be downloaded right now keeps the copy already saved by the previous version
   return fetch(new Request(u, fresh ? { cache:'reload' } : {})).then(function(res){
     if(!res || !res.ok) throw new Error('x');
-    return cache.put(u, res);
+    return cache.put(u, res).then(function(){ return true; });
   }).catch(function(){
     return caches.match(u).then(function(old){ if(old) return cache.put(u, old); });
   });
+}
+
+// pictures, fonts and libraries: when a saved version on this phone has exactly the same ones, they are copied across, not downloaded again
+var MARK = './__assets-' + ASSETS;
+var STATIC = SHELL.filter(function(u){ return CORE.indexOf(u) === -1 && !/lang_\w+\.js$/.test(u); });
+function reuse(cache){
+  return caches.keys().then(function(names){
+    return names.filter(function(n){ return n !== CACHE && n.indexOf('pesa-shell-') === 0; }).reduce(function(found, n){
+      return found.then(function(c){ return c || caches.open(n).then(function(o){ return o.match(MARK).then(function(m){ return m ? o : null; }); }); });
+    }, Promise.resolve(null));
+  }).then(function(old){
+    if(!old) return;
+    return Promise.all(STATIC.map(function(u){ return old.match(u).then(function(r){ return r && cache.put(u, r); }); }));
+  }).catch(function(){});
 }
 
 self.addEventListener('install', function(evt){
@@ -50,14 +65,21 @@ self.addEventListener('install', function(evt){
         EXTERNAL.forEach(function(u){
           fetch(new Request(u, {mode:'no-cors'})).then(function(res){ return cache.put(u, res); }).catch(function(){});
         });
-        return rest.reduce(function(chain, u){ return chain.then(function(){ return keep(cache, u, false); }); }, Promise.resolve());
+        var all = true;
+        return rest.reduce(function(chain, u){
+          return chain.then(function(){ return STATIC.indexOf(u) === -1 ? null : cache.match(u); }).then(function(have){
+            if(have) return;
+            return keep(cache, u, false).then(function(fresh){ if(!fresh && STATIC.indexOf(u) !== -1) all = false; });
+          });
+        }, Promise.resolve()).then(function(){ if(all) return cache.put(MARK, new Response('ok')); });
       };
       return Promise.all(CORE.map(function(u){ return u === APPJS ? keepApp(cache) : keep(cache, u, true); })).then(function(){
         // the page and the code it names must both be saved, else this version does not take over and the working one stays
         return Promise.all([cache.match('./index.html').then(function(r){ return r ? r.text() : ''; }), cache.match(APPJS)]);
       }).then(function(x){
         if(!x[1] || x[0].indexOf(APPJS.slice(2)) === -1) throw new Error('not complete');
-        later();
+        // copied while this version is still installing, before the older saved copy is cleared
+        return reuse(cache).then(function(){ later(); });
       });
     })
   );
