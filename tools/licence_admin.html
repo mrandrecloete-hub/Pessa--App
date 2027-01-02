@@ -129,6 +129,7 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
     box.appendChild(el('p', { cls:'hint', text:'Your stamp is ready. Download the encrypted backup once and keep it safe. You do not need the rest for daily work.' }));
     acts.appendChild(el('button', { cls:'ghost', id:'kCopy', text:'Copy public key' }));
     acts.appendChild(el('button', { cls:'ghost', id:'kBackup', text:'Download encrypted backup' }));
+    acts.appendChild(el('button', { cls:'ghost', id:'kCheck', text:'Check my backup' }));
     acts.appendChild(el('button', { cls:'bad', id:'kReplace', text:'Replace keys…' }));
     $('kCopy').onclick = function(){ (navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(keyInfo.public_key)) : Promise.reject()).then(function(){ msg('keyMsg', 'Public key copied.'); }, function(){ msg('keyMsg', 'Copy it by hand from the box above.', 'warn'); }); };
     $('kBackup').onclick = function(){
@@ -137,10 +138,28 @@ button{font:inherit;font-weight:700;padding:10px 14px;border:0;border-radius:10p
       var p2 = prompt('Type the passphrase again.'); if(p2 !== p1){ msg('keyMsg', 'The two passphrases did not match. Nothing was downloaded.', 'bad'); return; }
       call('keys_backup', { passphrase:p1 }).then(function(r){ save(new Blob([JSON.stringify(r.file, null, 2)], { type:'application/json' }), r.filename); msg('keyMsg', 'Encrypted backup downloaded. Keep the file and the passphrase in different safe places.'); }).catch(function(e){ msg('keyMsg', e.message, 'bad'); });
     };
+    $('kCheck').onclick = function(){ var f = document.createElement('input'); f.type = 'file'; f.id = 'kFile'; f.accept = '.json,application/json'; f.style.display = 'none'; f.onchange = function(){ if(f.files[0]) f.files[0].text().then(checkBackup); f.remove(); }; document.body.appendChild(f); f.click(); };
     $('kReplace').onclick = function(){
       var w = prompt('WARNING: if you replace the keys, EVERY licence already issued will stop working until both apps carry the new public key and each customer is sent a new licence.\n\nTo go ahead, type exactly: REPLACE KEYS');
       if(w === null) return; if(w !== 'REPLACE KEYS'){ msg('keyMsg', 'Not replaced. You must type REPLACE KEYS exactly.', 'warn'); return; } makeKeys(w);
     };
+  }
+  /* opens the owner's backup file on this device and proves that it holds the key in use: nothing is sent and the key is never shown */
+  function checkBackup(text){
+    var b64 = function(s){ return Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), function(c){ return c.charCodeAt(0); }); }, f = null, C = crypto.subtle, A = { name:'ECDSA', namedCurve:'P-256' }, G = { name:'ECDSA', hash:'SHA-256' }, probe = crypto.getRandomValues(new Uint8Array(32));
+    try{ f = JSON.parse(text); }catch(e){}
+    if(!f || f.format !== 'pesa-licence-key-backup'){ msg('keyMsg', 'That is not a licence key backup file.', 'bad'); return; }
+    var pass = prompt('Type the passphrase of this backup. It stays on this device.'); if(pass === null) return;
+    msg('keyMsg', 'Checking…', 'warn');
+    C.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey'])
+      .then(function(k){ return C.deriveKey({ name:'PBKDF2', hash:'SHA-256', salt:b64(f.salt), iterations:f.iterations }, k, { name:'AES-GCM', length:256 }, false, ['decrypt']); })
+      .then(function(k){ return C.decrypt({ name:'AES-GCM', iv:b64(f.iv) }, k, b64(f.data)); })
+      .then(function(pt){
+        var j = JSON.parse(new TextDecoder().decode(pt)), p = keyInfo.public_key;
+        return Promise.all([C.importKey('jwk', { kty:j.kty, crv:j.crv, x:j.x, y:j.y, d:j.d }, A, false, ['sign']), C.importKey('jwk', { kty:p.kty, crv:p.crv, x:p.x, y:p.y }, A, false, ['verify'])])
+          .then(function(k){ return C.sign(G, k[0], probe).then(function(sig){ return C.verify(G, k[1], sig, probe); }); })
+          .then(function(ok){ if(ok) msg('keyMsg', 'Your backup works. It opens with this passphrase and it holds the key that is in use now.'); else msg('keyMsg', 'This file opens, but it holds an older key, not the one in use now. Download a new backup.', 'bad'); });
+      }).catch(function(){ msg('keyMsg', 'This backup does not open. The passphrase is wrong or the file is damaged. If you cannot open it, download a new one.', 'bad'); });
   }
   function makeKeys(confirmText){
     msg('keyMsg', 'Making keys…', 'warn');

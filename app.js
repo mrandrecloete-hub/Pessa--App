@@ -661,66 +661,80 @@ var OneWindow = (function(){
 })();
 
 var Persist = (function(){
-  var DB_NAME = 'pesa_store_v1', SEP = '\u0001', LKEY = 'otengu_shop_local_v1';
+  var DB_NAME = 'pesa_store_v1', SEP = '\u0001', LKEY = 'otengu_shop_local_v1', OK_KEY = 'pesa_db_ok';
   var db = null, MEM = {}, KVMEM = {}, mode = 'ls';          // 'idb' | 'ls'
-  var dirty = {}, kvDirty = {}, flushTimer = null, flushing = false, quotaWarned = false;
+  var dirty = {}, kvDirty = {}, flushTimer = null, flushing = false, stuck = '', fails = 0, blocked = false;
+  // Opens the database once. null = the browser refused, or did not answer within 8 seconds.
   function open(){
     return new Promise(function(res){
+      var done = false, t = setTimeout(function(){ end(null); }, 8000);
+      function end(d){ if(done){ try{ if(d) d.close(); }catch(e){} return; } done = true; clearTimeout(t); res(d); }
       try{
-        if(!window.indexedDB){ res(null); return; }
+        if(!window.indexedDB){ end(null); return; }
         var rq = indexedDB.open(DB_NAME, 1);
         rq.onupgradeneeded = function(){ var d = rq.result; if(!d.objectStoreNames.contains('docs')) d.createObjectStore('docs'); if(!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); };
-        rq.onsuccess = function(){ res(rq.result); };
-        rq.onerror = rq.onblocked = function(){ res(null); };
-      }catch(e){ res(null); }
+        rq.onsuccess = function(){ var d = rq.result; d.onclose = function(){ if(db === d) db = null; }; end(d); };   // a browser may close it by itself; flushNow opens it again
+        rq.onerror = function(){ end(null); };
+      }catch(e){ end(null); }
     });
   }
   function req(r){ return new Promise(function(res, rej){ r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); }; }); }
   function lsRead(k){ try{ return JSON.parse(localStorage.getItem(k) || 'null'); }catch(e){ return null; } }
-  function warnQuota(){
-    if(quotaWarned) return; quotaWarned = true;
-    try{ if(typeof toast === 'function') toast('Storage is full on this device, export your data and free some space'); }catch(e){}
+  /* '' = saving works, 'full' = no space left, 'error' = the browser refuses. While it is set a message stays on screen and nothing is sold (tools/keep_safe.js). */
+  function setStuck(k){ if(stuck === k) return; stuck = k; try{ saveGuardPaint(k); }catch(e){} }
+  function load(){
+    var tx = db.transaction(['docs','kv'], 'readonly'), ds = tx.objectStore('docs'), ks = tx.objectStore('kv');
+    return Promise.all([req(ds.getAllKeys()), req(ds.getAll()), req(ks.getAllKeys()), req(ks.getAll())]);
+  }
+  /* Was there a shop on this device before? Then an unreadable database is never treated as an empty one. */
+  function hadShop(legacy){
+    try{ if(localStorage.getItem(OK_KEY)) return true; }catch(e){}
+    if(legacy && typeof legacy === 'object' && Object.keys(legacy).length) return false;   // this device has always kept its records in localStorage
+    try{ return WS.list().some(function(w){ return !!w.name; }); }catch(e){ return false; }
   }
   var ready = (async function(){
     await OneWindow.ready;
-    db = await open();
-    var legacy = lsRead(LKEY);
-    if(db){
-      try{
-        var tx = db.transaction(['docs','kv'], 'readonly');
-        var ds = tx.objectStore('docs'), ks = tx.objectStore('kv');
-        var out = await Promise.all([req(ds.getAllKeys()), req(ds.getAll()), req(ks.getAllKeys()), req(ks.getAll())]);
-        var keys = out[0], vals = out[1];
-        for(var i=0; i<keys.length; i++){
-          var k = String(keys[i]), p = k.indexOf(SEP), cp = k.slice(0, p), id = k.slice(p+1);
-          (MEM[cp] = MEM[cp] || {})[id] = vals[i];
-        }
-        for(var j=0; j<out[2].length; j++) KVMEM[String(out[2][j])] = out[3][j];
-        mode = 'idb';
-        if(keys.length === 0 && legacy && typeof legacy === 'object'){
-          // one-time move of everything from localStorage into IndexedDB
-          MEM = legacy;
-          Object.keys(MEM).forEach(function(cp){ Object.keys(MEM[cp] || {}).forEach(function(id){ mark(cp+SEP+id); }); });
-          await flushNow();
-          if(!Object.keys(dirty).length){ try{ localStorage.removeItem(LKEY); }catch(e){} }
-        }
-      }catch(e){ mode = 'ls'; MEM = legacy || {}; }
-    } else {
-      MEM = legacy || {};
+    var legacy = lsRead(LKEY), out = null, t0 = Date.now();
+    for(var n = 1; window.indexedDB && !out; n++){
+      db = await open();
+      if(db) try{ out = await load(); }catch(e){ try{ db.close(); }catch(x){} db = null; }
+      if(out || n >= 4 || Date.now() - t0 > 15000) break;
+      await new Promise(function(r){ setTimeout(r, 300 * n); });
+    }
+    if(!out){
+      if(hadShop(legacy)){ blocked = true; saveGuardBlocked(); await new Promise(function(){}); }   // the app waits behind that page; nothing is shown or written
+      MEM = legacy || {}; return;
+    }
+    var keys = out[0], vals = out[1];
+    for(var i=0; i<keys.length; i++){
+      var k = String(keys[i]), p = k.indexOf(SEP), cp = k.slice(0, p), id = k.slice(p+1);
+      (MEM[cp] = MEM[cp] || {})[id] = vals[i];
+    }
+    for(var j=0; j<out[2].length; j++) KVMEM[String(out[2][j])] = out[3][j];
+    mode = 'idb';
+    try{ localStorage.setItem(OK_KEY, '1'); }catch(e){}
+    if(keys.length === 0 && legacy && typeof legacy === 'object'){
+      // one-time move of everything from localStorage into IndexedDB
+      MEM = legacy;
+      Object.keys(MEM).forEach(function(cp){ Object.keys(MEM[cp] || {}).forEach(function(id){ mark(cp+SEP+id); }); });
+      await flushNow();
+      if(!Object.keys(dirty).length){ try{ localStorage.removeItem(LKEY); }catch(e){} }
     }
   })();
-  function schedule(){ if(!flushTimer) flushTimer = setTimeout(function(){ flushTimer = null; flushNow(); }, 350); }
+  function schedule(ms){ if(!flushTimer) flushTimer = setTimeout(function(){ flushTimer = null; flushNow(); }, ms || 350); }
   function mark(k){ dirty[k] = (dirty[k]||0) + 1; }
   function waiting(){ for(var a in dirty) return true; for(var b in kvDirty) return true; return false; }   // cheap even with 500,000 unsaved records
   // A record stays marked as unsaved until the database confirms it, so closing the page mid-save loses nothing:
   // the next visit still has the unsaved ones in memory only if it is the same session, and the saved ones on disk.
   async function flushNow(){
-    if(OneWindow.passive()) return;   // another window is in charge now
+    if(blocked || OneWindow.passive()) return;   // another window is in charge now
     if(flushing){ schedule(); return; }
     clearTimeout(flushTimer); flushTimer = null;
     if(mode !== 'idb'){
-      if(Object.keys(dirty).length){ try{ localStorage.setItem(LKEY, JSON.stringify(MEM)); dirty = {}; }catch(e){ warnQuota(); } }
-      Object.keys(kvDirty).forEach(function(k){ try{ localStorage.setItem(k, JSON.stringify(KVMEM[k])); delete kvDirty[k]; }catch(e){ warnQuota(); } });
+      var bad = false;
+      if(Object.keys(dirty).length){ try{ localStorage.setItem(LKEY, JSON.stringify(MEM)); dirty = {}; }catch(e){ bad = true; } }
+      Object.keys(kvDirty).forEach(function(k){ try{ localStorage.setItem(k, JSON.stringify(KVMEM[k])); delete kvDirty[k]; }catch(e){ bad = true; } });
+      setStuck(bad ? 'full' : ''); if(bad) schedule(3000);
       return;
     }
     var dk = Object.keys(dirty), kk = Object.keys(kvDirty);
@@ -742,11 +756,15 @@ var Persist = (function(){
         if(i === 0) kk.forEach(function(k){ if(kvDirty[k] === ksnap[k]) delete kvDirty[k]; });
         if(!dk.length) break;
       }
+      fails = 0;
     }catch(e){
-      if(e && /quota/i.test(String(e.name||e.message||''))) warnQuota();
+      fails++;
+      var full = !!e && /quota/i.test(String(e.name||'') + String(e.message||''));
+      if(!full){ try{ if(db) db.close(); }catch(x){} db = await open(); }   // a lost connection is made again before anybody is worried
+      if(full || fails >= 2) setStuck(full ? 'full' : 'error');
     }
     flushing = false;
-    if(waiting()) schedule();
+    if(waiting()) schedule(stuck ? 3000 : 0); else setStuck('');
   }
   window.addEventListener('pagehide', function(){ flushNow(); });
   document.addEventListener('visibilitychange', function(){ if(document.hidden) flushNow(); });
@@ -770,10 +788,11 @@ var Persist = (function(){
     },
     flush: flushNow,
     pending: waiting,
+    stuck: function(){ return stuck; },
     // resolves once everything changed so far is safely written to the device database
     saved: async function(){
       var guard = 0;
-      while(waiting() && guard++ < 4000 && !OneWindow.passive()){
+      while(waiting() && guard++ < (stuck ? 50 : 4000) && !OneWindow.passive()){
         if(!flushing) await flushNow();
         await new Promise(function(r){ setTimeout(r, 40); });
       }
@@ -2364,6 +2383,7 @@ function renderForgotHtml(){
         '<div class="actions"><button class="btn btn-primary btn-block" id="fpChange" type="button">'+tr('Change password')+'</button></div>' +
         '<div class="actions" style="margin-top:8px;"><button class="btn btn-ghost btn-block" id="fpResend" type="button">'+tr('Resend code')+'</button></div>' +
       '</div>' +
+      (recOwners(WS.id).length ? '<div class="actions" style="margin-top:12px;"><button class="btn btn-ghost btn-block" id="fpKey" type="button">'+tr('Use my recovery key')+'</button></div>' : '') +
       '<div class="actions" style="margin-top:12px;"><button class="btn btn-ghost btn-block" id="fpBack" type="button">'+tr('Back to sign in')+'</button></div>' +
     '</div>' +
   '</div>';
@@ -2373,6 +2393,7 @@ function wireForgot(root){
   function banner(el, msg){ el.innerHTML = msg ? '<div class="banner">'+ICONS.warn+'<span>'+esc(msg)+'</span></div>' : ''; }
   var chosen = null, cooldownTimer = null;
   $('#fpBack').addEventListener('click', function(){ showAuthScreen(State.company ? 'login' : 'register'); });
+  if($('#fpKey')) $('#fpKey').addEventListener('click', openLocalKeySheet);
 
   async function sendCode(){
     var email = $('#fpEmail').value.trim().toLowerCase(), err = $('#fpError1');
@@ -2380,7 +2401,7 @@ function wireForgot(root){
     if(!isEmail(email)) return banner(err, tr('Enter a valid email address'));
     if(!emailCfg()){
       var la = acctOn(); if(la && String(la.email).toLowerCase() === email) return openForgotSheet(email);   // the owner of a shop with log in from other devices gets the emailed link
-      return banner(err, tr(la ? 'Staff: ask the owner or a manager to set a new password for you in Settings, Team. Owner: type the email address you log in with.' : 'Reset by email is not switched on for this shop. Staff: ask the owner or a manager to set a new password for you in Settings, Team. Owner: contact Pesa support.'));
+      return banner(err, tr(la ? 'Staff: ask the owner or a manager to set a new password for you in Settings, Team. Owner: type the email address you log in with.' : 'Reset by email is not switched on for this shop. Staff: ask the owner or a manager to set a new password for you in Settings, Team. Owner: tap Use my recovery key.'));
     }
     var accts = resetAccountsForEmail(email);
     if(accts.length > 1 && chosen === null){
@@ -5246,6 +5267,7 @@ function openSetupSheet(){
 var _setupPrompted = false;
 function btMaybeSetupPrompt(){
   try{
+    if(recKeyPrompt()) return;
     if(_setupPrompted || !State.session || State.session.role !== 'owner' || !State.settings.setupAuto) return;
     if(!State.ready.products || !State.ready.sales) return;
     _setupPrompted = true;
@@ -6456,8 +6478,7 @@ function bkOutsideSafe(){
   try{ var x = parseInt(localStorage.getItem('pesa_ext_copy_' + WS.id) || '0', 10) || 0; if(x && now - x < 14 * DAY) return { safe:true, why:'copy' }; }catch(e){}
   return { safe:false, why:'none' };
 }
-// Safe copy prompts live only in Settings (Automatic backups and Backup and recovery); nothing is shown on the dashboard
-function bkBannerHtml(){ return ''; }
+// The dashboard card (bkBannerHtml) is in tools/keep_safe.js: the owner sees it until there is a recovery key and a second copy
 (function(){ try{
   var _dw = dashWrap; dashWrap = function(inner){ return _dw(bkBannerHtml() + inner); };
   document.addEventListener('click', function(e){
@@ -6465,6 +6486,8 @@ function bkBannerHtml(){ return ''; }
     var act = b.getAttribute('data-bksafe');
     if(act === 'allow'){ BackupFolder.renew().then(function(ok){ toast(ok ? tr('Allowed') : tr('Not allowed')); bkSafetyRefresh(); setTimeout(function(){ try{ render(); }catch(x){} }, 400); }); }
     else if(act === 'open'){ welcomeDone('bk'); openBackupsSheet(); }
+    else if(act === 'copy') openSecondCopySheet();
+    else if(act === 'key') openRecKeySheet();
     else { welcomeDone('bk'); try{ localStorage.setItem('pesa_bk_later_' + WS.id, String(Date.now())); }catch(x){} var c = document.getElementById('bkSafeBanner'); if(c) c.remove(); }
   });
 }catch(e){} })();
@@ -6596,6 +6619,7 @@ function checkAuthAndRoute(){
   if(allowed.indexOf(State.tab) === -1) State.tab = allowed[0];
   render();
   try{ licCheck(); }catch(e){}
+  try{ eraseWaitStop(); keepStorage(); }catch(e){}
   startIdleWatch(); touchUserActive(); setTimeout(btMaybeSetupPrompt, 2200); try{ onMessagesChanged(); if(isRestricted()) setTimeout(empStockAlertTick, 1500); }catch(e){}
   if(!_whatsNewChecked){ _whatsNewChecked = true; maybeShowWhatsNew(); }
   try{ if(_welcomeFor !== State.session.userId){ _welcomeFor = State.session.userId; welcomeAtSignIn(); } }catch(e){}
@@ -6641,8 +6665,8 @@ function showAuthScreen(view){
 function renderSignedOutHtml(){
   var company = State.company || {};
   return '<div class="authcard">' +
-    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1 style="display:inline-flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'<button type="button" class="bizdel" data-erase-ws="'+esc(WS.id)+'" aria-label="'+esc(tr('Erase this business without a password'))+'" title="'+esc(tr('Erase this business without a password'))+'" style="width:38px;height:38px;border-radius:12px;">'+ICONS.trash+'</button></h1><div class="slogan">Your Mula, Your Pride</div><p>'+tr('You have been logged out.')+'</p></div>' +
-    '<div class="authbox">' +
+    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1 style="display:inline-flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'<button type="button" class="bizdel" data-erase-ws="'+esc(WS.id)+'" aria-label="'+esc(tr('Erase this business'))+'" title="'+esc(tr('Erase this business'))+'" style="width:38px;height:38px;border-radius:12px;">'+ICONS.trash+'</button></h1><div class="slogan">Your Mula, Your Pride</div><p>'+tr('You have been logged out.')+'</p></div>' +
+    '<div class="authbox">' + eraseWaitHtml() +
       '<div class="actions"><button class="btn btn-primary btn-block" id="soLoginBtn">'+tr('Log in again')+'</button></div>' +
       otherBusinessesHtml(tr('Other businesses on this device')) +
     '</div>' + newHereHtml() +
@@ -8297,8 +8321,8 @@ function renderLoginHtml(){
     '</button>';
   }).join('');
   return '<div class="authcard">' +
-    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1 style="display:inline-flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'<button type="button" class="bizdel" data-erase-ws="'+esc(WS.id)+'" aria-label="'+esc(tr('Erase this business without a password'))+'" title="'+esc(tr('Erase this business without a password'))+'" style="width:38px;height:38px;border-radius:12px;">'+ICONS.trash+'</button></h1><div class="slogan">Your Mula, Your Pride</div><p>'+tr('Sign in to continue')+'</p></div>' +
-    '<div class="authbox">' +
+    '<div class="authbrand"><div class="brandmark"></div><div class="authapp">PESA RETAIL NAMIBIA</div><h1 style="display:inline-flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">'+esc(company.tradingName||company.companyName||'Pesa Retail Namibia')+'<button type="button" class="bizdel" data-erase-ws="'+esc(WS.id)+'" aria-label="'+esc(tr('Erase this business'))+'" title="'+esc(tr('Erase this business'))+'" style="width:38px;height:38px;border-radius:12px;">'+ICONS.trash+'</button></h1><div class="slogan">Your Mula, Your Pride</div><p>'+tr('Sign in to continue')+'</p></div>' +
+    '<div class="authbox">' + eraseWaitHtml() +
       '<div class="section-title">'+tr('Who’s working?')+'</div>' +
       (tiles || '<div class="banner">'+ICONS.warn+'<span>'+tr('No staff accounts yet.')+'</span></div>') +
       (State.users.some(function(u){ return u.username && u.active !== false; }) ? '<div class="actions"><button class="btn btn-ghost btn-block" id="loginByName" type="button">' + tr('Sign in with a username') + '</button></div><div id="loginNameBox"></div>' : '') +
@@ -8314,38 +8338,36 @@ function newHereHtml(){
     '<button class="btn btn-ghost" id="empSignupBtn" type="button">'+tr('I have an invite code')+'</button>' +
     '<button class="btn btn-ghost" id="loginRegisterBtn" type="button" data-newbiz="1">'+tr('Register a new business')+'</button>' +
     (Store.mode() === 'local' ? '<button class="btn btn-ghost" type="button" data-acctlogin="1">'+tr('Log in to another shop')+'</button>' : '') + '</div>' +
-    '<div style="text-align:center;margin-top:14px;"><button type="button" data-erase-device="1" style="all:unset;cursor:pointer;font-size:12.5px;color:var(--text-muted);text-decoration:underline;">'+tr('Forgot the passwords? Erase everything on this device')+'</button></div></div>';
+    '<div style="text-align:center;margin-top:14px;"><button type="button" data-erase-device="1" style="all:unset;cursor:pointer;font-size:12.5px;color:var(--text-muted);text-decoration:underline;">'+tr('Erase everything on this device')+'</button></div></div>';
 }
 /* ---- erase everything on this device, from the outside (sign in and register screens), for when every password is forgotten ----
-   It needs no password, on purpose: it only destroys. It cannot show or open anything. It asks for a typed word first, lists what goes
+   It asks for the owner's password or recovery key (or 24 hours, see tools/keep_safe.js) and a typed word, lists what goes
    and what stays, and does not touch copies in the owner's own cloud sync project or files saved outside the app. */
 document.addEventListener('click', function(e){
   var t = e.target && e.target.closest ? e.target : null; if(!t) return;
   var b = t.closest('[data-erase-device]'); if(b){ e.preventDefault(); openEraseDeviceSheet(); return; }
   var w = t.closest('[data-erase-ws]'); if(w){ e.preventDefault(); e.stopPropagation(); openEraseBusinessSheet(w.getAttribute('data-erase-ws')); }
 });
-/* erase ONE business from the sign in or register screen with no password, only a typed word. The password protected delete inside the app
+/* erase ONE business from the sign in or register screen, with the owner's password or recovery key, or after 24 hours. The password protected delete inside the app
    stays as it is. Backups and the backup folder link of that business go too, and nothing else on the device is touched. */
 function openEraseBusinessSheet(rid){
   var entry = null; try{ entry = WS.list().filter(function(x){ return x.id === rid; })[0] || null; }catch(e){}
   var cur = rid === WS.id, name = (entry && entry.name) || (cur && State.company && (State.company.tradingName || State.company.companyName)) || tr('this business');
   var html = '<div class="sheet-head"><h2>'+tr('Erase this business')+'</h2></div>' +
-    '<div class="banner" style="display:block;">'+ICONS.warn+' <b>'+tr('This cannot be undone.')+'</b> '+tr('Use it only if you have forgotten the password.')+'</div>' +
+    '<div class="banner" style="display:block;">'+ICONS.warn+' <b>'+tr('This cannot be undone.')+'</b> '+tr('Use it only if this business must go from this device.')+'</div>' +
     '<div class="rowlist" style="margin-top:10px;"><div class="row"><div class="main"><div class="title">'+esc(name)+'</div></div></div></div>' +
     '<div class="small" style="font-size:13px;color:var(--text-muted);line-height:1.5;margin-top:10px;">'+tr('Erased: this business with its products, sales, customers, staff accounts and passwords, and the automatic backups of it kept on this device. Not erased: other businesses on this device, copies in your own cloud sync project, and backup files you saved elsewhere.')+'</div>' +
+    eraseGateHtml(rid) +
     '<div class="field" style="margin-top:12px;"><label>'+tr('Type ERASE to confirm')+'</label><input id="ebWord" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ERASE"></div>' +
     '<div class="actions"><button class="btn btn-danger btn-block" id="ebGo" type="button" disabled>'+tr('Erase this business now')+'</button><button class="btn btn-ghost btn-block" id="ebNo" type="button" style="margin-top:8px;">'+tr('Cancel')+'</button></div>';
   var ov = openSheet(html), w = ov.querySelector('#ebWord'), go = ov.querySelector('#ebGo');
   ov.querySelector('#ebNo').addEventListener('click', closeModal);
-  w.addEventListener('input', function(){ go.disabled = String(w.value).trim().toUpperCase() !== 'ERASE'; });
-  go.addEventListener('click', function(){
-    if(String(w.value).trim().toUpperCase() !== 'ERASE') return;
-    go.disabled = true; go.textContent = tr('Erasing…');
+  eraseGateWire(ov, rid, w, go, function(){
     eraseBusinessNow(rid).then(function(){ try{ toast(tr('Business erased from this device.')); }catch(e){} setTimeout(function(){ location.replace(location.pathname + location.search); }, 600); });
   });
 }
 function eraseBusinessNow(rid){
-  var cur = rid === WS.id;
+  var cur = rid === WS.id; eraseWaitSet(rid, 0);
   try{ Persist.dropWs(rid); }catch(e){}
   try{ var keys = []; for(var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.forEach(function(k){ if(k && (k.slice(-(rid.length + 1)) === '_' + rid || k.indexOf('_' + rid + '_') >= 0 || k.indexOf('ws_' + rid + '__') === 0) && k !== 'pesa_workspaces_v1' && k !== 'pesa_active_ws_v1') localStorage.removeItem(k); }); }catch(e){}
@@ -8362,21 +8384,19 @@ function eraseBusinessNow(rid){
 function openEraseDeviceSheet(){
   var names = []; try{ names = WS.list().map(function(w){ return w.name; }).filter(Boolean); }catch(e){}
   var html = '<div class="sheet-head"><h2>'+tr('Erase everything on this device')+'</h2></div>' +
-    '<div class="banner" style="display:block;">'+ICONS.warn+' <b>'+tr('This cannot be undone.')+'</b> '+tr('Use it only if you have forgotten the passwords and want to start again.')+'</div>' +
+    '<div class="banner" style="display:block;">'+ICONS.warn+' <b>'+tr('This cannot be undone.')+'</b> '+tr('Use it only if you want to start again.')+'</div>' +
     (names.length ? '<div class="section-title" style="margin-top:12px;">'+tr('Businesses that will be erased')+'</div><div class="rowlist">'+names.map(function(n){ return '<div class="row"><div class="main"><div class="title">'+esc(n)+'</div></div></div>'; }).join('')+'</div>' : '<div class="small" style="margin:10px 0;">'+tr('No business is saved on this device.')+'</div>') +
     '<div class="section-title" style="margin-top:12px;">'+tr('What is erased')+'</div>' +
     '<div class="small" style="font-size:13px;color:var(--text-muted);line-height:1.5;">'+tr('Every business on this device with its products, sales, customers, staff accounts and passwords, the automatic backups kept on this device, and the settings saved here.')+'</div>' +
     '<div class="section-title" style="margin-top:12px;">'+tr('What is not erased')+'</div>' +
     '<div class="small" style="font-size:13px;color:var(--text-muted);line-height:1.5;">'+tr('Copies kept in your own cloud sync project, backup files you saved to a folder, downloaded or sent to someone, and anything on other devices. Remove those yourself if you want them gone.')+'</div>' +
-    '<div class="small" style="font-size:13px;color:var(--text-muted);margin-top:10px;line-height:1.5;">'+tr('This does not open or show any business. Anyone holding this device could use it, so keep the device safe.')+'</div>' +
+    '<div class="small" style="font-size:13px;color:var(--text-muted);margin-top:10px;line-height:1.5;">'+tr('This needs the owner password or recovery key. Without them it takes 24 hours, and the owner can stop it by signing in.')+'</div>' +
+    eraseGateHtml('*') +
     '<div class="field" style="margin-top:12px;"><label>'+tr('Type ERASE to confirm')+'</label><input id="edWord" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ERASE"></div>' +
     '<div class="actions"><button class="btn btn-danger btn-block" id="edGo" type="button" disabled>'+tr('Erase everything now')+'</button><button class="btn btn-ghost btn-block" id="edNo" type="button" style="margin-top:8px;">'+tr('Cancel')+'</button></div>';
   var ov = openSheet(html), w = ov.querySelector('#edWord'), go = ov.querySelector('#edGo');
   ov.querySelector('#edNo').addEventListener('click', closeModal);
-  w.addEventListener('input', function(){ go.disabled = String(w.value).trim().toUpperCase() !== 'ERASE'; });
-  go.addEventListener('click', function(){
-    if(String(w.value).trim().toUpperCase() !== 'ERASE') return;
-    go.disabled = true; go.textContent = tr('Erasing…');
+  eraseGateWire(ov, '*', w, go, function(){
     eraseDeviceNow().then(function(){ try{ toast(tr('Everything was erased from this device.')); }catch(e){} setTimeout(function(){ location.replace(location.pathname + location.search); }, 600); });
   });
 }
@@ -10329,6 +10349,7 @@ function stockShortMark(items){
 }
 function finalizeSale(method, customer, extra){
   if(!State.cart.length || !uiOnce('finalizeSale', 900)) return;   // a second tap on Complete sale does nothing
+  if(saveGuardStop()) return;   // the device cannot save: the cart stays as it is
   if(cartHasMock()){ toast(tr('Test products cannot be sold. Remove them from the cart first.')); return; }
   loyaltyNormalize();
   var items = State.cart.map(function(i){ var tp = State.products.find(function(x){ return x.id===i.productId; }); return { productId:i.productId, name:i.name, qty:i.qty, unitPrice:i.unitPrice, cost:i.cost||0, lineTotal:mMul(i.unitPrice, i.qty) / 100, taxCategory:(tp && tp.taxCategory) || i.taxCategory || 'STANDARD' }; });
@@ -10418,7 +10439,7 @@ function offerSaleReceipt(sale, customer){
   };
   if(sale.__fiscal) sale.__fiscal.then(function(r){ if(r && r.record) draft.fiscalKey = r.record.id; });
   var sendKind = sale.paymentMethod === 'credit' ? 'invoice' : 'receipt';
-  var html = '<div class="sheet-head" style="display:flex;align-items:center;gap:10px;"><h2 style="flex:1;margin:0;">'+tr('Sale recorded')+'</h2><button class="btn btn-ghost" id="salePreviewBtn" type="button" style="flex:0 0 auto;padding:6px 14px;min-height:0;font-weight:800;">'+tr('Preview')+'</button></div>' +
+  var html = '<div class="sheet-head" style="display:flex;align-items:center;gap:10px;"><h2 style="flex:1;margin:0;" data-salehead>'+tr('Sale recorded')+'</h2><button class="btn btn-ghost" id="salePreviewBtn" type="button" style="flex:0 0 auto;padding:6px 14px;min-height:0;font-weight:800;">'+tr('Preview')+'</button></div>' +
     '<div style="font-size:14px;color:var(--text-muted);margin-bottom:16px;">Total '+fmtMoney(sale.total)+'. Print a receipt for the customer?'+(sale.loyaltyCustomerId && (sale.pointsEarned||sale.pointsRedeemed) ? '<br><b style="color:var(--success);">'+esc(loyaltyNote(sale))+'</b>' : '')+'</div>' +
     '<div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
       '<button class="btn btn-accent btn-block" id="salePrintBtn" type="button">'+tr('Print')+'</button>' +
@@ -21158,7 +21179,7 @@ function licStatus(){
   }
   var pass = accTrial(now); if(pass) return pass;   // approved shops: the trial that was agreed with them
   var start = Math.max(new Date(State.company.createdAt || 0).getTime() || 0, LIC_ENFORCE_FROM ? new Date(LIC_ENFORCE_FROM + 'T00:00:00').getTime() : 0);
-  var tEnd = start + LIC_TRIAL_DAYS * DAY, tLeft = Math.ceil((tEnd - now) / DAY);
+  var tEnd = new Date(licDate(start + LIC_TRIAL_DAYS * DAY) + 'T23:59:59').getTime(), tLeft = Math.ceil((tEnd - now) / DAY);   // the end date that is shown counts as a full day
   if(now <= tEnd) return { state:'trial', daysLeft:tLeft, exp:licDate(tEnd) };
   return { state:'expired', reason:'trial', exp:licDate(tEnd) };
 }
@@ -21281,6 +21302,7 @@ function licPoll(){
   }).catch(function(){ return 'error'; }).then(function(r){ _licPolling = false; return r; });
 }
 function licBannerText(s){
+  if(s.state === 'trial' && s.exp && s.daysLeft <= 3) return tr('Your free trial ends at the end of {0}. After that Pesa locks until you subscribe. Your records stay safe.').replace('{0}', fmtDateNice(s.exp));
   if(s.state === 'trial') return tr('Free trial: {0} days left.').replace('{0}', Math.max(0, s.daysLeft));
   if(s.state === 'grace') return tr('Your subscription ended. Pesa locks in {0} days unless you renew. Your records stay safe.').replace('{0}', Math.max(0, s.graceLeft));
   if(s.state === 'active') return tr('Your subscription ends in {0} days.').replace('{0}', Math.max(0, s.daysLeft));
@@ -23860,7 +23882,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.648';
+var APP_VERSION = '2026.10.649';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24343,6 +24365,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.649', items:[
+    'Your records are safer: selling waits with a clear message when the device is full, every owner gets a recovery key for a forgotten password, the last trial day counts in full, and erasing a business needs the owner password or 24 hours'
+  ] },
   { v:'2026.10.648', items:[
     'The Pesa logo now shows softly behind your Account panel in Settings'
   ]},
@@ -47746,6 +47771,239 @@ function bsAnswer(raw){
   return say(tr('I do not know that yet. Ask your manager to teach me, or type help to see what you can ask.'));
 }
 /*BZSTAFF:END*/
+/*KEEPSAFE:START (generated by tools/embed_block.py from tools/keep_safe.js, edit that file instead)*/
+/* ============================== keep the shop's records safe ==============================
+   1. a message that stays on screen while the device cannot save, and no selling until it can (Persist calls saveGuardPaint)
+   2. a page that says the records could not be opened, in place of the sign up page (Persist calls saveGuardBlocked)
+   3. the owner's recovery key: one key for a forgotten password on this device, for log in from other devices and for erasing
+   4. the dashboard card that stays until there is a recovery key and a second copy
+   5. erasing a business needs the owner's password or recovery key, or 24 hours in which the owner can stop it
+   Spec: keepsafe_t */
+var _sgTrimmed = false;
+function saveGuardPaint(kind){
+  var bar = document.getElementById('saveGuard');
+  if(!kind){ _sgTrimmed = false; if(bar){ bar.remove(); toast(tr('Everything is saved. You can sell again.'), 4000); var h0 = document.querySelector('[data-salehead]'); if(h0) h0.textContent = tr('Sale recorded'); } return; }
+  if(kind === 'full' && !_sgTrimmed){ _sgTrimmed = true; saveGuardMakeRoom().then(function(){ Persist.flush(); }); }
+  var head = document.querySelector('[data-salehead]'); if(head) head.textContent = tr('Sale not saved yet');
+  if(bar && bar.getAttribute('data-kind') === kind) return;
+  if(bar) bar.remove();
+  bar = document.createElement('div'); bar.id = 'saveGuard'; bar.setAttribute('role', 'alert'); bar.setAttribute('data-kind', kind);
+  bar.setAttribute('style', 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147482000;max-width:560px;margin:0 auto;background:#7A1712;color:#fff;border:1px solid #F2B8B5;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);font:500 14px/1.45 var(--font-sans),system-ui,sans-serif;');
+  var btn = 'flex:1;min-height:44px;border-radius:12px;border:1px solid #fff;font:700 14px/1.2 inherit;cursor:pointer;padding:8px 10px;';
+  bar.innerHTML = '<div style="font-weight:800;font-size:15.5px;">' + esc(tr(kind === 'full' ? 'This device is full. New records are not saved yet.' : 'Pesa cannot save on this device right now.')) + '</div>' +
+    '<div style="margin:4px 0 10px;">' + esc(tr('Do not close Pesa.')) + ' ' + esc(tr(kind === 'full' ? 'Delete photos, videos or apps you do not need, then tap Try again.' : 'Tap Try again. If it stays like this, save a copy first and then restart the device.')) + ' ' + esc(tr('Selling waits until saving works again.')) + '</div>' +
+    '<div style="display:flex;gap:8px;"><button type="button" id="sgRetry" style="' + btn + 'background:#fff;color:#7A1712;">' + esc(tr('Try again')) + '</button>' +
+    '<button type="button" id="sgCopy" style="' + btn + 'background:transparent;color:#fff;">' + esc(tr('Save a copy now')) + '</button></div>';
+  document.body.appendChild(bar);
+  bar.querySelector('#sgRetry').addEventListener('click', function(){
+    var b = this; b.disabled = true;
+    Persist.flush().then(function(){ b.disabled = false; if(Persist.stuck()) toast(tr('Still not saved. Free some space and try again.'), 4000); });
+  });
+  bar.querySelector('#sgCopy').addEventListener('click', function(){ if(!State.session || !isManagerOrOwner()){ toast(tr('Ask the owner or manager to do this.')); return; } btShareBackup(); });
+}
+/** True (and the message moves into view) when nothing may be sold because the device cannot save. */
+function saveGuardStop(){
+  if(!Persist.stuck()) return false;
+  saveGuardPaint(Persist.stuck()); toast(tr('This sale was not made. Pesa cannot save on this device right now.'), 4000);
+  return true;
+}
+/* Old automatic backups are Pesa's own copies: when the device is full the newest two of each business stay and the rest make room. */
+function saveGuardMakeRoom(){
+  return new Promise(function(res){
+    var t = setTimeout(res, 4000), end = function(){ clearTimeout(t); res(); };
+    try{
+      var r = indexedDB.open('pesa_backups_v1', 1);
+      r.onupgradeneeded = function(){ r.transaction.abort(); }; r.onerror = function(e){ e.preventDefault(); end(); };
+      r.onsuccess = function(){
+        var d = r.result, tx = d.transaction('snaps', 'readwrite'), st = tx.objectStore('snaps'), q = st.getAllKeys();
+        q.onsuccess = function(){
+          var by = {}; q.result.forEach(function(k){ var w = String(k).split('|'); (by[w[0]] = by[w[0]] || []).push({ k:k, at:Number(w[1]) || 0 }); });
+          Object.keys(by).forEach(function(w){ by[w].sort(function(a, b){ return b.at - a.at; }).slice(2).forEach(function(x){ st.delete(x.k); }); });
+        };
+        tx.oncomplete = tx.onerror = tx.onabort = function(){ d.close(); end(); };
+      };
+    }catch(e){ end(); }
+  });
+}
+window.addEventListener('beforeunload', function(e){ if(Persist.stuck() && Persist.pending()){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ---- the records are there but the browser will not open them ---- */
+function saveGuardBlocked(){
+  if(document.getElementById('dbBlocked')) return;
+  var c = document.createElement('div'); c.id = 'dbBlocked'; c.setAttribute('role', 'alert');
+  c.setAttribute('style', 'position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:24px;background:#063B2D;color:#fff;font:500 16px/1.5 var(--font-sans),system-ui,sans-serif;text-align:center;overflow:auto;');
+  var btn = 'display:block;width:100%;border-radius:14px;padding:14px 22px;font:700 16px/1.2 inherit;cursor:pointer;margin-top:10px;';
+  c.innerHTML = '<div style="max-width:400px;"><div style="font:700 24px/1.3 var(--font-sans),system-ui,sans-serif;margin-bottom:10px;">' + esc(tr('Your records could not be opened')) + '</div>' +
+    '<div>' + esc(tr('Pesa did not delete anything, but the browser does not let Pesa read your records right now. This usually passes.')) + '</div>' +
+    '<ol style="text-align:left;margin:14px 0 6px;padding-left:22px;"><li>' + esc(tr('Close Pesa completely and open it again.')) + '</li><li>' + esc(tr('If that does not help, restart the device and make sure it has free space.')) + '</li><li>' + esc(tr('Do not clear the browser data and do not remove the app. That would delete your records.')) + '</li></ol>' +
+    '<button type="button" id="dbRetry" style="border:0;background:#E9C46A;color:#063B2D;' + btn + '">' + esc(tr('Try again')) + '</button>' +
+    (hasDevWa() ? '<a target="_blank" rel="noopener" style="box-sizing:border-box;text-decoration:none;border:1px solid #fff;color:#fff;' + btn + '" href="' + esc(buildWhatsAppUrl(DEV_WHATSAPP, 'Hello, Pesa says my records could not be opened. Please help.')) + '">' + esc(tr('Ask for help on WhatsApp')) + '</a>' : '') + '</div>';
+  document.body.appendChild(c);
+  c.querySelector('#dbRetry').addEventListener('click', function(){ location.reload(); });
+}
+
+/* ---- protected storage: asked once by itself, so the browser does not clear Pesa to free space ---- */
+var _ksAsked = false;
+function keepStorage(){
+  if(_ksAsked || !State.session) return; _ksAsked = true;
+  try{
+    if(!navigator.storage || !navigator.storage.persist) return;
+    navigator.storage.persisted().then(function(p){
+      if(p) return;
+      if(/Firefox/i.test(navigator.userAgent)){ if(!isOwner() || localStorage.getItem('pesa_persist_asked')) return; localStorage.setItem('pesa_persist_asked', '1'); }   // Firefox shows a question: the owner sees it once
+      return navigator.storage.persist();
+    }).catch(function(){});
+  }catch(e){}
+}
+
+/* ---- the recovery key ----
+   The same key as log in from other devices uses, so an owner only ever keeps one. It is made on this device and not sent anywhere. */
+function recKey(){ var c = Sync.cfg().code; if(!c){ c = Sync.genCode(); Sync.saveCfg({ code:c }); } return c; }
+function recMark(code){ return sha256Pure('pesa-key-kept|' + code).slice(0, 16); }
+function recKept(){ var c = Sync.cfg().code; if(!c) return false; if(acctOn()) return true; try{ return localStorage.getItem('pesa_key_kept_' + WS.id) === recMark(c); }catch(e){ return false; } }
+function recSetKept(){ try{ localStorage.setItem('pesa_key_kept_' + WS.id, recMark(recKey())); }catch(e){} }
+function recFits(rid, typed){
+  var n = Sync.normCode(typed), all = {}; if(n.length < 24) return false;
+  try{ all = JSON.parse(localStorage.getItem('pesa_sync_cfg_v1') || '{}') || {}; }catch(e){}
+  return !!(all[rid] && all[rid].code) && Sync.normCode(all[rid].code) === n;
+}
+function recOwners(rid){
+  var us = rid === WS.id ? State.users : (function(){ var m = (Persist.data() || {})[(rid === 'default' ? '' : 'ws_' + rid + '__') + 'users'] || {}; return Object.keys(m).map(function(k){ return Object.assign({ id:k }, m[k]); }); })();
+  return us.filter(function(u){ return u && u.role === 'owner' && u.active !== false; });
+}
+function openRecKeySheet(then){
+  if(!isOwner()) return toast(tr('Only the owner can do this.'));
+  var key = recKey(), done = function(){ closeModal(); if(typeof then === 'function') then(); else { try{ render(); }catch(e){} } };
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Your recovery key') + '</h2></div>' +
+    '<div class="banner" style="display:block;">' + tr('If you forget your password, only this key lets you back in. Pesa does not keep it, so nobody can look it up for you.') + '</div>' +
+    '<div class="banner" id="rkKey" style="display:block;font-family:monospace;font-size:17px;font-weight:700;text-align:center;letter-spacing:.03em;">' + esc(key) + '</div>' +
+    '<div class="actions"><button class="btn btn-primary" type="button" id="rkPdf">' + tr('Save as PDF') + '</button><button class="btn btn-ghost" type="button" id="rkCopy">' + tr('Copy') + '</button></div>' +
+    '<div style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px;">' + tr('Keep it away from this device, for example on paper at home. Never give it to staff.') + '</div>' +
+    '<label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 6px;font-size:14px;"><input type="checkbox" id="rkOk" style="width:auto;margin-top:3px;"><span>' + tr('I wrote it down or saved it somewhere safe') + '</span></label>' +
+    '<div class="actions"><button class="btn btn-primary btn-block" type="button" id="rkDone" disabled>' + tr('Done') + '</button></div>' +
+    '<div style="text-align:center;"><button class="btn btn-ghost" type="button" id="rkLater">' + tr('Later') + '</button></div>');
+  ov.querySelector('#rkPdf').addEventListener('click', function(){ acctKeyPdf((State.company && State.company.email) || ''); });
+  ov.querySelector('#rkCopy').addEventListener('click', function(){ var ok = function(){ toast(tr('Copied')); }, no = function(){ toast(tr('Could not copy. Write it down.')); }; try{ navigator.clipboard.writeText(key).then(ok, no); }catch(e){ no(); } });
+  ov.querySelector('#rkOk').addEventListener('change', function(){ ov.querySelector('#rkDone').disabled = !this.checked; });
+  ov.querySelector('#rkDone').addEventListener('click', function(){ if(!ov.querySelector('#rkOk').checked) return; recSetKept(); logAudit('other', 'staff', State.session.userId, 'Recovery key saved by the owner'); done(); });
+  ov.querySelector('#rkLater').addEventListener('click', done);
+}
+/* a new shop: the key comes up once by itself, before the setup guide */
+var _rkPrompted = false;
+function recKeyPrompt(){
+  try{
+    if(_rkPrompted || !State.session || State.session.role !== 'owner' || Store.mode() !== 'local' || recKept()) return false;
+    var mk = 'pesa_key_shown_' + WS.id; if(State.settings.setupHidden || localStorage.getItem(mk) || State.sales.length) return false;
+    if(document.getElementById('modalRoot').innerHTML.trim() || (typeof POS !== 'undefined' && POS.open)) return false;
+    _rkPrompted = true; localStorage.setItem(mk, '1'); openRecKeySheet(function(){ btMaybeSetupPrompt(); try{ render(); }catch(e){} });
+    return true;
+  }catch(e){ return false; }
+}
+/* the sign in page: forgotten password, with the key, on a device that holds the shop */
+function openLocalKeySheet(){
+  var own = recOwners(WS.id), lk = 'reckey:' + WS.id;
+  if(!own.length) return toast(tr('No owner account was found on this device.'));
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Use your recovery key') + '</h2></div>' +
+    '<div class="banner">' + tr('For the owner. Type the recovery key you saved, then choose a new password. Staff ask the owner.') + '</div>' +
+    (own.length > 1 ? '<div class="field"><label for="lkWho">' + tr('Which account?') + '</label><select id="lkWho">' + own.map(function(u){ return '<option value="' + esc(u.id) + '">' + esc(u.name) + '</option>'; }).join('') + '</select></div>' : '') +
+    '<div class="field"><label for="alKey">' + tr('Recovery key') + '</label><input id="alKey" autocapitalize="characters" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:monospace;"></div>' +
+    '<div class="field"><label for="alNew">' + tr('New password') + '</label><input id="alNew" type="password" autocomplete="new-password"></div>' +
+    '<div class="field"><label for="alNew2">' + tr('New password again') + '</label><input id="alNew2" type="password" autocomplete="new-password"></div>' +
+    '<div id="alMsg"></div><div class="actions"><button class="btn btn-primary btn-block" id="lkGo" type="button">' + tr('Save new password') + '</button></div>');
+  ov.querySelector('#lkGo').addEventListener('click', async function(){
+    var btn = this, pass = ov.querySelector('#alNew').value, lt = authLockText(lk); if(lt) return acctBox(ov, false, lt);
+    if(Sync.normCode(ov.querySelector('#alKey').value).length < 24) return acctBox(ov, false, tr('Type the whole recovery key.'));
+    if(pwProblem(pass)) return acctBox(ov, false, pwProblem(pass));
+    if(pass !== ov.querySelector('#alNew2').value) return acctBox(ov, false, tr('The two passwords are not the same.'));
+    if(!recFits(WS.id, ov.querySelector('#alKey').value)){ authFailed(lk, 'recovery key'); return acctBox(ov, false, authLockText(lk) || tr('That recovery key is not right.')); }
+    btn.disabled = true; authOk(lk);
+    var sel = ov.querySelector('#lkWho'), id = sel ? sel.value : own[0].id;
+    await refs.users.doc(id).update({ passHash:await pwHash(pass), mustChange:false }); authOk(id);
+    logAudit('other', 'staff', id, 'Password reset with the recovery key'); await Persist.saved();
+    closeModal(); showAuthScreen('login');
+    toast(tr(acctOn() ? 'New password saved. Turn on log in from other devices again in Settings, so it works everywhere.' : 'Password changed, sign in with your new password.'), 5000);
+  });
+}
+
+/* ---- the dashboard card: it stays until both are done, or comes back 3 days after Later ---- */
+function keepSafeTodo(){
+  if(Store.mode() !== 'local' || !State.session || !isOwner()) return null;
+  var key = recKept(), copy = Sync.usable() || bkOutsideSafe().safe;
+  return key && copy ? null : { key:key, copy:copy };
+}
+function bkBannerHtml(){
+  var t = null; try{ t = keepSafeTodo(); }catch(e){} if(!t) return '';
+  try{ if(Date.now() - (parseInt(localStorage.getItem('pesa_bk_later_' + WS.id) || '0', 10) || 0) < 3 * 86400000) return ''; }catch(e){}
+  var row = function(ok, text, act, label){ return '<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:8px;"><span style="flex:1;min-width:0;">' + (ok ? '✓ ' : '') + tr(text) + '</span>' + (ok ? '' : '<button class="btn btn-primary" type="button" data-bksafe="' + act + '">' + tr(label) + '</button>') + '</div>'; };
+  return '<div class="banner" id="bkSafeBanner" style="display:block;border-color:#D98E2B;"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;"><b>' + tr('Keep your shop safe') + '</b><button class="btn btn-ghost" type="button" data-bksafe="later">' + tr('Later') + '</button></div>' +
+    (t.copy ? '' : '<div style="margin-top:4px;">' + tr('Your records are only on this device. If it is lost, broken or cleared, they are gone.') + '</div>') +
+    row(t.copy, 'A second copy', 'copy', 'Set up') + row(t.key, 'Your recovery key', 'key', 'Save it') + '</div>';
+}
+function openSecondCopySheet(){
+  var ov = openSheet('<div class="sheet-head"><h2>' + tr('Keep a second copy') + '</h2></div>' +
+    '<div class="banner" style="display:block;"><b>' + tr('Log in from other devices') + '</b><br>' + tr('Best choice. A locked copy is kept on the Pesa server all the time, and you can open your shop on a new device with your email and password.') + '</div>' +
+    '<div class="actions"><button class="btn btn-primary btn-block" type="button" data-acct="open">' + tr('Turn on') + '</button></div>' +
+    '<div class="banner" style="display:block;">' + tr('Or save a copy yourself: to a folder on a computer, or by WhatsApp, email or Drive. Pesa reminds you when it gets old.') + '</div>' +
+    '<div class="actions"><button class="btn btn-ghost btn-block" type="button" id="scSelf">' + tr('Save a copy myself') + '</button></div>');
+  ov.querySelector('#scSelf').addEventListener('click', function(){ closeModal(); openBackupsSheet(); });
+}
+
+/* ---- erasing: the owner's password or recovery key, or 24 hours ---- */
+var ERASE_WAIT_MS = 86400000, ERASE_WAIT_KEY = 'pesa_erase_wait_v1';
+function eraseWaits(){ try{ return JSON.parse(localStorage.getItem(ERASE_WAIT_KEY) || '{}') || {}; }catch(e){ return {}; } }
+function eraseWaitSet(rid, at){ var o = eraseWaits(); if(at) o[rid] = at; else delete o[rid]; try{ if(Object.keys(o).length) localStorage.setItem(ERASE_WAIT_KEY, JSON.stringify(o)); else localStorage.removeItem(ERASE_WAIT_KEY); }catch(e){} }
+function eraseWaitDone(rid){ var at = Number(eraseWaits()[rid]) || 0; return !!at && Date.now() - at >= ERASE_WAIT_MS; }
+/* rid '*' is the whole device: every business on it that has an owner */
+function eraseRids(rid){ return (rid === '*' ? WS.list().map(function(w){ return w.id; }) : [rid]).filter(function(r){ return recOwners(r).length; }); }
+async function eraseAllowed(rid, secret){
+  var ids = eraseRids(rid); if(!ids.length || eraseWaitDone(rid)) return '';
+  var lk = 'erase:' + rid, lt = authLockText(lk); if(lt) return lt;
+  if(!secret) return tr('Type the owner password or the recovery key.');
+  for(var i = 0; i < ids.length; i++){
+    var ok = recFits(ids[i], secret), own = recOwners(ids[i]);
+    for(var j = 0; j < own.length && !ok; j++) ok = !!own[j].passHash && await pwCheck(secret, own[j].passHash);
+    if(!ok){
+      if(i > 0) return tr('That opens only some of the businesses. Erase them one at a time.');
+      authFailed(lk, 'erase'); return authLockText(lk) || tr('That is not the owner password or the recovery key.');
+    }
+  }
+  authOk(lk); return '';
+}
+function eraseGateHtml(rid){
+  if(!eraseRids(rid).length) return '';
+  if(eraseWaitDone(rid)) return '<div class="banner" style="display:block;margin-top:10px;">' + tr('The 24 hours are over. You can erase now without the password.') + '</div>';
+  var at = Number(eraseWaits()[rid]) || 0;
+  return '<div class="field" style="margin-top:12px;"><label>' + tr('Owner password or recovery key') + '</label><input id="egPass" type="password" autocomplete="off"></div>' +
+    (at ? '<div class="banner" style="display:block;">' + esc(tr('Without them you can erase from {0}. The owner can stop it by signing in.').replace('{0}', fmtDateTime(new Date(at + ERASE_WAIT_MS).toISOString()))) + '</div>'
+        : '<div style="text-align:center;"><button class="btn btn-ghost" type="button" id="egWait">' + tr('I have neither. Let me erase after 24 hours') + '</button></div>');
+}
+/* wires the two erase sheets: word, password, waiting time. go(run) is called once everything is right */
+function eraseGateWire(ov, rid, word, btn, run){
+  var box = document.createElement('div'); btn.parentNode.parentNode.insertBefore(box, btn.parentNode);
+  function say(t){ box.innerHTML = t ? '<div class="banner">' + ICONS.warn + '<span>' + esc(t) + '</span></div>' : ''; }
+  var w = ov.querySelector('#egWait'), pass = ov.querySelector('#egPass');
+  if(w) w.addEventListener('click', function(){ eraseWaitSet(rid, Date.now()); w.remove(); logAudit('other', 'security', rid, 'Erase without a password asked for, possible after 24 hours'); say(tr('Noted. Come back after 24 hours. If the owner signs in before then, it is stopped.')); });
+  word.addEventListener('input', function(){ btn.disabled = String(word.value).trim().toUpperCase() !== 'ERASE'; });
+  btn.addEventListener('click', async function(){
+    if(String(word.value).trim().toUpperCase() !== 'ERASE') return;
+    btn.disabled = true; say('');
+    var no = await eraseAllowed(rid, pass ? pass.value : ''); if(no){ btn.disabled = false; return say(no); }
+    btn.textContent = tr('Erasing…'); run();
+  });
+}
+function eraseWaitHtml(){
+  var o = eraseWaits(), at = Number(o[WS.id] || o['*']) || 0; if(!at || !recOwners(WS.id).length) return '';
+  return '<div class="banner" id="eraseNote" style="display:block;border-color:#D98E2B;">' + ICONS.warn + ' ' + esc(tr('Someone asked to erase this business from this device. It is possible from {0}. Owner: sign in to stop it.').replace('{0}', fmtDateTime(new Date(at + ERASE_WAIT_MS).toISOString()))) + '</div>';
+}
+/* an owner who signs in stops it */
+function eraseWaitStop(){
+  if(!State.session || State.session.role !== 'owner') return;
+  var o = eraseWaits(); if(!o[WS.id] && !o['*']) return;
+  eraseWaitSet(WS.id, 0); eraseWaitSet('*', 0);
+  logAudit('other', 'security', WS.id, 'The owner signed in and stopped an erase'); setTimeout(function(){ toast(tr('Someone asked to erase this business. You signed in, so it is stopped.'), 6000); }, 1200);
+}
+document.addEventListener('click', function(e){ if(e.target && e.target.closest && e.target.closest('[data-reckey]')) secReauth(tr('Show my recovery key'), function(){ closeModal(); openRecKeySheet(); }); });
+/*KEEPSAFE:END*/
 /*ACCTLOGIN:START (generated by tools/embed_block.py from tools/account_login.js, edit that file instead)*/
 /* ============================== log in to the shop from any device ==============================
    The owner turns it on once (email, emailed code, the Pesa password). After that the owner logs in on any device with email and password, and staff with the shop email,
@@ -47984,7 +48242,7 @@ async function acctKeyPdf(email){
   function line(t, size, bold, gap){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); var rows = doc.splitTextToSize(t, 170); doc.text(rows, 20, y); y += rows.length * size * 0.45 + gap; }
   line(tr('Pesa recovery key'), 20, true, 6);
   line((State.company && State.company.companyName) || '', 13, true, 3);
-  line(tr('Email') + ': ' + email, 12, false, 10);
+  line(email ? tr('Email') + ': ' + email : '', 12, false, 10);
   line(Sync.cfg().code, 18, true, 10);
   line(tr('You need this key if you forget your password. Keep this page somewhere safe. Anyone who has the key can open your shop.'), 11, false, 0);
   if(await docPreview(doc, tr('Recovery key'))) doc.save('Pesa recovery key.pdf');
@@ -47998,7 +48256,8 @@ function acctSettingsHtml(){
   var a = acctOn();
   return '<div class="section-title">' + tr('Log in from other devices') + '</div>' +
     '<div class="banner" style="display:block;">' + (a ? esc(tr('On. Log in on any device with') + ' ' + a.email) : tr('Off. Turn it on to open your shop on another phone, computer or till with your email and password. It also lets you reset a forgotten password by email.')) + '</div>' +
-    '<div class="actions"><button class="btn btn-primary btn-block" type="button" data-acct="open">' + tr(a ? 'Manage log ins' : 'Turn on') + '</button></div>';
+    '<div class="actions"><button class="btn btn-primary btn-block" type="button" data-acct="open">' + tr(a ? 'Manage log ins' : 'Turn on') + '</button></div>' +
+    (a ? '' : '<div class="actions"><button class="btn btn-ghost btn-block" type="button" data-reckey="1">' + tr('Show my recovery key') + '</button></div>');
 }
 async function openAccountOwnerSheet(replace){
   var me = State.users.find(function(x){ return State.session && x.id === State.session.userId; });

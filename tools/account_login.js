@@ -235,7 +235,7 @@ async function acctKeyPdf(email){
   function line(t, size, bold, gap){ doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); var rows = doc.splitTextToSize(t, 170); doc.text(rows, 20, y); y += rows.length * size * 0.45 + gap; }
   line(tr('Pesa recovery key'), 20, true, 6);
   line((State.company && State.company.companyName) || '', 13, true, 3);
-  line(tr('Email') + ': ' + email, 12, false, 10);
+  line(email ? tr('Email') + ': ' + email : '', 12, false, 10);
   line(Sync.cfg().code, 18, true, 10);
   line(tr('You need this key if you forget your password. Keep this page somewhere safe. Anyone who has the key can open your shop.'), 11, false, 0);
   if(await docPreview(doc, tr('Recovery key'))) doc.save('Pesa recovery key.pdf');
@@ -249,7 +249,8 @@ function acctSettingsHtml(){
   var a = acctOn();
   return '<div class="section-title">' + tr('Log in from other devices') + '</div>' +
     '<div class="banner" style="display:block;">' + (a ? esc(tr('On. Log in on any device with') + ' ' + a.email) : tr('Off. Turn it on to open your shop on another phone, computer or till with your email and password.')) + '</div>' +
-    '<div class="actions"><button class="btn btn-primary btn-block" type="button" data-acct="open">' + tr(a ? 'Manage log ins' : 'Turn on') + '</button></div>';
+    '<div class="actions"><button class="btn btn-primary btn-block" type="button" data-acct="open">' + tr(a ? 'Manage log ins' : 'Turn on') + '</button></div>' +
+    (a ? '' : '<div class="actions"><button class="btn btn-ghost btn-block" type="button" data-reckey="1">' + tr('Show my recovery key') + '</button></div>');
 }
 async function openAccountOwnerSheet(replace){
   var me = State.users.find(function(x){ return State.session && x.id === State.session.userId; });

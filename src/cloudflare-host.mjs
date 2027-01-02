@@ -20,7 +20,7 @@ export default {
     const url = new URL(request.url);
     if (/^\/(mula\/)?media\//.test(url.pathname)) return media(request, env);
     if (url.pathname === '/' && /^(www\.)?pesanamibia\.com$/i.test(url.hostname)) {
-      return new Response(null, { status: 302, headers: { Location: 'https://pesanamibia.com/site/' + url.search, 'Cache-Control': 'no-cache' } });
+      return new Response(null, { status: 302, headers: { Location: 'https://pesanamibia.com/site/' + url.search, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Strict-Transport-Security': 'max-age=31536000' } });
     }
     if (url.pathname === '/') url.pathname = '/index.html';
     return env.ASSETS.fetch(new Request(url, request));

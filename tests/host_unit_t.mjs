@@ -14,4 +14,9 @@ const part = async (range, more = {}, u = 'https://pesanamibia.com/mula/media/a.
 for (const [range, s, n, first, cr] of [['bytes=0-1', 206, 2, 0, 'bytes 0-1/1000'], ['bytes=300-', 206, 700, 300 % 251, 'bytes 300-999/1000'], ['bytes=-100', 206, 100, 900 % 251, 'bytes 900-999/1000'], ['bytes=990-5000', 206, 10, 990 % 251, 'bytes 990-999/1000'], ['', 200, 1000, 0, null], ['bytes=0-1,5-6', 200, 1000, 0, null]]) { r = await part(range); ck('video part ' + (range || 'none asked'), r.s === s && r.n === n && r.first === first && r.cr === cr && r.ar === 'bytes' && r.ct === 'video/mp4', r); }
 r = await part('bytes=2000-'); ck('a part past the end is refused', r.s === 416 && r.cr === 'bytes */1000', r); r = await part('bytes=0-1', { 'If-Range': '"old"' }); ck('a changed video is sent whole', r.s === 200 && r.n === 1000, r);
 r = await part('bytes=0-1', {}, 'https://pesanamibia.com/media/missing.mp4'); ck('a missing video stays missing', r.s === 404, r); r = await part('', { 'If-None-Match': '"e1"' }); ck('an unchanged video is not sent again', r.s === 304, r);
+// security headers: in _headers for the files, in the worker for its own answer (the files' headers pass through it)
+import fs from 'fs'; const H = fs.readFileSync(new URL('../_headers', import.meta.url), 'utf8');
+ck('every file gets the security headers', /^\/\*$/m.test(H) && ['X-Content-Type-Options: nosniff', 'Strict-Transport-Security: max-age=', "frame-ancestors 'self' https://pesanamibia.com"].every(x => H.includes(x)));
+ck('the owner pages cannot be framed', /^\/tools\/\*\n  ! Content-Security-Policy\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY/m.test(H));
+const q0 = await w.fetch(new Request('https://pesanamibia.com/'), env); ck('the worker answer has them too', q0.headers.get('X-Content-Type-Options') === 'nosniff');
 console.log(fail ? fail + ' FAILED' : 'ALL OK'); process.exit(fail ? 1 : 0);

@@ -1,0 +1,12 @@
+# Security headers for every page and file (Cloudflare reads this file by itself; it is not published).
+# frame-ancestors: only our own addresses may show these pages inside a frame. The two owner pages may not be framed at all.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy: frame-ancestors 'self' https://pesanamibia.com https://*.pesanamibia.com
+  Permissions-Policy: browsing-topics=()
+/tools/*
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY

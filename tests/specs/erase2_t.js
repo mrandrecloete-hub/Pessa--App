@@ -1,4 +1,4 @@
-// Erase ONE business from the sign in screen, no password, typed word first. Other businesses stay.
+// Erase ONE business from the sign in screen: the owner password (when it has an owner here) and a typed word. Other businesses stay.
 const { chromium } = require('playwright');
 let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,300):'')); if(!c) fail++; };
 (async()=>{
@@ -24,7 +24,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  ck('the second business is gone from the list and its data, settings and backups are erased', !a.ws.includes('b2')&&a.b2===0&&a.lsB2.length===0&&!a.snaps.includes('b2'), a);
  ck('the first business and its backup are untouched', a.ws.includes('default')&&a.firstProducts>0&&a.snaps.includes('default'), a);
  // now the business that is open
- await p.evaluate(()=>window.__t.openEraseBusinessSheet(window.__t.WS.id)); await p.waitForSelector('#ebWord'); await p.fill('#ebWord','ERASE');
+ await p.evaluate(()=>window.__t.openEraseBusinessSheet(window.__t.WS.id)); await p.waitForSelector('#ebWord'); await p.fill('#ebWord','ERASE'); await p.fill('#egPass','aaaa1111');
  await Promise.all([p.waitForNavigation({timeout:15000}).catch(()=>{}), p.click('#ebGo')]);
  await p.waitForSelector('#rcCompanyName',{timeout:15000});
  const z=await p.evaluate(()=>({id:window.__t.WS.id, users:window.__t.State.users.length, products:window.__t.State.products.length, named:window.__t.WS.list().filter(w=>w.name).length}));

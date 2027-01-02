@@ -12,9 +12,8 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await p.evaluate(() => { window.__t.btSave({ setupHidden: true }); });
   // first session: a new shop is left alone
   await p.waitForTimeout(8000); ck('no reminder right after registering', !(await p.$('#prlater')) && !(await p.$('#pfSnack')));
-  // the backup advice no longer shows on the dashboard (it lives in Settings)
   await p.evaluate(() => { window.__t.setTab('dashboard'); }); await p.waitForTimeout(500);
-  ck('no backup advice on the dashboard', !(await p.$('#bkSafeBanner')));
+  ck('the card for a second copy and the key is on the dashboard, without a pop up', !!(await p.$('#bkSafeBanner')) && !(await p.$('#rkKey')));
   // the pilot form stays available by choice
   ck('the pilot form can still be opened by choice', await p.evaluate(() => { try { window.__t.handleDrawerAction('pilotform'); return !!document.querySelector('#pvGo'); } catch (e) { return false; } }));
   await p.evaluate(() => window.__t.closeModal());
@@ -23,7 +22,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await p.evaluate(() => { window.__t.btSave({ setupHidden: true }); });
   await p.waitForTimeout(8000);
   ck('a later session has no pilot reminder', !(await p.$('#prlater')) && !(await p.$('#pfSnack')));
-  ck('a later session has no backup banner', !(await p.$('#bkSafeBanner')));
+  ck('a later session still has the card until it is done', !!(await p.$('#bkSafeBanner')));
   // after 10 sales (a refund is not one) it opens once
   const sell = n => p.evaluate(async n => { const T = window.__t; for (let i = 0; i < n; i++) await T.refs.sales.doc().set({ items: [{ name: 'Bread', qty: 1, unitPrice: 10 }], total: 10, cost: 5, paymentMethod: 'cash', cashierId: T.State.session.userId, createdAt: new Date().toISOString() }); }, n);
   const again = async () => { await p.reload().catch(() => p.waitForTimeout(500).then(() => p.reload())); await p.waitForSelector('.hero-card', { timeout: 15000 }); return p.waitForSelector('#prlater', { timeout: 9000 }).then(() => true).catch(() => false); };
@@ -36,7 +35,7 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   await p.evaluate(() => { Object.keys(localStorage).filter(k => /^pesa_welcome_/.test(k)).forEach(k => localStorage.removeItem(k)); });
   await p.reload().catch(() => p.waitForTimeout(500).then(() => p.reload())); await p.waitForSelector('.hero-card', { timeout: 15000 });   // the browser sometimes drops the first reload
   await p.waitForTimeout(7000);
-  ck('a person who registered long ago gets no prompt', !(await p.$('#prlater')) && !(await p.$('#bkSafeBanner')));
+  ck('a person who registered long ago gets no prompt', !(await p.$('#prlater')));
   ck('no page errors', errs.length === 0, errs);
   console.log(fail ? 'FAILED ' + fail : 'ALL OK'); await b.close(); process.exit(fail ? 1 : 0);
 })();

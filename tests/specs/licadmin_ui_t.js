@@ -39,6 +39,11 @@ let fail = 0; const ck = (n, c, x) => { console.log((c ? '  ok   ' : '  FAIL ') 
   answers = ['pass phrase long enough', 'pass phrase long enough'];
   const dl = p.waitForEvent('download'); await p.click('#kBackup'); const dwn = await dl; const txt = fs.readFileSync(await dwn.path(), 'utf8');
   ck('the backup downloads as an encrypted file without the private key', /licence-signing-key-backup/.test(dwn.suggestedFilename()) && JSON.parse(txt).cipher === 'AES-256-GCM' && !txt.includes(priv.d));
+  const chk = async (body, pass, re) => { answers = pass === null ? [] : [pass]; const c = p.waitForEvent('filechooser'); await p.click('#kCheck'); await (await c).setFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(body) }); await p.waitForFunction(r => new RegExp(r).test(document.getElementById('keyMsg').innerText), re, { timeout: 15000 }).catch(() => {}); return new RegExp(re).test(await p.innerText('#keyMsg')); };
+  ck('Check my backup: the right passphrase proves the key in use, without showing it', await chk(txt, 'pass phrase long enough', 'backup works') && !(await p.content()).includes(priv.d));
+  ck('Check my backup: a wrong passphrase and another file are refused', await chk(txt, 'wrong passphrase', 'does not open') && await chk('{}', null, 'not a licence key backup'));
+  const { webcrypto: wc } = require('crypto'), oldK = await wc.subtle.exportKey('jwk', (await wc.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])).privateKey), sg = await import(require('path').resolve(__dirname, '../../supabase/functions/_shared/sign.mjs'));
+  ck('Check my backup: an older key is not accepted', await chk(JSON.stringify(await sg.encryptBackup(oldK, 'older passphrase', {})), 'older passphrase', 'older key'));
   answers = ['replace']; await p.click('#kReplace'); await p.waitForFunction(() => /Not replaced/.test(document.getElementById('keyMsg').innerText));
   ck('Replace keys with the wrong words does nothing, and warns first', keys.length === 1 && dialogs.some(x => /stop working/.test(x)));
   await handle({ method:'POST', action:'request', query:{}, headers:{}, body:{ ref:'PESA-UIUI-0001', shop:'<img src=x onerror=alert(1)> Shop', email:'cust@x.test', plan:'business', period:'monthly', app:'pesa' } }, deps);
