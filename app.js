@@ -17243,8 +17243,10 @@ function wireShareApp(root){
     else copyText(msg+appShareLink(), tr('Link copied'));
   });
 }
-function stGrp(title, hint, body, open){
-  return '<details class="st-grp"'+(open?' open':'')+'><summary><span class="st-t">'+tr(title)+'</span><span class="st-h">'+tr(hint)+'</span></summary><div class="st-b">'+body+'</div></details>';
+function stGrp(title, hint, body, open, mark){
+  /* mark: the Pesa logo, faint, behind the whole group. Set on the element itself so every look keeps it */
+  var wm = mark ? '<span class="st-wm" aria-hidden="true" style="position:absolute;inset:8px;z-index:-1;pointer-events:none;background:var(--logo-img) center/contain no-repeat;opacity:.2;"></span>' : '';
+  return '<details class="st-grp"'+(mark?' style="position:relative;isolation:isolate;"':'')+(open?' open':'')+'><summary><span class="st-t">'+tr(title)+'</span><span class="st-h">'+tr(hint)+'</span></summary>'+wm+'<div class="st-b">'+body+'</div></details>';
 }
 /* ---- Pesa Ad: the promo video with the words to post alongside it ---- */
 var PESA_AD_POINTS = ['Pesa means money in Swahili and a weight in Spanish: a weightlifter for Namibia','Launching soon in the Namibian market','Works offline, even with no internet','Phone, tablet and computer','Ask Blaze, your AI assistant, in plain words','Made in Windhoek, Namibia'];
@@ -17354,7 +17356,7 @@ function openSettingsSheet(){
     stGrp('Account','Your sign in and security',
 ''+
     accountSectionHtml() +
-'', true) +
+'', true, true) +
     stGrp('Shop','Name, team, branches and stock alerts',
 ''+
     '<div class="actions">' +
@@ -23858,7 +23860,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.647';
+var APP_VERSION = '2026.10.648';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24341,6 +24343,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.648', items:[
+    'The Pesa logo now shows softly behind your Account panel in Settings'
+  ]},
   { v:'2026.10.647', items:[
     'The agreements now name the company behind Pesa: Mula Pride Technologies CC. Everyone is asked once to read and accept them again',
     'The first upload of a business to its other devices is much faster'
