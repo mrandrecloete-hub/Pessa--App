@@ -9479,7 +9479,7 @@ var NavBack = (function(){
   function homeTab(){ try{ return State.session ? roleTabs(State.session.role)[0] : 'dashboard'; }catch(e){ return 'dashboard'; } }
   function init(){
     if(ready) return; ready = true;
-    try{ history.replaceState({ pesa:'base' }, ''); }catch(e){}
+    try{ history.replaceState({ pesa:'base', i:0 }, ''); }catch(e){}
     window.addEventListener('popstate', function(){
       if(ignore > 0){ ignore--; return; }
       if(sheetOpen()){ if(depth > 1) depth = 1; else { sheetPushed = false; depth = 0; } npClose(); return; }   // two steps deep: the main page comes back and keeps its own step
@@ -9487,13 +9487,15 @@ var NavBack = (function(){
     });
   }
   function onOwnEntry(kind){ try{ return !!(history.state && history.state.pesa === kind); }catch(e){ return false; } }
-  function sheetOpened(nested){ init(); try{ if(!sheetPushed){ history.pushState({ pesa:'sheet' }, ''); sheetPushed = true; depth = 1; } if(nested && depth === 1){ history.pushState({ pesa:'sheet' }, ''); depth = 2; } }catch(e){} }
+  /* every step remembers its own place (i) and the place its page was opened from (b), so closing can never step back further than that, out of the app */
+  function push(kind){ var s = history.state || {}, i = Number(s.i) || 0; history.pushState({ pesa:kind, i:i + 1, b:kind === 'sheet' && s.pesa === 'sheet' ? s.b || 0 : i }, ''); }
+  function sheetOpened(nested){ init(); try{ if(!sheetPushed){ push('sheet'); sheetPushed = true; depth = 1; } if(nested && depth === 1){ push('sheet'); depth = 2; } }catch(e){} }
   function sheetClosed(){
     setTimeout(function(){
       if(sheetPushed && !sheetOpen()){
-        var n = Math.max(1, depth); sheetPushed = false; depth = 0;
+        var st = history.state || {}, n = Math.max(0, (Number(st.i) || 0) - (Number(st.b) || 0)); sheetPushed = false; depth = 0;
         // only step back over an entry Pesa pushed itself. Going back from the base entry would leave the app (a blank page)
-        if(onOwnEntry('sheet')){ ignore++; try{ history.go(-n); }catch(e){ ignore--; } }
+        if(onOwnEntry('sheet') && n > 0){ ignore++; try{ history.go(-n); }catch(e){ ignore--; } }
       }
     }, 0);
   }
@@ -9501,8 +9503,8 @@ var NavBack = (function(){
     init(); if(from === to) return;
     tabStack.push(from);
     try{
-      if(sheetPushed && !sheetOpen()){ sheetPushed = false; depth = 0; history.replaceState({ pesa:'tab' }, ''); }   // the closed sheet's entry becomes this page's entry
-      else history.pushState({ pesa:'tab' }, '');
+      if(sheetPushed && !sheetOpen()){ sheetPushed = false; depth = 0; history.replaceState({ pesa:'tab', i:Number((history.state || {}).i) || 0 }, ''); }   // the closed sheet's entry becomes this page's entry
+      else push('tab');
     }catch(e){}
   }
   function canGoBack(){ return sheetOpen() || tabStack.length > 0 || State.tab !== homeTab(); }
@@ -23853,7 +23855,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.643';
+var APP_VERSION = '2026.10.644';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24237,6 +24239,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.644', items:[
+    'Opening and closing pages very quickly can no longer take you out of Pesa'
+  ] },
   { v:'2026.10.643', items:[
     'Every staff dashboard has a new look: clock in at the top, the one thing to do next, and only the buttons and figures for that job',
     'Back now returns to the page you came from, at the same place',

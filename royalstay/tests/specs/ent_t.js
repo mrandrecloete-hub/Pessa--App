@@ -84,7 +84,7 @@ let fail=0; const ck=(n,c)=>{ console.log((c?'  ok   ':'  FAIL ')+n); if(!c){fai
  await p.evaluate(()=>{ window.__t.closeModal(); });
  r=await p.evaluate(()=>{ const T=window.__t; return T.tmCardHtml(); }); ck('shift card has no break button when not clocked in', !/data-tm="break"/.test(r));
  await p.evaluate(()=>{ const T=window.__t; T.clockIn(T.tmMe()); }); await p.waitForTimeout(400);
- r=await p.evaluate(()=>window.__t.tmCardHtml()); ck('shift card offers Start break when clocked in', /data-tm="break"[^>]*>Start break/.test(r));
+ r=await p.evaluate(()=>window.__t.shHero(window.__t.tmMe(),'cashier')); ck('shift card offers Start break when clocked in', /data-tm="break"[^>]*>Start break/.test(r));
 
  // ---------- hospitality: tab form button and the menu row
  { const c2=await b.newContext({viewport:{width:390,height:900},serviceWorkers:'block'}); const q=await c2.newPage(); const e2=[]; q.on('pageerror',e=>e2.push(e.message));
