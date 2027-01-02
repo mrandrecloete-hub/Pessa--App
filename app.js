@@ -23882,7 +23882,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.653';
+var APP_VERSION = '2026.10.654';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24365,6 +24365,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.654', items:[
+    'A light logo behind the menu'
+  ] },
   { v:'2026.10.653', items:[
     'When Blaze gives a warning, ask him what is going on, why, who, how much or what to do, and he answers from your own records'
   ] },

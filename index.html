@@ -3168,6 +3168,10 @@ html.pesa-pride.pesa-pride body #app.app .grid .pcard .pname{padding-right:52px;
   @media (max-width:1023px){ html body .app.app:has(#modalRoot .overlay):has(#cartbarSlot:not(:empty)) .ai-dock.ai-dock{ top:10px; bottom:auto; } }   /* with something in the cart the button took both a top and a bottom and stretched over the checkout */
 </style>
 <style id="sceneLook">
+/* Menu logo (owner, 2027-01-02): a light logo behind the menu that stays in view while the menu scrolls. */
+html.pesa-pride body .drawer>.app-watermark,html.pesa-pride body #appSidebar>.app-watermark{position:sticky;top:0;bottom:auto;height:0;flex:none;margin:0;overflow:visible;z-index:0;-webkit-mask-image:none;mask-image:none;}
+html.pesa-pride body .drawer>.app-watermark::before,html.pesa-pride body #appSidebar>.app-watermark::before{content:'';display:block !important;position:absolute;left:50%;top:52vh;width:230px;height:230px;margin:-115px 0 0 -115px;opacity:.13 !important;filter:none;transform:rotate(-5deg);}
+html.pesa-pride body .drawer>.app-watermark::after,html.pesa-pride body #appSidebar>.app-watermark::after{display:none !important;}
 html.pesa-pride body:not(#v1):not(#v2) .app .app-emblem span{text-transform:uppercase !important;letter-spacing:.2em !important;}
 @media (max-width:640px){html.pesa-pride body:not(#v1):not(#v2) .app .app-emblem span{letter-spacing:.06em !important;font-size:8.5px !important;justify-content:flex-start !important;padding-left:12px;}}
 @media (max-width:640px){html.pesa-pride.pesa-pride body .app{background-size:auto 140px,auto,auto,auto !important;background-position:left -160px bottom,0 0,0 0,0 0 !important;}}
@@ -3448,7 +3452,7 @@ html.pesa-pride:not(.pesa-classic) body:not(#v1):not(#v2) #app.app #ppHead[data-
    the program already saved here starts instead (nobody waits for a download to begin work) and the new version comes in by itself in the background.
    Only a device with nothing saved downloads first, with the progress on the screen, and tries again by itself when the connection drops. */
 (function(){
-  var w = window, d = document, TAG = '<script src="app.js?v=2026.10.653">', U = TAG.slice(13, -2), SIZE = 5730800;
+  var w = window, d = document, TAG = '<script src="app.js?v=2026.10.654">', U = TAG.slice(13, -2), SIZE = 5730800;
   var lang = String(navigator.language || 'en').slice(0, 2).toLowerCase(), busy = false;
   var M = { en:['Downloading the app, only once', 'The internet connection is weak. Trying again', 'Try now'],
             af:['Die toep word afgelaai, net een keer', 'Die internetverbinding is swak. Probeer weer', 'Probeer nou'],
