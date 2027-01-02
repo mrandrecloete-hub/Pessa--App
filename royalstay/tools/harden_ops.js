@@ -151,6 +151,7 @@ function privacyServices(){
   var out = [{ n:'This device', d:'All records are stored in this browser by default.', on:true }];
   try{ var c = Sync.cfg(); out.push({ n:'Cloud connection (Supabase)', d:'Business records are uploaded to the server you set up' + (E2E.ok() ? ', encrypted on the device first.' : ', not end to end encrypted.'), on:!!c.on }); }catch(e){}
   try{ if(State.settings.fiscal && State.settings.fiscal.enabled) out.push({ n:'Tax record module', d:'Records are kept in a local outbox and are only sent if a tax endpoint is configured.', on:true }); }catch(e){}
+  if(blOn()) out.push({ n:'Asking for bank details', d:'When you ask for our bank details, we keep your business name, your name, your phone number or email address and the date.', on:true });
   out.push({ n:'Receipts and messages you send', d:'Anything you share by WhatsApp, email or print leaves RoyalStay and goes to that service.', on:true });
   return out;
 }

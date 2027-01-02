@@ -6,6 +6,7 @@
 var _onceBusy = {};
 /** Returns false when the same action is already running. Releases itself after ms or when done() is called. */
 function uiOnce(key, ms){
+  if(SAVE_GUARDED.indexOf(key) > -1 && saveGuardStop()) return false;   // the device cannot save
   if(_onceBusy[key]) return false;
   _onceBusy[key] = true;
   setTimeout(function(){ delete _onceBusy[key]; }, ms || 1500);
@@ -135,6 +136,7 @@ function refundBuild(sale, picks, reason, kind, approver){
   if(sale.voucher && Number(sale.total) > 0){   // the voucher part is taken back in the same proportion as the sale. It is set before the split below, which only gives back what the customer paid
     var vr = Math.min(1, Math.abs(total / 100) / Number(sale.total)), vFull = Math.abs(Number(sale.voucher.amount) || 0);
     rec.voucher = { platform:sale.voucher.platform, code:sale.voucher.code, amount:-(vr >= 0.9999 ? vFull : mRound2(vFull * vr)) };
+    rec.voucher.amount = -rest(mC(vFull), used(function(r){ return r.voucher ? r.voucher.amount : 0; }), Math.abs(mC(rec.voucher.amount))) / 100;
   }
   if(saleIsSplit(sale)){   // money goes back the way it came, in the same shares
     var parts = salePayParts(sale), paidT = parts.reduce(function(a, q){ return a + q.amount; }, 0), back = Math.abs(rec.total) - Math.abs(saleVoucherAmt(rec));

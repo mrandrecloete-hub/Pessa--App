@@ -21,7 +21,7 @@ h.web[A]=ics([[D[6],D[9]]]);h.web[B]=ics([[D[12],D[13]]],'CLOSED - Not available
 await W(1000);await p.selectOption('#caSite','booking');await p.click('#caAdd');await p.waitForSelector('#cu-booking');h.tick(2);await type('booking',B);const linkB=await p.inputValue('#cl-booking');
 const get=async l=>{const o=await h.read(l.split('/').pop().slice(0,40));return nights(o);};
 ck('Booking.com gets the walk in and the Airbnb stay',await get(linkB)===md(2,4)+' '+md(6,9),await get(linkB));ck('Airbnb gets the walk in and the Booking.com nights',await get(linkA)===md(2,4)+' '+md(12,13),await get(linkA));
-ck('no guest name, phone or price ever left',!/Secret|0811|400|Room 1/.test(JSON.stringify(sent)),JSON.stringify(sent.slice(-1)));
+ck('no guest name, phone or price ever left',!/Secret|0811|400|Room 1/.test(JSON.stringify(sent).replace(/[0-9a-f]{40,}/g,"KEY")),JSON.stringify(sent.slice(-1)));
 await W(1000);await shut();await ev(()=>window.__t.openCalRoom('r2'));await W();await p.selectOption('#caSite','airbnb');await p.click('#caAdd');await p.waitForSelector('#cu-airbnb');await type('airbnb',A);ck('the same link on a second room is refused',/already used for Room 1/.test(await txt()),await txt());
 // taken everywhere
 const fr=(r,a,b,e)=>ev(([r,a,b,e])=>window.__t.vRoomFree(r,a,b,e),[r,D[a],D[b],e]);

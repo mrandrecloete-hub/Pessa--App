@@ -15,12 +15,13 @@ const out = async p => { await p.evaluate(() => window.__t.logoutNow()); await w
       await sell(p, 1); await p.waitForSelector('#saveGuard'); await w(p, 400);
       ck('a full device: the message appears and the receipt page says it is not saved yet', /not saved yet/.test(await p.innerText('#saveGuard')) && (await p.innerText('[data-salehead]')) === 'Sale not saved yet');
       await w(p, 3000); ck('the message stays', await p.isVisible('#saveGuard'));
+      const leave = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }); ck('closing now is asked first', await leave());
       await sell(p); const s = await p.evaluate(() => ({ n: window.__t.State.sales.length, cart: window.__t.State.cart.length, t: document.getElementById('toastRoot').innerText }));
       ck('the next sale is refused and the cart is kept', s.n === 1 && s.cart === 1 && /not made/.test(s.t), s);
       const keep = await p.evaluate(() => new Promise(r => { const q = indexedDB.open('pesa_backups_v1', 1); q.onsuccess = () => { const g = q.result.transaction('snaps').objectStore('snaps').getAllKeys(); g.onsuccess = () => { q.result.close(); r(g.result); }; }; }));
       ck('old automatic backups made room, the newest two stay', keep.join() === 'default|6,default|7', keep);
       if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/full.png' });
-      await p.evaluate(() => { IDBObjectStore.prototype.put = window.__put; }); await p.click('#sgRetry'); await p.waitForFunction(() => !document.getElementById('saveGuard'));
+      await p.evaluate(() => { IDBObjectStore.prototype.put = window.__put; }); await p.click('#sgRetry'); await p.waitForFunction(() => !document.getElementById('saveGuard')); ck('and not any more once all is saved', !(await leave()));
       await sell(p); await p.evaluate(() => window.__t.Persist.saved()); await p.reload(); await p.waitForSelector('.hero-card');
       ck('with space again selling goes on and both sales are still there after closing', await p.evaluate(() => window.__t.State.sales.length) === 2);
       // the browser drops the database connection: Pesa makes it again and nobody sees a message

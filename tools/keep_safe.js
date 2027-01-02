@@ -8,6 +8,7 @@
 var _sgTrimmed = false;
 function saveGuardPaint(kind){
   var bar = document.getElementById('saveGuard');
+  window[kind ? 'addEventListener' : 'removeEventListener']('beforeunload', saveGuardLeave);
   if(!kind){ _sgTrimmed = false; if(bar){ bar.remove(); toast(tr('Everything is saved. You can sell again.'), 4000); var h0 = document.querySelector('[data-salehead]'); if(h0) h0.textContent = tr('Sale recorded'); } return; }
   if(kind === 'full' && !_sgTrimmed){ _sgTrimmed = true; saveGuardMakeRoom().then(function(){ Persist.flush(); }); }
   var head = document.querySelector('[data-salehead]'); if(head) head.textContent = tr('Sale not saved yet');
@@ -51,7 +52,8 @@ function saveGuardMakeRoom(){
     }catch(e){ end(); }
   });
 }
-window.addEventListener('beforeunload', function(e){ if(Persist.stuck() && Persist.pending()){ e.preventDefault(); e.returnValue = ''; } });
+/* asked when someone closes the app with unsaved records. Only attached while the device cannot save: a page that always has it can hang when it is reloaded */
+function saveGuardLeave(e){ if(Persist.stuck() && Persist.pending()){ e.preventDefault(); e.returnValue = ''; } }
 
 /* ---- the records are there but the browser will not open them ---- */
 function saveGuardBlocked(){

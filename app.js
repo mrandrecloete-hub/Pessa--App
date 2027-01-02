@@ -23882,7 +23882,7 @@ function safetyNote(msg){
 window.addEventListener('error', function(e){ if(e && e.target && e.target !== window) return; safetyNote(e && (e.error || e.message)); });
 window.addEventListener('unhandledrejection', function(e){ safetyNote(e && e.reason); });
 
-var APP_VERSION = '2026.10.651';
+var APP_VERSION = '2026.10.652';
 /* a touch screen gets the touch layout: found at start, or at the first touch for terminals that do not announce it */
 (function(){
   try{
@@ -24365,6 +24365,9 @@ function openHealthSheet(){
 
 /* ============================== WHAT'S NEW ============================== */
 var CHANGELOG = [
+  { v:'2026.10.652', items:[
+    'Reloading the app is smoother'
+  ] },
   { v:'2026.10.651', items:[
     'Est. 2026, Windhoek, Namibia is back in the footer'
   ] },
@@ -47788,6 +47791,7 @@ function bsAnswer(raw){
 var _sgTrimmed = false;
 function saveGuardPaint(kind){
   var bar = document.getElementById('saveGuard');
+  window[kind ? 'addEventListener' : 'removeEventListener']('beforeunload', saveGuardLeave);
   if(!kind){ _sgTrimmed = false; if(bar){ bar.remove(); toast(tr('Everything is saved. You can sell again.'), 4000); var h0 = document.querySelector('[data-salehead]'); if(h0) h0.textContent = tr('Sale recorded'); } return; }
   if(kind === 'full' && !_sgTrimmed){ _sgTrimmed = true; saveGuardMakeRoom().then(function(){ Persist.flush(); }); }
   var head = document.querySelector('[data-salehead]'); if(head) head.textContent = tr('Sale not saved yet');
@@ -47831,7 +47835,8 @@ function saveGuardMakeRoom(){
     }catch(e){ end(); }
   });
 }
-window.addEventListener('beforeunload', function(e){ if(Persist.stuck() && Persist.pending()){ e.preventDefault(); e.returnValue = ''; } });
+/* asked when someone closes the app with unsaved records. Only attached while the device cannot save: a page that always has it can hang when it is reloaded */
+function saveGuardLeave(e){ if(Persist.stuck() && Persist.pending()){ e.preventDefault(); e.returnValue = ''; } }
 
 /* ---- the records are there but the browser will not open them ---- */
 function saveGuardBlocked(){

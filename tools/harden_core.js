@@ -134,7 +134,7 @@ function dataGuard(coll, op, id, existing, patch){
     if(role === 'manager' && patch.role === 'manager'){ secBlocked('creating a manager'); return false; }
   }
   if(coll === 'users' && existing && role){
-    if(op === 'delete'){ if(role !== 'owner' || existing.role === 'owner'){ secBlocked('deleting a staff account'); return false; } return true; }
+    if(op === 'delete'){ if(!staffCanDelete(Object.assign({}, existing, { id:id }))){ secBlocked('deleting a staff account'); return false; } return true; }
     if(patch){
       var isSelf = State.session && State.session.userId === id;
       if('role' in patch && patch.role !== existing.role && role !== 'owner'){ secBlocked('changing a role'); return false; }
@@ -249,7 +249,11 @@ function secWrapImageFn(orig){
 }
 squarePhoto = secWrapImageFn(squarePhoto);
 resizeImageFile = secWrapImageFn(resizeImageFile);
-logoLoadCanvas = secWrapImageFn(logoLoadCanvas);
+logoLoadCanvas = (function(pic){ return function(f, max){   // a logo or a letterhead may also be a PDF: its first page becomes the picture
+  if(!(f instanceof Blob) || !brandIsPdf(f)) return pic.apply(this, arguments);
+  if(f.size > SEC_IMG_MAX){ var big = new Error('large'); big.userMessage = tr('That file is too large. Choose one under 8 MB.'); return Promise.reject(big); }
+  return f.slice(0, 1024).arrayBuffer().then(function(b){ if(String.fromCharCode.apply(null, new Uint8Array(b)).indexOf('%PDF') < 0) throw new Error('not a pdf'); return brandPdfCanvas(f, max); });
+}; })(secWrapImageFn(logoLoadCanvas));
 // every text style upload (CSV, JSON, backups) goes through readAsText: refuse program files and oversize files there
 (function(){
   try{

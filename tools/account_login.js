@@ -248,7 +248,7 @@ function acctSettingsHtml(){
   if(Store.mode() !== 'local' || !isOwner()) return '';
   var a = acctOn();
   return '<div class="section-title">' + tr('Log in from other devices') + '</div>' +
-    '<div class="banner" style="display:block;">' + (a ? esc(tr('On. Log in on any device with') + ' ' + a.email) : tr('Off. Turn it on to open your shop on another phone, computer or till with your email and password.')) + '</div>' +
+    '<div class="banner" style="display:block;">' + (a ? esc(tr('On. Log in on any device with') + ' ' + a.email) : tr('Off. Turn it on to open your shop on another phone, computer or till with your email and password. It also lets you reset a forgotten password by email.')) + '</div>' +
     '<div class="actions"><button class="btn btn-primary btn-block" type="button" data-acct="open">' + tr(a ? 'Manage log ins' : 'Turn on') + '</button></div>' +
     (a ? '' : '<div class="actions"><button class="btn btn-ghost btn-block" type="button" data-reckey="1">' + tr('Show my recovery key') + '</button></div>');
 }

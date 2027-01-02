@@ -15,7 +15,7 @@ function pkThumb(p){
   if(!p) return '';
   if(p.pic && !p.picOff) return p.pic;
   try{ var h = posPic(p.name, p), m = h && h.match(/src="([^"]+)"/); if(m) return m[1].replace(/&amp;/g, '&'); }catch(e){}
-  return typeof PP_NONE !== 'undefined' ? PP_NONE : '';
+  return typeof ppNone === 'function' ? ppNone() : '';
 }
 function pkIsProductSelect(sel){
   if(!sel || sel.multiple || sel.hasAttribute('data-pk-skip')) return false;

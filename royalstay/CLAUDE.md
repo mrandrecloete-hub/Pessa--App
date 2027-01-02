@@ -21,3 +21,9 @@ Origin: built from the Pesa retail engine (version 2026.10.206) with its hospita
 
 ## Tests
 `npm install` once, then `npm test` (Node only): it runs `tests/check.js`, builds `tests/.build`, serves it and runs every spec in `tests/specs`. `npm test -- name1 name2` runs only specs whose file name contains those words. Run long batches in the background. Specs that need sample stock call `biz_boot(p, {demo:true})`.
+
+## Keeping records safe (tools/keep_safe.js, block KEEPSAFE, spec keepsafe_t)
+* RoyalStay has its own copy of this file with its own wording. `Persist.stuck()` is '' / 'full' / 'error'; while it is set a message stays on screen and `uiOnce` refuses every key in `SAVE_GUARDED` (sales, guest payments, bookings, cancellations, spa). Add new money actions to that list.
+* If IndexedDB does not open and the device had a lodge before (`pesa_db_ok`), `#dbBlocked` covers the app and nothing is written. Never fall back to an empty store there.
+* The owner's recovery key IS the sync code (`recKey()`). It resets a forgotten password (`openLocalKeySheet`) and allows an erase. Erasing from the sign in page needs the password, the key, or a 24 hour wait.
+* Staff accounts (tools/harden_core.js): only the owner adds owners and managers, a manager adds cashiers and stock clerks, nobody else adds anyone.

@@ -1,9 +1,9 @@
 /* ============================== MONEY AND TAX CORE ==============================
  * Money is added up as whole cents so totals never drift. VAT rates are configuration with an effective date, and
  * every sale keeps a snapshot of the rule it was made under, so changing the rate later never rewrites history.
- * Pesa records and calculates tax for the owner. It is not connected to NamRA and does not claim approval. */
-var TAX_DISCLAIMER = 'Pesa provides business and tax-recording tools. It does not replace professional tax advice and does not claim NamRA approval unless expressly confirmed by NamRA.';
-var ERECORD_NOTE = 'Electronic records and signatures are subject to applicable Namibian law and the specific requirements of the transaction.';
+ * Pesa records and calculates tax for the owner. Requirements are to be confirmed with the relevant authorities of Namibia. */
+var TAX_DISCLAIMER = 'Pesa provides business and tax-recording tools. It does not replace professional tax advice. Tax, legal and record-keeping requirements are to be confirmed with the relevant legal bodies, authorities and entities of Namibia.';
+var ERECORD_NOTE = 'Electronic records and signatures are to be confirmed with the relevant legal bodies, authorities and entities of Namibia, as requirements differ by transaction.';
 var TAX_CATS = ['STANDARD', 'ZERO_RATED', 'EXEMPT', 'NON_VAT'];
 var TAX_CAT_LABEL = { STANDARD:'Standard rated', ZERO_RATED:'Zero rated (0%)', EXEMPT:'VAT exempt', NON_VAT:'Not a VAT item' };
 
@@ -211,7 +211,7 @@ function openTaxSettingsSheet(){
     '<div class="actions"><button class="btn btn-ghost btn-block" id="txSaveReg" type="button">' + tr('Save registration') + '</button></div>' +
     '<div class="section-title">' + tr('VAT rate') + '</div>' +
     '<div class="tillcard"><div class="tillrow"><span class="l">' + tr('Standard rate today') + '</span><span class="v num">' + now.rate + '%</span></div><div class="tillrow"><span class="l">' + tr('Configuration version') + '</span><span class="v num">' + now.v + '</span></div></div>' +
-    '<div class="rowlist" style="margin-top:8px;">' + vs.slice().reverse().map(function(v){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + v.vatRate + '% ' + tr('from') + ' ' + esc(v.effective === '2000-01-01' ? tr('the start') : v.effective) + '</div><div class="sub">' + tr('Version') + ' ' + v.v + (v.reason ? ' · ' + esc(v.reason) : '') + (v.by ? ' · ' + esc(v.by) : '') + '</div></div></div>'; }).join('') + '</div>' +
+    '<div class="rowlist" style="margin-top:8px;">' + vs.slice().reverse().map(function(v){ return '<div class="row" style="cursor:default;"><div class="main"><div class="title">' + v.vatRate + '% ' + tr('from') + ' ' + esc(v.effective === '2000-01-01' ? tr('the start') : v.effective) + '</div><div class="sub">' + tr('Version') + ' ' + v.v + (v.reason ? ' · ' + esc(tr(v.reason)) : '') + (v.by ? ' · ' + esc(v.by) : '') + '</div></div></div>'; }).join('') + '</div>' +
     '<div style="font-size:12px;color:var(--text-muted);margin:8px 0;">' + tr('Sales made earlier keep the rate that applied on their day. A new rate only applies from its start date.') + '</div>' +
     '<div class="field-row"><div class="field"><label>' + tr('New rate (%)') + '</label><input id="txRate" type="number" inputmode="decimal" step="0.1" placeholder="15"></div><div class="field"><label>' + tr('Starts on') + '</label><input id="txEff" type="date" value="' + todayKey() + '"></div></div>' +
     '<div class="field"><label>' + tr('Reason (for example the law that changed it)') + '</label><input id="txWhy" maxlength="120"></div>' +

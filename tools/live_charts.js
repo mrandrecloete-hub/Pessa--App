@@ -211,6 +211,7 @@ function lcStockList(kind){
   lcListSheet(tr(name), esc(list.length + ' ' + (list.length === 1 ? tr('product') : tr('products')) + '. ' + tr('Tap a product to open it, then restock or change its low level.')), list.map(lcProductRow), tr('No products in this group.'));
 }
 function lcRiskGo(key){
+  if(key === 'forensic') return openForensicSheet('');
   if(key === 'stock') return lcStockList('short');
   if(key === 'expiry'){
     var ex = btExpiryList();

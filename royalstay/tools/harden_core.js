@@ -105,7 +105,7 @@ var SALE_OPEN_KEYS = ['fiscalId', 'fiscalKey', 'receiptSentAt', 'receiptSent'];
 function dataGuard(coll, op, id, existing, patch){
   if(_guardPass) return true;
   var role = secRoleNow();
-  if(coll === 'auditLog' || coll === 'deletedRecords' || coll === 'syncLog'){
+  if(coll === 'auditLog' || coll === 'deletedRecords' || coll === 'syncLog' || coll === 'depositLog'){
     if(op === 'set' && !existing) return true;
     secBlocked('changing the ' + coll + ' (it can only be added to)'); return false;
   }
@@ -126,6 +126,10 @@ function dataGuard(coll, op, id, existing, patch){
   if(coll === 'accountingPeriods'){
     if(op === 'delete'){ secBlocked('deleting a filed accounting period'); return false; }
     return true;
+  }
+  if(coll === 'users' && !existing && role && role !== 'owner' && patch && patch.role){
+    // only the owner creates owners and managers; a manager may add cashiers and stock clerks, nobody else adds anyone
+    if(role !== 'manager' || (patch.role !== 'cashier' && patch.role !== 'stockclerk')){ secBlocked('creating this kind of account'); return false; }
   }
   if(coll === 'users' && existing && role){
     if(op === 'delete'){ if(role !== 'owner' || existing.role === 'owner'){ secBlocked('deleting a staff account'); return false; } return true; }
@@ -268,10 +272,12 @@ function sessionTouch(){
 }
 function sessionFresh(saved){
   if(!saved || !saved.userId) return false;
+  var mins = idleMinutes();
+  if(!(mins > 0)) return true;   // automatic sign out is off: stay signed in until Log out is pressed
   var now = Date.now(), at = saved.at || 0, last = saved.last || at;
   if(!at) return true;   // a session saved before expiry existed: accept it once, it is stamped right away
   if(now - at > SESSION_MAX_AGE_MS) return false;
-  var mins = idleMinutes(), limit = (mins > 0 ? mins * 60000 : 12 * 3600000);
+  var limit = mins * 60000;
   return now - last <= Math.max(limit, 60000);
 }
 

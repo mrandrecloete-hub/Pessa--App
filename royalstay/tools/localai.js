@@ -48,10 +48,10 @@ function liUnusual(){
 }
 // price what if: three scenarios of how buyers react, because nobody can know the real reaction in advance
 function liPriceWhatIf(prod, pct){
-  var v = smartVelocity(30)[prod.id], qty = v ? v.qty : 0, p = Number(prod.sellPrice) || 0, c = Number(prod.costPrice) || 0;
+  var v = smartVelocity(30)[prod.id], qty = v ? v.qty : 0, p = Number(prod.sellPrice) || 0, c = Number(prod.costPrice) || 0, net = function(x){ return dpNetPrice(prod, x); };
   if(!qty || !p) return { error:prod.name + ' has no sales in the last 30 days, so I cannot judge the effect of a new price.' };
-  var np = p * (1 + pct / 100), base = (p - c) * qty;
-  var sc = [['buyers do not mind', 0], ['some buyers leave', -0.5], ['many buyers leave', -1.5]].map(function(s){ var q2 = Math.max(0, qty * (1 + s[1] * pct / 100)); return { label:s[0], qty:Math.round(q2 * 10) / 10, profit:(np - c) * q2 }; });
+  var np = p * (1 + pct / 100), base = (net(p) - c) * qty;
+  var sc = [['buyers do not mind', 0], ['some buyers leave', -0.5], ['many buyers leave', -1.5]].map(function(s){ var q2 = Math.max(0, qty * (1 + s[1] * pct / 100)); return { label:s[0], qty:Math.round(q2 * 10) / 10, profit:(net(np) - c) * q2 }; });
   return { name:prod.name, p:p, np:np, qty:qty, base:base, sc:sc, cost:c };
 }
 

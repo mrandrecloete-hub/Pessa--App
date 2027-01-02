@@ -81,7 +81,7 @@ function openRecoverySheet(){
       row('Backup health', tr(hl[0]), hl[1]) +
       row('Unsynced records', s.syncState === 'off' ? tr('Cloud connection is off') : String(s.unsynced), s.unsynced > 0 ? 'warn' : '') +
       row('Recovery points', s.points < 0 ? tr('Not available here') : String(s.points), s.points === 0 ? 'bad' : '') +
-      row('Storage available', s.quota ? esc(fmtBytes(Math.max(0, s.quota - s.used))) + ' ('+(100-pct)+'% '+tr('free')+')' : tr('Unknown'), pct !== null && pct > 85 ? 'bad' : '') +
+      row('Storage available', s.quota ? esc(fmtBytes(Math.max(0, s.quota - s.used))) + ' ('+(100-pct)+'% '+tr('{free}').replace('{free}', 'free')+')' : tr('Unknown'), pct !== null && pct > 85 ? 'bad' : '') +
       (s.persisted === false ? row('Protected from clean up', tr('No'), 'warn') : '') + '</div>';
   }
   ov.querySelector('#rcNow').addEventListener('click', async function(){
@@ -148,9 +148,25 @@ async function openIntegritySheet(){
 /* ---------------- Privacy and data controls ---------------- */
 var PRIVACY_NOTE = 'Designed to support privacy and applicable legal requirements. The business owner remains responsible for lawful use of customer and employee information.';
 function privacyServices(){
-  var out = [{ n:'This device', d:'All records are stored in this browser by default.', on:true }];
-  try{ var c = Sync.cfg(); out.push({ n:'Cloud connection (Supabase)', d:'Business records are uploaded to the server you set up' + (E2E.ok() ? ', encrypted on the device first.' : ', not end to end encrypted.'), on:!!c.on }); }catch(e){}
-  try{ if(State.settings.fiscal && State.settings.fiscal.enabled) out.push({ n:'Tax record module', d:'Records are kept in a local outbox and are only sent if a tax endpoint is configured.', on:true }); }catch(e){}
+  var out = [{ n:'This device', d:'All records are saved in this browser first.', on:true }], place = dataPlace();
+  function add(n, d, f){ var on = false; try{ on = !!f(); }catch(e){} out.push({ n:n, d:d, on:on }); }
+  function own(n, d, f){ try{ if(f()) out.push({ n:n, d:d, on:true }); }catch(e){} }   // only listed when the shop has set it up
+  add('Log in from other devices (Pesa server)', 'A locked copy of your records is kept on the Pesa server, with your log in email and staff log in names. The Pesa team cannot read the records without your password or recovery key.', function(){ return acctOn() || place === 'pesa'; });
+  add('Your own cloud project (Supabase)', 'Business records are uploaded to the project you set up' + (E2E.ok() ? ', locked on the device first.' : ', not locked first.'), function(){ return place === 'own'; });
+  add('Pesa email (Pesa mail service and Resend)', 'The emails and alerts you send with it, with the receiver and the PDF. The Pesa mail service keeps no copy of them. Resend, the company that delivers them, keeps them for a time.', pmCfg);
+  own('EmailJS', 'Password reset codes, alerts and documents you send through your own EmailJS account.', function(){ return emailCfg() || !pmCfg() && emailAlertCfg().ejs; });
+  add('Blaze (Pesa AI server, or Blaze’s computer)', 'When you ask Blaze, your question, recent messages in that chat and what he looks up in your records can be sent there, and to the AI service it uses. This can include names and amounts. Tick Never send shop data off this device in Pesa AI settings to stop it.', function(){ var c = aiCfg(); return !c.deviceOnly && (c.ready || aiBlazeSrvOn()); });
+  add('Blaze’s web search', 'Only the words of your question go out, to the Pesa AI server and its search service, or to Wikipedia, Wikimedia, an exchange rate service or a weather service. Pictures he finds load from Google or Wikimedia.', aiWebOn);
+  own('Studio voice', 'The words Blaze says aloud are sent to the voice service on your own server.', bvRemoteWanted);
+  add('Product pictures', 'The product name or barcode goes to Open Food Facts, its sister databases or Wikimedia to find a picture.', ppAutoOn);
+  add('Pesa Shop page', 'Our server keeps what the page shows and the orders customers place on it, with their name, phone number, items, area and note. This is not locked.', function(){ return shopCfg().slug; });
+  add('Phone alerts', 'The words of each alert pass through our server and the alert service of your phone or browser.', function(){ return localStorage.getItem('pesa_push_who'); });
+  own('PDF links', 'PDFs you send as a link are kept in your own Supabase storage for 30 days.', function(){ return pdfLinkCfg().ready; });
+  own('WhatsApp sending', 'Messages and PDFs go through your own sending service and Meta.', waReady);
+  own('Gmail', 'Email drafts with the PDF are made in your own Gmail account.', gmailCid);
+  own('Tax record module', 'Records are kept in a local outbox and are only sent if a tax endpoint is configured.', function(){ return State.settings.fiscal && State.settings.fiscal.enabled; });
+  if(ACCESS_SERVER) out.push({ n:'Access to Pesa', d:'When you ask for access, we keep your business name, your name, your phone number or email address and the date.', on:true });
+  if(blOn()) out.push({ n:'Asking for bank details', d:'When you ask for our bank details, we keep your business name, your name, your phone number or email address and the date.', on:true });
   out.push({ n:'Receipts and messages you send', d:'Anything you share by WhatsApp, email or print leaves Pesa and goes to that service.', on:true });
   return out;
 }
@@ -167,7 +183,7 @@ function openPrivacyControlsSheet(){
   var cust = State.customers.slice().sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || '')); });
   var ov = openSheet('<div class="sheet-head"><h2>'+tr('Privacy and data controls')+'</h2></div>' +
     '<div class="banner" style="display:block;">'+tr(PRIVACY_NOTE)+'</div>' +
-    '<div style="font-weight:700;margin:12px 0 4px;">'+tr('Where your data goes')+'</div><div class="rowlist">' + privacyServices().map(function(s){ return '<div class="row"><div class="main"><div class="title">'+tr(s.n)+'</div><div class="sub">'+tr(s.d)+'</div></div><div class="trail">'+(s.on?tr('On'):tr('Off'))+'</div></div>'; }).join('') + '</div>' +
+    '<div style="font-weight:700;margin:12px 0 4px;">'+tr('Where your data goes')+'</div><div class="rowlist">' + privacyServices().map(function(s){ return '<div class="row"><div class="main"><div class="title" style="white-space:normal;">'+tr(s.n)+'</div><div class="sub" style="white-space:normal;overflow:visible;line-height:1.45;">'+tr(s.d)+'</div></div><div class="trail">'+(s.on?tr('On'):tr('Off'))+'</div></div>'; }).join('') + '</div>' +
     '<div style="font-weight:700;margin:12px 0 4px;">'+tr('One customer')+'</div>' +
     '<select class="input" id="pcCust"><option value="">'+tr('Choose a customer')+'</option>' + cust.map(function(c){ return '<option value="'+esc(c.id)+'">'+esc(c.name || '')+'</option>'; }).join('') + '</select>' +
     '<div class="actions"><button class="btn btn-ghost btn-block" id="pcExp" type="button">'+tr('Download this customer’s data')+'</button></div>' +

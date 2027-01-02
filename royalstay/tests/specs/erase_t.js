@@ -1,4 +1,4 @@
-// Erase everything on this device from the outside (sign in screen), no password, typed word first.
+// Erase everything on this device from the outside (sign in screen), the owner password and a typed word.
 const { chromium } = require('playwright');
 let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==undefined?'  -> '+JSON.stringify(x).slice(0,300):'')); if(!c) fail++; };
 (async()=>{
@@ -17,7 +17,7 @@ let fail=0; const ck=(n,c,x)=>{ console.log((c?'  ok   ':'  FAIL ')+n+(!c&&x!==u
  await p.fill('#edWord','ERASE'); ck('typing ERASE turns it on', await p.evaluate(()=>document.getElementById('edGo').disabled===false));
  await p.click('#edNo'); await p.waitForTimeout(300);
  ck('Cancel erases nothing', await p.evaluate(()=>window.__t.State.products.length>0&&window.__t.State.users.length>0));
- await p.evaluate(()=>window.__t.openEraseDeviceSheet()); await p.waitForSelector('#edWord'); await p.fill('#edWord','erase');
+ await p.evaluate(()=>window.__t.openEraseDeviceSheet()); await p.waitForSelector('#edWord'); await p.fill('#edWord','erase'); await p.fill('#egPass','aaaa1111');
  await Promise.all([p.waitForNavigation({timeout:15000}).catch(()=>{}), p.click('#edGo')]);
  await p.waitForSelector('#rcCompanyName',{timeout:15000});
  ck('after erasing the app starts fresh on the register screen', true);
