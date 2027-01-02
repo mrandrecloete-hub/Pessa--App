@@ -75,3 +75,4 @@ See `docs/PRODUCTION_AUDIT.md` for the security and compliance review.
 * The owner's recovery key IS the sync code (`recKey()`, kept with sync off). It resets a forgotten password (`openLocalKeySheet`), allows an erase, and becomes the code of log in from other devices.
 * Erasing from the sign in page needs the owner's password or recovery key, or a 24 hour wait (`pesa_erase_wait_v1`) which an owner stops by signing in.
 * `_headers` holds the security headers for Cloudflare (tests/host_unit_t.mjs).
+- Blaze explains his warnings (owner, 2027-01-02, "If blaze give a risk warning, and I ask what is going on, or what's wrong he must be able to answer") lives in `tools/blaze_warn.js` (BZWARN block, embed with `python3 tools/embed_block.py BZWARN blaze_warn.js`). A new kind of warning in `agentRiskFindings` or `tillPeopleFlags` needs its texts in `BW_KIND` and its records in `bwEvidence`. Spec `tests/specs/warnask_t.js`.
