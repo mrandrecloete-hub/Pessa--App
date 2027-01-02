@@ -259,3 +259,5 @@ __LL.af.push(function(LANGS){ var S = LANGS.af.strings, N = {}; for(var k in N) 
 __LL.af.push(function(LANGS){ var S = LANGS.af.strings, N = {"Sales against the same days of the quarter before": "Verkope teenoor dieselfde dae van die vorige kwartaal"}; for(var k in N) if(!S[k]) S[k] = N[k]; });
 __LL.af.push(function(LANGS){ var S = LANGS.af.strings, N = {"Type your PIN first.": "Tik eers jou PIN in.", "Type your password first.": "Tik eers jou wagwoord in."}; for(var k in N) if(!S[k]) S[k] = N[k]; });
 __LL.af.push(function(LANGS){ var S = LANGS.af.strings, N = {"sale gathered": "verkoop versamel"}; for(var k in N) if(!S[k]) S[k] = N[k]; });
+
+__LL.af.push(function(LANGS){ Object.assign(LANGS.af.strings, {"Getting the update ready...": "Die opdatering word gereed gemaak...", "Done. Pesa is up to date": "Klaar. Pesa is op datum", "Refreshing...": "Verfris tans..."}); });

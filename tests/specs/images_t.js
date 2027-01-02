@@ -8,4 +8,9 @@ for (const f of ['app.js', 'index.html']) { const s = fs.readFileSync(path.join(
   for (const m of s.matchAll(/data:image\/(png|jpe?g|webp);base64,([^"'`)\\\s<]{40,})/g)) { n++; const line = s.slice(0, m.index).split('\n').length; let bad = /^[A-Za-z0-9+/]+=*$/.test(m[2]) ? '' : 'text inside the picture data'; const b = Buffer.from(m[2], 'base64');
     if (!bad) bad = m[1] === 'png' ? png(b) : m[1] === 'webp' ? (b.toString('latin1', 0, 4) === 'RIFF' && b.readUInt32LE(4) + 8 <= b.length + 1 ? '' : 'damaged') : (b[0] === 0xFF && b[1] === 0xD8 && b[b.length - 2] === 0xFF && b[b.length - 1] === 0xD9 ? '' : 'damaged');
     if (bad) { fail++; console.log('FAIL ' + f + ':' + line + ' ' + m[1] + ' ' + bad); } } }
+// the screen pictures kept as files: every one named in the code is there, whole, and saved by sw.js
+const A = path.join(__dirname, '..', '..'), code = fs.readFileSync(path.join(A, 'app.js'), 'utf8'), sw = fs.readFileSync(path.join(A, 'sw.js'), 'utf8'), named = [...new Set(code.match(/assets\/ui-[\w-]+\.(?:webp|png|jpg)/g) || [])];
+for (const f of named) { const p = path.join(A, f), b = fs.existsSync(p) ? fs.readFileSync(p) : null; let bad = !b ? 'missing' : /png$/.test(f) ? png(b) : /webp$/.test(f) ? (b.toString('latin1', 0, 4) === 'RIFF' && b.readUInt32LE(4) + 8 <= b.length + 1 ? '' : 'damaged') : '';
+  if (!bad && sw.indexOf("'./" + f + "'") === -1) bad = 'not saved by sw.js'; if (bad) { fail++; console.log('FAIL ' + f + ' ' + bad); } }
+console.log((named.length > 30 ? 'ok   ' : 'FAIL ') + named.length + ' picture files checked'); if (named.length <= 30) fail++;
 console.log((n > 5 ? 'ok   ' : 'FAIL ') + n + ' built in pictures checked'); if (n <= 5) fail++; console.log(fail ? 'FAILED ' + fail : 'ALL OK'); process.exit(fail ? 1 : 0);

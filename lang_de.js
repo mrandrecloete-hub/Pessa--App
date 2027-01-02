@@ -260,3 +260,5 @@ __LL.de.push(function(LANGS){ var S = LANGS.de.strings, N = {}; for(var k in N) 
 __LL.de.push(function(LANGS){ var S = LANGS.de.strings, N = {"Sales against the same days of the quarter before": "Verkäufe im Vergleich zu denselben Tagen des Vorquartals"}; for(var k in N) if(!S[k]) S[k] = N[k]; });
 __LL.de.push(function(LANGS){ var S = LANGS.de.strings, N = {"Type your PIN first.": "Geben Sie zuerst Ihre PIN ein.", "Type your password first.": "Geben Sie zuerst Ihr Passwort ein."}; for(var k in N) if(!S[k]) S[k] = N[k]; });
 __LL.de.push(function(LANGS){ var S = LANGS.de.strings, N = {"sale gathered": "Verkauf gesammelt"}; for(var k in N) if(!S[k]) S[k] = N[k]; });
+
+__LL.de.push(function(LANGS){ Object.assign(LANGS.de.strings, {"Getting the update ready...": "Das Update wird vorbereitet...", "Done. Pesa is up to date": "Fertig. Pesa ist auf dem neuesten Stand", "Refreshing...": "Wird neu geladen..."}); });
